@@ -212,20 +212,85 @@ fn check_schemas(module: &Module<'_, '_>, found: &mut ProjectDiagnostics) {
             module.report(function, NO_FUNCTION, found);
         }
     }
-    for statement in module.body() {
-        if let Some((_, value)) = assignment(ast, *statement)
-            && is_lambda(ast, value)
-        {
-            module.report(value, NO_FUNCTION, found);
+    let statements = module.body().iter().chain(class_bodies(ast));
+    for statement in statements {
+        let Some((_, value)) = bound(ast, *statement) else {
+            continue;
+        };
+        for lambda in bound_lambdas(ast, value) {
+            module.report(lambda, NO_FUNCTION, found);
         }
     }
+}
+
+fn class_bodies(ast: &Ast) -> impl Iterator<Item = &NodeId> {
+    let classes = ast
+        .nodes()
+        .filter(|node| ast.enclosing_function(*node).is_none());
+    classes.flat_map(|node| match ast.kind(node) {
+        NodeKind::Stmt(Stmt::ClassDef { body, .. }) => ast.list(*body),
+        NodeKind::Mod(_)
+        | NodeKind::Stmt(_)
+        | NodeKind::Expr(_)
+        | NodeKind::ExceptHandler(_)
+        | NodeKind::Pattern(_)
+        | NodeKind::TypeIgnore(_)
+        | NodeKind::TypeParam(_)
+        | NodeKind::Comprehension(_)
+        | NodeKind::Arguments(_)
+        | NodeKind::Arg(_)
+        | NodeKind::Keyword(_)
+        | NodeKind::Alias(_)
+        | NodeKind::WithItem(_)
+        | NodeKind::MatchCase(_) => &[],
+    })
+}
+
+fn bound_lambdas(ast: &Ast, value: NodeId) -> Vec<NodeId> {
+    let mut found = Vec::new();
+    let mut waiting = vec![value];
+    while let Some(node) = waiting.pop() {
+        if is_lambda(ast, node) {
+            found.push(node);
+        } else if passes_value(ast, node) {
+            waiting.extend(ast.children(node));
+        }
+    }
+    found
+}
+
+fn passes_value(ast: &Ast, node: NodeId) -> bool {
+    matches!(
+        ast.kind(node),
+        NodeKind::Expr(
+            Expr::List { .. }
+                | Expr::Tuple { .. }
+                | Expr::Set { .. }
+                | Expr::Dict { .. }
+                | Expr::Starred { .. }
+                | Expr::IfExp { .. }
+                | Expr::BoolOp { .. }
+                | Expr::NamedExpr { .. }
+        )
+    )
+}
+
+fn holds_lambda(ast: &Ast, value: NodeId) -> bool {
+    let mut waiting = vec![value];
+    while let Some(node) = waiting.pop() {
+        if is_lambda(ast, node) {
+            return true;
+        }
+        waiting.extend(ast.children(node));
+    }
+    false
 }
 
 fn check_messages(module: &Module<'_, '_>, found: &mut ProjectDiagnostics) {
     let ast = module.file.ast;
     for statement in module.body() {
         let is_constant = assignment(ast, *statement).is_some_and(|(names, value)| {
-            names.iter().all(|name| is_constant_name(name)) && !is_lambda(ast, value)
+            names.iter().all(|name| is_constant_name(name)) && !holds_lambda(ast, value)
         });
         if !is_constant && !is_import(module.file, *statement) {
             module.report(*statement, CONSTANTS_ONLY, found);
@@ -242,6 +307,12 @@ fn is_lambda(ast: &Ast, value: NodeId) -> bool {
 }
 
 fn assignment(ast: &Ast, statement: NodeId) -> Option<(Vec<&str>, NodeId)> {
+    let (targets, value) = bound(ast, statement)?;
+    let names: Option<Vec<&str>> = targets.iter().map(|name| name_text(ast, *name)).collect();
+    Some((names?, value))
+}
+
+fn bound(ast: &Ast, statement: NodeId) -> Option<(&[NodeId], NodeId)> {
     let NodeKind::Stmt(statement) = ast.kind(statement) else {
         return None;
     };
@@ -252,8 +323,7 @@ fn assignment(ast: &Ast, statement: NodeId) -> Option<(Vec<&str>, NodeId)> {
     } else {
         return None;
     };
-    let names: Option<Vec<&str>> = targets.iter().map(|name| name_text(ast, *name)).collect();
-    Some((names?, value))
+    Some((targets, value))
 }
 
 fn name_text(ast: &Ast, target: NodeId) -> Option<&str> {

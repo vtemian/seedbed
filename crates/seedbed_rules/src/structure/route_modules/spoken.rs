@@ -8,7 +8,20 @@ use crate::run::FileContext;
 
 const FIRST_ERROR: u64 = 400;
 const HEADERS: &str = "headers";
-const MESSAGE_KEYS: [&str; 3] = ["detail", "error", "message"];
+const DICT: &str = "builtins.dict";
+const MESSAGE_KEYS: [&str; 11] = [
+    "description",
+    "detail",
+    "details",
+    "error",
+    "errors",
+    "message",
+    "messages",
+    "msg",
+    "reason",
+    "text",
+    "title",
+];
 const STATUS_MODULES: [&str; 2] = ["fastapi.status.HTTP_", "starlette.status.HTTP_"];
 const STATUS_ENUM: &str = "http.HTTPStatus.";
 const NOT_ERRORS: [&str; 22] = [
@@ -36,6 +49,25 @@ const NOT_ERRORS: [&str; 22] = [
     "USE_PROXY",
 ];
 
+#[derive(Clone, Copy)]
+struct Reached {
+    node: NodeId,
+    is_spoken: bool,
+}
+
+impl Reached {
+    fn spoken(node: NodeId) -> Self {
+        Self {
+            node,
+            is_spoken: true,
+        }
+    }
+
+    fn with(self, node: NodeId) -> Self {
+        Self { node, ..self }
+    }
+}
+
 struct Arguments<'ast> {
     positional: &'ast [NodeId],
     named: Vec<(&'ast str, NodeId)>,
@@ -49,10 +81,14 @@ impl Arguments<'_> {
             .or_else(|| self.positional.get(at).copied())
     }
 
-    fn all(&self) -> Vec<NodeId> {
+    fn all(&self, ast: &Ast) -> Vec<Reached> {
+        let positional = self.positional.iter().copied().map(Reached::spoken);
         let named = self.named.iter().filter(|(name, _)| *name != HEADERS);
-        let named = named.map(|(_, value)| *value);
-        self.positional.iter().copied().chain(named).collect()
+        let named = named.map(|(name, value)| Reached {
+            node: *value,
+            is_spoken: MESSAGE_KEYS.contains(name) || !is_collection(ast, *value),
+        });
+        positional.chain(named).collect()
     }
 }
 
@@ -64,7 +100,10 @@ pub(super) fn literals(module: &Module<'_, '_>, calls: &Calls) -> Vec<NodeId> {
             continue;
         };
         let messages = messages(module, calls, node, &arguments);
-        found.extend(messages.into_iter().filter(|value| is_literal(ast, *value)));
+        let literal = messages
+            .into_iter()
+            .filter(|message| is_literal(module.file, *message));
+        found.extend(literal.map(|message| message.node));
     }
     found
 }
@@ -91,20 +130,21 @@ fn messages(
     calls: &Calls,
     node: NodeId,
     arguments: &Arguments<'_>,
-) -> Vec<NodeId> {
+) -> Vec<Reached> {
     let call = (module.id, node.0);
     if calls.exceptions.contains(&call) {
-        return arguments.find(1, "detail").into_iter().collect();
+        let detail = arguments.find(1, "detail").map(Reached::spoken);
+        return detail.into_iter().collect();
     }
     if calls.errors.contains(&call) || is_raised(module.file.ast, node) {
-        return arguments.all();
+        return arguments.all(module.file.ast);
     }
     let is_error = calls.responses.contains(&call)
         && arguments
             .find(1, "status_code")
             .is_some_and(|status| is_error_status(module.file, status));
     let content = arguments.find(0, "content").filter(|_| is_error);
-    content.into_iter().collect()
+    content.map(Reached::spoken).into_iter().collect()
 }
 
 fn is_raised(ast: &Ast, node: NodeId) -> bool {
@@ -113,6 +153,20 @@ fn is_raised(ast: &Ast, node: NodeId) -> bool {
 }
 
 fn is_error_status(file: &FileContext<'_>, status: NodeId) -> bool {
+    let mut waiting = vec![status];
+    while let Some(status) = waiting.pop() {
+        if let NodeKind::Expr(Expr::IfExp { body, orelse, .. }) = file.ast.kind(status) {
+            waiting.extend([*body, *orelse]);
+            continue;
+        }
+        if is_error_code(file, status) {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_error_code(file: &FileContext<'_>, status: NodeId) -> bool {
     let ast = file.ast;
     if let Some(Constant::Integer(code)) = ast.constant(status) {
         return code.small().is_none_or(|code| code >= FIRST_ERROR);
@@ -133,57 +187,116 @@ fn is_error_status(file: &FileContext<'_>, status: NodeId) -> bool {
     })
 }
 
-fn is_literal(ast: &Ast, message: NodeId) -> bool {
+fn is_literal(file: &FileContext<'_>, message: Reached) -> bool {
+    let ast = file.ast;
     let mut waiting = vec![message];
-    while let Some(node) = waiting.pop() {
-        if let Some(Constant::Text(text)) = ast.constant(node)
-            && !text.is_empty()
-        {
+    while let Some(reached) = waiting.pop() {
+        if reached.is_spoken && is_text(ast, reached.node) {
             return true;
         }
-        let NodeKind::Expr(expression) = ast.kind(node) else {
-            continue;
-        };
-        if matches!(expression, Expr::JoinedStr { .. }) {
-            return true;
+        if let NodeKind::Expr(expression) = ast.kind(reached.node) {
+            waiting.extend(parts(file, reached, expression));
         }
-        waiting.extend(parts(ast, expression));
     }
     false
 }
 
-fn parts(ast: &Ast, expression: &Expr) -> Vec<NodeId> {
+fn is_text(ast: &Ast, node: NodeId) -> bool {
+    if let Some(Constant::Text(text)) = ast.constant(node) {
+        return !text.is_empty();
+    }
+    matches!(ast.kind(node), NodeKind::Expr(Expr::JoinedStr { .. }))
+}
+
+fn is_collection(ast: &Ast, node: NodeId) -> bool {
+    matches!(
+        ast.kind(node),
+        NodeKind::Expr(
+            Expr::List { .. }
+                | Expr::Tuple { .. }
+                | Expr::Set { .. }
+                | Expr::ListComp { .. }
+                | Expr::SetComp { .. }
+                | Expr::GeneratorExp { .. }
+        )
+    )
+}
+
+fn parts(file: &FileContext<'_>, reached: Reached, expression: &Expr) -> Vec<Reached> {
+    let ast = file.ast;
+    let same = |nodes: &[NodeId]| nodes.iter().map(|node| reached.with(*node)).collect();
     if let Expr::BinOp {
         left,
         op: Operator::Add | Operator::Mod,
         right,
     } = expression
     {
-        return vec![*left, *right];
+        return same(&[*left, *right]);
     }
     if let Expr::IfExp { body, orelse, .. } = expression {
-        return vec![*body, *orelse];
+        return same(&[*body, *orelse]);
     }
     if let Expr::BoolOp { values, .. } = expression {
-        return ast.list(*values).to_vec();
+        return same(ast.list(*values));
     }
-    if let Expr::NamedExpr { value, .. } = expression {
-        return vec![*value];
+    if let Expr::NamedExpr { value, .. } | Expr::Starred { value, .. } = expression {
+        return same(&[*value]);
+    }
+    if let Expr::List { elts, .. } | Expr::Tuple { elts, .. } | Expr::Set { elts } = expression {
+        return same(ast.list(*elts));
+    }
+    if let Expr::ListComp { elt, .. } | Expr::SetComp { elt, .. } | Expr::GeneratorExp { elt, .. } =
+        expression
+    {
+        return same(&[*elt]);
+    }
+    if let Expr::DictComp { value, .. } = expression {
+        return vec![Reached {
+            node: *value,
+            is_spoken: false,
+        }];
     }
     if let Expr::Dict { keys, values } = expression {
         let entries = ast.optional_list(*keys).iter().zip(ast.list(*values));
-        let entries = entries.filter(|(key, _)| key.is_some_and(|key| is_message_key(ast, key)));
-        return entries.map(|(_, value)| *value).collect();
+        let entries = entries.map(|(key, value)| Reached {
+            node: *value,
+            is_spoken: key.map_or(reached.is_spoken, |key| is_message_key(ast, key)),
+        });
+        return entries.collect();
     }
-    let Expr::Call { func, .. } = expression else {
-        return Vec::new();
-    };
-    if let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = ast.kind(*func)
-        && ast.text(*attr) == "format"
-    {
-        return vec![*value];
+    if let Expr::Call { func, .. } = expression {
+        return called(file, reached, *func);
     }
     Vec::new()
+}
+
+fn called(file: &FileContext<'_>, reached: Reached, func: NodeId) -> Vec<Reached> {
+    let ast = file.ast;
+    let Some(arguments) = arguments(ast, reached.node) else {
+        return Vec::new();
+    };
+    if let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = ast.kind(func) {
+        return match ast.text(*attr) {
+            "format" => vec![reached.with(*value)],
+            "join" if arguments.positional.len() == 1 => {
+                vec![reached.with(arguments.positional[0])]
+            }
+            _ => Vec::new(),
+        };
+    }
+    let name = file.semantic.qualified_name(ast, Place::file(func));
+    if !name.is_some_and(|name| name.is(DICT)) {
+        return Vec::new();
+    }
+    let positional = arguments.positional.iter().map(|node| Reached {
+        node: *node,
+        is_spoken: false,
+    });
+    let named = arguments.named.iter().map(|(name, value)| Reached {
+        node: *value,
+        is_spoken: MESSAGE_KEYS.contains(name),
+    });
+    positional.chain(named).collect()
 }
 
 fn is_message_key(ast: &Ast, key: NodeId) -> bool {

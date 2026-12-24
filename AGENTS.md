@@ -971,8 +971,16 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 `route-modules` reads the files directly in a `features/<name>/` folder. A row of `ROUTES` is a call of
 `starlette.routing.Route` or of a project class named `Route`, such as kos's record. A project function
 named `error_response` is an error response, and so are FastAPI's and Starlette's `HTTPException` and
-their response classes with a status of 400 or more. A function that builds a message does not belong
-in `messages.py`: it holds upper-case names bound to values, and imports.
+their response classes with a status of 400 or more. A conditional status is an error when one of its
+branches is. A literal message is found through lists, tuples, sets, comprehensions, `.join`,
+`.format`, `dict(...)` and dicts. In a dict only the values under `description`, `detail`, `details`,
+`error`, `errors`, `message`, `messages`, `msg`, `reason`, `text` and `title` are messages, at any
+depth, so `{"code": "not_found"}` is legal. A keyword of a raise or of `error_response` that is not
+one of these names may hold a collection of literals. A function that builds a message does not belong
+in `messages.py`: it holds upper-case names bound to values, and imports, with no lambda in a value.
+In `schemas.py` a lambda bound by an assignment at module level or in a class body, alone or in a
+collection, is a function. A lambda passed to a call, such as `Field(default_factory=lambda: [])`, is
+legal.
 
 ### Fixtures
 
