@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.DriverRun
 import Spec.TypeScript.Full.TypeAssertionEval
 
@@ -5,15 +8,15 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def missingExpressionReply (src : Source) (ctx : Context) (pos : Nat) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+def missingExpressionReply (src : Read.Input) (ctx : Context) (pos : Nat) : Reply Node :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t => .fail (.syntaxError (if t.kind == .eof then pos else t.span.start))
 
-def recoverExpression (src : Source) (ctx : Context) (pos : Nat) (child : Reply Node) : Reply Node :=
+def recoverExpression (src : Read.Input) (ctx : Context) (pos : Nat) (child : Reply Node) : Reply Node :=
   choiceReply child (missingExpressionReply src ctx pos)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
 
 theorem recoverExpression_miss :
     recoverExpression src ctx pos (.fail .miss) = missingExpressionReply src ctx pos := rfl
@@ -22,10 +25,10 @@ theorem initializerFinish_missing (start : Nat) (equal : Token) :
     initializerFinish start equal (missingExpressionReply src ctx pos) =
       missingExpressionReply src ctx pos := by
   unfold missingExpressionReply
-  cases scan src pos .normal ctx.mode <;> rfl
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal <;> rfl
 
 theorem eval_initializerTarget_recover :
-    eval src call ctx pos initializerTarget =
+    Doc.eval src.entry src.bytes call ctx pos initializerTarget =
       initializerTargetReply src ctx pos
         (recoverExpression src ctx pos (call .assignment_expression ctx pos)) := by
   unfold initializerTargetReply recoverExpression missingExpressionReply
@@ -48,10 +51,10 @@ private theorem cut_recovered_target {child : Reply Node} :
       cases why <;> try rfl
       rw [recoverExpression_miss]
       unfold missingExpressionReply
-      cases scan src pos .normal ctx.mode <;> rfl
+      cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal <;> rfl
   unfold initializerTargetReply
   split
-  · cases scan src pos .normal ctx.mode with
+  · cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
     | error => rfl
     | ok t =>
       dsimp only
@@ -59,28 +62,28 @@ private theorem cut_recovered_target {child : Reply Node} :
   · exact keep
 
 theorem eval_initializer_recover :
-    eval src call ctx pos initializer =
+    Doc.eval src.entry src.bytes call ctx pos initializer =
       initializerReply src ctx pos (fun p => recoverExpression src (ctx.enter .freshAssignment) p
         (call .assignment_expression (ctx.enter .freshAssignment) p)) := by
-  rw [initializer, eval_tag, ite_eq_left (by rfl), eval, eval, tok, eval, initializerReply]
-  cases scan src pos .normal ctx.mode with
+  rw [initializer, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, tok, Doc.eval, initializerReply]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = .equal
     · have htok : t.kind = .equal ∧ t.kind ≠ .eof := ⟨hk, by rw [hk]; decide⟩
       simp only [ite_eq_left htok, ite_eq_left hk]
-      rw [eval_cut, eval_within, eval_initializerTarget_recover, cut_recovered_target]
+      rw [Doc.eval_cut, Doc.eval_within, eval_initializerTarget_recover (src := src), cut_recovered_target]
       cases initializerTargetReply src (ctx.enter .freshAssignment) t.span.stop
         (recoverExpression src (ctx.enter .freshAssignment) t.span.stop
           (call .assignment_expression (ctx.enter .freshAssignment) t.span.stop)) <;> rfl
     · simp [hk, markReply]
 
 theorem run_incremental_initializer_recover (d : Nat) (on : extra .initializer = true) :
-    run (incremental extra) src (d + 1) .initializer ctx pos =
+    Read.run (incremental extra) src (d + 1) .initializer ctx pos =
       initializerReply src ctx pos (fun p => recoverExpression src (ctx.enter .freshAssignment) p
-        (run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment) p)) := by
-  rw [run, incremental_step (body := initializer) on rfl]
-  exact eval_initializer_recover (call := run (incremental extra) src d)
+        (Read.run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment) p)) := by
+  rw [Read.incremental_step (body := initializer) on rfl (by decide), Read.eval]
+  exact eval_initializer_recover (src := src) (call := Read.run (incremental extra) src d)
 
 namespace InitializerExamples
 
