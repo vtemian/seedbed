@@ -97,7 +97,7 @@ fn probe_operand(
     if annotation::boundary(next.kind) {
         return match annotation::missing(state, child) {
             Step::Done(Ok(Value::Node(n))) => publish_result(state, tail, n),
-            other @ (Step::Call(..) | Step::Done(_)) => other,
+            other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
         };
     }
     Step::Call(

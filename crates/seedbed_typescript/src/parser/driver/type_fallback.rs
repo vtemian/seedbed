@@ -48,7 +48,7 @@ fn opener(kind: TokenKind) -> bool {
 fn absent(state: &mut Parser, root: Request, cursor: usize) -> Step {
     match annotation::missing(state, root) {
         Step::Done(Ok(Value::Node(n))) => Step::Done(Ok(Value::At(n, cursor))),
-        other @ (Step::Call(..) | Step::Done(_)) => other,
+        other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
     }
 }
 

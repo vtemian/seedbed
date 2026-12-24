@@ -42,7 +42,7 @@ fn emit(state: &mut Parser, head: Head, constraint: Option<NodeId>, stop: usize)
     };
     let param = match publish(state, parameter) {
         Step::Done(Ok(Value::Node(n))) => n,
-        other @ (Step::Call(..) | Step::Done(_)) => return other,
+        other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => return other,
     };
     publish(
         state,
@@ -108,7 +108,7 @@ fn target(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
                         stop: n.span.stop,
                     },
                 ),
-                other @ (Step::Call(..) | Step::Done(_)) => other,
+                other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
             };
         }
     }

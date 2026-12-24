@@ -451,7 +451,7 @@ mod tests {
             let (span, outer) = match step {
                 Step::Done(_) => return step,
                 Step::Call(Rule::Node(NodeRule::TemplateTypeSpan), child, frame) => (child, frame),
-                Step::Call(..) => panic!("expected a type span"),
+                Step::Call(..) | Step::Doc(..) => panic!("expected a type span"),
             };
             assert_eq!(span.depth, 2);
             let Step::Call(Rule::Node(NodeRule::Type), target, frame) =

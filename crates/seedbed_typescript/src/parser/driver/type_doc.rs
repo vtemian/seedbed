@@ -64,14 +64,14 @@ fn finish(state: &mut Parser, head: Head, n: Parsed) -> Step {
 fn finish_at(state: &mut Parser, head: Head, n: Parsed, cursor: usize) -> Step {
     match finish(state, head, n) {
         Step::Done(Ok(Value::Node(outer))) => Step::Done(Ok(Value::At(outer, cursor))),
-        other @ (Step::Call(..) | Step::Done(_)) => other,
+        other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
     }
 }
 
 fn missing(state: &mut Parser, head: Head) -> Step {
     match annotation::missing(state, head.child) {
         Step::Done(Ok(Value::Node(n))) => finish(state, head, n),
-        other @ (Step::Call(..) | Step::Done(_)) => other,
+        other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
     }
 }
 

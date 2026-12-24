@@ -137,7 +137,7 @@ fn after_yes(
                 stop: node.span.stop,
             },
         ),
-        other @ (Step::Call(..) | Step::Done(_)) => other,
+        other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
     }
 }
 
@@ -154,7 +154,7 @@ fn after_bound(src: Input<'_>, state: &mut Parser, head: Head, bound: cursor::Re
                 stop: node.span.stop,
             },
         ),
-        other @ (Step::Call(..) | Step::Done(_)) => other,
+        other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
     }
 }
 
@@ -169,7 +169,7 @@ fn body(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
                 stop: node.span.stop,
             },
         ),
-        other @ (Step::Call(..) | Step::Done(_)) => other,
+        other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
     }
 }
 

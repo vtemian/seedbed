@@ -93,7 +93,7 @@ fn operand(src: Input<'_>, state: &mut Parser, head: Head, child: Request) -> St
                         stop: node.span.stop,
                     },
                 ),
-                other @ (Step::Call(..) | Step::Done(_)) => other,
+                other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
             };
         }
     }

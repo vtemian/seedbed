@@ -167,7 +167,7 @@ fn fallback(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step 
                         stop: node.span.stop,
                     },
                 ),
-                other @ (Step::Call(..) | Step::Done(_)) => other,
+                other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
             };
         }
     }

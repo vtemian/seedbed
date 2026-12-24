@@ -132,7 +132,7 @@ fn target(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
         if annotation::boundary(next.kind) {
             return match annotation::missing(state, q) {
                 Step::Done(Ok(Value::Node(n))) => finish(state, head, Some(n)),
-                other @ (Step::Call(..) | Step::Done(_)) => other,
+                other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
             };
         }
     }

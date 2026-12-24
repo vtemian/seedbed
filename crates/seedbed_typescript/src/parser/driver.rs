@@ -513,12 +513,12 @@ enum Frame {
 }
 
 struct Stack {
-    slots: Vec<Frame>,
+    slots: Vec<(Frame, Option<usize>)>,
     live: usize,
 }
 
 impl Stack {
-    fn push(&mut self, frame: Frame) {
+    fn push(&mut self, frame: (Frame, Option<usize>)) {
         if self.live < self.slots.len() {
             self.slots[self.live] = frame;
         } else {
@@ -527,24 +527,21 @@ impl Stack {
         self.live += 1;
     }
 
-    fn pop(&mut self) -> Option<Frame> {
+    fn pop(&mut self) -> Option<(Frame, Option<usize>)> {
         if self.live == 0 {
             return None;
         }
         self.live -= 1;
         Some(core::mem::replace(
             &mut self.slots[self.live],
-            Frame::Forward,
+            (Frame::Forward, None),
         ))
     }
 }
 
-#[expect(
-    clippy::large_enum_variant,
-    reason = "A single step moves its frame into the reusable stack without allocating for every parser call"
-)]
 enum Step {
     Call(Rule, Request, Frame),
+    Doc(Rule, Request, Frame, usize),
     Done(Reply),
 }
 
@@ -1432,7 +1429,7 @@ fn resume(src: Input<'_>, state: &mut Parser, frame: Frame, reply: Reply) -> Ste
 }
 
 fn probe_incremental_input(
-    src: Input<'_>,
+    mut src: Input<'_>,
     state: &mut Parser,
     request: Request,
     rule: Rule,
@@ -1445,13 +1442,21 @@ fn probe_incremental_input(
     loop {
         match step {
             Step::Call(target, child, frame) => {
-                stack.push(frame);
+                stack.push((frame, src.entry));
+                step = enter(src, state, child, target);
+            }
+            Step::Doc(target, child, frame, at) => {
+                stack.push((frame, src.entry));
+                if src.entry.is_none() {
+                    src.entry = Some(at);
+                }
                 step = enter(src, state, child, target);
             }
             Step::Done(reply) => {
-                let Some(frame) = stack.pop() else {
+                let Some((frame, previous)) = stack.pop() else {
                     return reply;
                 };
+                src.entry = previous;
                 step = resume(src, state, frame, reply);
             }
         }
@@ -1495,21 +1500,31 @@ fn check_declaration(src: &[u8], mode: crate::Mode, request: Request, rule: Rule
 #[cfg(test)]
 fn suspend_declaration(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Reply {
     check_declaration(src, state.mode, request, rule);
-    let src = Input { src, entry: None };
+    let mut src = Input { src, entry: None };
     let mut frames = Vec::new();
     let mut step = enter(src, state, request, rule);
     loop {
         step = match step {
             Step::Call(target, child, frame) => {
-                frames.push(frame);
+                frames.push((frame, src.entry));
                 if child.depth > 0 && matches!(target, Rule::Node(NodeRule::ExportedDeclaration)) {
                     Step::Done(Err(StageError::Pending(target)))
                 } else {
                     enter(src, state, child, target)
                 }
             }
+            Step::Doc(target, child, frame, at) => {
+                frames.push((frame, src.entry));
+                if src.entry.is_none() {
+                    src.entry = Some(at);
+                }
+                enter(src, state, child, target)
+            }
             Step::Done(reply) => match frames.pop() {
-                Some(frame) => resume(src, state, frame, reply),
+                Some((frame, previous)) => {
+                    src.entry = previous;
+                    resume(src, state, frame, reply)
+                }
                 None => return reply,
             },
         };
@@ -2003,14 +2018,17 @@ mod tests {
             slots: Vec::new(),
             live: 0,
         };
-        stack.push(Frame::InitializerValue(5, 0));
-        stack.push(Frame::AfterYield(request(2)));
-        assert!(matches!(stack.pop(), Some(Frame::AfterYield(_))));
-        assert!(matches!(stack.slots.get(1), Some(Frame::Forward)));
-        stack.push(Frame::Forward);
+        stack.push((Frame::InitializerValue(5, 0), None));
+        stack.push((Frame::AfterYield(request(2)), Some(7)));
+        assert!(matches!(stack.pop(), Some((Frame::AfterYield(_), Some(7)))));
+        assert!(matches!(stack.slots.get(1), Some((Frame::Forward, None))));
+        stack.push((Frame::Forward, Some(11)));
         assert_eq!(stack.slots.len(), 2);
-        assert!(matches!(stack.pop(), Some(Frame::Forward)));
-        assert!(matches!(stack.pop(), Some(Frame::InitializerValue(5, 0))));
+        assert!(matches!(stack.pop(), Some((Frame::Forward, Some(11)))));
+        assert!(matches!(
+            stack.pop(),
+            Some((Frame::InitializerValue(5, 0), None))
+        ));
         assert!(stack.pop().is_none());
     }
 }

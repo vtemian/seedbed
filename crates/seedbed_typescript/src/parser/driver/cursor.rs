@@ -37,7 +37,7 @@ pub(super) fn done(item: Read) -> Step {
 pub(super) fn carry(next: Step, stop: usize) -> Step {
     match next {
         Step::Done(Ok(Value::Node(node))) => done(Read { node, stop }),
-        other @ (Step::Call(..) | Step::Done(_)) => other,
+        other @ (Step::Call(..) | Step::Doc(..) | Step::Done(_)) => other,
     }
 }
 
