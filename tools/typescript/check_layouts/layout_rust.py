@@ -87,11 +87,14 @@ def scalar_table(row):
     for option in row.choices:
         token = rust(option["token"])
         tag = option["tag"]
-        steps.append(f"    if matches!(key, TokenKind::{token}) {{ return Some(Tag::{tag}); }}")
+        steps.append(f"        TokenKind::{token} => Some(Tag::{tag}),")
     return f"""#[rustfmt::skip]
+#[expect(clippy::wildcard_enum_match_arm, reason = "Only the tokens in this Lean selector have tags")]
 fn select_{snake(row.raw)}(key: TokenKind) -> Option<Tag> {{
+    match key {{
 {chr(10).join(steps)}
-    None
+        _ => None,
+    }}
 }}"""
 
 
