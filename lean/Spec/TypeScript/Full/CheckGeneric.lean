@@ -6,12 +6,12 @@ def Node.decodedName (src : Source) (n : Node) : Option (List Nat) := do
   guard (n.kind == .identifier)
   replayName src n.span.start n.span.stop
 
-private def reservedTypeName (src : Source) (n : Node) : Bool :=
+def reservedTypeName (src : Source) (n : Node) : Bool :=
   (n.decodedName src).any fun units =>
     ["any", "unknown", "never", "number", "bigint", "boolean", "string", "symbol",
       "void", "object", "undefined"].any fun word => units == Initial.ascii word
 
-private def reservedDeclaration (env : CheckEnv) (v : Visit) :
+def reservedDeclaration (env : CheckEnv) (v : Visit) :
     Option (Alternative .reserved_type_name × Span) := do
   let k := v.node.kind
   guard (k.classLike || k == .enumDeclaration || k == .interfaceDeclaration ||
@@ -23,7 +23,7 @@ private def reservedDeclaration (env : CheckEnv) (v : Visit) :
   if k == .interfaceDeclaration then return (⟨"interface", by decide⟩, name.span)
   return (⟨"alias", by decide⟩, name.span)
 
-private def genericModifiers (owner : Kind) : List Kind → List Node →
+def genericModifiers (owner : Kind) : List Kind → List Node →
     Option (Alternative .generic_parameter × Span)
   | _, [] => none
   | prior, m :: rest => do
@@ -38,7 +38,7 @@ private def genericModifiers (owner : Kind) : List Kind → List Node →
       if k == .inKeyword && prior.contains .outKeyword then return (⟨"order", by decide⟩, m.span)
     genericModifiers owner (k :: prior) rest
 
-private def genericIssue (env : CheckEnv) (v : Visit) :
+def genericIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .generic_parameter × Span) := do
   let p := v.node
   guard (p.kind == .typeParameter)

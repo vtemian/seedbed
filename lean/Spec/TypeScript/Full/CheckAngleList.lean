@@ -2,7 +2,7 @@ import Spec.TypeScript.Full.CheckAccessor
 
 namespace Spec.TypeScript.Full
 
-private def checksArguments (src : Source) (n : Node) : Bool :=
+def checksArguments (src : Source) (n : Node) : Bool :=
   match n.kind with
   | .typeReference | .typeQuery | .newExpression | .jsxOpeningElement
   | .jsxSelfClosingElement => true
@@ -18,13 +18,13 @@ private def checksArguments (src : Source) (n : Node) : Bool :=
     !n.flags.optionalChain && !n.hasRole "questionDotToken"
   | _ => false
 
-private def emptyAngles (env : CheckEnv) (xs : Initial.Items Node) : Option Span := do
+def emptyAngles (env : CheckEnv) (xs : Initial.Items Node) : Option Span := do
   guard xs.values.isEmpty
   let .ok t := Initial.scan env.src xs.span.stop .typeDelimiter env.kind.mode | none
   guard (t.kind == .greater)
   return ⟨xs.span.start - 1, t.span.stop⟩
 
-private def angleIssue (env : CheckEnv) (v : Visit) :
+def angleIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .angle_list × Span) := do
   let n := v.node
   if n.kind.classLike || n.kind.signature then
