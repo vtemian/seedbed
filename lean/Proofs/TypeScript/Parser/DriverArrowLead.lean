@@ -45,7 +45,7 @@ def ReadPost (src : Full.Read.Input) (ctx : Initial.Context) (pos : Usize)
   match r with
   | .Ok lead =>
     ∃ tr, answer = .hit (lead.head ctx pos) lead.marker.span.stop.val tr ∧
-      tr.tokens = lead.tokens ∧ lead.Scanned src ctx pos
+      tr.observed = Full.HintReport.bare lead.tokens ∧ lead.Scanned src ctx pos
   | .Err .Miss => answer = .fail .miss
   | .Err .Exhausted => answer = .fail .exhausted
   | .Err _ => False
