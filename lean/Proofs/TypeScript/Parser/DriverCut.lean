@@ -11,12 +11,13 @@ variable {B : Type} {rel : full.Parser → dispatch.Value → B → Nat → Prop
   {a : Initial.Reply B} {d : Nat} {next : Step}
 
 theorem Delivers.tagged (owner : Rule) (label : String) (pos : Nat)
-    (started : Delivers src d (relatedPost rel s a) next t) :
+    (started : Delivers src d (relatedPost rel s a) next t)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     Delivers src d (relatedPost rel s (Initial.markReply owner label pos a)) next t :=
-  started.mono fun _ _ post => dispatch.StagePost.tagged post owner label pos
+  started.mono fun _ _ post => dispatch.StagePost.tagged post owner label pos quiet
 
 theorem Delivers.cut (first : Initial.Derivation) (h : s.log.Valid) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (start : enter src t q k ⦃ next u => Delivers src q.depth.val (relatedPost rel t a) next u ⦄) :
     Delivers src (q.depth.val + 1)
       (relatedPost rel s (Initial.prependReply first (Initial.cutReply q.pos.val a)))
@@ -30,7 +31,7 @@ theorem Delivers.cut (first : Initial.Derivation) (h : s.log.Valid) (ext : full.
     cases err with
     | Pending target =>
       simp only [resume, resume_cut, pending]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -48,7 +49,7 @@ theorem Delivers.cut (first : Initial.Derivation) (h : s.log.Valid) (ext : full.
     apply Delivers.done
     obtain ⟨value, stop, tr, rfl, resultRel, tokens⟩ := result
     exact ⟨grow, value, stop, first.append tr, rfl, resultRel,
-      by simp [tokens, ht, Initial.Derivation.append]⟩
+      by simp [tokens, ht]⟩
 
 theorem Delivers.cut_here (h : s.log.Valid)
     (start : enter src s q k ⦃ next u => Delivers src q.depth.val (relatedPost rel s a) next u ⦄) :
