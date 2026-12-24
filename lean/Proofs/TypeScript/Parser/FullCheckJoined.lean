@@ -1,0 +1,81 @@
+import Proofs.TypeScript.Parser.FullCheckOperator
+import Proofs.TypeScript.Parser.FullCheckTuples
+import Proofs.TypeScript.Parser.FullCheckIndexGroup
+import Spec.TypeScript.Full.CheckJoinedRank
+import Spec.TypeScript.Full.CheckJoinedTail
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.full.checked
+
+open Spec.TypeScript check_stack source_file
+
+structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Visit) : Prop where
+  operators : hits.operators.Rel env v
+  tuples : hits.tuples.Rel env v
+  indices : hits.indices.Exact (Full.IndexCheck.ranks.filterMap (Full.SyntaxCheck.issue env v))
+  dialect : Winner hits.dialect (Full.firstIssue
+    ((Full.rankedChecks Full.DialectCheck.active).filterMap (Full.SyntaxCheck.issue env v)))
+
+theorem Candidates.Rel.suffix {hits : Candidates} {env : Full.CheckEnv} {v : Full.Visit}
+    (rel : hits.Rel env v) :
+    ∃ tail, Winner hits.dialect tail ∧ tail.toList =
+      (Full.rankedChecks Full.DialectCheck.active).filterMap (Full.SyntaxCheck.issue env v) :=
+  ⟨_, rel.dialect, Full.JoinedCheck.tail_issues env v⟩
+
+theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Visit}
+    (rel : hits.Rel env v) :
+    Implements env v (Full.rankedChecks Full.JoinedCheck.active) (merge_local hits) := by
+  have tail : Implements env v (Full.rankedChecks Full.DialectCheck.active)
+      (fun best => earlier best hits.dialect) := by
+    intro b a previous
+    rw [Full.runRanked_eq]
+    exact earlier_spec previous rel.dialect
+  have joined := (operators_spec rel.operators).append ((tuples_spec rel.tuples).append
+    ((indices_spec (env := env) (v := v) rel.indices).append tail))
+  simp only [Full.JoinedCheck.ranked, List.append_assoc]
+  intro b a previous
+  rw [merge_local]
+  exact joined previous
+
+variable {src : Slice U8} {x : SourceFile}
+
+theorem candidates_spec (all : check_view.Complete (specSource src) x)
+    {h : Handle} {n : Full.Node} (node : check_view.At (specSource src) x h n)
+    {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs)
+    (env : Full.CheckEnv) (bytes : env.src = specSource src)
+    (kind : x.source_kind.spec = env.kind) :
+    Suite.candidates ⟨src, x⟩ h s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+  rw [Suite.candidates]
+  apply WP.spec_bind (check.operator.check_operator_check_using src all node path env bytes kind)
+  intro op opHit
+  apply WP.spec_bind (check.tuple.check_tuple_check_using all node env (Full.CheckCursor.path fs))
+  intro tuple tupleHit
+  apply WP.spec_bind (index_candidates_spec all node path env)
+  intro idx idxHit
+  apply WP.spec_bind (evaluate_spec all node env bytes kind (Full.CheckCursor.path fs) Winner.none)
+  intro last lastHit
+  rw [Full.runRanked_eq] at lastHit
+  exact (WP.spec_ok _).mpr ⟨opHit, tupleHit, idxHit, lastHit⟩
+
+def grouped (src : Slice U8) (x : SourceFile) : Operations :=
+  ⟨check_view.next x, fun h s =>
+    Prepared.applyTo (Suite.candidates ⟨src, x⟩ h s) merge_local⟩
+
+theorem group_sound (all : check_view.Complete (specSource src) x)
+    (env : Full.CheckEnv) (bytes : env.src = specSource src)
+    (kind : x.source_kind.spec = env.kind) :
+    Sound (grouped src x) (check_view.projection (specSource src) x)
+      (Full.visitBest (Full.rankedChecks Full.JoinedCheck.active) env) := by
+  refine Sound.independent ?_ Full.JoinedCheck.independent ?_
+  · intro h n c edges node suffix
+    exact check_view.next_spec all node suffix
+  · intro h n s fs node path
+    have ready : Prepared env ⟨n, Full.CheckCursor.path fs⟩
+        (Full.rankedChecks Full.JoinedCheck.active) (Suite.candidates ⟨src, x⟩ h s)
+        merge_local := by
+      apply WP.spec_mono (candidates_spec all node path env bytes kind)
+      exact fun _ valid => merge_local_spec valid
+    exact ready.implements
+
+end seedbed_typescript.parser.full.checked

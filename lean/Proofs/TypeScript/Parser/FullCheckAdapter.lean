@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Parser.FullCheckSource
-import Proofs.TypeScript.Parser.FullCheckSuite
+import Proofs.TypeScript.Parser.FullCheckJoined
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.full
@@ -37,9 +37,9 @@ namespace checked
 open check_stack source_file
 
 theorem run_generates (src : Slice U8) (x : SourceFile) (limit : Usize) :
-    Generates (ops x) limit (run src x limit) := by
+    Generates (grouped src x) limit (run src x limit) := by
   rw [run, Suite.new, Std.bind_ok]
-  exact walk_generates Suite.Insts.Seedbed_typescriptParserFullCheck_stackView ⟨x⟩ limit
+  exact walk_generates Suite.Insts.Seedbed_typescriptParserFullCheck_stackView ⟨src, x⟩ limit
 
 theorem run_using (src : Slice U8) (x : SourceFile) (limit : Usize)
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
@@ -47,10 +47,11 @@ theorem run_using (src : Slice U8) (x : SourceFile) (limit : Usize)
     (parsed : Full.parseFile (specSource src) kind.spec = .ok f)
     (valid : x.Valid (specSource src) kind f) :
     run src x limit ⦃ r => CheckedPost limit.val f
-      (Full.parseCheckedActive Full.EnumCheck.active (specSource src) kind.spec) r ⦄ := by
+      (Full.parseCheckedActive Full.JoinedCheck.active (specSource src) kind.spec) r ⦄ := by
   obtain ⟨loop, unroll, eq⟩ := run_generates src x limit
   rw [eq]
-  exact active_spec unroll (sound all f.env) parsed (check_view.root valid)
+  exact active_spec unroll (group_sound all f.env rfl (congrArg file.FileKind.spec valid.fileKind))
+    parsed (check_view.root valid)
 
 end checked
 
