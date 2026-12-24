@@ -33,13 +33,11 @@ def ownerIssue (invoke key : Bool) (m owner : Node) : Option Fault :=
 
 theorem member_cons (invoke key : Bool) (m : Node) (a : Ancestor) (rest : List Ancestor) :
     superMember invoke key m (a :: rest) = ownerIssue invoke key m a.parent := by
-  simp only [superMember, List.head?_cons, ownerIssue, admissible, Node.hasModifier,
-    Kind.classLike, bne, hasBase, inherits, extendTypes]
-  cases invoke <;> cases m.kind == .«constructor» <;>
-    cases (m.childrenAt "modifiers").any (·.kind == .staticKeyword) <;>
-      first
-      | rfl
-      | cases a.parent.kind == .classDeclaration <;> cases a.parent.kind == .classExpression <;> rfl
+  cases invoke <;>
+    rcases Bool.eq_false_or_eq_true (m.kind == Kind.«constructor») with h|h <;>
+      simp only [superMember, List.head?_cons, ownerIssue, admissible, Node.hasModifier,
+        Kind.classLike, bne, hasBase, inherits, h, Bool.not_not, Bool.not_or, Bool.false_eq_true,
+        ↓reduceIte] <;> rfl
 
 inductive Route
   | computed | decorator | arrow | boundary | member | pass
@@ -82,10 +80,11 @@ theorem range_eq (env : CheckEnv) (v : Visit) (label : Fault) :
     (superCheck label).run env v = range v.node.span (selected v.node v.path) label.val := by
   unfold selected
   change (do
-    guard (v.node.kind == .superKeyword)
+    guard (v.node.kind == Kind.superKeyword)
     let issue ← superPath (MetaCheck.called v.path) false 0 v.path
     guard (issue.val == label.val)
     return v.node.span) = _
-  cases v.node.kind == .superKeyword <;> rfl
+  rcases Bool.eq_false_or_eq_true (v.node.kind == Kind.superKeyword) with h|h <;>
+    simp only [h] <;> rfl
 
 end Spec.TypeScript.Full.SuperCheck
