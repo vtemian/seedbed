@@ -76,7 +76,9 @@ theorem Ready.element (h : p.Ready t) {rest : Initial.Reply Full.Access}
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨item, stop, rfl, rfl, _, _, means⟩, tokens⟩ := result
     simp only [hit, Full.optionalMap, Initial.markReply, Initial.choiceReply] at go
-    exact go.hit grow (Option.map_eq_some_iff.mpr ⟨_, means, rfl⟩) (by rw [tokens, h.same]) rfl
+    exact go.hit grow (Option.map_eq_some_iff.mpr ⟨_, means, rfl⟩) (by
+      rw [tokens, h.same]
+      cases p.site <;> rfl) rfl
 
 theorem Ready.fallback_spec (h : p.Ready t)
     (go : p.Handles (Full.optionalFallback p.source p.ctx p.read p.pos p.site) post) :

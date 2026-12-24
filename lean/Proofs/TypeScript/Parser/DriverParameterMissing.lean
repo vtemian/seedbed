@@ -30,7 +30,7 @@ theorem named_spec (pos : Nat) (first rest last : Initial.Derivation)
     ⟨.parameter, "binding", pos, p.span.stop.val⟩ :: (rest.append last).marks }
   rw [Full.parameterPair, Full.parameterContinue, result_prepend]
   exact question_spec (first.append trace) h h32 ih hm ext valid rel le
-    (by simp [ht, trace])
+    (by simp [ht, trace, Initial.Derivation.append])
 
 private theorem absent_eq (valid : base.Valid src.spec s t ctx mods dots) :
     core.option.Option.is_none base.dots = dots.isNone := by

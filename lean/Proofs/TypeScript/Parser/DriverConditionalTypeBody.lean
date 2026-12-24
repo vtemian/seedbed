@@ -36,7 +36,7 @@ private theorem Ready.emit_spec (h : Ready src s t head ctx check first tail pos
   · exact Delivers.done ⟨h.ext.trans more, Or.inl size⟩
   apply Delivers.done
   refine ⟨h.ext.trans more, _, _, _, rfl, by rw [hn.end_eq]; exact rel, ?_⟩
-  simp [same, h.tokens]
+  simp [same, h.tokens, Initial.Derivation.append]
 
 private theorem after_yes_spec (h : Ready src s t head ctx check first tail pos)
     (bound : full.NodeId) (yes : cursor.Read) (b y : Full.Node)

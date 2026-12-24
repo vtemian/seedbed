@@ -77,7 +77,7 @@ private theorem finish_at_spec (a : Prefix src s t q ctx x) (nullable : Bool)
     exact a.lower.trans advance
   · erw [stop]
     exact gap
-  · simp [same, tokens, a.tokens]
+  · cases nullable <;> simp [same, tokens, a.tokens]
 
 private theorem finish_spec (a : Prefix src s t q ctx x) (nullable : Bool)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node) (tr : Initial.Derivation)
@@ -91,7 +91,7 @@ private theorem finish_spec (a : Prefix src s t q ctx x) (nullable : Bool)
   · exact Delivers.done ⟨(a.ext.trans more).trans grow, Or.inl size⟩
   apply Delivers.done
   refine ⟨(a.ext.trans more).trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
-  simp [same, tokens, a.tokens]
+  cases nullable <;> simp [same, tokens, a.tokens]
 
 theorem missing_spec (a : Prefix src s t q ctx x) (nullable : Bool) :
     missing t (header s q x nullable) ⦃ next out => Delivers src (q.depth.val + 1)
