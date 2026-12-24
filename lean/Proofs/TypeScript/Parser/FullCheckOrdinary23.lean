@@ -15,8 +15,8 @@ theorem ordinary_parameter {p0 : Option Items} {p1 : Option NodeId} {p2 : NodeId
     (d : Decoded src x i raw v)
     (form : raw.kind = .Parameter p0 p1 p2 p3 p4 p5) : DirectResult src x i raw v := by
   have result := d.result
-  simp only [decodeNode, d.bounds, form, ↓reduceIte] at result
-  have ct := prior x src i
+  simp only [decodeNode, d.bounds, form, and_self, ↓reduceIte] at result
+  have ct : CoversIds src x (decode src (x.parser.nodes.val.take i.val)) := prior x src i
   have rows : BySlot (direct raw i) [⟨2#usize, .Many p0⟩,
       ⟨3#usize, .One (maybe p1)⟩,
       ⟨4#usize, .One (some (.Arena p2))⟩,
@@ -29,7 +29,7 @@ theorem ordinary_parameter {p0 : Option Items} {p1 : Option NodeId} {p2 : NodeId
     match j with
     | 0 => exact optional_many_eq 2#usize p0
     | 1 => exact optional_one_eq 3#usize p1
-    | 2 => rfl
+    | 2 => simp only [one, Std.bind_ok]; rfl
     | 3 => exact optional_one_eq 5#usize p3
     | 4 => exact optional_one_eq 6#usize p4
     | 5 => exact optional_one_eq 7#usize p5
@@ -42,32 +42,30 @@ theorem ordinary_parameter {p0 : Option Items} {p1 : Option NodeId} {p2 : NodeId
   obtain ⟨_, h4, tail4⟩ := Option.bind_eq_some_iff.mp tail3
   obtain ⟨_, h5, tail5⟩ := Option.bind_eq_some_iff.mp tail4
   cases tail5
-  all_goals
-    refine direct_intro rows ?_ ?_
-    · simp only [ordinary, layouts.ordinary, layouts.ordinary_23, form]
-      exact (WP.spec_ok _).mpr ⟨_, rfl, rfl, rfl, rfl⟩
-    · exact (.cons rfl (ct.optMany h0) (.cons rfl (.one (ct.optional h1)) (.cons rfl (.one (.some (.arena (ct h2)))) (.cons rfl (.one (ct.optional h3)) (.cons rfl (.one (ct.optional h4)) (.cons rfl (.one (ct.optional h5)) .nil))))))
+  refine direct_intro rows ?_ ?_
+  · simp only [ordinary, layouts.ordinary, layouts.ordinary_23, form, context, Std.bind_ok, WP.spec_ok]
+    exact ⟨_, rfl, rfl, rfl, rfl⟩
+  · exact (.cons rfl (ct.optMany h0) (.cons rfl (.one (ct.optional h1)) (.cons rfl (.one (.some (.arena (ct h2)))) (.cons rfl (.one (ct.optional h3)) (.cons rfl (.one (ct.optional h4)) (.cons rfl (.one (ct.optional h5)) .nil))))))
 
 theorem ordinary_class_static_block_declaration {p0 : NodeId}
     (d : Decoded src x i raw v)
     (form : raw.kind = .ClassStaticBlockDeclaration p0) : DirectResult src x i raw v := by
   have result := d.result
-  simp only [decodeNode, d.bounds, form, ↓reduceIte] at result
-  have ct := prior x src i
+  simp only [decodeNode, d.bounds, form, and_self, ↓reduceIte] at result
+  have ct : CoversIds src x (decode src (x.parser.nodes.val.take i.val)) := prior x src i
   have rows : BySlot (direct raw i) [⟨2#usize, .Many none⟩,
       ⟨21#usize, .One (some (.Arena p0))⟩] := by
     intro k
     simp only [direct, layouts.direct, form, layouts.direct_23]
     generalize k.val = j
     match j with
-    | 0 => rfl
-    | 1 => rfl
+    | 0 => simp only [many, Std.bind_ok]; rfl
+    | 1 => simp only [one, Std.bind_ok]; rfl
     | _ + 2 => rfl
   obtain ⟨_, h0, rfl⟩ := Option.map_eq_some_iff.mp result
-  all_goals
-    refine direct_intro rows ?_ ?_
-    · simp only [ordinary, layouts.ordinary, layouts.ordinary_23, form]
-      exact (WP.spec_ok _).mpr ⟨_, rfl, rfl, rfl, rfl⟩
-    · exact (.cons rfl .absent (.cons rfl (.one (.some (.arena (ct h0)))) .nil))
+  refine direct_intro rows ?_ ?_
+  · simp only [ordinary, layouts.ordinary, layouts.ordinary_23, form, context, Std.bind_ok, WP.spec_ok]
+    exact ⟨_, rfl, rfl, rfl, rfl⟩
+  · exact (.cons rfl .absent (.cons rfl (.one (.some (.arena (ct h0)))) .nil))
 
 end seedbed_typescript.parser.full.check_view
