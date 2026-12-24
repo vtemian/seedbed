@@ -10,10 +10,10 @@ namespace seedbed_typescript.parser.driver.paren_arrow
 
 open Spec.TypeScript
 
-theorem colon_eq (src : Slice U8) (mode : token.Mode) (pos : Usize)
+theorem colon_eq (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
-    colon src mode pos = ok (Full.parenColon (specSource src) ctx pos.val) := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src pos .Normal mode)
+    colon src mode pos = ok (Full.parenColon src.spec ctx pos.val) := by
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
   simp only [specGoal, ← hm] at hs
   rw [colon, eq, Std.bind_ok, Full.parenColon, ← hs]
   cases item with
@@ -48,15 +48,15 @@ private theorem needs_colon_eq {src : Source} {t : full.Parser} {ctx : Initial.C
   cases input.head.lead.definite <;> cases ctx.flags.allowArrowReturn <;>
     cases input.result <;> rfl
 
-private theorem finish_eq (src : Slice U8) (t : full.Parser) (input : Body) (ctx : Initial.Context)
+private theorem finish_eq (src : reader.Input) (t : full.Parser) (input : Body) (ctx : Initial.Context)
     (a : Full.ArrowHead) (x : dispatch.Value) (p : cursor.Read)
     (unpacked : cursor.unpack x = ok (some p)) (hm : ctx.mode = specMode t.mode)
     (hc : input.head.lead.q.context = full.project ctx)
-    (fields : arrow.ParenFields (specSource src) t ctx input.head.start input.head.lead.q.pos
+    (fields : arrow.ParenFields src.spec t ctx input.head.start input.head.lead.q.pos
       input.head.modifier input.head.type_parameters input.parameters input.result input.marker a) :
     finish src t input (.Ok x) =
       if Full.parenNeedsColon ctx input.head.lead.definite a &&
-          !Full.parenColon (specSource src) ctx p.stop.val then
+          !Full.parenColon src.spec ctx p.stop.val then
         rollback t input.head.lead.saved
       else cursor.publish t ⟨⟨input.head.start, p.node.span.stop⟩, full.project ctx,
         .ParenArrow input.head.lead.q.pos input.head.modifier input.head.type_parameters
@@ -64,7 +64,7 @@ private theorem finish_eq (src : Slice U8) (t : full.Parser) (input : Body) (ctx
   simp only [finish, unpacked, needs_colon_eq input hc fields, colon_eq src t.mode p.stop ctx hm,
     Std.bind_ok, hc]
   cases Full.parenNeedsColon ctx input.head.lead.definite a <;>
-    cases Full.parenColon (specSource src) ctx p.stop.val <;> rfl
+    cases Full.parenColon src.spec ctx p.stop.val <;> rfl
 
 private theorem body_eq (input : Body) (ctx : Initial.Context)
     (hc : input.head.lead.q.context = full.project ctx) :
@@ -75,18 +75,18 @@ private theorem body_eq (input : Body) (ctx : Initial.Context)
   simp only [body, hc]
   cases input.head.lead.definite <;> rfl
 
-theorem body_spec (src : Slice U8) (s t : full.Parser) (input : Body) (ctx : Initial.Context)
+theorem body_spec (src : reader.Input) (s t : full.Parser) (input : Body) (ctx : Initial.Context)
     (a : Full.ArrowHead) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : input.head.lead.q.context = full.project ctx) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src input.head.lead.q.depth.val)
     (saved : input.head.lead.saved = s.log.live) (ext : full.Extends s t)
-    (fields : arrow.ParenFields (specSource src) t ctx input.head.start input.head.lead.q.pos
+    (fields : arrow.ParenFields src.spec t ctx input.head.start input.head.lead.q.pos
       input.head.modifier input.head.type_parameters input.parameters input.result input.marker a)
-    (bounds : a.start ≤ input.stop.val ∧ input.stop.val ≤ (specSource src).length)
+    (bounds : a.start ≤ input.stop.val ∧ input.stop.val ≤ src.spec.bytes.length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     body input ⦃ next => Delivers src (input.head.lead.q.depth.val + 1) (cursorPost src a.start s
-      (Full.parenAfterHead (specSource src) ctx input.head.lead.q.pos.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) input.head.lead.q.depth.val)
+      (Full.parenAfterHead src.spec ctx input.head.lead.q.pos.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec input.head.lead.q.depth.val)
         input.head.lead.is_async input.head.lead.definite (.hit a input.stop.val first))) next t ⦄ := by
   simp only [body_eq input ctx hc, WP.spec_ok, Full.parenAfterHead_hit]
   let inner := Full.parenBodyScope ctx input.head.lead.is_async input.head.lead.definite
@@ -97,8 +97,8 @@ theorem body_spec (src : Slice U8) (s t : full.Parser) (input : Body) (ctx : Ini
   apply Delivers.call (Nat.lt_succ_self _)
     (ih.cursorNode (q := child) (ctx := inner) .ConciseBody rfl mode rfl ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) input.stop.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) input.head.lead.q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec input.stop.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec input.head.lead.q.depth.val
       .concise_body inner input.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -124,7 +124,7 @@ theorem body_spec (src : Slice U8) (s t : full.Parser) (input : Body) (ctx : Ini
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨b, _, tr, hit, rel, ht⟩ := reply
-    have progress := Full.incremental_progress (r := .concise_body) rfl bounds.2 hit
+    have progress := Full.Read.incremental_progress (r := .concise_body) rfl bounds.2 hit
     obtain ⟨p, unpacked, valid⟩ := cursor.unpack_spec rel progress.1.le
     have ready := fields.grow more.2.2.1
     have mode' := hm.trans (congrArg specMode more.1.symm)
@@ -132,7 +132,7 @@ theorem body_spec (src : Slice U8) (s t : full.Parser) (input : Body) (ctx : Ini
     simp only [driver.resume, resume, finish_eq src u input ctx a value p unpacked mode' hc ready,
       Full.recoverExpression, Initial.choiceReply, Full.parenArrowFinish]
     by_cases miss : (Full.parenNeedsColon ctx input.head.lead.definite a &&
-        !Full.parenColon (specSource src) ctx p.stop.val) = true
+        !Full.parenColon src.spec ctx p.stop.val) = true
     · simp only [ite_eq_left miss, saved]
       exact rollback_spec h grow
     simp only [ite_eq_right miss, Full.arrowFinish]

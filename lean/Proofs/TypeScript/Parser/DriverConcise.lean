@@ -17,15 +17,15 @@ private theorem project_block (ctx : Initial.Context) :
     simp only [Full.conciseBlockContext, full.project, active, Bool.false_eq_true, ↓reduceIte] <;>
     rfl
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     start src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .concise_body ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_concise_body _ rfl, Full.conciseReply]
   unfold start
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]

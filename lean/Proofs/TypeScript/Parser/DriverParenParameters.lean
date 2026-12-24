@@ -14,26 +14,26 @@ private theorem parameters_eq (head : Head) (ctx : Initial.Context) (pos : Usize
   simp only [parameters, hc]
   cases head.lead.is_async <;> rfl
 
-theorem parameters_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem parameters_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (first : Token) (mods : Option (Initial.Items Full.Node)) (types : Option Full.Delimited)
     (pos : Usize) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : head.lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.lead.q.depth.val)
     (saved : head.lead.saved = s.log.live) (ext : full.Extends s t)
     (start : head.start.val = first.span.start)
-    (modifiers : ∃ value, full.resolveOptional (full.decode (specSource src) t.nodes.val)
+    (modifiers : ∃ value, full.resolveOptional (full.decode src.spec t.nodes.val)
       head.modifier = some value ∧ value.map (Full.arrowSingleton head.lead.q.pos.val) = mods)
-    (resolvedTypes : full.resolveOptionalItems (specSource src) (full.decode (specSource src) t.nodes.val)
+    (resolvedTypes : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)
       head.type_parameters = some (types.map Full.Delimited.items))
-    (seen : ∃ left, Initial.scan (specSource src) pos.val .normal ctx.mode = .ok left ∧
+    (seen : ∃ left, Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok left ∧
       left.kind = .leftParen ∧ first.span.start ≤ left.span.start)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
-    let call := Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val
+    let call := Full.Read.run (Full.incremental Full.driverRules) src.spec head.lead.q.depth.val
     parameters head pos ⦃ next => Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s
-      (Full.parenAfterHead (specSource src) ctx head.lead.q.pos.val call head.lead.is_async
+      (Full.parenAfterHead src.spec ctx head.lead.q.pos.val call head.lead.is_async
         head.lead.definite (Initial.prependReply tr (Initial.bindReply
           (call .parenthesized_head (Full.parenScope ctx head.lead.is_async) pos.val)
-          (Full.parenAfterList (specSource src) ctx call first mods types))))) next t ⦄ := by
+          (Full.parenAfterList src.spec ctx call first mods types))))) next t ⦄ := by
   intro call
   rw [parameters_eq head ctx pos hc, WP.spec_ok]
   let scope := Full.parenScope ctx head.lead.is_async
@@ -41,14 +41,14 @@ theorem parameters_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx 
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t child (.Delimited .ParenthesizedHead) scope rfl hm rfl ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
     (call .parenthesized_head scope pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
   change driver.resume src u (.ParenArrow (.Parameters head)) r ⦃ next out => Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s
     (afterHead src ctx head (Initial.prependReply tr (Initial.bindReply
       (call .parenthesized_head scope pos.val)
-      (Full.parenAfterList (specSource src) ctx call first mods types))))) next out ⦄
+      (Full.parenAfterList src.spec ctx call first mods types))))) next out ⦄
   cases r with
   | Err err =>
     cases err with

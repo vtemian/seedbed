@@ -7,13 +7,13 @@ namespace seedbed_typescript.parser.driver.generic_arrow_head
 
 open Spec.TypeScript
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val)
     (on : Full.driverRules .generic_arrow_head = true) :
     start src s.mode q ⦃ next => Delivers src (q.depth.val + 1)
-      (relatedPost (dispatch.DelimitedValue (specSource src)) s
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (relatedPost (dispatch.DelimitedValue src.spec) s
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) .generic_arrow_head ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_generic_arrow_head _ on, Full.genericArrowHeadReply]
   unfold start

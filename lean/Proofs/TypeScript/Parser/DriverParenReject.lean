@@ -20,7 +20,7 @@ def StageFailure (actual : dispatch.StageError) (why : Initial.Failure) : Prop :
 
 namespace paren_arrow
 
-variable {src : Slice U8} {depth pos : Nat} {s t : full.Parser}
+variable {src : reader.Input} {depth pos : Nat} {s t : full.Parser}
 
 theorem rollback_spec (h : s.log.Valid) (ext : full.Extends s t) :
     rollback t s.log.live ⦃ next u => Delivers src depth (cursorPost src pos s (.fail .miss)) next u ⦄ := by
@@ -43,7 +43,7 @@ theorem reject_spec {lead : Lead} {ctx : Initial.Context} {call : Initial.Call F
     (h : s.log.Valid) (ext : full.Extends s t) (saved : lead.saved = s.log.live)
     (agree : StageFailure e why) :
     reject t lead e ⦃ next u => Delivers src depth (cursorPost src pos s
-      (Full.parenAfterHead (specSource src) ctx lead.q.pos.val call lead.is_async lead.definite
+      (Full.parenAfterHead src.spec ctx lead.q.pos.val call lead.is_async lead.definite
         (.fail why))) next u ⦄ := by
   obtain ⟨q, checkpoint, isAsync, definite⟩ := lead
   change checkpoint = s.log.live at saved

@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.paren_arrow
 
 open Spec.TypeScript
 
-private theorem after_types_spec {src : Slice U8} {s t : full.Parser} (head : Head)
+private theorem after_types_spec {src : reader.Input} {s t : full.Parser} (head : Head)
     (items : full.Items) {ctx : Initial.Context} {first : Token}
     {mods : Option (Initial.Items Full.Node)} {types : Full.Delimited}
     {pos : Usize} {tr : Initial.Derivation}
@@ -15,10 +15,10 @@ private theorem after_types_spec {src : Slice U8} {s t : full.Parser} (head : He
       (some types) pos tr) :
     after_types src t head items pos ⦃ next u => Delivers src (head.lead.q.depth.val + 1)
       (cursorPost src first.span.start s (afterHead src ctx head (Initial.prependReply tr
-        (Full.parenAfterTypes (specSource src) ctx head.lead.is_async (calls src head)
+        (Full.parenAfterTypes src.spec ctx head.lead.is_async (calls src head)
           first mods (some types) pos.val)))) next u ⦄ := by
   simp only [after_types, Full.parenAfterTypes, Full.parenParameters]
-  step as ⟨r, hs⟩
+  step with reader.scan_doc_spec src pos .Normal t.mode as ⟨r, hs⟩
   simp only [specGoal, ← ready.mode] at hs
   rw [← hs]
   cases r with
@@ -26,9 +26,8 @@ private theorem after_types_spec {src : Slice U8} {s t : full.Parser} (head : He
     simp only [specScan, Initial.bindReply, Initial.prependReply]
     exact reject_spec ready.valid ready.ext ready.saved rfl
   | Ok x =>
-    have seen : Initial.scan (specSource src) pos.val .normal ctx.mode = .ok (specToken x) := hs.symm
-    have after := Full.leading_bound (s := (specToken x).span)
-      (ss := (specToken x).leading.map Trivia.span) (Initial.scan_valid seen).1.1
+    have seen : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x) := hs.symm
+    have after := (reader.scan_valid seen).1.1.leading
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show specTokenKind .LeftParen = .leftParen by rfl]
@@ -45,22 +44,22 @@ private theorem after_types_spec {src : Slice U8} {s t : full.Parser} (head : He
     rw [WP.spec_ok]
     exact done
 
-theorem before_types_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem before_types_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (first : Token) (mods : Option (Initial.Items Full.Node)) (pos : Usize) (tr : Initial.Derivation)
     (generic : Bool) (hm : ctx.mode = specMode t.mode) (hc : head.lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.lead.q.depth.val)
     (saved : head.lead.saved = s.log.live) (ext : full.Extends s t)
     (start : head.start.val = first.span.start)
-    (modifiers : ∃ value, full.resolveOptional (full.decode (specSource src) t.nodes.val)
+    (modifiers : ∃ value, full.resolveOptional (full.decode src.spec t.nodes.val)
       head.modifier = some value ∧ value.map (Full.arrowSingleton head.lead.q.pos.val) = mods)
-    (seen : ∃ left, Initial.scan (specSource src) pos.val .normal ctx.mode = .ok left ∧
+    (seen : ∃ left, Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok left ∧
       left.kind = (if generic then .less else .leftParen) ∧ first.span.start ≤ left.span.start)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
     (hnone : head.type_parameters = none) :
-    let call := Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val
+    let call := Full.Read.run (Full.incremental Full.driverRules) src.spec head.lead.q.depth.val
     before_types head pos generic ⦃ next => Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s
-      (Full.parenAfterHead (specSource src) ctx head.lead.q.pos.val call head.lead.is_async
-        head.lead.definite (Initial.prependReply tr (Full.parenBeforeTypes (specSource src)
+      (Full.parenAfterHead src.spec ctx head.lead.q.pos.val call head.lead.is_async
+        head.lead.definite (Initial.prependReply tr (Full.parenBeforeTypes src.spec
           ctx head.lead.is_async generic call first mods pos.val)))) next t ⦄ := by
   intro call
   obtain ⟨left, hs, kind, lo⟩ := seen
@@ -76,7 +75,7 @@ theorem before_types_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ct
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t child (.Delimited .GenericArrowHead) ctx rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
     (call .generic_arrow_head ctx pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -84,7 +83,7 @@ theorem before_types_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ct
     Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s
       (afterHead src ctx head (Initial.prependReply tr (Initial.bindReply
         (call .generic_arrow_head ctx pos.val) (fun types next =>
-          Full.parenAfterTypes (specSource src) ctx head.lead.is_async call first mods
+          Full.parenAfterTypes src.spec ctx head.lead.is_async call first mods
             (some types) next))))) next out ⦄
   cases r with
   | Err err =>
@@ -108,7 +107,7 @@ theorem before_types_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ct
     have hb : first.span.start ≤ span.stop.val := lo.trans (beginEq.ge.trans rel.bounds.1)
     have mode := hm.trans (congrArg specMode more.1.symm)
     obtain ⟨v, hm, eq⟩ := modifiers
-    have resolved : full.resolveOptionalItems (specSource src) (full.decode (specSource src)
+    have resolved : full.resolveOptionalItems src.spec (full.decode src.spec
         u.nodes.val) (some items) = some (some types.items) :=
       Option.map_eq_some_iff.mpr ⟨types.items, rel.inner.2, rfl⟩
     have ready : Ready src s u { head with type_parameters := some items } ctx first mods
