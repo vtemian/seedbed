@@ -578,11 +578,10 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),
         #[rustfmt::skip]
         K::ArrayBindingPattern(xs) | K::ObjectBindingPattern(xs)
-        | K::VariableDeclarationList(_, xs, _)
+        | K::VariableDeclarationList(_, xs, _) | K::ModuleBlock(xs) | K::Block(xs, _)
         | K::HeritageClause(_, xs) | K::ImportAttributes(_, xs, _)
         | K::CaseBlock(xs) | K::DefaultClause(xs) | K::NamedImports(xs) | K::NamedExports(xs) | K::TypeLiteral(xs)
         | K::TupleType(xs) | K::IntersectionType(xs) | K::UnionType(xs) | K::JsxAttributes(xs)
-        | K::ModuleBlock(xs) | K::Block(xs, _)
         | K::ArrayLiteralExpression(xs, _) | K::ObjectLiteralExpression(xs, _) => t.items(xs),
         K::BreakStatement(i) | K::ContinueStatement(i) | K::ReturnStatement(i) => t.optional(*i),
         K::ImportDeclaration(..) | K::ExportDeclaration(..) | K::ModuleDeclaration { .. } => {

@@ -762,6 +762,22 @@ fn enter_secondary(
             inner,
             Frame::Retry(inner, Next::ModuleAmbient),
         ),
+        Rule::Node(NodeRule::JsxElement) => begin_jsx(src, state, inner, JsxRule::Element),
+        Rule::Node(NodeRule::JsxFragment) => begin_jsx(src, state, inner, JsxRule::Fragment),
+        Rule::Node(NodeRule::JsxOpeningElement) => begin_jsx(src, state, inner, JsxRule::Opening),
+        Rule::Node(NodeRule::JsxSelfClosingElement) => {
+            begin_jsx(src, state, inner, JsxRule::Single)
+        }
+        Rule::Node(NodeRule::JsxChild) => begin_jsx(src, state, inner, JsxRule::Child),
+        Rule::Items(ItemsRule::JsxChildren) => begin_jsx(src, state, inner, JsxRule::Children),
+        Rule::Node(NodeRule::JsxAttribute) => begin_jsx(src, state, inner, JsxRule::Attribute),
+        Rule::Node(NodeRule::JsxAttributes) => begin_jsx(src, state, inner, JsxRule::Attributes),
+        Rule::Node(NodeRule::JsxAttributeValue) => begin_jsx(src, state, inner, JsxRule::Value),
+        Rule::Node(NodeRule::JsxExpression) => begin_jsx(src, state, inner, JsxRule::Expression),
+        Rule::Node(NodeRule::JsxSpreadAttribute) => {
+            begin_jsx(src, state, inner, JsxRule::SpreadAttribute)
+        }
+        Rule::Node(NodeRule::JsxSpreadChild) => begin_jsx(src, state, inner, JsxRule::SpreadChild),
         Rule::Items(ItemsRule::DecoratorList) => decorators::start(state, inner),
         Rule::Items(ItemsRule::TypeMemberList) => type_members::start(src, state, inner),
         Rule::Node(NodeRule::TupleElementType) => Step::Call(
@@ -1032,22 +1048,6 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::JsdocFunctionType) => jsdoc::start(src, state, inner),
         Rule::Node(NodeRule::JsdocParameter) => jsdoc::parameter(src, state.mode, inner),
         Rule::Delimited(DelimitedRule::JsdocParameters) => jsdoc::parameters(src, state, inner),
-        Rule::Node(NodeRule::JsxElement) => begin_jsx(src, state, inner, JsxRule::Element),
-        Rule::Node(NodeRule::JsxFragment) => begin_jsx(src, state, inner, JsxRule::Fragment),
-        Rule::Node(NodeRule::JsxOpeningElement) => begin_jsx(src, state, inner, JsxRule::Opening),
-        Rule::Node(NodeRule::JsxSelfClosingElement) => {
-            begin_jsx(src, state, inner, JsxRule::Single)
-        }
-        Rule::Node(NodeRule::JsxChild) => begin_jsx(src, state, inner, JsxRule::Child),
-        Rule::Items(ItemsRule::JsxChildren) => begin_jsx(src, state, inner, JsxRule::Children),
-        Rule::Node(NodeRule::JsxAttribute) => begin_jsx(src, state, inner, JsxRule::Attribute),
-        Rule::Node(NodeRule::JsxAttributes) => begin_jsx(src, state, inner, JsxRule::Attributes),
-        Rule::Node(NodeRule::JsxAttributeValue) => begin_jsx(src, state, inner, JsxRule::Value),
-        Rule::Node(NodeRule::JsxExpression) => begin_jsx(src, state, inner, JsxRule::Expression),
-        Rule::Node(NodeRule::JsxSpreadAttribute) => {
-            begin_jsx(src, state, inner, JsxRule::SpreadAttribute)
-        }
-        Rule::Node(NodeRule::JsxSpreadChild) => begin_jsx(src, state, inner, JsxRule::SpreadChild),
         Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
         Rule::Node(NodeRule::TypeQuery) => type_query::start(src, state, inner),
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Terminator(_) => {
