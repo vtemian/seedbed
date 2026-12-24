@@ -1340,6 +1340,13 @@ singleton ending just after the comma. A matching tail keeps its
 end and receives the first node at the front. Errors from either
 child still propagate.
 
+`linked/MatchSubject.antt` compares `parse_subject_expr` using
+the same comma and list proof as tuple displays. A trailing comma
+alone makes a tuple. The node spans the subject through the last
+item or trailing comma. A miss retries the named expression at the
+original position with the updated parser. Errors propagate without
+retrying. The expression and comma loop keep their input conditions.
+
 `linked/Display.antt` checks both delimiters and the list write for
 tuple, list and set expressions, bracketed and parenthesized sequence
 patterns, deletion tuples and lists, and list assignment targets.

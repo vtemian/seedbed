@@ -1680,6 +1680,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.star_targets_tuple.ensures.targets f"), 1)
         self.assertIn("parse_star_targets-returns-in_err-budget-clause-targets", proof)
 
+    def test_match_subject_falls_back_only_if_the_tuple_misses(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.match_subject(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-found", "-else-found", "-then-not-at", "-in_err-found-2", "-in_err-elts", ""):
+            body = proof.split(f"subject_tuple-returns{suffix}-clause-action known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_star_named_expression-found.ensures.named", body)
+            self.assertEqual("ensures.gather" in body, suffix in ("-in_err-found-2", "-in_err-elts", ""))
+            self.assertEqual("known.add_list-elts.ensures.model" in body, suffix in ("-in_err-elts", ""))
+            self.assertEqual("known.finish.ensures.model" in body, not suffix)
+        for suffix in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
+            body = proof.split(f"parse_subject_expr-returns{suffix}-clause-action known =", 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.subject_tuple-found.ensures.action" in body, suffix != "-in_err-budget")
+            self.assertEqual("known.parse_named_expression.ensures.named" in body, not suffix)
+
     def test_sequence_front_requires_the_comma_and_prepends_only_to_a_matching_tail(self):
         for name in ("parser/expression", "parser/pattern"):
             path = f"src/{name}.rt"

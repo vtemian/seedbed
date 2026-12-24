@@ -5339,7 +5339,7 @@ def target_atoms(target):
               evidence=expression_depth(cases))
 
 
-def sequence_front(target):
+def front_calls(first, label, rest):
     tail = {
         "-in_err-found-2": "inl (known.in_err-found-2.field-0, known.in_err-found-2.is, refl, refl)",
         "": """inr (elim known.match-found-2.branch [
@@ -5349,17 +5349,56 @@ def sequence_front(target):
                   way.singleton_seq.ensures.model, grind default_tactic))
             ])""",
     }
+    finish = {"-then-not-at": "inr (grind default_tactic)"}
+    for path, end in tail.items():
+        call = f"known.{rest}-found"
+        finish[path] = f"inl (grind default_tactic, ({call}.result, {call}.ensures.gather, {end}))"
+    return child_call(first, finish, f"known.{first}-found.ensures.{label}")
+
+
+def match_subject(target):
+    first = "parse_star_named_expression"
+    rest = "parse_star_named_expressions"
+    front = front_calls(first, "named", rest)
+    branches = {}
+    for path, child, result, after in (
+        ("-in_err-found", first, "Err known.in_err-found.field-0",
+         "inl (known.in_err-found.field-0, refl, refl, known.end-state)"),
+        ("-else-found", first, "Ok None", "inr (inl (refl, grind default_tactic))"),
+        ("-then-not-at", first, "Ok None", "inr (inl (refl, grind default_tactic))"),
+        ("-in_err-found-2", rest, "Err known.in_err-found-2.field-0",
+         "inl (known.in_err-found-2.field-0, refl, refl, known.end-state)"),
+    ):
+        branches[path] = f"(λ p pos. (known.borrow-{child}.new, {result}, {front[path]}, {after}))"
+    hit = "record { value = known.match-found-2.value-field-0; end = known.match-found-2.value-field-1 }"
+    for path, variant, ids, finish in (
+        ("-in_err-elts", "err", "Err known.in_err-elts.field-0", "(refl, known.end-state)"),
+        ("", "ok", "Ok known.in_ok-elts.field-0", "known.finish.ensures.model"),
+    ):
+        branches[path] = f"""(λ p pos. (known.borrow-{rest}.new, Ok (Some {hit}), {front[""]},
+            inr (inr ({hit}, refl, λ v items.
+              (known.args.pos, known.match-found-2.value-field-0, pos, items,
+               (known.borrow-add_list.new, {ids},
+                grind only (known.deref-2.ensures.value, known.in_{variant}-elts.is, known.add_list-elts.ensures.model),
+                {finish}))))))"""
+    choices = native_choices.descending(choice_evidence(
+        "subject_tuple", "known.parse_named_expression.ensures.named", "known.subject_tuple-found.ensures.action"))
+    for name, signature, result, proof, facts in (
+        ("subject_tuple", native_atoms.signature("subject_tuple"), "Tuple", "subject_tuple_model", branches),
+        ("parse_subject_expr", pattern_signature("parse_subject_expr"), "Subject", "subject_expr_model", choices),
+    ):
+        paths(target, "parser/pattern", name, signature, "MatchSubject", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="action")
+
+
+def sequence_front(target):
     for module, name, first, label, rest, result, proof in (
         ("expression", "tuple_items", "parse_star_named_expression", "named",
          "parse_star_named_expressions", "Items", "tuple_front"),
         ("pattern", "parse_open_sequence_pattern", "parse_maybe_star_pattern", "ordered",
          "parse_maybe_sequence_pattern", "Open", "pattern_front"),
     ):
-        finish = {"-then-not-at": "inr (grind default_tactic)"}
-        for path, end in tail.items():
-            call = f"known.{rest}-found"
-            finish[path] = f"inl (grind default_tactic, ({call}.result, {call}.ensures.gather, {end}))"
-        cases = child_call(first, finish, f"known.{first}-found.ensures.{label}")
+        cases = front_calls(first, label, rest)
         signature = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Vec<NodeId>>"
         if module == "pattern":
             signature = pattern_signature(name).replace("Step<NodeId>", "Step<Vec<NodeId>>")
@@ -6354,7 +6393,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
                "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan",
                "AssignedTargets", "ChainedAssignment", "Assignment", "StarredParameter", "TypeVariable", "TypeParameters", "TypeAlias",
-               "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
+               "SequenceFront", "MatchSubject", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -6560,6 +6599,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     chained_assignment(target)
     assignment(target)
     sequence_front(target)
+    match_subject(target)
     import_names(target)
     import_statement(target)
     import_star(target)
