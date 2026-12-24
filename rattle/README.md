@@ -2957,6 +2957,10 @@ content of a plain literal for emptiness in its own raw mode. A joined part expa
 node list. Other parts use the node after the space check. Each case propagates the
 first allocation error and the parser state at that error.
 
+`linked/StringEdges.antt` connects both delimiter tests to the token equality proofs
+for formatted strings and template strings. Each test checks the formatted token first
+and tries the template token only on a mismatch.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

@@ -5592,6 +5592,13 @@ def part_items(target):
           witnesses=("shape_of.result", "shape_of.ensures.model"), evidence=branches)
 
 
+def string_edges(target):
+    for edge in ("start", "end"):
+        name = f"is_string_{edge}"
+        paths(target, "parser/string", name, f"fn {name}(kind: TokenKind) -> bool",
+              "StringEdges", edge.title(), f"string_{edge}_model", (), ("kind",))
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8092,7 +8099,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
-               "PartItems",
+               "PartItems", "StringEdges",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8292,6 +8299,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     text_is_empty(target)
     content_range(target)
     part_items(target)
+    string_edges(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

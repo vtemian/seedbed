@@ -3979,6 +3979,18 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.node_item.ensures.model", proof)
         self.assertEqual(proof.count(".in_err-room_for"), 6)
 
+    def test_string_edges_use_their_own_token_kind_comparisons(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.string_edges(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        for edge in ("start", "end"):
+            self.assertIn(f"stringedges.{edge.title()} kind result", linked)
+            self.assertIn(f"is_string_{edge}-returns-clause-model known = string_{edge}_model known.args.kind",
+                          self.lib.read_text())
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

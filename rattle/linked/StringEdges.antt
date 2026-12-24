@@ -1,0 +1,53 @@
+from ml.Aeneas.Std.WP use WP-Spec
+from ml.Base.Data use Bool, Bool-coded, true
+from ml.Base.Explicit use Eqᵖ, Iffᵖ, ↔ᵖ_mp, ↔ᵖ_mpr, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Proofs.Parser.FstringEnclosing use tokenkind_eq-fstring_start, tokenkind_eq-tstring_start,
+    tokenkind_eq-fstring_end, tokenkind_eq-tstring_end
+from ml.SeedbedPython.FunsPart001 use TokenKind-core_cmp_partial_eq_token_kind-eq as equal,
+    seedbed_python-parser-string-is_string-start as opening, seedbed_python-parser-string-is_string-end as closing
+from ml.SeedbedPython.Types use TokenKind, TokenKind-coded, TokenKind-fstring_start-con as fs,
+    TokenKind-tstring_start-con as ts, TokenKind-fstring_end-con as fe, TokenKind-tstring_end-con as te
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Conditions use either
+from Rattle.seedbed_python.specs.Kinds use unproject, undo
+from Rattle.seedbed_python.specs.Lookahead use Test, settle, done
+from std.Logic use ◌↔◌, ◌⊎◌
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+test : (k t : TokenKind) →
+    WP-Spec ⦃cα = Bool-coded⦄ (equal k t) (λ v. Iffᵖ (Eqᵖ Bool v true) (Eqᵖ TokenKind k t)) →
+    Test (equal k t) (project.token-TokenKind k ≡ project.token-TokenKind t)
+test k t proof =
+    let E = Eqᵖ TokenKind k t in
+    let r = complete Bool-coded (equal k t) (λ v. Iffᵖ (Eqᵖ Bool v true) E) proof in
+    let T = Eqᵖ Bool r.0 true in
+    (r.0, r.1, (λ yes. ap project.token-TokenKind (≡ᵖ_elim TokenKind TokenKind-coded k t
+        (↔ᵖ_mp T E r.2 (≡ᵖ_intro Bool r.0 true yes))),
+        λ h. ≡ᵖ_elim Bool Bool-coded r.0 true (↔ᵖ_mpr T E r.2
+          (≡ᵖ_intro TokenKind k t (sym (undo k) ∙ ap unproject h ∙ undo t)))))
+
+abbrev Opens : rt.token-TokenKind → Type 0
+Opens k = (k ≡ rt.FstringStart) ⊎ (k ≡ rt.TstringStart)
+
+abbrev Closes : rt.token-TokenKind → Type 0
+Closes k = (k ≡ rt.FstringEnd) ⊎ (k ≡ rt.TstringEnd)
+
+abbrev pub Start : rt.token-TokenKind → Bool → Type 0
+Start k b = (t : TokenKind) → k ≡ project.token-TokenKind t → opening t ≡ done b
+
+abbrev pub End : rt.token-TokenKind → Bool → Type 0
+End k b = (t : TokenKind) → k ≡ project.token-TokenKind t → closing t ≡ done b
+
+pub string_start_model : (k : rt.token-TokenKind) (b : Bool) → ((b ≡ true) ↔ Opens k) → Start k b
+string_start_model k b h t eq =
+    let a = either (test t fs (tokenkind_eq-fstring_start t)) (test t ts (tokenkind_eq-tstring_start t)) in
+    let z = settle a b (subst (λ x. (b ≡ true) ↔ Opens x) eq h) in
+    z.1 ∙ ap done (sym z.2)
+
+pub string_end_model : (k : rt.token-TokenKind) (b : Bool) → ((b ≡ true) ↔ Closes k) → End k b
+string_end_model k b h t eq =
+    let a = either (test t fe (tokenkind_eq-fstring_end t)) (test t te (tokenkind_eq-tstring_end t)) in
+    let z = settle a b (subst (λ x. (b ≡ true) ↔ Closes x) eq h) in
+    z.1 ∙ ap done (sym z.2)
