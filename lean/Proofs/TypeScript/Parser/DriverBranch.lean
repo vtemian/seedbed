@@ -5,14 +5,14 @@ namespace seedbed_typescript.parser.driver.branch
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {kw : Token} {pos : Nat} {test yes : Full.Node}
   {testId yesId : full.NodeId}
 
 private theorem Ready.test_spec (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) :
     child lead .Test ⦃ next => HeadGoal src s lead ctx pos first
-      (Full.branchTest (specSource src) ctx lead.q.pos.val (read src lead) kw) next t ⦄ := by
+      (Full.branchTest src.spec ctx lead.q.pos.val (read src lead) kw) next t ⦄ := by
   let request := {lead.q with context := {lead.q.context with allow_in := true}}
   have hc : request.context = full.project (ctx.enter .allowIn) := by
     simp only [request, h.context]
@@ -21,7 +21,7 @@ private theorem Ready.test_spec (pos : Nat) (h : Ready src s t lead ctx first)
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t request (.Node .Expression) (ctx.enter .allowIn) rfl h.mode hc h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) lead.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec lead.q.pos.val) t r u
     (read src lead .expression (ctx.enter .allowIn) lead.q.pos.val) at post
   simp only [driver.resume, resume_statement]
   cases r with
@@ -35,7 +35,7 @@ private theorem Ready.test_spec (pos : Nat) (h : Ready src s t lead ctx first)
     split <;> rfl
   | Ok x =>
     obtain ⟨more, v, _, tr, hit, rel, seen⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     have ready := h.move item.stop more (valid.lo.trans valid.gap) valid.bound (tr := tr) seen
     simp only [resume, unpacked, advance_eq, Std.bind_ok, Full.branchTest,
       Full.statementRead, hit, valid.end_eq, Full.recoverExpression, Initial.choiceReply,
@@ -44,7 +44,7 @@ private theorem Ready.test_spec (pos : Nat) (h : Ready src s t lead ctx first)
 private theorem Ready.opening_spec (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) :
     opening src t lead ⦃ next out => HeadGoal src s lead ctx pos first
-      (Full.branchOpen (specSource src) ctx lead.q.pos.val (read src lead) kw) next out ⦄ := by
+      (Full.branchOpen src.spec ctx lead.q.pos.val (read src lead) kw) next out ⦄ := by
   rw [opening, Full.branchOpen]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .LeftParen .Required ctx
     h.mode h.ext.2.1 trivial)
@@ -68,11 +68,11 @@ private theorem Ready.opening_spec (pos : Nat) (h : Ready src s t lead ctx first
     rw [WP.spec_ok]
     exact delivered
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .if_statement ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_if_statement _ rfl, Full.ifReply]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]

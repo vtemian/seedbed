@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.branch
 
 open Spec.TypeScript
 
-structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : lead.q.context = full.project ctx
@@ -20,24 +20,24 @@ structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initia
   ext : full.Extends s t
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
   lo : lead.start.val ≤ lead.q.pos.val
-  hi : lead.q.pos.val ≤ (specSource src).length
+  hi : lead.q.pos.val ≤ src.spec.bytes.length
 
 def Lead.moved (lead : Lead) (p : Usize) : Lead := {lead with q := {lead.q with pos := p}}
 
 theorem advance_eq (lead : Lead) (p : Usize) : advance lead p = ok (lead.moved p) := rfl
 
-abbrev read (src : Slice U8) (lead : Lead) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
+abbrev read (src : reader.Input) (lead : Lead) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
 
-abbrev Goal (src : Slice U8) (s : full.Parser) (lead : Lead) (a : Initial.Reply Full.Node) :=
+abbrev Goal (src : reader.Input) (s : full.Parser) (lead : Lead) (a : Initial.Reply Full.Node) :=
   Delivers src (lead.q.depth.val + 1) (nodePost src s a)
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {kw : Token} {pos : Nat} {test yes : Full.Node}
   {testId yesId : full.NodeId}
 
 theorem Ready.move (h : Ready src s t lead ctx first) (p : Usize)
-    (more : full.Extends t u) (lo : lead.q.pos.val ≤ p.val) (hi : p.val ≤ (specSource src).length)
+    (more : full.Extends t u) (lo : lead.q.pos.val ≤ p.val) (hi : p.val ≤ src.spec.bytes.length)
     {tr : Initial.Derivation}
     (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     Ready src s u (lead.moved p) ctx (first.append tr) :=
@@ -49,7 +49,7 @@ theorem Ready.failure_spec {rel : full.Parser → dispatch.Value → Full.Node �
     (phase : Phase) (post : dispatch.StagePost rel t (.Err err) u z)
     (answer : Initial.Reply Full.Node)
     (eq : ∀ why, z = .fail why →
-      answer = Full.recoverExpression (specSource src) ctx lead.q.pos.val (.fail why)) :
+      answer = Full.recoverExpression src.spec ctx lead.q.pos.val (.fail why)) :
     resume src u lead phase (.Err err) ⦃ next out => Goal src s lead answer next out ⦄ := by
   obtain ⟨ext, result⟩ := post
   have grow := h.ext.trans ext
@@ -76,15 +76,15 @@ theorem Ready.failure_spec {rel : full.Parser → dispatch.Value → Full.Node �
 
 theorem Ready.emit_spec {no : Option Full.Node} {noId : Option full.NodeId}
     (h : Ready src s t lead ctx first)
-    (testRel : full.Means (specSource src) t testId test)
-    (yesRel : full.Means (specSource src) t yesId yes)
-    (noRel : full.resolveOptional (full.decode (specSource src) t.nodes.val) noId = some no)
+    (testRel : full.Means src.spec t testId test)
+    (yesRel : full.Means src.spec t yesId yes)
+    (noRel : full.resolveOptional (full.decode src.spec t.nodes.val) noId = some no)
     (ending : (no.getD yes).span.stop = lead.q.pos.val) :
     emit t lead testId yesId noId ⦃ next out => Goal src s lead
       (.hit (Full.branchNode ctx lead.start.val test yes no) lead.q.pos.val first) next out ⦄ := by
   let node : full.Node :=
     ⟨⟨lead.start, lead.q.pos⟩, lead.q.context, .IfStatement testId yesId noId⟩
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val) node =
+  have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val) node =
       some (Full.branchNode ctx lead.start.val test yes no) := by
     unfold full.Means at testRel yesRel
     rw [full.decodeNode, ite_eq_left ⟨h.lo, h.hi⟩]

@@ -5,25 +5,25 @@ namespace seedbed_typescript.parser.driver.branch
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {kw : Token} {pos : Nat} {test yes : Full.Node}
   {testId yesId : full.NodeId}
 
-abbrev HeadGoal (src : Slice U8) (s : full.Parser) (lead : Lead) (ctx : Initial.Context)
+abbrev HeadGoal (src : reader.Input) (s : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (pos : Nat) (first : Initial.Derivation) (a : Initial.Reply Full.BranchHead) :=
-  Goal src s lead (Full.branchAfterHead (specSource src) ctx pos (read src lead)
+  Goal src s lead (Full.branchAfterHead src.spec ctx pos (read src lead)
     (Initial.prependReply first a))
 
 private theorem Ready.then_spec (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val)
-    (testRel : full.Means (specSource src) t testId test) :
+    (testRel : full.Means src.spec t testId test) :
     child lead (.Then testId) ⦃ next => HeadGoal src s lead ctx pos first
-      (Full.branchThen (specSource src) ctx lead.q.pos.val (read src lead) kw test) next t ⦄ := by
+      (Full.branchThen src.spec ctx lead.q.pos.val (read src lead) kw test) next t ⦄ := by
   simp only [child, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t lead.q (.Node .Statement) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.NodeValue src.spec) t r u
     (read src lead .statement ctx lead.q.pos.val) at post
   simp only [driver.resume, resume_statement]
   cases r with
@@ -39,7 +39,7 @@ private theorem Ready.then_spec (pos : Nat) (h : Ready src s t lead ctx first)
     obtain ⟨more, v, _, tr, hit, ⟨item, rfl, rfl, span, resolved⟩, seen⟩ := post
     have bounds := resolved.bounds
     rw [span] at bounds
-    have next := h.move item.span.stop more (Initial.run_hit_le hit) bounds.2 (tr := tr) seen
+    have next := h.move item.span.stop more (Full.Read.run_hit_le hit) bounds.2 (tr := tr) seen
     have last : v.span.stop = item.span.stop.val := congrArg Span.stop span
     let history : Initial.Derivation :=
       ⟨first.tokens ++ tr.tokens,
@@ -47,16 +47,16 @@ private theorem Ready.then_spec (pos : Nat) (h : Ready src s t lead ctx first)
     have ready : Ready src s u (lead.moved item.span.stop) ctx history :=
       ⟨next.mode, next.context, next.log, next.width, next.children, next.saved, next.ext,
         next.tokens, next.lo, next.hi⟩
-    have body : Full.branchBody (specSource src) ctx lead.q.pos.val (read src lead) =
+    have body : Full.branchBody src.spec ctx lead.q.pos.val (read src lead) =
         .hit v item.span.stop.val tr := by rw [Full.branchBody, hit]; rfl
     simp only [resume, advance_eq, Std.bind_ok, Full.branchThen_hit _ _ body, start]
     exact ready.alternative_spec (testRel.grow more.2.2.1) resolved last
 
 theorem Ready.close_spec (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val)
-    (testRel : full.Means (specSource src) t testId test) :
+    (testRel : full.Means src.spec t testId test) :
     close src t lead testId ⦃ next out => HeadGoal src s lead ctx pos first
-      (Full.branchClose (specSource src) ctx lead.q.pos.val (read src lead) kw test) next out ⦄ := by
+      (Full.branchClose src.spec ctx lead.q.pos.val (read src lead) kw test) next out ⦄ := by
   rw [close, Full.branchClose]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .RightParen .Required ctx
     h.mode h.ext.2.1 trivial)

@@ -5,23 +5,23 @@ namespace seedbed_typescript.parser.driver.branch
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {kw : Token} {pos : Nat} {test yes : Full.Node}
   {testId yesId : full.NodeId}
 
 private theorem Ready.else_spec (previous word : Initial.Derivation) (p : Nat)
     (h : Ready src s t lead ctx (previous.append word))
-    (testRel : full.Means (specSource src) t testId test)
-    (yesRel : full.Means (specSource src) t yesId yes) :
+    (testRel : full.Means src.spec t testId test)
+    (yesRel : full.Means src.spec t yesId yes) :
     child lead (.Else testId yesId) ⦃ next => Goal src s lead
       (Initial.prependReply previous (Full.branchLast ctx lead.start.val p test yes
-        (Initial.prependReply word (Full.branchBody (specSource src) ctx lead.q.pos.val
+        (Initial.prependReply word (Full.branchBody src.spec ctx lead.q.pos.val
           (read src lead))))) next t ⦄ := by
   simp only [child, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t lead.q (.Node .Statement) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.NodeValue src.spec) t r u
     (read src lead .statement ctx lead.q.pos.val) at post
   simp only [driver.resume, resume_statement]
   cases r with
@@ -37,7 +37,7 @@ private theorem Ready.else_spec (previous word : Initial.Derivation) (p : Nat)
     obtain ⟨more, v, _, tr, hit, ⟨item, rfl, rfl, span, resolved⟩, seen⟩ := post
     have bounds := resolved.bounds
     rw [span] at bounds
-    have next := h.move item.span.stop more (Initial.run_hit_le hit) bounds.2 (tr := tr) seen
+    have next := h.move item.span.stop more (Full.Read.run_hit_le hit) bounds.2 (tr := tr) seen
     have last : v.span.stop = item.span.stop.val := congrArg Span.stop span
     let history : Initial.Derivation := previous.append
       (⟨word.tokens ++ tr.tokens,
@@ -45,7 +45,7 @@ private theorem Ready.else_spec (previous word : Initial.Derivation) (p : Nat)
     have ready : Ready src s u (lead.moved item.span.stop) ctx history :=
       ⟨next.mode, next.context, next.log, next.width, next.children, next.saved, next.ext,
         by simp [history, seen, h.tokens, Initial.Derivation.append], next.lo, next.hi⟩
-    have final : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    have final : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.id) = some (some v) := Option.map_eq_some_iff.mpr ⟨v, resolved, rfl⟩
     rw [Full.branchBody, hit]
     simp only [resume, advance_eq, Std.bind_ok]
@@ -55,10 +55,10 @@ private theorem Ready.else_spec (previous word : Initial.Derivation) (p : Nat)
       ready.emit_spec (testRel.grow more.2.2.1) (yesRel.grow more.2.2.1) final last
 
 theorem Ready.alternative_spec (h : Ready src s t lead ctx first)
-    (testRel : full.Means (specSource src) t testId test)
-    (yesRel : full.Means (specSource src) t yesId yes) (ending : yes.span.stop = lead.q.pos.val) :
+    (testRel : full.Means src.spec t testId test)
+    (yesRel : full.Means src.spec t yesId yes) (ending : yes.span.stop = lead.q.pos.val) :
     alternative src t lead testId yesId ⦃ next out => Goal src s lead
-      (Initial.prependReply first (Full.branchElse (specSource src) ctx lead.start.val
+      (Initial.prependReply first (Full.branchElse src.spec ctx lead.start.val
         lead.q.pos.val (read src lead) test yes)) next out ⦄ := by
   rw [alternative, Full.branchElse]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .KwElse (.Word lead.q.context) ctx

@@ -10,10 +10,10 @@ namespace seedbed_typescript.parser.driver.control
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {first : Initial.Derivation}
 
-structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : lead.q.context = full.project ctx
@@ -24,29 +24,29 @@ structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initia
   ext : full.Extends s t
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
   lo : lead.start.val ≤ lead.q.pos.val
-  hi : lead.q.pos.val ≤ (specSource src).length
+  hi : lead.q.pos.val ≤ src.spec.bytes.length
 
 def Lead.moved (lead : Lead) (p : Usize) : Lead := {lead with q := {lead.q with pos := p}}
 
 theorem advance_eq (lead : Lead) (p : Usize) : advance lead p = ok (lead.moved p) := rfl
 
-abbrev read (src : Slice U8) (lead : Lead) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
+abbrev read (src : reader.Input) (lead : Lead) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
 
-abbrev Goal (src : Slice U8) (s : full.Parser) (lead : Lead) (first : Initial.Derivation)
+abbrev Goal (src : reader.Input) (s : full.Parser) (lead : Lead) (first : Initial.Derivation)
     (a : Initial.Reply Full.Node) :=
   Delivers src (lead.q.depth.val + 1) (nodePost src s (Initial.prependReply first a))
 
-abbrev Opt (src : Slice U8) (t : full.Parser) (id : Option full.NodeId) (x : Option Full.Node) :=
-  full.resolveOptional (full.decode (specSource src) t.nodes.val) id = some x
+abbrev Opt (src : reader.Input) (t : full.Parser) (id : Option full.NodeId) (x : Option Full.Node) :=
+  full.resolveOptional (full.decode src.spec t.nodes.val) id = some x
 
 theorem some_opt {i : full.NodeId} {v : Full.Node}
-    (h : full.Means (specSource src) t i v) : Opt src t (some i) (some v) := by
+    (h : full.Means src.spec t i v) : Opt src t (some i) (some v) := by
   unfold full.Means at h
   simp [Opt, full.resolveOptional, h]
 
 theorem Ready.move (h : Ready src s t lead ctx first) (p : Usize)
-    (more : full.Extends t u) (lo : lead.q.pos.val ≤ p.val) (hi : p.val ≤ (specSource src).length)
+    (more : full.Extends t u) (lo : lead.q.pos.val ≤ p.val) (hi : p.val ≤ src.spec.bytes.length)
     {tr : Initial.Derivation}
     (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     Ready src s u (lead.moved p) ctx (first.append tr) :=
@@ -59,7 +59,7 @@ theorem Ready.extend (h : Ready src s t lead ctx first) (more : full.Extends t u
     h.ext.trans more, by rw [tokens, h.tokens], h.lo, h.hi⟩
 
 theorem Ready.emit_spec (h : Ready src s t lead ctx first) (kind : full.Kind) (v : Full.Node)
-    (decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+    (decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       ⟨⟨lead.start, lead.q.pos⟩, lead.q.context, kind⟩ = some v) :
     emit t lead kind ⦃ next out => Goal src s lead first (.hit v lead.q.pos.val {}) next out ⦄ := by
   rw [emit]
@@ -79,7 +79,7 @@ theorem Ready.decline_spec (h : Ready src s t lead ctx first) :
 
 theorem Ready.missing_spec (h : Ready src s t lead ctx first) :
     (do let k ← missing_expression src t lead.q.pos; ok (k, t)) ⦃ next out =>
-      Goal src s lead first (Full.missingExpressionReply (specSource src) ctx lead.q.pos.val)
+      Goal src s lead first (Full.missingExpressionReply src.spec ctx lead.q.pos.val)
         next out ⦄ := by
   apply WP.spec_bind (missing_expression_spec src s t ctx lead.q.pos h.mode h.ext
     (depth := lead.q.depth.val + 1))
@@ -87,8 +87,8 @@ theorem Ready.missing_spec (h : Ready src s t lead ctx first) :
   rw [WP.spec_ok]
   unfold Goal
   have eq : Initial.prependReply first
-      (Full.missingExpressionReply (specSource src) ctx lead.q.pos.val) =
-      Full.missingExpressionReply (specSource src) ctx lead.q.pos.val := by
+      (Full.missingExpressionReply src.spec ctx lead.q.pos.val) =
+      Full.missingExpressionReply src.spec ctx lead.q.pos.val := by
     unfold Full.missingExpressionReply
     split <;> rfl
   rw [eq]
