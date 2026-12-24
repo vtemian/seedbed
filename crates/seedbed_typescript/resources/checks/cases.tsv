@@ -1,4 +1,8 @@
 path	mode	alternative	check	expected
+parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
+parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
+parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
+parameter/parameter_check__4.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	pass
 jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
 jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
 jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
