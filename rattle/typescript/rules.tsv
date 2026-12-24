@@ -115,9 +115,9 @@ entity_name	composition	derivation=Modules.Entity,compiler=EntityFields.Named	En
 parse_reference	composition	derivation=Modules.Reference,compiler=ReferenceAgreement.Meaning,choice=ReferenceResult.Result	ReferenceDriver.total
 parse_attributes	composition	derivation=Links.Options,compiler=SourceFields.OptionsMeaning	AttributeDriver.options
 parse_template_type	composition	derivation=Links.TypeTemplate,compiler=TemplateTypeAgreement.Meaning	TemplateDriver.literal
-parse_tuple	composition	derivation=Links.Tuple,compiler=TupleAgreement.Meaning	TupleDriver.total
-parse_tuple_member	composition	derivation=Links.TupleMember,compiler=TupleAgreement.Item	TupleDriver.member
-parse_tuple_type	composition	derivation=Links.TupleValue,compiler=TupleAgreement.Element	TupleValueDriver.total
+parse_tuple	composition	derivation=Links.Tuple,compiler=TupleAgreement.Meaning,choice=TupleResult.Result	TupleDriver.total
+parse_tuple_member	composition	derivation=Links.TupleMember,compiler=TupleAgreement.Item,choice=TupleMemberResult.Checked	TupleDriver.member
+parse_tuple_type	composition	derivation=Links.TupleValue,compiler=TupleAgreement.Element,choice=TupleElementResult.Result	TupleValueDriver.total
 mapped_modifier	terminal	transition=Types.MappedModifier	MappedHeadDriver.modifier
 mapped_parameter	composition	derivation=Links.MappedParameter,compiler=MappedAgreement.Parameter	MappedHeadDriver.parameter
 parse_mapped	composition	derivation=Links.Mapped,compiler=MappedAgreement.Meaning	MappedDriver.total

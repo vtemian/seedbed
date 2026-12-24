@@ -163,6 +163,9 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',choice=InferBoundResult.Result', '')), /Unlisted grammar clause infer_bound choice/)
   assert.throws(() => inventory(table.replace(',choice=OperandResult.Result', '')), /Unlisted grammar clause parse_operand choice/)
   assert.throws(() => inventory(table.replace(',choice=AssertionResult.Result', '')), /Unlisted grammar clause parse_assertion choice/)
+  assert.throws(() => inventory(table.replace(',choice=TupleResult.Result', '')), /Unlisted grammar clause parse_tuple choice/)
+  assert.throws(() => inventory(table.replace(',choice=TupleMemberResult.Checked', '')), /Unlisted grammar clause parse_tuple_member choice/)
+  assert.throws(() => inventory(table.replace(',choice=TupleElementResult.Result', '')), /Unlisted grammar clause parse_tuple_type choice/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
@@ -1407,7 +1410,8 @@ test('typed production evidence requires the exact linked implementation clauses
     'parseTypeOperatorOrHigher', 'parseTypeOperator', 'parsePostfixTypeOrHigher', 'parseInferType',
     'parseTypeParameterOfInferType', 'parseNonArrayType', 'parseLiteralTypeNode', 'parseParenthesizedType',
     'parseJSDocAllType', 'parseJSDocUnknownOrNullableType', 'parseJSDocNonNullableType',
-    'parseAssertsTypePredicate', 'parseThisTypeNode', 'parseThisTypePredicate', 'parseKeywordAndNoDot'
+    'parseAssertsTypePredicate', 'parseThisTypeNode', 'parseThisTypePredicate', 'parseKeywordAndNoDot',
+    'parseTupleType', 'parseTupleElementNameOrTupleElementType', 'parseTupleElementType'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1455,6 +1459,10 @@ test('typed production evidence requires the exact linked implementation clauses
     /parse_assertion choice/)
   assert.throws(change('abbrev pub reservedError :', ''), /Missing compiler predicate for parseAssertsTypePredicate/)
   assert.throws(change('pub parseKeywordAndNoDot :', ''), /Missing typed evidence parseKeywordAndNoDot/)
+  assert.throws(change('tuple_result.Result 256 mark p.old', 'tuple_result.Result 256 mark p.new'), /parse_tuple choice/)
+  assert.throws(change('tuple_member.Checked 256 p.old', 'tuple_member.Checked 256 p.new'), /parse_tuple_member choice/)
+  assert.throws(change('tuple_element.Result 256 p.old', 'tuple_element.Result 256 p.new'), /parse_tuple_type choice/)
+  assert.throws(change('abbrev pub TupleOptional :', ''), /Missing compiler predicate for parseTupleElementType/)
   assert.throws(change('pub parseLiteralTypeNode :', ''), /Missing typed evidence parseLiteralTypeNode/)
   assert.throws(change('parseJSDocUnknownOrNullableType\tmapped\tparse_base',
     'parseJSDocUnknownOrNullableType\tmapped\tparse_operand'), /Unmapped evidence parseJSDocUnknownOrNullableType/)

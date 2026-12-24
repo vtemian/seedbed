@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.RuleBudget use bound
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+from Rattle.seedbed_typescript.specs.Induction use agreement as unique-run
+from Rattle.seedbed_typescript.specs.StatementInduction use total as children, other
+from Rattle.seedbed_typescript.specs.TypeDriver use entries
+from Rattle.seedbed_typescript.specs.TupleProduction use Execution, Meaning, forward, reverse
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+use Rattle.seedbed_typescript.specs.TupleAgreement as fields
+use Rattle.seedbed_typescript.specs.TupleProof as proof
+use Rattle.seedbed_typescript.specs.TupleReplay as replay
+use Rattle.seedbed_typescript.specs.TupleDriver as driver
+
+abbrev pub Spec : Mark → Parser → Rule
+Spec m a cap = Meaning cap m a
+
+unique : (m : Mark) (a : Parser) → Determined (Spec m a)
+unique m a cap b r d c s u =
+    let l = reverse cap d in
+    let v = reverse cap u in
+    proof.agree cap m a b c r s
+        (proof.plan cap true l.0 (λ g n. unique-run cap (l.1 g n)))
+        (proof.plan cap false v.0 v.1)
+
+move : (m : Mark) (a : Parser) → Replay (Spec m a)
+move m a cap hi b r d clear le =
+    let pre = reverse cap d in
+    let moved = replay.tuple le clear pre.0 in
+    let back = (read moved.1).0 in
+    forward hi (moved.0, λ g n. run le (pre.1 g (back g n).0) (back g n).1)
+
+pub answer : (m : Mark) (a : Parser) (cap : ℕ) → a.token.kind ≡ ts.tuple_open → Ready cap 0 a →
+    Answer (Spec m a) cap
+answer m a cap k cur =
+    let n = cost cap 4 a in
+    let d = driver.total cap m a k cur (entries cap n (other cap n (children cap n)).1) in
+    (d.0, d.1, forward cap (d.2.0, d.2.1), d.3.2)
+
+abbrev pub Result : ℕ → Mark → Parser → Parser → Step → Type 0
+Result cap m a b r = Verified (Spec m a) cap b r (Ready cap 0 a) ×
+    (m ≡ mark a → r ≡ Ok tt → fields.Meaning cap a b)
+
+pub result : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    a.token.kind ≡ ts.tuple_open → Execution cap m a b r → Result cap m a b r
+result {cap} {m} {a} k d =
+    (actual (Spec m a) (unique m a) (move m a) (forward cap d) (answer m a cap k),
+     λ start ok. let v = rw ok at d in fields.derive cap v.0 v.1 start)
+
+pub total : (m : Mark) (a : Parser) → a.token.kind ≡ ts.tuple_open → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec m a) (bound a) b r
+total m a k cur =
+    let d = answer m a (bound a) k (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec m a) (unique m a) (move m a) d.2 d.3)
