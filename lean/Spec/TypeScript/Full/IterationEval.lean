@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.CallEval
 
 namespace Spec.TypeScript.Full
@@ -28,22 +30,22 @@ theorem forBinding_hit (hit : eval src call ctx pos forBinding = .hit node stop 
   · cases decls; rfl
   · simp [Derivation.append]
 
-theorem forHead_hit {h : ForHead} (hit : eval src call ctx pos forHead = .hit h stop tr) :
-    h.valid = true ∧ scan src pos .normal ctx.mode = .ok h.keyword ∧ h.keyword.kind = .kwFor ∧
-      scan src stop .normal ctx.mode = .ok h.boundary ∧
-      ∃ q left inner, scan src q .normal ctx.mode = .ok left ∧ left.kind = .leftParen ∧
+theorem forHead_hit {src : Read.Input} {h : ForHead} (hit : Doc.eval src.entry src.bytes call ctx pos forHead = .hit h stop tr) :
+    h.valid = true ∧ Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok h.keyword ∧ h.keyword.kind = .kwFor ∧
+      Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes stop .normal = .ok h.boundary ∧
+      ∃ q left inner, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal = .ok left ∧ left.kind = .leftParen ∧
         optReply left.span.stop (call .for_init ctx left.span.stop) = .hit h.initial stop inner := by
-  obtain ⟨_, _, hv, _⟩ := eval_tag_hit.mp hit
-  obtain ⟨hm, valid⟩ := eval_validate_hit.mp hv
-  obtain ⟨⟨kw, aw, left, init, t⟩, hp, rfl⟩ := eval_map_hit.mp hm
-  obtain ⟨_, _, _, hk, ha, _⟩ := eval_seq_hit.mp hp
-  obtain ⟨hs, kind, _, _⟩ := normalToken_hit (eval_validate_hit.mp hk).1
-  obtain ⟨q, _, _, _, hr, _⟩ := eval_seq_hit.mp ha
-  obtain ⟨_, _, _, hl, hi, _⟩ := eval_seq_hit.mp hr
+  obtain ⟨_, _, hv, _⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨hm, valid⟩ := Doc.eval_validate_hit.mp hv
+  obtain ⟨⟨kw, aw, left, init, t⟩, hp, rfl⟩ := Doc.eval_map_hit.mp hm
+  obtain ⟨_, _, _, hk, ha, _⟩ := Doc.eval_seq_hit.mp hp
+  obtain ⟨hs, kind, _, _⟩ := Read.normalToken_hit (Doc.eval_validate_hit.mp hk).1
+  obtain ⟨q, _, _, _, hr, _⟩ := Doc.eval_seq_hit.mp ha
+  obtain ⟨_, _, _, hl, hi, _⟩ := Doc.eval_seq_hit.mp hr
   obtain ⟨ls, lk, rfl, _⟩ := requiredRight_hit hl
-  obtain ⟨_, inner, _, initHit, peek, _⟩ := eval_seq_hit.mp hi
-  obtain ⟨boundary, rfl, _⟩ := peek_hit_iff.mp peek
-  rw [eval_opt, eval_ref] at initHit
+  obtain ⟨_, inner, _, initHit, peek, _⟩ := Doc.eval_seq_hit.mp hi
+  obtain ⟨boundary, rfl, _⟩ := Doc.peek_hit_iff.mp peek
+  rw [Doc.eval_opt, Doc.eval_ref] at initHit
   refine ⟨?_, hs, kind, boundary, q, left, inner, ls, lk, initHit⟩
   dsimp only at valid
   split at valid
@@ -64,10 +66,10 @@ private theorem forKind_select {awaited : Bool} {token : TokenKind} {kind : Kind
       (awaited = true → token = .kwOf ∧ kind = .forOfStatement) := by
   rcases forKind_boundary selected with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp
 
-private theorem forGuard_hit {α : Type} {a : Body .for_statement α} {x : α} {p : Context → α → Bool}
-    (hit : eval src call ctx pos (.guard p a) = .hit x stop tr) :
-    eval src call ctx pos a = .hit x stop tr ∧ p ctx x = true := by
-  rw [eval] at hit
+private theorem forGuard_hit {src : Read.Input} {α : Type} {a : Body .for_statement α} {x : α} {p : Context → α → Bool}
+    (hit : Doc.eval src.entry src.bytes call ctx pos (.guard p a) = .hit x stop tr) :
+    Doc.eval src.entry src.bytes call ctx pos a = .hit x stop tr ∧ p ctx x = true := by
+  rw [Doc.eval] at hit
   split at hit
   · contradiction
   next y q first hy =>
@@ -75,17 +77,17 @@ private theorem forGuard_hit {α : Type} {a : Body .for_statement α} {x : α} {
     next hp => cases hit; exact ⟨hy, hp⟩
     · contradiction
 
-theorem forStatement_hit (hit : eval src call ctx pos forStatement = .hit node stop tr) :
+theorem forStatement_hit {src : Read.Input} (hit : Doc.eval src.entry src.bytes call ctx pos forStatement = .hit node stop tr) :
     ∃ h tail body q first rest,
-      eval src call ctx pos forHead = .hit h q first ∧
-      eval src call ctx q forTail = .hit (tail, body) stop rest ∧ tr = first.append rest ∧
+      Doc.eval src.entry src.bytes call ctx pos forHead = .hit h q first ∧
+      Doc.eval src.entry src.bytes call ctx q forTail = .hit (tail, body) stop rest ∧ tr = first.append rest ∧
       node = h.build ctx tail body ∧ node.kind = tail.kind ∧
       forKind h.awaited.isSome h.boundary.kind = some node.kind ∧
       ((node.kind = .forInStatement ∨ node.kind = .forOfStatement) → h.initial.isSome = true) ∧
       (h.awaited.isSome = true → h.boundary.kind = .kwOf ∧ node.kind = .forOfStatement) := by
-  obtain ⟨⟨h, tail, body⟩, hg, rfl⟩ := eval_mapWithContext_hit.mp hit
+  obtain ⟨⟨h, tail, body⟩, hg, rfl⟩ := Doc.eval_mapWithContext_hit.mp hit
   obtain ⟨hp, allowed⟩ := forGuard_hit hg
-  obtain ⟨q, first, rest, hh, ht, rfl⟩ := eval_seq_hit.mp hp
+  obtain ⟨q, first, rest, hh, ht, rfl⟩ := Doc.eval_seq_hit.mp hp
   have selected : forKind h.awaited.isSome h.boundary.kind = some tail.kind := beq_iff_eq.mp allowed
   have kind : (h.build ctx tail body).kind = tail.kind := by cases tail <;> rfl
   obtain ⟨other, awaited⟩ := forKind_select selected

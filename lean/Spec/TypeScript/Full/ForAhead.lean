@@ -1,23 +1,25 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.VariableAhead
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-def forOfBinding (src : Source) (ctx : Context) (pos : Nat) : Bool :=
-  match scan src pos .normal ctx.mode with
+def forOfBinding (src : Read.Input) (ctx : Context) (pos : Nat) : Bool :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error _ => false
   | .ok t => t.kind == .equal || t.kind == .semicolon || t.kind == .colon
 
-def forResource (src : Source) (ctx : Context) (pos : Nat) : Bool :=
-  match scan src pos .normal ctx.mode with
+def forResource (src : Read.Input) (ctx : Context) (pos : Nat) : Bool :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error _ => false
   | .ok t =>
     if t.kind = .kwOf then forOfBinding src ctx t.span.stop
     else !t.precedingLineBreak && (NameRole.ordinary.accepts t.kind || t.kind == .leftBrace)
 
-def forAhead (src : Source) (ctx : Context) (pos : Nat) : Bool :=
-  match scan src pos .normal ctx.mode with
+def forAhead (src : Read.Input) (ctx : Context) (pos : Nat) : Bool :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error _ => false
   | .ok t =>
     if t.kind = .kwVar then true
@@ -27,21 +29,21 @@ def forAhead (src : Source) (ctx : Context) (pos : Nat) : Bool :=
     else if t.kind = .kwAwait then variableAllowed src ctx t.span.stop .awaitUsing
     else false
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {t : Token}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {t : Token}
 
-private theorem for_scan_cases (src : Source) (ctx : Context) (p : Nat) :
-    (∃ e, scan src p .normal ctx.mode = .error e) ∨ (∃ t, scan src p .normal ctx.mode = .ok t) := by
-  cases scan src p .normal ctx.mode with
+private theorem for_scan_cases (src : Read.Input) (ctx : Context) (p : Nat) :
+    (∃ e, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes p .normal = .error e) ∨ (∃ t, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes p .normal = .ok t) := by
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes p .normal with
   | error => exact .inl ⟨_, rfl⟩
   | ok => exact .inr ⟨_, rfl⟩
 
-private theorem usingLook (seen : scan src pos .normal ctx.mode = .ok t)
+private theorem usingLook (seen : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
     (word : t.kind = .kwUsing) :
-    lookReply pos (eval (owner := .for_binding) src call ctx pos (resourceLead true)) =
+    lookReply pos (Doc.eval (owner := .for_binding) src.entry src.bytes call ctx pos (resourceLead true)) =
       if forResource src ctx t.span.stop then .hit () pos {} else .fail .miss := by
-  simp only [resourceLead, ↓reduceIte, eval_map,
-    eval_importToken (k := .kwUsing) (by decide), eval_importToken (k := .kwOf) (by decide),
-    importToken, seen, ite_eq_left word, forResource, eval]
+  simp only [resourceLead, ↓reduceIte, Doc.eval_map,
+    eval_importToken (src := src) (k := .kwUsing) (by decide), eval_importToken (src := src) (k := .kwOf) (by decide),
+    importToken, seen, ite_eq_left word, forResource, Doc.eval]
   rcases for_scan_cases src ctx t.span.stop with ⟨_, hs⟩ | ⟨next, hs⟩ <;> simp only [hs]
   · rfl
   · by_cases h : next.kind = .kwOf
@@ -56,23 +58,23 @@ private theorem usingLook (seen : scan src pos .normal ctx.mode = .ok t)
       cases (!next.precedingLineBreak &&
         (NameRole.ordinary.accepts next.kind || next.kind == .leftBrace)) <;> rfl
 
-private theorem awaitLook (seen : scan src pos .normal ctx.mode = .ok t) :
-    lookReply pos (eval (owner := .for_binding) src call ctx pos awaitUsingLead) =
+private theorem awaitLook (seen : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) :
+    lookReply pos (Doc.eval (owner := .for_binding) src.entry src.bytes call ctx pos awaitUsingLead) =
       if (if t.kind = .kwAwait then variableAllowed src ctx t.span.stop .awaitUsing else false)
         then .hit () pos {} else .fail .miss := by
   have eq := eval_variableLook (src := src) (ctx := ctx) (call := call) (pos := pos)
     (r := .for_binding) .awaitUsing
-  rw [eval_look] at eq
+  rw [Doc.eval_look] at eq
   rw [show awaitUsingLead (r := .for_binding) = DeclarationKind.awaitUsing.lead by rfl, eq]
   simp only [variableAhead_eq, variableMatches, seen, DeclarationKind.keyword]
   rfl
 
 theorem eval_forAhead :
-    eval src call ctx pos (.look forDeclarationLead) =
+    Doc.eval src.entry src.bytes call ctx pos (.look forDeclarationLead) =
       if forAhead src ctx pos then .hit () pos {} else .fail .miss := by
-  simp only [forAhead, forDeclarationLead, eval_look, eval_choice, eval_importToken (k := .kwVar)
-    (by decide), eval_importToken (k := .kwLet) (by decide),
-    eval_importToken (k := .kwConst) (by decide), importToken]
+  simp only [forAhead, forDeclarationLead, Doc.eval_look, Doc.eval_choice, eval_importToken (src := src) (k := .kwVar)
+    (by decide), eval_importToken (src := src) (k := .kwLet) (by decide),
+    eval_importToken (src := src) (k := .kwConst) (by decide), importToken]
   rcases for_scan_cases src ctx pos with ⟨_, seen⟩ | ⟨word, seen⟩ <;> simp only [seen]
   · rfl
   · split
@@ -83,15 +85,15 @@ theorem eval_forAhead :
     · rfl
     simp only [choiceReply]
     by_cases h : word.kind = .kwUsing
-    · have off : eval (owner := .for_binding) src call ctx pos awaitUsingLead = .fail .miss := by
-        simp [awaitUsingLead, eval_map, eval_seq, eval_importToken (k := .kwAwait) (by decide),
+    · have off : Doc.eval (owner := .for_binding) src.entry src.bytes call ctx pos awaitUsingLead = .fail .miss := by
+        simp [awaitUsingLead, Doc.eval_map, Doc.eval_seq, eval_importToken (src := src) (k := .kwAwait) (by decide),
           importToken, seen, h, bindReply]
       rw [ite_eq_left h, off, ← usingLook (call := call) seen h]
-      cases eval (owner := .for_binding) src call ctx pos (resourceLead true) with
+      cases Doc.eval (owner := .for_binding) src.entry src.bytes call ctx pos (resourceLead true) with
       | hit => rfl
       | fail why => cases why <;> rfl
-    have off : eval (owner := .for_binding) src call ctx pos (resourceLead true) = .fail .miss := by
-      simp only [resourceLead, eval_map, eval_seq, eval_importToken (k := .kwUsing) (by decide),
+    have off : Doc.eval (owner := .for_binding) src.entry src.bytes call ctx pos (resourceLead true) = .fail .miss := by
+      simp only [resourceLead, Doc.eval_map, Doc.eval_seq, eval_importToken (src := src) (k := .kwUsing) (by decide),
         importToken, seen, ite_eq_right h]
       rfl
     rw [ite_eq_right h, off]

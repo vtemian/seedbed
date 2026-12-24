@@ -1,16 +1,18 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ForTails
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-def forDispatch (src : Source) (ctx : Context) (pos : Nat) (call : Call Value)
+def forDispatch (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value)
     (k : TokenKind) : Reply (ForTail × Node) :=
   if k = .semicolon then forPartReply src ctx pos call "classic" (forClassic src ctx pos call)
   else if k = .kwIn then forPartReply src ctx pos call "in" (forKeys src ctx pos call)
   else forPartReply src ctx pos call "of" (forValues src ctx pos call)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
   {t : Token}
 
 private theorem committed_bind {α β} {arg : Reply α} {next : α → Nat → Reply β}
@@ -45,7 +47,7 @@ private theorem committed_optional :
   | hit => simp [optReply]
   | fail why => cases why <;> simp [optReply]
 
-private theorem committed_classic (seen : scan src pos .normal ctx.mode = .ok t)
+private theorem committed_classic (seen : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
     (kind : t.kind = .semicolon) : forClassic src ctx pos call ≠ .fail .miss := by
   refine committed_bind ?_ (fun _ _ =>
     committed_bind committed_optional (fun _ _ =>
@@ -53,7 +55,7 @@ private theorem committed_classic (seen : scan src pos .normal ctx.mode = .ok t)
         committed_bind committed_optional (fun _ _ eq => by cases eq))))
   simp [forSemi, importToken, seen, kind, markReply]
 
-private theorem committed_keys (seen : scan src pos .normal ctx.mode = .ok t)
+private theorem committed_keys (seen : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
     (kind : t.kind = .kwIn) : forKeys src ctx pos call ≠ .fail .miss := by
   refine committed_bind ?_ (fun _ _ => committed_bind statementRead_committed
     (fun _ _ eq => by cases eq))
@@ -67,24 +69,24 @@ private theorem choose_part {α} {a : Reply α} (b : Reply α) (h : a ≠ .fail 
   | hit => rfl
   | fail why => cases why <;> first | rfl | exact False.elim (h rfl)
 
-theorem eval_forDispatch (seen : scan src pos .normal ctx.mode = .ok t) :
-    eval src (run (incremental extra) src (d + 1)) ctx pos forTail =
-      forDispatch src ctx pos (run (incremental extra) src (d + 1)) t.kind := by
-  rw [eval_forTail, forDispatch]
+theorem eval_forDispatch (seen : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) :
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src (d + 1)) ctx pos forTail =
+      forDispatch src ctx pos (Read.run (incremental extra) src (d + 1)) t.kind := by
+  rw [eval_forTail (src := src), forDispatch]
   by_cases semi : t.kind = .semicolon
   · rw [ite_eq_left semi, choose_part _ (committed_part (committed_classic seen semi))]
   rw [ite_eq_right semi]
-  have no : forClassic src ctx pos (run (incremental extra) src (d + 1)) = .fail .miss := by
+  have no : forClassic src ctx pos (Read.run (incremental extra) src (d + 1)) = .fail .miss := by
     simp [forClassic, forSemi, importToken, seen, semi, markReply, bindReply]
   rw [no]
   have drop (label : String) (x : Reply (ForTail × Node)) :
-      choiceReply (forPartReply src ctx pos (run (incremental extra) src (d + 1))
+      choiceReply (forPartReply src ctx pos (Read.run (incremental extra) src (d + 1))
         label (.fail .miss)) x = x := rfl
   rw [drop]
   by_cases keys : t.kind = .kwIn
   · rw [ite_eq_left keys, choose_part _ (committed_part (committed_keys seen keys))]
   rw [ite_eq_right keys]
-  have skip : forKeys src ctx pos (run (incremental extra) src (d + 1)) = .fail .miss := by
+  have skip : forKeys src ctx pos (Read.run (incremental extra) src (d + 1)) = .fail .miss := by
     simp [forKeys, importWord, seen, keys, bindReply]
   rw [skip, drop]
 
