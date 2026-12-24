@@ -10,7 +10,7 @@ private theorem call_type (src : reader.Input) (s t : full.Parser) (q : full.Req
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [left])
+    (ht : t.log.entries = s.log.entries ++ [trace.blank left])
     (hl : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken left)) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.typeGroupFinish src.spec ctx q.pos.val (specToken left)
@@ -61,7 +61,7 @@ private theorem group_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
         (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .type ctx left.span.stop.val))) next t ⦄ := by
   simp only [group, trace.Trace.checkpoint, Std.bind_ok]
-  step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries s.log left h as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩

@@ -21,7 +21,7 @@ structure Prefix (src : reader.Input) (s t : full.Parser) (q : full.Request)
   wide : U32.max < Usize.max
   children : Children src q.depth.val
   ext : full.Extends s t
-  tokens : t.log.tokens = s.log.tokens ++ [x]
+  tokens : t.log.entries = s.log.entries ++ [trace.blank x]
   lower : q.pos.val ≤ x.span.stop.val
   bounds : x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length
 
@@ -40,7 +40,7 @@ variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Init
 theorem Prefix.finish_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator)
     (u : full.Parser) (item : cursor.Read) (value : Full.Node) (tr : Initial.Derivation)
     (more : full.Extends t u) (ok : item.Valid src.spec x.span.stop.val u value item.stop.val)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     finish u (header s q x op) item ⦃ next out => Delivers src (q.depth.val + 1)
       (cursorPost src q.pos.val s (Full.typeOperatorFinish ctx q.pos.val op.decode (specToken x)
         (.hit value item.stop.val tr))) next out ⦄ := by

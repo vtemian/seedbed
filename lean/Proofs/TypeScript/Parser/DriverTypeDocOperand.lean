@@ -59,7 +59,7 @@ private theorem finish_at_spec (a : Prefix src s t q ctx x) (nullable : Bool)
     (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
     (advance : x.span.stop.val ≤ item.span.stop.val)
     (gap : item.span.stop.val ≤ cursor.val) (limit : cursor.val ≤ src.spec.bytes.length)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     finish_at u (header s q x nullable) item cursor ⦃ next out => Delivers src (q.depth.val + 1)
       (answer src s q ctx x nullable (.hit value cursor.val tr)) next out ⦄ := by
   unfold finish_at
@@ -83,7 +83,7 @@ private theorem finish_spec (a : Prefix src s t q ctx x) (nullable : Bool)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node) (tr : Initial.Derivation)
     (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
     (advance : x.span.stop.val ≤ item.span.stop.val)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     finish u (header s q x nullable) item ⦃ next out => Delivers src (q.depth.val + 1)
       (answer src s q ctx x nullable (.hit value item.span.stop.val tr)) next out ⦄ := by
   apply WP.spec_mono (published a nullable u item value more rel advance)

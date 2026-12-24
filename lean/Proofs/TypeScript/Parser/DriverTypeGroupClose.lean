@@ -12,8 +12,8 @@ theorem close_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Conte
     (tr : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (lo : left.span.start.val ≤ p.stop.val)
     (hi : p.stop.val ≤ src.spec.bytes.length) (means : full.Means src.spec t p.node.id v)
-    (tokens : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (specToken left :: tr.tokens)) :
+    (tokens : trace.view t.log.entries =
+      trace.view s.log.entries ++ (Full.HintReport.atom (specToken left) ++ tr.observed)) :
     close src t ⟨s.log.live, full.project ctx, left.span⟩ p ⦃ next out =>
       Delivers src depth (nodePost src s (Full.typeGroupFinish src.spec ctx pos
         (specToken left) (.hit v p.stop.val tr))) next out ⦄ := by

@@ -19,7 +19,7 @@ private theorem read_spec (src : reader.Input) (s t : full.Parser) (seed : Seed)
     (ih : Children src seed.q.depth.val) (saved : seed.saved = s.log.live)
     (lower : seed.q.pos.val ≤ pos.val)
     (ext : full.Extends s t) (mod : recorded src.spec t ctx pos seed.modifier modifier)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ modifier.toList) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ Full.HintReport.bare (modifier.toList)) :
     read src t seed pos ⦃ next u => Delivers src (seed.q.depth.val + 1)
       (cursorPost src seed.q.pos.val s (Full.predicateAfterSubject src.spec ctx seed.q.pos.val
         (Full.Read.run (Full.incremental Full.driverRules) src.spec seed.q.depth.val .type ctx)
