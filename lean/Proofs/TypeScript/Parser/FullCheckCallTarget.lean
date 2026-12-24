@@ -26,31 +26,48 @@ private theorem unsplit (n : Full.Node) (h : decide (n.kind = .expressionWithTyp
   obtain ⟨_, k, fs, _⟩ := n
   cases k <;> first | rfl | contradiction
 
+private def callBase : Kind → Option (NodeId × Option Items)
+  | .HeritageBase key => some (key, none)
+  | .ExpressionWithTypeArguments key args => some (key, some args)
+  | _ => none
+
+private theorem callBase_eq {s : Parser} {node : Node} (read : s.node i = ok (some node)) :
+    (part.call.target s i none none, driver.heritage.instantiated s i) =
+      (ok ((callBase node.kind).getD (i, none)), ok (callBase node.kind).isSome) := by
+  simp only [part.call.target, driver.heritage.instantiated, core.option.Option.is_some,
+    Std.bind_ok, read]
+  generalize node.kind = k
+  cases k <;> rfl
+
 theorem target_none (head : Means src x.parser i v) :
     part.call.target x.parser i none none ⦃ r => Chosen src x (v.callTarget none) r ⦄ := by
   obtain ⟨node, look, decode⟩ := head.lookup
   obtain ⟨found, read, rfl⟩ := parser.file.result_of_spec (Parser.node_spec x.parser i)
   rw [look] at read
   have tag := driver.heritage.instantiated_spec head
-  rw [driver.heritage.instantiated, read, Std.bind_ok] at tag
-  simp only [part.call.target, core.option.Option.is_some, Std.bind_ok, Bool.false_eq_true,
-    ↓reduceIte, read]
-  have plain (h : false = decide (v.kind = .expressionWithTypeArguments)) :
-      ok (i, (none : Option Items)) ⦃ r => Chosen src x (v.callTarget none) r ⦄ := by
-    rw [unsplit _ h.symm, WP.spec_ok]
+  obtain ⟨step, seen⟩ := Prod.mk.inj (callBase_eq read)
+  rw [step, WP.spec_ok]
+  cases base : callBase node.kind with
+  | none =>
+    rw [seen, base, WP.spec_ok] at tag
+    rw [unsplit _ tag.symm]
     exact ⟨head, .absent⟩
-  have d : Decoded src x i node v := ⟨look, decode⟩
-  generalize eq : node.kind = k at tag ⊢
-  cases k <;> first | exact plain ((WP.spec_ok _).mp tag) | skip
-  case HeritageBase key =>
-    simp only [decodeNode, d.bounds, eq, ↓reduceIte] at decode
-    obtain ⟨_, hk, rfl⟩ := Option.map_eq_some_iff.mp decode
-    exact (WP.spec_ok _).mpr ⟨prior x src i hk, .absent⟩
-  case ExpressionWithTypeArguments key args =>
-    simp only [decodeNode, d.bounds, eq, ↓reduceIte] at decode
-    obtain ⟨_, hk, rest⟩ := Option.bind_eq_some_iff.mp decode
-    obtain ⟨_, ha, rfl⟩ := Option.map_eq_some_iff.mp rest
-    exact (WP.spec_ok _).mpr ⟨prior x src i hk, .many ((prior x src i).many ha)⟩
+  | some pair =>
+    have d : Decoded src x i node v := ⟨look, decode⟩
+    unfold callBase at base
+    split at base
+    next key eq =>
+      cases base
+      simp only [decodeNode, d.bounds, eq] at decode
+      obtain ⟨_, hk, rfl⟩ := Option.map_eq_some_iff.mp decode
+      exact ⟨prior x src i hk, .absent⟩
+    next key args eq =>
+      cases base
+      simp only [decodeNode, d.bounds, eq] at decode
+      obtain ⟨_, hk, rest⟩ := Option.bind_eq_some_iff.mp decode
+      obtain ⟨_, ha, rfl⟩ := Option.map_eq_some_iff.mp rest
+      exact ⟨prior x src i hk, .many (CoversIds.many (prior x src i) ha)⟩
+    next => contradiction
 
 theorem target_spec {q : Option NodeId} {question : Option Full.Node}
     {ts : Option Items} {tys : Types} (head : Means src x.parser i v)
