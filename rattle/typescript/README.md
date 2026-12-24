@@ -895,17 +895,17 @@ inside a speculative decorator survives only when the parser commits to
 that path. Replacing the enclosing context with the inner one in the
 specification broke both success and failure proofs.
 
-The full differential run below is at `c472109a`. Bazel executed the unit
-test target and all 84 Rattle tests passed. The benchmark section records
+The full differential run below is at `d76267a98`. Bazel executed the unit
+test target and all 96 Rattle tests passed. The benchmark section records
 the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 11,754 | 9,771 | 21,525/21,525 | 21,525/21,525 |
+| Fixtures and generated cases | 11,802 | 9,817 | 21,619/21,619 | 21,619/21,619 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 12,181 | 10,380 | 22,561/22,561 | 22,561/22,561 |
+| Total | 12,229 | 10,426 | 22,655/22,655 | 22,655/22,655 |
 
 The 38 object cases in `for` initializers test where an unparenthesized
 `in` is allowed. A property initializer resets this restriction. Method
@@ -974,6 +974,10 @@ type. The Spark smoke executable still matched all 56 optional and
 | --- | --- | --- |
 | `doc-path` | 10/44 at `774b75efc` | 44/44 at `e6d5f759e` |
 | `doc-value` | 6/50 at `e6d5f759e` | 50/50 at `d76267a98` |
+
+The verified Linux binaries at `d76267a98` also matched all four JSDoc
+groups in the main suite, including both raw tokens and the tree or first
+diagnostic. These cases are counted once in the table above.
 
 The first group covers the token after `module`, namepath boundaries
 and spaces. The second covers nested types, unions, predicates,
@@ -3128,24 +3132,24 @@ the missing name and reports 1128 at byte 17. This parser stops at
 TypeScript includes them. In `type T = /*c*/ *;` the star node starts
 at byte 15 here and at byte 9 in TypeScript.
 
-At `c472109a` all 52 raw scans in the three additional recovery groups
+At `d76267a98` all 52 raw scans in the three additional recovery groups
 below matched. The remaining 17 differences were 15 first diagnostics
 and two accepted trees.
 
 Run `node oracle.mjs tree contexts ../bazel-bin/typescript/tree`
-to compare six additional cases. At `c472109a` all six raw scans and
+to compare six additional cases. At `d76267a98` all six raw scans and
 all six trees or first diagnostics matched. This includes the await
 expression in `await(p); export {};`.
 
 Run `node oracle.mjs tree await-recovery ../bazel-bin/typescript/tree`
-for four additional cases outside the table. At `c472109a` all four raw
+for four additional cases outside the table. At `d76267a98` all four raw
 scans matched. Two first diagnostics matched and two trees differed.
 For `await {}; export {};`, TypeScript returns the export twice with the
 same byte range 10..20. This parser emits one export. Duplicating the
 statement would violate the statement order theorem. For
 `await!x; import await from "m";`, TypeScript reports 1005 at byte 27.
 The build at `4903e180` accepted the import in both TS and TSX.
-The build at `c472109a` reports 1005 at byte 27 in both.
+The build at `d76267a98` reports 1005 at byte 27 in both.
 [AwaitBoundary](specs/AwaitBoundary.antt) now identifies an interior
 script boundary in a marked probe statement with a single identifier or
 simple literal after `await` and `!`, `++`, `--` or `~`. For `await!x;`
@@ -3164,14 +3168,14 @@ The termination proof gives no polynomial time bound.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `c472109a` matched 10 of 18, outside the table above.
+The verified build at `d76267a98` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `c472109a` matched 23 of 30, including all
+The verified build at `d76267a98` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -3185,7 +3189,7 @@ The verified build at `acee380c` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. That build stopped at
 1003 at byte 15. At `de9a68177` all 224 passed the Spark smoke comparison.
-At `c472109a` the verified binary matched all 224 in the main suite.
+At `d76267a98` the verified binary matched all 224 in the main suite.
 [JsxOpeningError](specs/JsxOpeningError.antt)
 specifies the limited diagnostic change. The attribute error must be 1003
 at `</`. After the slash, a `>` must occur before another slash and
@@ -3291,6 +3295,37 @@ variable declarations and type parameters. The source and heritage
 implications are one-way. The block, switch, class, type body and tuple
 constructions use the corresponding equivalences. The inventory leaves
 element parsing and error recovery to their own rules.
+
+The variable list uses compiler-derived entry, omission and stop tests.
+[VariableDecision](specs/VariableDecision.antt) proves that a list starts
+an item before considering a stop. A contextual `of` can satisfy both.
+The omission guard examines the next name under the current await and
+yield flags, then a closing parenthesis. The keyword diagnostic applies
+to kinds 83 through 166 in TypeScript. After the item test has failed,
+kinds 119 through 166 are impossible and the smaller test in Rattle is
+equivalent. The extractor also checks that the compiler passes no argument
+to the element callback and enables definite assignment only outside a
+loop initializer.
+
+[VariableProduction](specs/VariableProduction.antt) sequences the binding,
+the optional same-line `!`, the annotation and the initializer.
+[VariableListProduction](specs/VariableListProduction.antt) composes those
+items, requiring progress after commas. Each rule is equivalent in both
+directions to a recursive run, including failed child calls. A last item
+can leave a non-comma for its caller. For `var x y;` Rattle's semicolon
+check rejects `y`, while TypeScript expects a comma inside the list.
+The projection omits list flags and the recovery tree.
+
+[VariableResult](specs/VariableResult.antt) connects all five exits of
+`parse_variable` and all seven exits of `parse_variables` to an exact
+result at depth limit 256. At any limit the result includes a unique final
+state and step. Successful results carry the compiler field layout under
+the cursor premise. From a valid state, with a declaration head for the
+list, the current depth plus seven plus eight times the source byte count
+suffices for a result without depth exhaustion. The same result persists
+at higher limits and agrees with ordinary results at any limit. Changing
+the private name diagnostic, keyword threshold, close token or comma
+broke both directions in separate AnTT trials.
 
 For non-array types, `parseNonArrayType` has 33 explicit token labels.
 [The compiler table](specs/CompilerKinds.antt) describes 50 successful
@@ -4247,19 +4282,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.653 | 21.385 | 1.147 | 22.574 | 38.822 | 286.603 |
-| 2 | 8.606 | 21.336 | 1.142 | 22.582 | 39.310 | 286.448 |
+| 1 | 8.652 | 22.134 | 1.182 | 23.276 | 39.274 | 285.462 |
+| 2 | 8.658 | 22.171 | 1.187 | 23.340 | 38.841 | 278.079 |
 
-For `c472109a` the first run varied from 267.656 to 314.006 ms for
-TypeScript and 22.502 to 22.657 ms for Rattle checked parsing. Both
+For `d76267a98` the first run varied from 270.538 to 304.539 ms for
+TypeScript and 22.892 to 23.424 ms for Rattle checked parsing. Both
 runs used the same three optimized binaries on the shared host.
 The SHA-256 digests below identify the binaries.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `73dfa52647d82f44b2e5b9d5d33bb00bd6eb65e67b6819d9296cd6f15d17b4fd` |
-| tree | `c0948ef9b6d27f69ffa947da294c1944d39793dafdf933b2f55fa27adb8d797b` |
-| bench | `6412cd0af386069162bd98603fd152ddaa70ef923fdbd6e748db78ac736e7512` |
+| tree | `929ba94bc81a15ece68c2e2471c3ae4a864c58474ea6856e1204638dc3592e45` |
+| bench | `3a3007717c50d45f65c06cc16792bf50586732fe63c7c29566c39d501dfcdc32` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
