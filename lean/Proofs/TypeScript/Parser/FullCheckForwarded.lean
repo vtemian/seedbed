@@ -25,7 +25,7 @@ theorem modified_parameter (d : Decoded src x i raw v)
     (kind : raw.kind = .ModifiedParameter mods base) (ih : Earlier src x i) :
     Ready src x i v := by
   have result := d.result
-  simp only [decodeNode, d.bounds, kind, ↓reduceIte] at result
+  simp only [decodeNode, d.bounds, kind] at result
   obtain ⟨fs, read, rfl⟩ := Option.map_eq_some_iff.mp result
   constructor
   · intro span deny
@@ -44,8 +44,8 @@ theorem modified_parameter (d : Decoded src x i raw v)
   rw [changeFields]
   by_cases zero : k = 0#usize
   · subst k
-    simp only [kind, ownerBase, ownedField, ↓reduceIte]
-    exact (WP.spec_ok _).mpr (.cell rfl (.many ((prior x src i).many hm)))
+    simp only [kind, ownerBase, ownedField, ↓reduceIte, many, Std.bind_ok]
+    exact (WP.spec_ok _).mpr (.cell rfl (.many (CoversIds.many (prior x src i) hm)))
   · have smaller := earlier.1
     simp only [kind, ownerBase, ite_eq_right zero, ite_eq_right (show ¬base ≥ i by scalar_tac)]
     have hk : k.val ≠ 0 := by scalar_tac
@@ -80,7 +80,7 @@ theorem type_of_import (d : Decoded src x i raw v)
     (kind : raw.kind = .TypeOfImport base) (ih : Earlier src x i) :
     Ready src x i v := by
   have result := d.result
-  simp only [decodeNode, d.bounds, kind, ↓reduceIte] at result
+  simp only [decodeNode, d.bounds, kind] at result
   obtain ⟨prev, hp, rest⟩ := Option.bind_eq_some_iff.mp result
   obtain ⟨fs, ok, rfl⟩ := Option.map_eq_some_iff.mp rest
   constructor
@@ -107,7 +107,7 @@ theorem loop_rows (d : Decoded src x i raw v)
     (kind : raw.kind = .LoopDeclarations base) (ih : Earlier src x i) :
     Ready src x i v := by
   have result := d.result
-  simp only [decodeNode, d.bounds, kind, ↓reduceIte] at result
+  simp only [decodeNode, d.bounds, kind] at result
   obtain ⟨prev, hp, rest⟩ := Option.bind_eq_some_iff.mp result
   obtain ⟨_, ok, rfl⟩ := Option.map_eq_some_iff.mp rest
   have earlier := resolve_child (parent := i) (a := x.parser) hp
@@ -122,11 +122,11 @@ theorem loop_rows (d : Decoded src x i raw v)
     simp only [Std.bind_ok]
     cases deny with
     | none =>
-      simp only [kind, core.option.Option.is_none, Std.bind_ok, ↓reduceIte,
+      simp only [kind, core.option.Option.is_none, Option.isNone, Std.bind_ok, ↓reduceIte,
         ite_eq_right (show ¬base ≥ i by scalar_tac)]
       exact next.head span (some (!raw.context.allow_in))
     | some b =>
-      simp only [kind, core.option.Option.is_none, Std.bind_ok, Bool.false_eq_true, ↓reduceIte,
+      simp only [kind, core.option.Option.is_none, Option.isNone, Std.bind_ok, Bool.false_eq_true, ↓reduceIte,
         ite_eq_right (show ¬base ≥ i by scalar_tac)]
       exact next.head span (some b)
   · intro k

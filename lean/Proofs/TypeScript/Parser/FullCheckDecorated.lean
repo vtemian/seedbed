@@ -15,9 +15,10 @@ variable {mods : Items} {base : NodeId} {ms : Initial.Items Full.Node} {u : Full
 theorem styled_spec (h : Many src x mods ms) (ambient : Bool) :
     (do let f ← part.styled mods ambient; ok (some f)) ⦃ r => Read src x r
       (some ⟨"modifiers", .many (some (Full.styledModifiers ms ambient))⟩) ⦄ := by
-  cases ambient
-  · exact (WP.spec_ok _).mpr (.cell rfl (.many h))
-  · exact (WP.spec_ok _).mpr (.cell rfl (.ambient h))
+  cases ambient <;>
+    simp only [part.styled, many, Bool.false_eq_true, ↓reduceIte, Std.bind_ok, WP.spec_ok]
+  · exact .cell rfl (.many h)
+  · exact .cell rfl (.ambient h)
 
 theorem class_style_spec (raw : Node) (head : Head x base u) :
     part.class_style x.parser raw base ⦃ r =>
@@ -33,6 +34,7 @@ theorem class_style_spec (raw : Node) (head : Head x base u) :
       simp only [↓reduceIte, Bool.true_and]
       apply WP.spec_bind (head raw.span none)
       rintro _ ⟨info, rfl, tag, _, _⟩
+      dsimp only
       rw [← tag]
       cases info.tag <;> exact (WP.spec_ok _).mpr rfl
 
@@ -89,7 +91,7 @@ theorem modified_class (d : Decoded src x i raw v)
     (kind : raw.kind = .ModifiedClassMember mods base) (ih : Earlier src x i) :
     Ready src x i v := by
   have read := d.result
-  simp only [decodeNode, d.bounds, kind, ↓reduceIte] at read
+  simp only [decodeNode, d.bounds, kind] at read
   obtain ⟨ms, u, hm, hu, bare, _, rfl⟩ := resolveModifiedClass_some read
   have child := resolve_child (parent := i) (a := x.parser) hu
   have cache : raw.context.class_member.any (·.declared) =
@@ -101,27 +103,27 @@ theorem modified_class (d : Decoded src x i raw v)
     split at rb
     next valid => exact valid.2.2.2.2
     next => contradiction
-  exact merged d (ih child.1 child.2) child.1 ((prior x src i).many hm) _
+  exact merged d (ih child.1 child.2) child.1 (CoversIds.many (prior x src i) hm) _
     (.named kind (by rw [cache])) (classRows ms bare)
 
 theorem modified_declaration (d : Decoded src x i raw v) {amb : Bool}
     (kind : raw.kind = .ModifiedDeclaration mods base amb) (ih : Earlier src x i) :
     Ready src x i v := by
   have read := d.result
-  simp only [decodeNode, d.bounds, kind, ↓reduceIte] at read
+  simp only [decodeNode, d.bounds, kind] at read
   obtain ⟨ms, u, hm, hu, bare, _, rfl⟩ := resolveModifiedDeclaration_some read
   have child := resolve_child (parent := i) (a := x.parser) hu
-  exact merged d (ih child.1 child.2) child.1 ((prior x src i).many hm) amb
+  exact merged d (ih child.1 child.2) child.1 (CoversIds.many (prior x src i) hm) amb
     (.declaration kind) (declarationRows _ bare)
 
 theorem modified_member (d : Decoded src x i raw v)
     (kind : raw.kind = .ModifiedTypeMember mods base) (ih : Earlier src x i) :
     Ready src x i v := by
   have read := d.result
-  simp only [decodeNode, d.bounds, kind, ↓reduceIte] at read
+  simp only [decodeNode, d.bounds, kind] at read
   obtain ⟨ms, u, hm, hu, bare, _, rfl⟩ := resolveModifiedMember_some read
   have child := resolve_child (parent := i) (a := x.parser) hu
-  exact merged d (ih child.1 child.2) child.1 ((prior x src i).many hm) false
+  exact merged d (ih child.1 child.2) child.1 (CoversIds.many (prior x src i) hm) false
     (.member kind rfl) (memberRows ms bare)
 
 end seedbed_typescript.parser.full.check_view
