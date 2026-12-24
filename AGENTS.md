@@ -410,7 +410,8 @@ committed marks in every applicable dialect. It checks the reachable tree and th
 token trace including goals and leading trivia. Delimited lists have an outer range
 including the delimiters and an inner range ending before trivia on the closing token.
 Each rule spends one unit of depth. A miss restores the live token prefix.
-See `pending_functions.txt` and `pending_proofs.txt` for the remaining alternatives.
+See `pending_functions.txt` and `pending_proofs.txt` for the remaining file
+and check alternatives.
 The arena accepts IDs through `u32::MAX` and stores them as opaque `NodeId(usize)` so
 lookup needs no unmodeled conversion. The allocation proofs assume a wider `usize`.
 The token trace exposes only its live prefix. Rewinding never revives discarded slots.
@@ -1045,8 +1046,23 @@ full parser separately as `full/<id>` in `pending_functions.txt` and
 `pending_proofs.txt`. A full-only row uses its plain ID. The specification
 and compiler source lists always use plain IDs.
 
+The full grammar has 623 alternatives across 249 rules. Rust has 59 direct
+rules and 190 recursive entries. The two pending lists now cover 17 file
+operations and 333 later syntax checks. The public file entry points
+`parse` and `parse_checked` still use the initial grammar.
+
 `make ts-generate` writes `src/parser/rule.rs` from the full grammar and
-its result kinds. `Proofs.TypeScript.Parser.Rule.decode_exact` checks that
+its result kinds. `RecursiveObligations` derives the remaining rules and
+their exact labels from that same grammar. The generator writes their
+Rust wrappers in `src/parser/recursive.rs`, the proofs in
+`Parser/DriverEntries.lean` and their witnesses in `RecursiveCoverage.lean`.
+Keep all three in sync with the ledgers and the TypeScript translation.
+`Coverage.lean` checks the entry point, rule, labels and theorem statement
+for every recursive wrapper. For example, `file.elements` and
+`full/file.elements` require separate proofs. The two bodies of `type`
+have disjoint labels and keep plain IDs.
+
+`seedbed_typescript.parser.rule.decode_exact` checks that
 each full grammar body has exactly one translated Rust rule ID of its
 declared result kind. `Spec.TypeScript.Full.Stage` selects a closed subset
 for direct Rust calls. Extend `available` only when all calls in the rule,
@@ -1057,25 +1073,33 @@ expanding this subset.
 Depth zero reports exhaustion. At positive depth, an unavailable rule
 returns `StageError::Pending` with its exact ID. Only a miss can select
 another alternative or become an absent optional value. Negative lookahead
-restores the live token prefix even on success. The public file entry
-points still use the initial grammar.
+restores the live token prefix even on success.
 
-`full::probe_incremental` exercises recursive work while the closed stage
-stays available. `Full.incremental` enables the stage and the extra bodies in
-`Full.driverRules`. The current probe calls assignment from an initializer
-and yield from assignment. A pending child restores the live token prefix,
-including on a path that consumed an equals sign. In a type probe, a missing
-initializer before a comma or closing delimiter can succeed with a zero-width
-identifier immediately after the equals sign.
+`full::probe_incremental` combines the direct stage with `Full.driverRules`.
+`Full.driver_grammar` proves that this combination is the full grammar.
+`probe_complete_spec` relates the translated Rust call to the Lean evaluator
+and excludes `StageError::Pending`. Use a valid token log, matching dialect,
+a context satisfying `EntryContext` and a machine with `U32.max < Usize.max`.
+A nested JSX entry may need a link to the enclosing tag in the arena.
+Depth exhaustion and capacity failures remain explicit. `callable_exact`
+gives the unique Rust rule ID for each grammar entry.
+
+`full::recursive::parse_file` reads raw elements. A closing brace can end
+the list. `Full.readSourceFile` handles UTF-8 validation, file-level retries
+and EOF. `Full.parseFile` also checks pragmas. `Full.parseChecked` adds the
+later syntax checks.
+
+In a type probe, a missing initializer before a comma or closing delimiter
+can succeed with a zero-width identifier immediately after the equals sign.
 
 Binary levels and comma expressions reuse the same depth for each operand.
 The comma loop can finish with yield operands. Multiplication, addition and
 shifts call the power rule. Relational operators feed equality, bitwise,
 logical and conditional expressions. A disallowed `in` stays unread, even
 when escaped. A selected escaped `in` or `instanceof` fails at its start.
-The same-line `as` and `satisfies` suffixes still reach the pending type
-rule. In a conditional, only the true branch restores `in` and clears
-the decorator flag. A pending branch rewinds tokens through the test.
+The same-line `as` and `satisfies` suffixes call the type rule.
+In a conditional, only the true branch restores `in` and clears
+the decorator flag.
 Both branches can finish with generator yields. Template substitutions
 use the expression entry or the type entry according to the enclosing rule.
 Tagged substitutions use their own continuation goal. Each additional span
@@ -1090,15 +1114,14 @@ at a line break. Await always peeks at the next token, even in an async body.
 The angle assertion entry misses in TSX before scanning. In TS, an opening
 angle calls the type rule. For JSX after a unary operator, the first angle
 is enough to try a fragment. At an ordinary update entry, look for a name
-or a closing angle first. Both JSX paths still reach the pending fragment.
+or a closing angle first.
 
 An omitted array element ends where it starts, before the comma's trivia.
 Its separate cursor advances past the comma. An argument allows `in`,
 clears the decorator flag and cannot be an elision. The array list calls
-the element rule at the closing bracket. Until assignment can miss there,
-the incremental list returns the pending arrow rule and rewinds its tokens.
+the element rule at the closing bracket. A miss there ends the list.
 Keep the direct comparisons with the complete Lean tree and the Rust tests
-that supply a final miss to exercise closing brackets and trailing commas.
+for closing brackets and trailing commas.
 
 The primary expression reader tries a meta property before a constructor
 on `new`. Constructor lookahead leaves the dot for `new.target`. After a
@@ -1112,14 +1135,14 @@ bracketed indices, tagged templates, same-line non-null assertions and
 type argument probes. Only the left-hand side consumes calls and tries
 an optional chain. In `new C.x(yield).p`, the constructor owns the arguments
 and the outer left-hand side owns `.p`. The member loop reuses its depth
-for every suffix. A pending child rewinds the whole loop, including the head.
+for every suffix.
 
 An element access returns the inner expression with a separate cursor
 after `]`. A computed property name includes the brackets in its span.
 Both enable `in` in the expression. In a decorator, leave `[` for the
 enclosing production. A type argument list reads its opening angle with
 the type delimiter goal. In a type probe, each comma hole advances to the
-next item before calling the pending type argument rule. The expression
+next item before calling the type argument rule. The expression
 site turns a lexical error into a miss and preserves depth exhaustion.
 
 Property lists and argument lists share one comma loop. A property list
@@ -1128,21 +1151,22 @@ returns the outer parenthesis range and the inner item range separately.
 Spreads create `SpreadAssignment` in objects and `SpreadElement` in calls
 and arrays. In generators, `{...yield}` and `(yield, ...yield)` exercise
 successful lists. Empty and trailing lists still reach the getter or arrow
-rule at the closing delimiter. Keep pending results distinct from misses.
+rule at the closing delimiter.
 
 For an object binding, try a shorthand name after the optional spread.
 If a colon follows, restore the token prefix and read the property key
 from the start of the name. The colon commits the binding target. A
 computed key calls the expression rule inside its brackets. Probe both
-the property and the enclosing pattern to check that a pending child
-leaves no tokens behind in either result.
+the property and the enclosing pattern to check the committed token prefix.
 
 The driver loops over a stack of saved continuations. Every child spends one
 depth unit. A sibling reuses the same depth and the same slot. The proof of
 `Delivers.call` works with any valid stack suffix and bounds the slot count by
-the initial depth. `probe_incremental_full` relates every non-pending result to
-the full grammar under the same resource conditions as the closed stage.
-Keep unfinished rules in the pending lists until all their paths are covered.
+the initial depth. `Delivers.doc` saves the reader entry when parsing a
+JSDoc parameter type. Nested reads retain the outer entry. On success
+the outermost reader restores prefix stars in the physical token trace.
+`probe_full_fuel` relates a result other than depth exhaustion to the
+grammar's full fuel bound for an offset at or before EOF.
 
 The direct rule probes in `make ts-tree-probes` compare Rust with Lean and
 the compiler for bindings, references, labels, dotted property names,
