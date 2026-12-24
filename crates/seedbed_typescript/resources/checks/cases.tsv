@@ -232,5 +232,9 @@ flow/throw__1.tsx	tsx	statement.throw	throw.line_break	5:5
 flow/throw__2.tsx	tsx	statement.throw	throw.line_break	pass
 flow/control_flow__1.ts	ts	return_statement.return	control_flow.return_outside	0:6
 flow/control_flow__2.ts	ts	return_statement.return	control_flow.return_outside	pass
+flow/control_flow__3.ts	ts	return_statement.return	control_flow.static_return	15:21
+flow/control_flow__4.ts	ts	return_statement.return	control_flow.static_return	pass
 flow/control_flow__1.tsx	tsx	return_statement.return	control_flow.return_outside	0:6
 flow/control_flow__2.tsx	tsx	return_statement.return	control_flow.return_outside	pass
+flow/control_flow__3.tsx	tsx	return_statement.return	control_flow.static_return	15:21
+flow/control_flow__4.tsx	tsx	return_statement.return	control_flow.static_return	pass
