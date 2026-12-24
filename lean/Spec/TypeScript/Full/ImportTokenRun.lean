@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
+import Spec.TypeScript.Full.ReadWords
 import Spec.TypeScript.Full.TypeKeywordEval
 import Spec.TypeScript.Full.TypeCloseRun
 import Spec.TypeScript.Full.InitializerRun
@@ -7,8 +10,8 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def importWord (src : Source) (ctx : Context) (pos : Nat) (k : TokenKind) : Reply Token :=
-  match scan src pos .normal ctx.mode with
+def importWord (src : Read.Input) (ctx : Context) (pos : Nat) (k : TokenKind) : Reply Token :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = k then
@@ -17,31 +20,31 @@ def importWord (src : Source) (ctx : Context) (pos : Nat) (k : TokenKind) : Repl
       else .hit t t.span.stop {tokens := [t]}
     else .fail .miss
 
-def importToken (src : Source) (ctx : Context) (pos : Nat) (k : TokenKind) : Reply Token :=
-  match scan src pos .normal ctx.mode with
+def importToken (src : Read.Input) (ctx : Context) (pos : Nat) (k : TokenKind) : Reply Token :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t => if t.kind = k then .hit t t.span.stop {tokens := [t]} else .fail .miss
 
 variable {src : Source} {call : Call Value} {ctx : Context} {pos start : Nat}
   {r : Rule} {k : TokenKind} {α β : Type}
 
-theorem eval_importWord (ne : k ≠ .eof) :
-    eval (owner := r) src call ctx pos (typeKeyword k) = importWord src ctx pos k :=
-  eval_typeKeyword _ ne
+theorem eval_importWord {src : Read.Input} (ne : k ≠ .eof) :
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos (typeKeyword k) = importWord src ctx pos k :=
+  Read.eval_typeKeyword (src := src) _ ne
 
-theorem eval_importToken (ne : k ≠ .eof) :
-    eval (owner := r) src call ctx pos (tok k) = importToken src ctx pos k := by
-  rw [tok, eval, importToken]
-  cases scan src pos .normal ctx.mode with
+theorem eval_importToken {src : Read.Input} (ne : k ≠ .eof) :
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos (tok k) = importToken src ctx pos k := by
+  rw [tok, Doc.eval, importToken]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases h : t.kind = k
     · simp [h, ne]
     · simp [h]
 
-theorem eval_importRequired (ne : k ≠ .eof) :
-    eval (owner := r) src call ctx pos (requiredRight k) = typeCloseRequired src ctx pos k :=
-  eval_requiredRight ne
+theorem eval_importRequired {src : Read.Input} (ne : k ≠ .eof) :
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos (requiredRight k) = typeCloseRequired src ctx pos k :=
+  eval_requiredRight (src := src) ne
 
 theorem eval_importMap (f : Context → α → β) (body : Body r α) :
     eval src call ctx pos (.mapWithContext f body) =
@@ -68,17 +71,17 @@ theorem import_cut_stable (a : Reply α) (p : Nat) (no : a ≠ .fail .miss) : cu
   | fail why => cases why <;> first | rfl | exact False.elim (no rfl)
   | hit => rfl
 
-theorem import_required_noMiss : typeCloseRequired src ctx pos k ≠ .fail .miss := by
+theorem import_required_noMiss {src : Read.Input} : typeCloseRequired src ctx pos k ≠ .fail .miss := by
   unfold typeCloseRequired
   split
   · simp
   split <;> simp
 
-theorem import_cut_required :
+theorem import_cut_required {src : Read.Input} :
     cutReply start (typeCloseRequired src ctx pos k) = typeCloseRequired src ctx pos k :=
   import_cut_stable _ _ import_required_noMiss
 
-theorem import_cut_close : cutReply start (typeCloseReply src ctx pos k) = typeCloseReply src ctx pos k :=
+theorem import_cut_close {src : Read.Input} : cutReply start (typeCloseReply src ctx pos k) = typeCloseReply src ctx pos k :=
   import_cut_stable _ _ typeCloseReply_committed
 
 theorem import_cut_opt (a : Reply α) :

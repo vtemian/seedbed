@@ -1,3 +1,7 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadMeta
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ImportTokenRun
 import Spec.TypeScript.Full.ImportTypeEval
 import Spec.TypeScript.Full.TypeReferenceRun
@@ -6,7 +10,7 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def importTypeHeadReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) :
+def importTypeHeadReply (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value) :
     Reply (Token × Node × Option Node) :=
   markReply .import_type_body "parentheses" pos
     (bindReply (importWord src ctx pos .kwImport) fun kw p =>
@@ -16,45 +20,45 @@ def importTypeHeadReply (src : Source) (ctx : Context) (pos : Nat) (call : Call 
             bindReply (typeCloseReply src ctx last .rightParen) fun _ stop =>
               .hit (kw, arg, attrs) stop {})
 
-def importQualifierReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) :
+def importQualifierReply (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value) :
     Reply Node :=
   markReply .import_type_body "qualifier" pos
     (bindReply (importToken src ctx pos .dot) fun _ q =>
-      requiredPropertyReply src ctx q (call .entity_name ctx q))
+      Read.requiredPropertyReply src ctx q (call .entity_name ctx q))
 
 def importArguments (ctx : Context) (start : Nat) (arg : Node) (attrs name : Option Node)
     (pos : Nat) (child : Reply Delimited) : Reply Node :=
   bindReply (optReply pos (markReply .import_type_body "arguments" pos child)) fun args stop =>
     .hit (Node.imported ctx ⟨start, stop⟩ arg attrs name args) stop {}
 
-def importTypeTailReply (src : Source) (ctx : Context) (call : Call Value) (start : Nat)
+def importTypeTailReply (src : Read.Input) (ctx : Context) (call : Call Value) (start : Nat)
     (arg : Node) (attrs : Option Node) (pos : Nat) : Reply Node :=
   bindReply (optReply pos (importQualifierReply src ctx pos call)) fun name q =>
     importArguments ctx start arg attrs name q
       (namedTypeArguments src ctx false q (call .type_arguments ctx q))
 
-def importBodyReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) :
+def importBodyReply (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value) :
     Reply Node :=
   bindReply (importTypeHeadReply src ctx pos call) fun (kw, arg, attrs) q =>
     importTypeTailReply src ctx call kw.span.start arg attrs q
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos d : Nat}
   {extra : Rule → Bool} {v : Node} {stop : Nat} {tr : Derivation}
 
 private theorem import_cut_property (a : Reply Node) :
-    cutReply pos (requiredPropertyReply src ctx pos a) = requiredPropertyReply src ctx pos a :=
-  import_cut_stable _ _ (requiredProperty_committed a)
+    cutReply pos (Read.requiredPropertyReply src ctx pos a) = Read.requiredPropertyReply src ctx pos a :=
+  import_cut_stable _ _ (Read.requiredProperty_committed a)
 
 theorem eval_importQualifier :
-    eval src call ctx pos importQualifier = importQualifierReply src ctx pos call := by
-  simp only [importQualifier, eval_tag, ite_eq_left (show enabled .import_type_body
-      ⟨"qualifier", by decide⟩ ctx = true by rfl), eval_map, eval_seq, eval_cut,
-    eval_importToken (k := .dot) (by decide), eval_requiredProperty, eval_ref,
+    Doc.eval src.entry src.bytes call ctx pos importQualifier = importQualifierReply src ctx pos call := by
+  simp only [importQualifier, Doc.eval_tag, ite_eq_left (show enabled .import_type_body
+      ⟨"qualifier", by decide⟩ ctx = true by rfl), Doc.eval_map, Doc.eval_seq, Doc.eval_cut,
+    eval_importToken (src := src) (k := .dot) (by decide), Read.eval_requiredProperty (src := src), Doc.eval_ref,
     bindReply_assoc, bindReply_pure, import_cut_property, importQualifierReply]
   congr 1
   apply congrArg (bindReply _)
   funext _ q
-  cases requiredPropertyReply src ctx q (call .entity_name ctx q) <;>
+  cases Read.requiredPropertyReply src ctx q (call .entity_name ctx q) <;>
     simp [bindReply, Derivation.append]
 
 private def importHeadValue (input : Token × Enclosed (Node × Option Node)) :=
@@ -66,30 +70,30 @@ private theorem import_mark_map {α β : Type} (f : α → β) (a : Reply α) (r
   cases a <;> rfl
 
 theorem eval_importHead :
-    eval src call ctx pos (.map importHeadValue importTypeHead) =
+    Doc.eval src.entry src.bytes call ctx pos (.map importHeadValue importTypeHead) =
       importTypeHeadReply src ctx pos call := by
-  simp only [eval_map, importTypeHead, eval_tag, ite_eq_left (show enabled .import_type_body
-      ⟨"parentheses", by decide⟩ ctx = true by rfl), import_mark_map, eval_seq, eval_cut,
-    eval_importWord (k := .kwImport) (by decide), Form.delimited, eval_opt, eval_ref,
-    eval_importRequired (k := .leftParen) (by decide),
-    eval_typeCloseReply (kind := .rightParen) (by decide), bindReply_assoc, bindReply_pure,
+  simp only [Doc.eval_map, importTypeHead, Doc.eval_tag, ite_eq_left (show enabled .import_type_body
+      ⟨"parentheses", by decide⟩ ctx = true by rfl), import_mark_map, Doc.eval_seq, Doc.eval_cut,
+    eval_importWord (src := src) (k := .kwImport) (by decide), Form.delimited, Doc.eval_opt, Doc.eval_ref,
+    eval_importRequired (src := src) (k := .leftParen) (by decide),
+    eval_typeCloseReply (src := src) (kind := .rightParen) (by decide), bindReply_assoc, bindReply_pure,
     import_cut_bind, import_cut_hit, import_cut_required, import_cut_close, import_cut_opt,
     import_cut_twice, importHeadValue, importTypeHeadReply]
 
 theorem eval_importBody :
-    eval src call ctx pos importTypeBody = importBodyReply src ctx pos call := by
-  rw [importBodyReply, ← eval_importHead]
-  simp only [importTypeBody, eval_importMap, eval_map, eval_seq, eval_opt, eval_importQualifier,
-    eval_attachedTypeArguments (r := .import_type_body) ⟨"arguments", by decide⟩ (by rfl),
-    eval_here, bindReply_assoc, bindReply_pure, importHeadValue, importTypeTailReply, importArguments]
+    Doc.eval src.entry src.bytes call ctx pos importTypeBody = importBodyReply src ctx pos call := by
+  rw [importBodyReply, ← eval_importHead (src := src)]
+  simp only [importTypeBody, Doc.eval_importMap, Doc.eval_map, Doc.eval_seq, Doc.eval_opt, eval_importQualifier (src := src),
+    eval_attachedTypeArguments (src := src) (r := .import_type_body) ⟨"arguments", by decide⟩ (by rfl),
+    Doc.eval_here, bindReply_assoc, bindReply_pure, importHeadValue, importTypeTailReply, importArguments]
 
 theorem run_incremental_import_type_body (d : Nat) (on : extra .import_type_body = true) :
-    run (incremental extra) src (d + 1) .import_type_body ctx pos =
-      importBodyReply src ctx pos (run (incremental extra) src d) := by
-  rw [run, incremental_step (body := importTypeBody) on rfl]
-  exact eval_importBody (call := run (incremental extra) src d)
+    Read.run (incremental extra) src (d + 1) .import_type_body ctx pos =
+      importBodyReply src ctx pos (Read.run (incremental extra) src d) := by
+  rw [Read.incremental_step (body := importTypeBody) on rfl (by decide), Read.eval]
+  exact eval_importBody (src := src) (call := Read.run (incremental extra) src d)
 
-theorem importBody_shape (hit : run (incremental extra) src d .import_type_body ctx pos =
+theorem importBody_shape (hit : Read.run (incremental extra) src d .import_type_body ctx pos =
     .hit v stop tr) :
     ∃ start arg attrs name args, v = Node.imported ctx ⟨start, stop⟩ arg attrs name args := by
   cases d with
@@ -99,10 +103,10 @@ theorem importBody_shape (hit : run (incremental extra) src d .import_type_body 
       cases h : extra .import_type_body with
       | true => rfl
       | false =>
-        rw [run, incremental_pending rfl h, ite_eq_right (Nat.succ_ne_zero _)] at hit
+        rw [Read.incremental_pending rfl h, ite_eq_right (Nat.succ_ne_zero _)] at hit
         cases hit
-    rw [run, incremental_step (body := importTypeBody) on rfl] at hit
-    change eval src (run (incremental extra) src d) ctx pos importTypeBody = _ at hit
+    rw [Read.incremental_step (body := importTypeBody) on rfl (by decide), Read.eval] at hit
+    change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos importTypeBody = _ at hit
     obtain ⟨kw, _, arg, attrs, _, _, _, name, args, _, _, _, _, _, _, eq, _⟩ := importTypeBody_hit hit
     exact ⟨kw.span.start, arg, attrs, name, args, eq⟩
 
