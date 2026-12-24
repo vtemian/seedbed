@@ -113,12 +113,20 @@ enum Task {
 }
 
 pub fn walk<V: View>(view: &V, limit: usize) -> Result<Option<Issue>, Limit> {
-    let mut task = Task::Enter(Handle::Source);
-    let mut best = None;
-    let mut stack = Stack {
+    let stack = Stack {
         slots: Vec::new(),
         live: 0,
     };
+    resume(view, limit, Task::Enter(Handle::Source), stack, None)
+}
+
+fn resume<V: View>(
+    view: &V,
+    limit: usize,
+    mut task: Task,
+    mut stack: Stack,
+    mut best: Option<Issue>,
+) -> Result<Option<Issue>, Limit> {
     loop {
         match task {
             Task::Enter(node) => {
