@@ -8884,7 +8884,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "StreamLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
         "TreeReads", "IdLoop", "AliasLoop", "FutureScan", "ComplexValue", "MarkOps", "MarkCount",
-    "VisitOps", "MarkScan", "ComplexParts", "Blocks", "Series", "Branch",
+    "VisitOps", "MarkScan", "ComplexParts", "WholeCheck", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
@@ -9256,6 +9256,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_check.mark_steps(target, paths)
     native_check.visit_steps(target, paths)
     native_check.mark_loops(target, paths)
+    native_check.whole_check(target, paths)
     native_file.pass_tree(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
     native_file.pass_parse(target, paths)
     native_file.batch_parse(target, paths)

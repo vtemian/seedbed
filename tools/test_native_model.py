@@ -729,6 +729,23 @@ class ImplementationLinks(unittest.TestCase):
         for variant in ("Try", "TryStar", "FunctionDef", "AsyncFor", "Match", "Continue"):
             self.assertEqual(1, proof.count(f".in-{variant}.is"))
 
+    def test_whole_check_covers_every_refusal_in_order(self):
+        path = "src/check.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
+        native_model.native_check.whole_check(self.root, native_model.paths)
+        source = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", source).split())
+        for contract in ("exact { wholecheck.Whole source.now tokens.now arena.now result }",
+                         "exact { wholecheck.Outcome source.now tokens.now result }"):
+            self.assertEqual(1, source.count(f"ensures {contract}"))
+        proof = self.lib.read_text()
+        for goal in ("check-returns-in_err-check_tokens", "check-returns-in_err-check_future_imports", "check-returns",
+                     "parse_checked-returns-in_err-arena", "parse_checked-returns-in_err-check",
+                     "parse_checked-returns"):
+            self.assertEqual(1, proof.count(f"\ncheck-{goal}-clause-exact known ="))
+
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
         path = "src/parser/lambda.rt"
         original = (native_model.link.RATTLE / path).read_text()
