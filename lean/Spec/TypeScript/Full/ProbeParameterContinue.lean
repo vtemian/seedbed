@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadNamedEntryRun
 import Spec.TypeScript.Full.CommaAfterRun
 import Spec.TypeScript.Full.ProbeParameterTail
 
@@ -5,7 +7,7 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def probeParameterNext (src : Source) (d : Nat) (extra : Rule → Bool) (ctx : Context)
+def probeParameterNext (src : Read.Input) (d : Nat) (extra : Rule → Bool) (ctx : Context)
     (start : Nat) (items : Items Node) (fuel : Nat) (entry : Reply ProbeEntry) : Reply Delimited :=
   match entry with
   | .fail .miss => probeParameterFinish src ctx start items
@@ -13,10 +15,10 @@ def probeParameterNext (src : Source) (d : Nat) (extra : Rule → Bool) (ctx : C
   | .hit part q first => prependReply first
       (probeParameterTail src d extra ctx start (pushProbeParameter items part q) fuel)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos start d fuel : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos start d fuel : Nat}
   {extra : Rule → Bool} {items : Items Node} {value : Node} {entry : Reply ProbeEntry}
 
-theorem probeParameterTail_step (valid : items.span.stop ≤ src.length) (fuel : Nat) :
+theorem probeParameterTail_step (valid : items.span.stop ≤ src.bytes.length) (fuel : Nat) :
     probeParameterTail src d extra ctx start items (fuel + 1) =
       probeParameterNext src d extra ctx start items fuel
         (probeParameterRead src d extra ctx items.span.stop) :=
@@ -25,7 +27,7 @@ theorem probeParameterTail_step (valid : items.span.stop ≤ src.length) (fuel :
 theorem probeParameterQuestion_committed :
     probeParameterQuestion src call ctx pos ≠ .fail .miss := by
   unfold probeParameterQuestion probeOptionalToken
-  cases scan src pos .normal ctx.mode with
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => simp
   | ok t =>
     by_cases h : t.kind = .question <;> simp only [h, ↓reduceIte] <;>
@@ -46,8 +48,8 @@ theorem probeParameterNext_comma :
       | .fail why => .fail why
       | .hit done _ tr =>
         prependReply tr (probeParameterTail src d extra ctx start done fuel) := by
-  unfold probeParameterComma probeOptionalToken commaAfterReply namedCommaReply namedCommaToken
-  cases scan src pos .normal ctx.mode with
+  unfold probeParameterComma probeOptionalToken commaAfterReply Read.namedCommaReply Read.namedCommaToken
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t => by_cases h : t.kind = .comma <;> simp only [h, ↓reduceIte] <;> rfl
 
@@ -57,14 +59,14 @@ theorem probePrepend_empty {α : Type} (reply : Reply α) :
 
 theorem probeParameterNext_separator :
     probeParameterNext src d extra ctx start items fuel (probeParameterComma src ctx none pos) =
-      match namedCommaReply src ctx pos with
+      match Read.namedCommaReply src ctx pos with
       | .fail .miss => probeParameterTail src d extra ctx start
           ⟨⟨items.span.start, pos⟩, items.values, false⟩ fuel
       | .fail why => .fail why
       | .hit _ q tr => prependReply tr (probeParameterTail src d extra ctx start
           ⟨⟨items.span.start, q⟩, items.values, true⟩ fuel) := by
-  unfold probeParameterComma probeOptionalToken namedCommaReply namedCommaToken
-  cases scan src pos .normal ctx.mode with
+  unfold probeParameterComma probeOptionalToken Read.namedCommaReply Read.namedCommaToken
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases h : t.kind = .comma

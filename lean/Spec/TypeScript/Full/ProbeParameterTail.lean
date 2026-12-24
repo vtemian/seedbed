@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ArgumentsRun
 import Spec.TypeScript.Full.ProbeParameterRest
 import Spec.TypeScript.Full.TypeArgumentsEval
@@ -6,20 +8,20 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def probeParameterFinish (src : Source) (ctx : Context) (start : Nat) (items : Items Node) :
+def probeParameterFinish (src : Read.Input) (ctx : Context) (start : Nat) (items : Items Node) :
     Reply Delimited :=
-  match scan src items.span.stop .typeDelimiter ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes items.span.stop .typeDelimiter with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .rightParen then enclosedFinish .parameters src ctx start items
     else .hit ⟨⟨start, items.span.stop⟩, items⟩ items.span.stop {}
 
-def probeParameterTail (src : Source) (d : Nat) (extra : Rule → Bool) (ctx : Context)
+def probeParameterTail (src : Read.Input) (d : Nat) (extra : Rule → Bool) (ctx : Context)
     (start : Nat) (items : Items Node) (fuel : Nat) : Reply Delimited :=
   bindReply (probeParameterRest src d extra ctx items fuel)
     (fun done _ => probeParameterFinish src ctx start done)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos start d fuel : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos start d fuel : Nat}
   {extra : Rule → Bool} {items : Items Node}
 
 theorem probeParameterFinish_committed : probeParameterFinish src ctx start items ≠ .fail .miss := by
@@ -53,7 +55,7 @@ theorem probeParameterTail_committed :
       exact probeParameterFinish_committed hf
     | hit => simp [bindReply, hf]
 
-theorem probeParameterTail_succ (valid : items.span.stop ≤ src.length) (fuel : Nat) :
+theorem probeParameterTail_succ (valid : items.span.stop ≤ src.bytes.length) (fuel : Nat) :
     probeParameterTail src d extra ctx start items (fuel + 1) =
       match probeParameterRead src d extra ctx items.span.stop with
       | .fail .miss => probeParameterFinish src ctx start items
@@ -70,22 +72,22 @@ theorem probeParameterTail_succ (valid : items.span.stop ≤ src.length) (fuel :
   | hit => exact bind_prepend ..
 
 theorem eval_probeParameterFinish (probe : ctx.flags.typeProbe = true) (stop : items.span.stop = pos) :
-    bindReply (cutReply pos (eval (owner := .parameter_list) src call ctx pos
+    bindReply (cutReply pos (Doc.eval (owner := .parameter_list) src.entry src.bytes call ctx pos
       (typeClose .rightParen (requiredRight .rightParen))))
       (fun right q => .hit (⟨⟨start, right.span.stop⟩, items⟩ : Delimited) q {}) =
       probeParameterFinish src ctx start items := by
   subst pos
   unfold probeParameterFinish
-  cases hs : scan src items.span.stop .typeDelimiter ctx.mode with
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes items.span.stop .typeDelimiter with
   | error =>
     rw [typeClose_probe_error .rightParen probe hs]
     rfl
   | ok t =>
     by_cases hk : t.kind = .rightParen
     · simp only [ite_eq_left hk, typeClose_match .rightParen hs hk]
-      rw [eval_requiredRight (kind := .rightParen) (by decide), enclosedFinish,
+      rw [eval_requiredRight (src := src) (kind := .rightParen) (by decide), enclosedFinish,
         CommaForm.closeGoal, CommaForm.closing]
-      cases scan src items.span.stop .normal ctx.mode with
+      cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes items.span.stop .normal with
       | error => rfl
       | ok right =>
         by_cases hr : right.kind = .rightParen <;> simp only [hr, ↓reduceIte] <;> rfl

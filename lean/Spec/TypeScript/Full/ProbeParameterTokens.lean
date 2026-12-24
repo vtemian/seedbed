@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ParameterRun
 
 namespace Spec.TypeScript.Full
@@ -20,28 +22,28 @@ def probeParameterPrefix (t : Token) (groups : Reply (Items Node)) : Reply Unit 
   | .fail why => .fail why
   | .hit _ q tr => .hit () q tr
 
-def probeOptionalToken (src : Source) (ctx : Context) (pos : Nat) (kind : TokenKind) :
+def probeOptionalToken (src : Read.Input) (ctx : Context) (pos : Nat) (kind : TokenKind) :
     Reply (Option Token) :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = kind then .hit (some t) t.span.stop {tokens := [t]}
     else .hit none pos {}
 
-def probeParameterComma (src : Source) (ctx : Context) (item : Option Node) (pos : Nat) :
+def probeParameterComma (src : Read.Input) (ctx : Context) (item : Option Node) (pos : Nat) :
     Reply ProbeEntry :=
   match probeOptionalToken src ctx pos .comma with
   | .fail why => .fail why
   | .hit comma stop tr => .hit (item, comma) stop tr
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {t : Token}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos d : Nat} {t : Token}
   {extra : Rule → Bool}
 
 theorem eval_probeOptionalToken {kind : TokenKind} (ne : kind ≠ .eof) :
-    eval src call ctx pos (opt (r := .parameter_list) (tok kind)) =
+    Doc.eval src.entry src.bytes call ctx pos (opt (r := .parameter_list) (tok kind)) =
       probeOptionalToken src ctx pos kind := by
-  rw [eval_opt, tok, eval, probeOptionalToken]
-  cases scan src pos .normal ctx.mode with
+  rw [Doc.eval_opt, tok, Doc.eval, probeOptionalToken]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok x =>
     by_cases h : x.kind = kind
@@ -51,7 +53,7 @@ theorem eval_probeOptionalToken {kind : TokenKind} (ne : kind ≠ .eof) :
 theorem probeOptionalToken_committed {kind : TokenKind} :
     probeOptionalToken src ctx pos kind ≠ .fail .miss := by
   unfold probeOptionalToken
-  cases scan src pos .normal ctx.mode with
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => simp
   | ok t => by_cases h : t.kind = kind <;> simp [h]
 
@@ -64,16 +66,16 @@ theorem probeParameterComma_committed {item : Option Node} :
     cases why <;> simp
     exact probeOptionalToken_committed h
 
-private theorem eval_probeTokenChoice (hs : scan src pos .normal ctx.mode = .ok t)
+private theorem eval_probeTokenChoice (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
     (ks : List TokenKind) (last : TokenKind) :
-    eval (owner := .parameter_list) src call ctx pos
+    Doc.eval (owner := .parameter_list) src.entry src.bytes call ctx pos
       (ks.foldr (fun kind rest => .choice (tok kind) rest) (tok last)) =
       if (t.kind ∈ ks ∨ t.kind = last) ∧ t.kind ≠ .eof then
         .hit t t.span.stop {tokens := [t]} else .fail .miss := by
   induction ks with
-  | nil => simp [eval, tok, hs]
+  | nil => simp [Doc.eval, tok, hs]
   | cons k ks ih =>
-    rw [List.foldr_cons, eval_choice, ih, tok, eval, hs]
+    rw [List.foldr_cons, Doc.eval_choice, ih, tok, Doc.eval, hs]
     by_cases eof : t.kind = .eof
     · simp [eof, choiceReply]
     by_cases hk : t.kind = k
@@ -81,31 +83,31 @@ private theorem eval_probeTokenChoice (hs : scan src pos .normal ctx.mode = .ok 
       simp [hk, ne, choiceReply]
     · simp [hk, eof, choiceReply]
 
-theorem eval_stalledParameter (hs : scan src pos .normal ctx.mode = .ok t) :
-    eval src call ctx pos stalledParameter =
+theorem eval_stalledParameter (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) :
+    Doc.eval src.entry src.bytes call ctx pos stalledParameter =
       if probeParameterStalled t.kind then .hit t t.span.stop {tokens := [t]}
       else .fail .miss := by
-  rw [stalledParameter, eval_probeTokenChoice hs]
+  rw [stalledParameter, eval_probeTokenChoice (src := src) hs]
   by_cases eof : t.kind = .eof
   · simp [eof, probeParameterStalled, stalledParameterKinds]
   · simp [eof, probeParameterStalled, or_comm]
 
-private theorem eval_probeReserved (hs : scan src pos .normal ctx.mode = .ok t) :
-    eval (owner := .parameter_list) src call ctx pos
+private theorem eval_probeReserved (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) :
+    Doc.eval (owner := .parameter_list) src.entry src.bytes call ctx pos
       (.choice (tok .kwConst) (.choice (tok .kwDefault) (.choice (tok .kwExport) (tok .kwIn)))) =
       if probeParameterReserved t.kind then .hit t t.span.stop {tokens := [t]}
       else .fail .miss := by
-  refine (eval_probeTokenChoice (call := call) hs [.kwConst, .kwDefault, .kwExport] .kwIn).trans ?_
+  refine (eval_probeTokenChoice (src := src) (call := call) hs [.kwConst, .kwDefault, .kwExport] .kwIn).trans ?_
   by_cases eof : t.kind = .eof
   · simp [eof, probeParameterReserved]
   · simp [eof, probeParameterReserved, or_assoc]
 
-theorem eval_missingParameterPrefix (hs : scan src pos .normal ctx.mode = .ok t) :
-    eval src (run (incremental extra) src d) ctx pos missingParameterPrefix =
+theorem eval_missingParameterPrefix (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) :
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos missingParameterPrefix =
       probeParameterPrefix t (modifierGroupsReply src d extra (ctx.enter .parameterModifiers) pos) := by
   unfold missingParameterPrefix
   dsimp only
-  rw [eval_choice, eval, eval_within, eval_modifierGroups, eval, eval_probeReserved hs]
+  rw [Doc.eval_choice, Doc.eval, Doc.eval_within, eval_modifierGroups (src := src), Doc.eval, eval_probeReserved (src := src) hs]
   cases modifierGroupsReply src d extra (ctx.enter .parameterModifiers) pos with
   | hit => rfl
   | fail why =>

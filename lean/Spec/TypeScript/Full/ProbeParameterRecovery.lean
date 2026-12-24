@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ProbeParameterTokens
 import Spec.TypeScript.Full.ArrayItemsRun
 
@@ -5,30 +7,30 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def probeParameterAfterInit (src : Source) (ctx : Context) (pos : Nat)
+def probeParameterAfterInit (src : Read.Input) (ctx : Context) (pos : Nat)
     (child : Reply Node) : Reply ProbeEntry :=
   match optReply pos child with
   | .fail why => .fail why
   | .hit _ q tr => prependReply tr (probeParameterComma src ctx none q)
 
-def probeParameterAfterType (src : Source) (call : Call Value) (ctx : Context)
+def probeParameterAfterType (src : Read.Input) (call : Call Value) (ctx : Context)
     (pos : Nat) (child : Reply Node) : Reply ProbeEntry :=
   match optReply pos child with
   | .fail why => .fail why
   | .hit _ q tr =>
     prependReply tr (probeParameterAfterInit src ctx q (call .initializer ctx q))
 
-def probeParameterAnnotation (src : Source) (call : Call Value) (ctx : Context) (pos : Nat) :
+def probeParameterAnnotation (src : Read.Input) (call : Call Value) (ctx : Context) (pos : Nat) :
     Reply ProbeEntry :=
   probeParameterAfterType src call ctx pos (call .annotation ctx pos)
 
-def probeParameterQuestion (src : Source) (call : Call Value) (ctx : Context) (pos : Nat) :
+def probeParameterQuestion (src : Read.Input) (call : Call Value) (ctx : Context) (pos : Nat) :
     Reply ProbeEntry :=
   match probeOptionalToken src ctx pos .question with
   | .fail why => .fail why
   | .hit _ q tr => prependReply tr (probeParameterAnnotation src call ctx q)
 
-def probeParameterAfterGroups (src : Source) (call : Call Value) (ctx : Context)
+def probeParameterAfterGroups (src : Read.Input) (call : Call Value) (ctx : Context)
     (t : Token) (groups : Reply (Items Node)) : Reply ProbeEntry :=
   match probeParameterPrefix t groups with
   | .fail .miss =>
@@ -37,18 +39,18 @@ def probeParameterAfterGroups (src : Source) (call : Call Value) (ctx : Context)
   | .fail why => .fail why
   | .hit _ q tr => prependReply tr (probeParameterQuestion src call ctx q)
 
-def probeParameterMissing (src : Source) (d : Nat) (extra : Rule → Bool) (ctx : Context)
+def probeParameterMissing (src : Read.Input) (d : Nat) (extra : Rule → Bool) (ctx : Context)
     (pos : Nat) : Reply ProbeEntry :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .question then
       prependReply {tokens := [t]}
-        (probeParameterAnnotation src (run (incremental extra) src d) ctx t.span.stop)
-    else probeParameterAfterGroups src (run (incremental extra) src d) ctx t
+        (probeParameterAnnotation src (Read.run (incremental extra) src d) ctx t.span.stop)
+    else probeParameterAfterGroups src (Read.run (incremental extra) src d) ctx t
       (modifierGroupsReply src d extra (ctx.enter .parameterModifiers) pos)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {child : Reply Node}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {child : Reply Node}
 
 theorem probePrepend_committed {α : Type} {a : Reply α} {tr : Derivation}
     (h : a ≠ .fail .miss) : prependReply tr a ≠ .fail .miss := by
@@ -83,26 +85,26 @@ theorem probeParameterAnnotation_committed :
     all_goals simp [optReply]
 
 theorem eval_namelessParameter :
-    eval src call ctx pos namelessParameter =
-      match eval src call ctx pos namelessParameterHead with
+    Doc.eval src.entry src.bytes call ctx pos namelessParameter =
+      match Doc.eval src.entry src.bytes call ctx pos namelessParameterHead with
       | .fail why => .fail why
       | .hit _ q tr => prependReply tr (probeParameterAnnotation src call ctx q) := by
-  rw [namelessParameter, eval, eval]
-  cases eval src call ctx pos namelessParameterHead with
+  rw [namelessParameter, Doc.eval, Doc.eval]
+  cases Doc.eval src.entry src.bytes call ctx pos namelessParameterHead with
   | fail => rfl
   | hit head q tr =>
     dsimp only [probeParameterAnnotation, probeParameterAfterType]
-    rw [eval, eval_opt, eval_ref]
+    rw [Doc.eval, Doc.eval_opt, Doc.eval_ref]
     cases optReply q (call .annotation ctx q) with
     | fail => rfl
     | hit ty next body =>
       dsimp only [probeParameterAfterInit]
-      rw [eval, eval_opt, eval_ref]
+      rw [Doc.eval, Doc.eval_opt, Doc.eval_ref]
       cases optReply next (call .initializer ctx next) with
       | fail => rfl
       | hit init p last =>
         dsimp only [probeParameterComma]
-        rw [eval_probeOptionalToken (kind := .comma) (by decide)]
+        rw [eval_probeOptionalToken (src := src) (kind := .comma) (by decide)]
         cases probeOptionalToken src ctx p .comma <;> rfl
 
 end Spec.TypeScript.Full
