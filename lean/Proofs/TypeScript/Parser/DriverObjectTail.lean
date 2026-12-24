@@ -19,7 +19,7 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
     (ext : full.Extends s t) (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - items.span.stop < fuel) :
     Delivers src (depth + 1) (nodePost src s (Initial.prependReply first
       (Full.objectBindingTail src.spec ctx head.start.val items (properties src ctx depth))))
@@ -52,7 +52,7 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
       cases err with
       | Pending d =>
         simp only [resume, resume_binding, after_property, saved]
-        apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+        apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
         rintro log ⟨ok, _, tokens⟩
         rw [WP.spec_ok]
         apply Delivers.done
@@ -93,9 +93,9 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
         obtain ⟨next, last, marks, entry,
           ⟨saved', start', depth', context', trailing, stop', ok⟩, log⟩ := post
         have remaining := Full.commaEntry_remaining progress hi bound hit entry
-        have history : out.log.tokens.map specToken =
-            s.log.tokens.map specToken ++ (first.append (tr.append marks)).tokens := by
-          simp [log, tokens, ht, Initial.Derivation.append]
+        have history : trace.view out.log.entries =
+            trace.view s.log.entries ++ (first.append (tr.append marks)).observed := by
+          simp [log, tokens, ht]
         rw [entry]
         simp only [Full.prependReply_append, trailing]
         rw [← start']

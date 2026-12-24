@@ -11,7 +11,7 @@ private theorem keyword_spec (src : reader.Input) (s t : full.Parser) (q : full.
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (rel : full.NodeRel src.spec t p «name» p.span.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     keyword src t q s.log.live p ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (Full.mappedParameterReply src.spec ctx q.pos.val
         (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val .type ctx)
@@ -42,7 +42,7 @@ private theorem keyword_spec (src : reader.Input) (s t : full.Parser) (q : full.
     · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨ext, rfl⟩
     simp only [ite_eq_right escaped]
-    step with trace.Trace.trace_push_spec t.log kw ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log kw ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, seen⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩

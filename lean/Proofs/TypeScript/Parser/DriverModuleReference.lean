@@ -9,7 +9,7 @@ open Spec.TypeScript
 private theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) {s' : full.Parser}
-    (ext : full.Extends s' s) (same : s.log.tokens = s'.log.tokens) :
+    (ext : full.Extends s' s) (same : s.log.entries = s'.log.entries) :
     resume src s q (.Err (.Parse .Miss)) ⦃ next u => Delivers src (q.depth.val + 1)
       (cursorPost src q.pos.val s'
         (Full.modulePathReply src.spec ctx q.pos.val q.depth.val)) next u ⦄ := by

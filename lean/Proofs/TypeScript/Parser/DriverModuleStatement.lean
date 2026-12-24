@@ -35,27 +35,27 @@ structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : In
   ext : full.Extends s t
   lo : lead.start.val ≤ pos.val
   hi : pos.val ≤ src.spec.bytes.length
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos stop : Usize} {first tr : Initial.Derivation}
 
 theorem Ready.push (h : Ready src s t lead ctx pos first) (more : full.Extends t u)
     (advance : pos.val ≤ stop.val) (bound : stop.val ≤ src.spec.bytes.length)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u lead ctx stop (first.append tr) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
-    h.ext.trans more, h.lo.trans advance, bound, by simp [tokens, h.tokens, Initial.Derivation.append]⟩
+    h.ext.trans more, h.lo.trans advance, bound, by simp [tokens, h.tokens]⟩
 
 theorem Ready.move (h : Ready src s t lead ctx pos first) (more : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : Ready src s u lead ctx pos first :=
+    (same : u.log.entries = t.log.entries) : Ready src s u lead ctx pos first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
     h.ext.trans more, h.lo, h.hi, by rw [same, h.tokens]⟩
 
 theorem rollback_spec {depth : Nat} (h : s.log.Valid) (ext : full.Extends s t) :
     rollback t s.log.live ⦃ next u => Delivers src depth (nodePost src s (.fail .miss)) next u ⦄ := by
   unfold rollback
-  apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
   simp only [failed, Std.bind_ok, WP.spec_ok]
   apply Delivers.done
@@ -112,6 +112,6 @@ theorem finish_spec (h : Ready src s t lead ctx pos first) (exported : Bool)
     · exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, ⟨item, rfl, rel⟩, ?_⟩
-    simp [log, seen, h.tokens, Initial.Derivation.append]
+    simp [log, seen, h.tokens]
 
 end seedbed_typescript.parser.driver.module_statement

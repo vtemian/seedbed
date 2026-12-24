@@ -26,7 +26,7 @@ theorem end_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (ctx : Ini
       show (specToken x).kind = specTokenKind x.kind by rfl, decide_eq_true_eq]
     by_cases gt : specTokenKind x.kind = .greater
     · simp only [ite_eq_left gt]
-      step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, hp⟩
+      step with trace.Trace.push_entries s.log x h as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
@@ -63,7 +63,7 @@ theorem end_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (ctx : Ini
         by_cases last : specTokenKind right.kind = .greater
         case neg => simp [last]; exact ⟨ext, rfl⟩
         simp only [ite_eq_left last, Bool.false_eq_true, ↓reduceIte]
-        step with trace.Trace.trace_push_spec t.log right ext.2.1 as ⟨r, log, hp⟩
+        step with trace.Trace.push_entries t.log right ext.2.1 as ⟨r, log, hp⟩
         rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
         · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
           exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
@@ -71,6 +71,6 @@ theorem end_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (ctx : Ini
         have bounds := (reader.scan_valid (t := specToken right) sy.symm).1.1.bounds
         refine ⟨ext.trans (.append_log hv ht), _, _, _, rfl, ⟨rfl, rfl, rfl, le.trans bounds.1,
           bounds.2⟩, ?_⟩
-        simp [ht, seen, Initial.Derivation.append]
+        simp [ht, seen]
 
 end seedbed_typescript.parser.driver.jsx_open

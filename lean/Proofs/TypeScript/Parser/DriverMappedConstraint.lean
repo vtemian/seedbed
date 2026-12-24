@@ -15,8 +15,8 @@ theorem constraint_spec (src : reader.Input) (s t : full.Parser) (q : full.Reque
     (ih : Children src q.depth.val) (ext : full.Extends s t)
     (rel : full.NodeRel src.spec t p «name» p.span.stop.val)
     (scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes p.span.stop.val .normal = .ok (specToken kw))
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ first.tokens ++ [specToken kw]) :
+    (ht : trace.view t.log.entries =
+      trace.view s.log.entries ++ first.observed ++ Full.HintReport.bare [specToken kw]) :
     let child := {q with pos := kw.span.stop}
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.mappedParameterFinish ctx q.pos.val «name» p.span.stop.val first (specToken kw)

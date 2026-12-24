@@ -140,7 +140,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
       simp [less, failed]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left less]
-    step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log x h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp [failed]
       exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
