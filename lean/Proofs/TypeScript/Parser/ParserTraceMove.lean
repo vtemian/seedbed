@@ -3,10 +3,11 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.trace
 
-theorem take_token_spec (x : token.Token) :
-    take_token x ⦃ y _after => y = x ⦄ := by
-  rw [take_token]
-  exact (WP.spec_ok _).mpr rfl
+theorem take_slot_spec (x : Slot) :
+    take_slot x ⦃ y _after => y = x ⦄ := by
+  rw [take_slot, take_token]
+  simp only [Std.bind_ok, WP.spec_ok]
+  rfl
 
 theorem after_set {α : Type} (xs : List α) (i : Nat) (x : α) :
     (xs.set i x).drop (i + 1) = xs.drop (i + 1) := by
@@ -16,19 +17,19 @@ theorem after_set {α : Type} (xs : List α) (i : Nat) (x : α) :
 
 namespace Trace
 
-private def remaining (s : Trace) (endPos i : Nat) : List token.Token :=
+private def remaining (s : Trace) (endPos i : Nat) : List Slot :=
   (s.slots.val.take endPos).drop i
 
-private theorem next_remaining (s : Trace) (endPos i : Nat) (x : token.Token) :
+private theorem next_remaining (s : Trace) (endPos i : Nat) (x : Slot) :
     ((s.slots.val.set i x).take endPos).drop (i + 1) = remaining s endPos (i + 1) := by
   rw [remaining, List.drop_take, List.drop_take, after_set]
 
 private theorem release_loop_spec (s : Trace) (endPos i : Usize)
-    (tail : alloc.vec.Vec token.Token) (h : s.live.val ≤ i.val) (le : i.val ≤ endPos.val)
+    (tail : alloc.vec.Vec Slot) (h : s.live.val ≤ i.val) (le : i.val ≤ endPos.val)
     (bound : endPos.val ≤ s.slots.val.length)
     (space : tail.val.length + (endPos.val - i.val) ≤ Usize.max) :
     release_loop s endPos i tail ⦃ xs t =>
-      t.Valid ∧ t.tokens = s.tokens ∧ xs.val = tail.val ++ remaining s endPos.val i.val ⦄ := by
+      t.Valid ∧ t.entries = s.entries ∧ xs.val = tail.val ++ remaining s endPos.val i.val ⦄ := by
   unfold release_loop
   split
   · have hi : i.val < endPos.val := by scalar_tac
@@ -36,7 +37,7 @@ private theorem release_loop_spec (s : Trace) (endPos i : Usize)
     have idx := hi.trans_le bound
     have stepIndex : i.val < (s.slots.val.take endPos.val).length := by simp [hi, idx]
     step as ⟨item, back, eq, restore⟩
-    step with take_token_spec item as ⟨old, blank, same⟩
+    step with take_slot_spec item as ⟨old, blank, same⟩
     step with alloc.vec.Vec.push_spec tail old room as ⟨ys, more⟩
     step as ⟨j, hj⟩
     have room' : ys.val.length + (endPos.val - j.val) ≤ Usize.max := by
@@ -50,7 +51,7 @@ private theorem release_loop_spec (s : Trace) (endPos i : Usize)
     rintro ⟨xs, t⟩ ⟨valid, fixed, moved⟩
     refine ⟨valid, ?_, ?_⟩
     · rw [fixed]
-      simp only [next, tokens, restore, alloc.vec.Vec.set_val_eq, List.take_set_of_le h]
+      simp only [next, entries, restore, alloc.vec.Vec.set_val_eq, List.take_set_of_le h]
     · have first : old = (s.slots.val.take endPos.val)[i.val] := by
         rw [same, eq, List.getElem_take]
       have rest : remaining next endPos.val j.val = remaining s endPos.val (i.val + 1) := by
@@ -69,19 +70,19 @@ decreasing_by scalar_decr_tac
 theorem document_tail_spec (s : Trace) (cut : Usize) (h : s.Valid)
     (live : cut.val < s.live.val) :
     document_tail s cut ⦃ xs t =>
-      t.Valid ∧ t.tokens = s.tokens.take cut.val ∧ xs.val = s.tokens.drop (cut.val + 1) ⦄ := by
+      t.Valid ∧ t.entries = s.entries.take cut.val ∧ xs.val = s.entries.drop (cut.val + 1) ⦄ := by
   unfold document_tail
   split
   · scalar_tac
-  apply WP.spec_bind (trace_rewind_spec s cut h)
+  apply WP.spec_bind (rewind_entries s cut h)
   rintro t ⟨_, same, cursor, seen⟩
   rw [Nat.min_eq_left live.le] at cursor
   step as ⟨i, hi⟩
   unfold release
-  apply WP.spec_mono (release_loop_spec t s.live i (alloc.vec.Vec.new token.Token)
+  apply WP.spec_mono (release_loop_spec t s.live i (alloc.vec.Vec.new Slot)
     (by scalar_tac) (by scalar_tac) (by rw [same]; exact h) (by simp; scalar_tac))
   rintro ⟨xs, out⟩ ⟨valid, fixed, tail⟩
-  exact ⟨valid, fixed.trans seen, by simpa [tokens, remaining, same, hi] using tail⟩
+  exact ⟨valid, fixed.trans seen, by simpa [entries, remaining, same, hi] using tail⟩
 
 end Trace
 end seedbed_typescript.trace
