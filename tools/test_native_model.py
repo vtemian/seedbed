@@ -746,6 +746,18 @@ class ImplementationLinks(unittest.TestCase):
                      "parse_checked-returns"):
             self.assertEqual(1, proof.count(f"\ncheck-{goal}-clause-exact known ="))
 
+    def test_tokenizer_output_reaches_the_ported_theorems(self):
+        for path in ("src/check.rt", "src/parser.rt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
+        native_model.native_check.whole_correct(self.root, native_model.paths)
+        for path, model in (("src/check.rt", "Correct"), ("src/parser.rt", "Parsed")):
+            clause = f"ensures correct {{ wholecorrect.{model} source.now tokens.now result }}"
+            self.assertEqual(1, (self.root / path).read_text().count(clause))
+        proof = self.lib.read_text()
+        self.assertEqual(3, proof.count(" = whole_correct "))
+        self.assertEqual(4, proof.count(" = whole_parsed "))
+
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
         path = "src/parser/lambda.rt"
         original = (native_model.link.RATTLE / path).read_text()

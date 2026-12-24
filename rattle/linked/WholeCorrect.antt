@@ -1,0 +1,50 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use Usize-max
+from ml.SeedbedPython.FunsPart024 use tokenize
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Agreement use Agrees, Syntax, Vector, file, slice, syntax
+from Rattle.seedbed_python.specs.ByteTests use source as raw
+from Rattle.seedbed_python.specs.Early use Tree, Native
+from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.TokenErrors use tokens
+from Rattle.seedbed_python.specs.WholeCheck use Outcome
+from Rattle.seedbed_python.specs.WholeFile use Parse
+from RattleGenerated.Prelude use List, length
+from std.Path use subst, ◌≡◌
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev shown : Returned Tree model.ParseError → Native
+shown = result project.tree-Tree project.error-ParseError
+
+abbrev Lexed : List ℕ → Stream → Bytes → Vector → Type 0
+Lexed xs ts src v = (xs ≡ raw src) × (ts ≡ view (source (slice v))) × (2 * length xs + 4 ≤ Usize-max) ×
+    (tokenize src ≡ returned ⦃cα = tokens⦄ (success v))
+
+abbrev pub Correct : List ℕ → Stream → Native → Type 0
+Correct xs ts out = (src : Bytes) (v : Vector) → Lexed xs ts src v →
+    (t : Returned Tree model.ParseError) × (out ≡ shown t) × Agrees src v t
+
+pub whole_correct : (xs : List ℕ) (ts : Stream) (out : Native) → Outcome xs ts out → Correct xs ts out
+whole_correct xs ts out h src v given =
+    let r = h src (slice v) given.0 given.1 in
+    let room = subst (λ (ys : List ℕ). 2 * length ys + 4 ≤ Usize-max) given.0 given.2 in
+    (r.0, r.2, file src v room given.3 r.0 r.1)
+
+abbrev pub Parsed : List ℕ → Stream → Native → Type 0
+Parsed xs ts out = (src : Bytes) (v : Vector) → Lexed xs ts src v →
+    (t : Returned Tree model.ParseError) × (out ≡ shown t) × Syntax src v t
+
+pub whole_parsed : (xs : List ℕ) (ts : Stream) (out : Native) → Parse xs ts out → Parsed xs ts out
+whole_parsed xs ts out h src v given =
+    let r = h src (slice v) given.0 given.1 in
+    let room = subst (λ (ys : List ℕ). 2 * length ys + 4 ≤ Usize-max) given.0 given.2 in
+    (r.0, r.2, syntax src v room given.3 r.0 r.1)

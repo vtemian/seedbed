@@ -1006,6 +1006,18 @@ from {home}.WholeFile use Parse as WholeParsed
           ("source.now", "tokens.now"), evidence=evidence, label="exact")
 
 
+def whole_correct(target, paths):
+    for module, name, model, proof, label, branches in (
+        ("parser", "parse", "Parsed", "whole_parsed", "whole", ("-in_err-state", "-in_err-found", "-in_err-refusal")),
+        ("check", "parse_checked", "Correct", "whole_correct", "exact", ("-in_err-arena", "-in_err-check")),
+    ):
+        paths(target, module, name,
+              f"pub fn {name}(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>",
+              "WholeCorrect", model, proof, branches, ("source.now", "tokens.now"), label="correct",
+              evidence={branch: f"({module}-{name}-returns{branch}-clause-{label} known)"
+                        for branch in (*branches, "")})
+
+
 def digit_loop(target, paths):
     home = "Rattle.seedbed_python.specs.DigitLoop"
     invariant = target / "proofs/Invariants.antt"
