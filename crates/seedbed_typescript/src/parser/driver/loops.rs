@@ -6,8 +6,9 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, NodeId, Parser, Request};
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
-use crate::parser::terminator::{Terminator, parse_do_while_terminator};
+use crate::parser::terminator::{Terminator, read_do_while_terminator};
 use crate::text::Span;
 use crate::token::TokenKind;
 
@@ -37,14 +38,14 @@ fn test(lead: Lead, body: Option<NodeId>) -> Step {
     )
 }
 
-fn opening(src: &[u8], state: &mut Parser, lead: Lead, statement: Option<NodeId>) -> Step {
+fn opening(src: Input<'_>, state: &mut Parser, lead: Lead, statement: Option<NodeId>) -> Step {
     match import_token::take(src, state, lead.q.pos, TokenKind::LeftParen, Mode::Required) {
         Ok(span) => test(advance(lead, span.stop), statement),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request, post: bool) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request, post: bool) -> Step {
     let saved = state.log.checkpoint();
     let kind = if post {
         TokenKind::KwDo
@@ -81,8 +82,14 @@ pub(super) fn emit(state: &mut Parser, lead: Lead, kind: Kind) -> Step {
     )
 }
 
-fn terminate(src: &[u8], state: &mut Parser, lead: Lead, statement: NodeId, test: NodeId) -> Step {
-    let stop = match parse_do_while_terminator(src, state, lead.q) {
+fn terminate(
+    src: Input<'_>,
+    state: &mut Parser,
+    lead: Lead,
+    statement: NodeId,
+    test: NodeId,
+) -> Step {
+    let stop = match read_do_while_terminator(src, state, lead.q) {
         Ok(Terminator::Written(span)) => span.stop,
         Ok(Terminator::Inserted(p, _)) => p,
         Err(e) => return failed(e),
@@ -95,7 +102,7 @@ fn terminate(src: &[u8], state: &mut Parser, lead: Lead, statement: NodeId, test
 }
 
 fn close(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     statement: Option<NodeId>,
@@ -118,7 +125,7 @@ fn close(
     }
 }
 
-fn keyword(src: &[u8], state: &mut Parser, lead: Lead, statement: NodeId) -> Step {
+fn keyword(src: Input<'_>, state: &mut Parser, lead: Lead, statement: NodeId) -> Step {
     let mode = Mode::RequiredWord(lead.q.context);
     match import_token::take(src, state, lead.q.pos, TokenKind::KwWhile, mode) {
         Ok(span) => opening(src, state, advance(lead, span.stop), Some(statement)),
@@ -127,7 +134,7 @@ fn keyword(src: &[u8], state: &mut Parser, lead: Lead, statement: NodeId) -> Ste
 }
 
 pub(super) fn resume(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     phase: Phase,

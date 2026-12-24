@@ -6,8 +6,8 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Kind, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -50,14 +50,14 @@ fn child(lead: Lead, phase: Phase) -> Step {
     )
 }
 
-fn opening(src: &[u8], state: &mut Parser, lead: Lead, modifier: Option<Span>) -> Step {
+fn opening(src: Input<'_>, state: &mut Parser, lead: Lead, modifier: Option<Span>) -> Step {
     match import_token::take(src, state, lead.q.pos, TokenKind::LeftParen, Mode::Required) {
         Ok(span) => child(advance(lead, span.stop), Phase::Initial(modifier)),
         Err(e) => failed(e),
     }
 }
 
-fn modifier(src: &[u8], state: &mut Parser, lead: Lead) -> Step {
+fn modifier(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
     let mode = Mode::Word(lead.q.context);
     match import_token::take(src, state, lead.q.pos, TokenKind::KwAwait, mode) {
         Ok(span) => opening(src, state, advance(lead, span.stop), Some(span)),
@@ -66,7 +66,7 @@ fn modifier(src: &[u8], state: &mut Parser, lead: Lead) -> Step {
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let kw = match import_token::take(src, state, q.pos, TokenKind::KwFor, Mode::Word(q.context)) {
         Ok(span) => span,
@@ -81,7 +81,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
 }
 
 fn advance_part(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     token: (TokenKind, Mode),
@@ -94,7 +94,7 @@ fn advance_part(
 }
 
 fn part(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     modifier: Option<Span>,
@@ -134,7 +134,7 @@ fn part(
 }
 
 fn second(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     init: Option<NodeId>,
@@ -149,7 +149,7 @@ fn second(
     )
 }
 
-fn close(src: &[u8], state: &mut Parser, lead: Lead, tail: Tail) -> Step {
+fn close(src: Input<'_>, state: &mut Parser, lead: Lead, tail: Tail) -> Step {
     advance_part(
         src,
         state,
@@ -168,7 +168,7 @@ fn emit(state: &mut Parser, lead: Lead, tail: Tail, body: NodeId) -> Step {
     loops::emit(state, lead, kind)
 }
 
-fn absent(src: &[u8], state: &mut Parser, lead: Lead, phase: Phase) -> Step {
+fn absent(src: Input<'_>, state: &mut Parser, lead: Lead, phase: Phase) -> Step {
     match phase {
         Phase::Initial(modifier) => part(src, state, lead, modifier, None),
         Phase::Test(init) => second(src, state, lead, init, None),
@@ -180,7 +180,7 @@ fn absent(src: &[u8], state: &mut Parser, lead: Lead, phase: Phase) -> Step {
 }
 
 pub(super) fn resume(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     phase: Phase,

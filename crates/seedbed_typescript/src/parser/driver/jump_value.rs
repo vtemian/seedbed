@@ -6,8 +6,8 @@ use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parser, Request};
 use crate::parser::jump;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -19,8 +19,14 @@ pub(super) struct Lead {
     throwing: bool,
 }
 
-pub(super) fn finish(src: &[u8], state: &mut Parser, q: Request, start: usize, kind: Kind) -> Step {
-    let stop = match jump::checked_stop(src, state, q) {
+pub(super) fn finish(
+    src: Input<'_>,
+    state: &mut Parser,
+    q: Request,
+    start: usize,
+    kind: Kind,
+) -> Step {
+    let stop = match jump::read_checked_stop(src, state, q) {
         Ok(pos) => pos,
         Err(e) => return failed(e),
     };
@@ -34,7 +40,7 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, q: Request, start: usize, k
     )
 }
 
-fn implicit(src: &[u8], state: &mut Parser, lead: Lead) -> Step {
+fn implicit(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
     let pos = lead.q.pos;
     let missing = Node {
         span: Span {
@@ -71,7 +77,7 @@ fn operand(lead: Lead) -> Step {
     )
 }
 
-fn route(src: &[u8], state: &mut Parser, lead: Lead, next: &Token) -> Step {
+fn route(src: Input<'_>, state: &mut Parser, lead: Lead, next: &Token) -> Step {
     if lead.throwing {
         if next.preceding_line_break() {
             return implicit(src, state, lead);
@@ -82,7 +88,7 @@ fn route(src: &[u8], state: &mut Parser, lead: Lead, next: &Token) -> Step {
     operand(lead)
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request, throwing: bool) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request, throwing: bool) -> Step {
     let saved = state.log.checkpoint();
     let kind = if throwing {
         TokenKind::KwThrow
@@ -106,7 +112,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request, throwing: bool) 
     route(src, state, lead, &next)
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, lead: Lead, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     match reply {
         Ok(value) => match cursor::unpack(&value) {
             Some(item) => {

@@ -3,18 +3,18 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{DeclarationKind, Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, Mode, TokenKind};
 
-fn bound_of(src: &[u8], mode: Mode, pos: usize) -> bool {
+fn bound_of(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
     t.kind == TokenKind::Equal || t.kind == TokenKind::Semicolon || t.kind == TokenKind::Colon
 }
 
-fn resource(src: &[u8], mode: Mode, pos: usize) -> bool {
+fn resource(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -26,7 +26,7 @@ fn resource(src: &[u8], mode: Mode, pos: usize) -> bool {
     }
 }
 
-fn lead(src: &[u8], mode: Mode, pos: usize) -> bool {
+fn lead(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -41,7 +41,7 @@ fn lead(src: &[u8], mode: Mode, pos: usize) -> bool {
     }
 }
 
-pub(super) fn start(src: &[u8], mode: Mode, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, mode: Mode, q: Request) -> Step {
     if !lead(src, mode, q.pos) {
         return failed(ParseError::Miss);
     }
