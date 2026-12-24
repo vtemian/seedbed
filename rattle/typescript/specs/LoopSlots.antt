@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Fields use join, Item, Output
 from Rattle.seedbed_typescript.specs.Forest use View
 from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose
 from Rattle.seedbed_typescript.specs.Cursor use Valid, point, Observed, ordinary
-from Rattle.seedbed_typescript.specs.Slots use Token, Starts, Optional, end-agrees, unique, read, token
+from Rattle.seedbed_typescript.specs.Slots use Token, Starts, Optional, end-agrees, unique, body, prior, read, token
 from Rattle.seedbed_typescript.specs.Roots use Expression
 from Rattle.seedbed_typescript.specs.Statements use Statement
 from Rattle.seedbed_typescript.specs.ItemActions use Initializer, initializer, sequence
@@ -28,11 +28,15 @@ pub decode : {s : List ℕ} {i start stop : ℕ} {a b c d w x y z : View} →
     Children a b c d ≡ Children w x y z →
     a ≡ w × b ≡ x × c ≡ y × d ≡ z
 decode {start = start} l r eq =
-    let keyword = end-agrees (start, l.6) (start, r.6) in
-    let opening = end-agrees l.7 (rw (← keyword) at r.7) in
-    let init = unique l.8 (rw (← opening) at r.8) eq in
-    let condition = unique l.9 (rw (← init.1) at r.9) init.2 in
-    let step = unique l.10 (rw (← condition.1) at r.10) condition.2 in
+    let keyword = end-agrees (start, l.6) (start, r.6) (grind) in
+    let opening = end-agrees l.7 (rw (← keyword) at r.7) (grind) in
+    let lhs = body l.11 l.12 in
+    let rhs = body r.11 r.12 in
+    let ls = prior l.10 lhs in
+    let rs = prior r.10 rhs in
+    let init = unique l.8 (rw (← opening) at r.8) eq (prior l.9 ls) (prior r.9 rs) (grind) (grind) in
+    let condition = unique l.9 (rw (← init.1) at r.9) init.2 ls rs (grind) (grind) in
+    let step = unique l.10 (rw (← condition.1) at r.10) condition.2 lhs rhs (grind) (grind) in
     (init.0, condition.0, step.0, step.2)
 
 abbrev pub Ready : Parser → Type 0

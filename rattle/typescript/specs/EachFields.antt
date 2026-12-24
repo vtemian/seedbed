@@ -27,8 +27,8 @@ pub decode : {s : List ℕ} {i k start stop : ℕ} {a b c d w x y z : View} →
     Children a b c d ≡ Children w x y z →
     a ≡ w × b ≡ x × c ≡ y × d ≡ z
 decode {start = start} l r eq =
-    let keyword = end-agrees (start, l.11) (start, r.11) in
-    let modifier = unique l.12 (rw (← keyword) at r.12) eq in
+    let keyword = end-agrees (start, l.11) (start, r.11) (grind) in
+    let modifier = unique l.12 (rw (← keyword) at r.12) eq l.13 r.13 (grind) (grind) (grind) in
     let init = separate l.15 r.15 modifier.2 in
     let range = separate l.19 r.19 init.3 in
     (modifier.0, init.0, range.0, range.3)
