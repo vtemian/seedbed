@@ -1,0 +1,65 @@
+from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, refl, inl, inr, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.CompilerLookahead use DocStar
+from Rattle.seedbed_typescript.specs.Tokens use Significant
+from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.RawDriver use look, safe
+use Rattle.seedbed_typescript.specs.LookProof as raw
+
+pub data Scan (s : List ℕ) (i : ℕ) (doc : Bool) : Token → Bool → ℕ → Type 0 where
+    plain : {t : Token} {line : Bool} → Look s i t line → ¬ (DocStar doc line t.kind) → Scan s i doc t line t.start
+    starred : {star t : Token} {before after : Bool} → Look s i star before → DocStar doc before star.kind →
+        Look s star.end t after → Scan s i doc t true star.start
+
+pub unique : {s : List ℕ} {i : ℕ} {doc : Bool} {t u : Token} {a b : Bool} {p q : ℕ} →
+    Scan s i doc t a p → Scan s i doc u b q → t ≡ u × a ≡ b × p ≡ q
+unique (plain l _) (plain r _) = grind only (raw.unique l r)
+unique (plain l absent) (starred r h _) = absurd (absent (grind only (raw.unique l r, h)))
+unique (starred l h _) (plain r absent) = absurd (absent (grind only (raw.unique l r, h)))
+unique (starred {star = x} l _ first) (starred {star = y} r _ second) =
+    let eq = (raw.unique l r).0 in
+    let pos : x.end ≡ y.end = grind only (eq) in
+    ((raw.unique (rw pos at first) second).0, refl, grind only (eq))
+
+extract : {s : List ℕ} {i : ℕ} {t : Token} {a : Bool} {p : ℕ} →
+    Scan s i false t a p → Look s i t a × p ≡ t.start
+extract (plain seen _) = (seen, refl)
+extract (starred _ h _) = absurd (grind only (h.0))
+
+pub ordinary : {s : List ℕ} {i : ℕ} {t : Token} {a : Bool} {p : ℕ} →
+    Scan s i false t a p ↔ (Look s i t a × p ≡ t.start)
+ordinary = (extract, λ x. rw x.1 (plain x.0 (λ h. absurd (grind only (h.0)))))
+
+abbrev pub Bounds : List ℕ → ℕ → Token → ℕ → Type 0
+Bounds s i t display =
+    Significant (length s) i t × i ≤ display × display ≤ t.start × t.kind ≤ 166 × ¬ (t.code ≡ 2321)
+
+pub bounds : {s : List ℕ} {i : ℕ} {doc : Bool} {t : Token} {a : Bool} {p : ℕ} →
+    Scan s i doc t a p → Bounds s i t p
+bounds (plain d _) = (raw.significant d, (raw.significant d).0, grind, (safe d).0, (safe d).1)
+bounds (starred {star} d hit e) =
+    let x = raw.significant d in
+    let y = raw.significant e in
+    let positive : star.start < star.end = grind only (x.1, x.4, hit.2) in
+    ((grind only (x.0, positive, y.0), y.1, λ ok. y.2 (x.2 ok),
+      λ end. absurd (grind only (x.0, x.3 end, positive)), y.4, y.5, y.6),
+     x.0, grind only (positive, y.0), (safe e).0, (safe e).1)
+
+abbrev pub Exact : List ℕ → ℕ → Bool → Token → Bool → ℕ → Type 0
+Exact s i doc t a p =
+    Scan s i doc t a p × Bounds s i t p ×
+    ((u : Token) (b : Bool) (q : ℕ) → ((t ≡ u × a ≡ b × p ≡ q) ↔ Scan s i doc u b q))
+
+pub exact : {s : List ℕ} {i : ℕ} {doc : Bool} {t : Token} {a : Bool} {p : ℕ} →
+    Scan s i doc t a p → Exact s i doc t a p
+exact d = (d, bounds d, λ _ _ _. (λ eq. rw (← eq.0, ← eq.1, ← eq.2) d, unique d))
+
+pub total : (s : List ℕ) (i : ℕ) (doc : Bool) → (t : Token) × (line : Bool) × (p : ℕ) × Exact s i doc t line p
+total s i doc =
+    let x = look s i in
+    let hit = DocStar doc x.1 x.0.kind in
+    let cases : hit ⊎ ¬ hit = grind in
+    elim cases [
+      | inl h ↦ let y = look s x.0.end in (y.0, true, x.0.start, exact (starred x.2 h y.2))
+      | inr n ↦ (x.0, x.1, x.0.start, exact (plain x.2 n))
+    ]

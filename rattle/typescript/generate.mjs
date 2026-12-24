@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -209,7 +209,9 @@ function namePredicates(rows) {
 output('specs/CompilerLookahead.antt', [
   ...declarationPredicates(declarationLookahead(parser)), ...parameterPredicates(parameterGuard(parser)),
   ...namePredicates(invalidNames(parser)), ...inferPredicates(inferGuard(parser)),
-  ...conditionalPredicates(conditionalProduction(parser))
+  ...conditionalPredicates(conditionalProduction(parser)), '',
+  'abbrev pub DocStar : Bool → Bool → ℕ → Type 0',
+  `DocStar enabled line k = enabled ≡ true × line ≡ true × k ≡ ${docScan(parser).token}`
 ])
 
 function callablePredicates({ angle, paren, abstract, construct, union, intersection }) {
