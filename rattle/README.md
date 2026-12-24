@@ -3011,6 +3011,11 @@ and `debug_end`. An explicit conversion uses the first byte at the name.
 Without one, only a debug field with no format defaults to `r`. A format
 moves the debug boundary past the colon only within the source.
 
+`linked/DebugPair.antt` compares `debug_pair` through the final match.
+The literal starts after the opening brace and ends one byte before
+the debug boundary, with subtraction stopping at zero. The literal
+comes first in the joined list. The outer range keeps both boundaries.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

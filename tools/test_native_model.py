@@ -4154,6 +4154,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.args.close known.args.field.now", proof)
 
 
+    def test_debug_pair_keeps_text_before_interpolation_and_stops_at_each_failed_write(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.debug_pair(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        for branch, count in (("-in_err-constant", 0), ("-in_err-list", 3), ("-in_err-joined", 4), ("", 4)):
+            key = f"parser-string-debug_pair-returns{branch}-clause-model known = "
+            body = proof.split(key)[1].split("\n\n")[0]
+            self.assertIn("known.debug_end-stop.ensures.model", body)
+            for i, call in enumerate(("singleton_seq-rest", "seq_insert_in_front-values", "add_list-list",
+                                      "add_with_range-joined")):
+                self.assertEqual(f"known.{call}.ensures.model" in body, i < count)
+
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

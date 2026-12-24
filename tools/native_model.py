@@ -6025,6 +6025,48 @@ def field_info(target):
           (), ("source.now", "state.now", "close", "field.now"), evidence=debug)
 
 
+def debug_evidence():
+    def decorate(tail):
+        return f"""(known.debug_end-stop.result, known.debug_end-stop.ensures.model, known.element-value.value,
+        grind only (known.deref.ensures.value, known.element-value.is), known.after.result,
+        known.after.ensures.model, known.borrow-add_literal.new, {tail})"""
+
+    def literal(status, tag, tail):
+        field = f"known.in_{status}-constant"
+        return decorate(f"""({tag} {field}.field-0),
+        grind default_tactic, {tail}""")
+
+    def both(status, tag, tail):
+        field = f"known.in_{status}-list"
+        return literal("ok", "Ok", f"""(known.singleton_seq-rest.result, known.singleton_seq-rest.ensures.model,
+        known.seq_insert_in_front-values.result, grind only (known.deref-2.ensures.value,
+            known.seq_insert_in_front-values.ensures.model),
+        (known.borrow-add_list.new, ({tag} {field}.field-0),
+         grind only (known.deref-3.ensures.value, {field}.is, known.add_list-list.ensures.model), {tail}))""")
+
+    error = "(refl, known.end-state)"
+    joined = "(known.add_with_range-joined.result, known.add_with_range-joined.ensures.model.0, grind default_tactic)"
+    return {
+        "-in_err-constant": literal("err", "Err", error),
+        "-in_err-list": both("err", "Err", error),
+        "-in_err-joined": both("ok", "Ok", joined),
+        "": both("ok", "Ok", joined),
+    }
+
+
+def debug_pair(target):
+    header = """fn debug_pair(
+    source: &[u8],
+    state: &mut Parser,
+    template: &Template,
+    interpolation: NodeId,
+) -> Step<NodeId>"""
+    cases = {key: "(grind default_tactic) " + term for key, term in debug_evidence().items()}
+    paths(target, "parser/string", "debug_pair", header, "DebugPair", "Pair", "debug_pair_model",
+          tuple(key for key in cases if key), ("source.now", "state.old", "state.new", "template.now", "interpolation"),
+          evidence=cases)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8526,7 +8568,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
-               "PieceCount", "TextPieces", "NodeValues", "StringDisplay", "FullFormat", "FieldInfo",
+               "PieceCount", "TextPieces", "NodeValues", "StringDisplay", "FullFormat", "FieldInfo", "DebugPair",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8737,6 +8779,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     string_display(target)
     full_format(target)
     field_info(target)
+    debug_pair(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)
