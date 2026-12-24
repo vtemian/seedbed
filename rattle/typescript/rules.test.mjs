@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases, tokenDecisions } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, terminalInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -1384,7 +1384,7 @@ test('the compiler inventory follows callbacks and source file reparsing', () =>
 test('terminal projections require the matching methods, compiler helpers and lookahead clauses', () => {
   const graph = compilerGraph()
   const helpers = terminalInventory(graph)
-  assert.equal(helpers.size, 11)
+  assert.equal(helpers.size, 37)
   assert.equal(helpers.get('parseOptionalToken')[0], 'Parser.take')
   const change = (pattern, replacement) => () => terminalInventory(graph, path =>
     readFileSync(path, 'utf8').replace(pattern, replacement))
@@ -1394,8 +1394,43 @@ test('terminal projections require the matching methods, compiler helpers and lo
   assert.throws(change('fn mapped_key(', 'fn other('), /Missing total entry point mapped_key/)
   assert.throws(change('atom_test.Context p.now k result', 'atom_test.Context p.now 80 result'), /context_name decision/)
   assert.throws(change('atom_test.Peek p.now result', 'atom_test.Peek p.now 80'), /peek_same_line decision/)
+  assert.throws(change('pub mod TokenEvidence', ''), /Missing token evidence/)
+  assert.throws(change('(BaseEnd k ↔ ((k ≡ 1) ⊎ (k ≡ 19) ⊎ ts.IsHeritageClause2 k))', 'BaseEnd k'),
+    /Missing terminal proof isHeritageClause2/)
+  assert.throws(change('abbrev pub IsBinaryOperator2 :', ''), /Missing token decision isBinaryOperator2/)
+  assert.throws(change('predict.Instantiation p.now result', 'predict.Instantiation p.now true'),
+    /Changed decision contract follows_instantiation/)
   graph.delete('token')
   assert.throws(() => terminalInventory(graph), /Unreachable terminal token/)
+})
+
+test('token decisions follow lookahead, line breaks and shared helpers', () => {
+  function decide(name, sources) {
+    const parser = parserFunctions()
+    for (const [fn, text] of Object.entries(sources)) {
+      const file = ts.createSourceFile('test.js', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+      parser.set(fn, file.statements[0])
+    }
+    return tokenDecisions(parser, [name]).get(name)
+  }
+  const one = text => decide('probe', { probe: `function probe() { ${text} }` })
+  assert.equal(one('return token() === 23 && !isIdentifier2();').formula, '(k0 ≡ 23) × (¬ (Name gen async k0))')
+  assert.deepEqual(one('return token() === 23 && !isIdentifier2();').bools, ['gen', 'async'])
+  assert.equal(one('nextToken(); return scanner2.hasPrecedingLineBreak() || nextToken() === 21;').formula,
+    '(l1 ≡ true) ⊎ (k2 ≡ 21)')
+  assert.equal(one('if (token() === 58) { nextToken(); } return token() === 59;').formula,
+    '((k0 ≡ 58) × (k1 ≡ 59)) ⊎ (¬ (k0 ≡ 58) × (k0 ≡ 59))')
+  assert.equal(one('return lookAhead(isHeritageClause2) && token() === 96;').formula,
+    '(IsHeritageClause2 k0) × (k0 ≡ 96)')
+  assert.equal(one('const next = nextToken(); return nextToken() === 28 || next === 19;').formula,
+    '(k2 ≡ 28) ⊎ (k1 ≡ 19)')
+  assert.equal(one('switch (nextToken()) { case 21: case 30: return true; } return false;').formula,
+    '(k1 ≡ 21) ⊎ (k1 ≡ 30)')
+  assert.throws(() => one('switch (token()) { case 21: nextToken(); default: return true; }'), /falls through/)
+  assert.throws(() => one('return probe();'), /Unsupported token test probe/)
+  assert.throws(() => one('while (token() === 21) nextToken(); return true;'), /Unsupported token statement/)
+  assert.throws(() => one('return sourceFlags > 0;'), /Unsupported token test/)
+  assert.throws(() => decide('isHeritageClause2', { token: 'function token() { return 0; }' }), /parser token/)
 })
 
 test('typed production evidence requires the exact linked implementation clauses', () => {

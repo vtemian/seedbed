@@ -2302,3 +2302,226 @@ export function compilerRules(graph = compilerGraph()) {
   }
   return rules
 }
+
+function operatorTokens(fn) {
+  const [dispatch, fallback] = fn.body.statements
+  if (fn.body.statements.length !== 2 || singleReturn([fallback]).getText() !== '-1') {
+    throw Error('Unexpected binary precedence')
+  }
+  const tokens = []
+  for (const [token, body] of tokenSwitch(dispatch, fn.parameters[0].name.text, false)) {
+    if (Number(singleReturn(body).getText()) > 0) tokens.push(token)
+  }
+  return tokens
+}
+
+const bundled = new Map()
+
+function bundleFunctions(names) {
+  const key = names.join()
+  if (bundled.has(key)) return bundled.get(key)
+  const file = ts.createSourceFile('typescript.js',
+    readFileSync(createRequire(import.meta.url).resolve('typescript'), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+  const found = new Map()
+  file.forEachChild(function visit(node) {
+    if (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) {
+      if (found.has(node.name.text)) throw Error('Duplicate compiler function ' + node.name.text)
+      found.set(node.name.text, node)
+    }
+    if (!ts.isFunctionDeclaration(node)) ts.forEachChild(node, visit)
+  })
+  if (found.size !== names.length) throw Error('Missing compiler function')
+  bundled.set(key, found)
+  return found
+}
+
+export function tokenPredicate(name) {
+  return name[0].toUpperCase() + name.slice(1)
+}
+
+export function tokenDecisions(parser, names, globals = bundleFunctions(
+  ['getBinaryOperatorPrecedence', 'isModifierKind', 'tokenIsIdentifierOrKeyword'])) {
+  const word = testToken(singleReturn(globals.get('tokenIsIdentifierOrKeyword').body.statements), 'token',
+    ts.SyntaxKind.GreaterThanEqualsToken)
+  const [modifierDispatch, noModifier] = globals.get('isModifierKind').body.statements
+  if (singleReturn([noModifier]).kind !== ts.SyntaxKind.FalseKeyword) throw Error('Unexpected modifier default')
+  const modifiers = [...tokenSwitch(modifierDispatch, 'token', false)].map(([token, body]) => {
+    if (singleReturn(body).kind !== ts.SyntaxKind.TrueKeyword) throw Error('Unexpected modifier result')
+    return token
+  })
+  const operators = operatorTokens(globals.get('getBinaryOperatorPrecedence'))
+  checkCompilerCode('parser token', parser.get('token').body.statements, 'return currentToken;')
+  checkCompilerCode('parser advance', parser.get('nextTokenWithoutCheck').body.statements,
+    'return currentToken = scanner2.scan();')
+  declarationNames(parser)
+
+  const equal = (i, n) => `k${i} ≡ ${n}`
+  const any = (i, tokens) => ({ test: tokens.map(n => tokens.length > 1 ? `(${equal(i, n)})` : equal(i, n)).join(' ⊎ ') })
+  const results = new Map()
+  const last = (value) => Object.assign(() => value, { last: true })
+  const show = f => f === true ? '⊤' : f === false ? '⊥' : '(' + f + ')'
+  function choose(test, yes, no) {
+    if (yes === true && no === false) return test
+    if (yes === false && no === true) return `¬ (${test})`
+    if (yes === no) return yes
+    if (yes === true) return `(${test}) ⊎ ${show(no)}`
+    if (no === false) return `(${test}) × ${show(yes)}`
+    if (yes === false) return `¬ (${test}) × ${show(no)}`
+    if (no === true) return `¬ (${test}) ⊎ ${show(yes)}`
+    return `((${test}) × ${show(yes)}) ⊎ (¬ (${test}) × ${show(no)})`
+  }
+
+  function atom(node, i, env) {
+    const text = node.getText()
+    if (ts.isBinaryExpression(node)) {
+      const op = node.operatorToken.kind
+      const left = node.left.getText()
+      const at = left === 'token()' ? i : env.get(left)
+      if (at !== undefined && ts.isNumericLiteral(node.right)) {
+        const n = Number(node.right.text)
+        if (n > ts.SyntaxKind.LastToken) throw Error('Unexpected token comparison')
+        if (op === ts.SyntaxKind.EqualsEqualsEqualsToken) return { test: equal(at, n) }
+        if (op === ts.SyntaxKind.ExclamationEqualsEqualsToken) return { test: equal(at, n), negated: true }
+        if (op === ts.SyntaxKind.GreaterThanToken) return { test: `${n} < k${at}` }
+      }
+      if (text === 'getBinaryOperatorPrecedence(token()) > 0') return any(i, operators)
+    }
+    if (text === 'tokenIsIdentifierOrKeyword(token())') return { test: `${word} ≤ k${i}` }
+    if (text === 'isModifierKind(token())') return any(i, modifiers)
+    if (text === 'isIdentifier2()') return { test: `Name gen async k${i}` }
+    if (text === 'inDisallowInContext()') return { test: 'no_in ≡ true' }
+    if (text === 'scanner2.hasPrecedingLineBreak()') return { test: `l${i} ≡ true` }
+    if (text === 'canParseSemicolon()') return { test: `ExplicitSemicolon k${i} ⊎ CanInsert k${i} l${i}` }
+  }
+
+  function still(node, seen = []) {
+    if (ts.isCallExpression(node)) {
+      const name = node.expression.getText()
+      if (name === 'nextToken') return false
+      if (name === 'lookAhead') return true
+      if (parser.has(name) && name !== 'token' && !seen.includes(name) &&
+          !still(parser.get(name).body, [...seen, name])) return false
+    }
+    return !ts.forEachChild(node, child => !still(child, seen))
+  }
+
+  function result(name, active = []) {
+    if (results.has(name)) return results.get(name)
+    const fn = parser.get(name)
+    if (!fn || active.includes(name) || fn.parameters.length > 1) throw Error('Unsupported token test ' + name)
+    const env = new Map(fn.parameters.map(param => [param.name.getText(), 0]))
+    const formula = run([...fn.body.statements], 0, env, last(true), last(false), [...active, name])
+    if (typeof formula !== 'string') throw Error('Constant token test ' + name)
+    const used = p => [...new Set(formula.match(p) ?? [])].sort()
+    const value = { formula, bools: ['gen', 'async', 'no_in'].filter(x => new RegExp('\\b' + x + '\\b').test(formula)),
+      kinds: used(/\bk\d\b/g), lines: used(/\bl\d\b/g), parameter: fn.parameters.length === 1 }
+    results.set(name, value)
+    return value
+  }
+
+  function call(name, i, env, yes, no, active, look = false, bound = false) {
+    const fn = parser.get(name)
+    if (!fn) throw Error('Unsupported token test ' + name)
+    if (look || still(fn.body) || yes.last && no.last) {
+      const value = result(name, active)
+      if (value.parameter !== bound) throw Error('Unexpected token test arguments ' + name)
+      const shift = x => x[0] + (Number(x.slice(1)) + i)
+      return choose([tokenPredicate(name), ...value.bools, ...value.kinds.map(shift), ...value.lines.map(shift)].join(' '),
+        yes(i), no(i))
+    }
+    if (active.includes(name) || fn.parameters.length) throw Error('Unsupported token test ' + name)
+    return run([...fn.body.statements], i, new Map(), yes, no, [...active, name])
+  }
+
+  function decide(node, i, env, yes, no, active) {
+    if (ts.isParenthesizedExpression(node)) return decide(node.expression, i, env, yes, no, active)
+    if (node.kind === ts.SyntaxKind.TrueKeyword) return yes(i)
+    if (node.kind === ts.SyntaxKind.FalseKeyword) return no(i)
+    const known = atom(node, i, env)
+    if (known) return choose(known.test, (known.negated ? no : yes)(i), (known.negated ? yes : no)(i))
+    if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
+      return decide(node.operand, i, env, no, yes, active)
+    }
+    if (ts.isBinaryExpression(node)) {
+      const op = node.operatorToken.kind
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+        return decide(node.left, i, env, j => decide(node.right, j, env, yes, no, active), no, active)
+      }
+      if (op === ts.SyntaxKind.BarBarToken) {
+        return decide(node.left, i, env, yes, j => decide(node.right, j, env, yes, no, active), active)
+      }
+      if (node.left.getText() === 'nextToken()' && op === ts.SyntaxKind.EqualsEqualsEqualsToken &&
+          ts.isNumericLiteral(node.right)) {
+        return choose(equal(i + 1, Number(node.right.text)), yes(i + 1), no(i + 1))
+      }
+    }
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      const name = node.expression.text
+      const [arg, ...extra] = node.arguments
+      if (name === 'lookAhead' && arg && ts.isIdentifier(arg) && !extra.length) {
+        return call(arg.text, i, env, yes, no, active, true)
+      }
+      if (name === 'tokenIsIdentifierOrKeyword' && arg?.getText() === 'nextToken()' && !extra.length) {
+        return choose(`${word} ≤ k${i + 1}`, yes(i + 1), no(i + 1))
+      }
+      if (!arg) return call(name, i, env, yes, no, active)
+      if (arg.getText() === 'token()' && !extra.length) return call(name, i, env, yes, no, active, false, true)
+    }
+    throw Error('Unsupported token test ' + node.getText())
+  }
+
+  function run([stmt, ...rest], i, env, yes, no, active) {
+    if (!stmt) throw Error('Token test without a result')
+    const text = stmt.getText()
+    if (ts.isReturnStatement(stmt)) return decide(stmt.expression, i, env, yes, no, active)
+    if (ts.isBlock(stmt)) return run([...stmt.statements, ...rest], i, env, yes, no, active)
+    if (text === 'nextToken();') return run(rest, i + 1, env, yes, no, active)
+    if (text.startsWith('Debug.assert(')) return run(rest, i, env, yes, no, active)
+    if (ts.isVariableStatement(stmt)) {
+      const [decl, ...extra] = stmt.declarationList.declarations
+      if (extra.length || decl.initializer?.getText() !== 'nextToken()') throw Error('Unsupported token binding')
+      return run(rest, i + 1, new Map([...env, [decl.name.text, i + 1]]), yes, no, active)
+    }
+    if (ts.isIfStatement(stmt)) {
+      const other = stmt.elseStatement ? [stmt.elseStatement] : []
+      return decide(stmt.expression, i, env,
+        j => run([stmt.thenStatement, ...rest], j, env, yes, no, active),
+        j => run([...other, ...rest], j, env, yes, no, active), active)
+    }
+    if (ts.isSwitchStatement(stmt)) {
+      const dispatch = stmt.expression.getText()
+      if (dispatch !== 'token()' && dispatch !== 'nextToken()') throw Error('Unsupported token switch')
+      const at = dispatch === 'token()' ? i : i + 1
+      const groups = []
+      let pending = []
+      for (const clause of stmt.caseBlock.clauses) {
+        if (ts.isDefaultClause(clause)) {
+          if (pending.length || clause !== stmt.caseBlock.clauses.at(-1)) throw Error('Unexpected token default')
+          groups.push([null, clause.statements])
+          continue
+        }
+        if (!ts.isNumericLiteral(clause.expression)) throw Error('Expected token label')
+        pending.push(Number(clause.expression.text))
+        if (!clause.statements.length) continue
+        groups.push([pending, clause.statements])
+        pending = []
+      }
+      if (pending.length) throw Error('Unfinished token switch')
+      const arms = groups.map(([tokens, body]) => {
+        const last = body.at(-1)
+        if (!ts.isReturnStatement(last)) throw Error('Token switch falls through')
+        return [tokens, body]
+      })
+      const next = ([arm, ...more]) => {
+        if (!arm) return run(rest, at, env, yes, no, active)
+        const body = run([...arm[1]], at, env, yes, no, active)
+        return arm[0] ? choose(any(at, arm[0]).test, body, next(more)) : body
+      }
+      return next(arms)
+    }
+    throw Error('Unsupported token statement ' + text)
+  }
+
+  for (const name of names) result(name)
+  return results
+}

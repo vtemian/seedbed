@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases, tokenDecisions, tokenPredicate } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -309,6 +309,23 @@ function genericPredicates({ open, close, constraint, fallback, comma, kind, dia
     'abbrev pub ' + name + ' : ℕ', name + ' = ' + value, ''
   ])
 }
+
+const tokenHelpers = [
+  'isBindingIdentifier', 'isLiteralPropertyName', 'canFollowModifier', 'canFollowExportModifier',
+  'canFollowGetOrSetKeyword', 'canParseModuleExportName', 'isImportAttributeName2',
+  'isBindingIdentifierOrPrivateIdentifierOrPattern', 'isHeritageClause2', 'nextTokenCanFollowModifier',
+  'isIndexSignature', 'isTupleElementName', 'isValidHeritageClauseObjectLiteral',
+  'nextTokenIsNumericOrBigIntLiteral', 'canFollowTypeArgumentsInExpression'
+]
+output('specs/CompilerTokens.antt', [
+  'from RattleGenerated.Prelude use ℕ, Bool, true, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌',
+  'from Rattle.seedbed_typescript.specs.CompilerLookahead use Name',
+  ...[...tokenDecisions(parser, tokenHelpers)].flatMap(([name, { formula, bools, kinds, lines }]) => [
+    '', 'abbrev pub ' + tokenPredicate(name) + ' : ' +
+      [...bools.map(() => 'Bool'), ...kinds.map(() => 'ℕ'), ...lines.map(() => 'Bool'), 'Type 0'].join(' → '),
+    [tokenPredicate(name), ...bools, ...kinds, ...lines].join(' ') + ' =', '    ' + formula
+  ])
+])
 
 const optional = optionalProductions(parser)
 const statement = variableStatement(parser)

@@ -4,6 +4,7 @@ pub mod CompilerKinds
 pub mod CompilerAtoms
 pub mod CompilerLists
 pub mod CompilerLookahead
+pub mod CompilerTokens
 pub mod DocScan
 pub mod CompilerTypeSeries
 pub mod CompilerStatements
@@ -467,6 +468,7 @@ pub mod TerminalDriver
 pub mod TerminalDecision
 pub mod TokenSite
 pub mod TerminalEvidence
+pub mod TokenEvidence
 pub mod JumpDriver
 pub mod BodyDriver
 pub mod SequenceDriver

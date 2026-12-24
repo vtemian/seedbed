@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
+import { tokenPredicate } from './compiler.mjs'
 
 const read = path => readFileSync(path, 'utf8')
 const tracked = new Set(['derivation', 'failure', 'nested', 'start', 'jumps', 'transition', 'grammar', 'run', 'compiler', 'origin', 'pass', 'choice', 'literal'])
@@ -304,6 +305,18 @@ const methods = {
   }]
 }
 
+function requireClause(name, source, body) {
+  const imports = new Map([...source.matchAll(/^ghost \{ use Rattle\.seedbed_typescript\.specs\.(\w+) as (\w+) \};$/gm)]
+    .map(([, spec, alias]) => [alias, spec]))
+  const [head, ...extra] = [...source.matchAll(/^#\[total\]\n(?:pub(?:\(\w+\))? )?fn (\w+)\([^\n]*\n((?: +[^\n]*\n)*)^\{$/gm)]
+    .filter(([, fn]) => fn === name)
+  if (!head || extra.length) throw Error('Missing total entry point ' + name)
+  if (/\brequires\b/.test(head[2])) throw Error('Conditional entry point ' + name)
+  const clauses = [...head[2].matchAll(/^ +ensures (?:\w+ )?\{([^{}]+)\}$/gm)].map(([, text]) =>
+    text.trim().replace(/\b(\w+)\./g, (original, alias) => imports.has(alias) ? imports.get(alias) + '.' : original))
+  if (!clauses.includes(body)) throw Error('Changed decision contract ' + name)
+}
+
 function requireContract(name, source, expected, requires = '', visibility = 'pub', signature = '') {
   const imports = new Map([...source.matchAll(/^ghost \{ use Rattle\.seedbed_typescript\.specs\.(\w+) as (\w+) \};$/gm)]
     .map(([, spec, alias]) => [alias, spec]))
@@ -409,6 +422,36 @@ const terminals = {
   nextTokenIsIdentifierOrKeywordOnSameLine: ['peek_same_line', 'same-line test after one scan']
 }
 
+const yes = '(result ≡ true) ↔ '
+const tokenEvidence = {
+  isBindingIdentifier: ['declaration', 'binding_name', yes + 'Prediction.Bindable k', 'decision on scanner tokens'],
+  isLiteralPropertyName: ['declaration', 'accessor', 'Names.Accessor k next default result', 'property names after an accessor word'],
+  canFollowModifier: ['declaration', 'modifier_target', yes + 'Prediction.Target k', 'decision on every token kind'],
+  canFollowExportModifier: ['declaration', 'export_target', yes + 'Prediction.ExportTarget k', 'decision on every token kind'],
+  canFollowGetOrSetKeyword: ['declaration', 'accessor', 'Names.Accessor k next default result', 'choice of getter or setter'],
+  canParseModuleExportName: ['statement', 'module_name_kind', yes + 'Names.ModuleName k', 'decision on scanner tokens'],
+  isImportAttributeName2: ['statement', 'attribute_name', 'Modules.AttributeName p.old p.new result', 'success exactly on this token set'],
+  isBindingIdentifierOrPrivateIdentifierOrPattern: ['statement', 'variable_start', yes + 'Declarations.Start p.now', 'decision on scanner tokens'],
+  isHeritageClause2: ['declaration', 'base_end', yes + 'Prediction.BaseEnd k', 'heritage keywords among the tokens ending a base list'],
+  nextTokenIsOpenParenOrLessThanOrDot: ['declaration', 'import_follower', yes + 'Prediction.ImportFollower k', 'decision on the token after import'],
+  isBinaryOperator2: ['operators', 'precedence', 'result ≡ Operators.precedence k', 'positive precedence under the supplied in flag'],
+  nextTokenCanFollowDefaultKeyword: ['declaration', 'default_modifier', 'Prediction.Default p.now end result', 'decision on two tokens and a line break'],
+  nextTokenIsClassKeywordOnSameLine: ['declaration', 'default_modifier', 'Prediction.Default p.now end result', 'decision after abstract'],
+  nextTokenIsFunctionKeywordOnSameLine: ['declaration', 'default_modifier', 'Prediction.Default p.now end result', 'decision after async'],
+  nextTokenCanFollowExportModifier: ['declaration', 'modifier', 'Prediction.Modifier p.now result', 'decision after export type'],
+  nextTokenCanFollowModifier: ['declaration', 'modifier', 'Prediction.Modifier p.now result', 'decision at any modifier keyword'],
+  nextTokenIsOnSameLineAndCanFollowModifier: ['declaration', 'modifier', 'Prediction.Modifier p.now result', 'decision at modifiers bound to their line'],
+  isUnambiguouslyIndexSignature: ['types', 'is_index_signature', 'Prediction.Index p.now result', 'decision after an opening bracket'],
+  isIndexSignature: ['types', 'is_index_signature', 'Prediction.Index p.now result', 'decision on four tokens'],
+  isTupleElementName: ['types', 'tuple_label', 'Types.TupleLabel p.now result', 'decision on four tokens'],
+  isNextTokenColonOrQuestionColon: ['types', 'tuple_label', 'Types.TupleLabel p.now result', 'decision after a name without dots'],
+  isValidHeritageClauseObjectLiteral: ['declaration', 'base_start', 'Prediction.BaseStart p.now result', 'decision at an opening brace'],
+  isStartOfLeftHandSideExpression: ['declaration', 'base_start', 'Prediction.BaseStart p.now result', 'decision except at a brace or implements'],
+  isStartOfExpression: ['expression', 'item_start', 'Atoms.ItemStart close p.now result', 'argument start apart from a spread'],
+  canFollowTypeArgumentsInExpression: ['expression', 'follows_instantiation', 'Prediction.Instantiation p.now result', 'decision unless the angle was split from a longer operator'],
+  nextTokenIsNumericOrBigIntLiteral: ['types', 'starts_argument', 'Prediction.Argument p.now result', 'decision after a minus sign']
+}
+
 export function terminalInventory(graph, load = read) {
   parserMethods(load)
   const types = load('src/parser/types.rt').split('#[cfg(test)]')[0]
@@ -436,7 +479,21 @@ export function terminalInventory(graph, load = read) {
     }
     if (!proofs.includes('\npub ' + name + ' :')) throw Error('Missing terminal proof ' + name)
   }
-  return new Map(Object.entries(terminals))
+  if (!/^pub mod TokenEvidence$/m.test(load('specs/Lib.antt'))) throw Error('Missing token evidence')
+  const theorems = load('specs/TokenEvidence.antt')
+  const decisions = load('specs/CompilerTokens.antt')
+  const result = new Map(Object.entries(terminals))
+  for (const [name, [file, target, prediction, scope]] of Object.entries(tokenEvidence)) {
+    if (!graph.has(name)) throw Error('Unreachable terminal ' + name)
+    if (inventory.some(row => row.startsWith(name + '\t'))) throw Error('Changed terminal mapping ' + name)
+    const predicate = tokenPredicate(name)
+    if (!decisions.includes('\nabbrev pub ' + predicate + ' :')) throw Error('Missing token decision ' + name)
+    const signature = theorems.split('\npub ' + name + ' :')[1]?.split('\n' + name + ' ')[0]
+    if (!signature?.includes('ts.' + predicate + ' ')) throw Error('Missing terminal proof ' + name)
+    requireClause(target, load('src/parser/' + file + '.rt').split('#[cfg(test)]')[0], prediction)
+    result.set(name, [target, scope])
+  }
+  return result
 }
 
 export function missingDependencies(graph, local) {
