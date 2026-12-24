@@ -11,13 +11,13 @@ def BindingsRel (src : Source) (out : full.Parser) (p : Bindings)
     full.resolveOptional (full.decode src out.nodes.val) p.«name» = some v.1 ∧
     full.resolveOptional (full.decode src out.nodes.val) p.named = some v.2
 
-theorem import_bindings_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem import_bindings_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    import_bindings src s q ⦃ r out => full.Post (BindingsRel (specSource src)) s r out
-      (Full.importBindingsReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
-  unfold import_bindings Full.importBindingsReply
-  apply WP.spec_bind (primary.parse_identifier_reference_spec src s q ctx hm hc h h32)
+    import_bindings src s q ⦃ r out => full.Post (BindingsRel (specSource src.src)) s r out
+      (Full.Read.importBindingsReply src.spec ctx q.pos.val q.depth.val) ⦄ := by
+  unfold import_bindings Full.Read.importBindingsReply
+  apply WP.spec_bind (primary.read_identifier_reference_spec src s q ctx hm hc h h32)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   have mode : ctx.mode = specMode t.mode := by rw [ext.1, hm]
   cases r with
@@ -25,7 +25,7 @@ theorem import_bindings_spec (src : Slice U8) (s : full.Parser) (q : full.Reques
     cases e
     case Miss =>
       rw [post.2]
-      apply WP.spec_bind (parse_named_bindings_spec src t q ctx mode hc ext.2.1 h32)
+      apply WP.spec_bind (read_named_bindings_spec src t q ctx mode hc ext.2.1 h32)
       rintro ⟨r, out⟩ ⟨more, result⟩
       cases r with
       | Err e =>
@@ -56,13 +56,13 @@ theorem import_bindings_spec (src : Slice U8) (s : full.Parser) (q : full.Reques
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
       refine ⟨ext.trans more, ?_⟩
       cases e
-      case Miss => exact False.elim (Full.importTailReply_committed result.2)
+      case Miss => exact False.elim (Full.Read.importTailReply_committed result.2)
       case TooLarge => exact result
       all_goals rw [result]; rfl
     | Ok tail =>
       obtain ⟨id, pos⟩ := tail
       obtain ⟨names, stop, rest, found, rel, last⟩ := result
-      change Full.importTailReply (specSource src) ctx defaultName.span.stop.val q.depth.val =
+      change Full.Read.importTailReply src.spec ctx defaultName.span.stop.val q.depth.val =
         .hit names stop rest at found
       simp [core.result.Result.Insts.CoreOpsTry.branch, found]
       have key := child.grow (b := out) more.2.2.1

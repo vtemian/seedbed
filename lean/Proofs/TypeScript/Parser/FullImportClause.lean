@@ -6,15 +6,15 @@ namespace seedbed_typescript.parser.clause
 
 open Spec.TypeScript
 
-theorem clause_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem clause_body_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (first : token.Token) (phase : Full.ImportPhase) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (hs : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken first)) :
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken first)) :
     clause_body src s q first (full.projectPhase phase) ⦃ r out =>
-      full.NodePost (specSource src) s r out
-        (Full.importClauseBody (specSource src) ctx q.pos.val q.depth.val (specToken first) phase) ⦄ := by
-  unfold clause_body Full.importClauseBody
+      full.NodePost (specSource src.src) s r out
+        (Full.Read.importClauseBody src.spec ctx q.pos.val q.depth.val (specToken first) phase) ⦄ := by
+  unfold clause_body Full.Read.importClauseBody
   conv =>
     lhs
     arg 1
@@ -36,7 +36,7 @@ theorem clause_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
   have ext := full.Extends.append_log (s := s) hv ht
   apply WP.spec_bind (clause_finish_spec src { s with log } { q with pos := first.span.stop }
-    first.span.start phase ctx hm hc hv h32 (.inl (primary.scanned_bounds hs).1))
+    first.span.start phase ctx hm hc hv h32 (.inl (reader.scanned_bounds hs).1))
   rintro ⟨r, out⟩ ⟨more, post⟩
   have grow := ext.trans more
   cases r with
@@ -54,32 +54,41 @@ theorem clause_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     · rw [hit]; rfl
     · simp [tokens, ht]
 
-theorem parse_import_clause_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_import_clause_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_import_clause src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .import_clause ctx q.pos.val) ⦄ := by
-  unfold parse_import_clause
+    read_import_clause src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .import_clause ctx q.pos.val) ⦄ := by
+  unfold read_import_clause
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
     exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hd, Full.run_import_clause, Full.importClauseReply]
+    rw [hd, Full.Read.run_import_clause, Full.Read.importClauseReply]
     step as ⟨item, hi⟩
-    simp only [specGoal, ← hm] at hi
+    simp only [specGoal, Full.Read.scan, ← hm] at hi
     rw [← hi]
     cases item with
     | Err e =>
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok first =>
-      simp only [specScan, hc, import_phase_eq src s.mode ctx first hm, Std.bind_ok]
+      simp only [specScan, hc, read_import_phase_eq src s.mode ctx first hm, Std.bind_ok]
       step as ⟨i, he⟩
       rw [show d = i.val by scalar_tac]
       apply full.Post.tagged
       exact clause_body_spec src s { q with depth := i, context := full.project ctx }
         first _ ctx hm rfl h h32 hi.symm
+
+theorem parse_import_clause_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_import_clause src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .import_clause ctx q.pos.val) ⦄ := by
+  rw [parse_import_clause]
+  simpa only [reader.Input.run_plain] using
+    read_import_clause_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.clause
