@@ -489,6 +489,8 @@ pub mod TypeLookahead
 pub mod ArgumentDecision
 pub mod ArgumentProduction
 pub mod ArgumentResult
+pub mod ReferenceOrigin
+pub mod ReferenceProduction
 pub mod GenericClause
 pub mod GenericFallback
 pub mod GenericParameter
