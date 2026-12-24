@@ -93,7 +93,7 @@ private theorem bindings_first
     rw [run_named_bindings] at hit
     cases hn : Read.run grammar src d .namespace_import ctx pos with
     | hit name q first =>
-      rw [hn, markReply, choiceReply] at hit
+      rw [hn, markReply, choiceReply] at hit <;> try simp
       cases hit
       exact namespace_first hn
     | fail why =>

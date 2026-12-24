@@ -114,5 +114,6 @@ theorem namedCommaReply_none (bytes : Source) (ctx : Context) (p : Nat) :
     namedCommaReply ⟨bytes, none⟩ ctx p = Full.namedCommaReply bytes ctx p := by
   simp only [namedCommaReply, namedCommaToken, Full.namedCommaReply, Full.namedCommaToken,
     Doc.scan_plain]
+  rfl
 
 end Spec.TypeScript.Full.Read
