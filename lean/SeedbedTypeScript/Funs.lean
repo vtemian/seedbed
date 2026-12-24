@@ -645,10 +645,10 @@ def tree.Arena.empty : Result tree.Arena := do
   ok { nodes := (alloc.vec.Vec.new tree.Node) }
 
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::empty]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 13:4-18:5
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 20:4-25:5
     Visibility: public -/
 def trace.Trace.empty : Result trace.Trace := do
-  ok { slots := (alloc.vec.Vec.new token.Token), live := 0#usize }
+  ok { slots := (alloc.vec.Vec.new trace.Slot), live := 0#usize }
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::empty]:
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 137:4-143:5
@@ -1057,11 +1057,10 @@ def parser.keyword.first_keyword_escape
     parser.keyword.first_keyword_escape_loop arena src walk
   else ok none
 
-/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::push]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 31:4-42:5
-    Visibility: public -/
-def trace.Trace.push
-  (self : trace.Trace) (item : token.Token) :
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::push_slot]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 47:4-58:5 -/
+def trace.Trace.push_slot
+  (self : trace.Trace) (item : trace.Slot) :
   Result ((core.result.Result Unit error.ParseError) × trace.Trace)
   := do
   if self.live = core.num.Usize.MAX
@@ -1074,11 +1073,21 @@ def trace.Trace.push
         do
         let (_, index_mut_back) ←
           alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-            token.Token) self.slots self.live
+            trace.Slot) self.slots self.live
         ok (index_mut_back item)
       else alloc.vec.Vec.push self.slots item
     let i1 ← self.live + 1#usize
     ok (core.result.Result.Ok (), { slots := v, live := i1 })
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::push]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 38:4-45:5
+    Visibility: public -/
+def trace.Trace.push
+  (self : trace.Trace) (item : token.Token) :
+  Result ((core.result.Result Unit error.ParseError) × trace.Trace)
+  := do
+  trace.Trace.push_slot self
+    { token := item, left := false, imported := false, boundary := false }
 
 /-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
     Source: 'crates/seedbed_typescript/src/scanner.rs', lines 37:0-68:1
@@ -7045,13 +7054,13 @@ def parser.Delimited.single
     }
 
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::checkpoint]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 21:4-23:5
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 28:4-30:5
     Visibility: public -/
 def trace.Trace.checkpoint (self : trace.Trace) : Result Std.Usize := do
   ok self.live
 
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::rewind]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 25:4-29:5
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 32:4-36:5
     Visibility: public -/
 def trace.Trace.rewind
   (self : trace.Trace) (checkpoint : Std.Usize) : Result trace.Trace := do
@@ -43183,8 +43192,21 @@ def parser.driver.import_type.prefixed
   | core.result.Result.Err e => let s ← parser.driver.failed e
                                 ok (s, state1)
 
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::imported]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 89:4-93:5 -/
+def trace.Trace.imported (self : trace.Trace) : Result trace.Trace := do
+  if self.live > 0#usize
+  then
+    let i ← self.live - 1#usize
+    let (s, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        trace.Slot) self.slots i
+    let v := index_mut_back { s with imported := true }
+    ok { self with slots := v }
+  else ok self
+
 /-- [seedbed_typescript::parser::driver::import_type::after_plain]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 38:0-43:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 38:0-47:1 -/
 def parser.driver.import_type.after_plain
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request)
@@ -43193,7 +43215,9 @@ def parser.driver.import_type.after_plain
   Result (parser.driver.Step × parser.full.Parser)
   := do
   match reply with
-  | core.result.Result.Ok _ => ok (parser.driver.Step.Done reply, state)
+  | core.result.Result.Ok _ =>
+    let t ← trace.Trace.imported state.log
+    ok (parser.driver.Step.Done reply, { state with log := t })
   | core.result.Result.Err se =>
     match se with
     | parser.dispatch.StageError.Parse pe =>
@@ -43208,7 +43232,7 @@ def parser.driver.import_type.after_plain
       ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::import_type::after_of]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 45:0-71:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 49:0-78:1 -/
 def parser.driver.import_type.after_of
   (state : parser.full.Parser) (saved : Std.Usize) (start : Std.Usize)
   (context : parser.full.Context)
@@ -43220,7 +43244,8 @@ def parser.driver.import_type.after_of
   | core.result.Result.Ok v =>
     match v with
     | parser.dispatch.Value.Node body =>
-      parser.driver.publish state
+      let t ← trace.Trace.imported state.log
+      parser.driver.publish { state with log := t }
         {
           span := { body.span with start },
           context,
@@ -45177,7 +45202,7 @@ def parser.driver.jsdoc_type.start
     })) q.pos)
 
 /-- [seedbed_typescript::trace::take_token]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 72:0-86:1 -/
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 123:0-137:1 -/
 def trace.take_token
   (slot : token.Token) : Result (token.Token × token.Token) := do
   ok (core.mem.replace slot
@@ -45189,76 +45214,87 @@ def trace.take_token
        flags := { fixed := false, braced := false }
      } : token.Token))
 
+/-- [seedbed_typescript::trace::take_slot]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 114:0-121:1 -/
+def trace.take_slot
+  (slot : trace.Slot) : Result (trace.Slot × trace.Slot) := do
+  let (t, t1) ← trace.take_token slot.token
+  ok ({ slot with token := t }, { slot with token := t1 })
+
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::release]: loop 0:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 55:8-58:9 -/
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 97:8-100:9 -/
 @[rust_loop]
 def trace.Trace.release_loop
   (self : trace.Trace) («end» : Std.Usize) (i : Std.Usize)
-  (tail : alloc.vec.Vec token.Token) :
-  Result ((alloc.vec.Vec token.Token) × trace.Trace)
+  (tail : alloc.vec.Vec trace.Slot) :
+  Result ((alloc.vec.Vec trace.Slot) × trace.Trace)
   := do
   if i < «end»
   then
-    let (t, index_mut_back) ←
+    let (s, index_mut_back) ←
       alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        token.Token) self.slots i
-    let (t1, t2) ← trace.take_token t
-    let tail1 ← alloc.vec.Vec.push tail t1
+        trace.Slot) self.slots i
+    let (s1, s2) ← trace.take_slot s
+    let tail1 ← alloc.vec.Vec.push tail s1
     let i1 ← i + 1#usize
-    let v := index_mut_back t2
+    let v := index_mut_back s2
     trace.Trace.release_loop { self with slots := v } «end» i1 tail1
   else ok (tail, self)
 partial_fixpoint
 
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::release]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 53:4-60:5 -/
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 95:4-102:5 -/
 @[reducible]
 def trace.Trace.release
   (self : trace.Trace) («end» : Std.Usize) (i : Std.Usize) :
-  Result ((alloc.vec.Vec token.Token) × trace.Trace)
+  Result ((alloc.vec.Vec trace.Slot) × trace.Trace)
   := do
-  trace.Trace.release_loop self «end» i (alloc.vec.Vec.new token.Token)
+  trace.Trace.release_loop self «end» i (alloc.vec.Vec.new trace.Slot)
 
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::document_tail]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 62:4-69:5 -/
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 104:4-111:5 -/
 def trace.Trace.document_tail
   (self : trace.Trace) (cut : Std.Usize) :
-  Result ((alloc.vec.Vec token.Token) × trace.Trace)
+  Result ((alloc.vec.Vec trace.Slot) × trace.Trace)
   := do
   if cut >= self.live
-  then ok (alloc.vec.Vec.new token.Token, self)
+  then ok (alloc.vec.Vec.new trace.Slot, self)
   else
     let self1 ← trace.Trace.rewind self cut
     let i ← cut + 1#usize
     trace.Trace.release self1 self.live i
 
-/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::token]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 45:4-51:5
-    Visibility: public -/
-def trace.Trace.token
-  (self : trace.Trace) (index : Std.Usize) : Result (Option token.Token) := do
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::slot]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 69:4-75:5 -/
+def trace.Trace.slot
+  (self : trace.Trace) (index : Std.Usize) : Result (Option trace.Slot) := do
   if index < self.live
   then
-    let t ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token)
+    let s ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice trace.Slot)
         self.slots index
-    ok (some t)
+    ok (some s)
   else ok none
 
 /-- [seedbed_typescript::parser::reader::{seedbed_typescript::parser::reader::Packet}::commit]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 138:4-143:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 138:4-148:5 -/
 def parser.reader.Packet.commit
-  (self : parser.reader.Packet) (log : trace.Trace) :
+  (self : parser.reader.Packet) (log : trace.Trace) (marks : (Bool × Bool)) :
   Result ((core.result.Result Unit error.ParseError) × trace.Trace)
   := do
   match self.star with
-  | none => trace.Trace.push log self.raw
+  | none =>
+    let (b, b1) := marks
+    trace.Trace.push_slot log
+      { token := self.raw, left := b, imported := b1, boundary := false }
   | some t =>
     let (r, log1) ← trace.Trace.push log t
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
     | core.ops.control_flow.ControlFlow.Continue _ =>
-      trace.Trace.push log1 self.raw
+      let (b, b1) := marks
+      trace.Trace.push_slot log1
+        { token := self.raw, left := b, imported := b1, boundary := false }
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r1 ←
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -45315,38 +45351,39 @@ def parser.reader.recover
   else parser.reader.replay src mode { item with goal := g }
 
 /-- [seedbed_typescript::parser::reader::append_item]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 146:0-151:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 151:0-156:1 -/
 def parser.reader.append_item
   (src : Slice Std.U8) (mode : token.Mode) (log : trace.Trace)
-  (item : token.Token) :
+  (item : trace.Slot) :
   Result ((core.result.Result Unit error.ParseError) × trace.Trace)
   := do
-  let o ← parser.reader.recover src mode item
+  let o ← parser.reader.recover src mode item.token
   match o with
-  | none => trace.Trace.push log item
-  | some packet => parser.reader.Packet.commit packet log
+  | none => trace.Trace.push_slot log item
+  | some packet =>
+    parser.reader.Packet.commit packet log (item.left, item.imported)
 
 /-- [seedbed_typescript::parser::reader::append_tail]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 160:4-165:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 165:4-170:1 -/
 @[rust_loop]
 def parser.reader.append_tail_loop
   (src : Slice Std.U8) (mode : token.Mode) (log : trace.Trace)
-  (tail : alloc.vec.Vec token.Token) (i : Std.Usize) :
+  (tail : alloc.vec.Vec trace.Slot) (i : Std.Usize) :
   Result ((core.result.Result Unit error.ParseError) × trace.Trace)
   := do
   let i1 := alloc.vec.Vec.len tail
   if i < i1
   then
-    let (t, index_mut_back) ←
+    let (s, index_mut_back) ←
       alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        token.Token) tail i
-    let (t1, t2) ← trace.take_token t
-    let (r, log1) ← parser.reader.append_item src mode log t1
+        trace.Slot) tail i
+    let (s1, s2) ← trace.take_slot s
+    let (r, log1) ← parser.reader.append_item src mode log s1
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
     | core.ops.control_flow.ControlFlow.Continue _ =>
       let i2 ← i + 1#usize
-      let tail1 := index_mut_back t2
+      let tail1 := index_mut_back s2
       parser.reader.append_tail_loop src mode log1 tail1 i2
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r1 ←
@@ -45357,34 +45394,35 @@ def parser.reader.append_tail_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::reader::append_tail]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 153:0-165:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 158:0-170:1 -/
 @[reducible]
 def parser.reader.append_tail
   (src : Slice Std.U8) (mode : token.Mode) (log : trace.Trace)
-  (tail : alloc.vec.Vec token.Token) :
+  (tail : alloc.vec.Vec trace.Slot) :
   Result ((core.result.Result Unit error.ParseError) × trace.Trace)
   := do
   parser.reader.append_tail_loop src mode log tail 0#usize
 
 /-- [seedbed_typescript::parser::reader::expand]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 168:4-177:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 173:4-183:1 -/
 @[rust_loop]
 def parser.reader.expand_loop
   (i : Std.Usize) (src : Slice Std.U8) (mode : token.Mode) (log : trace.Trace)
   :
   Result ((core.result.Result Unit error.ParseError) × trace.Trace)
   := do
-  let o ← trace.Trace.token log i
+  let o ← trace.Trace.slot log i
   match o with
   | none => ok (core.result.Result.Ok (), log)
   | some item =>
-    let o1 ← parser.reader.recover src mode item
+    let o1 ← parser.reader.recover src mode item.token
     match o1 with
     | none => let i1 ← i + 1#usize
               parser.reader.expand_loop i1 src mode log
     | some head =>
       let (tail, log1) ← trace.Trace.document_tail log i
-      let (r, log2) ← parser.reader.Packet.commit head log1
+      let (r, log2) ←
+        parser.reader.Packet.commit head log1 (item.left, item.imported)
       let cf ← core.result.Result.Insts.CoreOpsTry.branch r
       match cf with
       | core.ops.control_flow.ControlFlow.Continue _ =>
@@ -45397,7 +45435,7 @@ def parser.reader.expand_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::reader::expand]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 167:0-177:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 172:0-183:1 -/
 @[reducible]
 def parser.reader.expand
   (src : Slice Std.U8) (mode : token.Mode) (log : trace.Trace) (i : Std.Usize)
@@ -45407,7 +45445,7 @@ def parser.reader.expand
   parser.reader.expand_loop i src mode log
 
 /-- [seedbed_typescript::parser::reader::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 179:0-189:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 185:0-195:1 -/
 def parser.reader.finish
   (input : parser.reader.Input) (mode : token.Mode) (log : trace.Trace)
   (saved : Std.Usize) :
@@ -50829,8 +50867,43 @@ def parser.driver.member.tail
       parser.rule.DelimitedRule.Arguments) r (parser.driver.Frame.Members
       (parser.driver.MemberFrame.Call «prefix»)), state)
 
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::left]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 77:4-81:5 -/
+def trace.Trace.left (self : trace.Trace) : Result trace.Trace := do
+  if self.live > 0#usize
+  then
+    let i ← self.live - 1#usize
+    let (s, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        trace.Slot) self.slots i
+    let v := index_mut_back { s with left := true }
+    ok { self with slots := v }
+  else ok self
+
+/-- [seedbed_typescript::parser::driver::member::entered]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 152:0-157:1 -/
+def parser.driver.member.entered
+  (src : parser.reader.Input) (state : parser.full.Parser)
+  («prefix» : parser.driver.member.Prefix) :
+  Result (parser.driver.Step × parser.full.Parser)
+  := do
+  let (o, b) ←
+    match «prefix».head.owner with
+    | parser.driver.member.Owner.Member =>
+      ok (parser.driver.member.Owner.Member, false)
+    | parser.driver.member.Owner.Left =>
+      ok (parser.driver.member.Owner.Left, true)
+  let state1 ←
+    if b
+    then do
+         let t ← trace.Trace.left state.log
+         ok { state with log := t }
+    else ok state
+  parser.driver.member.tail src state1
+    { «prefix» with head := { «prefix».head with owner := o } }
+
 /-- [seedbed_typescript::parser::driver::member::after_head]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 152:0-164:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 159:0-171:1 -/
 def parser.driver.member.after_head
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.member.Head) (choice : parser.driver.member.Choice)
@@ -50842,7 +50915,7 @@ def parser.driver.member.after_head
   | core.result.Result.Ok v =>
     match v with
     | parser.dispatch.Value.Node left =>
-      parser.driver.member.tail src state { head, left }
+      parser.driver.member.entered src state { head, left }
     | parser.dispatch.Value.Items _ =>
       ok (parser.driver.Step.Done reply, state)
     | parser.dispatch.Value.Delimited _ _ =>
@@ -50870,7 +50943,7 @@ def parser.driver.member.after_head
       ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::member::append]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 166:0-179:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 173:0-186:1 -/
 def parser.driver.member.append
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix) (stop : Std.Usize)
@@ -50886,12 +50959,12 @@ def parser.driver.member.append
       }
   match r with
   | core.result.Result.Ok left =>
-    parser.driver.member.tail src state1 { «prefix» with left }
+    parser.driver.member.entered src state1 { «prefix» with left }
   | core.result.Result.Err e => let s ← parser.driver.failed e
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::member::after_call]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 181:0-194:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 188:0-201:1 -/
 def parser.driver.member.after_call
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix)
@@ -50930,7 +51003,7 @@ def parser.driver.member.after_call
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::after_property]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 196:0-218:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 203:0-225:1 -/
 def parser.driver.member.after_property
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix) (offset : Std.Usize)
@@ -50972,7 +51045,7 @@ def parser.driver.member.after_property
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::after_element]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 220:0-233:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 227:0-240:1 -/
 def parser.driver.member.after_element
   (src : parser.reader.Input) (state : parser.full.Parser)
   (p : parser.driver.member.Prefix)
@@ -51013,7 +51086,7 @@ def parser.driver.member.after_element
       parser.driver.pending state p.head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::non_null]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 235:0-258:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 242:0-265:1 -/
 def parser.driver.member.non_null
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix) :
@@ -51058,7 +51131,7 @@ def parser.driver.member.non_null
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::member::after_tag]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 260:0-273:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 267:0-280:1 -/
 def parser.driver.member.after_tag
   (src : parser.reader.Input) (state : parser.full.Parser)
   (p : parser.driver.member.Prefix)
@@ -51097,7 +51170,7 @@ def parser.driver.member.after_tag
       parser.driver.pending state p.head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::property_ahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 281:0-312:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 288:0-319:1 -/
 def parser.driver.member.property_ahead
   (src : parser.reader.Input) (mode : token.Mode) (depth : Std.Usize)
   (pos : Std.Usize) (question : Bool) :
@@ -51164,7 +51237,7 @@ def parser.driver.member.property_ahead
     | core.result.Result.Err _ => ok parser.driver.member.Following.Absent
 
 /-- [seedbed_typescript::parser::driver::member::following]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 314:0-325:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 321:0-332:1 -/
 def parser.driver.member.following
   (src : parser.reader.Input) (mode : token.Mode) (depth : Std.Usize)
   (owner : parser.driver.member.Owner) (pos : Std.Usize) :
@@ -51196,7 +51269,7 @@ def parser.driver.member.following
   | core.result.Result.Err _ => ok parser.driver.member.Following.Absent
 
 /-- [seedbed_typescript::parser::driver::member::suffix]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 327:0-336:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 334:0-343:1 -/
 def parser.driver.member.suffix
   («prefix» : parser.driver.member.Prefix) : Result parser.driver.Step := do
   match «prefix».head.owner with
@@ -51210,7 +51283,7 @@ def parser.driver.member.suffix
       (parser.driver.MemberFrame.Chain «prefix»)))
 
 /-- [seedbed_typescript::parser::driver::member::preview]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 338:0-349:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 345:0-356:1 -/
 def parser.driver.member.preview
   (state : parser.full.Parser) («prefix» : parser.driver.member.Prefix) :
   Result parser.driver.Step
@@ -51227,7 +51300,7 @@ def parser.driver.member.preview
       «prefix» i)))
 
 /-- [seedbed_typescript::parser::driver::member::after_preview]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 351:0-375:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 358:0-382:1 -/
 def parser.driver.member.after_preview
   (state : parser.full.Parser) («prefix» : parser.driver.member.Prefix)
   (saved : Std.Usize)
@@ -51277,7 +51350,7 @@ def parser.driver.member.after_preview
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::after_strict]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 377:0-386:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 384:0-393:1 -/
 def parser.driver.member.after_strict
   (state : parser.full.Parser) («prefix» : parser.driver.member.Prefix)
   (saved : Std.Usize)
@@ -51319,7 +51392,7 @@ def parser.driver.member.after_strict
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::after_angle]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 388:0-419:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 395:0-426:1 -/
 def parser.driver.member.after_angle
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix)
@@ -51372,7 +51445,7 @@ def parser.driver.member.after_angle
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::after_chain]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 421:0-438:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 428:0-445:1 -/
 def parser.driver.member.after_chain
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix)
@@ -51397,7 +51470,7 @@ def parser.driver.member.after_chain
           «prefix».left parts
       match r with
       | core.result.Result.Ok left =>
-        parser.driver.member.tail src state1 { «prefix» with left }
+        parser.driver.member.entered src state1 { «prefix» with left }
       | core.result.Result.Err e =>
         let s ← parser.driver.failed e
         ok (s, state1)
@@ -67833,8 +67906,21 @@ def parser.full.file.Cursor.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.full.file.Cursor.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::seal]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 83:4-87:5 -/
+def trace.Trace.seal (self : trace.Trace) : Result trace.Trace := do
+  if self.live > 0#usize
+  then
+    let i ← self.live - 1#usize
+    let (s, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        trace.Slot) self.slots i
+    let v := index_mut_back { s with boundary := true }
+    ok { self with slots := v }
+  else ok self
+
 /-- [seedbed_typescript::parser::full::file::advance]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 181:0-222:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 181:0-223:1 -/
 def parser.full.file.advance
   (src : Slice Std.U8) (state : parser.full.Parser)
   (kind : parser.full.file.FileKind) (depth : Std.Usize)
@@ -67865,7 +67951,8 @@ def parser.full.file.advance
       match r1 with
       | core.result.Result.Ok hit =>
         let (item, diagnostic) := hit
-        let i ← trace.Trace.checkpoint state1.log
+        let t ← trace.Trace.seal state1.log
+        let i ← trace.Trace.checkpoint t
         let o ←
           parser.full.file.remember cursor.prior diagnostic head.span.start
         ok (core.result.Result.Ok (parser.full.file.Next.More
@@ -67874,7 +67961,7 @@ def parser.full.file.advance
             item,
             tokens := { start, stop := i },
             diagnostic
-          } { pos := item.span.stop, prior := o }), state1)
+          } { pos := item.span.stop, prior := o }), { state1 with log := t })
       | core.result.Result.Err e =>
         let se ← parser.full.file.failure cursor.prior e head.span.start
         ok (core.result.Result.Err se, state1)
@@ -67885,7 +67972,7 @@ def parser.full.file.advance
     ok (core.result.Result.Err se, state)
 
 /-- [seedbed_typescript::parser::full::file::gather]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 235:4-244:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 236:4-245:5 -/
 @[rust_loop]
 def parser.full.file.gather_loop
   (cursor : parser.full.file.Cursor) (src : Slice Std.U8)
@@ -67908,7 +67995,7 @@ def parser.full.file.gather_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::file::gather]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 224:0-245:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 225:0-246:1 -/
 @[reducible]
 def parser.full.file.gather
   (src : Slice Std.U8) (kind : parser.full.file.FileKind) (depth : Std.Usize)
@@ -67928,7 +68015,7 @@ def parser.full.Parser.empty
   ok { mode, log := t, nodes := (alloc.vec.Vec.new parser.full.Node) }
 
 /-- [seedbed_typescript::parser::full::file::first_pass]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 247:0-260:1
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 248:0-261:1
     Visibility: public -/
 def parser.full.file.first_pass
   (src : Slice Std.U8) (kind : parser.full.file.FileKind) (depth : Std.Usize) :
@@ -74455,6 +74542,19 @@ def parser.full.file_reparse.retain
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       parser.full.file_reparse.Selected (core.convert.FromSame
       parser.dispatch.StageError) residual
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::token]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 61:4-67:5
+    Visibility: public -/
+def trace.Trace.token
+  (self : trace.Trace) (index : Std.Usize) : Result (Option token.Token) := do
+  if index < self.live
+  then
+    let s ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice trace.Slot)
+        self.slots index
+    ok (some s.token)
+  else ok none
 
 /-- [seedbed_typescript::parser::full::file_trace::duplicate]:
     Source: 'crates/seedbed_typescript/src/parser/full/file_trace.rs', lines 9:0-17:1 -/

@@ -339,11 +339,19 @@ structure token.Token where
   goal : token.Goal
   flags : token.TokenFlags
 
+/-- [seedbed_typescript::trace::Slot]
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 6:0-11:1 -/
+structure trace.Slot where
+  token : token.Token
+  left : Bool
+  imported : Bool
+  boundary : Bool
+
 /-- [seedbed_typescript::trace::Trace]
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 6:0-9:1
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 13:0-16:1
     Visibility: public -/
 structure trace.Trace where
-  slots : alloc.vec.Vec token.Token
+  slots : alloc.vec.Vec trace.Slot
   live : Std.Usize
 
 /-- [seedbed_typescript::tree::Tree]
@@ -4078,7 +4086,7 @@ inductive parser.driver.jsx_key.Part where
   parser.driver.jsx_key.Part
 
 /-- [seedbed_typescript::parser::driver::member::Following]
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 275:0-279:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 282:0-286:1 -/
 @[discriminant isize]
 inductive parser.driver.member.Following where
 | Absent : parser.driver.member.Following
