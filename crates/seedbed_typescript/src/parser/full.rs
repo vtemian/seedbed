@@ -54,7 +54,9 @@ use crate::trace::Trace;
 pub mod file;
 mod file_cursor;
 pub mod file_module;
+pub mod file_name;
 pub mod file_reparse;
+mod file_text;
 mod file_trace;
 pub(super) mod names;
 
