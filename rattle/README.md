@@ -2989,6 +2989,11 @@ and its last position ends the comprehension node. The proof assumes
 the selected target input and the disjunction inputs for the
 iterable and any filters.
 
+`linked/ForClauses.antt` starts with an empty list and returns a
+miss when the loop makes no progress. The loop retains the target
+nesting index across all clauses. It shares the proof of advancing
+node pushes in `linked/NodeRun.antt` with plain parameters.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

@@ -4023,6 +4023,33 @@ class ImplementationLinks(unittest.TestCase):
             term = clause("parse_keyword_pattern", suffix)
             self.assertEqual("known.add_name-name.ensures.model" in term, suffix in ("-in_err-name", ""))
 
+    def test_comprehension_loop_tracks_the_chosen_target_level_and_requires_progress(self):
+        path = "src/parser/comprehension.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.lib.with_name("Invariants.antt")
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.comprehension_clause(self.root)
+        native_model.comprehension_clauses(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/comprehension", original).split(),
+                         port_runtime.erase("parser/comprehension", linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.loop-found.invariant.0, known.parse_for_if_clause-found.ensures.frame"), 3)
+        self.assertIn("TrackClauseRun now.args.source.now now.args.state.old now.args.budget now.args.sequence",
+                      inv.read_text())
+        for suffix, op in (("loop-found-init", "begin"), ("loop-found-preserved", "keep"),
+                           ("returns-in_err-found-clause-model", "end"), ("returns-clause-model", "end")):
+            key = f"repeat_for_if_clause-{suffix} known ="
+            term = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn(op + "_clauses", term)
+            self.assertEqual("known.parse_for_if_clause-found.ensures.model" in term, op != "begin")
+            self.assertEqual("known.if-end-end.is" in term, op == "keep")
+        for suffix in ("-in_err-budget", "-in_err-sequence", "-then-end-pos", ""):
+            key = f"parse_for_if_clauses-returns{suffix}-clause-model known ="
+            term = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.repeat_for_if_clause-sequence.ensures.model level" in term, suffix != "-in_err-budget")
+
     def test_comprehensions_skip_the_async_prefix_and_attach_filters_to_the_current_clause(self):
         path = "src/parser/comprehension.rt"
         original = (native_model.link.RATTLE / path).read_text()

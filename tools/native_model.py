@@ -2178,7 +2178,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 
 def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=False, variant="",
-                 sequence="Sequence", child_label=None):
+                 sequence="Sequence", child_label=None, explicit_frame=False):
     prefix = f"{file_name.replace('/', '-')}-{name}"
     args = ("source.now", "state.old", "budget", *(("which",) if separated else ()), "sequence")
     initial = " ".join(f"now.args.{arg}" for arg in args)
@@ -2232,10 +2232,21 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     for ending, proof in (("init", ", ".join(init)), ("preserved", ", ".join(keep))):
         goal = f"{prefix}-loop-found-{ending}"
+        frame = "grind default_tactic"
+        if explicit_frame and ending == "preserved":
+            frame = f"grind only (known.loop-found.invariant.0, known.{child}-found.ensures.frame)"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = (grind default_tactic, {proof})
+{goal} known = ({frame}, {proof})
+"""
+    if explicit_frame:
+        for path in ("-in_err-found", ""):
+            goal = f"{prefix}-returns{path}-clause-frame"
+            text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+            text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = grind only (known.loop-found.invariant.0, known.{child}-found.ensures.frame, known.end-state)
 """
     lib.write_text(text)
 
@@ -5312,6 +5323,21 @@ def match_statement(target):
 TARGET_LEVEL = ("TargetList", "Enabled")
 
 
+def comprehension_clauses(target):
+    repeat_nodes(target, "parser/comprehension", "repeat_for_if_clause", "parse_for_if_clause",
+                 "ClauseRun", "clauses", explicit_frame=True)
+    name = "parse_for_if_clauses"
+    signature = pattern_signature(name).replace("NodeId", "Vec<NodeId>")
+    batch = """known.new.result, known.new.ensures.value, known.repeat_for_if_clause-sequence.result,
+        known.repeat_for_if_clause-sequence.ensures.model level, """
+    result = "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, grind default_tactic)"
+    exits = {"-in_err-sequence": "inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl)",
+             "-then-end-pos": result, "": result}
+    calls = native_choices.descending({k: f"({batch}{term})" for k, term in exits.items()})
+    paths(target, "parser/comprehension", name, signature, "ForClauses", "Parse", "clauses_model",
+          tuple(k for k in calls if k), MEMO_ARGS[:-1], recursive=True, evidence=calls, domain=TARGET_LEVEL)
+
+
 def comprehension_clause(target):
     header = pattern_signature("clause_after_for").removeprefix("pub(super) ").replace(
         "    budget: usize,", "    budget: usize,\n    is_async: u32,")
@@ -7128,7 +7154,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "NodeRun", "ParameterRun", "ForClauses", "ClauseRun", "DefaultRun", "ParameterSlash",
                "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry", "FunctionParameters", "FunctionHeader",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
@@ -7336,6 +7362,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_sequence(target)
     case_block(target)
     comprehension_clause(target)
+    comprehension_clauses(target)
     match_statement(target)
     pattern_pairs(target)
     pattern_loop(target)
