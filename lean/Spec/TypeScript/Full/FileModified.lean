@@ -29,8 +29,8 @@ theorem inspect_member {n : Node} (src : Source) (ms : Items Node)
       simp only [applyMemberModifiers]
       erw [inspect_mk, inspect_mk]
       simp [Fields.childRoles, Node.childRoles, Node.kind, Node.acceptsAwait,
-        Node.identifierIs, Node.isImportMeta, parameterTail, assemble, tag, withModifiers,
-        fields_append, modifiers_field, Flow.join, List.any_append,
+        Node.identifierIs, Node.isImportMeta, Node.importHints, parameterTail, assemble, tag, withModifiers,
+        fields_append, modifiers_field, Flow.join, ImportHints.merge, List.any_append,
         List.any_map, Function.comp_def, mods_any_false, distribute_accepts] <;>
         first | rfl | exact ⟨rfl, rfl⟩
 
@@ -47,8 +47,8 @@ theorem inspect_class {n : Node} (src : Source) (ms : Items Node) (safe : modifi
       simp only [applyClassModifiers, applyMemberModifiers]
       erw [inspect_mk, inspect_mk]
       simp [Fields.childRoles, Node.childRoles, Node.kind, Node.acceptsAwait,
-        Node.identifierIs, Node.isImportMeta, parameterTail, assemble, tag, withModifiers,
-        fields_append, modifiers_field, Flow.join, List.any_append,
+        Node.identifierIs, Node.isImportMeta, Node.importHints, parameterTail, assemble, tag, withModifiers,
+        fields_append, modifiers_field, Flow.join, ImportHints.merge, List.any_append,
         List.any_map, Function.comp_def, mods_any_false, distribute_accepts, many_named src ms safe] <;>
         first | rfl | exact ⟨rfl, rfl⟩
 
@@ -94,8 +94,8 @@ theorem inspect_modified {n : Node} (src : Source) (ms : Items Node) (amb : Bool
       simp only [declarationModifiers] at explicit ⊢
       erw [inspect_mk, inspect_mk, explicit]
       simp [Fields.childRoles, Node.childRoles, Node.kind, Node.acceptsAwait,
-        Node.identifierIs, Node.isImportMeta, parameterTail, assemble, tag, withModifiers,
-        fields_append, modifiers_field, Flow.join, List.any_append,
+        Node.identifierIs, Node.isImportMeta, Node.importHints, parameterTail, assemble, tag, withModifiers,
+        fields_append, modifiers_field, Flow.join, ImportHints.merge, List.any_append,
         List.any_map, Function.comp_def, distribute_accepts, many_styled src ms safe,
         kinds, withDeclaration, hasExportModifier, mods_any_false, -List.any_eq_true] <;>
         try rfl
