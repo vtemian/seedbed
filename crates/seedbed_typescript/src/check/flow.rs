@@ -12,7 +12,7 @@ pub struct Returns {
     pub setter: Option<Span>,
 }
 
-fn word(src: &[u8], file: &SourceFile, pos: usize, kind: TokenKind) -> Option<Span> {
+pub(super) fn word(src: &[u8], file: &SourceFile, pos: usize, kind: TokenKind) -> Option<Span> {
     if let Ok(t) = scan(src, pos, Goal::Normal, file.kind().mode())
         && t.kind == kind
     {

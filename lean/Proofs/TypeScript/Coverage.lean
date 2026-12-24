@@ -3,6 +3,7 @@ import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
 import Proofs.TypeScript.Check.FullChoiceParameterCheck
 import Proofs.TypeScript.Check.FullChoiceReceiverCheck
+import Proofs.TypeScript.Check.FullChoiceParameterProperty
 import Proofs.TypeScript.Check.FullChoiceAccessorCheck
 import Proofs.TypeScript.Check.FullChoiceConstructorCheck
 import Proofs.TypeScript.Check.FullChoiceMethodCheck
@@ -1834,6 +1835,103 @@ theorem coverage.check_meta_check : ∀ (src : Slice U8) {x : source_file.Source
   @check.meta.check_meta_check_spec
 
 open Spec.TypeScript parser.full in
+theorem coverage.check_private_check : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.private_check.check_private_check src x h s ⦃ r =>
+      r.view = Full.PrivateCheck.result f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.private_check.check_private_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_await_check : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.suspension.check_await_check src x h s ⦃ r =>
+      r.view = Full.SuspensionCheck.waitRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.suspension.check_await_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_yield_check : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) (path : List Full.Ancestor),
+    check.suspension.check_yield_check src x h ⦃ r =>
+      r.map specSpan = Full.SuspensionCheck.yielded.run f.env ⟨n, path⟩ ⦄ :=
+  @check.suspension.check_yield_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_parameter_default : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.suspension.check_parameter_default src x h s ⦃ r =>
+      r.view = Full.SuspensionCheck.defaultRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.suspension.check_parameter_default_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_rest_pattern : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.pattern.check_rest_pattern src x h s ⦃ r =>
+      r.view = Full.PatternCheck.restRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.pattern.check_rest_pattern_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_spread_pattern : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.pattern.check_spread_pattern src x h s ⦃ r =>
+      r.view = Full.PatternCheck.spreadRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.pattern.check_spread_pattern_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_variable_context : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.variable_context.check_variable_context src x h s ⦃ r =>
+      r.view = Full.ResourceCheck.result f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.variable_context.check_variable_context_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_variable_list : ∀ {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (_ : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At src x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection src x).Path s fs),
+    check.variable_list.check_variable_list x h s ⦃ r =>
+      r.view = Full.VariableCheck.shapeRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.variable_list.check_variable_list_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_variable_binding : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.variable_binding.check_variable_binding src x h s ⦃ r =>
+      r.view = Full.VariableCheck.bindingRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.variable_binding.check_variable_binding_spec
+
+open Spec.TypeScript parser.full in
 theorem coverage.check_super_check : ∀ {src : Source} {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
     (_ : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
@@ -1962,6 +2060,18 @@ theorem coverage.check_receiver_check : ∀ {src : Slice U8} {file : source_file
       (Full.ChoiceReceiverCheck.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
   @check.receiver_check.check_receiver_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_parameter_property : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.parameter_property.check_parameter_property src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceParameterProperty.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.parameter_property.check_parameter_property_spec
 
 open Spec.TypeScript parser.full in
 theorem coverage.check_accessor_check : ∀ {src : Slice U8} {file : source_file.SourceFile}

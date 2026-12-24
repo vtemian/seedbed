@@ -1,5 +1,7 @@
 import Proofs.TypeScript.Parser.FullCheckAbrupt
 import Proofs.TypeScript.Parser.FullCheckContexts
+import Proofs.TypeScript.Parser.FullCheckSuspensions
+import Proofs.TypeScript.Parser.FullCheckVariables
 import Proofs.TypeScript.Parser.FullCheckWrites
 import Spec.TypeScript.Full.CheckFlowRank
 import Proofs.TypeScript.Check.FullTypeHits
@@ -26,8 +28,18 @@ structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Vis
     (Full.LoopCheck.optional.run env v)
   operators : hits.operators.Rel env v
   metaUse : hits.meta.view = Full.MetaCheck.result env v
+  privateUse : hits.private_use.view = Full.PrivateCheck.result env v
   superUse : hits.super_use.Rel env v
-  signatures : SignatureHits env v hits.parameters hits.receiver hits.accessor
+  signatures : SignatureHits env v hits.parameters hits.receiver hits.property
+    hits.accessor
+  rest : hits.rest.view = Full.PatternCheck.restRuns env v
+  spread : hits.spread.view = Full.PatternCheck.spreadRuns env v
+  resources : hits.resources.view = Full.ResourceCheck.result env v
+  waits : hits.waits.view = Full.SuspensionCheck.waitRuns env v
+  yields : hits.yields.map specSpan = Full.SuspensionCheck.yielded.run env v
+  defaults : hits.defaults.view = Full.SuspensionCheck.defaultRuns env v
+  lists : hits.variables.view = Full.VariableCheck.shapeRuns env v
+  binding : hits.binding.view = Full.VariableCheck.bindingRuns env v
   methods : MethodHits env v hits.ctor hits.method hits.generator
   classes : HeritageHits env v hits.heritage hits.decorator
   generics : GenericHits env v hits.generic_parameter hits.reserved_name hits.angles
@@ -58,14 +70,17 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
   have write := @writes_spec env v hits rel.assign rel.update
   have refs := @loop_targets_spec env v _ rel.loopTarget
   have op := @operators_spec env v _ rel.operators
-  have current := @contexts_spec env v hits rel.metaUse rel.superUse
+  have current := @contexts_spec env v hits rel.metaUse rel.privateUse rel.superUse
+  have pattern := @patterns_spec env v hits rel.rest rel.spread
+  have resource := @resources_spec env v hits rel.resources
+  have declared := @variables_spec env v hits rel.lists rel.binding
   have tuple := @tuples_spec env v _ rel.tuples
   have idx := @indices_spec env v _ rel.indices
-  have signatureGroup : Implements env v Full.SignatureCheck.signatures.entries
+  have signatureGroup : Implements env v Full.FlowCheck.signatures.entries
       (signatures hits) := by
     intro b a previous
     rw [signatures]
-    exact rel.signatures.append previous
+    exact rel.signatures.join (suspensions_spec rel.waits rel.yields rel.defaults) previous
   have methodGroup : Implements env v Full.MethodCheck.methods.entries (methods hits) := by
     intro b a previous
     rw [methods]
@@ -79,25 +94,27 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     intro b a previous
     rw [type_positions]
     exact rel.types.pre previous
-  have remaining : Implements env v Full.TypeCheck.tail.entries (fun best => do
+  have remaining : Implements env v Full.FlowCheck.tail.entries (fun best => do
       let best ← type_positions hits best
       let best ← indices hits.indices best
       let best ← earlier best hits.type_operator
+      let best ← «variables» hits best
       let best ← earlier best hits.jsdoc
       earlier best hits.dialect) := by
-    rw [Full.TypeCheck.tail_entries]
+    rw [Full.FlowCheck.tail_entries]
     have js : Implements env v Full.JSDocCheck.entries (fun best => earlier best hits.jsdoc) :=
       AllHits.apply rel.jsdoc
     have operator : Implements env v Full.ChoiceTypeOperatorCheck.group.entries
         (fun best => earlier best hits.type_operator) := rel.types.post
     intro b a previous
-    exact (positions.append (idx.append (operator.append (js.append tail)))) previous
+    exact (positions.append (idx.append (operator.append (declared.append (js.append tail))))) previous
   rw [Full.FlowCheck.ranked]
   intro b a previous
   rw [merge_local]
   have afterIssues := @Implements.append env v _ _ _ _ signatureGroup (methodGroup.append
     (classGroup.append (generic.append (tuple.append remaining))))
-  have later := @Implements.append env v _ _ _ _ op (current.append afterIssues)
+  have later := @Implements.append env v _ _ _ _ op (current.append
+    (pattern.append (resource.append afterIssues)))
   exact (jump.append (start.append (loops.append (write.append (refs.append later))))) previous
 
 variable {src : Slice U8} {x : SourceFile}
@@ -127,17 +144,40 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   intro op opHit
   apply WP.spec_bind (check.meta.check_meta_check_using src all node path env bytes)
   intro metaUse metaHit
+  apply WP.spec_bind (check.private_check.check_private_check_using src all node path env bytes)
+  intro privateUse privateHit
   apply WP.spec_bind (check.super_check.check_super_check_using all node path env)
   intro superUse superHit
+  apply WP.spec_bind (check.pattern.check_rest_pattern_using src all node path env bytes kind)
+  intro rest restHit
+  apply WP.spec_bind (check.pattern.check_spread_pattern_using src all node path env bytes kind)
+  intro spread spreadHit
+  apply WP.spec_bind (check.variable_context.check_variable_context_using src all node path env
+    bytes kind external)
+  intro resources resourceHit
   apply WP.spec_bind (check.parameter_check.check_parameter_check_ready all node path env)
   intro parameters hp
   apply WP.spec_bind (check.receiver_check.check_receiver_check_ready all node path env bytes)
   intro receiver hr
+  apply WP.spec_bind (check.parameter_property.check_parameter_property_ready all node path env
+    bytes)
+  intro property ho
+  apply WP.spec_bind (check.suspension.check_await_check_using src all node path env bytes kind
+    external)
+  intro waits waitHit
+  apply WP.spec_bind (check.suspension.check_yield_check_using src all node env bytes kind
+    (Full.CheckCursor.path fs))
+  intro yields yieldHit
+  apply WP.spec_bind (check.suspension.check_parameter_default_using src all node path env bytes
+    kind)
+  intro defaults defaultHit
   apply WP.spec_bind (check.accessor_check.check_accessor_check_ready all node path env bytes)
   intro accessor ha
-  have signatures : SignatureHits env ⟨n, Full.CheckCursor.path fs⟩ parameters receiver accessor :=
+  have signatures : SignatureHits env ⟨n, Full.CheckCursor.path fs⟩ parameters receiver property
+      accessor :=
     ⟨Reports.exact_hits Full.ChoiceParameterCheck.registered hp,
      Reports.exact_hits Full.ChoiceReceiverCheck.registered hr,
+     Reports.exact_hits Full.ChoiceParameterProperty.registered ho,
      Reports.exact_hits Full.ChoiceAccessorCheck.registered ha⟩
   apply WP.spec_bind (check.constructor_check.plan.check_constructor_check_using all node env
     (Full.CheckCursor.path fs))
@@ -180,6 +220,11 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   apply WP.spec_bind (check.type_operator_check.check_type_operator_check_ready all node path
     env bytes kind)
   intro operator hop
+  apply WP.spec_bind (check.variable_list.check_variable_list_using all node path env)
+  intro lists variableHit
+  apply WP.spec_bind (check.variable_binding.check_variable_binding_using src all node path env
+    bytes)
+  intro binding bindingHit
   apply WP.spec_bind (check.jsdoc_type_check.check_jsdoc_type_check_ready all node env bytes kind
     (Full.CheckCursor.path fs))
   intro jsdoc hjsdoc
@@ -191,8 +236,9 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   intro last lastHit
   rw [Full.runRanked_eq] at lastHit
   exact (WP.spec_ok _).mpr
-    ⟨abruptHit, headsHit, assignHit, updateHit, targetsHit, opHit, metaHit, superHit,
-     signatures, methods, classes, generics, tupleHit, types, idxHit, hjsdoc, lastHit⟩
+    ⟨abruptHit, headsHit, assignHit, updateHit, targetsHit, opHit, metaHit, privateHit,
+     superHit, signatures, restHit, spreadHit, resourceHit, waitHit, yieldHit, defaultHit,
+     variableHit, bindingHit, methods, classes, generics, tupleHit, types, idxHit, hjsdoc, lastHit⟩
 
 def grouped (src : Slice U8) (x : SourceFile) : Operations :=
   ⟨check_view.next x, fun h s =>

@@ -20,17 +20,24 @@ pub(crate) mod observe;
 pub(crate) mod operand;
 pub(crate) mod operator;
 pub(crate) mod parameter_check;
+pub(crate) mod parameter_property;
+pub(crate) mod pattern;
 pub(crate) mod predicate_check;
 pub(crate) mod predicate_walk;
+pub(crate) mod private_check;
 pub(crate) mod receiver_check;
 pub(crate) mod reference;
 pub(crate) mod reserved_type_name;
 pub(crate) mod signatures;
 pub(crate) mod site;
 pub(crate) mod super_check;
+pub(crate) mod suspension;
 pub(crate) mod tuple;
 pub(crate) mod type_context;
 pub(crate) mod type_operator_check;
+pub(crate) mod variable_binding;
+pub(crate) mod variable_context;
+pub(crate) mod variable_list;
 pub(crate) mod write;
 
 #[cfg(test)]

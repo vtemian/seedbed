@@ -12,7 +12,7 @@ fn private_enum_keys_keep_their_source_range_and_global_priority() {
         for (src, key) in [
             ("enum E { #x, #y }", "#x"),
             ("/*🍐*/ enum E { #𝒙 = 1, Y }", "#𝒙"),
-            ("const missing; enum E { #later }", "#later"),
+            ("let missing; enum E { #later }", "#later"),
             ("// @ts-ignore\nenum E { #suppressed }", "#suppressed"),
             ("await(x); f<T>+x; export enum E { #after }", "#after"),
         ] {
@@ -33,7 +33,7 @@ fn clean_sources_preserve_eof_and_selection() {
             "enum E { x, y }",
             "enum E { \"#x\" = 1 }",
             "class C { #x; }",
-            "const missing;",
+            "let missing;",
             "await(x); export enum E { x }",
         ] {
             let Ok(file) = read(src.as_bytes(), kind, 256, 64) else {

@@ -26,7 +26,7 @@ theorem for_of_eq (tag : Tag) : for_of tag = ok (tag.view == .forOfStatement) :=
 theorem await_eq {info : Header} {n : Full.Node} (hdr : HeaderRel info n) :
     info.flags.await_context = n.flags.awaitContext := congrArg Full.Flags.awaitContext hdr.flags
 
-private theorem static_block_eq (t : Option Tag) :
+theorem static_block_eq (t : Option Tag) :
     static_block t = ok (t.map Tag.view == some .classStaticBlockDeclaration) := by
   cases t with
   | none => rfl
@@ -35,7 +35,7 @@ private theorem static_block_eq (t : Option Tag) :
 variable {src : Source} {x : SourceFile} {h : Handle} {n : Full.Node}
     {s : Stack} {fs : List Full.CheckCursor.Frame}
 
-private theorem restricted_spec (all : Complete src x) (path : (projection src x).Path s fs)
+theorem restricted_spec (all : Complete src x) (path : (projection src x).Path s fs)
     (env : Full.CheckEnv) (external : x.external.isSome = env.externalModule)
     (n : Full.Node) :
     restricted x s n.flags.awaitContext ⦃ r => r =

@@ -5,20 +5,27 @@ use std::sync::{Mutex, PoisonError};
 use seedbed_typescript::full;
 use seedbed_typescript::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
 use seedbed_typescript::full::checked::{
-    ANGLE_ARROW, ANGLE_ASSERTION, ASSIGNMENT_INVALID, ASSIGNMENT_OPTIONAL, BREAK_TARGET,
-    CONTINUE_TARGET, CROSS_FUNCTION, Candidates, DUPLICATE_DEFAULT, DUPLICATE_LABEL,
-    ENUM_MEMBER_PRIVATE_NAME, JSX_COMMA_EXPRESSION, JSX_EMPTY_ATTRIBUTE, JSX_REPEATED_NAME,
-    LOOP_ANNOTATION, LOOP_ASYNC, LOOP_AWAIT, LOOP_DESTRUCTURED, LOOP_INITIALIZER, LOOP_INVALID,
-    LOOP_MULTIPLE, LOOP_OPTIONAL, LOOP_STATIC, META_DEFER, META_NEW_TARGET, META_WRONG,
-    OPERATOR_COALESCING, OPERATOR_DELETE_OPERAND, OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG,
-    RETURN_OUTSIDE, SETTER_VALUE, STATIC_RETURN, SUPER_BASE, SUPER_CALL, SUPER_COMPUTED,
-    SUPER_MEMBER, Suite, THROW_LINE_BREAK, TUPLE_MISPLACED_REST, TUPLE_OPTIONAL_AFTER_REST,
-    TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST, TUPLE_REQUIRED, TUPLE_TRAILING_OPTIONAL,
-    UNBOUND_BREAK, UNBOUND_CONTINUE, UPDATE_INVALID, UPDATE_OPTIONAL, merge_local,
+    ANGLE_ARROW, ANGLE_ASSERTION, ASSIGNMENT_INVALID, ASSIGNMENT_OPTIONAL, AWAIT_CONTEXT,
+    AWAIT_SCRIPT, AWAIT_STATIC, AWAIT_USING, BINDING_DESTRUCTURING, BINDING_LET, BINDING_MISSING,
+    BINDING_RESOURCE, BREAK_TARGET, CONTINUE_TARGET, CROSS_FUNCTION, Candidates, DEFAULT_AWAIT,
+    DEFAULT_YIELD, DEFINITE_CONTEXT, DEFINITE_INITIALIZER, DEFINITE_TYPE, DUPLICATE_DEFAULT,
+    DUPLICATE_LABEL, ENUM_MEMBER_PRIVATE_NAME, JSX_COMMA_EXPRESSION, JSX_EMPTY_ATTRIBUTE,
+    JSX_REPEATED_NAME, LOOP_ANNOTATION, LOOP_ASYNC, LOOP_AWAIT, LOOP_DESTRUCTURED,
+    LOOP_INITIALIZER, LOOP_INVALID, LOOP_MULTIPLE, LOOP_OPTIONAL, LOOP_STATIC, META_DEFER,
+    META_NEW_TARGET, META_WRONG, OPERATOR_COALESCING, OPERATOR_DELETE_OPERAND,
+    OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG, PRIVATE_MISPLACED, PRIVATE_OUTSIDE,
+    PRIVATE_RESERVED, RESOURCE_AMBIENT, RESOURCE_CASE, RESOURCE_IN, RESOURCE_MODIFIERS, REST_COMMA,
+    REST_INITIALIZER, REST_LAST, REST_RENAMED, RETURN_OUTSIDE, SETTER_VALUE, SPREAD_INITIALIZER,
+    SPREAD_LAST_ARRAY, SPREAD_LAST_OBJECT, SPREAD_NESTED, SPREAD_OPTIONAL, SPREAD_TARGET,
+    STATIC_RESOURCE, STATIC_RETURN, SUPER_BASE, SUPER_CALL, SUPER_COMPUTED, SUPER_MEMBER, Suite,
+    THROW_LINE_BREAK, TUPLE_MISPLACED_REST, TUPLE_OPTIONAL_AFTER_REST, TUPLE_OPTIONAL_REST,
+    TUPLE_REPEATED_REST, TUPLE_REQUIRED, TUPLE_TRAILING_OPTIONAL, UNBOUND_BREAK, UNBOUND_CONTINUE,
+    UPDATE_INVALID, UPDATE_OPTIONAL, VARIABLE_EMPTY, VARIABLE_TRAILING, VARIABLE_UNBLOCKED,
+    YIELD_CONTEXT, merge_local,
 };
 use seedbed_typescript::{Mode, Span};
 
-const CHECKS: [(&str, usize); 137] = [
+const CHECKS: [(&str, usize); 176] = [
     ("control_flow.unbound_break", UNBOUND_BREAK),
     ("control_flow.unbound_continue", UNBOUND_CONTINUE),
     ("control_flow.cross_function", CROSS_FUNCTION),
@@ -50,10 +57,27 @@ const CHECKS: [(&str, usize); 137] = [
     ("meta_check.wrong_name", META_WRONG),
     ("meta_check.defer_call", META_DEFER),
     ("meta_check.new_target", META_NEW_TARGET),
+    ("private_check.constructor", PRIVATE_RESERVED),
+    ("private_check.outside_class", PRIVATE_OUTSIDE),
+    ("private_check.position", PRIVATE_MISPLACED),
     ("super_check.computed", SUPER_COMPUTED),
     ("super_check.call", SUPER_CALL),
     ("super_check.member", SUPER_MEMBER),
     ("super_check.base", SUPER_BASE),
+    ("rest_pattern.last", REST_LAST),
+    ("rest_pattern.comma", REST_COMMA),
+    ("rest_pattern.renamed", REST_RENAMED),
+    ("rest_pattern.initializer", REST_INITIALIZER),
+    ("spread_pattern.last_array", SPREAD_LAST_ARRAY),
+    ("spread_pattern.last_object", SPREAD_LAST_OBJECT),
+    ("spread_pattern.initializer", SPREAD_INITIALIZER),
+    ("spread_pattern.nested", SPREAD_NESTED),
+    ("spread_pattern.target", SPREAD_TARGET),
+    ("spread_pattern.optional", SPREAD_OPTIONAL),
+    ("variable_context.unblocked", VARIABLE_UNBLOCKED),
+    ("variable_context.resource_modifiers", RESOURCE_MODIFIERS),
+    ("variable_context.await_using", AWAIT_USING),
+    ("variable_context.static_resource", STATIC_RESOURCE),
     ("parameter_check.rest_last", 70),
     ("parameter_check.rest_comma", 71),
     ("parameter_check.rest_optional", 72),
@@ -66,6 +90,16 @@ const CHECKS: [(&str, usize); 137] = [
     ("receiver_check.constructor", 79),
     ("receiver_check.arrow", 80),
     ("receiver_check.accessor", 81),
+    ("parameter_property.owner", 82),
+    ("parameter_property.name", 83),
+    ("parameter_property.pattern", 84),
+    ("parameter_property.rest", 85),
+    ("await_check.context", AWAIT_CONTEXT),
+    ("await_check.static", AWAIT_STATIC),
+    ("await_check.script", AWAIT_SCRIPT),
+    ("yield_check.context", YIELD_CONTEXT),
+    ("parameter_default.await", DEFAULT_AWAIT),
+    ("parameter_default.yield", DEFAULT_YIELD),
     ("accessor_check.type_parameters", 92),
     ("accessor_check.getter_arity", 93),
     ("accessor_check.setter_arity", 94),
@@ -146,6 +180,21 @@ const CHECKS: [(&str, usize); 137] = [
     ("type_operator_check.class_property", 214),
     ("type_operator_check.property", 215),
     ("type_operator_check.placement", 216),
+    ("variable_list.empty", VARIABLE_EMPTY),
+    ("variable_list.trailing_comma", VARIABLE_TRAILING),
+    ("variable_list.resource_in", RESOURCE_IN),
+    ("variable_list.ambient_resource", RESOURCE_AMBIENT),
+    ("variable_list.case_resource", RESOURCE_CASE),
+    ("variable_binding.missing_initializer", BINDING_MISSING),
+    ("variable_binding.destructuring", BINDING_DESTRUCTURING),
+    ("variable_binding.resource_pattern", BINDING_RESOURCE),
+    (
+        "variable_binding.definite_initializer",
+        DEFINITE_INITIALIZER,
+    ),
+    ("variable_binding.definite_type", DEFINITE_TYPE),
+    ("variable_binding.definite_context", DEFINITE_CONTEXT),
+    ("variable_binding.let_name", BINDING_LET),
     ("jsdoc_type_check.documentation_only", 324),
     ("jsdoc_type_check.prefix", 325),
     ("jsdoc_type_check.postfix", 326),
@@ -206,16 +255,22 @@ struct Log {
 }
 
 impl Log {
-    fn record(&mut self, values: &Candidates) {
-        let before = self.hits.len();
+    fn spans(&mut self, rows: &[(usize, Option<Span>)]) {
+        for &(priority, span) in rows {
+            if let Some(span) = span {
+                self.hits.push(Issue { priority, span });
+            }
+        }
+    }
+
+    fn flow(&mut self, values: &Candidates) {
         let flow = &values.abrupt;
         let jumps = &flow.control.jumps;
         let returns = &flow.control.returns;
         let head = &values.loop_head;
         let target = &values.loop_target;
         let op = &values.operators;
-        let tuple = &values.tuples;
-        for (priority, span) in [
+        self.spans(&[
             (UNBOUND_BREAK, jumps.unbound_break),
             (UNBOUND_CONTINUE, jumps.unbound_continue),
             (CROSS_FUNCTION, jumps.crossing),
@@ -244,20 +299,50 @@ impl Log {
             (OPERATOR_OPTIONAL_TAG, op.optional_tag),
             (OPERATOR_DELETE_OPERAND, op.delete_operand),
             (OPERATOR_DELETE_PRIVATE, op.delete_private),
+        ]);
+    }
+
+    fn names(&mut self, values: &Candidates) {
+        self.spans(&[
             (META_WRONG, values.meta.wrong),
             (META_DEFER, values.meta.missing_call),
             (META_NEW_TARGET, values.meta.new_target),
+            (PRIVATE_RESERVED, values.private_use.reserved),
+            (PRIVATE_OUTSIDE, values.private_use.outside),
+            (PRIVATE_MISPLACED, values.private_use.misplaced),
             (SUPER_COMPUTED, values.super_use.computed),
             (SUPER_CALL, values.super_use.call),
             (SUPER_MEMBER, values.super_use.member),
             (SUPER_BASE, values.super_use.base),
-        ] {
-            if let Some(span) = span {
-                self.hits.push(Issue { priority, span });
-            }
-        }
+            (REST_LAST, values.rest.last),
+            (REST_COMMA, values.rest.comma),
+            (REST_RENAMED, values.rest.renamed),
+            (REST_INITIALIZER, values.rest.initializer),
+            (SPREAD_LAST_ARRAY, values.spread.last_array),
+            (SPREAD_LAST_OBJECT, values.spread.last_object),
+            (SPREAD_INITIALIZER, values.spread.initializer),
+            (SPREAD_NESTED, values.spread.nested),
+            (SPREAD_TARGET, values.spread.target),
+            (SPREAD_OPTIONAL, values.spread.optional),
+            (VARIABLE_UNBLOCKED, values.resources.unblocked),
+            (RESOURCE_MODIFIERS, values.resources.resource_modifiers),
+            (AWAIT_USING, values.resources.await_using),
+            (STATIC_RESOURCE, values.resources.static_resource),
+        ]);
+    }
+
+    fn members(&mut self, values: &Candidates) {
         self.hits.extend(values.parameters);
         self.hits.extend(values.receiver);
+        self.hits.extend(values.property);
+        self.spans(&[
+            (AWAIT_CONTEXT, values.waits.context),
+            (AWAIT_STATIC, values.waits.in_static),
+            (AWAIT_SCRIPT, values.waits.script),
+            (YIELD_CONTEXT, values.yields),
+            (DEFAULT_AWAIT, values.defaults.awaits),
+            (DEFAULT_YIELD, values.defaults.yields),
+        ]);
         self.hits.extend(values.accessor);
         self.hits.extend(values.ctor);
         self.hits.extend(values.method);
@@ -267,25 +352,47 @@ impl Log {
         self.hits.extend(values.generic_parameter);
         self.hits.extend(values.reserved_name);
         self.hits.extend(values.angles);
-        for (priority, span) in [
+    }
+
+    fn types(&mut self, values: &Candidates) {
+        let tuple = &values.tuples;
+        self.spans(&[
             (TUPLE_REQUIRED, tuple.required),
             (TUPLE_REPEATED_REST, tuple.repeated),
             (TUPLE_OPTIONAL_AFTER_REST, tuple.after_rest),
             (TUPLE_OPTIONAL_REST, tuple.optional_rest),
             (TUPLE_TRAILING_OPTIONAL, tuple.trailing),
             (TUPLE_MISPLACED_REST, tuple.misplaced),
-        ] {
-            if let Some(span) = span {
-                self.hits.push(Issue { priority, span });
-            }
-        }
+        ]);
         self.hits.extend(values.type_context);
         self.hits.extend(values.predicate);
         self.hits.extend(values.indices.first);
         self.hits.extend(values.indices.second);
         self.hits.extend(values.type_operator);
+        self.spans(&[
+            (VARIABLE_EMPTY, values.variables.empty),
+            (VARIABLE_TRAILING, values.variables.trailing_comma),
+            (RESOURCE_IN, values.variables.resource_in),
+            (RESOURCE_AMBIENT, values.variables.ambient_resource),
+            (RESOURCE_CASE, values.variables.case_resource),
+            (BINDING_MISSING, values.binding.missing_initializer),
+            (BINDING_DESTRUCTURING, values.binding.destructuring),
+            (BINDING_RESOURCE, values.binding.resource_pattern),
+            (DEFINITE_INITIALIZER, values.binding.definite_initializer),
+            (DEFINITE_TYPE, values.binding.definite_type),
+            (DEFINITE_CONTEXT, values.binding.definite_context),
+            (BINDING_LET, values.binding.let_name),
+        ]);
         self.hits.extend(values.jsdoc);
         self.hits.extend(values.dialect);
+    }
+
+    fn record(&mut self, values: &Candidates) {
+        let before = self.hits.len();
+        self.flow(values);
+        self.names(values);
+        self.members(values);
+        self.types(values);
         let count = self.hits.len() - before;
         if count != 0 {
             self.groups.push(format!("[{},{count}]", self.visits.len()));

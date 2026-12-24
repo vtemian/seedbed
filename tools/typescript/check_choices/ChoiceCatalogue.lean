@@ -11,6 +11,7 @@ private structure Family where
 private def groups : List Family :=
   [⟨.parameter_check, "parameterIssue", "parameterChecks"⟩,
    ⟨.receiver_check, "receiverIssue", "receiverChecks"⟩,
+   ⟨.parameter_property, "propertyIssue", "receiverChecks"⟩,
    ⟨.accessor_check, "accessorIssue", "accessorChecks"⟩,
    ⟨.constructor_check, "constructorIssue", "accessorChecks"⟩,
    ⟨.method_check, "methodIssue", "methodChecks"⟩,

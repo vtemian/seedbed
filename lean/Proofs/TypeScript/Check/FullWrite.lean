@@ -7,7 +7,7 @@ namespace seedbed_typescript.check.write
 open Spec.TypeScript
 open parser.full check_stack check_view source_file
 
-private theorem literal_eq (t : Tag) : literal t = ok t.view.literalPattern := by
+theorem literal_eq (t : Tag) : literal t = ok t.view.literalPattern := by
   cases t <;> rfl
 
 private theorem candidate_eq (t : Tag) : candidate t = ok (Full.WriteCheck.candidate t.view) := by
@@ -30,6 +30,14 @@ private theorem nested_eq {key : String} {r : Role} (hr : RoleRel r key)
     site.role_eq hr 7#usize "initializer" rfl, ht, Std.bind_ok]
   cases n.kind == .arrayLiteralExpression || n.kind == .spreadElement <;>
     cases n.kind == .propertyAssignment <;> rfl
+
+theorem simple_spec (all : Complete src file) (incoming : At src file node n)
+    {t : Tag} (ht : t.view = n.kind) :
+    simple file node t ⦃ r => r = n.simpleAssignment ⦄ := by
+  rw [simple, binary_eq, ht, Std.bind_ok, Full.WriteCheck.simple]
+  cases n.kind == .binaryExpression with
+  | false => exact (WP.spec_ok _).mpr rfl
+  | true => exact symbol_spec all incoming .Equal
 
 private theorem eligible_spec (all : Complete src file) (incoming : At src file node n)
     {t : Tag} (ht : t.view = n.kind) :
