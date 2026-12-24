@@ -77,7 +77,17 @@ theorem finish_spec (h : Ready src s t lead ctx pos first) (exported : Bool)
         pos.val lead.q.depth.val build)) next u ⦄ := by
   let c := Full.moduleScope ctx exported
   let q : full.Request := ⟨pos, lead.q.depth, full.project c⟩
-  rw [finish, h.context, scope_eq, Std.bind_ok, Full.moduleFinish]
+  change (do
+    let context ← scope lead.q.context exported
+    let (r, u) ← jump.checked_stop src t ⟨pos, lead.q.depth, context⟩
+    match r with
+    | .Ok stop => publish u ⟨⟨lead.start, stop⟩, lead.q.context, kind⟩
+    | .Err e => do
+      let failure ← failed e
+      ok (failure, u)) ⦃ next u => delivers src s lead.q
+        (Initial.prependReply first (Full.moduleFinish (specSource src) (Full.moduleScope ctx exported)
+          pos.val lead.q.depth.val build)) next u ⦄
+  rw [h.context, scope_eq, Std.bind_ok, Full.moduleFinish]
   apply WP.spec_bind (jump.checked_stop_spec src t q c
     ((scope_mode ctx exported).trans h.mode) rfl h.ext.2.1 h.hi)
   rintro ⟨r, u⟩ ⟨more, post⟩
