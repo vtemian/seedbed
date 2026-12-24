@@ -2887,6 +2887,12 @@ A class keyword requires a name followed by an equals sign. It stores
 the name only after the value pattern succeeds. Both branches return
 the key and value node IDs with the end of the value.
 
+`linked/PatternLoop.antt` compares `repeat_pair_item` at each comma.
+A strictly advancing hit extends both columns and moves the cursor.
+An absent comma, a miss or a nonadvancing hit leaves the sequence
+intact. The comparison retains the state after the last child call
+and propagates a parser error before either append.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

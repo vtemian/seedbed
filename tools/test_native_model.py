@@ -3728,6 +3728,31 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_pair_loop_appends_both_columns_only_on_progress(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.lib.with_name("Invariants.antt")
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.pattern_loop(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        self.assertIn("now.args.which now.args.sequence now.state.old now.sequence", inv.read_text())
+        proof = self.lib.read_text()
+        for suffix, op in (("loop-state-init", "begin_pattern_pairs"), ("loop-state-preserved", "keep_pattern_pair"),
+                           ("returns-then-not-at-clause-model", "end_pattern_pairs"),
+                           ("returns-in_err-found-clause-model", "end_pattern_pairs"),
+                           ("returns-clause-model", "end_pattern_pairs")):
+            key = f"parser-pattern-repeat_pair_item-{suffix} known = "
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"{op} known.args.source.now known.args.state.old known.args.budget known.args.which", body)
+            child = op != "begin_pattern_pairs" and "not-at" not in suffix
+            self.assertEqual("known.parse_pair_item-found.ensures.model" in body, child)
+            for column in ("keys", "values"):
+                self.assertEqual(f"sequence-{column}-facts" in body, op == "keep_pattern_pair")
+            self.assertEqual("known.after-match-found-2.branch" in body, suffix == "returns-clause-model")
+
     def test_pattern_pairs_allocate_keyword_names_only_after_the_value(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()

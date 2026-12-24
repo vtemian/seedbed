@@ -4841,6 +4841,66 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_loop(target):
+    header = """fn repeat_pair_item(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    which: PairItem,
+    sequence: PairSequence,
+) -> Result<PairSequence, ParseError>"""
+    args = ("source.now", "state.old", "budget", "which", "sequence")
+    ensure_model(target, "parser/pattern", header, "PatternLoop", "Repeat", (*args, "state.new"), recursive=True)
+    module = "Rattle.seedbed_python.specs.PatternLoop"
+    inv = target / "proofs/Invariants.antt"
+    old = """parser-pattern-repeat_pair_item = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;"""
+    initial = " ".join(f"now.args.{arg}" for arg in args)
+    new = old[:-1] + f" ×\n      TrackPatterns {initial} now.state.old now.sequence;"
+    inv.write_text(f"from {module} use Track as TrackPatterns\n" + link.replace_once(inv.read_text(), old, new))
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    current = """known.loop-state.state
+    (record { keys = known.loop-state.sequence-keys; values = known.loop-state.sequence-values;
+              end = known.loop-state.sequence-end })"""
+    call = f"""{current} known.borrow-parse_pair_item.new known.parse_pair_item-found.result
+    known.loop-state.invariant.1 (inl (grind only (known.at.ensures.value, known.if-not-at.is),
+        known.parse_pair_item-found.ensures.model))"""
+    end = f"end_pattern_pairs {inputs} known.args.state.new _\n    "
+    proofs = {
+        "loop-state-init": f"(grind default_tactic, begin_pattern_pairs {inputs})",
+        "loop-state-preserved": f"""(grind only (known.loop-state.invariant.0,
+    known.parse_pair_item-found.ensures.frame), keep_pattern_pair {inputs}
+    {call} known.in-Some.field-0 (record {{ keys = known.borrow-push.new;
+        values = known.borrow-push-then-end-end.new; end = known.in-Some.field-0.end }})
+    (grind only (known.in_ok-found.is, known.in-Some.is)) known.if-end-end.is
+    (known.push.ensures.value, known.push-then-end-end.ensures.value, refl,
+     grind only (known.ranges-loop-state.sequence-keys-facts.0, known.wide_words.address_space),
+     grind only (known.ranges-loop-state.sequence-values-facts.0, known.wide_words.address_space)))""",
+        "returns-then-not-at-clause-model": f"""{end}{current} known.loop-state.state (Ok None)
+    known.loop-state.invariant.1 (inr (grind only (known.at.ensures.value, known.if-not-at.is), (refl, refl)))
+    (λ _. inr (inl (refl, (refl, known.end-state))))""",
+        "returns-in_err-found-clause-model": f"""{end}{call}
+    (λ _. inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))""",
+        "returns-clause-model": f"""{end}{call}
+    (λ _. inr (elim known.after-match-found-2.branch [
+      | inl way ↦ inr (way.in-Some.field-0, grind only (known.in_ok-found.is, way.in-Some.is), inl (way.if-end-end.is, (refl, known.end-state)))
+      | inr way ↦ inl (grind only (known.in_ok-found.is, way.in-None.is), (refl, known.end-state))
+    ]))""",
+    }
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    use = f"from {module} use begin_pattern_pairs, keep_pattern_pair, end_pattern_pairs\n"
+    text = link.replace_once(lib.read_text(), needs, use + needs)
+    for ending, proof in proofs.items():
+        goal = f"parser-pattern-repeat_pair_item-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def pattern_pairs(target):
     key = choice_evidence("parse_literal_expr", "(λ _. known.parse_attr.ensures.model)",
                           "known.parse_literal_expr-found.ensures.literal")
@@ -6635,7 +6695,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "RadixDigits", "NumberGroups", "NumberWords",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6824,6 +6884,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_as(target)
     pattern_sequence(target)
     pattern_pairs(target)
+    pattern_loop(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)
