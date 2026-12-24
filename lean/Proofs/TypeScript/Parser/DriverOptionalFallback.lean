@@ -11,10 +11,10 @@ private theorem Ready.property (h : p.Ready t) (site : p.site = .member)
     (go : p.Handles (Full.optionalProperty p.source p.ctx p.read p.pos .member) post) :
     optional.property p.src t p.work ⦃ next u => p.send post next u ⦄ := by
   unfold optional.property
-  apply WP.spec_bind (scanner.scan_correct p.src p.q.pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec p.src p.q.pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← p.mode_at h.ext] at hs
-  change specScan item = Initial.scan p.source p.pos .normal p.ctx.mode at hs
+  change specScan item = Initial.Doc.Reader.scan ⟨p.ctx.mode, p.source.entry⟩ p.source.bytes p.pos .normal at hs
   rw [Full.optionalProperty, ← hs] at go
   cases item with
   | Err err =>
