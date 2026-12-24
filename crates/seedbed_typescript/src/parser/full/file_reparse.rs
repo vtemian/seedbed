@@ -66,7 +66,7 @@ struct Point {
 }
 
 enum Step {
-    Next(NodeId, Point),
+    SelectedStatement(NodeId, Point),
     Eof(Span),
 }
 
@@ -117,7 +117,7 @@ fn advance(src: &[u8], plan: &Plan, state: &mut Parser, point: Point) -> Result<
     let item = pick(src, plan, state, point, span.start)?;
     let pos = item.span.stop;
     let cursor = file_cursor::advance(&plan.entries, &plan.candidates, point.cursor, pos);
-    Ok(Step::Next(item.id, Point { pos, cursor }))
+    Ok(Step::SelectedStatement(item.id, Point { pos, cursor }))
 }
 
 fn statements(values: Vec<NodeId>, stop: usize) -> Items {
@@ -128,14 +128,18 @@ fn statements(values: Vec<NodeId>, stop: usize) -> Items {
     }
 }
 
-fn replay(src: &[u8], plan: &Plan, state: &mut Parser) -> Result<(Items, Span), StageError> {
+fn replay(
+    source_bytes: &[u8],
+    plan: &Plan,
+    state: &mut Parser,
+) -> Result<(Items, Span), StageError> {
     let cursor = file_cursor::begin(&plan.candidates, 0);
     let mut point = Point { pos: 0, cursor };
     let mut values = Vec::new();
     loop {
-        match advance(src, plan, state, point) {
+        match advance(source_bytes, plan, state, point) {
             Err(why) => return Err(why),
-            Ok(Step::Next(id, next)) => {
+            Ok(Step::SelectedStatement(id, next)) => {
                 values.push(id);
                 point = next;
             }
