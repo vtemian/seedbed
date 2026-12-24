@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.TypeAssertionEval
 
 namespace Spec.TypeScript.Full
@@ -7,23 +9,23 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
   {root : Node} {tr : Derivation} {first next : Token}
 
-theorem jsxRoot_result {r : Rule} :
-    eval (owner := r) src call ctx pos jsxRoot =
+theorem jsxRoot_result {src : Read.Input} {r : Rule} :
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos jsxRoot =
       choiceReply (call .jsx_fragment (ctx.enter (.jsx .expression)) pos)
         (call .jsx_element (ctx.enter (.jsx .expression)) pos) := by
-  rw [jsxRoot, eval_within, eval_choice, eval_ref, eval_ref]
+  rw [jsxRoot, Doc.eval_within, Doc.eval_choice, Doc.eval_ref, Doc.eval_ref]
 
-theorem jsxAngle_modes :
-    (ctx.mode = .ts ∧ eval src call ctx pos jsxUpdate = .fail .miss ∧
-      eval src call ctx pos unaryJsx = .fail .miss) ∨
-    (ctx.mode = .tsx ∧ eval src call ctx pos typeAssertion = .fail .miss) := by
+theorem jsxAngle_modes {src : Read.Input} :
+    (ctx.mode = .ts ∧ Doc.eval src.entry src.bytes call ctx pos jsxUpdate = .fail .miss ∧
+      Doc.eval src.entry src.bytes call ctx pos unaryJsx = .fail .miss) ∨
+    (ctx.mode = .tsx ∧ Doc.eval src.entry src.bytes call ctx pos typeAssertion = .fail .miss) := by
   cases h : ctx.mode with
   | ts =>
     left
     refine ⟨rfl, ?_, ?_⟩
-    · rw [jsxUpdate, eval_tag]
+    · rw [jsxUpdate, Doc.eval_tag]
       simp [enabled, Rule.alts, group, h]
-    · rw [unaryJsx, eval_tag]
+    · rw [unaryJsx, Doc.eval_tag]
       simp [enabled, Rule.alts, group, h]
   | tsx => exact .inr ⟨rfl, typeAssertion_tsx h⟩
 
