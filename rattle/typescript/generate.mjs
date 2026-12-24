@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -602,6 +602,35 @@ const statements = statementCases(parser.get('parseStatement'))
 const declarations = declarationCases(parser.get('parseDeclarationWorker'))
 const primary = primaryCases(parser.get('parsePrimaryExpression'))
 const nonArray = nonArraySyntax(parser)
+function atomPredicates({ explicit, keyword, literal, star, question, stop, identifier }) {
+  const k = ts.SyntaxKind
+  const groups = { Explicit: explicit, Keyword: keyword, Literal: literal, Star: star, Question: question, Stop: stop }
+  return [
+    'from RattleGenerated.Prelude use ℕ, Bool, false, ◌≤◌, ◌≡◌, ◌⊎◌',
+    'from Rattle.seedbed_typescript.specs.CompilerLookahead use Name', '',
+    ...Object.entries(groups).flatMap(([name, values]) => [
+      `abbrev pub ${name} : ℕ → Type 0`, `${name} k = ${rangesOf(values)}`, ''
+    ]),
+    'abbrev pub Word : ℕ → Type 0',
+    `Word k = (k ≡ ${k.TypeOfKeyword}) ⊎ (k ≡ ${k.ImportKeyword}) ⊎ (${identifier} ≤ k × ¬ (Explicit k))`, '',
+    'abbrev pub Primitive : ℕ → ℕ → Type 0',
+    `Primitive k next = (k ≡ ${k.VoidKeyword}) ⊎ (Keyword k × ¬ (next ≡ ${k.DotToken}))`, '',
+    'abbrev pub Receiver : ℕ → Bool → Type 0',
+    `Receiver k line = k ≡ ${k.IsKeyword} × line ≡ false`, '',
+    'abbrev pub Assertion : ℕ → Bool → Type 0',
+    `Assertion k line = ${identifier} ≤ k × line ≡ false`, '',
+    'abbrev pub Function : ℕ → Type 0',
+    `Function k = k ≡ ${k.OpenParenToken}`, '',
+    'abbrev pub Key : Bool → Bool → ℕ → ℕ → ℕ → Type 0',
+    `Key gen async k name op = k ≡ ${k.OpenBracketToken} × Name gen async name × op ≡ ${k.InKeyword}`, '',
+    'abbrev pub Mapped : Bool → Bool → ℕ → ℕ → ℕ → ℕ → Type 0',
+    'Mapped gen async a b c d =',
+    `    (((a ≡ ${k.PlusToken}) ⊎ (a ≡ ${k.MinusToken})) × b ≡ ${k.ReadonlyKeyword}) ⊎`,
+    `    (a ≡ ${k.ReadonlyKeyword} × Key gen async b c d) ⊎ Key gen async a b c`
+  ]
+}
+
+output('specs/CompilerAtoms.antt', atomPredicates(atomicTypes(parser, nonArray)))
 output('specs/CompilerKinds.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   ...kindPredicate('Statement', ts.isStatement),

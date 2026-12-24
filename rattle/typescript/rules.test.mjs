@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -409,6 +409,27 @@ test('non-array alternatives require the compiler guards, lookahead and child ar
   assert.throws(() => change('nextTokenIsIdentifierOrKeywordOnSameLine', '!scanner2', 'scanner2'), /SameLine/)
   assert.throws(() => change('parseJSDocFunctionType', 'tryParse', 'lookAhead'), /parseJSDocFunctionType/)
   assert.throws(() => change('parseAssertsTypePredicate', 'parseOptional', 'parseExpected'), /parseAssertsTypePredicate/)
+})
+
+test('atomic types distinguish literal and prefix children and the six question stops', () => {
+  const parser = parserFunctions()
+  const atoms = atomicTypes(parser)
+  assert.deepEqual(atoms.keyword, [133, 136, 146, 150, 151, 154, 155, 157, 159, 163])
+  assert.deepEqual(atoms.literal, [9, 10, 11, 15, 97, 106, 112])
+  assert.deepEqual(atoms.star, [42, 67])
+  assert.deepEqual(atoms.question, [58, 61])
+  assert.deepEqual(atoms.stop, [28, 20, 22, 32, 64, 52])
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    assert.notEqual(source, parser.get(name).getText())
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return atomicTypes(new Map(parser).set(name, file.statements[0]))
+  }
+  assert.throws(() => change('parseJSDocUnknownOrNullableType', '28', '23'), /parseJSDocUnknownOrNullableType/)
+  assert.throws(() => change('parseJSDocNonNullableType', 'parseNonArrayType', 'parseType'), /parseJSDocNonNullableType/)
+  assert.throws(() => change('parseParenthesizedType', '22', '24'), /parseParenthesizedType/)
+  assert.throws(() => change('parseLiteralTypeNode', '41', '40'), /parseLiteralTypeNode/)
 })
 
 test('primary tokens follow rescans, guarded branches and fallthrough', () => {

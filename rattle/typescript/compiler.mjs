@@ -944,6 +944,51 @@ function typeRoots(token, action) {
   }
 }
 
+export function atomicTypes(parser, cases = nonArraySyntax(parser)) {
+  const k = ts.SyntaxKind
+  const stop = [k.CommaToken, k.CloseBraceToken, k.CloseParenToken, k.GreaterThanToken, k.EqualsToken, k.BarToken]
+  const check = (name, body) => checkProduction(parser, name, '', body)
+  check('parseJSDocUnknownOrNullableType', `
+    const pos = getNodePos();
+    nextToken();
+    if (${stop.map(n => 'token() === ' + n).join(' || ')}) {
+      return finishNode(factory2.createJSDocUnknownType(), pos);
+    } else {
+      return finishNode(factory2.createJSDocNullableType(parseType(), false), pos);
+    }`)
+  check('parseJSDocNonNullableType', `
+    const pos = getNodePos();
+    nextToken();
+    return finishNode(factory2.createJSDocNonNullableType(parseNonArrayType(), false), pos);`)
+  for (const name of ['ThisTypeNode', 'JSDocAllType']) {
+    check('parse' + name, `const pos = getNodePos(); nextToken(); return finishNode(factory2.create${name}(), pos);`)
+  }
+  check('parseParenthesizedType', `
+    const pos = getNodePos();
+    parseExpected(${k.OpenParenToken});
+    const type = parseType();
+    parseExpected(${k.CloseParenToken});
+    return finishNode(factory2.createParenthesizedType(type), pos);`)
+  checkProduction(parser, 'parseLiteralTypeNode', 'negative', `
+    const pos = getNodePos();
+    if (negative) { nextToken(); }
+    let expression = token() === ${k.TrueKeyword} || token() === ${k.FalseKeyword} || token() === ${k.NullKeyword}
+      ? parseTokenNode() : parseLiteralLikeNode(token());
+    if (negative) {
+      expression = finishNode(factory2.createPrefixUnaryExpression(${k.MinusToken}, expression), pos);
+    }
+    return finishNode(factory2.createLiteralTypeNode(expression), pos);`)
+  const select = predicate => [...cases.keys()].filter(n => predicate(cases.get(n), n)).sort((a, b) => a - b)
+  return {
+    explicit: select(() => true),
+    keyword: select(([first, second], n) => first === n && second === k.TypeReference),
+    literal: select(([root], n) => root === k.LiteralType && n !== k.MinusToken),
+    star: select(([root]) => root === k.JSDocAllType),
+    question: select(([root]) => root === k.JSDocUnknownType),
+    stop, identifier: declarationNames(parser).identifier
+  }
+}
+
 export function nonArraySyntax(parser) {
   const k = ts.SyntaxKind
   const cases = nonArrayCases(parser.get('parseNonArrayType'))
