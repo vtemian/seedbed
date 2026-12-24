@@ -96,7 +96,6 @@ theorem advance_spec (src : Slice U8) (s : full.Parser) (k : FileKind) (depth : 
       let u := { t with log }
       have ext' : full.Extends s u := ⟨ext.1, valid, ext.2.2.1, written.isPrefix⟩
       have rel' : full.NodeRel (specSource src) u item entry.val.item.node entry.val.item.stop := rel
-      simp only [trace.Trace.checkpoint, Std.bind_ok]
       apply WP.spec_bind (remember_spec word a.saved saved)
       intro prior hp
       rw [WP.spec_ok]

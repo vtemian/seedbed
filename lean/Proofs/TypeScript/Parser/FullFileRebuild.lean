@@ -75,7 +75,7 @@ private theorem replay_spec (src : Slice U8) (original : full.Parser) (plan : Pl
     (entries : file.Entries (specSource src) original plan.entries.val first)
     (marks : plan.candidates.val = first.map (fun x => x.mark.candidate))
     (path : Full.FirstPath (specSource src) plan.kind.spec 0 first) :
-    replay src plan {original with log := ⟨alloc.vec.Vec.new token.Token, 0#usize⟩} ⦃ r out =>
+    replay src plan {original with log := ⟨alloc.vec.Vec.new trace.Slot, 0#usize⟩} ⦃ r out =>
       Answer (specSource src) plan.kind original plan.entries.val plan.depth.val (some plan.candidates.val.head?) []
         (Full.selectionRows true 0 (Nat.zero_le _)
           (Initial.AwaitCursor.beginFile Full.FirstElement.mark plan.kind.spec true first))
@@ -89,7 +89,7 @@ private theorem replay_spec (src : Slice U8) (original : full.Parser) (plan : Pl
     (by rw [asSlice]; exact rows))
   intro k ok
   rw [asSlice] at ok
-  let s := {original with log := ⟨alloc.vec.Vec.new token.Token, 0#usize⟩}
+  let s := {original with log := ⟨alloc.vec.Vec.new trace.Slot, 0#usize⟩}
   have ready : Ready src original plan s ⟨0#usize, k⟩
       (Initial.AwaitCursor.beginFile Full.FirstElement.mark plan.kind.spec true first) :=
     ⟨h32, regular, prior, valid, mode, Nat.zero_le _, by simp [s], ok, Nat.zero_le _,
@@ -121,7 +121,7 @@ theorem rebuild_spec (src : Slice U8) (original : full.Parser) (plan : Plan)
     (entries : file.Entries (specSource src) original plan.entries.val first)
     (marks : plan.candidates.val = first.map (fun x => x.mark.candidate))
     (path : Full.FirstPath (specSource src) plan.kind.spec 0 first) :
-    rebuild src plan {original with log := ⟨alloc.vec.Vec.new token.Token, 0#usize⟩} ⦃ r =>
+    rebuild src plan {original with log := ⟨alloc.vec.Vec.new trace.Slot, 0#usize⟩} ⦃ r =>
       Answer (specSource src) plan.kind original plan.entries.val plan.depth.val (some plan.candidates.val.head?) []
         (Full.selectionRows true 0 (Nat.zero_le _)
           (Initial.AwaitCursor.beginFile Full.FirstElement.mark plan.kind.spec true first)) r ⦄ := by
