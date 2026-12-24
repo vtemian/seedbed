@@ -486,6 +486,8 @@ pub mod ParameterListDriver
 pub mod GenericHeadDriver
 pub mod ArgumentPrediction
 pub mod TypeLookahead
+pub mod GenericClause
+pub mod GenericFallback
 pub mod TypeArgumentDriver
 pub mod CopyDriver
 pub mod ConstraintDriver

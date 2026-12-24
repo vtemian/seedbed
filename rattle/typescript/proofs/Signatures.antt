@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.GenericFallback 256 as generic-fallback
 use Rattle.seedbed_typescript.specs.GenericHead 256 as generic-head
 use Rattle.seedbed_typescript.specs.InitializerProduction as assigned-value
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
@@ -1403,3 +1404,27 @@ pub parser-types-type_parameter_head-returns-clause-choice :
     needs.parser-types-type_parameter_head-returns-clause-choice-goal
 parser-types-type_parameter_head-returns-clause-choice known =
     generic-head.actual (parser-types-type_parameter_head-returns-clause-derivation known)
+
+pub parser-types-expression_constraint-returns-in_err-parsed-clause-choice :
+    needs.parser-types-expression_constraint-returns-in_err-parsed-clause-choice-goal
+parser-types-expression_constraint-returns-in_err-parsed-clause-choice known =
+    let d = parser-types-expression_constraint-returns-in_err-parsed-clause-derivation known in
+    generic-fallback.forward (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+
+pub parser-types-expression_constraint-returns-in_err-parse_type-clause-choice :
+    needs.parser-types-expression_constraint-returns-in_err-parse_type-clause-choice-goal
+parser-types-expression_constraint-returns-in_err-parse_type-clause-choice known =
+    let d = parser-types-expression_constraint-returns-in_err-parse_type-clause-derivation known in
+    generic-fallback.forward (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+
+pub parser-types-expression_constraint-returns-then-not-append_nodes-clause-choice :
+    needs.parser-types-expression_constraint-returns-then-not-append_nodes-clause-choice-goal
+parser-types-expression_constraint-returns-then-not-append_nodes-clause-choice known =
+    let d = parser-types-expression_constraint-returns-then-not-append_nodes-clause-derivation known in
+    generic-fallback.forward (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+
+pub parser-types-expression_constraint-returns-clause-choice :
+    needs.parser-types-expression_constraint-returns-clause-choice-goal
+parser-types-expression_constraint-returns-clause-choice known =
+    let d = parser-types-expression_constraint-returns-clause-derivation known in
+    generic-fallback.forward (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)

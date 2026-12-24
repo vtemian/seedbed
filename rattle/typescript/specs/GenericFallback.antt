@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, length, inl, inr, refl, ◌↔◌, ◌≡◌
+mod GenericFallback (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.GenericClause cap use Default, default, after
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use
+    Scratch, resume, ConstraintValueCalls, ExpressionConstraint, ExpressionConstraintCalls,
+    expression-error, fallback-default-error, with-value
+from Rattle.seedbed_typescript.specs.ConstraintAgreement cap use derive
+from Rattle.seedbed_typescript.specs.Tree use Copied
+from Rattle.seedbed_typescript.specs.TreeEncoding use exact
+from Rattle.seedbed_typescript.specs.CopyView use exact as copy
+
+abbrev pub Value : Parser → Parser → Step → Type 0
+Value a x r = (d : Scratch a x r) × Children (ConstraintValueCalls d)
+
+pub data Meaning (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    failed : {x b : Parser} {e : Diagnostic} → Value a x (Err e) → b ≡ resume a x → Meaning mode a b (Err e)
+    rejected : {x b : Parser} {e : Diagnostic} → Value a x (Ok tt) →
+        Default mode (resume a x) b (Err e) → Meaning mode a b (Err e)
+    parsed : {x p b : Parser} → Value a x (Ok tt) → Default mode (resume a x) p (Ok tt) →
+        Copied p.nodes x.nodes b.nodes (length x.nodes) → b ≡ record p { nodes = b.nodes } →
+        Meaning mode a b (Ok tt)
+
+abbrev pub Parsed : Bool → Parser → Parser → Step → Type 0
+Parsed mode a b r = (d : ExpressionConstraint mode a b r) × Children (ExpressionConstraintCalls d)
+
+pub forward : {mode : Bool} {a b : Parser} {r : Step} → Parsed mode a b r → Meaning mode a b r
+forward (expression-error d end, sub) = failed (d, sub) end
+forward (fallback-default-error d tail, sub) =
+    rejected (d, λ g h. sub g (inl h)) (default (tail, λ g h. sub g (inr h)))
+forward (with-value {x} d tail added end ok _, sub) =
+    let v = derive d (λ g h. sub g (inl h)) in
+    let moved = copy added v.0 ((exact v.0 x.nodes).0 v.3) in
+    rw (ok moved.0) (parsed (d, λ g h. sub g (inl h)) (default (tail, λ g h. sub g (inr h)))
+        (added.0 moved.0) end)
+
+pub reverse : {mode : Bool} {a b : Parser} {r : Step} → Meaning mode a b r → Parsed mode a b r
+reverse (failed d end) = (expression-error d.0 end, d.1)
+reverse (rejected d tail) =
+    let t = after tail in
+    (fallback-default-error d.0 t.0, λ g h. elim h [ | inl l ↦ d.1 g l | inr r ↦ t.1 g r ])
+reverse (parsed d tail copied end) =
+    let t = after tail in
+    (with-value {ok = true} d.0 t.0 (λ _. copied, λ bad. absurd (grind only (bad))) end
+        (λ _. refl) (λ bad. absurd (grind only (bad))),
+     λ g h. elim h [ | inl l ↦ d.1 g l | inr r ↦ t.1 g r ])
+
+pub agreement : {mode : Bool} {a b : Parser} {r : Step} → (Parsed mode a b r ↔ Meaning mode a b r)
+agreement = (forward, reverse)

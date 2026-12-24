@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, Bool, ⊤, false, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod GenericClause (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip
+from Rattle.seedbed_typescript.specs.Goals use typed
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TypeEntry cap use EntryMode
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use TypeAfter, TypeBound, BoundCalls, AfterCalls
+from Rattle.seedbed_typescript.specs.TypeLookahead use Fallback, next
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.ConditionalAgreement cap as ty
+
+pub data Slot (k : ℕ) (guard : Parser → Type 0) (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    absent : {b : Parser} {r : Step} → ¬ (a.token.kind ≡ k) → b ≡ a → r ≡ Ok tt → Slot k guard mode a b r
+    present : {q b : Parser} {r : Step} → a.token.kind ≡ k → Skip a q → guard q →
+        EntryMode mode q b r → ty.Meaning mode q b r → Slot k guard mode a b r
+
+abbrev pub Default : Bool → Parser → Parser → Step → Type 0
+Default = Slot ts.genericDefault (λ _. ⊤)
+
+abbrev pub Bound : Bool → Parser → Parser → Step → Type 0
+Bound = Slot ts.genericExtends (λ p. ¬ (Fallback p))
+
+abbrev pub DefaultRun : Bool → Parser → Parser → Step → Type 0
+DefaultRun mode a b r = (d : TypeAfter mode 64 a b r) × Children (AfterCalls {mode = mode} {a = a} d)
+
+abbrev pub BoundRun : Bool → Parser → Parser → Step → Type 0
+BoundRun mode a b r = (d : TypeBound mode a b r) × Children (BoundCalls {mode = mode} {a = a} d)
+
+pub default : {mode : Bool} {a b : Parser} {r : Step} → DefaultRun mode a b r → Default mode a b r
+default {mode} {a} {b} {r} d =
+    let cases : (a.token.kind ≡ 64) ⊎ ¬ (a.token.kind ≡ 64) = grind in
+    elim cases [
+      | inr n ↦ absent n (d.0.0 n).0 (d.0.0 n).1
+      | inl k ↦
+          let entry = d.0.1 k in
+          present k entry.1 tt entry.2 (ty.agreement.0 (d.1 (typed mode entry.0 b r) (k, refl)))
+    ]
+
+pub after : {mode : Bool} {a b : Parser} {r : Step} → Default mode a b r → DefaultRun mode a b r
+after (absent n eq ok) = ((λ _. (eq, ok), λ k. absurd (n k)), λ _ h. absurd (n h.0))
+after {mode} {b = b} {r} (present {q} k step _ entry child) =
+    let call : Run (typed mode q b r) = ty.agreement.1 child in
+    ((λ n. absurd (n k), λ _. (q, step, entry)), λ _ h. rw h.1 call)
+
+pub bound : {mode : Bool} {a b : Parser} {r : Step} → BoundRun mode a b r → Bound mode a b r
+bound {mode} {a} {b} {r} d =
+    let cases : (a.token.kind ≡ 96) ⊎ ¬ (a.token.kind ≡ 96) = grind in
+    elim cases [
+      | inr n ↦ absent n (d.0.0 n).0 (d.0.0 n).1
+      | inl k ↦
+          let entry = d.0.1 k in
+          let test = (next {cap = cap} {a = a} {b = entry.0} {answer = false} entry.1).0 entry.2 in
+          present k entry.1 (λ bad. absurd (grind only (test.1 bad))) entry.3
+              (ty.agreement.0 (d.1 (typed mode entry.0 b r) (k, refl)))
+    ]
+
+pub constraint : {mode : Bool} {a b : Parser} {r : Step} → Bound mode a b r → BoundRun mode a b r
+constraint (absent n eq ok) = ((λ _. (eq, ok), λ k. absurd (n k)), λ _ h. absurd (n h.0))
+constraint {mode} {a} {b} {r} (present {q} k step normal entry child) =
+    let call : Run (typed mode q b r) = ty.agreement.1 child in
+    let test = (next {cap = cap} {a = a} {b = q} {answer = false} step).1
+        (λ bad. absurd (grind only (bad)), λ bad. absurd (normal bad)) in
+    ((λ n. absurd (n k), λ _. (q, step, test, entry)), λ _ h. rw h.1 call)
+
+pub defaults : {mode : Bool} {a b : Parser} {r : Step} → (DefaultRun mode a b r ↔ Default mode a b r)
+defaults = (default, after)
+
+pub bounds : {mode : Bool} {a b : Parser} {r : Step} → (BoundRun mode a b r ↔ Bound mode a b r)
+bounds = (bound, constraint)
