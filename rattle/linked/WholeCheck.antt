@@ -1,0 +1,104 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Convert use Result-branch
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Base.Iter use Coded
+from ml.SeedbedPython.FunsPart023 use check-complex_parts
+from ml.SeedbedPython.FunsPart024 use check, check_future_imports, check-tokens, parse, parse_checked
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.CheckLoop as walk
+from Rattle.seedbed_python.specs.ByteTests use source as raw
+from Rattle.seedbed_python.specs.CheckChain use Checked, Gives, chain, chain_bad, chain_ok
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, clean
+from Rattle.seedbed_python.specs.ComplexParts use Complex
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use Tokens, Tree, Native, Residual, code, flow, propagate, residual, tree
+from Rattle.seedbed_python.specs.FutureScan use Future
+from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.WholeFile use Parse
+from RattleGenerated.Prelude use List, Ok, Err, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev Shown : Type 0
+Shown = rt.tree-Tree
+
+abbrev pub Whole : List ℕ → Stream → Shown → Verdict → Type 0
+Whole xs ts arena out = (src : Bytes) (input : Tokens) (t : Tree) → xs ≡ raw src → ts ≡ view (source input) →
+    arena ≡ project.tree-Tree t → Gives (check src input t) out
+
+abbrev pub Steps : List ℕ → Stream → Shown → Verdict → Type 0
+Steps xs ts arena out = ((e : rt.error-ParseError) × Checked xs ts (Err e) × (out ≡ Err e)) ⊎
+    (Checked xs ts (Ok tt) × (((e : rt.error-ParseError) × Future xs arena (Err e) × (out ≡ Err e)) ⊎
+        (Future xs arena (Ok tt) × Complex xs arena out)))
+
+pub whole_check : (xs : List ℕ) (ts : Stream) (arena : Shown) (out : Verdict) → Steps xs ts arena out →
+    Whole xs ts arena out
+whole_check xs ts arena out (inl (e, bad, eq)) src input t text same at =
+    let r = chain_bad (check-tokens src input) (chain (check_future_imports src t) (check-complex_parts src t)) e
+        (bad src input text same) in
+    (r.0, r.1, eq ∙ r.2)
+whole_check xs ts arena out (inr (one, inl (e, bad, eq))) src input t text same at =
+    let r = chain_bad (check_future_imports src t) (check-complex_parts src t) e (bad src t text at) in
+    chain_ok (check-tokens src input) (chain (check_future_imports src t) (check-complex_parts src t)) out
+        (one src input text same) (r.0, r.1, eq ∙ r.2)
+whole_check xs ts arena out (inr (one, inr (two, three))) src input t text same at =
+    chain_ok (check-tokens src input) (chain (check_future_imports src t) (check-complex_parts src t)) out
+        (one src input text same)
+        (chain_ok (check_future_imports src t) (check-complex_parts src t) out (two src t text at) (three src t text at))
+
+abbrev Run : {A : Type 0} → Coded A → Type 0
+Run {A} a = Computation (Returned A model.ParseError) ⦃cα = code a⦄
+
+proceed : {A B : Type 0} (a : Coded A) (b : Coded B) (op : Run a) (x : A) (k : ControlFlow Residual A → Run b)
+    (y : Run b) → op ≡ returned ⦃cα = code a⦄ (success x) → k (ControlFlow-continue-con x) ≡ y →
+    bind ⦃cα = code a⦄ ⦃cβ = code b⦄ op (λ r. bind ⦃cα = flow a⦄ ⦃cβ = code b⦄
+        (Result-branch ⦃cT = a⦄ ⦃cE = model.ParseError-coded⦄ r) k) ≡ y
+proceed a b op x k y eq done =
+    advance (code a) (code b) op (success x) (λ r. bind ⦃cα = flow a⦄ ⦃cβ = code b⦄
+        (Result-branch ⦃cT = a⦄ ⦃cE = model.ParseError-coded⦄ r) k) eq ∙
+    advance (flow a) (code b) _ (ControlFlow-continue-con x) k refl ∙ done
+
+abbrev shown : Returned Tree model.ParseError → Native
+shown = result project.tree-Tree project.error-ParseError
+
+abbrev pub Outcome : List ℕ → Stream → Native → Type 0
+Outcome xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
+    Returns (code tree) shown (parse_checked src input) out
+
+abbrev pub Course : List ℕ → Stream → Native → Type 0
+Course xs ts out = ((e : rt.error-ParseError) × Parse xs ts (Err e) × (out ≡ Err e)) ⊎
+    ((arena : Shown) × Parse xs ts (Ok arena) ×
+        (((e : rt.error-ParseError) × Whole xs ts arena (Err e) × (out ≡ Err e)) ⊎
+            (Whole xs ts arena (Ok tt) × (out ≡ Ok arena))))
+
+pub whole_outcome : (xs : List ℕ) (ts : Stream) (out : Native) → Course xs ts out → Outcome xs ts out
+whole_outcome xs ts out (inl (e, bad, eq)) src input text same =
+    let r = bad src input text same in
+    let x = walk.denied tree project.tree-Tree r.0 e r.2 in
+    (failure x.0, propagate tree tree (parse src input) x.0 _ (r.1 ∙ ap (returned ⦃cα = code tree⦄) x.1) (residual x.0),
+        eq ∙ ap Err x.2)
+whole_outcome xs ts out (inr (arena, fine, inl (e, bad, eq))) src input text same =
+    let r = fine src input text same in
+    let t = walk.accepted tree project.tree-Tree r.0 arena r.2 in
+    let c = bad src input t.0 text same t.2 in
+    let x = walk.denied unit clean c.0 e c.2 in
+    (failure x.0, proceed tree tree (parse src input) t.0 _ _ (r.1 ∙ ap (returned ⦃cα = code tree⦄) t.1)
+        (propagate unit tree (check src input t.0) x.0 _ (c.1 ∙ ap (returned ⦃cα = code unit⦄) x.1) (residual x.0)),
+        eq ∙ ap Err x.2)
+whole_outcome xs ts out (inr (arena, fine, inr (good, eq))) src input text same =
+    let r = fine src input text same in
+    let t = walk.accepted tree project.tree-Tree r.0 arena r.2 in
+    let c = good src input t.0 text same t.2 in
+    let x = walk.accepted unit clean c.0 tt c.2 in
+    (success t.0, proceed tree tree (parse src input) t.0 _ _ (r.1 ∙ ap (returned ⦃cα = code tree⦄) t.1)
+        (proceed unit tree (check src input t.0) x.0 _ _ (c.1 ∙ ap (returned ⦃cα = code unit⦄) x.1) refl),
+        eq ∙ ap Ok t.2)

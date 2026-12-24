@@ -966,6 +966,46 @@ def mark_loops(target, paths):
         known.grow_marks.result) ({grind}) known.grow_marks.ensures.model)))"""}, label="exact")
 
 
+def whole_check(target, paths):
+    home = "Rattle.seedbed_python.specs"
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    lib.write_text(link.replace_once(lib.read_text(), needs, f"""from {home}.CheckChain use Checked as TokensChecked
+from {home}.FutureScan use Future as FutureChecked
+from {home}.WholeCheck use Whole as WholeChecked
+from {home}.WholeFile use Parse as WholeParsed
+{needs}"""))
+    stream = "known.args.source.now known.args.tokens.now"
+    trees = "known.args.source.now known.args.arena.now"
+    call = "known.check_future_imports.ensures.exact"
+    tokens = (f"subst (TokensChecked {stream}) known.in_{{}}-check_tokens.is"
+              " known.check_tokens.ensures.exact")
+    future = f"subst (FutureChecked {trees}) known.in_{{}}-check_future_imports.is\n        {call}"
+    first = tokens.format("ok")
+    evidence = {
+        "-in_err-check_tokens": f"(inl (known.in_err-check_tokens.field-0, {tokens.format('err')}, refl))",
+        "-in_err-check_future_imports": f"""(inr ({first},
+    inl (known.in_err-check_future_imports.field-0, {future.format('err')}, refl)))""",
+        "": f"""(inr ({first},
+    inr ({future.format('ok')}, known.check_complex_parts.ensures.exact)))"""}
+    paths(target, "check", "check",
+          "pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>",
+          "WholeCheck", "Whole", "whole_check", tuple(name for name in evidence if name),
+          ("source.now", "tokens.now", "arena.now"), evidence=evidence, label="exact")
+    parse = f"subst (WholeParsed {stream}) known.in_{{}}-arena.is known.parse-arena.ensures.whole"
+    tested = f"subst (WholeChecked {stream} known.in_ok-arena.field-0) known.in_{{}}-check.is known.check.ensures.exact"
+    evidence = {
+        "-in_err-arena": f"(inl (known.in_err-arena.field-0, {parse.format('err')}, refl))",
+        "-in_err-check": f"""(inr (known.in_ok-arena.field-0, {parse.format('ok')},
+    inl (known.in_err-check.field-0, {tested.format('err')}, refl)))""",
+        "": f"""(inr (known.in_ok-arena.field-0, {parse.format('ok')},
+    inr ({tested.format('ok')}, refl)))"""}
+    paths(target, "check", "parse_checked",
+          "pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>",
+          "WholeCheck", "Outcome", "whole_outcome", ("-in_err-arena", "-in_err-check"),
+          ("source.now", "tokens.now"), evidence=evidence, label="exact")
+
+
 def digit_loop(target, paths):
     home = "Rattle.seedbed_python.specs.DigitLoop"
     invariant = target / "proofs/Invariants.antt"
