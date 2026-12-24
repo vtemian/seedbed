@@ -301,22 +301,39 @@ mod tests {
     }
 
     #[test]
-    fn unavailable_parameters_rewind_the_whole_signature() {
-        for text in ["p function(new: T)", "p function(...number)"] {
-            let mut s = Parser::empty(Mode::Ts);
-            let mut q = request(32, false);
+    fn signatures_keep_parameter_names_and_optional_markers() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let text = b"p function(this:T, new: U, ...number=,)";
+            let mut s = Parser::empty(mode);
+            let mut q = request(64, false);
             let name = Rule::Node(NodeRule::BindingIdentifier);
-            assert!(probe_incremental(text.as_bytes(), &mut s, q, name).is_ok());
+            assert!(probe_incremental(text, &mut s, q, name).is_ok());
             q.pos = 1;
-            let result = probe_incremental(text.as_bytes(), &mut s, q, FUNCTION);
+            let Ok(Value::Node(n)) = probe_incremental(text, &mut s, q, FUNCTION) else {
+                panic!("expected a typed signature")
+            };
+            assert_eq!(n.span.stop, text.len());
+            assert_eq!(s.log.token(0).unwrap().span.stop, 1);
+            let Kind::JsDocFunctionType(ref list, None) = s.node(n.id).unwrap().kind else {
+                panic!("expected a JSDoc function type")
+            };
+            assert_eq!(list.values.len(), 3);
+            assert!(list.trailing_comma);
+            for (i, start) in [11, 19].into_iter().enumerate() {
+                let item = s.node(list.values[i]).unwrap();
+                let Kind::JsDocParameter(Some(id), _) = item.kind else {
+                    panic!("expected a named parameter")
+                };
+                assert_eq!(s.node(id).unwrap().span.start, start);
+            }
+            let last = s.node(list.values[2]).unwrap();
+            let Kind::JsDocParameter(None, id) = last.kind else {
+                panic!("expected an unnamed parameter")
+            };
             assert!(matches!(
-                result,
-                Err(StageError::Pending(Rule::Node(
-                    NodeRule::JsdocParameterType
-                )))
+                s.node(id).unwrap().kind,
+                Kind::JsDocOptionalType(_)
             ));
-            assert_eq!(s.log.checkpoint(), 1);
-            assert!(s.log.token(1).is_none());
         }
     }
 }

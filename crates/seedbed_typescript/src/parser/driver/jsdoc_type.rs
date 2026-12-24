@@ -171,9 +171,10 @@ pub(super) fn after_operand(
 mod tests {
     use super::super::{Step, enter_plain as enter, probe_incremental, resume_plain as resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{Goal, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{DelimitedRule, Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const TYPED: Rule = Rule::Node(NodeRule::JsdocParameterType);
+    const LIST: Rule = Rule::Delimited(DelimitedRule::JsdocParameters);
 
     fn q(depth: usize) -> Request {
         Request {
@@ -251,5 +252,47 @@ mod tests {
         ));
         assert_eq!(s.log.checkpoint(), 1);
         assert!(matches!(s.log.token(0).unwrap().goal, Goal::JsdocNamepath));
+    }
+
+    #[test]
+    fn list_end_tracks_last_node_and_nested_scans_keep_the_outer_entry() {
+        let mut s = Parser::empty(Mode::Tsx);
+        let Ok(Value::Delimited(span, xs)) =
+            probe_incremental(b"(T\n* , U\n* )", &mut s, q(64), LIST)
+        else {
+            panic!("expected separated parameter spans")
+        };
+        assert_eq!((span.stop, xs.span.start, xs.span.stop), (12, 1, 8));
+        assert_eq!(xs.values.len(), 2);
+        assert!(!xs.trailing_comma);
+        assert_eq!(s.log.checkpoint(), 7);
+        let nested = b"(function(\n* T=\n* , U))";
+        assert!(matches!(
+            probe_incremental(nested, &mut s, q(64), LIST),
+            Ok(Value::Delimited(outer, _)) if outer.stop == nested.len()
+        ));
+    }
+
+    #[test]
+    fn optional_prefetch_and_lexical_errors_use_the_reference_offsets() {
+        for (text, offset) in [
+            ("(T=\n* , U)", 4),
+            ("(T\n* * , U)", 5),
+            ("(\n* number)", 4),
+            ("(function(T\n* * , U))", 14),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut s, q(64), LIST),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: at })) if at == offset
+            ));
+        }
+        let mut s = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"...\n* /*", &mut s, q(64), TYPED),
+            Err(StageError::Parse(ParseError::Lexical(
+                LexError::UnterminatedComment { offset: 6 }
+            )))
+        ));
     }
 }

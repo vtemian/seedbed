@@ -259,6 +259,7 @@ enum TypeFrame {
     Heritage(heritage::Phase),
     Alias(type_alias::Phase),
     DocList(list::Head),
+    DocParameter(jsdoc_parameters::Lead),
     DocPath(jsdoc_type::Head),
     DocTyped(jsdoc_type::Head, Option<Span>),
     DocSignature(jsdoc::Lead),
@@ -1058,7 +1059,7 @@ fn enter(src: Input<'_>, state: &mut Parser, request: Request, rule: Rule) -> St
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
         Rule::Node(NodeRule::JsdocFunctionType) => jsdoc::start(src, state, inner),
-        Rule::Node(NodeRule::JsdocParameter) => jsdoc_parameters::parameter(src, state.mode, inner),
+        Rule::Node(NodeRule::JsdocParameter) => jsdoc_parameters::parameter(src, state, inner),
         Rule::Node(NodeRule::JsdocParameterType) => jsdoc_type::start(state, inner),
         Rule::Delimited(DelimitedRule::JsdocParameters) => {
             jsdoc_parameters::parameters(src, state, inner)
@@ -1175,6 +1176,7 @@ fn resume_type(src: Input<'_>, state: &mut Parser, frame: TypeFrame, reply: Repl
         TypeFrame::Alias(phase) => type_alias::resume(src, state, phase, reply),
         TypeFrame::Heritage(phase) => heritage::resume(src, state, phase, reply),
         TypeFrame::Interface(phase) => interface::resume(src, state, phase, reply),
+        TypeFrame::DocParameter(lead) => jsdoc_parameters::after_typed(state, lead, reply),
         TypeFrame::DocList(head) => jsdoc_parameters::after_item(src, state, head, reply),
         TypeFrame::DocPath(head) => jsdoc_type::after_path(src, state, head, reply),
         TypeFrame::DocTyped(head, dots) => jsdoc_type::after_operand(src, state, head, dots, reply),
