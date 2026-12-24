@@ -5,15 +5,15 @@ namespace seedbed_typescript.parser.driver.accessor_signature
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context} {kw : Token}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context} {kw : Token}
   {tail : Tail} {n : Full.Node} {types : Option Full.Delimited} {ps : Full.Delimited}
   {first : Initial.Derivation} {pos : Usize} {ty : Option full.NodeId} {v : Option Full.Node}
 
 private theorem body_spec (h : Ready src s t tail.head.key.lead ctx kw pos first)
-    (valid : tail.Valid (specSource src) t n types ps)
-    (ht : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some v)
+    (valid : tail.Valid src.spec t n types ps)
+    (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
     (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
+    (answer : dispatch.StagePost (dispatch.NodeValue src.spec) t r u
       (calls src tail.head.key.lead .function_body (ctx.enter (.functionBody .ordinary)) pos.val)) :
     let l := tail.head.key.lead
     after_body u tail ty pos r ⦃ next out => delivers src s l
@@ -45,8 +45,8 @@ private theorem body_spec (h : Ready src s t tail.head.key.lead ctx kw pos first
     have bound := rel.2.2.bounds.2
     rw [same] at bound
     have ready := h.push (tr := tr) (stop := item.span.stop) more
-      ((Initial.run_hit_le hit).trans rel.1.le) seen
-    have hb : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+      ((Full.Read.run_hit_le hit).trans rel.1.le) seen
+    have hb : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.id) = some (some block) := Option.map_eq_some_iff.mpr ⟨block, rel.2.2, rfl⟩
     rw [hit, rel.1]
     simp only [after_body, Initial.cutReply, Initial.bindReply, Initial.prependReply,
@@ -54,12 +54,12 @@ private theorem body_spec (h : Ready src s t tail.head.key.lead ctx kw pos first
     exact emit_spec ready (valid.grow more) (arrow.optional_grow ht more.2.2.1) hb bound _
 
 theorem finish_spec (h : Ready src s t tail.head.key.lead ctx kw pos first)
-    (valid : tail.Valid (specSource src) t n types ps)
-    (ht : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some v) :
+    (valid : tail.Valid src.spec t n types ps)
+    (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v) :
     finish src t tail ty pos ⦃ next u => delivers src s tail.head.key.lead
       (endAt src tail.head.key.lead ctx kw (n, types, ps, v) pos.val first) next u ⦄ := by
   rw [finish, endAt, Full.accessorDone]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]

@@ -6,15 +6,15 @@ namespace seedbed_typescript.parser.driver.accessor_signature
 
 open Spec.TypeScript
 
-abbrev calls (src : Slice U8) (l : Lead) := signature.calls src l.q.depth
+abbrev calls (src : reader.Input) (l : Lead) := signature.calls src l.q.depth
 
-abbrev delivers (src : Slice U8) (s : full.Parser) (l : Lead) (a : Initial.Reply Full.Node) :=
+abbrev delivers (src : reader.Input) (s : full.Parser) (l : Lead) (a : Initial.Reply Full.Node) :=
   Delivers src (l.q.depth.val + 1) (nodePost src s a)
 
-abbrev endAt (src : Slice U8) (l : Lead) (ctx : Initial.Context) (kw : Token) :=
-  Full.accessorDone (specSource src) ctx l.q.pos.val (calls src l) l.getter kw
+abbrev endAt (src : reader.Input) (l : Lead) (ctx : Initial.Context) (kw : Token) :=
+  Full.accessorDone src.spec ctx l.q.pos.val (calls src l) l.getter kw
 
-structure Ready (src : Slice U8) (s t : full.Parser) (l : Lead) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (l : Lead) (ctx : Initial.Context)
     (kw : Token) (pos : Usize) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : l.q.context = full.project ctx
@@ -27,7 +27,7 @@ structure Ready (src : Slice U8) (s t : full.Parser) (l : Lead) (ctx : Initial.C
   lo : l.keyword.start.val ≤ pos.val
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t u : full.Parser} {l : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {l : Lead} {ctx : Initial.Context}
   {kw : Token} {pos stop : Usize} {first tr : Initial.Derivation}
 
 theorem Ready.push (h : Ready src s t l ctx kw pos first) (more : full.Extends t u)
@@ -67,11 +67,11 @@ private theorem emit_eq (t : full.Parser) (tail : Tail) (ty body : Option full.N
   cases h : tail.head.key.lead.getter <;> simp [emit, Tail.node, h]
 
 theorem emit_spec (h : Ready src s t tail.head.key.lead ctx kw stop first)
-    (valid : tail.Valid (specSource src) t n types ps)
+    (valid : tail.Valid src.spec t n types ps)
     {ty body : Option full.NodeId} {v block : Option Full.Node}
-    (ht : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some v)
-    (hb : full.resolveOptional (full.decode (specSource src) t.nodes.val) body = some block)
-    (hi : stop.val ≤ (specSource src).length) (label : String) :
+    (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
+    (hb : full.resolveOptional (full.decode src.spec t.nodes.val) body = some block)
+    (hi : stop.val ≤ src.spec.bytes.length) (label : String) :
     emit t tail ty body stop ⦃ next out => delivers src s tail.head.key.lead
       (Initial.markReply .accessor_signature label tail.head.key.lead.q.pos.val
         (.hit (Full.accessorNode ctx tail.head.key.lead.getter kw (n, types, ps, v) stop.val block)
@@ -79,8 +79,8 @@ theorem emit_spec (h : Ready src s t tail.head.key.lead ctx kw stop first)
   let value := Full.accessorNode ctx tail.head.key.lead.getter kw (n, types, ps, v) stop.val block
   let node := tail.node ty body stop
   have limits : node.span.start.val ≤ node.span.stop.val ∧
-      node.span.stop.val ≤ (specSource src).length := ⟨h.lo, hi⟩
-  have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+      node.span.stop.val ≤ src.spec.bytes.length := ⟨h.lo, hi⟩
+  have decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       node = some value := by
     have «name» := valid.name
     unfold full.Means at «name»

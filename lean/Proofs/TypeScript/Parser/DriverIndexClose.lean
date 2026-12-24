@@ -8,13 +8,13 @@ namespace seedbed_typescript.parser.driver.comma
 open Spec.TypeScript
 open list (Head)
 
-theorem index_close_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem index_close_spec (src : reader.Input) (t : full.Parser) (head : Head) (ctx : Initial.Context)
     {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
     (hc : head.context = full.project ctx) (lo : head.start.val ≤ head.items.span.start.val)
-    (rel : full.ItemsRel (specSource src) t head.items v head.items.span.stop.val) :
+    (rel : full.ItemsRel src.spec t head.items v head.items.span.stop.val) :
     index_close src t head ⦃ next out => ∃ r, next = .Done r ∧
-      dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r out
-        (Full.indexFinish (specSource src) ctx head.start.val v) ⦄ := by
+      dispatch.StagePost (dispatch.DelimitedValue src.spec) t r out
+        (Full.indexFinish src.spec ctx head.start.val v) ⦄ := by
   have stop : v.span.stop = head.items.span.stop.val := congrArg Span.stop rel.span
   have probe : head.context.type_probe = ctx.flags.typeProbe := by rw [hc]; rfl
   rw [index_close, Full.indexFinish, stop, probe]

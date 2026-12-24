@@ -5,18 +5,18 @@ namespace seedbed_typescript.parser.driver.accessor_signature
 
 open Spec.TypeScript
 
-abbrev typesAt (src : Slice U8) (l : Lead) (ctx : Initial.Context) (kw : Token)
+abbrev typesAt (src : reader.Input) (l : Lead) (ctx : Initial.Context) (kw : Token)
     (n : Full.Node) (pos : Nat) (first : Initial.Derivation) :=
   Full.accessorStage l.keyword.stop.val first
     (Initial.optReply pos (calls src l .type_parameters ctx pos))
     (parametersAt src l ctx kw n)
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context} {kw : Token}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context} {kw : Token}
   {key : Key} {n : Full.Node} {first : Initial.Derivation}
 
 theorem after_types_spec (h : Ready src s t key.lead ctx kw key.stop first)
-    (hn : full.Means (specSource src) t key.id n) (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+    (hn : full.Means src.spec t key.id n) (u : full.Parser) (r : Reply)
+    (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src key.lead .type_parameters ctx key.stop.val)) :
     after_types src u key r ⦃ next out => delivers src s key.lead
       (typesAt src key.lead ctx kw n key.stop.val first) next out ⦄ := by
@@ -49,7 +49,7 @@ theorem after_types_spec (h : Ready src s t key.lead ctx kw key.stop first)
   | Ok x =>
     obtain ⟨ts, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := post
     have ready := h.push (tr := tr) (stop := span.stop) more
-      ((Initial.run_hit_le hit).trans rel.cursor.le) seen
+      ((Full.Read.run_hit_le hit).trans rel.cursor.le) seen
     rw [hit, rel.cursor]
     simp only [after_types, Initial.optReply, Full.accessorStage, Initial.cutReply]
     apply WP.spec_bind (parameters_spec (head := ⟨key, some items⟩) (types := some ts)
@@ -60,7 +60,7 @@ theorem after_types_spec (h : Ready src s t key.lead ctx kw key.stop first)
 
 theorem after_name_spec {l : Lead} (h : Ready src s t l ctx kw l.keyword.stop first)
     (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
+    (answer : dispatch.StagePost (dispatch.NodeValue src.spec) t r u
       (calls src l .property_name ctx l.keyword.stop.val)) :
     after_name u l r ⦃ next out => delivers src s l
       (Full.accessorStage l.keyword.stop.val first (calls src l .property_name ctx l.keyword.stop.val)
@@ -82,7 +82,7 @@ theorem after_name_spec {l : Lead} (h : Ready src s t l ctx kw l.keyword.stop fi
   | Ok x =>
     obtain ⟨«name», _, tr, hit, ⟨item, rfl, rel⟩, seen⟩ := post
     have ready := h.push (tr := tr) (stop := item.span.stop) more
-      ((Initial.run_hit_le hit).trans rel.1.le) seen
+      ((Full.Read.run_hit_le hit).trans rel.1.le) seen
     rw [hit, rel.1]
     simp only [after_name, WP.spec_ok, Full.accessorStage, Initial.cutReply]
     let q := {l.q with pos := item.span.stop}

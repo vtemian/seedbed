@@ -14,16 +14,16 @@ theorem name_ahead_eq (x : token.Token) :
     show specTokenKind .LeftBracket = .leftBracket by rfl]
   by_cases h : specTokenKind x.kind = .leftBracket <;> simp [h]
 
-theorem keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem keyword_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token) (getter : Bool)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (lo : kw.span.start.val ≤ kw.span.stop.val) :
     keyword src s q kw getter ⦃ next u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.accessorRead (specSource src) ctx q.pos.val (signature.calls src q.depth)
-        getter (Full.accessorHead (specSource src) ctx (specToken kw)))) next u ⦄ := by
+      (nodePost src s (Full.accessorRead src.spec ctx q.pos.val (signature.calls src q.depth)
+        getter (Full.accessorHead src.spec ctx (specToken kw)))) next u ⦄ := by
   rw [keyword, Full.accessorHead]
-  apply WP.spec_bind (scanner.scan_correct src kw.span.stop .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src kw.span.stop .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   have stopEq : (specToken kw).span.stop = kw.span.stop.val := rfl
@@ -66,14 +66,14 @@ theorem keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       simp only [driver.resume, resume_signature, resume]
       exact after_name_spec ready u reply post
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .accessor_signature ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_accessor_signature _ rfl, start, Full.accessorReply]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -82,7 +82,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | Ok x =>
-    have bounds := primary.scanned_bounds (x := x) hs.symm
+    have bounds := reader.scanned_bounds (x := x) hs.symm
     simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show specTokenKind .KwGet = .kwGet by rfl,

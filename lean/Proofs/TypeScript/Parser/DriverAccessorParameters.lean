@@ -5,21 +5,21 @@ namespace seedbed_typescript.parser.driver.accessor_signature
 
 open Spec.TypeScript
 
-abbrev parametersAt (src : Slice U8) (l : Lead) (ctx : Initial.Context) (kw : Token)
+abbrev parametersAt (src : reader.Input) (l : Lead) (ctx : Initial.Context) (kw : Token)
     (n : Full.Node) (types : Option Full.Delimited) (pos : Nat) (first : Initial.Derivation) :=
   Full.accessorStage l.keyword.stop.val first
-    (Full.callableParametersReply (specSource src) ctx pos false (calls src l))
+    (Full.callableParametersReply src.spec ctx pos false (calls src l))
     (resultAt src l ctx kw n types)
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context} {kw : Token}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context} {kw : Token}
   {head : Head} {n : Full.Node} {types : Option Full.Delimited}
   {first : Initial.Derivation} {pos : Usize}
 
 private theorem after_parameters_spec (h : Ready src s t head.key.lead ctx kw pos first)
-    (hn : full.Means (specSource src) t head.key.id n)
-    (ht : full.resolveOptionalItems (specSource src) (full.decode (specSource src) t.nodes.val)
+    (hn : full.Means src.spec t head.key.id n)
+    (ht : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)
       head.types = some (types.map Full.Delimited.items)) (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+    (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src head.key.lead .parameter_list (ctx.enter (.parameters .ordinary)) pos.val)) :
     let l := head.key.lead
     after_parameters src u head r ⦃ next out => delivers src s l
@@ -44,20 +44,20 @@ private theorem after_parameters_spec (h : Ready src s t head.key.lead ctx kw po
   | Ok x =>
     obtain ⟨ps, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := post
     have ready := h.push (tr := tr) (stop := span.stop) more
-      ((Initial.run_hit_le hit).trans rel.cursor.le) seen
-    have valid : Tail.Valid (specSource src) u ⟨head, items, span.stop⟩ n types ps :=
+      ((Full.Read.run_hit_le hit).trans rel.cursor.le) seen
+    have valid : Tail.Valid src.spec u ⟨head, items, span.stop⟩ n types ps :=
       ⟨hn.grow more.2.2.1, full.resolveOptionalItems_grow ht more.2.2.1, rel.inner⟩
     rw [hit, rel.cursor]
     exact result_spec ready valid
 
 theorem parameters_spec (h : Ready src s t head.key.lead ctx kw pos first)
-    (hn : full.Means (specSource src) t head.key.id n)
-    (ht : full.resolveOptionalItems (specSource src) (full.decode (specSource src) t.nodes.val)
+    (hn : full.Means src.spec t head.key.id n)
+    (ht : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)
       head.types = some (types.map Full.Delimited.items)) :
     parameters src t.mode head pos ⦃ next => delivers src s head.key.lead
       (parametersAt src head.key.lead ctx kw n types pos.val first) next t ⦄ := by
   rw [parameters, parametersAt, Full.callableParametersReply]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
