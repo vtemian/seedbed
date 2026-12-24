@@ -6,22 +6,22 @@ namespace seedbed_typescript.parser.driver.handlers
 open Spec.TypeScript
 open control
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : control.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : control.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation}
 
 variable {id : full.Parsed} {«name» : Full.Node}
 
 private theorem init_spec (h : Ready src s t lead ctx first)
-    (binding : full.NodeRel (specSource src) t id «name» id.span.stop.val)
+    (binding : full.NodeRel src.spec t id «name» id.span.stop.val)
     (le : id.span.start.val ≤ lead.q.pos.val)
     {i : Option full.NodeId} {ty : Option Full.Node} (x : Opt src t i ty) :
     control.Goal src s lead first (Initial.bindReply
       (Full.variableInit (read src lead) ctx «name» none ty lead.q.pos.val)
-      (Full.catchClose (specSource src) ctx (read src lead) lead.start.val))
+      (Full.catchClose src.spec ctx (read src lead) lead.start.val))
       (askStep lead .Initializer (.CatchInit id i)) t := by
   rw [Full.variableInit, Initial.bindReply_assoc, Full.control_opt]
   simp only [Initial.bindReply_pure]
-  let finish := Full.catchClose (specSource src) ctx (read src lead) lead.start.val
+  let finish := Full.catchClose src.spec ctx (read src lead) lead.start.val
   apply h.ask_spec .Initializer (.CatchInit id i) rfl
     (finish (Full.variableValue ctx «name» none ty none lead.q.pos.val) lead.q.pos.val)
     (fun v q => finish (Full.variableValue ctx «name» none ty (some v) q) q)
@@ -34,14 +34,14 @@ private theorem init_spec (h : Ready src s t lead ctx first)
     (arrow.optional_grow x more.2.2.1) (some_opt rel.2.2)
 
 private theorem type_spec (h : Ready src s t lead ctx first)
-    (binding : full.NodeRel (specSource src) t id «name» id.span.stop.val)
+    (binding : full.NodeRel src.spec t id «name» id.span.stop.val)
     (le : id.span.start.val ≤ lead.q.pos.val) :
     control.Goal src s lead first (Initial.bindReply
       (Full.variableType (read src lead) ctx «name» none lead.q.pos.val)
-      (Full.catchClose (specSource src) ctx (read src lead) lead.start.val))
+      (Full.catchClose src.spec ctx (read src lead) lead.start.val))
       (askStep lead .Annotation (.CatchType id)) t := by
   rw [Full.variableType, Initial.bindReply_assoc, Full.control_opt]
-  let finish := Full.catchClose (specSource src) ctx (read src lead) lead.start.val
+  let finish := Full.catchClose src.spec ctx (read src lead) lead.start.val
   apply h.ask_spec .Annotation (.CatchType id) rfl
     (Initial.bindReply (Full.variableInit (read src lead) ctx «name» none none lead.q.pos.val) finish)
     (fun v q => Initial.bindReply (Full.variableInit (read src lead) ctx «name» none (some v) q) finish)
@@ -54,13 +54,13 @@ private theorem type_spec (h : Ready src s t lead ctx first)
 
 private theorem need_spec (h : Ready src s t lead ctx first) :
     control.Goal src s lead first
-      (Full.catchNeed (specSource src) ctx (read src lead) lead.start.val lead.q.pos.val)
+      (Full.catchNeed src.spec ctx (read src lead) lead.start.val lead.q.pos.val)
       (askStep lead .BindingName .CatchName) t := by
   rw [Full.catchNeed, Full.catchDecl, Initial.bindReply_assoc, Full.control_recover]
   apply h.ask_spec .BindingName .CatchName rfl
-    (Full.missingExpressionReply (specSource src) ctx lead.q.pos.val)
+    (Full.missingExpressionReply src.spec ctx lead.q.pos.val)
     (fun «name» p => Initial.bindReply (Full.variableType (read src lead) ctx «name» none p)
-      (Full.catchClose (specSource src) ctx (read src lead) lead.start.val))
+      (Full.catchClose src.spec ctx (read src lead) lead.start.val))
   · intro u _ ready
     rw [absent]
     exact ready.missing_spec
@@ -75,7 +75,7 @@ private theorem need_spec (h : Ready src s t lead ctx first) :
 
 theorem binding_spec (h : Ready src s t lead ctx first) :
     binding src t lead ⦃ next u => control.Goal src s lead first
-      (Full.catchAfter (specSource src) ctx (read src lead) lead.start.val lead.q.pos.val)
+      (Full.catchAfter src.spec ctx (read src lead) lead.start.val lead.q.pos.val)
       next u ⦄ := by
   rw [binding, Full.catchAfter]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .LeftParen .Token ctx

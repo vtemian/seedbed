@@ -8,21 +8,21 @@ namespace seedbed_typescript.parser.driver.case_list
 open Spec.TypeScript
 open list (Head)
 
-structure State (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+structure State (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (d start inside pos : Nat) (values : List Full.Node) (first : Initial.Derivation) : Prop where
   context : head.context = full.project ctx
   depth : head.depth.val = d
   saved : head.saved = s.log.live
   start_eq : head.start.val = start
   ext : full.Extends s t
-  valid : head.Valid (specSource src) t ⟨⟨inside, pos⟩, values, false⟩
+  valid : head.Valid src.spec t ⟨⟨inside, pos⟩, values, false⟩
   seen : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-abbrev Goal (src : Slice U8) (s : full.Parser) (d : Nat) (first : Initial.Derivation)
+abbrev Goal (src : reader.Input) (s : full.Parser) (d : Nat) (first : Initial.Derivation)
     (a : Initial.Reply Full.Node) :=
   Delivers src (d + 1) (nodePost src s (Initial.prependReply first a))
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {d start inside pos : Nat} {values : List Full.Node} {first : Initial.Derivation}
 
 def target (fallback : Bool) : rule.NodeRule :=
@@ -39,7 +39,7 @@ theorem State.cursor (h : State src s t head ctx d start inside pos values first
     pos = head.items.span.stop.val := congrArg Span.stop h.valid.rel.span
 
 theorem State.high (h : State src s t head ctx d start inside pos values first) :
-    pos ≤ (specSource src).length := h.cursor.le.trans h.valid.rel.bounds.2
+    pos ≤ src.spec.bytes.length := h.cursor.le.trans h.valid.rel.bounds.2
 
 theorem State.step (h : State src s t head ctx d start inside pos values first)
     (valid : s.log.Valid) (ih : Children src d) (mode : ctx.mode = specMode s.mode)
@@ -51,7 +51,7 @@ theorem State.step (h : State src s t head ctx d start inside pos values first)
       (values ++ [v]) (first.append tr) →
       Goal src s d (first.append tr) (next v p) (ask after false) u) :
     Goal src s d first (Full.controlStep
-      (nodeRun (specSource src) d (target fallback) ctx pos) miss next) (ask head fallback) t := by
+      (nodeRun src.spec d (target fallback) ctx pos) miss next) (ask head fallback) t := by
   let q : full.Request := ⟨head.items.span.stop, head.depth, head.context⟩
   have depth : q.depth.val = d := h.depth
   have child : Children src q.depth.val := depth.symm ▸ ih
@@ -59,8 +59,8 @@ theorem State.step (h : State src s t head ctx d start inside pos values first)
     (child.node (q := q) (target fallback) (by cases fallback <;> rfl)
       (mode.trans (congrArg specMode h.ext.1.symm)) h.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
-    (nodeRun (specSource src) head.depth.val (target fallback) ctx head.items.span.stop.val) at post
+  change dispatch.StagePost (NodeValue src.spec) t r u
+    (nodeRun src.spec head.depth.val (target fallback) ctx head.items.span.stop.val) at post
   rw [h.depth, ← h.cursor] at post
   obtain ⟨ext, result⟩ := post
   have grow := h.ext.trans ext

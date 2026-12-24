@@ -8,17 +8,17 @@ namespace seedbed_typescript.parser.driver.switch
 open Spec.TypeScript
 open control
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : control.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : control.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation}
 
 variable {id : Option full.NodeId} {test : Option Full.Node}
 
 private theorem finish_spec (h : Ready src s t lead ctx first) (x : Opt src t id test)
     (ids : full.Items) (items : Initial.Items Full.Node)
-    (rel : full.ItemsRel (specSource src) t ids items ids.span.stop.val)
+    (rel : full.ItemsRel src.spec t ids items ids.span.stop.val)
     (le : lead.q.pos.val ≤ ids.span.stop.val) :
     finish src t lead id ids ⦃ next u => control.Goal src s lead first
-      (Initial.bindReply (Full.controlCheck (specSource src) ctx ids.span.stop.val Full.clauseEnd)
+      (Initial.bindReply (Full.controlCheck src.spec ctx ids.span.stop.val Full.clauseEnd)
         fun _ p => .hit (Full.clauseNode ctx lead.start.val test items) p {}) next u ⦄ := by
   unfold finish
   apply WP.spec_bind (check_spec src t ids.span.stop .End ctx h.mode)
@@ -55,14 +55,14 @@ private theorem finish_spec (h : Ready src s t lead ctx first) (x : Opt src t id
       rfl
 
 private theorem list_spec (h : Ready src s t lead ctx first) (x : Opt src t id test) :
-    control.Goal src s lead first (Full.clauseList (specSource src) ctx (read src lead)
+    control.Goal src s lead first (Full.clauseList src.spec ctx (read src lead)
       lead.start.val test lead.q.pos.val)
       (.Call (.Items .StatementList) lead.q (.Statements (.Clause lead id))) t := by
   rw [Full.clauseList]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t lead.q (.Items .StatementList) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.ItemsValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.ItemsValue src.spec) t r u
     (read src lead .statement_list ctx lead.q.pos.val) at post
   obtain ⟨more, result⟩ := post
   simp only [driver.resume, resume_statement, after_list]
@@ -91,29 +91,29 @@ private theorem list_spec (h : Ready src s t lead ctx first) (x : Opt src t id t
         h.saved, h.ext.trans more, by simp [seen, h.tokens, Initial.Derivation.append], h.lo, h.hi⟩
     rw [hit, Full.import_bind_hit, Full.prependReply_append]
     exact finish_spec ready (arrow.optional_grow x more.2.2.1) ids items ⟨rfl, resolved⟩
-      (Initial.run_hit_le hit)
+      (Full.Read.run_hit_le hit)
 
 theorem colon_spec (h : Ready src s t lead ctx first) (x : Opt src t id test) :
     colon src t lead id ⦃ next u => control.Goal src s lead first
-      (Full.clauseColon (specSource src) ctx (read src lead)
+      (Full.clauseColon src.spec ctx (read src lead)
         lead.start.val test lead.q.pos.val) next u ⦄ := by
   simp only [colon, advance_eq, Std.bind_ok, Full.clauseColon]
   apply h.required .Colon
     (fun u p => ok (.Call (.Items .StatementList) (lead.moved p).q
       (.Statements (.Clause (lead.moved p) id)), u))
-    (Full.clauseList (specSource src) ctx (read src lead) lead.start.val test)
+    (Full.clauseList src.spec ctx (read src lead) lead.start.val test)
   intro u stop tr more ready
   rw [WP.spec_ok]
   exact list_spec ready (arrow.optional_grow x more.2.2.1)
 
 theorem case_spec (h : Ready src s t lead ctx first) :
-    control.Goal src s lead first (Full.clauseTest (specSource src) ctx
+    control.Goal src s lead first (Full.clauseTest src.spec ctx
       (read src lead) lead.start.val lead.q.pos.val)
       (askStep lead .Expression .CaseTest) t := by
   rw [Full.clauseTest, Full.statementRead, Full.control_recover]
   apply h.ask_spec .Expression .CaseTest rfl
-    (Full.missingExpressionReply (specSource src) ctx lead.q.pos.val)
-    (fun v p => Full.clauseColon (specSource src) ctx (read src lead) lead.start.val (some v) p)
+    (Full.missingExpressionReply src.spec ctx lead.q.pos.val)
+    (fun v p => Full.clauseColon src.spec ctx (read src lead) lead.start.val (some v) p)
   · intro u _ ready
     rw [absent]
     exact ready.missing_spec

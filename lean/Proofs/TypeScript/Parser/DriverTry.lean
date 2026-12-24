@@ -7,14 +7,14 @@ namespace seedbed_typescript.parser.driver.handlers
 open Spec.TypeScript
 open control
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : control.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : control.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation}
 
 variable {id : full.NodeId} {bodyNode : Full.Node} {c f : Option full.NodeId}
   {caught lastNode : Option Full.Node}
 
 private theorem emit_spec (h : Ready src s t lead ctx first)
-    (block : full.Means (specSource src) t id bodyNode) (x : Opt src t c caught)
+    (block : full.Means src.spec t id bodyNode) (x : Opt src t c caught)
     (y : Opt src t f lastNode) :
     emit t lead (.TryStatement id c f) ⦃ next u => control.Goal src s lead first
       (.hit (Full.tryNode ctx lead.start.val bodyNode caught lastNode lead.q.pos.val)
@@ -26,9 +26,9 @@ private theorem emit_spec (h : Ready src s t lead ctx first)
   rfl
 
 private theorem after_catch_spec (h : Ready src s t lead ctx first)
-    (block : full.Means (specSource src) t id bodyNode) (x : Opt src t c caught) :
+    (block : full.Means src.spec t id bodyNode) (x : Opt src t c caught) :
     after_catch src t lead id c ⦃ next => control.Goal src s lead first
-      (Full.tryAfterCatch (specSource src) ctx (read src lead)
+      (Full.tryAfterCatch src.spec ctx (read src lead)
         lead.start.val bodyNode caught lead.q.pos.val) next t ⦄ := by
   have someEq : core.option.Option.is_some c = caught.isSome := by
     cases c <;> cases caught <;> try rfl
@@ -49,14 +49,14 @@ private theorem after_catch_spec (h : Ready src s t lead ctx first)
     (some_opt rel.2.2)
 
 private theorem catch_spec (h : Ready src s t lead ctx first)
-    (block : full.Means (specSource src) t id bodyNode) :
-    control.Goal src s lead first (Full.tryCatch (specSource src) ctx (read src lead)
+    (block : full.Means src.spec t id bodyNode) :
+    control.Goal src s lead first (Full.tryCatch src.spec ctx (read src lead)
       lead.start.val bodyNode lead.q.pos.val) (askStep lead .CatchClause (.TryCatch id)) t := by
   rw [Full.tryCatch, Full.control_opt]
   apply h.ask_spec .CatchClause (.TryCatch id) rfl
-    (Full.tryAfterCatch (specSource src) ctx (read src lead)
+    (Full.tryAfterCatch src.spec ctx (read src lead)
       lead.start.val bodyNode none lead.q.pos.val)
-    (fun v q => Full.tryAfterCatch (specSource src) ctx (read src lead)
+    (fun v q => Full.tryAfterCatch src.spec ctx (read src lead)
       lead.start.val bodyNode (some v) q)
   · intro u more ready
     rw [absent]
@@ -74,15 +74,15 @@ private theorem catch_spec (h : Ready src s t lead ctx first)
 
 theorem try_spec (h : Ready src s t lead ctx first) :
     body src t lead .TryBody ⦃ next => control.Goal src s lead first
-      (Full.tryBody (specSource src) ctx (read src lead) lead.start.val lead.q.pos.val)
+      (Full.tryBody src.spec ctx (read src lead) lead.start.val lead.q.pos.val)
         next t ⦄ := by
   rw [body, Full.tryBody, Full.controlBlock, Initial.bindReply_assoc]
   refine h.gate_spec .Brace (ask lead .Block .TryBody)
     (fun p => Initial.bindReply (Initial.cutReply p (read src lead .block ctx p))
-      (Full.tryCatch (specSource src) ctx (read src lead) lead.start.val)) ?_
+      (Full.tryCatch src.spec ctx (read src lead) lead.start.val)) ?_
   rw [ask_eq, WP.spec_ok, Full.control_cut]
   apply h.ask_spec .Block .TryBody rfl (.fail (.syntaxError lead.q.pos.val))
-    (Full.tryCatch (specSource src) ctx (read src lead) lead.start.val)
+    (Full.tryCatch src.spec ctx (read src lead) lead.start.val)
   · intro u _ ready
     simp only [absent, failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨ready.ext, rfl⟩
@@ -92,7 +92,7 @@ theorem try_spec (h : Ready src s t lead ctx first) :
 
 theorem last_spec (h : Ready src s t lead ctx first) :
     last src t lead ⦃ next => control.Goal src s lead first
-      (Full.controlBlock (specSource src) ctx (read src lead) lead.q.pos.val) next t ⦄ := by
+      (Full.controlBlock src.spec ctx (read src lead) lead.q.pos.val) next t ⦄ := by
   rw [last, Full.controlBlock]
   refine h.gate_spec .Brace (ok (.Call (.Node .Block) lead.q (.Cut lead.saved lead.q.pos)))
     (fun p => Initial.cutReply p (read src lead .block ctx p)) ?_

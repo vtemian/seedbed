@@ -6,12 +6,12 @@ namespace seedbed_typescript.parser.driver.case_list
 open Spec.TypeScript
 open list (Head)
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {d start inside pos : Nat} {values : List Full.Node} {first : Initial.Derivation}
 
 private theorem State.close_spec (h : State src s t head ctx d start inside pos values first)
     (mode : ctx.mode = specMode s.mode) (h32 : U32.max < Usize.max) :
-    close src t head ⦃ next u => Goal src s d first (Full.caseClose (specSource src) ctx start
+    close src t head ⦃ next u => Goal src s d first (Full.caseClose src.spec ctx start
       ⟨⟨inside, pos⟩, values, false⟩ pos) next u ⦄ := by
   rw [close, Full.caseClose]
   apply WP.spec_bind (import_token.take_spec src t head.items.span.stop .RightBrace .Required ctx
@@ -34,7 +34,7 @@ private theorem State.close_spec (h : State src s t head ctx d start inside pos 
     have le := h.valid.lo.trans (h.valid.rel.bounds.1.trans (h.cursor.ge.trans low))
     rw [hit, Full.import_bind_hit, rightEnd]
     let node : full.Node := ⟨⟨head.start, span.stop⟩, head.context, .CaseBlock head.items⟩
-    have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val) node =
+    have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val) node =
         some (Full.caseBlockNode ctx start span.stop.val ⟨⟨inside, pos⟩, values, false⟩) := by
       rw [full.decodeNode, ite_eq_left ⟨le, high⟩]
       simp only [node, h.context, (h.valid.grow ext).rel.2, Full.caseBlockNode, specSpan, h.start_eq]
@@ -48,16 +48,16 @@ private theorem State.close_spec (h : State src s t head ctx d start inside pos 
 private theorem rest_spec (fuel : Nat)
     (h : State src s t head ctx d start inside pos values first)
     (valid : s.log.Valid) (ih : Children src d) (mode : ctx.mode = specMode s.mode)
-    (h32 : U32.max < Usize.max) (bound : (specSource src).length - pos < fuel) :
-    Goal src s d first (Full.caseRest (specSource src) ctx
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) d)
+    (h32 : U32.max < Usize.max) (bound : src.spec.bytes.length - pos < fuel) :
+    Goal src s d first (Full.caseRest src.spec ctx
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec d)
       start inside pos values fuel) (ask head false) t := by
   induction fuel generalizing t head pos values first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
-    let read := Initial.run (Full.incremental Full.driverRules) (specSource src) d
-    let finish := Full.caseClose (specSource src) ctx start ⟨⟨inside, pos⟩, values, false⟩ pos
-    let next := fun v p => Full.caseRest (specSource src) ctx read start inside p
+    let read := Full.Read.run (Full.incremental Full.driverRules) src.spec d
+    let finish := Full.caseClose src.spec ctx start ⟨⟨inside, pos⟩, values, false⟩ pos
+    let next := fun v p => Full.caseRest src.spec ctx read start inside p
       (values ++ [v]) fuel
     have more : ∀ u after v p tr, pos < p → State src s u after ctx d start inside p
         (values ++ [v]) (first.append tr) →
@@ -76,11 +76,11 @@ private theorem rest_spec (fuel : Nat)
     simp only [after_item, ↓reduceIte]
     exact last.close_spec mode h32
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     case_list.start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .case_block ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_case_block _ rfl]
   simp only [case_list.start, trace.Trace.checkpoint, Std.bind_ok]
@@ -99,7 +99,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     all_goals rw [post]; rfl
   | Ok span =>
     obtain ⟨left, _, tr, hit, ⟨hs, rfl, low, _, high⟩, seen⟩ := post
-    have initial := Head.Valid.initial (specSource src) t s.log.live span.start q.depth
+    have initial := Head.Valid.initial src.spec t s.log.live span.start q.depth
       q.context span.stop low high
     simp only [list.begin_eq, request_eq, Std.bind_ok, hit,
       Full.import_bind_hit, show left.span.start = span.start.val from congrArg Span.start hs]

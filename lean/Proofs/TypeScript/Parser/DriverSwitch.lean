@@ -6,15 +6,15 @@ namespace seedbed_typescript.parser.driver.switch
 open Spec.TypeScript
 open control
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : control.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : control.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation}
 
 variable {id : full.NodeId} {test : Full.Node}
 
 private theorem body_spec (h : Ready src s t lead ctx first)
-    (testRel : full.Means (specSource src) t id test) :
+    (testRel : full.Means src.spec t id test) :
     body src t lead id ⦃ next => control.Goal src s lead first
-      (Full.switchBody (specSource src) ctx (read src lead)
+      (Full.switchBody src.spec ctx (read src lead)
         lead.start.val test lead.q.pos.val) next t ⦄ := by
   rw [body, Full.switchBody]
   apply h.gate_spec .Brace (ask lead .CaseBlock (.SwitchBody id))
@@ -37,14 +37,14 @@ private theorem body_spec (h : Ready src s t lead ctx first)
   rfl
 
 private theorem close_spec (h : Ready src s t lead ctx first)
-    (testRel : full.Means (specSource src) t id test) :
+    (testRel : full.Means src.spec t id test) :
     close src t lead id ⦃ next u => control.Goal src s lead first
-      (Full.switchClose (specSource src) ctx (read src lead)
+      (Full.switchClose src.spec ctx (read src lead)
         lead.start.val test lead.q.pos.val) next u ⦄ := by
   simp only [close, advance_eq, Std.bind_ok, Full.switchClose]
   apply h.required .RightParen
     (fun u p => do let k ← body src u (lead.moved p) id; ok (k, u))
-    (Full.switchBody (specSource src) ctx (read src lead) lead.start.val test)
+    (Full.switchBody src.spec ctx (read src lead) lead.start.val test)
   intro u stop tr more ready
   apply WP.spec_bind (body_spec ready (testRel.grow more.2.2.1))
   intro k go
@@ -52,13 +52,13 @@ private theorem close_spec (h : Ready src s t lead ctx first)
   exact go
 
 private theorem test_spec (h : Ready src s t lead ctx first) :
-    control.Goal src s lead first (Full.switchTest (specSource src) ctx
+    control.Goal src s lead first (Full.switchTest src.spec ctx
       (read src lead) lead.start.val lead.q.pos.val)
       (askStep lead .Expression .SwitchTest) t := by
   rw [Full.switchTest, Full.statementRead, Full.control_recover]
   apply h.ask_spec .Expression .SwitchTest rfl
-    (Full.missingExpressionReply (specSource src) ctx lead.q.pos.val)
-    (Full.switchClose (specSource src) ctx (read src lead) lead.start.val)
+    (Full.missingExpressionReply src.spec ctx lead.q.pos.val)
+    (Full.switchClose src.spec ctx (read src lead) lead.start.val)
   · intro u _ ready
     rw [absent]
     exact ready.missing_spec
@@ -68,12 +68,12 @@ private theorem test_spec (h : Ready src s t lead ctx first) :
 
 theorem opening_spec (h : Ready src s t lead ctx first) :
     opening src t lead ⦃ next u => control.Goal src s lead first
-      (Full.switchOpen (specSource src) ctx (read src lead) lead.start.val lead.q.pos.val)
+      (Full.switchOpen src.spec ctx (read src lead) lead.start.val lead.q.pos.val)
         next u ⦄ := by
   simp only [opening, advance_eq, ask_eq, Std.bind_ok, Full.switchOpen]
   apply h.required .LeftParen
     (fun u p => ok (askStep (lead.moved p) .Expression .SwitchTest, u))
-    (Full.switchTest (specSource src) ctx (read src lead) lead.start.val)
+    (Full.switchTest src.spec ctx (read src lead) lead.start.val)
   intro u stop tr _ ready
   rw [WP.spec_ok]
   exact test_spec ready
