@@ -25,7 +25,7 @@ private theorem finish_spec (src : reader.Input) (s t u : full.Parser) (ctx : In
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (rel : full.NodeRel src.spec t p key p.span.stop.val)
     (prior : start ≤ p.span.stop.val) (lo : p.span.stop.val ≤ pos.val) (hi : pos.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hp : dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u (expression src ctx depth pos.val)) :
     finish src u ⟨s.log.live, full.project ctx, p, pos⟩ r ⦃ next out =>
       Delivers src (depth + 1) (cursorPost src start s (Initial.prependReply first
@@ -85,7 +85,7 @@ private theorem finish_spec (src : reader.Input) (s t u : full.Parser) (ctx : In
     · exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, finished, ?_⟩
-    simp [same, seen, ht, Initial.Derivation.append]
+    simp [same, seen, ht]
 
 theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (p : full.Parsed) (key : Full.Node) (tr : Initial.Derivation)
@@ -93,7 +93,7 @@ theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (prior : q.pos.val ≤ p.span.stop.val)
     (rel : full.NodeRel src.spec t p key p.span.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     colon src t q s.log.live p ⦃ k u => Delivers src (q.depth.val + 1)
       (cursorPost src q.pos.val s (Initial.prependReply tr (Full.attributeAfterName src.spec ctx
         (expression src ctx q.depth.val) key p.span.stop.val))) k u ⦄ := by
@@ -126,6 +126,6 @@ theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     rw [resume, resume_type, hc]
     exact finish_spec src s u out ctx p key delim.stop q.pos.val q.depth.val (tr.append middle)
       r mode h h32 grow (rel.grow more) prior lo hi
-      (by simp [seen, ht, Initial.Derivation.append]) result
+      (by simp [seen, ht]) result
 
 end seedbed_typescript.parser.driver.attribute_entry

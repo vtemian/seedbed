@@ -18,7 +18,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : In
   children : Children src lead.q.depth.val
   saved : lead.saved = s.log.live
   ext : full.Extends s t
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
   lo : lead.start.val ≤ lead.q.pos.val
   hi : lead.q.pos.val ≤ src.spec.bytes.length
 
@@ -39,10 +39,10 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial
 theorem Ready.move (h : Ready src s t lead ctx first) (p : Usize)
     (more : full.Extends t u) (lo : lead.q.pos.val ≤ p.val) (hi : p.val ≤ src.spec.bytes.length)
     {tr : Initial.Derivation}
-    (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (seen : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u (lead.moved p) ctx (first.append tr) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
-    h.ext.trans more, by simp [seen, h.tokens, Initial.Derivation.append], h.lo.trans lo, hi⟩
+    h.ext.trans more, by simp [seen, h.tokens], h.lo.trans lo, hi⟩
 
 theorem Ready.failure_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
     {err : dispatch.StageError} {z : Initial.Reply Full.Node} (h : Ready src s t lead ctx first)

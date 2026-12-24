@@ -21,8 +21,8 @@ theorem close_spec (src : reader.Input) (s t : full.Parser) (form : Form) (ctx :
     (tr : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (lo : left.span.start.val ≤ p.stop.val)
     (rel : full.NodeRel src.spec t p.node v p.node.span.stop.val)
-    (tokens : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (specToken left :: tr.tokens)) :
+    (tokens : trace.view t.log.entries =
+      trace.view s.log.entries ++ (Full.HintReport.atom (specToken left) ++ tr.observed)) :
     close src t ⟨s.log.live, full.project ctx, left.span, form⟩ p ⦃ next out =>
       Delivers src depth (relatedPost (form.rel src.spec) s
         (Full.bracketFinish form.target src.spec ctx pos
@@ -48,7 +48,7 @@ theorem close_spec (src : reader.Input) (s t : full.Parser) (form : Form) (ctx :
         apply Delivers.done <;> exact ⟨ext, rfl⟩
     simp only [ite_eq_left hr, Bool.false_eq_true, ↓reduceIte]
     have h := ext.2.1
-    step with trace.Trace.trace_push_spec t.log right h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log right h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done

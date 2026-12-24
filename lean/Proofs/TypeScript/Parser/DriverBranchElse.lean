@@ -44,7 +44,7 @@ private theorem Ready.else_spec (previous word : Initial.Derivation) (p : Nat)
         ⟨.if_statement, "else", p, item.span.stop.val⟩ :: (word.marks ++ tr.marks)⟩ : Initial.Derivation)
     have ready : Ready src s u (lead.moved item.span.stop) ctx history :=
       ⟨next.mode, next.context, next.log, next.width, next.children, next.saved, next.ext,
-        by simp [history, seen, h.tokens, Initial.Derivation.append], next.lo, next.hi⟩
+        by simp [history, seen, h.tokens], next.lo, next.hi⟩
     have final : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.id) = some (some v) := Option.map_eq_some_iff.mpr ⟨v, resolved, rfl⟩
     rw [Full.branchBody, hit]

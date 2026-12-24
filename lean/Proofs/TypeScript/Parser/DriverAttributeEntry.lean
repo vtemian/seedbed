@@ -41,7 +41,7 @@ theorem text_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
 private theorem quoted_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (same : t.log.tokens = s.log.tokens) :
+    (ext : full.Extends s t) (same : t.log.entries = s.log.entries) :
     quoted src t q s.log.live ⦃ k u => Delivers src (q.depth.val + 1)
       (cursorPost src q.pos.val s (Full.attributePairReply src.spec ctx q.pos.val
         (expression src ctx q.depth.val) "string" (Full.attributeText src.spec ctx

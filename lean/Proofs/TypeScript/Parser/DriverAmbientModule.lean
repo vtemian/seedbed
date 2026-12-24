@@ -53,7 +53,7 @@ theorem quoted_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (c
     | Err e =>
       cases e
       case Miss =>
-        apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+        apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
         rintro log ⟨valid, _, tokens⟩
         simp only [failed, Std.bind_ok]
         erw [WP.spec_ok]
@@ -73,7 +73,7 @@ theorem quoted_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (c
         ⟨{q with pos := p.span.stop}, s.log.live, kw.start, p.id, false⟩
       have ready : Ready src s u lead ctx id (first.append tr) :=
         ⟨hm.trans (congrArg specMode grow.1.symm), hc, h, h32, ih, rfl, grow, means,
-          lo.trans limits.1, limits.2, by simp [recorded, seen, Initial.Derivation.append]⟩
+          lo.trans limits.1, limits.2, by simp [recorded, seen]⟩
       erw [text, Full.import_bind_hit, Full.prependReply_append]
       apply WP.spec_bind ready.body_spec
       intro k ok
