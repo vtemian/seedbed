@@ -1,0 +1,97 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Skip
+from Rattle.seedbed_typescript.specs.Types use Start, Suffix
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, after
+from Rattle.seedbed_typescript.specs.TypeLookahead use TypeStart, argument, following, skipped
+from Rattle.seedbed_typescript.specs.ArgumentPrediction use test as probe
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+from Rattle.seedbed_typescript.specs.Prediction use Parentheses, start, peel
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+initial : {a : Parser} {t : Token} → Parentheses a t → ¬ (a.token.kind ≡ 21) → t ≡ a.token
+initial start _ = refl
+initial (peel d k _) n = absurd (n (rw (← initial d n) k))
+
+comma : {a : Parser} → a.token.kind ≡ 28 → ¬ (TypeStart a)
+comma {a} k d =
+    let same = initial d.1 (grind only (k)) in
+    absurd (grind only (k, same, d.3))
+
+abbrev pub Begins : Parser → Bool → Type 0
+Begins p answer = (answer ≡ true) ↔ TypeStart p
+
+pub test : {p : Parser} {answer : Bool} → Start p answer → Kind p.token.kind → Begins p answer
+test {p} d domain =
+    let cases : (p.token.kind ≡ 28) ⊎ ¬ (p.token.kind ≡ 28) = grind in
+    elim cases [
+      | inl k ↦ (λ eq. absurd (grind only (eq, d.0 k)), λ h. absurd (comma k h))
+      | inr n ↦
+          let yes = argument (d.1 n) domain in
+          (λ eq. elim (yes.0 eq) [ | inl k ↦ absurd (n k) | inr t ↦ t ], λ h. yes.1 (inr h))
+    ]
+
+pub checked : {a p : Parser} {answer : Bool} → Skip a p → (Start p answer ↔ Begins p answer)
+checked {a} {p} {answer} s =
+    (λ d. test d (after {a = a} s), λ d.
+        (λ k. let bad : ¬ (answer ≡ true) = λ h. comma k (d.0 h) in grind only (bad),
+         λ n. (following {a = a} {answer = answer} s).1
+             (λ eq. inr (d.0 eq), λ h. elim h [ | inl k ↦ absurd (n k) | inr t ↦ d.1 t ])))
+
+pub decide : {a p : Parser} → Skip a p → (TypeStart p ⊎ ¬ (TypeStart p))
+decide {a} {p} s =
+    let cases : (p.token.kind ≡ 28) ⊎ ¬ (p.token.kind ≡ 28) = grind in
+    elim cases [
+      | inl k ↦ inr (comma k)
+      | inr n ↦
+          let d = probe p (skipped {a = a} s) in
+          let h = (following {a = a} {answer = d.0} s).0 d.1 in
+          let bits : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (n) in
+          elim bits [
+            | inl yes-start ↦ elim (h.0 yes-start) [ | inl k ↦ absurd (n k) | inr t ↦ inl t ]
+            | inr miss ↦ inr (λ t. absurd (grind only (miss, h.1 (inr t))))
+          ]
+    ]
+
+abbrev pub Test : Parser → Bool → Type 0
+Test p answer = Kind p.token.kind → Begins p answer
+
+abbrev pub Stop : Parser → ℕ → Type 0
+Stop q value = (TypeStart q → value ≡ 0) × (¬ (TypeStart q) → value ≡ ts.type_question)
+
+abbrev pub Select : Parser → ℕ → Type 0
+Select p value =
+    let k = p.token.kind in
+    (p.line ≡ true → value ≡ 0) ×
+    (p.line ≡ false →
+        ((k ≡ ts.type_open) ⊎ (k ≡ ts.type_bang) → value ≡ k) ×
+        (k ≡ ts.type_question → Stop (next p) value) ×
+        (¬ (k ≡ ts.type_open) → ¬ (k ≡ ts.type_bang) → ¬ (k ≡ ts.type_question) → value ≡ 0))
+
+stop : {p : Parser} {answer : Bool} {v : ℕ} → Begins p answer → v ≡ cond answer 0 58 → Stop p v
+stop {answer = true} begins eq = (λ _. eq, λ n. absurd (n (begins.0 refl)))
+stop {answer = false} begins eq = (λ h. absurd (grind only (begins.1 h)), λ _. eq)
+
+pub forward : {p : Parser} {value : ℕ} → Suffix p value → Select p value
+forward {p} d = (d.0, λ line.
+    let branch = d.1 line in
+    (branch.0, λ k.
+        let h = branch.1 k in
+        let yes = (checked {a = p} {answer = h.1} h.2).0 h.3 in
+        rw (← (advance {a = p}).0 h.2) (stop yes h.4), branch.2))
+
+pub reverse : {p : Parser} {value : ℕ} → Select p value → Suffix p value
+reverse {p} d =
+    let s = (advance {a = p} {b = next p}).1 refl in
+    (d.0, λ line.
+        let branch = d.1 line in
+        (branch.0, λ k.
+            let v = branch.1 k in
+            elim (decide {a = p} s) [
+              | inl h ↦ (next p, true, s, (checked {a = p} s).1 (λ _. h, λ _. refl), v.0 h)
+              | inr n ↦ (next p, false, s, (checked {a = p} s).1
+                  (λ eq. absurd (grind only (eq)), λ h. absurd (n h)), v.1 n)
+            ], branch.2))
+
+pub agreement : {p : Parser} {value : ℕ} → (Suffix p value ↔ Select p value)
+agreement = (forward, reverse)

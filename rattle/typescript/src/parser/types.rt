@@ -7,6 +7,7 @@ ghost { use Rattle.seedbed_typescript.specs.GenericResult as generic_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericParameter as generic_parameter };
 ghost { use Rattle.seedbed_typescript.specs.GenericFallback as generic_fallback };
 ghost { use Rattle.seedbed_typescript.specs.TypeLookahead as type_test };
+ghost { use Rattle.seedbed_typescript.specs.SuffixDecision as suffix_test };
 
 ghost { use Rattle.seedbed_typescript.specs.GenericHead as generic_head };
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
@@ -588,6 +589,7 @@ fn parse_constituent(p: &mut Parser, conditional: bool, union: bool, intersectio
 #[total]
 fn type_start(p: &Parser) -> bool
     ensures prediction { ty.Start p.now result }
+    ensures decision { suffix_test.Test p.now result }
 {
     !p.at(COMMA) && starts_argument(p)
 }
@@ -595,6 +597,7 @@ fn type_start(p: &Parser) -> bool
 #[total]
 fn type_suffix(p: &mut Parser) -> usize
     ensures prediction { ty.Suffix p.old result }
+    ensures decision { suffix_test.Select p.old result }
     ensures range { (result ≡ 0) ⊎ (result ≡ 23) ⊎ (result ≡ 54) ⊎ (result ≡ 58) }
     ensures rollback { p.new ≡ p.old }
     ensures kind { result ≡ 23 → p.old.token.kind ≡ 23 }

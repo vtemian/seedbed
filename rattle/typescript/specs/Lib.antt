@@ -487,6 +487,7 @@ pub mod ParameterListDriver
 pub mod GenericHeadDriver
 pub mod ArgumentPrediction
 pub mod TypeLookahead
+pub mod SuffixDecision
 pub mod ArgumentDecision
 pub mod ArgumentProduction
 pub mod ArgumentResult
