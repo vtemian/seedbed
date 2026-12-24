@@ -2516,6 +2516,23 @@ fn terminator_json(value: full::Terminator) -> String {
     }
 }
 
+fn jsx_rule(name: &str) -> io::Result<NodeRule> {
+    Ok(match name {
+        "jsx_element" => NodeRule::JsxElement,
+        "jsx_fragment" => NodeRule::JsxFragment,
+        "jsx_opening_element" => NodeRule::JsxOpeningElement,
+        "jsx_self_closing_element" => NodeRule::JsxSelfClosingElement,
+        "jsx_child" => NodeRule::JsxChild,
+        "jsx_attribute" => NodeRule::JsxAttribute,
+        "jsx_attributes" => NodeRule::JsxAttributes,
+        "jsx_attribute_value" => NodeRule::JsxAttributeValue,
+        "jsx_expression" => NodeRule::JsxExpression,
+        "jsx_spread_attribute" => NodeRule::JsxSpreadAttribute,
+        "jsx_spread_child" => NodeRule::JsxSpreadChild,
+        _ => return Err(io::Error::other("unknown full rule")),
+    })
+}
+
 fn statement_rule(name: &str) -> io::Result<NodeRule> {
     Ok(match name {
         "variable_declaration" => NodeRule::VariableDeclaration,
@@ -2547,7 +2564,7 @@ fn statement_rule(name: &str) -> io::Result<NodeRule> {
         "declaration" => NodeRule::Declaration,
         "block" => NodeRule::Block,
         "statement_list_item" => NodeRule::StatementListItem,
-        _ => return Err(io::Error::other("unknown full rule")),
+        _ => return jsx_rule(name),
     })
 }
 
@@ -2856,9 +2873,7 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 }
 
 fn pending_name(target: Rule) -> io::Result<&'static str> {
-    if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
-        Ok("jsx_fragment")
-    } else if matches!(target, Rule::Node(NodeRule::JsdocParameterType)) {
+    if matches!(target, Rule::Node(NodeRule::JsdocParameterType)) {
         Ok("jsdoc_parameter_type")
     } else if matches!(target, Rule::Node(NodeRule::ExportedDeclaration)) {
         Ok("exported_declaration")
@@ -2874,6 +2889,8 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "type_member_list_shallow" => (Rule::Items(ItemsRule::TypeMemberList), 1),
         "statement_list" => (Rule::Items(ItemsRule::StatementList), 64),
         "statement_list_shallow" => (Rule::Items(ItemsRule::StatementList), 1),
+        "jsx_children" => (Rule::Items(ItemsRule::JsxChildren), 64),
+        "jsx_children_shallow" => (Rule::Items(ItemsRule::JsxChildren), 1),
         "decorator_list" => (Rule::Items(ItemsRule::DecoratorList), 64),
         "decorator_list_shallow" => (Rule::Items(ItemsRule::DecoratorList), 1),
         "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 64),
@@ -2944,6 +2961,17 @@ fn incremental_expression(rule: Rule) -> bool {
                 | NodeRule::BitwiseOr
                 | NodeRule::LogicalAnd
                 | NodeRule::LogicalOr
+                | NodeRule::JsxElement
+                | NodeRule::JsxFragment
+                | NodeRule::JsxOpeningElement
+                | NodeRule::JsxSelfClosingElement
+                | NodeRule::JsxChild
+                | NodeRule::JsxAttribute
+                | NodeRule::JsxAttributes
+                | NodeRule::JsxAttributeValue
+                | NodeRule::JsxExpression
+                | NodeRule::JsxSpreadAttribute
+                | NodeRule::JsxSpreadChild
                 | NodeRule::ConditionalExpression
         )
     )
@@ -3112,6 +3140,7 @@ fn incremental_rule(rule: Rule) -> bool {
             ItemsRule::ArrayElements
                 | ItemsRule::StatementList
                 | ItemsRule::PropertyList
+                | ItemsRule::JsxChildren
                 | ItemsRule::DecoratorList
                 | ItemsRule::TypeMemberList
         ) | Rule::Access(AccessRule::OptionalSuffix)
@@ -3151,6 +3180,15 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         Ok(full::Value::Delimited(Span { start, stop }, items)) => {
             let values = items_json(src, &state, &items)?;
             format!(r#"{{"span":[{start},{stop}],"items":{values}}}"#)
+        }
+        Ok(full::Value::Node(parsed))
+            if matches!(rule, Rule::Node(NodeRule::JsxAttributeValue)) =>
+        {
+            let value = state.node(parsed.id).ok_or(io::ErrorKind::InvalidData)?;
+            if value.span.start != parsed.span.start || value.span.stop != parsed.span.stop {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            jsx_value(src, &state, parsed.id)?
         }
         Ok(full::Value::Node(parsed)) => parsed_json(src, &state, &parsed)?,
         Ok(full::Value::At(parsed, stop)) => {
