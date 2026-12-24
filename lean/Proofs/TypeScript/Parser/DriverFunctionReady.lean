@@ -20,21 +20,21 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head)
   gen : head.key.generator = kind.isGenerator
   isAsync : head.key.is_async = kind.isAsync
   lo : head.key.start.val ≤ pos.val
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx scope : Initial.Context}
   {kind : Initial.FunctionKind} {pos stop : Usize} {first tr : Initial.Derivation}
 
 theorem Ready.push (h : Ready src s t head ctx scope kind pos first) (more : full.Extends t u)
     (advance : pos.val ≤ stop.val)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u head ctx scope kind stop (first.append tr) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.signature, h.log, h.width,
     h.children, h.saved, h.ext.trans more, h.gen, h.isAsync, h.lo.trans advance,
-    by simp [tokens, h.tokens, Initial.Derivation.append]⟩
+    by simp [tokens, h.tokens]⟩
 
 theorem Ready.move (h : Ready src s t head ctx scope kind pos first) (more : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : Ready src s u head ctx scope kind pos first :=
+    (same : u.log.entries = t.log.entries) : Ready src s u head ctx scope kind pos first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.signature, h.log, h.width,
     h.children, h.saved, h.ext.trans more, h.gen, h.isAsync, h.lo, by rw [same, h.tokens]⟩
 

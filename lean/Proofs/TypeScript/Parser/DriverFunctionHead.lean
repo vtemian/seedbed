@@ -62,7 +62,7 @@ structure Before (src : reader.Input) (s t : full.Parser) (key : Key) (ctx : Ini
   children : Children src key.q.depth.val
   saved : key.saved = s.log.live
   ext : full.Extends s t
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
   lo : key.start.val ≤ key.q.pos.val
   gen : key.generator = kind.isGenerator
   isAsync : key.is_async = kind.isAsync
@@ -74,7 +74,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context} {key :
 theorem Before.advance (h : Before src s t key ctx kind build first)
     {u : full.Parser} (more : full.Extends t u) {pos : Usize} (lo : key.q.pos.val ≤ pos.val)
     {tr : Initial.Derivation}
-    (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
+    (tokens : trace.view u.log.entries = trace.view s.log.entries ++ tr.observed)
     {items : Option full.Items} {ts : Option Full.Delimited}
     (rel : full.resolveOptionalItems src.spec (full.decode src.spec u.nodes.val)
       items = some (ts.map Full.Delimited.items)) :

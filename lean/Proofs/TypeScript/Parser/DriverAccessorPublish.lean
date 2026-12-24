@@ -25,20 +25,20 @@ structure Ready (src : reader.Input) (s t : full.Parser) (l : Lead) (ctx : Initi
   ext : full.Extends s t
   start : kw.span.start = l.keyword.start.val
   lo : l.keyword.start.val ≤ pos.val
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {l : Lead} {ctx : Initial.Context}
   {kw : Token} {pos stop : Usize} {first tr : Initial.Derivation}
 
 theorem Ready.push (h : Ready src s t l ctx kw pos first) (more : full.Extends t u)
     (advance : pos.val ≤ stop.val)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u l ctx kw stop (first.append tr) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
-    h.ext.trans more, h.start, h.lo.trans advance, by simp [tokens, h.tokens, Initial.Derivation.append]⟩
+    h.ext.trans more, h.start, h.lo.trans advance, by simp [tokens, h.tokens]⟩
 
 theorem Ready.move (h : Ready src s t l ctx kw pos first) (more : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : Ready src s u l ctx kw pos first :=
+    (same : u.log.entries = t.log.entries) : Ready src s u l ctx kw pos first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
     h.ext.trans more, h.start, h.lo, by rw [same, h.tokens]⟩
 

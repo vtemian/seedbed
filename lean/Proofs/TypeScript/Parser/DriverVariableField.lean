@@ -27,7 +27,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
   annotation : Opt src t head.ty ty
   lo : head.binding.span.start.val ≤ head.q.pos.val
   hi : head.q.pos.val ≤ src.spec.bytes.length
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : seedbed_typescript.trace.view t.log.entries = seedbed_typescript.trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {id : Full.Node} {bang ty : Option Full.Node} {first : Initial.Derivation}
@@ -47,12 +47,12 @@ def moved (head : Head) (stop : Usize) : Head := { head with q := { head.q with 
 
 theorem Ready.move (h : Ready src s t head ctx id bang ty first) (more : full.Extends t u)
     {stop : Usize} (lo : head.q.pos.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
-    {tr : Initial.Derivation} (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    {tr : Initial.Derivation} (tokens : seedbed_typescript.trace.view u.log.entries = seedbed_typescript.trace.view t.log.entries ++ tr.observed) :
     Ready src s u (moved head stop) ctx id bang ty (first.append tr) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
     h.ext.trans more, h.binding.grow more, arrow.optional_grow h.marker more.2.2.1,
     arrow.optional_grow h.annotation more.2.2.1, h.lo.trans lo, hi,
-    by simp [tokens, h.tokens, Initial.Derivation.append]⟩
+    by simp [tokens, h.tokens]⟩
 
 theorem Ready.field_spec (h : Ready src s t head ctx id bang ty first) (phase : Phase)
     (next : Option Full.Node → Nat → Initial.Reply Full.Node)
