@@ -488,6 +488,7 @@ pub mod ArgumentPrediction
 pub mod TypeLookahead
 pub mod GenericClause
 pub mod GenericFallback
+pub mod GenericParameter
 pub mod TypeArgumentDriver
 pub mod CopyDriver
 pub mod ConstraintDriver

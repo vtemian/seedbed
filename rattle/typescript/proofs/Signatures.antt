@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.GenericParameter 256 as generic-parameter
 use Rattle.seedbed_typescript.specs.GenericFallback 256 as generic-fallback
 use Rattle.seedbed_typescript.specs.GenericHead 256 as generic-head
 use Rattle.seedbed_typescript.specs.InitializerProduction as assigned-value
@@ -1428,3 +1429,27 @@ pub parser-types-expression_constraint-returns-clause-choice :
 parser-types-expression_constraint-returns-clause-choice known =
     let d = parser-types-expression_constraint-returns-clause-derivation known in
     generic-fallback.forward (d.0, links.supply (links.ExpressionConstraintCalls d.0) d.1)
+
+pub parser-types-type_parameter_tail-returns-in_err-parse_type-clause-choice :
+    needs.parser-types-type_parameter_tail-returns-in_err-parse_type-clause-choice-goal
+parser-types-type_parameter_tail-returns-in_err-parse_type-clause-choice known =
+    let d = parser-types-type_parameter_tail-returns-in_err-parse_type-clause-derivation known in
+    generic-parameter.forward (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+
+pub parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-choice :
+    needs.parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-choice-goal
+parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-choice known =
+    let d = parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-derivation known in
+    generic-parameter.forward (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+
+pub parser-types-type_parameter_tail-returns-clause-choice :
+    needs.parser-types-type_parameter_tail-returns-clause-choice-goal
+parser-types-type_parameter_tail-returns-clause-choice known =
+    let d = parser-types-type_parameter_tail-returns-clause-derivation known in
+    generic-parameter.forward (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+
+pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-choice :
+    needs.parser-types-type_parameter_tail-returns-then-expression_bound-clause-choice-goal
+parser-types-type_parameter_tail-returns-then-expression_bound-clause-choice known =
+    let d = parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known in
+    generic-parameter.forward (d.0, links.supply (links.GenericTailCalls d.0) d.1)
