@@ -57,7 +57,7 @@ theorem bind_validate (f : Context → α → Option Nat) (a : Body r α) (next 
   rw [eval]
   cases eval src call ctx pos a with
   | fail => rfl
-  | hit v p tr => cases f ctx v <;> rfl
+  | hit v p tr => cases h : f ctx v <;> simp only [h, bindReply]
 
 private theorem fieldChecked (key : Node) (question bang ty init : Option Node) :
     (bindReply (objectFirst src ctx pos) fun next p =>
@@ -80,11 +80,28 @@ theorem run_incremental_property_declaration (d : Nat) (on : extra .property_dec
     bindReply_assoc, bind_validate]
   simp only [fieldMarkers, eval_seq, eval_suffix, ↓eval_objectQuestion, eval_opt, eval_ref,
     eval_within, eval_objectFirst, eval_incremental_checkedStop, bindReply_assoc,
-    bindReply_pure, fieldReply, fieldAfterName, fieldType, fieldInit]
+    bindReply_pure, fieldReply]
   congr 2
   funext key p
   congr 1
   funext question q
-  split <;> simp only [bindReply_assoc, bindReply_pure, classFieldValue, fieldChecked]
+  split <;> simp only [bindReply_assoc, bindReply_pure]
+  case isTrue =>
+    congr 1
+    funext bang r
+    rw [fieldType]
+    congr 1
+    funext ty position
+    rw [fieldInit]
+    congr 1
+    funext init finish
+    exact fieldChecked key question bang ty init
+  rw [fieldType]
+  congr 1
+  funext ty position
+  rw [fieldInit]
+  congr 1
+  funext init finish
+  exact fieldChecked key question none ty init
 
 end Spec.TypeScript.Full

@@ -64,12 +64,11 @@ theorem eval_classElementBody :
   simp only [classElementBody, List.foldr_cons, List.foldr_nil, eval_choice, eval_tag, eval_ref,
     classStaticCase, classGetterCase, classSetterCase, classConstructorCase, classIndexCase,
     classMethodCase, classFieldCase, eval_within]
-  cases ha : ctx.flags.classMember.any (·.accessor)
-  · cases call .property_declaration (ctx.enter .classNamed) pos <;>
-      simp only [eval, ha] <;> rfl
+  cases ha : ctx.flags.classMember.any (·.accessor) <;> simp [eval, ha]
+  · cases call .property_declaration (ctx.enter .classNamed) pos <;> rfl
   · cases call .auto_accessor (ctx.enter .classNamed) pos with
-    | fail why => cases why <;> simp only [eval, ha] <;> rfl
-    | hit => simp only [eval, ha]; rfl
+    | fail why => cases why <;> rfl
+    | hit => rfl
 
 theorem run_incremental_class_element (d : Nat) (on : extra .class_element = true) :
     run (incremental extra) src (d + 1) .class_element ctx pos =

@@ -37,7 +37,8 @@ private theorem fromChoice {a b : Body r Node}
 private theorem noMods {ms : Option (Items Node)}
     (inside : ctx.flags.classMember.isSome = true)
     (hit : eval (owner := r) src call ctx pos memberModifiers = .hit ms stop tr) : ms = none := by
-  rw [memberModifiers, eval_choice, eval_map, eval, eval, ite_eq_left inside] at hit
+  rw [memberModifiers, eval_choice, eval_map, eval, eval] at hit
+  simp only [inside, ↓reduceIte] at hit
   cases hit
   rfl
 
@@ -50,6 +51,17 @@ private theorem accessor_bare {label : Alternative r} {getter : Bool}
   rw [noMods inside ms]
   cases getter <;> exact ⟨rfl, rfl⟩
 
+private theorem guard_value {α : Type} {a : Body r α} {v : α} {test : Context → α → Bool}
+    (hit : eval src call ctx pos (.guard test a) = .hit v stop tr) :
+    eval src call ctx pos a = .hit v stop tr := by
+  rw [eval] at hit
+  split at hit
+  · contradiction
+  next _ _ _ parsed =>
+    split at hit
+    · cases hit; exact parsed
+    · contradiction
+
 private theorem method_bare {label : Alternative .method_declaration} {kind : FunctionKind}
     (inside : ctx.flags.classMember.isSome = true)
     (hit : eval src call ctx pos (methodPart label kind) = .hit v stop tr) : ClassResult ctx v := by
@@ -57,15 +69,7 @@ private theorem method_bare {label : Alternative .method_declaration} {kind : Fu
   obtain ⟨⟨_, mods, _, ⟨_, _, _⟩, _, _, _, _, _, _⟩, body, rfl⟩ := eval_mapWithContext_hit.mp parsed
   obtain ⟨_, _, _, _, tail, _⟩ := eval_seq_hit.mp body
   obtain ⟨_, _, _, ms, _, _⟩ := eval_seq_hit.mp tail
-  have none : mods = none := by
-    rw [methodModifiers, eval] at ms
-    split at ms
-    · contradiction
-    next x p first read =>
-      split at ms
-      · cases ms; exact noMods inside read
-      · contradiction
-  rw [none]
+  rw [noMods inside (guard_value ms)]
   exact ⟨rfl, rfl⟩
 
 theorem class_method_bare (inside : ctx.flags.classMember.isSome = true)

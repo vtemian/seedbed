@@ -37,17 +37,22 @@ theorem eval_staticBlock :
   | error => rfl
   | ok kw =>
     by_cases h : kw.kind = .kwStatic
-    case neg => simp [h, bindReply, markReply]
-    simp only [ite_eq_left h, import_bind_hit, eval_importToken (by decide), importToken, staticHead]
+    case neg => simp [h, bindReply, markReply, Failure.speculate]
+    simp only [ite_eq_left h, import_bind_hit, eval_importToken (k := .leftBrace) (by decide),
+      importToken, staticHead]
     cases scan src kw.span.stop .normal ctx.mode with
     | error => rfl
     | ok t =>
       by_cases ht : t.kind = .leftBrace
-      case neg => simp [ht, bindReply, markReply]
-      simp only [ite_eq_left ht, prependReply, eval_seq, eval_typeKeyword .kwStatic (by decide), hs,
-        ite_eq_left h, eval_cut, eval_within, eval_ref, bindReply_assoc, bindReply_pure]
-      cases (!ctx.flags.typeProbe && (kw.flags.fixed || kw.flags.braced)) <;>
-        simp [import_bind_hit, staticBodyReply, Derivation.append] <;> rfl
+      case neg => simp [ht, bindReply, markReply, Failure.speculate, prependReply]
+      simp only [ite_eq_left ht, import_bind_hit, prependReply, eval_seq, eval_typeKeyword .kwStatic (by decide),
+        hs, ite_eq_left h, eval_cut, eval_within, eval_ref, bindReply_assoc]
+      cases (!ctx.flags.typeProbe && (kw.flags.fixed || kw.flags.braced)) with
+      | true => rfl
+      | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, import_bind_hit, staticBodyReply]
+        cases cutReply kw.span.stop (call .block (ctx.enter .staticBlock) kw.span.stop) <;>
+          simp [bindReply, prependReply, Derivation.append]
 
 theorem run_incremental_static_block (d : Nat) (on : extra .static_block = true) :
     run (incremental extra) src (d + 1) .static_block ctx pos =
