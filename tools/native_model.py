@@ -4841,6 +4841,47 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_pairs(target):
+    key = choice_evidence("parse_literal_expr", "(λ _. known.parse_attr.ensures.model)",
+                          "known.parse_literal_expr-found.ensures.literal")
+    tail = {"-then-not-at": "(λ k key. inr (grind default_tactic))"}
+    finish = "(λ v value. (grind default_tactic, refl))"
+    for suffix, term in hit_outcomes(finish, repeat=True).items():
+        if suffix == "-else-found":
+            suffix += "-2"
+        tail[suffix] = f"""(λ k key. inl (grind default_tactic, (known.args.state.new,
+            known.parse_pattern-found.result, known.parse_pattern-found.ensures.model, {term})))"""
+    entry = native_choices.descending(child_call("key_literal_or_attr", tail))
+    named = {}
+    for branch in ("-in_err-name", ""):
+        result = "Err known.in_err-name.field-0" if branch else "Ok known.in_ok-name.field-0"
+        status = "err" if branch else "ok"
+        named[branch] = f"""(λ v value. (known.args.state.new, {result}, grind default_tactic,
+            grind only (known.in_{status}-name.is, pos, known.add_name-name.ensures.model), grind default_tactic))"""
+    attribute = {"-then-not-at": "(λ p pos. grind default_tactic)"}
+    for path, term in child_call("parse_pattern", named).items():
+        attribute[path] = f"(λ p pos. ((λ starts. {term}), grind default_tactic))"
+
+    def signature(name):
+        return pattern_signature(name).replace("Step<NodeId>", "Step<(Option<NodeId>, NodeId)>")
+
+    for name, result, proof, facts in (
+        ("key_literal_or_attr", "Key", "pattern_key_model", key),
+        ("parse_key_value_pattern", "Field", "key_value_pattern_model", entry),
+        ("parse_keyword_pattern", "Keyword", "keyword_pattern_model", native_choices.descending(attribute)),
+    ):
+        header = signature(name)
+        if name == "key_literal_or_attr":
+            header = pattern_signature(name).removeprefix("pub(super) ")
+        paths(target, "parser/pattern", name, header, "PatternPair", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts)
+    header = signature("parse_pair_item").removeprefix("pub(super) ").replace(") ->", "    which: PairItem,\n) ->")
+    arms = [f"(_, _, way.in-{arm}.is, way.value-is, way.parse_{rule}_pattern.ensures.model)"
+            for arm, rule in (("KeyValue", "key_value"), ("Keyword", "keyword"))]
+    paths(target, "parser/pattern", "parse_pair_item", header, "PatternPair", "Item", "pair_item_model",
+          (), (*MEMO_ARGS[:-1], "which"), recursive=True, evidence=native_rules.branches(arms, "which"))
+
+
 def pattern_sequence(target):
     finish = {}
     for branch in ("-in_err-patterns", ""):
@@ -6594,7 +6635,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "PatternSequence", "RadixDigits", "NumberGroups", "NumberWords",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6782,6 +6823,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_or(target)
     pattern_as(target)
     pattern_sequence(target)
+    pattern_pairs(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

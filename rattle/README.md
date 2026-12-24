@@ -2881,6 +2881,12 @@ Grouped patterns, positional lists and possibly starred lists use
 the same closed-pattern condition at each reached child. Only the
 possibly starred list consumes an optional trailing comma.
 
+`linked/PatternPair.antt` compares the two branches of `parse_pair_item`.
+Mapping keys try a literal and then an attribute before the colon.
+A class keyword requires a name followed by an equals sign. It stores
+the name only after the value pattern succeeds. Both branches return
+the key and value node IDs with the end of the value.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

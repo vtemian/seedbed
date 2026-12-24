@@ -3728,6 +3728,30 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_pattern_pairs_allocate_keyword_names_only_after_the_value(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.pattern_pairs(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(rule, suffix=""):
+            key = f"{rule}-returns{suffix}-clause-model known ="
+            return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+        self.assertIn("known.parse_literal_expr-found.ensures.literal", clause("key_literal_or_attr"))
+        self.assertIn("known.parse_attr.ensures.model", clause("key_literal_or_attr"))
+        for rule in ("parse_key_value_pattern", "parse_keyword_pattern"):
+            self.assertIn(f"way.{rule}.ensures.model", clause("parse_pair_item"))
+            self.assertNotIn("known.parse_pattern-found", clause(rule, "-then-not-at"))
+            self.assertIn("known.parse_pattern-found.ensures.model", clause(rule))
+        for suffix in ("-in_err-found", "-else-found", "-in_err-name", ""):
+            term = clause("parse_keyword_pattern", suffix)
+            self.assertEqual("known.add_name-name.ensures.model" in term, suffix in ("-in_err-name", ""))
+
     def test_patterns_try_the_open_sequence_before_a_single_pattern(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()
