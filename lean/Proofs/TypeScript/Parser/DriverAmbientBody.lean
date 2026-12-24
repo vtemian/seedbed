@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.ambient
 
 open Spec.TypeScript
 
-structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (id : Full.Node) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : lead.q.context = full.project ctx
@@ -18,19 +18,19 @@ structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initia
   children : Children src lead.q.depth.val
   saved : lead.saved = s.log.live
   ext : full.Extends s t
-  ident : full.Means (specSource src) t lead.ident id
+  ident : full.Means src.spec t lead.ident id
   low : lead.start.val ≤ lead.q.pos.val
-  high : lead.q.pos.val ≤ (specSource src).length
+  high : lead.q.pos.val ≤ src.spec.bytes.length
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
     {id : Full.Node} {first : Initial.Derivation}
 
 private theorem Ready.finish_spec (h : Ready src s t lead ctx id first)
     (u : full.Parser) (more : full.Extends t u) (b : Option full.NodeId) (block : Option Full.Node)
     (stop : Usize) (tr : Initial.Derivation)
-    (valid : full.resolveOptional (full.decode (specSource src) u.nodes.val) b = some block)
-    (lo : lead.q.pos.val ≤ stop.val) (hi : stop.val ≤ (specSource src).length)
+    (valid : full.resolveOptional (full.decode src.spec u.nodes.val) b = some block)
+    (lo : lead.q.pos.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
     (ht : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     finish u lead b stop ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (.hit
@@ -39,10 +39,10 @@ private theorem Ready.finish_spec (h : Ready src s t lead ctx id first)
     .ModuleDeclaration lead.ident b false false lead.global⟩
   have nameOK := h.ident.grow more.2.2.1
   unfold full.Means at nameOK
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val) n =
+  have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val) n =
       some (Full.ambientValue ctx lead.global lead.start.val id block stop.val) := by
     have bounds : n.span.start.val ≤ n.span.stop.val ∧
-        n.span.stop.val ≤ (specSource src).length := ⟨h.low.trans lo, hi⟩
+        n.span.stop.val ≤ src.spec.bytes.length := ⟨h.low.trans lo, hi⟩
     rw [full.decodeNode, ite_eq_left bounds]
     simp only [n, h.context, nameOK, valid]
     rfl
@@ -57,17 +57,17 @@ private theorem Ready.ending_spec (h : Ready src s t lead ctx id first)
     (u : full.Parser) (more : full.Extends t u) (same : u.log.tokens = t.log.tokens) :
     resume src u lead (.Err (.Parse .Miss)) ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
-        (Full.ambientEnd (specSource src) ctx lead.q.pos.val lead.q.depth.val
+        (Full.ambientEnd src.spec ctx lead.q.pos.val lead.q.depth.val
           lead.global lead.start.val id))) next out ⦄ := by
   rw [resume, Full.ambientEnd]
-  apply WP.spec_bind (jump.checked_stop_spec src u lead.q ctx
+  apply WP.spec_bind (jump.read_checked_stop_spec src u lead.q ctx
     (h.mode.trans (congrArg specMode more.1.symm)) h.context more.2.1 h.high)
   rintro ⟨r, out⟩ result
   obtain ⟨grow, post⟩ := full.Post.retry more same result
   cases r with
   | Err e =>
     cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok] <;> apply Delivers.done
-    case Miss => exact False.elim (Full.checkedStopReply_committed post.2)
+    case Miss => exact False.elim (Full.Read.checkedStopReply_committed post.2)
     case TooLarge => exact ⟨h.ext.trans grow, post⟩
     all_goals
       refine ⟨h.ext.trans grow, ?_⟩
@@ -82,16 +82,16 @@ private theorem Ready.ending_spec (h : Ready src s t lead ctx id first)
 theorem Ready.body_spec (h : Ready src s t lead ctx id first) :
     body lead ⦃ next => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
-        (Full.ambientAfter (specSource src) ctx lead.q.pos.val lead.q.depth.val lead.global
-          lead.start.val id (Initial.run (Full.incremental Full.driverRules)
-            (specSource src) lead.q.depth.val .module_block ctx lead.q.pos.val)))) next t ⦄ := by
+        (Full.ambientAfter src.spec ctx lead.q.pos.val lead.q.depth.val lead.global
+          lead.start.val id (Full.Read.run (Full.incremental Full.driverRules)
+            src.spec lead.q.depth.val .module_block ctx lead.q.pos.val)))) next t ⦄ := by
   rw [body, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t lead.q (.Node .ModuleBlock) ctx rfl h.mode h.context h.ext.2.1)
   intro r u answer
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules)
-      (specSource src) lead.q.depth.val .module_block ctx lead.q.pos.val) at answer
+  change dispatch.StagePost (NodeValue src.spec) t r u
+    (Full.Read.run (Full.incremental Full.driverRules)
+      src.spec lead.q.depth.val .module_block ctx lead.q.pos.val) at answer
   obtain ⟨more, post⟩ := answer
   have grow := h.ext.trans more
   rw [driver.resume, resume_module]
@@ -118,6 +118,6 @@ theorem Ready.body_spec (h : Ready src s t lead ctx id first) :
     rw [sp] at hi
     rw [hit, Full.ambientAfter, sp, resume]
     exact h.finish_spec u more (some p.id) (some v) p.span.stop tr
-      (Option.map_eq_some_iff.mpr ⟨v, means, rfl⟩) (Initial.run_hit_le hit) hi seen
+      (Option.map_eq_some_iff.mpr ⟨v, means, rfl⟩) (Full.Read.run_hit_le hit) hi seen
 
 end seedbed_typescript.parser.driver.ambient

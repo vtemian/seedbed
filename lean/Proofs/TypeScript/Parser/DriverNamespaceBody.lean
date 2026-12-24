@@ -5,18 +5,18 @@ namespace seedbed_typescript.parser.driver.named_space
 
 open Spec.TypeScript
 
-private theorem begin_spec {src : Slice U8} {s t : full.Parser} {q : full.Request}
+private theorem begin_spec {src : reader.Input} {s t : full.Parser} {q : full.Request}
     {ctx : Initial.Context} {item : type_declaration.Lead} {v : Token × Full.Node}
     {tr : Initial.Derivation} (ns : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (valid : item.Valid (specSource src) s q t v item.pos.val)
+    (valid : item.Valid src.spec s q t v item.pos.val)
     (seen : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     begin item ns ⦃ next => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply tr
-        (Full.namespaceRest (specSource src) ctx item.pos.val
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
-          ns v [] ((specSource src).length - item.pos.val + 1)))) next t ⦄ := by
+        (Full.namespaceRest src.spec ctx item.pos.val
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)
+          ns v [] (src.spec.bytes.length - item.pos.val + 1)))) next t ⦄ := by
   have req := valid.request
   subst q
   let head : Head := ⟨item, ns, alloc.vec.Vec.new full.Parsed, item.pos⟩
@@ -25,12 +25,12 @@ private theorem begin_spec {src : Slice U8} {s t : full.Parser} {q : full.Reques
       Nat.zero_le _, Nat.le_refl _, valid.hi, seen⟩
   exact ready.tail_spec _ (Nat.lt_succ_self _)
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next out => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules)
-        (specSource src) (q.depth.val + 1) .namespace_body ctx q.pos.val)) next out ⦄ := by
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules)
+        src.spec (q.depth.val + 1) .namespace_body ctx q.pos.val)) next out ⦄ := by
   rw [start, Full.run_incremental_namespace_body _ rfl]
   apply WP.spec_bind (type_declaration.head_any_spec src s q .KwModule ctx hm hc h h32)
   rintro ⟨r, t⟩ ⟨ext, post⟩
@@ -70,7 +70,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       | Ok item =>
         obtain ⟨v, _, tr, hit, valid, seen⟩ := reply
         rw [hit, valid.cursor, Full.import_bind_hit]
-        have start : item.Valid (specSource src) s q u v item.pos.val :=
+        have start : item.Valid src.spec s q u v item.pos.val :=
           ⟨valid.request, valid.saved.trans saved, valid.first, valid.ident, rfl, valid.lo, valid.hi⟩
         apply WP.spec_bind (begin_spec true hm hc h h32 ih more start (tr := tr) seen)
         intro k go

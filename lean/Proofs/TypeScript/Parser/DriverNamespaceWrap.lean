@@ -5,17 +5,17 @@ namespace seedbed_typescript.parser.driver.named_space
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
     {lead : Token × Full.Node} {names : List Full.Node} {first : Initial.Derivation}
 
 private theorem Ready.loop_spec (h : Ready src s t head ctx lead names first)
     (u : full.Parser) (more : full.Extends t u) (tr : Initial.Derivation)
     (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens)
     (child : full.Parsed) (body : Full.Node)
-    (held : full.NodeRel (specSource src) u child body child.span.stop.val)
+    (held : full.NodeRel src.spec u child body child.span.stop.val)
     (lo : head.pos.val ≤ child.span.stop.val) (i : Usize)
     (size : i.val ≤ head.names.val.length) {ids : List full.Parsed} {vs : List Full.Node}
-    (xs : head.names.val.take i.val = ids) (parts : Parts (specSource src) t head.pos.val ids vs) :
+    (xs : head.names.val.take i.val = ids) (parts : Parts src.spec t head.pos.val ids vs) :
     finish_loop u head.lead head.ns head.names child i ⦃ next out => Goal src s head (Initial.prependReply first
       (.hit (Full.namespaceRoot ctx head.ns lead.1.span.start lead.2 vs body)
         child.span.stop.val tr)) next out ⦄ := by
@@ -60,7 +60,7 @@ private theorem Ready.loop_spec (h : Ready src s t head ctx lead names first)
       erw [WP.spec_ok]
       exact Delivers.done ⟨h.ext.trans (more.trans ext), Or.inl size⟩
     have endEq : child.span.stop.val = p.span.stop.val := result.1
-    have valid : full.NodeRel (specSource src) out p
+    have valid : full.NodeRel src.spec out p
         (Full.Node.namespaceSegment ctx head.ns value body) p.span.stop.val := by
       rw [Full.Node.namespaceSegment, span]
       exact ⟨rfl, result.2⟩
@@ -72,7 +72,7 @@ theorem Ready.finish_spec (h : Ready src s t head ctx lead names first)
     (u : full.Parser) (more : full.Extends t u) (tr : Initial.Derivation)
     (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens)
     (child : full.Parsed) (body : Full.Node)
-    (held : full.NodeRel (specSource src) u child body child.span.stop.val)
+    (held : full.NodeRel src.spec u child body child.span.stop.val)
     (lo : head.pos.val ≤ child.span.stop.val) :
     finish u head child ⦃ next out => Goal src s head (Initial.prependReply first
       (.hit (Full.namespaceRoot ctx head.ns lead.1.span.start lead.2 names body)

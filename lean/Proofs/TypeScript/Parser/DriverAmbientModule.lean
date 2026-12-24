@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.ambient
 
 open Spec.TypeScript
 
-private theorem text_bounds {src : Source} {ctx : Initial.Context} {pos stop : Nat}
+private theorem text_bounds {src : Full.Read.Input} {ctx : Initial.Context} {pos stop : Nat}
     {v : Full.Node} {tr : Initial.Derivation}
     (hit : Full.attributeText src ctx pos = .hit v stop tr) :
     pos ≤ stop ∧ stop ≤ src.length := by
@@ -16,14 +16,14 @@ private theorem text_bounds {src : Source} {ctx : Initial.Context} {pos stop : N
   next item hs =>
     split at hit
     · cases hit
-      exact (Initial.scan_valid hs).1.1.bounds
+      exact (reader.scan_valid hs).1.1.bounds
     · contradiction
 
-theorem quoted_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem quoted_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     quoted src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .ambient_module ctx q.pos.val)) next u ⦄ := by
   rw [Full.run_incremental_ambient_module _ rfl, Full.ambientReply]
   simp only [quoted, trace.Trace.checkpoint, Std.bind_ok]
@@ -80,14 +80,14 @@ theorem quoted_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx :
       rw [WP.spec_ok]
       exact Delivers.tagged .ambient_module "quoted" q.pos.val ok
 
-theorem global_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem global_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     global src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .global_augmentation ctx q.pos.val)) next u ⦄ := by
   rw [global, Full.run_incremental_global_augmentation _ rfl, Full.globalReply]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -106,7 +106,7 @@ theorem global_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx :
       erw [WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left key, Bool.false_eq_true, ↓reduceIte]
-    apply WP.spec_bind (primary.parse_identifier_reference_spec src s q ctx hm hc h h32)
+    apply WP.spec_bind (primary.read_identifier_reference_spec src s q ctx hm hc h h32)
     rintro ⟨r, t⟩ ⟨ext, post⟩
     cases r with
     | Err e =>
