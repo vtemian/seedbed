@@ -77,28 +77,33 @@ fn owners_of<'run>(project: &ProjectContext<'run>, shared: FileId) -> BTreeSet<O
             if reader.module == module {
                 return None;
             }
-            let owner = owner_of(project.config, &reader.path)?;
+            let owner = owner_of(project.config, &reader.path);
             let is_shared_test = owner == Owner::Shared && reader.role == Role::Test;
             (!is_shared_test).then_some(owner)
         })
         .collect()
 }
 
-fn owner_of<'path>(config: &Config, path: &'path str) -> Option<Owner<'path>> {
+fn owner_of<'path>(config: &Config, path: &'path str) -> Owner<'path> {
     if is_shared(config, path) {
-        return Some(Owner::Shared);
+        return Owner::Shared;
     }
     let roots = config.source.iter();
-    let root = roots
+    let Some(root) = roots
         .filter_map(|entry| entry.deepest_named_depth(path))
-        .max()?;
+        .max()
+    else {
+        return Owner::Folder(first_folders(path, 1));
+    };
     let parts: Vec<&str> = path.split('/').collect();
     let is_group = |at: usize| parts.get(at).is_some_and(|part| GROUPS.contains(part));
     let rooted_in_group = root.checked_sub(1).is_some_and(is_group);
     let is_grouped = !rooted_in_group && is_group(root) && parts.len() > root + 2;
     let depth = root + if is_grouped { 2 } else { 1 };
-    let end = path.match_indices('/').nth(depth - 1);
-    Some(Owner::Folder(
-        end.and_then(|(end, _)| path.get(..end)).unwrap_or(path),
-    ))
+    Owner::Folder(first_folders(path, depth))
+}
+
+fn first_folders(path: &str, depth: usize) -> &str {
+    let end = path.match_indices('/').nth(depth.saturating_sub(1));
+    end.and_then(|(end, _)| path.get(..end)).unwrap_or(path)
 }
