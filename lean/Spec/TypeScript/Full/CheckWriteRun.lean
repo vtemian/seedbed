@@ -46,6 +46,10 @@ def selected (n : Node) : List Ancestor → Bool
 def assign (env : CheckEnv) (v : Visit) (opt : Bool) : Option Span :=
   if selected v.node v.path then ReferenceCheck.check env opt v.node else none
 
+private theorem gates (x y : Bool) :
+    (do guard x; guard y) = (guard (x && y) : Option Unit) := by
+  cases x <;> cases y <;> rfl
+
 private theorem allowed (n : Node) (a : Ancestor) (rest : List Ancestor) :
     (if a.parent.kind == .binaryExpression then do
       guard (a.role == "left" && a.parent.isAssignment)
@@ -56,17 +60,15 @@ private theorem allowed (n : Node) (a : Ancestor) (rest : List Ancestor) :
         n.kind != .omittedExpression && n.kind != .spreadElement)
       guard (assignmentPath (a :: rest))) =
       (guard (selected n (a :: rest)) : Option Unit) := by
-  unfold selected direct candidate
   rw [assignment, simple a.parent]
-  cases a.parent.kind == .binaryExpression with
-  | true =>
-    cases n.kind.literalPattern <;> simp only [↓reduceIte, compound] <;>
-      cases a.role == "left" <;> cases symbol .any a.parent <;>
-        cases symbol .equal a.parent <;> rfl
-  | false =>
-    cases nested a <;> cases n.kind.literalPattern <;> cases n.simpleAssignment <;>
-      cases n.kind != .omittedExpression <;> cases n.kind != .spreadElement <;>
-        cases assignmentPath (a :: rest) <;> rfl
+  simp only [selected, direct, candidate, gates]
+  by_cases on : (a.parent.kind == .binaryExpression) = true
+  · simp only [on, ↓reduceIte, Bool.true_and]
+    by_cases pat : n.kind.literalPattern = true
+    · simp [pat, compound, Bool.and_assoc]
+    · simp [pat]
+  · simp only [on, Bool.false_eq_true, ↓reduceIte]
+    simp only [Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
 
 private theorem assign_run (env : CheckEnv) (v : Visit) (opt : Bool) :
     (do
@@ -85,9 +87,13 @@ private theorem assign_run (env : CheckEnv) (v : Visit) (opt : Bool) :
   cases path with
   | nil => rfl
   | cons a rest =>
-    simp only [assign, List.head?_cons, Option.bind_eq_bind, Option.bind_some, allowed]
-    unfold ReferenceCheck.check
-    cases selected n (a :: rest) <;> cases n.badReference opt <;> rfl
+    have step := congrArg (fun (x : Option Unit) =>
+      x.bind fun _ => do guard (n.badReference opt); operandSpan env n) (allowed n a rest)
+    simp only [assign, List.head?_cons, Option.bind_eq_bind, Option.bind_some]
+    refine Eq.trans ?_ (step.trans ?_)
+    · split <;> simp only [Option.bind_eq_bind, Option.bind_assoc]
+    · unfold ReferenceCheck.check
+      cases selected n (a :: rest) <;> cases n.badReference opt <;> rfl
 
 def update (env : CheckEnv) (n : Node) (opt : Bool) : Option Span :=
   if n.writesOperand then

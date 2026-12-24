@@ -46,7 +46,7 @@ theorem bad (opt : Bool) (n : Node) :
     n.badReference opt =
       if access n.referenceBase.kind then opt && n.referenceBase.flags.optionalChain
       else !opt := by
-  unfold Node.badReference
+  simp only [Node.badReference]
   cases n.referenceBase.kind <;> rfl
 
 def check (env : CheckEnv) (opt : Bool) (n : Node) : Option Span :=

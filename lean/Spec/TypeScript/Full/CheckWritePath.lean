@@ -44,7 +44,8 @@ def run (xs : List Ancestor) : Step → Bool
 theorem advance (a : Ancestor) (xs : List Ancestor) :
     remaining false (a :: xs) = run xs (action a) := by
   change assignmentPath (a :: xs) = _
-  rw [assignmentPath, action]
+  rw [assignmentPath.eq_def, action]
+  dsimp only
   generalize he : a.parent.kind = k
   cases k <;> first
   | rfl
@@ -52,7 +53,10 @@ theorem advance (a : Ancestor) (xs : List Ancestor) :
   | (cases xs with
       | nil => cases a.role == "name" <;> rfl
       | cons obj rest =>
-        cases a.role == "name" <;> cases obj.parent.kind == .objectLiteralExpression <;> rfl)
+        simp only [route, run, remaining]
+        cases a.role == "name" <;>
+          simp only [Bool.false_eq_true, ↓reduceIte] <;>
+          cases obj.parent.kind == .objectLiteralExpression <;> rfl)
 
 theorem required (a : Ancestor) (xs : List Ancestor) :
     remaining true (a :: xs) =
