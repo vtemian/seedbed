@@ -1,8 +1,9 @@
 use super::arrow_probe;
 use crate::error::ParseError;
-use crate::parser::full::{Context, NodeId, Parser, Request, parse_identifier_reference};
+use crate::parser::full::{Context, NodeId, Parser, Request};
+use crate::parser::primary::read_identifier_reference;
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::token::{Goal, Token, TokenKind};
 
 #[derive(Clone, Copy)]
@@ -26,7 +27,7 @@ fn issue(context: Context, keyword: TokenKind, next: &Token) -> Option<usize> {
 }
 
 pub(super) fn head(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     keyword: TokenKind,
@@ -57,7 +58,7 @@ pub(super) fn head(
     let saved = state.log.checkpoint();
     let start = kw.span.start;
     state.log.push(kw)?;
-    match parse_identifier_reference(src, state, Request { pos, ..q }) {
+    match read_identifier_reference(src, state, Request { pos, ..q }) {
         Ok(n) => Ok(Lead {
             q,
             saved,

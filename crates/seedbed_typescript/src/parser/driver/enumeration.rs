@@ -5,6 +5,7 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
@@ -103,7 +104,7 @@ fn next(ident: NodeId, head: Head) -> Step {
     )
 }
 
-fn close(src: &[u8], state: &mut Parser, ident: NodeId, head: Head) -> Step {
+fn close(src: Input<'_>, state: &mut Parser, ident: NodeId, head: Head) -> Step {
     let pos = head.items.span.stop;
     let stop = match type_close::required(src, state, pos, TokenKind::RightBrace) {
         Ok(end) => end,
@@ -122,7 +123,13 @@ fn close(src: &[u8], state: &mut Parser, ident: NodeId, head: Head) -> Step {
     )
 }
 
-fn after_member(src: &[u8], state: &mut Parser, ident: NodeId, head: Head, reply: Reply) -> Step {
+fn after_member(
+    src: Input<'_>,
+    state: &mut Parser,
+    ident: NodeId,
+    head: Head,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Node(item)) => {
             let after = match list::comma_at(src, state, head, item, item.span.stop) {
@@ -141,7 +148,7 @@ fn after_member(src: &[u8], state: &mut Parser, ident: NodeId, head: Head, reply
     }
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Key(q, saved) => after_key(q, saved, reply),
         Phase::Value(key) => after_value(state, key, reply),
@@ -149,7 +156,7 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let lead = match type_declaration::head(src, state, q, TokenKind::KwEnum) {
         Ok(lead) => lead,
         Err(e) => return failed(e),

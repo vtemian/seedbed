@@ -3,16 +3,16 @@ use crate::error::ParseError;
 use crate::parser::dispatch::Value;
 use crate::parser::full::{Kind, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::token::{Goal, TokenKind};
 
 fn fallback(q: Request) -> Step {
     Step::Call(Rule::Node(NodeRule::Type), q, Frame::Forward)
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let first = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
