@@ -351,10 +351,27 @@ example : (match initResult "= /*" 2, initResult "= /*" 3 with
     | .fail .exhausted, .fail (.lexical ⟨.unterminatedComment, 4⟩) => true
     | _, _ => false) = true := by decide +kernel
 
-example : (match initResult "= ]" 24, initResult "= x=>{class C{}}" 16,
+example : (match initResult "= ]" 24,
     initResult "= /*" 1 ((Context.root .ts).enter .typeProbe) with
-    | .fail (.syntaxError 2), .fail (.pending .exported_declaration), .fail (.lexical _) => true
-    | _, _, _ => false) = true := by decide +kernel
+    | .fail (.syntaxError 2), .fail (.lexical _) => true
+    | _, _ => false) = true := by decide +kernel
+
+private def beforeDeclarations : Rule → Bool
+  | .exported_declaration => false
+  | r => driverRules r
+
+example : (match run (incremental beforeDeclarations) (ascii "= x=>{class C{}}") 16
+    .initializer (.root .ts) 0 with
+    | .fail (.pending .exported_declaration) => true
+    | _ => false) = true := by decide +kernel
+
+example : (match initResult "= x=>{class C{}}" 32 with
+    | .hit n 16 tr => n.kind == .arrowFunction && n.span == ⟨2, 16⟩ &&
+      tr.tokens.map Token.kind == [.equal, .identifier, .arrow, .leftBrace, .kwClass,
+        .identifier, .leftBrace, .rightBrace, .rightBrace] &&
+      tr.marks.contains ⟨.class_declaration, "class", 6, 15⟩ &&
+      tr.marks.contains ⟨.initializer, "equal", 0, 16⟩
+    | _ => false) = true := by decide +kernel
 
 private def generator (d : Nat) : Reply Node :=
   run (incremental driverRules) (ascii " yield* yield;") d .assignment_expression
