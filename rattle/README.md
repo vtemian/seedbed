@@ -2890,6 +2890,11 @@ and Unicode marker. All items start with the empty flag cleared.
 The loop appends to the supplied vector in node order and checks
 the available capacity before each push.
 
+`linked/LiteralRun.antt` compares `run_end` and `run_end_loop`.
+The first item always advances the cursor. A literal also consumes
+the consecutive literal items that follow it. The loop can stop at
+the slice boundary or just before a nonliteral.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

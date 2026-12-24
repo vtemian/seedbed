@@ -5118,6 +5118,48 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def literal_run(target):
+    module = "Rattle.seedbed_python.specs.LiteralRun"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-string-run_end_loop = record {
+  loop-end = λ now. now.args.from ≤ now.end × now.end ≤ length now.items.now;"""
+    new = old[:-1] + " ×\n      LiteralTrack now.args.items.now now.args.from now.end;"
+    file.write_text(f"from {module} use Track as LiteralTrack\n" + link.replace_once(file.read_text(), old, new))
+    args = ("items.now", "from")
+    end = """(elim known.not-then-end-len.branch [
+      | inl limit ↦ inl (grind default_tactic)
+      | inr way ↦ inr (grind default_tactic, way.element-items.value, way.element-items.is,
+          grind only (way.is_some.ensures.value, way.if-is_some.is))
+    ])"""
+    paths(target, "parser/string", "run_end_loop", "fn run_end_loop(items: &[Item], from: usize) -> usize",
+          "LiteralRun", "Loop", "run_loop_model", (), args, witnesses=("loop-end.invariant.2",), evidence=end)
+    paths(target, "parser/string", "run_end", "fn run_end(items: &[Item], from: usize) -> usize",
+          "LiteralRun", "End", "run_end_model", (), args,
+          witnesses=("requires", "element-items.value", "element-items.is"),
+          evidence="""(elim known.match-literal.branch [
+      | inl way ↦ inl (grind default_tactic)
+      | inr way ↦ inr (grind default_tactic, grind only (way.run_end_loop.ensures.model, known.end.is, way.value-is))
+    ])""")
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"use {module} as literalrun\n{needs}")
+    inputs = "known.args.items.now known.args.from"
+    for ending, proof in (
+        ("init", f"(grind default_tactic, grind default_tactic, literalrun.start_run {inputs})"),
+        ("preserved", f"""(grind default_tactic, grind default_tactic,
+    literalrun.next_literal {inputs} known.loop-end.end known.end.result known.loop-end.invariant.2
+        (grind default_tactic, known.element-items.value, known.element-items.is,
+         grind only (known.is_some.ensures.value, known.if-is_some.is)) (grind default_tactic))"""),
+    ):
+        goal = f"parser-string-run_end_loop-loop-end-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7616,6 +7658,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
+               "LiteralRun",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7802,6 +7845,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     string_pieces(target)
     piece_runs(target)
     string_items(target)
+    literal_run(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

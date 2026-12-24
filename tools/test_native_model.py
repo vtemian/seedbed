@@ -3781,6 +3781,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.push.ensures.value", proof)
         self.assertEqual(proof.count("known.loop-index.items known.loop-index.index known.loop-index.invariant"), 2)
 
+    def test_literal_runs_check_the_first_item_and_stop_on_a_nonliteral_or_the_end(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.literal_run(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("LiteralTrack now.args.items.now now.args.from now.end", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("literalrun.start_run known.args.items.now known.args.from", proof)
+        self.assertIn("literalrun.next_literal", proof)
+        self.assertEqual(proof.count("is_some.ensures.value"), 2)
+        self.assertIn("known.not-then-end-len.branch", proof)
+        self.assertIn("way.run_end_loop.ensures.model", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

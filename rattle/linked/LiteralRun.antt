@@ -1,0 +1,151 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌+◌
+from ml.Aeneas.Std.Core.Core use Aeneas-Std-core-option-Option-is_some as present
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-some-con as some, Option-none-con as none,
+    Nat-Ltᵖ, Nat-dec_lt, inst_decidable_eq_bool, ite
+from ml.SeedbedPython.FunsPart001 use run-end-loop, run-end-loop-loop, run-end, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use run-end-loop-loop-eq_def
+from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code,
+    seedbed_python-tree-Literal as Literal
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use item, increment, slice, slice_size
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringItems use Entries
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use Option, Some, None, length, cond, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub items : Slice Item → Entries
+items = slice code project.parser-string-Item
+
+abbrev pub has : Option rt.tree-Literal → Bool
+has v = elim v [ Some _ ↦ true | None ↦ false ]
+
+has_eq : (v : Maybe Literal) → present v ≡ has (project.optional project.tree-Literal v)
+has_eq (some _) = refl
+has_eq none = refl
+
+mod _ {A : Type 0} (a : Coded A) (flag : Item → Bool) (v : Slice Item) (p : Count) (yes no : Run a) where
+  abbrev check : Item → Run a
+  check x = ite (Eqᵖ Bool (flag x) true) ⦃h = inst_decidable_eq_bool (flag x) true⦄ yes no
+
+  abbrev pub read : Run a
+  read = bind ⦃cα = code⦄ ⦃cβ = a⦄ (Slice-index_usize ⦃cα = code⦄ v p) check
+
+  resolved : (b : Bool) → ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ yes no ≡ cond b yes no
+  resolved true = refl
+  resolved false = refl
+
+  pub read_eq : (xs : Entries) (i : ℕ) (x : rt.parser-string-Item) (b : Bool) →
+      xs ≡ items v → i ≡ count p → i < length xs → get_elem? xs i ≡ Some x →
+      ((y : Item) → x ≡ project.parser-string-Item y → flag y ≡ b) → read ≡ cond b yes no
+  read_eq xs i x b same pos room at agrees =
+      let y = item code project.parser-string-Item v p (grind only (same, pos, room)) in
+      let eq = agrees y.0 (grind only (at, y.2, same, pos)) in
+      advance code a _ y.0 check y.1 ∙ resolved (flag y.0) ∙ ap (λ f. cond f yes no) eq
+
+abbrev Op : Type 0
+Op = Run index_code
+
+abbrev give : Count → Op
+give p = returned ⦃cα = index_code⦄ p
+
+abbrev flag : Item → Bool
+flag x = present x.literal
+
+abbrev more : Slice Item → Count → Op
+more v p = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+    (run-end-loop-loop v)
+
+abbrev Seen : Entries → ℕ → Bool → Type 0
+Seen xs i b = (i < length xs) × (x : rt.parser-string-Item) × (get_elem? xs i ≡ Some x) × (has x.literal ≡ b)
+
+step : (xs : Entries) (i : ℕ) (b : Bool) (v : Slice Item) (p : Count) →
+    xs ≡ items v → i ≡ count p → Seen xs i b → run-end-loop v p ≡ cond b (more v p) (give p)
+step xs i b v p same pos h =
+    let n = count (Slice-len ⦃cα = code⦄ v) in
+    let eq = ap length same ∙ slice_size code project.parser-string-Item v in
+    run-end-loop-loop-eq_def v p ∙
+        ite-eq_left (Nat-Ltᵖ (count p) n) (Nat-dec_lt (count p) n)
+            (to_lt (count p) n (grind only (h.0, pos, eq))) Op (Aeneas-Std-Result-coded ⦃cα = index_code⦄)
+            (read index_code flag v p (more v p) (give p)) (give p) ∙
+        read_eq index_code flag v p (more v p) (give p) xs i h.1 b same pos h.0 h.2
+            (λ y key. has_eq y.literal ∙ (λ j. has (sym key j).literal) ∙ h.3)
+
+abbrev pub Track : Entries → ℕ → ℕ → Type 0
+Track xs start i = (v : Slice Item) (p : Count) → xs ≡ items v → start ≡ count p →
+    (q : Count) × (i ≡ count q) × (run-end-loop v p ≡ run-end-loop v q)
+
+pub start_run : (xs : Entries) (start : ℕ) → Track xs start start
+start_run xs start v p same pos = (p, pos, refl)
+
+pub next_literal : (xs : Entries) (start i j : ℕ) → Track xs start i → Seen xs i true → j ≡ i + 1 → Track xs start j
+next_literal xs start i j h seen moved v p same pos =
+    let a = h v p same pos in
+    let inc = increment code project.parser-string-Item v a.0 (grind only (a.1, same, seen.0)) in
+    (inc.0, moved ∙ (λ u. a.1 u + 1) ∙ inc.2, a.2 ∙ step xs i true v a.0 same a.1 seen ∙
+        advance index_code index_code _ inc.0 (run-end-loop-loop v) inc.1)
+
+abbrev pub Loop : Entries → ℕ → ℕ → Type 0
+Loop xs start i = (v : Slice Item) (p : Count) → xs ≡ items v → start ≡ count p →
+    Returns index_code count (run-end-loop v p) i
+
+pub run_loop_model : (xs : Entries) (start i : ℕ) → Track xs start i →
+    (length xs ≤ i) ⊎ Seen xs i false → Loop xs start i
+run_loop_model xs start i h out v p same pos =
+    let a = h v p same pos in
+    let q = a.0 in
+    (q, a.2 ∙ elim out [
+       | inl end ↦
+           let n = count (Slice-len ⦃cα = code⦄ v) in
+           let eq = ap length same ∙ slice_size code project.parser-string-Item v in
+           run-end-loop-loop-eq_def v q ∙ ite-eq_right (Nat-Ltᵖ (count q) n) (Nat-dec_lt (count q) n)
+               (λ lt. absurd (grind only (end, eq, a.1, from_lt (count q) n lt))) Op
+               (Aeneas-Std-Result-coded ⦃cα = index_code⦄) (read index_code flag v q (more v q) (give q)) (give q)
+       | inr absent ↦ step xs i false v q same a.1 absent
+     ], a.1)
+
+abbrev choose : Slice Item → Count → Maybe Literal → Op
+choose v q t = elim t [ none ↦ give q | some _ ↦ run-end-loop v q ]
+
+branch : (v : Slice Item) (q : Count) (t : Maybe Literal) →
+    choose v q t ≡ cond (present t) (run-end-loop v q) (give q)
+branch v q none = refl
+branch v q (some _) = refl
+
+abbrev pub End : Entries → ℕ → ℕ → Type 0
+End xs i j = (v : Slice Item) (p : Count) → xs ≡ items v → i ≡ count p → Returns index_code count (run-end v p) j
+
+pub run_end_model : (xs : Entries) (i j : ℕ) → i < length xs → (x : rt.parser-string-Item) →
+    get_elem? xs i ≡ Some x → ((has x.literal ≡ false) × (j ≡ i + 1)) ⊎
+    ((has x.literal ≡ true) × Loop xs (i + 1) j) → End xs i j
+run_end_model xs i j room x at h v p same pos =
+    let f = project.parser-string-Item in
+    let a = increment code f v p (grind only (room, pos, same)) in
+    let b = item code f v p (grind only (room, pos, same)) in
+    let key : x ≡ f b.0 = grind only (at, b.2, pos, same) in
+    let end = (λ u. pos u + 1) ∙ a.2 in
+    let tail = λ (q : Count) (y : Item). choose v q y.literal in
+    let get = λ (q : Count). bind ⦃cα = code⦄ ⦃cβ = index_code⦄ (Slice-index_usize ⦃cα = code⦄ v p) (tail q) in
+    let eq = advance index_code index_code _ a.0 get a.1 ∙ advance code index_code _ b.0 (tail a.0) b.1 ∙
+        branch v a.0 b.0.literal ∙ ap (λ z. cond z (run-end-loop v a.0) (give a.0))
+            (has_eq b.0.literal ∙ (λ u. has (sym key u).literal)) in
+    elim h [
+      | inl stop ↦ (a.0, eq ∙ ap (λ z. cond z (run-end-loop v a.0) (give a.0)) stop.0, stop.1 ∙ end)
+      | inr go ↦
+          let z = go.1 v a.0 same end in
+          (z.0, eq ∙ ap (λ u. cond u (run-end-loop v a.0) (give a.0)) go.0 ∙ z.1, z.2)
+    ]
