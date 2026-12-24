@@ -4023,6 +4023,27 @@ class ImplementationLinks(unittest.TestCase):
             term = clause("parse_keyword_pattern", suffix)
             self.assertEqual("known.add_name-name.ensures.model" in term, suffix in ("-in_err-name", ""))
 
+    def test_comprehensions_check_the_delimiter_before_storing_generators(self):
+        path = "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.comprehension_displays(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", linked).split())
+        proof = self.lib.read_text()
+        for rule in ("genexp", "listcomp", "setcomp"):
+            item = "genexp_element" if rule == "genexp" else "parse_named_expression"
+            for i, suffix in enumerate(("-in_err-budget", "-then-not-at", "-in_err-found", "-else-found",
+                                        "-in_err-found-2", "-else-found-2", "-then-not-at-2",
+                                        "-in_err-generators", "")):
+                key = f"parse_{rule}-returns{suffix}-clause-comprehension known ="
+                term = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual(f"known.{item}-found.ensures.named" in term, i >= 2)
+                self.assertEqual("known.parse_for_if_clauses-found.ensures.model level" in term, i >= 4)
+                self.assertEqual("known.add_list-generators.ensures.model" in term, i >= 7)
+                self.assertEqual("known.finish.ensures.model" in term, not suffix)
+
     def test_comprehension_loop_tracks_the_chosen_target_level_and_requires_progress(self):
         path = "src/parser/comprehension.rt"
         original = (native_model.link.RATTLE / path).read_text()

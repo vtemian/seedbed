@@ -115,7 +115,7 @@ abbrev pub assignment : Node
 assignment = depth word_code project.tree-NodeId
     (paired model.TokenKind-name-con model.TokenKind-colon_equal-con Expr save Body stored)
 
-abbrev element : Node
+abbrev pub element : Node
 element = alt word_code project.tree-NodeId parse-assignment-expression assignment.1
     (leaf word_code project.tree-NodeId expression_without_walrus Expr)
 

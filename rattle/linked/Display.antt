@@ -17,7 +17,7 @@ from Rattle.seedbed_python.specs.ChildNode use Rule
 from Rattle.seedbed_python.specs.Choices use Model
 from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values, hit, deref
-from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, Node
 from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Lists use Add
@@ -71,6 +71,13 @@ mod _ (k : Kind) (stop : model.TokenKind) where
             (λ x. close i j x calls.0 new r) _ calls.1 a calls.3 (λ ids t final done.
               let b = done t (k.0 ids) p step.0 final (k.2 ids) pos (ap (λ n. n + 1) at ∙ step.2) in
               (b.0, follow index_code (state_code step_code) _ step.0 _ b.0 step.1 b.1, b.2)))
+
+  abbrev pub closing : Count → Vec Word → Node
+  closing p v = ((λ _ s e _. build p s v e), (λ _ _ _ _. Unit {0}),
+      (λ _ old new i _ r. (start : ℕ) × (ids : Ids) × (start ≡ count p) × (ids ≡ values v) ×
+          End old new start r ids i),
+      λ xs old new i d r h ready src s e b bytes same pos budget.
+          end_model old new h.0 r h.1 i h.4 s p v e same h.2 h.3 pos)
 
   abbrev resume : Bool → Count → Count → Nodes → model.Parser → Run match_code
   resume true p q v s = bind ⦃cα = pair⦄ ⦃cβ = state_code step_code⦄ (body q v) (λ a. build p s a.0 a.1)

@@ -5323,6 +5323,32 @@ def match_statement(target):
 TARGET_LEVEL = ("TargetList", "Enabled")
 
 
+def comprehension_displays(target):
+    finish = "grind only (elt, known.finish.ensures.model)"
+    stores = native_actions.allocations((("generators", "clauses.value"),), finish,
+                                        "known.borrow-parse_for_if_clauses.new",
+                                        sources={"clauses": "known.in-Some-found.field-0"})
+    close = "(λ v items. (known.args.pos, known.in-Some-found.field-0.value, pos, items, "
+    exits = {"-then-not-at-2": close + "inr (grind default_tactic)))"}
+    for path, term in stores.items():
+        exits[path] = close + f"inl (grind default_tactic, {term})))"
+    after = {}
+    for path, outcome in hit_outcomes(exits, repeat=True).items():
+        suffix = "-else-found-2" if path == "-else-found" else path
+        after[suffix] = f"""(λ x elt. (known.borrow-parse_for_if_clauses.new,
+            known.parse_for_if_clauses-found.result, known.parse_for_if_clauses-found.ensures.model level, {outcome}))"""
+    for name, result in (("parse_genexp", "Generator"), ("parse_listcomp", "ListComp"), ("parse_setcomp", "SetComp")):
+        child, lift = ("genexp_element", "element") if name == "parse_genexp" else ("parse_named_expression", "named")
+        item = f"(λ ready. known.{child}-found.ensures.named (clauserun.{lift} level _ _ _ _ ready))"
+        cases = {"-then-not-at": "(λ p pos. inr (grind default_tactic))"}
+        for path, term in child_call(child, after, item).items():
+            cases[path] = f"(λ p pos. inl (grind default_tactic, {term}))"
+        facts = native_choices.descending(cases)
+        paths(target, "parser/expression", name, pattern_signature(name), "Comprehension", result,
+              result.lower() + "_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True,
+              evidence=facts, label="comprehension", domain=("ClauseRun", "inputs"))
+
+
 def comprehension_clauses(target):
     repeat_nodes(target, "parser/comprehension", "repeat_for_if_clause", "parse_for_if_clause",
                  "ClauseRun", "clauses", explicit_frame=True)
@@ -7154,7 +7180,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "NodeRun", "ParameterRun", "ForClauses", "ClauseRun", "DefaultRun", "ParameterSlash",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "NodeRun", "ParameterRun", "ForClauses", "ClauseRun", "Comprehension", "DefaultRun", "ParameterSlash",
                "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry", "FunctionParameters", "FunctionHeader",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
@@ -7363,6 +7389,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     case_block(target)
     comprehension_clause(target)
     comprehension_clauses(target)
+    comprehension_displays(target)
     match_statement(target)
     pattern_pairs(target)
     pattern_loop(target)

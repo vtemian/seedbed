@@ -2994,6 +2994,14 @@ miss when the loop makes no progress. The loop retains the target
 nesting index across all clauses. It shares the proof of advancing
 node pushes in `linked/NodeRun.antt` with plain parameters.
 
+`linked/Comprehension.antt` compares generator expressions, list
+comprehensions and set comprehensions. Only a generator expression
+uses the element parser without the extra descent for a named
+expression. Each form checks its closing token before storing the
+clause list. It counts that token in the final node's range. The
+element and the clauses use the selected expression and target
+input conditions.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

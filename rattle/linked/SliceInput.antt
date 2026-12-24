@@ -61,8 +61,11 @@ mod _ (F : Domain) where
   assign xs old i d = (Has old.tokens i rt.Name × Has old.tokens (i + 1) rt.token-TokenKind.ColonEqual) →
       F xs old (i + 2) d
 
+  abbrev pub Element : Domain
+  Element = choice parse-assignment-expression (descent assign) F
+
   abbrev pub Named : Domain
-  Named = descent (choice parse-assignment-expression (descent assign) F)
+  Named = descent Element
 
   abbrev pub One : Domain
   One = descent (choice slice-range (Required F) Named)
