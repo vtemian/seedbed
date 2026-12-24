@@ -247,6 +247,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertIn("way.primary_raw.ensures.member n", proof)
         self.assertEqual(proof.count("known.subscript-found.ensures.member n"), 3)
+        self.assertEqual(proof.count("known.call_with_generator-found.ensures.member n"), 7)
         self.assertEqual(proof.count("known.attribute-found.ensures.member"), 9)
         self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 4)
         self.assertIn("known.element-value.value", proof)
@@ -1357,7 +1358,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 3)
         self.assertEqual(proof.count("known.add_list-keywords.ensures.model"), 2)
         for child, label, count in (("attribute", "target_attr", 9), ("subscript", "target_sub n", 7),
-                                    ("generator", "target_call", 5), ("call", "target_call", 3)):
+                                    ("generator", "target_call n", 5), ("call", "target_call", 3)):
             self.assertEqual(proof.count(f"known.t_primary_{child}-found.ensures.{label}"), count)
         self.assertEqual(proof.count("known.t_primary_atom.ensures.target_base"), 1)
 

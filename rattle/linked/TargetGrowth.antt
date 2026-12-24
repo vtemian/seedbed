@@ -11,7 +11,7 @@ from Rattle.seedbed_python.specs.ChildNode use Depth
 from Rattle.seedbed_python.specs.DisplayChoice use Allowed
 from Rattle.seedbed_python.specs.DisplayInput use Allowed as Nested
 from Rattle.seedbed_python.specs.Dotted use Left
-from Rattle.seedbed_python.specs.ExpressionEntry use roll, inputs
+from Rattle.seedbed_python.specs.ExpressionEntry use inputs
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim
 from Rattle.seedbed_python.specs.GuardedGrowth use Start, map_tail
 from Rattle.seedbed_python.specs.IndexGrowth use ActiveAt, PrimaryAt, LookupAt, left_at, lift
@@ -50,7 +50,7 @@ mod _ (n : ℕ) (xs : List ℕ) (i d : ℕ) where
   First = Nested (inputs n) n
 
   abbrev Later : Domain
-  Later = (start.plan First (start.index (roll n))).1
+  Later = start.Later (inputs n) n
 
   later : (s : Parser) → Later xs s i d → Progress (suc n) xs s i d
   later s h =

@@ -1838,7 +1838,7 @@ def target_calls(target):
               MEMO_ARGS[:-1], recursive=True, label="target_call",
               evidence={k: f"(λ {bind}. {term})" for k, term in body.items()})
     labels = {"t_primary_attribute": "target_attr", "t_primary_subscript": "target_sub n",
-              "t_primary_generator": "target_call 0", "t_primary_call": "target_call"}
+              "t_primary_generator": "target_call n", "t_primary_call": "target_call"}
     facts = native_choices.ordered((*labels, "t_primary_atom"), lambda child, tail: choice_evidence(
         child, tail, f"known.{child}-found.ensures.{labels[child]}"), "known.t_primary_atom.ensures.target_base")
     paths(target, "parser/target", "t_primary_raw", pattern_signature("t_primary_raw"), "TargetCalls", "Raw",
@@ -1874,7 +1874,7 @@ def primary_raw(target):
           "attribute_model", tuple(k for k in member if k), MEMO_ARGS[:-1], recursive=True, evidence=member, label="member")
     actions = ("attribute", "call_with_generator", "call", "subscript", "parse_atom")
     facts = native_choices.ordered(actions, lambda child, tail: choice_evidence(
-        child, tail, f"known.{child}-found.ensures.member" + {"subscript": " n", "call_with_generator": " 0"}.get(child, "")),
+        child, tail, f"known.{child}-found.ensures.member" + (" n" if child in ("subscript", "call_with_generator") else "")),
         "known.parse_atom.ensures.display")
     paths(target, "parser/expression", "primary_raw", pattern_signature("primary_raw"), "Subscript", "Primary",
           "primary_raw_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="member",

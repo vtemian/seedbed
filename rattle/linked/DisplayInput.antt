@@ -89,4 +89,4 @@ mod _ (P : Domain × Domain) (n : ℕ) where
       (¬ Has old.tokens i rt.Lbrace)
 
   abbrev pub Later : Domain
-  Later = Progress Allowed (open_at rt.Lsqb (Slices P.0))
+  Later = Progress (comp.generator P).1 Allowed (open_at rt.Lsqb (Slices P.0))

@@ -13,6 +13,7 @@ from Rattle.seedbed_python.specs.ExpressionEntry use roll, inputs
 from Rattle.seedbed_python.specs.SliceChoice use named
 from Rattle.seedbed_python.specs.ChildNode use Depth
 from Rattle.seedbed_python.specs.Dotted use Left
+from Rattle.seedbed_python.specs.GeneratorCall use Open as Generator
 from Rattle.seedbed_python.specs.Guarded use Domain
 from Rattle.seedbed_python.specs.GuardedGrowth use Track, Grow, Tail, map_tail
 from Rattle.seedbed_python.specs.Memo use found
@@ -31,7 +32,7 @@ abbrev Tag : Type 0
 Tag = rt.parser-Memoized
 
 abbrev pub Later : ℕ → Domain
-Later n = Progress Allowed (Open n)
+Later n = Progress (Generator n) Allowed (Open n)
 
 mod _ (n : ℕ) (xs : List ℕ) where
   star : (s : Parser) (i d : ℕ) → nested.Star (roll n) xs s i d → expressions.star.1 xs s i d
@@ -80,21 +81,26 @@ mod _ (xs : List ℕ) (i d : ℕ) where
       (a.0, λ mid eq seen. absurd (a.1 (grind only (eq, seen))),
           λ mid eq seen. absurd (a.2 (grind only (eq, seen))), a.3)
 
-  mod _ (A : Domain) (to_atom : (s : Parser) → A xs s i d → Allowed xs s i d) (n : ℕ) where
-    later : (s : Parser) → Progress A (Open n) xs s i d → Later n xs s i d
+  absent : (n : ℕ) (s : Parser) (j : ℕ) → Generator zero xs s j d → Generator n xs s j d
+  absent zero s j h = h
+  absent (suc n) s j h = λ m eq p pos seen. absurd (h seen)
+
+  mod _ (A : Domain) (to_atom : (s : Parser) → A xs s i d → Allowed xs s i d) (n g : ℕ)
+      (convert : (s : Parser) (j : ℕ) → Generator g xs s j d → Generator n xs s j d) where
+    later : (s : Parser) → Progress (Generator g) A (Open n) xs s i d → Later n xs s i d
     later s h =
         (h.0, λ t miss.
           let a = h.1 t miss in
-          (a.0, λ u miss.
+          ((a.0.0, λ mid z done. convert mid z.end (a.0.1 mid z done)), λ u miss.
             let b = a.1 u miss in
             (b.0, λ v miss.
               let c = b.1 v miss in
               (c.0, λ w miss. to_atom w (c.1 w miss)))))
 
     extend : (fuel : ℕ) (mid : Parser) (best : rt.parser-Memo) (j : ℕ) →
-        Tail primary A (Progress A (Open n)) xs i d rt.Primary fuel mid best j →
+        Tail primary A (Progress (Generator g) A (Open n)) xs i d rt.Primary fuel mid best j →
         Tail primary Allowed (Later n) xs i d rt.Primary fuel mid best j
-    extend = map_tail primary A (Progress A (Open n)) xs i d rt.Primary Allowed (Later n) to_atom later
+    extend = map_tail primary A (Progress (Generator g) A (Open n)) xs i d rt.Primary Allowed (Later n) to_atom later
 
 mod _ (w : Memoized) (P : ℕ → Domain) where
   abbrev pub ActiveAt : List ℕ → Parser → ℕ → ℕ → Tag → Parser → rt.parser-Memo → ℕ → Type 0
@@ -141,7 +147,8 @@ primary_entry xs old new i d r h n =
     entry.primary_entry Basic (Enabled (Open n)) xs old new i d r
         (h.0, λ pos. let a = h.1 pos in
           (a.0, a.1, (a.2.0, λ tag ready. a.2.1 n tag (λ fresh fuel.
-              extend xs i a.0 Basic (allow xs i a.0) n fuel old rt.NoMatch i (ready fresh fuel)))))
+              extend xs i a.0 Basic (allow xs i a.0) n zero (absent xs i a.0 n)
+                  fuel old rt.NoMatch i (ready fresh fuel)))))
 
 abbrev pub Nested : Evidence
 Nested xs old new i d r = (n : ℕ) → entry.From (nested.Allowed (inputs n) n) (nested.Later (inputs n) n) xs old new i d r
@@ -153,8 +160,8 @@ nested_primary xs old new i d r h n =
     entry.primary_entry (nested.Allowed (inputs n) n) (nested.Later (inputs n) n) xs old new i d r
         (h.0, λ pos. let a = h.1 pos in
           (a.0, a.1, (a.2.0, λ tag ready. a.2.1 (suc n) tag (λ fresh fuel.
-              extend xs i a.0 (nested.Allowed (inputs n) n) (lift n xs i a.0) (suc n) fuel old rt.NoMatch i
-                  (ready fresh fuel)))))
+              extend xs i a.0 (nested.Allowed (inputs n) n) (lift n xs i a.0) (suc n) (suc n)
+                  (λ s j q. q) fuel old rt.NoMatch i (ready fresh fuel)))))
 
 abbrev pub Display : Evidence
 Display xs old new i d r = (n : ℕ) → entry.From Allowed (Later n) xs old new i d r

@@ -13,6 +13,7 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ChildNode use Call
 from Rattle.seedbed_python.specs.DisplayChoice use Allowed
 use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.GeneratorCall use Open as Generator
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, prove
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Ordered use Evidence
@@ -34,7 +35,7 @@ target_call = skip key parse_t_primary parse_tprimary_eq Seed lpar t_primary-cal
     (λ z src s p b away. rejected (state_code step_code) s z.end lpar _ (miss s) away)
 
 abbrev plan : ℕ → Plan word_code project.tree-NodeId
-plan n = start.plan Allowed (Open n)
+plan n = start.plan (Generator n) Allowed (Open n)
 
 abbrev pub Progress : ℕ → Domain
 Progress n = (plan n).1

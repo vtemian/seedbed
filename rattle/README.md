@@ -1230,10 +1230,9 @@ Otherwise the final subscript gets the caller's context.
 
 `linked/TargetCalls.antt` follows the target dispatch through
 attribute, subscript, generator, call and atom in order. Each miss
-passes its state to the next choice. As for expression primaries,
-the call proofs currently require that a successful recursive
-lookup does not end at an opening parenthesis. The generator
-can still fail on depth before inspecting that token.
+passes its state to the next choice. A generator match must
+pass the target lookahead before allocation. The ordinary call
+alternative still requires an absent opening parenthesis.
 
 `linked/TargetGrowth.antt` connects `parse_t_primary` to the same
 growth loop as expression primaries. A fresh entry starts with
@@ -1426,9 +1425,10 @@ rounds, including stops, errors and nonadvancing results.
 parsing. After an attribute miss, `linked/PrimaryTail.antt` follows
 the generator call, ordinary call and subscript in order. Each
 child needs a cached primary or zero depth. On a primary match
-the call rules require an absent opening parenthesis. The
-generator rule can still return a depth error. If every alternative
-misses, the fallback uses the atom condition in the last parser state.
+the generator rule can consume a comprehension. The ordinary
+call alternative still requires an absent opening parenthesis.
+If every alternative misses, the fallback uses the atom condition
+in the last parser state.
 
 `linked/GeneratorCall.antt` compares `call_with_generator` and
 `t_primary_generator` at each comprehension level. After a match,
@@ -1436,7 +1436,9 @@ the target version checks for another suffix before storing either
 list. Both versions store the singleton argument before the empty
 keywords, propagate each allocation failure and finish the call
 at the end returned by the generator. Index zero recovers the
-absent-parenthesis case used in the raw alternatives.
+absent-parenthesis case. Positive levels of both primary parsers
+use the preceding expression and target level for the generator
+and retain it through recursive growth.
 
 `linked/Subscript.antt` follows a matching opening square bracket
 through `parse_slices` and checks the closing bracket in the
