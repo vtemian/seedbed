@@ -54,6 +54,8 @@ mod declaration_tests;
 mod declarations;
 mod decorator;
 mod decorators;
+#[cfg(test)]
+mod doc_stack_tests;
 mod enumeration;
 #[cfg(test)]
 mod enumeration_tests;
