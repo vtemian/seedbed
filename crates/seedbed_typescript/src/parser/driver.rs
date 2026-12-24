@@ -97,6 +97,7 @@ mod interface;
 #[cfg(test)]
 mod interface_tests;
 mod jsdoc;
+mod jsdoc_type;
 mod jsx_attribute;
 mod jsx_box;
 mod jsx_choice;
@@ -257,6 +258,8 @@ enum TypeFrame {
     Heritage(heritage::Phase),
     Alias(type_alias::Phase),
     DocList(list::Head),
+    DocPath(jsdoc_type::Head),
+    DocTyped(jsdoc_type::Head, Option<Span>),
     DocSignature(jsdoc::Lead),
     DocResult(jsdoc::Lead, crate::parser::full::Items, usize),
     TypeLiteral(usize, Span, Context),
@@ -1055,6 +1058,7 @@ fn enter(src: Input<'_>, state: &mut Parser, request: Request, rule: Rule) -> St
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
         Rule::Node(NodeRule::JsdocFunctionType) => jsdoc::start(src, state, inner),
         Rule::Node(NodeRule::JsdocParameter) => jsdoc::parameter(src, state.mode, inner),
+        Rule::Node(NodeRule::JsdocParameterType) => jsdoc_type::start(state, inner),
         Rule::Delimited(DelimitedRule::JsdocParameters) => jsdoc::parameters(src, state, inner),
         Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
         Rule::Node(NodeRule::TypeQuery) => type_query::start(src, state, inner),
@@ -1169,6 +1173,8 @@ fn resume_type(src: Input<'_>, state: &mut Parser, frame: TypeFrame, reply: Repl
         TypeFrame::Heritage(phase) => heritage::resume(src, state, phase, reply),
         TypeFrame::Interface(phase) => interface::resume(src, state, phase, reply),
         TypeFrame::DocList(head) => jsdoc::after_item(src, state, head, reply),
+        TypeFrame::DocPath(head) => jsdoc_type::after_path(src, state, head, reply),
+        TypeFrame::DocTyped(head, dots) => jsdoc_type::after_operand(src, state, head, dots, reply),
         TypeFrame::DocSignature(lead) => jsdoc::after_parameters(src, state, lead, reply),
         TypeFrame::DocResult(lead, items, stop) => {
             jsdoc::after_result(state, lead, items, stop, reply)

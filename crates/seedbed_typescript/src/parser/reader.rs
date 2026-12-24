@@ -22,6 +22,18 @@ pub(super) struct Packet {
     pub(super) raw: Token,
 }
 
+impl Input<'_> {
+    pub(super) fn with_entry(self, pos: usize) -> Self {
+        match self.entry {
+            Some(_) => self,
+            None => Self {
+                src: self.src,
+                entry: Some(pos),
+            },
+        }
+    }
+}
+
 impl Reader {
     fn star(self, src: &[u8], pos: usize) -> Option<Token> {
         if let Some(entry) = self.entry
