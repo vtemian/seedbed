@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverMemberPath
+import Proofs.TypeScript.Parser.DriverMemberHint
 import Spec.TypeScript.Full.CallEval
 open Aeneas Aeneas.Std Result
 
@@ -20,16 +21,18 @@ def Projects (p : Path) (u : full.Parser) (stop : Usize)
     some (p.build stop action)
 
 theorem Ready.append_spec (h : p.Ready t) (recur : p.Recur) (stop : Usize)
-    (action : Full.Access) (kind : full.Kind) (tr : Initial.Derivation)
+    (action : Full.Access) (kind : full.Kind) (label : String) (raw : Initial.Derivation)
     (grow : full.Extends t u) (progress : p.cursor < stop.val ∧ stop.val ≤ p.source.length)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens)
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ raw.observed)
+    (seg : Initial.Doc.Logical p.source.bytes p.ctx.mode p.cursor stop.val raw.tokens)
     (decode : p.Projects u stop action kind) :
     append p.src u p.input stop kind ⦃ next out =>
-      p.sends (.hit (.inl ⟨action, stop.val⟩) stop.val tr) next out ⦄ := by
+      p.sends (.hit (.inl ⟨action, stop.val⟩) stop.val
+        (recorded p.head.owner label p.cursor stop.val raw)) next out ⦄ := by
+  let tr := recorded p.head.owner label p.cursor stop.val raw
   have span : (p.build stop action).span = specSpan (p.parent stop kind).span := by
     rw [build, Full.Suffix.apply, Full.Suffix.build_span, h.rel.2.1]
     rfl
-  have remaining := Full.access_remaining (src := p.source.bytes) p.enough progress.1 progress.2
   unfold append
   apply WP.spec_bind (push_spec (n := p.parent stop kind) grow.2.1 p.wide decode span)
   rintro ⟨r, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨item, rfl, rel⟩)⟩
@@ -38,16 +41,9 @@ theorem Ready.append_spec (h : p.Ready t) (recur : p.Recur) (stop : Usize)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done
     exact ⟨(h.ext.trans grow).trans more, Or.inl size⟩
-  have log : out.log.tokens.map specToken =
-      p.s.log.tokens.map specToken ++ (p.first.append tr).tokens := by
-    simp [same, tokens, h.tokens, Initial.Derivation.append]
-  have atStop : stop.val = item.span.stop.val := rel.1
-  have next := recur out item _ (p.first.append tr) ((h.ext.trans grow).trans more)
-    ⟨rfl, rel.2⟩ log (by rw [← atStop]; exact remaining)
-  rw [← atStop] at next
   simp only [sends, output, finish, ite_eq_right (Nat.not_le.mpr progress.1),
     Full.prependReply_append]
-  exact next
+  exact h.loop_mark recur label (grow.trans more) rel (by rw [same, tokens]) seg progress
 
 theorem Ready.parent_bounds (h : p.Ready t) {stop : Usize} {kind : full.Kind}
     (progress : p.cursor < stop.val ∧ stop.val ≤ p.source.length) :

@@ -67,7 +67,8 @@ private theorem Ready.angles_spec (h : p.Ready t) (recur : p.Recur) :
       simp only [Following.check, failed, Std.bind_ok, WP.spec_ok, rel.outer]
       exact Delivers.done ⟨grow, rfl⟩
     | Absent =>
-      exact h.append_spec recur _ (.instantiation value.items) _ _ more progress tokens
+      exact h.append_spec recur _ (.instantiation value.items) _ "instantiation" tr more progress tokens
+        (by rw [← rel.cursor]; exact Full.Read.run_logical (src := p.source) h.bounds.2 hit)
         (h.instantiation_projects more progress rel.inner.2)
 
 theorem Ready.non_null_spec (h : p.Ready t) (recur : p.Recur) :
@@ -111,15 +112,14 @@ theorem Ready.non_null_spec (h : p.Ready t) (recur : p.Recur) :
       rw [bang]
       decide
     have progress := reader.scan_progress scan ne
-    step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log x h.ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
       exact ⟨h.ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h.ext.2.1))⟩
     have grow := full.Extends.append_log (s := t) hv ht
-    let tr : Initial.Derivation :=
-      ⟨[specToken x], [⟨p.site.rule, "non_null", p.cursor, x.span.stop.val⟩]⟩
-    exact h.append_spec recur x.span.stop .nonNull (.NonNullExpression p.left.id) tr grow
-      progress (by simp [ht, tr]) (h.bang_projects grow progress)
+    exact h.append_spec recur x.span.stop .nonNull (.NonNullExpression p.left.id) "non_null"
+      {tokens := [specToken x]} grow progress (by simp [ht])
+      (Initial.Doc.Logical.one scan) (h.bang_projects grow progress)
 
 end seedbed_typescript.parser.driver.member.Path

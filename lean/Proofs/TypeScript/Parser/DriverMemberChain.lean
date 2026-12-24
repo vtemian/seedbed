@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverChainApply
+import Proofs.TypeScript.Parser.DriverMemberHint
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.member.Path
@@ -19,16 +20,16 @@ private theorem first_lt {src : Full.Read.Input} {depth pos stop : Nat} {ctx : I
   | succ => exact (Full.optionalChain_order hit).1
 
 theorem Ready.after_chain_spec (h : p.Ready t) (recur : p.Recur)
+    (owner : p.head.owner = .Left)
     (more : full.Extends t u) {parts : full.Chain} {c : Initial.Chain Full.Node}
     {stop : Nat} {tr : Initial.Derivation}
     (hit : p.read .optional_chain p.ctx p.cursor = .hit c stop tr)
     (rel : full.ChainRel p.source u parts c stop)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     after_chain p.src u p.input (.Ok (.Chain parts)) ⦃ next out =>
       p.sends (.hit (.inr c) stop
         { tr with marks := ⟨.left_hand_side, "optional", p.cursor, stop⟩ :: tr.marks }) next out ⦄ := by
   have progress := Full.Read.incremental_progress (r := .optional_chain) rfl h.bounds.2 hit
-  have remaining := Full.access_remaining p.enough progress.1 progress.2
   simp only [after_chain, p.context]
   apply WP.spec_bind (chain.apply_spec (ctx := p.ctx) more.2.1 p.wide (h.rel.grow more) rel
     (first_lt hit))
@@ -36,13 +37,9 @@ theorem Ready.after_chain_spec (h : p.Ready t) (recur : p.Recur)
   · simp only [failed, Std.bind_ok]
     erw [WP.spec_ok]
     exact Delivers.done ⟨(h.ext.trans more).trans ext, Or.inl size⟩
-  let trace := p.first.append
-    { tr with marks := ⟨.left_hand_side, "optional", p.cursor, stop⟩ :: tr.marks }
-  have log : out.log.tokens.map specToken = p.s.log.tokens.map specToken ++ trace.tokens := by
-    simp [same, tokens, h.tokens, Initial.Derivation.append, trace]
-  have next := recur out item _ trace ((h.ext.trans more).trans ext)
-    ⟨rfl, result.2⟩ log (by rw [← result.1]; exact remaining)
-  rw [← result.1] at next
+  have seg := Full.Read.run_logical (src := p.source) h.bounds.2 hit
+  have next := h.loop_mark recur "optional" (more.trans ext) result (by rw [same, tokens]) seg progress
+  simp only [recorded, owner, Owner.site] at next
   simp only [sends, output, finish, ite_eq_right (Nat.not_le.mpr progress.1),
     Full.prependReply_append]
   exact next

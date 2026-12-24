@@ -10,7 +10,8 @@ variable {p : Path} {t : full.Parser}
 
 private theorem Ready.after_dot (h : p.Ready t) (recur : p.Recur)
     (dot : token.Token) (step : p.cursor < dot.span.stop.val ∧ dot.span.stop.val ≤ p.source.length)
-    {u : full.Parser} (ext : full.Extends t u) (ht : u.log.tokens = t.log.tokens ++ [dot]) :
+    (single : Initial.Doc.Logical p.source.bytes p.ctx.mode p.cursor dot.span.stop.val [specToken dot])
+    {u : full.Parser} (ext : full.Extends t u) (ht : u.log.entries = t.log.entries ++ [trace.blank dot]) :
     property p.src u p.input dot.span.stop ⦃ next =>
       p.sends (Full.accessProperty p.source p.ctx p.site p.read p.cursor (specToken dot)) next u ⦄ := by
   have mode := h.mode.trans (congrArg specMode ext.1.symm)
@@ -64,9 +65,12 @@ private theorem Ready.after_dot (h : p.Ready t) (recur : p.Recur)
       rw [hit, rel.1]
       simp only [after_property, Initial.cutReply, Initial.prependReply, Full.accessChild]
       refine h.append_spec recur item.span.stop (.property node)
-        (.PropertyAccessExpression p.left.id item.id) _ grow progress ?_
+        (.PropertyAccessExpression p.left.id item.id) "property"
+        (Initial.Derivation.append {tokens := [specToken dot]} tr) grow progress ?_ ?_
         (h.property_projects grow progress rel.2.2)
-      simp [tokens, ht, Initial.Derivation.append]
+      · simp [tokens, ht]
+      · rw [← rel.1]
+        exact single.append (Full.Read.run_logical (src := p.source) step.2 hit)
 
 theorem Ready.common_spec (h : p.Ready t) (recur : p.Recur) :
     common p.src t p.input ⦃ next u =>
@@ -103,12 +107,13 @@ theorem Ready.common_spec (h : p.Ready t) (recur : p.Recur) :
       rw [hd]
       decide
     simp only [ite_eq_left hd]
-    step with trace.Trace.trace_push_spec t.log dot h.ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log dot h.ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
       exact ⟨h.ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h.ext.2.1))⟩
     apply WP.spec_bind (h.after_dot recur dot (reader.scan_progress scan ne)
+      (Initial.Doc.Logical.one scan)
       (u := { t with log }) (full.Extends.append_log hv ht) ht)
     intro next ans
     rw [WP.spec_ok]

@@ -8,7 +8,7 @@ open Spec.TypeScript
 
 variable {p : Path} {t : full.Parser}
 
-private theorem Ready.chain_spec (h : p.Ready t) (recur : p.Recur) :
+private theorem Ready.chain_spec (h : p.Ready t) (recur : p.Recur) (owner : p.head.owner = .Left) :
     p.sends (Full.accessOptional p.ctx .left p.read p.cursor)
       (.Call (.Chain .OptionalChain) p.child (.Members (.Chain p.input))) t := by
   rw [Full.accessOptional]
@@ -21,7 +21,7 @@ private theorem Ready.chain_spec (h : p.Ready t) (recur : p.Recur) :
   | Ok =>
     obtain ⟨c, stop, tr, hit, ⟨parts, rfl, rel⟩, tokens⟩ := result
     rw [hit, resume, resume_member]
-    exact h.after_chain_spec recur more hit rel tokens
+    exact h.after_chain_spec recur owner more hit rel tokens
   | Err err =>
     cases err with
     | Pending target =>
@@ -43,14 +43,14 @@ theorem Ready.suffix_spec (h : p.Ready t) (recur : p.Recur) :
   cases owner : p.head.owner <;>
     simp only [suffix, input, site, owner, Owner.site, request, Std.bind_ok, WP.spec_ok]
   · exact h.close
-  · exact h.chain_spec recur
+  · exact h.chain_spec recur owner
 
 private theorem Ready.restore {u : full.Parser} (h : p.Ready t) (recur : p.Recur) (grow : full.Extends t u) :
     (do let log ← u.log.rewind t.log.live
         let k ← suffix p.input
         ok (k, { u with log })) ⦃ next out =>
       p.sends (Full.accessOptional p.ctx p.site p.read p.cursor) next out ⦄ := by
-  apply WP.spec_bind (trace.Trace.rollback h.ext.2.1 grow.2.1 grow.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h.ext.2.1 grow.2.1 grow.2.2.2)
   rintro log ⟨ok, _, same⟩
   have more : full.Extends t { u with log } := ⟨grow.1, ok, grow.2.2.1, by simp [same]⟩
   apply WP.spec_bind ((h.move more same).suffix_spec recur)
@@ -117,7 +117,7 @@ theorem Ready.preview_spec (h : p.Ready t) (recur : p.Recur) :
       obtain ⟨_, _, _, hit, ⟨_, _, rfl, _⟩, _⟩ := result
       rw [hit]
       simp only [after_preview]
-      apply WP.spec_bind (trace.Trace.rollback h.ext.2.1 more.2.1 more.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h.ext.2.1 more.2.1 more.2.2.2)
       rintro log ⟨ok, live, same⟩
       have grow : full.Extends t { u with log } := ⟨more.1, ok, more.2.2.1, by simp [same]⟩
       simp only [request, Std.bind_ok, WP.spec_ok]

@@ -43,7 +43,8 @@ theorem Ready.tag_spec (h : p.Ready t) (recur : p.Recur) :
     rw [rel.1] at progress
     rw [hit, rel.1]
     simp only [after_tag, Full.accessChild, Initial.choiceReply]
-    exact h.append_spec recur _ (.tagged value) _ _ more progress tokens
+    exact h.append_spec recur _ (.tagged value) _ "tagged" tr more progress tokens
+      (by rw [← rel.1]; exact Full.Read.run_logical (src := p.source) h.bounds.2 hit)
       (h.tagged_projects more progress rel.2.2)
 
 theorem Ready.element_spec (h : p.Ready t) (recur : p.Recur) :
@@ -85,7 +86,8 @@ theorem Ready.element_spec (h : p.Ready t) (recur : p.Recur) :
     rw [rel.1] at progress
     rw [hit, rel.1]
     simp only [after_element, Full.accessChild, Initial.choiceReply]
-    exact h.append_spec recur _ (.element value) _ _ more progress tokens
+    exact h.append_spec recur _ (.element value) _ "element" tr more progress tokens
+      (by rw [← rel.1]; exact Full.Read.run_logical (src := p.source) h.bounds.2 hit)
       (h.element_projects more progress rel.2.2.2)
 
 end seedbed_typescript.parser.driver.member.Path

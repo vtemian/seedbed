@@ -43,12 +43,12 @@ abbrev read (p : Path) := Full.Read.run (Full.incremental Full.driverRules) p.so
 structure Ready (p : Path) (t : full.Parser) : Prop where
   ext : full.Extends p.s t
   rel : full.NodeRel p.source t p.left p.value p.cursor
-  tokens : t.log.tokens.map specToken = p.s.log.tokens.map specToken ++ p.first.tokens
+  tokens : trace.view t.log.entries = trace.view p.s.log.entries ++ p.first.observed
 
 variable {p : Path} {t u : full.Parser}
 
 theorem Ready.move (h : p.Ready t) (grow : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : p.Ready u :=
+    (same : u.log.entries = t.log.entries) : p.Ready u :=
   ⟨h.ext.trans grow, h.rel.grow grow, by rw [same, h.tokens]⟩
 
 theorem Ready.bounds (h : p.Ready t) :
@@ -77,7 +77,7 @@ abbrev sends (p : Path) (answer : Initial.Reply Full.AccessGroup) (next : Step) 
 theorem Ready.close (h : p.Ready t) : p.sends (.fail .miss) (.Done (.Ok (.Node p.left))) t := by
   apply Delivers.done
   refine ⟨h.ext, p.value, p.cursor, p.first.append {}, rfl, ⟨p.left, rfl, h.rel⟩, ?_⟩
-  simp [Initial.Derivation.append, h.tokens]
+  simp [h.tokens]
 
 theorem Ready.runChild (h : p.Ready t) (k : rule.Rule)
     (hc : EntryContext p.source t (rule.decode k) p.child.context p.ctx) :
@@ -89,7 +89,7 @@ theorem Ready.runChild (h : p.Ready t) (k : rule.Rule)
 def Recur (p : Path) : Prop :=
   ∀ (u : full.Parser) (item : full.Parsed) (node : Full.Node) (tr : Initial.Derivation),
     full.Extends p.s u → full.NodeRel p.source u item node item.span.stop.val →
-    u.log.tokens.map specToken = p.s.log.tokens.map specToken ++ tr.tokens →
+    trace.view u.log.entries = trace.view p.s.log.entries ++ tr.observed →
     p.source.length - item.span.stop.val < p.fuel →
     tail p.src u ⟨p.head, item⟩ ⦃ next out => Delivers p.src (p.depth + 1) (nodePost p.src p.s
       (Initial.prependReply tr (Full.accessRest p.source p.ctx p.site p.read node
