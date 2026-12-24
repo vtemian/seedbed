@@ -21,9 +21,9 @@ private def unaryOp (k : TokenKind) : Bool :=
 private theorem unary_op_eq (k : token.TokenKind) : unary_op k = ok (unaryOp (specTokenKind k)) := by
   cases k <;> rfl
 
-private theorem start_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem start_eq (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (hm : ctx.mode = specMode s.mode)
-    (hc : q.context = full.project ctx) (eq : scanner.scan src q.pos .Normal s.mode = ok (.Ok t)) :
+    (hc : q.context = full.project ctx) (eq : reader.scan src q.pos .Normal s.mode = ok (.Ok t)) :
     start src s q =
       if unaryOp (specTokenKind t.kind) then operand s q t
       else ok (.Call (.Node .AwaitExpression) q
@@ -45,13 +45,13 @@ private theorem start_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
           simp [Std.bind_ok, hm, specMode, full.project, entry, full.projectEntry, kind_eq, beq, c,
             show specTokenKind .Less = .less by rfl] <;> rfl
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .unary_expression ctx q.pos.val)) next u ⦄ := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src q.pos .Normal s.mode)
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src q.pos .Normal s.mode)
   simp only [specGoal, ← hm] at hs
   rw [Full.run_incremental_unary_expression _ rfl rfl, Full.unaryReply, ← hs]
   cases item with
