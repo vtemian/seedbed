@@ -456,7 +456,7 @@ inductive token.Mode where
 | Tsx : token.Mode
 
 /-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 125:0-129:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 126:0-130:1
     Visibility: public -/
 structure parser.Parser where
   mode : token.Mode
@@ -464,7 +464,7 @@ structure parser.Parser where
   arena : tree.Arena
 
 /-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 90:0-93:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 91:0-94:1
     Visibility: public -/
 structure parser.Parsed where
   id : tree.NodeId
@@ -747,7 +747,7 @@ inductive scanner.jsdoc.PathName where
 | Escaped : scanner.jsdoc.PathName
 
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 50:0-53:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 51:0-54:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
@@ -763,7 +763,7 @@ inductive name_role.NameRole where
 | GenericType : name_role.NameRole
 
 /-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 95:0-98:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 96:0-99:1
     Visibility: public -/
 structure parser.Delimited where
   span : text.Span
@@ -1870,6 +1870,24 @@ inductive parser.dispatch.Value where
 | Access : parser.full.Suffix → parser.dispatch.Value
 | Chain : parser.full.Chain → parser.dispatch.Value
 | Terminator : parser.terminator.Terminator → parser.dispatch.Value
+
+/-- [seedbed_typescript::parser::reader::Packet]
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 19:0-22:1 -/
+structure parser.reader.Packet where
+  star : Option token.Token
+  raw : token.Token
+
+/-- [seedbed_typescript::parser::reader::Reader]
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 14:0-17:1 -/
+structure parser.reader.Reader where
+  mode : token.Mode
+  entry : Option Std.Usize
+
+/-- [seedbed_typescript::parser::reader::Input]
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 8:0-11:1 -/
+structure parser.reader.Input where
+  src : Slice Std.U8
+  entry : Option Std.Usize
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::Lead]
     Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 13:0-18:1 -/
