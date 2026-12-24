@@ -57,7 +57,7 @@ fn earlier_or_equal_incoming_candidate_wins() {
     };
     let parent = child(&file, Handle::Source, 0, 0).unwrap();
     let member = child(&file, parent, 2, 0).unwrap();
-    let hit = evaluate(&file, member, None).unwrap();
+    let hit = evaluate(src, &file, member, None).unwrap();
     assert_eq!((hit.span.start, hit.span.stop), (9, 11));
     for (start, priority, end) in [
         (8, hit.priority + 1, 10),
@@ -70,7 +70,7 @@ fn earlier_or_equal_incoming_candidate_wins() {
             priority,
             span: Span { start, stop: 10 },
         };
-        let best = evaluate(&file, member, Some(old)).unwrap();
+        let best = evaluate(src, &file, member, Some(old)).unwrap();
         assert_eq!(best.span.stop, end);
     }
 }

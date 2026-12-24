@@ -56,8 +56,24 @@ fn comma(file: &SourceFile, node: Handle) -> Option<Span> {
     None
 }
 
-pub(crate) fn check_jsx_check(file: &SourceFile, node: Handle) -> Option<Span> {
-    comma(file, node)
+pub(crate) struct Jsx {
+    pub(crate) duplicate: Option<Span>,
+    pub(crate) empty: Option<Span>,
+    pub(crate) comma: Option<Span>,
+}
+
+pub(crate) fn check_jsx_check(src: &[u8], file: &SourceFile, node: Handle) -> Jsx {
+    let problem = super::attribute::attribute_problem(src, file, node);
+    let (duplicate, empty) = match problem {
+        Some((true, span)) => (Some(span), None),
+        Some((false, span)) => (None, Some(span)),
+        None => (None, None),
+    };
+    Jsx {
+        duplicate,
+        empty,
+        comma: comma(file, node),
+    }
 }
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]

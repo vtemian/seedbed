@@ -1,3 +1,4 @@
+pub(crate) mod attribute;
 pub(crate) mod dialect;
 
 use crate::parser::full::SourceFile;

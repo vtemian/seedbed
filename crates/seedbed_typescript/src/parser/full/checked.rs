@@ -5,18 +5,21 @@ use crate::check::dialect::{Angle, check_angle_check, check_jsx_check};
 use crate::text::Span;
 
 pub const ENUM_MEMBER_PRIVATE_NAME: usize = 328;
+pub const JSX_REPEATED_NAME: usize = 329;
+pub const JSX_EMPTY_ATTRIBUTE: usize = 330;
 pub const JSX_COMMA_EXPRESSION: usize = 331;
 pub const ANGLE_ASSERTION: usize = 332;
 pub const ANGLE_ARROW: usize = 333;
 
 pub struct Suite<'a> {
+    src: &'a [u8],
     file: &'a SourceFile,
 }
 
 impl<'a> Suite<'a> {
     #[must_use]
-    pub fn new(_src: &[u8], file: &'a SourceFile) -> Self {
-        Self { file }
+    pub fn new(src: &'a [u8], file: &'a SourceFile) -> Self {
+        Self { src, file }
     }
 }
 
@@ -27,13 +30,20 @@ fn record(best: Option<Issue>, priority: usize, result: Option<Span>) -> Option<
     }
 }
 
-fn evaluate(file: &SourceFile, node: Handle, best: Option<Issue>) -> Option<Issue> {
+fn jsx(src: &[u8], file: &SourceFile, node: Handle, best: Option<Issue>) -> Option<Issue> {
+    let hit = check_jsx_check(src, file, node);
+    let best = record(best, JSX_REPEATED_NAME, hit.duplicate);
+    let best = record(best, JSX_EMPTY_ATTRIBUTE, hit.empty);
+    record(best, JSX_COMMA_EXPRESSION, hit.comma)
+}
+
+fn evaluate(src: &[u8], file: &SourceFile, node: Handle, best: Option<Issue>) -> Option<Issue> {
     let best = record(
         best,
         ENUM_MEMBER_PRIVATE_NAME,
         check_enum_member_check(file, node),
     );
-    let best = record(best, JSX_COMMA_EXPRESSION, check_jsx_check(file, node));
+    let best = jsx(src, file, node, best);
     let assertion = check_angle_check(file, node, Angle::Assertion);
     let best = record(best, ANGLE_ASSERTION, assertion);
     let arrow = check_angle_check(file, node, Angle::Arrow);
@@ -46,7 +56,7 @@ impl View for Suite<'_> {
     }
 
     fn visit(&self, node: Handle, _path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        evaluate(self.file, node, best)
+        evaluate(self.src, self.file, node, best)
     }
 }
 
