@@ -96,3 +96,7 @@ look s i =
       | inr hi ↦ (eof i, false, finish empty (grind only (hi)) (grind only (hi)))
     ] in
     (found.0, found.1, found.2, λ _ _ other. unique found.2 other)
+
+pub safe : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Look s i t line → t.kind ≤ 166 × ¬ (t.code ≡ 2321)
+safe (finish _ raw _) = scanner.safe raw

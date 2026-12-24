@@ -2,12 +2,11 @@ from RattleGenerated.Prelude use ℕ, List, Bool, length, [], ◌∷◌, ◌++�
 from Prim.Native.Nat use suc
 from std.List use append_assoc, append-nil
 from Rattle.seedbed_typescript.types use lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Lexeme use Trail, begin, next, Look, found as finish
+from Rattle.seedbed_typescript.specs.Lexeme use Trail, begin, next
 from Rattle.seedbed_typescript.specs.TokenProof use Walk, done, item, Exact, exact, eof
 from Rattle.seedbed_typescript.specs.SelectDriver use First, first
 from Rattle.seedbed_typescript.specs.WindowDriver use walk
-pub from Rattle.seedbed_typescript.specs.WindowDriver use window, look
-use Rattle.seedbed_typescript.specs.ScanDriver as scanner
+pub from Rattle.seedbed_typescript.specs.WindowDriver use window, look, safe
 
 trail : {s : List ℕ} {end i : ℕ} {pre ts : List Token} →
     Trail s pre i → Walk s end i ts → Trail s (pre ++ ts) end
@@ -21,10 +20,6 @@ tokenize s =
     let body : Trail s tokens.0 (length s) = trail begin tokens.1 in
     let ts = tokens.0 ++ [ eof (length s) ] in
     (ts, exact (tokens.0, body, refl), first (tokens.0, body, refl))
-
-pub safe : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
-    Look s i t line → t.kind ≤ 166 × ¬ (t.code ≡ 2321)
-safe (finish _ raw _) = scanner.safe raw
 
 pub agrees : {s : List ℕ} {ts : List Token} → Exact s ts → ts ≡ (tokenize s).0
 agrees {s} d = d.1 (tokenize s).0 (tokenize s).1.0

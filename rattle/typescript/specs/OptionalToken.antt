@@ -1,14 +1,14 @@
 from RattleGenerated.Prelude use ℕ, List, refl, inl, inr, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Take
-from Rattle.seedbed_typescript.specs.Cursor use point, Valid, Observed, Delimiter, ordinary, delimiter
+from Rattle.seedbed_typescript.specs.Cursor use point, Valid, Observed, Delimiter, ordinary, Absent, absent
 from Rattle.seedbed_typescript.specs.Fields use join, Output, left, separate, Item
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.Slots use Token, same-kind
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant, branch
 
 abbrev pub Missing : List ℕ → ℕ → ℕ → Type 0
-Missing s i k = (end : ℕ) → ¬ (Token s i k end)
+Missing s i k = Absent s i k
 
 abbrev pub Leaf : ℕ → ℕ → ℕ → View
 Leaf k start stop = add nil k start stop nil
@@ -32,7 +32,7 @@ exact a b k cur simple take =
               grind only (branch k a.token.start a.token.end nil a.nodes, hit.1, vacant a.nodes),
               grind only (h))
       | inr h ↦
-          (nil, inl (λ e d. h ((delimiter cur simple).1 (d.0, e, d.1)), grind only (take.1 h), refl),
+          (nil, inl (absent cur simple h, grind only (take.1 h), refl),
               grind only (take.1 h, vacant a.nodes), grind only (h))
     ]
 

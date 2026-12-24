@@ -3,7 +3,7 @@ from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.CompilerLookahead use DocStar
 from Rattle.seedbed_typescript.specs.Tokens use Significant
 from Rattle.seedbed_typescript.specs.Lexeme use Look
-from Rattle.seedbed_typescript.specs.RawDriver use look, safe
+from Rattle.seedbed_typescript.specs.WindowDriver use look, safe
 use Rattle.seedbed_typescript.specs.LookProof as raw
 
 pub data Scan (s : List ℕ) (i : ℕ) (doc : Bool) : Token → Bool → ℕ → Type 0 where

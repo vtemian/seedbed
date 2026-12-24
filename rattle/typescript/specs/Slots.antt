@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ℕ, List, [], refl, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Cursor use point, Valid, Observed, Delimiter, ordinary, delimiter
+from Rattle.seedbed_typescript.specs.Cursor use point, Valid, Observed, Delimiter, ordinary, Absent, absent, visible
 from Rattle.seedbed_typescript.specs.Fields use join, Item, Output, field, separate, left
 from Rattle.seedbed_typescript.specs.Forest use View, nil
 from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
@@ -19,15 +19,15 @@ Starts s i start = (stop k : ℕ) × Observed s i start stop k
 abbrev pub Optional : (ℕ → Type 0) → List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Optional category s i k stop v =
     (Token s i k stop × v ≡ nil) ⊎
-    (((end : ℕ) → ¬ (Token s i k end)) ×
+    (Absent s i k ×
         (start end : ℕ) × Starts s i start × Item category start end v × Token s end k stop)
 
 pub same-kind : {s : List ℕ} {i k j a b : ℕ} → Token s i k a → Token s i j b →
     ¬ (k ≡ 42) → ¬ (j ≡ 42) → k ≡ j × a ≡ b
 same-kind x y l r =
-    let a = x.1 in
-    let b = y.1 in
-    let eq = scan.same (scan.raw-read.1 a.2) (scan.raw-read.1 b.2)
+    let a = x.1.1 in
+    let b = y.1.1 in
+    let eq = scan.same a.2 b.2
         (grind only (l, a.5)) (grind only (r, b.5)) in
     grind only (eq, a.4, a.5, b.4, b.5)
 
@@ -37,9 +37,9 @@ end-agrees x y h = (same-kind x y h h).1
 before : {s : List ℕ} {i k start stop : ℕ} →
     Starts s i start → Token s i k stop → 1 < k → ¬ (k ≡ 42) → start < stop
 before x y positive h =
-    let a = x.2 in
-    let b = y.1 in
-    let lt = scan.before (scan.raw-read.1 a.2) (scan.raw-read.1 b.2)
+    let a = x.2.1 in
+    let b = y.1.1 in
+    let lt = scan.before a.2 b.2
         (grind only (h, b.5)) (grind only (positive, b.5)) in
     grind only (lt, a.3, b.4)
 
@@ -50,8 +50,8 @@ After i xs = (start stop : ℕ) × (v rest : View) × i ≤ start ×
 prepend : {category : ℕ → Type 0} {s : List ℕ} {i start stop : ℕ} {v : View} →
     Starts s i start → Item category start stop v → (rest : View) → After i (join v rest)
 prepend {start = start} {stop} {v} d h rest =
-    let room = (scan.bounds (scan.raw-read.1 d.2.2).1).0 in
-    (start, stop, v, rest, grind only (room.0, d.2.3), (h.0, h.1, refl, h.3), refl)
+    let room = (scan.bounds d.2.1.2.1).0 in
+    (start, stop, v, rest, grind only (room.0, d.2.1.3), (h.0, h.1, refl, h.3), refl)
 
 pub body : {category : ℕ → Type 0} {s : List ℕ} {i start stop : ℕ} {v : View} →
     Starts s i start → Item category start stop v → After i v
@@ -61,8 +61,8 @@ body d h = prepend d h nil
 pub prior : {category : ℕ → Type 0} {s : List ℕ} {i k j : ℕ} {u xs : View} →
     Optional category s i k j u → After j xs → After i (join u xs)
 prior {xs = xs} (inl d) tail =
-    let t = d.0.1 in
-    let room = (scan.bounds (scan.raw-read.1 t.2).1).0 in
+    let t = d.0.1.1 in
+    let room = (scan.bounds t.2.1).0 in
     (tail.0, tail.1, tail.2, tail.3, grind only (room.0, room.1, t.4, tail.4), tail.5,
         grind only (left xs, d.1, tail.6))
 prior {xs = xs} (inr d) _ = prepend d.3 d.4 xs
@@ -88,7 +88,7 @@ token a k simple cur hit =
     (a.token.start, rw (← hit) (ordinary cur (grind only (simple, hit))))
 
 pub next : (a : Parser) → Valid (point a) → Starts a.source.now a.end a.token.start
-next a cur = (cur.5.0, cur.5.1, cur.5.2)
+next a cur = visible cur
 
 pub read : (category : ℕ → Type 0) (a b : Parser) (k : ℕ) →
     Delimiter k → Valid (point a) → Grows [] a.nodes → Transition true a b → b.token.kind ≡ k →
@@ -103,6 +103,6 @@ read category a b k simple cur pre move hit blank filled =
       | inl h ↦ (nil, inl (rw (blank h).0 sep, refl), grind only ((blank h).1, vacant a.nodes))
       | inr h ↦
           let node = field category a b pre move.0 (filled h).0 (filled h).1 in
-          (node.0, inr (λ e d. h ((delimiter cur simple).1 (d.0, e, d.1)),
+          (node.0, inr (absent cur simple h,
               a.token.start, b.end, next a cur, node.1, sep), node.2)
     ]

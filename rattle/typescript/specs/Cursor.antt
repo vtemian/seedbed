@@ -1,10 +1,10 @@
-from RattleGenerated.Prelude use List, ℕ, Bool, length, refl, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from RattleGenerated.Prelude use List, ℕ, Bool, false, length, refl, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Next, Reset, Skip, Emit, advance, Split, Following, scanned, octal
-from Rattle.seedbed_typescript.specs.Lexeme use Look
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.FileRules use Start
 from Rattle.seedbed_typescript.specs.Tokens use Significant
-from Rattle.seedbed_typescript.specs.LookProof use significant, unique
+from Rattle.seedbed_typescript.specs.LookProof use significant
 from Rattle.seedbed_typescript.specs.BinaryRules use Scan
 from Rattle.seedbed_typescript.specs.Greater use inside, longest
 
@@ -18,17 +18,23 @@ abbrev pub Contextual : ℕ → Type 0
 Contextual k =
     (k ≡ 0) ⊎ (k ≡ 30) ⊎ (k ≡ 32) ⊎ (k ≡ 34) ⊎ (k ≡ 49) ⊎ (k ≡ 50) ⊎ (k ≡ 72) ⊎ (k ≡ 73)
 
-abbrev pub Observed : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
-Observed s i start stop k =
-    (t : Token) × (line : Bool) × Look s i t line × t.start ≡ start × t.end ≡ stop × t.kind ≡ k
+abbrev pub Seen : List ℕ → ℕ → Bool → ℕ → ℕ → ℕ → Type 0
+Seen s i mode start stop k =
+    (t : Token) × (line : Bool) × doc.Read s i mode t line × t.start ≡ start × t.end ≡ stop × t.kind ≡ k
 
-pub agree : {s : List ℕ} {i start stop k : ℕ} {t : Token} {line : Bool} →
-    Observed s i start stop k → Look s i t line → t.start ≡ start × t.end ≡ stop × t.kind ≡ k
-agree d h = grind only ((unique d.2 h).0, d.3, d.4, d.5)
+abbrev pub Observed : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Observed s i start stop k = (mode : Bool) × Seen s i mode start stop k
+
+abbrev pub Absent : List ℕ → ℕ → ℕ → Type 0
+Absent s i k = (mode : Bool) × ((start stop : ℕ) → ¬ (Seen s i mode start stop k))
+
+pub agree : {s : List ℕ} {i start stop k : ℕ} {mode : Bool} {t : Token} {line : Bool} →
+    Seen s i mode start stop k → doc.Read s i mode t line → t.start ≡ start × t.end ≡ stop × t.kind ≡ k
+agree d h = grind only ((doc.agree d.2 h).0, d.3, d.4, d.5)
 
 abbrev pub Aligned : Point → Type 0
 Aligned x =
-    (stop k : ℕ) × Observed x.5 x.1 x.2 stop k ×
+    (stop k : ℕ) × Seen x.5 x.1 false x.2 stop k ×
         ((stop ≡ x.3 × k ≡ x.4) ⊎ (k ≡ 48 × x.4 ≡ 30) ⊎ (k ≡ 32 × Contextual x.4 × ¬ (x.4 ≡ 30)))
 
 abbrev pub Valid : Point → Type 0
@@ -38,16 +44,25 @@ Valid x = x.1 ≤ x.2 × x.2 ≤ x.3 × x.3 ≤ x.0 × (x.4 ≡ 1 → x.2 ≡ x.
 abbrev pub Delimiter : ℕ → Type 0
 Delimiter k = ¬ (Contextual k) × ¬ (k ≡ 48)
 
-pub ordinary : {x : Point} → Valid x → ¬ (Contextual x.4) → Observed x.5 x.1 x.2 x.3 x.4
-ordinary {x} cur simple =
+current : {x : Point} → Valid x → ¬ (Contextual x.4) → Seen x.5 x.1 false x.2 x.3 x.4
+current {x} cur simple =
     let same : cur.5.0 ≡ x.3 × cur.5.1 ≡ x.4 = grind only (cur.5.3, simple) in
     rw (← same.0, ← same.1) cur.5.2
 
+pub ordinary : {x : Point} → Valid x → ¬ (Contextual x.4) → Observed x.5 x.1 x.2 x.3 x.4
+ordinary cur simple = (false, current cur simple)
+
+pub visible : {x : Point} → Valid x → (stop k : ℕ) × Observed x.5 x.1 x.2 stop k
+visible cur = (cur.5.0, cur.5.1, (false, cur.5.2))
+
 pub delimiter : {x : Point} {k : ℕ} → Valid x → Delimiter k →
-    (x.4 ≡ k ↔ ((start stop : ℕ) × Observed x.5 x.1 start stop k))
+    (x.4 ≡ k ↔ ((start stop : ℕ) × Seen x.5 x.1 false start stop k))
 delimiter {x} cur simple =
-    (λ hit. (x.2, x.3, rw (← hit) (ordinary cur (grind only (simple, hit)))),
+    (λ hit. (x.2, x.3, rw (← hit) (current cur (grind only (simple, hit)))),
      λ seen. grind only (agree cur.5.2 seen.2.2, seen.2.5, cur.5.3, simple))
+
+pub absent : {x : Point} {k : ℕ} → Valid x → Delimiter k → ¬ (x.4 ≡ k) → Absent x.5 x.1 k
+absent cur simple miss = (false, λ start stop seen. miss ((delimiter cur simple).1 (start, stop, seen)))
 
 abbrev pub Moves : Point → Point → Type 0
 Moves x y = Valid x → Valid y × x.0 ≡ y.0 × x.1 ≤ y.1 × x.5 ≡ y.5
@@ -74,12 +89,12 @@ progress {x} {y} cur step lt =
     ]
 
 following : {s : List ℕ} {p t : Token} {line : Bool} →
-    Following s p t line → Observed s p.end t.start t.end t.kind
-following {t = t} {line} (scanned d _) = (t, line, d, refl, refl, refl)
-following {line = line} (octal {t = u} d _ _ _ eq) = rw eq (u, line, d, refl, refl, refl)
+    Following s p t line → Seen s p.end false t.start t.end t.kind
+following {t = t} {line} (scanned d _) = (t, line, doc.raw-read.1 d, refl, refl, refl)
+following {line = line} (octal {t = u} d _ _ _ eq) = rw eq (u, line, doc.raw-read.1 d, refl, refl, refl)
 
 pub bounded : {s : List ℕ} {i : ℕ} {t : Token} →
-    Significant (length s) i t → i ≤ length s → Observed s i t.start t.end t.kind →
+    Significant (length s) i t → i ≤ length s → Seen s i false t.start t.end t.kind →
     Valid (length s, i, t.start, t.end, t.kind, s)
 bounded {t = t} d room seen = (d.0, d.1, d.2 room, λ k. grind only (d.1, d.2 room, d.5 k),
     λ k. grind only (d.1, d.4.0, k), (t.end, t.kind, seen, inl (refl, refl)))
@@ -87,7 +102,7 @@ bounded {t = t} d room seen = (d.0, d.1, d.2 room, λ k. grind only (d.1, d.2 ro
 pub initial : {cap : ℕ} {s : List ℕ} {tsx : Bool} {p : Parser} {state : Type 0} →
     Start cap s tsx p state → Valid (point p)
 initial {s = s} {p = p} h =
-    rw (h.0, h.4) (bounded {s = s} {t = p.token} h.2 (grind) (p.token, p.line, h.3, refl, refl, refl))
+    rw (h.0, h.4) (bounded {s = s} {t = p.token} h.2 (grind) (p.token, p.line, doc.raw-read.1 h.3, refl, refl, refl))
 
 pub ending : {p : Parser} → Valid (point p) → p.token.kind ≡ 1 →
     p.token.start ≡ length p.source.now × p.token.end ≡ length p.source.now
@@ -98,7 +113,7 @@ pub reset : (a b : Parser) (i : ℕ) → Reset a i b →
 reset a b i d room cur =
     let range = room cur in
     rw d.1 (bounded {s = a.source.now} {t = b.token} (significant d.0) range.1
-        (b.token, b.line, d.0, refl, refl, refl), refl, range.0, refl)
+        (b.token, b.line, doc.raw-read.1 d.0, refl, refl, refl), refl, range.0, refl)
 
 pub revised : (a b : Parser) (t : Token) → Next (record a { token = t }) b →
     (Valid (point a) → a.end ≤ t.end × t.end ≤ length a.source.now) →
@@ -124,7 +139,7 @@ split a b d cur =
     let shift = a.token.kind ≡ 48 × a.token.start < a.token.end in
     let cases : shift ⊎ ¬ shift = grind in
     elim cases [
-      | inl h ↦ let seen = ordinary cur (grind only (h)) in
+      | inl h ↦ let seen = current cur (grind only (h)) in
           rw (d.0 h) ((cur.0, grind, grind only (cur.2, h), λ e. absurd (grind only (e)), λ _. grind,
               (a.token.end, a.token.kind, seen, inr (inl (h.0, refl)))), refl, grind, refl)
       | inr h ↦ rw (d.1 h) (identity cur)

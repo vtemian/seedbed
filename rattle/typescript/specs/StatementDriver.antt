@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, Bool, true, false, inl, inr, refl, �
 from Prim.Native.Nat use zero, suc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.DocScan use physical
 from Rattle.seedbed_typescript.specs.StatementEntry use Invalid, Misplaced
 from Rattle.seedbed_typescript.specs.Grammar use enter
 from Rattle.seedbed_typescript.specs.PredictionDriver use misplaced
@@ -67,7 +68,8 @@ simple cap s fragment =
     statements cap s (λ p src cur more other _ _.
         let aligned = cur.0.0.5 in
         let seen = aligned.2 in
-        let k = fragment p.end seen.0 seen.1 (rw (← src) seen.2) in
+        let hit = physical seen.2 in
+        let k = fragment hit.0 seen.0 hit.1 (rw (← src) hit.3) in
         absurd (grind only (k, seen.5, aligned.3, more, other)))
 
 pub settled : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Fragment s →

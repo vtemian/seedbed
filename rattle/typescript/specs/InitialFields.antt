@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.LoopSlots use Ready, pass
 from Rattle.seedbed_typescript.specs.Forest use View, nil
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
 from Rattle.seedbed_typescript.specs.Fields use Output, Item, field, after, separate, join, left, nonempty
-from Rattle.seedbed_typescript.specs.Cursor use Delimiter, delimiter
+from Rattle.seedbed_typescript.specs.Cursor use Delimiter, Absent, absent
 from Rattle.seedbed_typescript.specs.Slots use Token, Starts, token, next
 from Rattle.seedbed_typescript.specs.ItemActions use Root
 from Rattle.seedbed_typescript.specs.Tracking use Transition
@@ -18,7 +18,7 @@ from Rattle.seedbed_typescript.specs.Roots use Expression
 
 abbrev pub Optional : (ℕ → Type 0) → ℕ → List ℕ → ℕ → ℕ → View → Type 0
 Optional category k s i stop v =
-    (((end : ℕ) → ¬ (Token s i k end)) × stop ≡ i × v ≡ nil) ⊎
+    (Absent s i k × stop ≡ i × v ≡ nil) ⊎
     ((first start : ℕ) × Token s i k first × Starts s first start × Item category start stop v)
 
 abbrev pub Suffix : List ℕ → ℕ → ℕ → View → Type 0
@@ -49,7 +49,7 @@ read : (category : ℕ → Type 0) (k : ℕ) (a b : Parser) → Delimiter k → 
 read category k a b simple moved missing filled cur =
     let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
     elim cases [
-      | inr h ↦ (nil, inl (λ e d. h ((delimiter cur.0 simple).1 (d.0, e, d.1)), grind only (missing h), refl),
+      | inr h ↦ (nil, inl (absent cur.0 simple h, grind only (missing h), refl),
             grind only (missing h, vacant a.nodes))
       | inl h ↦
           let d = filled h in

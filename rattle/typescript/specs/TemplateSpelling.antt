@@ -3,6 +3,7 @@ from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Rescan
 from Rattle.seedbed_typescript.specs.Lexeme use symbol, Raw, Look, found
+from Rattle.seedbed_typescript.specs.DocScan use physical
 from Rattle.seedbed_typescript.specs.Cursor use point, Valid, ordinary
 from Rattle.seedbed_typescript.specs.Quoted use Scan, outside, closed, splice, line-end, dangling, exhausted
 
@@ -50,5 +51,5 @@ Result a b = Valid (point a) → a.token.kind ≡ 20 → Continuation b.token.ki
 pub derive : {a b : Parser} → Rescan a b → Result a b
 derive {a} d cur eq =
     let look = ordinary {x = point a} cur (grind only (eq)) in
-    let byte = seen look.2 (grind only (eq, look.5)) in
-    classify d.0 (grind only (cur.2, cur.4, eq)) (grind only (look.3, byte))
+    let byte = seen (physical look.1.2).3 (grind only (eq, look.1.5)) in
+    classify d.0 (grind only (cur.2, cur.4, eq)) (grind only (look.1.3, byte))
