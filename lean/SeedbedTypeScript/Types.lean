@@ -1930,6 +1930,57 @@ structure parser.driver.list.Head where
   context : parser.full.Context
   items : parser.full.Items
 
+/-- [seedbed_typescript::parser::driver::binding_property::Head]
+    Source: 'crates/seedbed_typescript/src/parser/driver/binding_property.rs', lines 10:0-14:1 -/
+structure parser.driver.binding_property.Head where
+  child : parser.full.Request
+  saved : Std.Usize
+  dots : Option parser.full.Parsed
+
+/-- [seedbed_typescript::parser::driver::binding_element::Head]
+    Source: 'crates/seedbed_typescript/src/parser/driver/binding_element.rs', lines 11:0-17:1 -/
+structure parser.driver.binding_element.Head where
+  saved : Std.Usize
+  context : parser.full.Context
+  dots : Option parser.full.Parsed
+  property : Option parser.full.Parsed
+  «name» : parser.full.Parsed
+
+/-- [seedbed_typescript::parser::driver::BindingFrame]
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 445:0-455:1 -/
+@[discriminant isize]
+inductive parser.driver.BindingFrame where
+| ArrayBinding : parser.driver.list.Head → parser.driver.BindingFrame
+| ObjectBinding : parser.driver.list.Head → parser.driver.BindingFrame
+| BindingRest :
+  parser.full.Request →
+  Std.Usize →
+  parser.driver.BindingFrame
+| BindingName :
+  parser.full.Request →
+  Std.Usize →
+  Option parser.full.Parsed →
+  parser.driver.BindingFrame
+| BindingInit :
+  parser.driver.binding_element.Head →
+  parser.driver.BindingFrame
+| PropertyRest :
+  parser.full.Request →
+  Std.Usize →
+  parser.driver.BindingFrame
+| Shorthand :
+  parser.driver.binding_property.Head →
+  Std.Usize →
+  parser.driver.BindingFrame
+| PropertyKey :
+  parser.driver.binding_property.Head →
+  parser.driver.BindingFrame
+| PropertyTarget :
+  parser.driver.binding_property.Head →
+  parser.full.Parsed →
+  Std.Usize →
+  parser.driver.BindingFrame
+
 /-- [seedbed_typescript::parser::driver::jsx_pair::Lead]
     Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 17:0-20:1 -/
 structure parser.driver.jsx_pair.Lead where
@@ -1990,7 +2041,7 @@ inductive parser.driver.jsx_box.Tag where
 | Child : parser.full.NodeId → parser.driver.jsx_box.Tag
 
 /-- [seedbed_typescript::parser::driver::jsx_box::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 27:0-32:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 28:0-33:1 -/
 structure parser.driver.jsx_box.Head where
   saved : Std.Usize
   start : Std.Usize
@@ -1998,7 +2049,7 @@ structure parser.driver.jsx_box.Head where
   marker : parser.driver.jsx_box.Tag
 
 /-- [seedbed_typescript::parser::driver::jsx_attribute::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 11:0-16:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 12:0-17:1 -/
 structure parser.driver.jsx_attribute.Head where
   saved : Std.Usize
   «name» : parser.full.Parsed
@@ -2903,14 +2954,14 @@ structure parser.driver.mapped_body.Key where
   parameter : parser.full.NodeId
 
 /-- [seedbed_typescript::parser::driver::mapped_body::Body]
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 19:0-23:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 18:0-22:1 -/
 structure parser.driver.mapped_body.Body where
   key : parser.driver.mapped_body.Key
   «name» : Option parser.full.NodeId
   question : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::driver::mapped_body::Tail]
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 25:0-28:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 24:0-27:1 -/
 structure parser.driver.mapped_body.Tail where
   body : parser.driver.mapped_body.Body
   ty : Option parser.full.NodeId
@@ -3612,22 +3663,6 @@ inductive parser.driver.callable.Phase where
   Std.Usize →
   parser.driver.callable.Phase
 
-/-- [seedbed_typescript::parser::driver::binding_property::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/binding_property.rs', lines 10:0-14:1 -/
-structure parser.driver.binding_property.Head where
-  child : parser.full.Request
-  saved : Std.Usize
-  dots : Option parser.full.Parsed
-
-/-- [seedbed_typescript::parser::driver::binding_element::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/binding_element.rs', lines 11:0-17:1 -/
-structure parser.driver.binding_element.Head where
-  saved : Std.Usize
-  context : parser.full.Context
-  dots : Option parser.full.Parsed
-  property : Option parser.full.Parsed
-  «name» : parser.full.Parsed
-
 /-- [seedbed_typescript::parser::driver::binary::Assertion]
     Source: 'crates/seedbed_typescript/src/parser/driver/binary.rs', lines 123:0-126:1 -/
 @[discriminant isize]
@@ -3733,9 +3768,10 @@ structure parser.driver.array.Spread where
   context : parser.full.Context
 
 /-- [seedbed_typescript::parser::driver::Frame]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 445:0-505:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 457:0-509:1 -/
 @[discriminant isize]
 inductive parser.driver.Frame where
+| Bindings : parser.driver.BindingFrame → parser.driver.Frame
 | Jsx : parser.driver.JsxFrame → parser.driver.Frame
 | Members : parser.driver.MemberFrame → parser.driver.Frame
 | Classes : parser.driver.ClassFrame → parser.driver.Frame
@@ -3777,7 +3813,6 @@ inductive parser.driver.Frame where
   parser.driver.constructor.Head →
   parser.full.Parsed →
   parser.driver.Frame
-| ArrayBinding : parser.driver.list.Head → parser.driver.Frame
 | ArrayElements : parser.driver.list.Head → parser.driver.Frame
 | ArrayLiteral : parser.driver.array.Literal → parser.driver.Frame
 | Decorators : parser.driver.list.Head → parser.driver.Frame
@@ -3787,27 +3822,8 @@ inductive parser.driver.Frame where
   parser.driver.Frame
 | SpreadOperand : parser.driver.array.Spread → parser.driver.Frame
 | AfterSpread : parser.full.Request → parser.driver.Frame
-| ObjectBinding : parser.driver.list.Head → parser.driver.Frame
-| BindingRest : parser.full.Request → Std.Usize → parser.driver.Frame
-| BindingName :
-  parser.full.Request →
-  Std.Usize →
-  Option parser.full.Parsed →
-  parser.driver.Frame
-| BindingInit : parser.driver.binding_element.Head → parser.driver.Frame
 | Bracket : parser.driver.key.Head → parser.driver.Frame
 | Group : parser.driver.atom.Head → parser.driver.Frame
-| PropertyRest : parser.full.Request → Std.Usize → parser.driver.Frame
-| Shorthand :
-  parser.driver.binding_property.Head →
-  Std.Usize →
-  parser.driver.Frame
-| PropertyKey : parser.driver.binding_property.Head → parser.driver.Frame
-| PropertyTarget :
-  parser.driver.binding_property.Head →
-  parser.full.Parsed →
-  Std.Usize →
-  parser.driver.Frame
 | TemplateChild :
   parser.driver.template.Flavor →
   parser.full.Context →
@@ -3831,7 +3847,7 @@ inductive parser.driver.Frame where
 | YieldOperand : parser.driver.yield_expression.Head → parser.driver.Frame
 
 /-- [seedbed_typescript::parser::driver::Step]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 538:0-541:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 542:0-545:1 -/
 @[discriminant isize]
 inductive parser.driver.Step where
 | Call :
@@ -4053,7 +4069,7 @@ inductive parser.driver.JsxRule where
 | SpreadChild : parser.driver.JsxRule
 
 /-- [seedbed_typescript::parser::driver::Stack]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 507:0-510:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 511:0-514:1 -/
 structure parser.driver.Stack where
   slots : alloc.vec.Vec parser.driver.Frame
   live : Std.Usize
