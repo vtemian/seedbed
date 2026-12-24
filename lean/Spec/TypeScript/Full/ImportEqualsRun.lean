@@ -63,6 +63,7 @@ private theorem eval_equalsMarker :
     · simp [hf, negativeReply, choiceReply, bindReply]
     by_cases hc : t.kind = .comma <;>
       simp [hf, hc, negativeReply, choiceReply, bindReply, typeCloseRequired, h, Derivation.append]
+    by_cases he : t.kind = .equal <;> simp [he]
 
 private theorem eval_equalsPart (label : Alternative .import_equals_declaration) (typed : Bool)
     (active : enabled _ label ctx = true) :
@@ -98,7 +99,7 @@ theorem run_incremental_import_equals_declaration (d : Nat)
     simp only [import_bind_hit, Bool.false_eq_true, ↓reduceIte, eval_importPhase hs,
       equalsBranch]
     cases selectImportPhase src ctx first <;>
-      simp [bindReply_pure, import_bind_hit, prependReply_append, module_first_choice,
+      simp [Derivation.append, import_bind_hit, prependReply_append, module_first_choice,
         module_last_choice, show ∀ (r : Rule) (l : String) (p : Nat),
           markReply r l p (.fail .miss : Reply Node) = .fail .miss by intros; rfl,
         show ∀ (f : Unit → Nat → Reply Node), bindReply (.fail .miss) f = .fail .miss by intros; rfl,

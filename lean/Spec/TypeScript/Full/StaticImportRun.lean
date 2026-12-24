@@ -50,12 +50,15 @@ theorem eval_staticImport :
     by_cases h : word.kind = .kwImport
     case neg => simp only [ite_eq_right h]; rfl
     simp only [ite_eq_left h]
-    split
-    · rfl
+    by_cases bad : (!ctx.flags.typeProbe && (word.flags.fixed || word.flags.braced)) = true
+    · simp only [ite_eq_left bad]; rfl
+    simp only [ite_eq_right bad]
     rw [eval, eval]
     cases scan src word.span.stop .normal ctx.mode with
     | error => rfl
-    | ok token => cases staticImportStart token <;> rfl
+    | ok token =>
+      simp only
+      cases staticImportStart token <;> rfl
 
 theorem module_last_choice (a : Reply Node) : choiceReply a (.fail .miss) = a := by
   cases a with
