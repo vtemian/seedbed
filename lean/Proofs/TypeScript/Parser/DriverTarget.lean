@@ -18,19 +18,19 @@ private theorem missing_target {src : Source} {s t : full.Parser} (ctx : Initial
     rfl
   · simp [ht]
 
-theorem initializer_target_spec (src : Slice U8) (s t : full.Parser) (child : full.Request)
+theorem initializer_target_spec (src : reader.Input) (s t : full.Parser) (child : full.Request)
     (ctx : Initial.Context) (pos : Nat) (equal : token.Token) (a : Initial.Reply Full.Node)
     (hm : ctx.mode = specMode t.mode) (hc : child.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [equal]) (hi : child.pos.val ≤ (specSource src).length)
+    (ht : t.log.tokens = s.log.tokens ++ [equal]) (hi : child.pos.val ≤ src.spec.bytes.length)
     (takeChild : Delivers src (child.depth.val + 1)
-      (fun r out => dispatch.StagePost (dispatch.CursorValue (specSource src) pos) s r out
+      (fun r out => dispatch.StagePost (dispatch.CursorValue src.spec pos) s r out
         (Full.initializerFinish pos (specToken equal) a))
       (.Call (.Node .AssignmentExpression) child (.InitializerValue s.log.live child.pos)) t) :
     initializer_target src t child s.log.live ⦃ next u => Delivers src (child.depth.val + 1)
-      (fun r out => dispatch.StagePost (dispatch.CursorValue (specSource src) pos) s r out
+      (fun r out => dispatch.StagePost (dispatch.CursorValue src.spec pos) s r out
         (Full.initializerFinish pos (specToken equal)
-          (Full.initializerTargetReply (specSource src) ctx child.pos.val a))) next u ⦄ := by
+          (Full.initializerTargetReply src.spec ctx child.pos.val a))) next u ⦄ := by
   have probe : child.context.type_probe = ctx.flags.typeProbe := by rw [hc]; rfl
   unfold initializer_target Full.initializerTargetReply
   rw [probe]
@@ -40,7 +40,7 @@ theorem initializer_target_spec (src : Slice U8) (s t : full.Parser) (child : fu
     exact takeChild
   | true =>
     simp only [↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src child.pos .Normal t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src child.pos .Normal t.mode)
     intro item hs
     simp only [specGoal, ← hm] at hs
     rw [← hs]
