@@ -2926,6 +2926,11 @@ failure or the explicit `TooLarge` return.
 singleton node. It compares both vector lengths at the capacity
 check and passes the resulting state to `nodes_items` on success.
 
+`linked/CollectParts.antt` compares the collection loop for an
+arbitrary slice of template parts, starting with an empty vector.
+It records the index and accumulated items after each successful
+part. An error stops the loop before the index advances.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

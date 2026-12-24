@@ -3886,6 +3886,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.room_for.ensures.model"), 2)
         self.assertEqual(proof.count("known.nodes_items.ensures.model"), 1)
 
+    def test_template_items_threads_the_selected_part_and_stops_at_the_first_error(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.template_items(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("collectparts.Track collectparts.template now.args.state.old now.args.parts.now", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.element-parts.is known.template_part_items-items.ensures.model"), 2)
+        self.assertIn("known.template_part_items-items.ensures.frame", proof)
+        for step in ("begin_parts", "keep_part", "fail_part", "end_parts"):
+            self.assertIn(f"collectparts.{step} collectparts.template", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

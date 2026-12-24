@@ -5346,6 +5346,46 @@ def template_part(target):
           })
 
 
+def template_items(target):
+    module = "Rattle.seedbed_python.specs.CollectParts"
+    inv = target / "proofs/Invariants.antt"
+    old = """parser-string-template_items = record {
+  loop-index = λ now. Preserves now.args.state.old now.state.old;"""
+    new = old[:-1] + """ ×
+      collectparts.Track collectparts.template now.args.state.old now.args.parts.now now.state.old now.items now.index;"""
+    inv.write_text(f"use {module} as collectparts\n" + link.replace_once(inv.read_text(), old, new))
+    header = "fn template_items(state: &mut Parser, parts: &[NodeId]) -> Result<Vec<Item>, ParseError>"
+    args = ("state.old", "parts.now", "state.new")
+    ensure_model(target, "parser/string", header, "CollectParts", "Templates", args)
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"use {module} as collectparts\n{needs}")
+    start = "collectparts.template known.args.state.old known.args.parts.now"
+    current = """known.loop-index.state known.loop-index.items known.loop-index.index
+    known.loop-index.invariant.1"""
+    part = f"""{current} known.element-parts.value
+    known.borrow-template_part_items.new known.template_part_items-items.result
+    (grind default_tactic) known.element-parts.is known.template_part_items-items.ensures.model"""
+    for ending, proof in (
+        ("loop-index-init", f"""(grind default_tactic,
+    grind only (known.new-items.ensures.value, collectparts.begin_parts {start}))"""),
+        ("loop-index-preserved", f"""(grind only (known.loop-index.invariant.0, known.template_part_items-items.ensures.frame),
+    collectparts.keep_part {start} {part}
+    known.in_ok-items.field-0 known.index.result known.in_ok-items.is (grind default_tactic))"""),
+        ("returns-in_err-items-clause-model", f"""collectparts.fail_part {start} known.args.state.new _
+    {part} known.in_err-items.field-0 known.in_err-items.is refl known.end-state"""),
+        ("returns-clause-model", f"""collectparts.end_parts {start} known.args.state.new _
+    {current} (grind default_tactic) refl known.end-state"""),
+    ):
+        goal = f"parser-string-template_items-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7845,7 +7885,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
-               "TemplatePart",
+               "TemplatePart", "CollectParts",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8039,6 +8079,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     fill_lists(target)
     room_for(target)
     template_part(target)
+    template_items(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)
