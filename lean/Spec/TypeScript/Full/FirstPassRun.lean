@@ -23,7 +23,15 @@ theorem firstElement_original {e : FileElement src kind} (start : e.start = pos)
     change p = pos at start
     change stage = .first at which
     subst p stage
-    simp [firstElement, hit]
+    unfold firstElement
+    split
+    · rename_i h
+      rw [hit] at h
+      cases h
+      exact ⟨_, rfl, rfl, rfl⟩
+    · rename_i h
+      rw [hit] at h
+      contradiction
 
 theorem firstElement_retried {why : Failure} {e : FileElement src kind}
     (failed : elementReply src kind .first pos = .fail why)
@@ -35,17 +43,59 @@ theorem firstElement_retried {why : Failure} {e : FileElement src kind}
     change p = pos at start
     change stage = .reparse at which
     subst p stage
-    simp [firstElement, failed, enabled, eligible, readElement, hit]
+    unfold firstElement
+    split
+    · rename_i h
+      rw [failed] at h
+      contradiction
+    rename_i h
+    rw [failed] at h
+    cases h
+    simp only [enabled, eligible, Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte]
+    split
+    · rename_i h
+      unfold readElement at h
+      split at h
+      · rename_i bad
+        rw [hit] at bad
+        contradiction
+      contradiction
+    rename_i h
+    unfold readElement at h
+    split at h
+    · contradiction
+    rename_i yes
+    rw [hit] at yes
+    cases yes
+    cases h
+    exact ⟨_, rfl, rfl, rfl⟩
 
 theorem firstElement_failed {why : Failure}
     (failed : elementReply src kind .first pos = .fail why)
     (hr : kind.ambient = true ∨ ∃ e, elementReply src kind .reparse pos = .fail e) :
     firstElement (src := src) kind pos hp = .error why := by
-  rcases hr with yes | ⟨e, he⟩
-  · simp [firstElement, failed, yes]
-  by_cases no : (kind.ambient || !retryable why) = true
-  · simp only [firstElement, failed, ite_eq_left no]
-  simp only [firstElement, failed, ite_eq_right no, readElement, he]
+  unfold firstElement
+  split
+  · rename_i h
+    rw [failed] at h
+    contradiction
+  rename_i h
+  rw [failed] at h
+  cases h
+  split
+  · rfl
+  next allowed =>
+    rcases hr with yes | ⟨e, he⟩
+    · simp [yes] at allowed
+    split
+    · rfl
+    rename_i bad
+    unfold readElement at bad
+    split at bad
+    · contradiction
+    rename_i hit
+    rw [he] at hit
+    contradiction
 
 abbrev FirstRows (src : Source) (kind : FileKind) := List (FirstElement src kind)
 
