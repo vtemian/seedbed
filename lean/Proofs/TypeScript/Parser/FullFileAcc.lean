@@ -37,8 +37,8 @@ theorem remember_spec {before current : Option error.ParseError} {b v : Option I
     (token : token.Token) (h : Saved before b) (he : Saved current v) :
     remember before current token.span.start ⦃ r =>
       Saved r (b.or (v.map (Full.atToken (specToken token)))) ⦄ := by
-  cases before <;> cases b <;> simp only [Saved] at h <;> try contradiction
-  · cases current <;> cases v <;> simp only [Saved] at he <;> try contradiction
+  cases before <;> cases b <;> simp only [Saved] at h
+  · cases current <;> cases v <;> simp only [Saved] at he
     · rw [remember, WP.spec_ok]; trivial
     · rw [remember]
       apply WP.spec_bind (at_token_spec (t := token) he)

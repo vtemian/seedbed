@@ -20,7 +20,7 @@ theorem request_eq (k : FileKind) (pos d : Usize) (retry : Bool) :
 theorem at_token_eq {e : error.ParseError} {why : Initial.Failure} {t : token.Token}
     (syn : Syntax e why) :
     ∃ r, at_token e t.span.start = ok r ∧ Syntax r (Full.atToken (specToken t) why) := by
-  cases e <;> simp only [Syntax] at syn <;> first | contradiction | (subst why; exact ⟨_, rfl, rfl⟩)
+  cases e <;> simp only [Syntax] at syn <;> (subst why; exact ⟨_, rfl, rfl⟩)
 
 theorem at_token_spec {e : error.ParseError} {why : Initial.Failure} {t : token.Token}
     (syn : Syntax e why) :
@@ -33,7 +33,7 @@ private theorem ordinary_failure {src : Source} {kind : Spec.TypeScript.FileKind
     (hp : pos ≤ src.length) (syn : Syntax e why) (read : itemRun src d kind pass pos = .fail why) :
     Full.elementReply src kind pass pos = .fail why := by
   apply Full.completedElement (pass := pass) hp read
-  cases e <;> simp only [Syntax] at syn <;> first | contradiction | (subst why; simp)
+  cases e <;> simp only [Syntax] at syn <;> (subst why; simp)
 
 theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (kind : Spec.TypeScript.FileKind) (pass : Full.FilePass)

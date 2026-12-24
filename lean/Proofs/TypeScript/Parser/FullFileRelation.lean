@@ -30,7 +30,7 @@ def Saved : Option error.ParseError → Option Initial.Failure → Prop
 
 theorem Saved.isSome {a : Option error.ParseError} {b : Option Initial.Failure} (h : Saved a b) :
     a.isSome = b.isSome := by
-  cases a <;> cases b <;> simp only [Saved] at h <;> first | rfl | contradiction
+  cases a <;> cases b <;> simp only [Saved] at h <;> rfl
 
 abbrev itemRun (src : Source) (d : Nat) (kind : Spec.TypeScript.FileKind) (pass : Full.FilePass)
     (pos : Nat) :=

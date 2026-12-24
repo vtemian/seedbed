@@ -18,7 +18,7 @@ def FirstPost (src : Source) (s : full.Parser) (kind : FileKind) (pos d : Usize)
 
 theorem Syntax.eligible {e : error.ParseError} {why : Initial.Failure} (h : Syntax e why) :
     retryable e = ok true ∧ Full.retryable why = true := by
-  cases e <;> simp only [Syntax] at h <;> first | contradiction | (subst why; exact ⟨rfl, rfl⟩)
+  cases e <;> simp only [Syntax] at h <;> (subst why; exact ⟨rfl, rfl⟩)
 
 theorem Limit.ineligible {src : Source} {depth : Nat} {e : error.ParseError}
     (h : Limit src depth (.Parse e)) : retryable e = ok false := by cases h <;> rfl
@@ -72,10 +72,10 @@ theorem first_spec (src : Slice U8) (s : full.Parser) (kind : FileKind) (pos d :
     · cases err with
       | Pending target => exact False.elim (limit.no_pending target rfl)
       | Parse =>
-        simp only [limit.ineligible, Std.bind_ok, Bool.not_false, ↓reduceIte]
+        simp only [limit.ineligible, Std.bind_ok]
         erw [WP.spec_ok]
         exact Or.inl limit
-    simp only [syn.eligible.1, ambient_eq, Std.bind_ok, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    simp only [syn.eligible.1, ambient_eq, Std.bind_ok, ↓reduceIte]
     cases active : kind.spec.ambient with
     | true =>
       erw [WP.spec_ok]

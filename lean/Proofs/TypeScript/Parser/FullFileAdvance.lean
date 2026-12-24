@@ -24,7 +24,7 @@ theorem Acc.report (a : Acc src k s c xs doneRows prior)
   have saved := a.saved
   refine Or.inr ⟨_, prior.getD why, rfl, ?_, ?_⟩
   · cases h : c.prior <;> rw [h] at saved <;> cases prior <;> simp only [Saved] at saved <;>
-      first | contradiction | exact syn | exact saved
+      first | exact syn | exact saved
   · rw [a.utf8]
     exact original
 
@@ -75,7 +75,7 @@ theorem advance_spec (src : Slice U8) (s : full.Parser) (k : FileKind) (depth : 
         have size : Usize.max ≤ s.log.slots.val.length := by rw [← large]; exact a.log
         exact Or.inl (.capacity s a.log (.inr size))
       erw [WP.spec_ok]
-      exact a.finish peek last log valid tokens
+      exact a.finish (d := depth.val) peek last log valid tokens
     simp only [ite_eq_right last, trace.Trace.checkpoint, Std.bind_ok]
     step with first_spec src s k c.pos depth a.mode a.log h32 a.bound as ⟨r, t, answer⟩
     cases r with
@@ -91,10 +91,10 @@ theorem advance_spec (src : Slice U8) (s : full.Parser) (k : FileKind) (depth : 
     | Ok pair =>
       obtain ⟨item, diag⟩ := pair
       obtain ⟨ext, entry, read, rel, saved, seen⟩ := answer
-      simp only [trace.Trace.checkpoint, Std.bind_ok]
+      simp only []
       apply WP.spec_bind (remember_spec word a.saved saved)
       intro prior hp
       rw [WP.spec_ok]
-      exact a.extend ext peek last read rel saved seen hp
+      exact a.extend (d := depth.val) ext peek last read rel saved seen hp
 
 end seedbed_typescript.parser.full.file
