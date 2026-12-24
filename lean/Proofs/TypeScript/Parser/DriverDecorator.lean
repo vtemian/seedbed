@@ -28,8 +28,8 @@ private theorem publish_decorator (src : reader.Input) (s u : full.Parser) (ctx 
     (lo : item.span.start.val ≤ p.span.stop.val)
     (hi : p.span.stop.val ≤ src.spec.bytes.length)
     (means : full.Means src.spec u p.id v)
-    (tokens : u.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (specToken item :: tr.tokens)) :
+    (tokens : trace.view u.log.entries =
+      trace.view s.log.entries ++ (Full.HintReport.atom (specToken item) ++ tr.observed)) :
     finish src u ⟨s.log.live, item.span, full.project ctx⟩ (.Ok (.Node p)) ⦃ next out =>
       Delivers src depth (nodePost src s
         (Full.decoratorFinish ctx pos (specToken item) (.hit v p.span.stop.val tr))) next out ⦄ := by
@@ -58,7 +58,7 @@ private theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.
     (ctx : Initial.Context) (item : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [item])
+    (ht : t.log.entries = s.log.entries ++ [trace.blank item])
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken item)) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.decoratorFinish ctx q.pos.val (specToken item)
@@ -131,7 +131,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       simp only [ite_eq_right hk, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint, Std.bind_ok]
-    step with trace.Trace.trace_push_spec s.log marker h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log marker h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done

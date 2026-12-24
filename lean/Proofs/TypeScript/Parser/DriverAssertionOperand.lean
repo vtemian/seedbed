@@ -12,7 +12,7 @@ theorem exhausted_spec {src : reader.Input} {s t : full.Parser} {depth : Nat}
     exhausted t s.log.live ⦃ next u => Delivers src depth (nodePost src s
       (.fail .exhausted)) next u ⦄ := by
   unfold exhausted
-  apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
   simp only [failed, Std.bind_ok, WP.spec_ok]
   apply Delivers.done
@@ -26,8 +26,8 @@ private theorem publish_assertion (src : reader.Input) (s u : full.Parser) (ctx 
     (hi : p.span.stop.val ≤ src.spec.bytes.length)
     (hty : full.Means src.spec u id ty)
     (rel : full.NodeRel src.spec u p v p.span.stop.val)
-    (tokens : u.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (specToken left :: (first.tokens ++ specToken right :: last.tokens))) :
+    (tokens : trace.view u.log.entries =
+      trace.view s.log.entries ++ (Full.HintReport.atom (specToken left) ++ (first.observed ++ Full.HintReport.atom (specToken right) ++ last.observed))) :
     asserted_operand src u ⟨s.log.live, left.span.start,
       ⟨right.span.stop, depth, full.project ctx⟩⟩ id (.Ok (.Node p)) ⦃ next out =>
       Delivers src (depth.val + 1) (nodePost src s
@@ -65,8 +65,8 @@ theorem call_asserted_operand (src : reader.Input) (s t : full.Parser) (q : full
     (lo : left.span.start.val ≤ right.span.stop.val)
     (hi : right.span.stop.val ≤ src.spec.bytes.length)
     (hty : full.Means src.spec t id ty)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (specToken left :: (first.tokens ++ [specToken right]))) :
+    (ht : trace.view t.log.entries =
+      trace.view s.log.entries ++ (Full.HintReport.atom (specToken left) ++ (first.observed ++ Full.HintReport.bare [specToken right]))) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.assertionFinish ctx q.pos.val (specToken left) ty first (specToken right)
         (Full.recoverExpression src.spec ctx right.span.stop.val

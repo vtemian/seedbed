@@ -7,7 +7,7 @@ open Spec.TypeScript
 
 private theorem missing_target {src : Source} {s t : full.Parser} (ctx : Initial.Context)
     (pos : Nat) (equal : token.Token) (q : Usize) (h32 : U32.max < Usize.max)
-    (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [equal])
+    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries ++ [trace.blank equal])
     (hi : q.val ≤ src.length) :
     full.Parser.push t ⟨⟨q, q⟩, full.project ctx, .Identifier⟩ ⦃ r out =>
       full.NodePost src s r out (Full.initializerFinish pos (specToken equal)
@@ -22,7 +22,7 @@ theorem initializer_target_spec (src : reader.Input) (s t : full.Parser) (child 
     (ctx : Initial.Context) (pos : Nat) (equal : token.Token) (a : Initial.Reply Full.Node)
     (hm : ctx.mode = specMode t.mode) (hc : child.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [equal]) (hi : child.pos.val ≤ src.spec.bytes.length)
+    (ht : t.log.entries = s.log.entries ++ [trace.blank equal]) (hi : child.pos.val ≤ src.spec.bytes.length)
     (takeChild : Delivers src (child.depth.val + 1)
       (fun r out => dispatch.StagePost (dispatch.CursorValue src.spec pos) s r out
         (Full.initializerFinish pos (specToken equal) a))

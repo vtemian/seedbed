@@ -18,7 +18,7 @@ private theorem publish_postfix (src : reader.Input) (s u : full.Parser) (ctx : 
     (rel : full.NodeRel src.spec u item v item.span.stop.val)
     (progress : item.span.stop.val < x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)
     (key : specTokenKind x.kind = op.kind)
-    (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view s.log.entries ++ tr.observed) :
     publish u ⟨⟨item.span.start, x.span.stop⟩, full.project ctx,
       .PostfixUnaryExpression x.kind item.id⟩ ⦃ next out =>
       Delivers src depth (nodePost src s
@@ -53,7 +53,7 @@ private theorem postfix_spec (src : reader.Input) (s u : full.Parser) (ctx : Ini
     (pos depth : Nat) (item : full.Parsed) (v : Full.Node) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (h32 : U32.max < Usize.max) (ext : full.Extends s u)
     (rel : full.NodeRel src.spec u item v item.span.stop.val)
-    (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view s.log.entries ++ tr.observed) :
     unary.postfix src u (full.project ctx) (.Ok (.Node item)) ⦃ next out =>
       Delivers src depth (nodePost src s (Full.updateFinish src.spec ctx pos
         (.hit v item.span.stop.val tr))) next out ⦄ := by
@@ -89,7 +89,7 @@ private theorem postfix_spec (src : reader.Input) (s u : full.Parser) (ctx : Ini
       have ne : (specToken x).kind ≠ .eof := fun eq => op.not_eof (key.symm.trans eq)
       have progress := reader.scan_progress scan ne
       simp only [Option.isSome_some, ↓reduceIte]
-      step with trace.Trace.trace_push_spec u.log x ext.2.1 as ⟨r, log, push⟩
+      step with trace.Trace.push_entries u.log x ext.2.1 as ⟨r, log, push⟩
       rcases push with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
@@ -97,7 +97,7 @@ private theorem postfix_spec (src : reader.Input) (s u : full.Parser) (ctx : Ini
       have grow := full.Extends.append_log (s := u) hv ht
       refine publish_postfix src s {u with log} ctx depth item v x op _ h32 (ext.trans grow)
         (rel.grow grow) progress key ?_
-      simp [ht, tokens, Initial.Derivation.append]
+      simp [ht, tokens]
 
 theorem update_operand_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

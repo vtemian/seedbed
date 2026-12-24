@@ -30,7 +30,7 @@ private theorem last_dot_spec (src : reader.Input) (s : full.Parser) (ctx : Init
       simp only [ite_eq_right hd, WP.spec_ok]
       exact ⟨.refl h, _, _, _, rfl, ⟨rfl, rel⟩, by simp⟩
     simp only [ite_eq_left hd]
-    step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, hl⟩
+    step with trace.Trace.push_entries s.log x h as ⟨r, log, hl⟩
     rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
@@ -66,7 +66,7 @@ private theorem recover_loop_spec (src : reader.Input) (s : full.Parser) (q : fu
         exact ⟨ext, rfl⟩
       all_goals
         first | rw [post.2] | rw [post]
-        apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+        apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
         rintro log ⟨valid, _, tokens⟩
         have grow : full.Extends s { t with log } := ⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩
         apply WP.spec_mono (last_dot_spec src { t with log } ctx hole q.pos node
@@ -118,6 +118,6 @@ theorem missing_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     apply WP.spec_mono (recover_loop_spec src t q ctx p _ _
       (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1 h32 atHole (Nat.lt_succ_self _))
     rintro ⟨_, _⟩ result
-    exact full.Post.retry ext (congrArg trace.Trace.tokens same) result
+    exact full.Post.retry ext (congrArg trace.Trace.entries same) result
 
 end seedbed_typescript.parser.driver.type_query
