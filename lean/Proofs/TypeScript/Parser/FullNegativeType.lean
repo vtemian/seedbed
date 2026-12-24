@@ -145,12 +145,12 @@ theorem negative_literal_spec (src : reader.Input) (s : full.Parser) (ctx : Init
     by_cases hn : (specToken x).kind = .numericLiteral
     · simp only [ite_eq_left hn]
       refine negative_hit_spec (minus := minus) (x := x) (k := .NumericLiteral) h h32 cover ?_ rfl
-      rw [full.decodeNode, ite_eq_left hb]; rfl
+      erw [full.decodeNode, ite_eq_left hb]; rfl
     simp only [ite_eq_right hn]
     by_cases hb' : (specToken x).kind = .bigIntLiteral
     · simp only [ite_eq_left hb']
       refine negative_hit_spec (minus := minus) (x := x) (k := .BigIntLiteral) h h32 cover ?_ rfl
-      rw [full.decodeNode, ite_eq_left hb]; rfl
+      erw [full.decodeNode, ite_eq_left hb]; rfl
     · simp only [ite_eq_right hb', WP.spec_ok]
       exact ⟨.refl h, rfl, rfl⟩
 

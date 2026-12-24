@@ -49,7 +49,7 @@ private theorem modifier_spec (src : reader.Input) (s : full.Parser) (q : full.R
         cases readonly
         · simp only [Bool.false_eq_true, Bool.false_and, ↓reduceIte, Std.bind_ok]
           refine record_at_spec (x := x) h h32 ?_ rfl
-          rw [full.decodeNode, ite_eq_left hb]; rfl
+          erw [full.decodeNode, ite_eq_left hb]; rfl
         · simp only [Bool.true_and, ↓reduceIte, type_word.invalid_escape_eq, Std.bind_ok]
           by_cases he : (!ctx.flags.typeProbe &&
             ((specToken x).flags.fixed || (specToken x).flags.braced)) = true
@@ -57,19 +57,19 @@ private theorem modifier_spec (src : reader.Input) (s : full.Parser) (q : full.R
             exact ⟨.refl h, rfl⟩
           · simp only [ite_eq_right he]
             refine record_at_spec (x := x) h h32 ?_ rfl
-            rw [full.decodeNode, ite_eq_left hb]; rfl
+            erw [full.decodeNode, ite_eq_left hb]; rfl
       simp only [ite_eq_right hk]
       by_cases hp : (specToken x).kind = .plus
       · simp only [ite_eq_left hp, ← required_kind]
         refine signed_tail_spec src s ctx x .PlusToken (required readonly) hm h h32
           q.pos.val (Full.modifierRule readonly) "plus" _ ?_ rfl
-        rw [full.decodeNode, ite_eq_left hb]; rfl
+        erw [full.decodeNode, ite_eq_left hb]; rfl
       simp only [ite_eq_right hp]
       by_cases hn : (specToken x).kind = .minus
       · simp only [ite_eq_left hn, ← required_kind]
         refine signed_tail_spec src s ctx x .MinusToken (required readonly) hm h h32
           q.pos.val (Full.modifierRule readonly) "minus" _ ?_ rfl
-        rw [full.decodeNode, ite_eq_left hb]; rfl
+        erw [full.decodeNode, ite_eq_left hb]; rfl
       · simp only [ite_eq_right hn, WP.spec_ok]
         exact ⟨.refl h, rfl, rfl⟩
 
@@ -80,7 +80,7 @@ theorem read_optional_modifier_spec (src : reader.Input) (s : full.Parser) (q : 
       (Full.Read.run Full.grammar src.spec q.depth.val .optional_modifier ctx q.pos.val) ⦄ := by
   apply modifier_spec src s q ctx hm hc h h32 false
   · intro hd
-    rw [hd] <;> rfl
+    rw [hd]; rfl
   · intro d hd
     rw [hd]
     exact Full.Read.run_optional_modifier d
@@ -101,7 +101,7 @@ theorem read_readonly_modifier_spec (src : reader.Input) (s : full.Parser) (q : 
       (Full.Read.run Full.grammar src.spec q.depth.val .readonly_modifier ctx q.pos.val) ⦄ := by
   apply modifier_spec src s q ctx hm hc h h32 true
   · intro hd
-    rw [hd] <;> rfl
+    rw [hd]; rfl
   · intro d hd
     rw [hd]
     exact Full.Read.run_readonly_modifier d

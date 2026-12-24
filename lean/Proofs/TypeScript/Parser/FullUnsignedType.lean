@@ -81,7 +81,7 @@ theorem read_literal_type_spec (src : reader.Input) (s : full.Parser) (q : full.
       by_cases ht : (specToken x).kind = .noSubstitutionTemplateLiteral
       · simp only [ite_eq_left ht]
         refine unsigned_literal_spec (x := x) h h32 ?_ rfl
-        rw [full.decodeNode, ite_eq_left hb]; rfl
+        erw [full.decodeNode, ite_eq_left hb]; rfl
       simp only [ite_eq_right ht]
       have lookup := primary.ordinary_literal_spec x ctx _ (full.decode (specSource src.src) s.nodes.val) hb
       cases hl : Full.ordinaryLiterals.find? (fun leaf => (specToken x).kind == leaf.token) with
