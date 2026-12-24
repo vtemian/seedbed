@@ -43,6 +43,7 @@ use Rattle.seedbed_typescript.specs.InferAgreement as InferAgreement
 use Rattle.seedbed_typescript.specs.InferBoundResult as InferBoundResult
 use Rattle.seedbed_typescript.specs.BaseProduction as BaseProduction
 use Rattle.seedbed_typescript.specs.BaseResult as BaseResult
+use Rattle.seedbed_typescript.specs.AtomBranch as AtomBranch
 
 pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
@@ -183,3 +184,38 @@ pub parseNonArrayType : {cap : ℕ} {a b : Parser} {r : Step} →
     (BaseProduction.Execution cap a b r ↔ BaseProduction.Meaning cap a b r) ×
     (BaseResult.Result cap a b r → BaseProduction.Meaning cap a b r)
 parseNonArrayType {cap} = (BaseProduction.agreement cap, λ d. d.0.0)
+
+pub parseLiteralTypeNode : {cap : ℕ} {negative : Bool} {a b : Parser} {r : Step} →
+    AtomBranch.Guard cap (AtomBranch.value negative) a →
+    (BaseProduction.Execution cap a b r ↔ AtomBranch.Meaning cap (AtomBranch.value negative) a b r) ×
+    (BaseResult.Result cap a b r → AtomBranch.Meaning cap (AtomBranch.value negative) a b r)
+parseLiteralTypeNode {cap} {negative} h =
+    (AtomBranch.agreement cap (AtomBranch.value negative) h, AtomBranch.actual cap (AtomBranch.value negative) h)
+
+pub parseParenthesizedType : {cap : ℕ} {a b : Parser} {r : Step} →
+    AtomBranch.Guard cap AtomBranch.parentheses a →
+    (BaseProduction.Execution cap a b r ↔ AtomBranch.Meaning cap AtomBranch.parentheses a b r) ×
+    (BaseResult.Result cap a b r → AtomBranch.Meaning cap AtomBranch.parentheses a b r)
+parseParenthesizedType {cap} h =
+    (AtomBranch.agreement cap AtomBranch.parentheses h, AtomBranch.actual cap AtomBranch.parentheses h)
+
+pub parseJSDocAllType : {cap : ℕ} {a b : Parser} {r : Step} →
+    AtomBranch.Guard cap AtomBranch.star a →
+    (BaseProduction.Execution cap a b r ↔ AtomBranch.Meaning cap AtomBranch.star a b r) ×
+    (BaseResult.Result cap a b r → AtomBranch.Meaning cap AtomBranch.star a b r)
+parseJSDocAllType {cap} h =
+    (AtomBranch.agreement cap AtomBranch.star h, AtomBranch.actual cap AtomBranch.star h)
+
+pub parseJSDocUnknownOrNullableType : {cap : ℕ} {a b : Parser} {r : Step} →
+    AtomBranch.Guard cap AtomBranch.question a →
+    (BaseProduction.Execution cap a b r ↔ AtomBranch.Meaning cap AtomBranch.question a b r) ×
+    (BaseResult.Result cap a b r → AtomBranch.Meaning cap AtomBranch.question a b r)
+parseJSDocUnknownOrNullableType {cap} h =
+    (AtomBranch.agreement cap AtomBranch.question h, AtomBranch.actual cap AtomBranch.question h)
+
+pub parseJSDocNonNullableType : {cap : ℕ} {a b : Parser} {r : Step} →
+    AtomBranch.Guard cap AtomBranch.bang a →
+    (BaseProduction.Execution cap a b r ↔ AtomBranch.Meaning cap AtomBranch.bang a b r) ×
+    (BaseResult.Result cap a b r → AtomBranch.Meaning cap AtomBranch.bang a b r)
+parseJSDocNonNullableType {cap} h =
+    (AtomBranch.agreement cap AtomBranch.bang h, AtomBranch.actual cap AtomBranch.bang h)

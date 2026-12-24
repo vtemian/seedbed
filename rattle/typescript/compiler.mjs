@@ -1918,6 +1918,9 @@ export function productionEvidence(parser) {
       depth: 'result ≡ Ok tt → p.new.depth ≡ p.old.depth'
     }
   }
+  const atom = (kind, ...predicates) => ({
+    grammar: 'AtomBranch', entries: [base], kind, predicateModule: 'CompilerAtoms', predicates
+  })
   const operand = { source: 'types', production: 'parse_operand', visibility: '', clauses: {
     derivation: 'Modules.OperandParse Links.BaseType conditional p.old p.new result',
     choice: 'OperandResult.Result 256 conditional p.old p.new result'
@@ -2075,7 +2078,12 @@ export function productionEvidence(parser) {
       grammar: 'BaseProduction', entries: [base], predicateModule: 'CompilerAtoms',
       predicates: ['Keyword', 'Word', 'Literal', 'Explicit', 'Function', 'Receiver', 'Key',
         'Mapped', 'Star', 'Question', 'Stop', 'Primitive', 'Assertion']
-    }]
+    }],
+    ['parseLiteralTypeNode', atom('value', 'Literal', 'Explicit')],
+    ['parseParenthesizedType', atom('parentheses', 'Explicit')],
+    ['parseJSDocAllType', atom('star', 'Star')],
+    ['parseJSDocUnknownOrNullableType', atom('question', 'Question', 'Stop')],
+    ['parseJSDocNonNullableType', atom('bang', 'Explicit')]
   ])
 }
 

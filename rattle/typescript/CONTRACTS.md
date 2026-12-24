@@ -66,9 +66,9 @@ proves uniqueness, stability for ordinary results and termination at sufficient 
 
 | Evidence | Helpers |
 | --- | ---: |
-| Local theorem and contract | 21 |
+| Local theorem and contract | 26 |
 | Local theorem and every reachable dependency listed | 0 |
-| No local theorem in this inventory | 384 |
+| No local theorem in this inventory | 379 |
 
 | Compiler function | Rattle function | Production | Shortest path to missing evidence |
 | --- | --- | --- | --- |
@@ -93,6 +93,11 @@ proves uniqueness, stability for ordinary results and termination at sufficient 
 | `parseInferType` | `parse_operand`, `parse_infer` | [InferProduction](specs/InferProduction.antt) | `parseInferType` → `finishNode` |
 | `parseTypeParameterOfInferType` | `parse_infer`, `entity_head`, `infer_bound` | [InferSite](specs/InferSite.antt) | `parseTypeParameterOfInferType` → `finishNode` |
 | `parseNonArrayType` | `parse_base` | [BaseProduction](specs/BaseProduction.antt) | `parseNonArrayType` → `isStartOfMappedType` |
+| `parseLiteralTypeNode` | `parse_base` | [AtomBranch](specs/AtomBranch.antt) | `parseLiteralTypeNode` → `finishNode` |
+| `parseParenthesizedType` | `parse_base` | [AtomBranch](specs/AtomBranch.antt) | `parseParenthesizedType` → `finishNode` |
+| `parseJSDocAllType` | `parse_base` | [AtomBranch](specs/AtomBranch.antt) | `parseJSDocAllType` → `finishNode` |
+| `parseJSDocUnknownOrNullableType` | `parse_base` | [AtomBranch](specs/AtomBranch.antt) | `parseJSDocUnknownOrNullableType` → `finishNode` |
+| `parseJSDocNonNullableType` | `parse_base` | [AtomBranch](specs/AtomBranch.antt) | `parseJSDocNonNullableType` → `finishNode` |
 
 The dependency check includes cycles, recovery and shared helpers. It counts only the typed
 links above. A gap can include a separate proof with a different signature. Static references

@@ -344,6 +344,21 @@ function evidencePredicates(productions) {
   const proofs = []
   for (const [name, { grammar, contract, goal, projection, flag, kind, fixed = [] }] of productions) {
     modules.add(grammar)
+    if (grammar === 'AtomBranch') {
+      modules.add('BaseProduction')
+      modules.add('BaseResult')
+      const negative = kind === 'value'
+      const form = negative ? '(AtomBranch.value negative)' : 'AtomBranch.' + kind
+      const action = 'AtomBranch.Meaning cap ' + form + ' a b r'
+      proofs.push('',
+        `pub ${name} : {cap : ℕ} ${negative ? '{negative : Bool} ' : ''}{a b : Parser} {r : Step} →`,
+        `    AtomBranch.Guard cap ${form} a →`,
+        `    (BaseProduction.Execution cap a b r ↔ ${action}) ×`,
+        `    (BaseResult.Result cap a b r → ${action})`,
+        `${name} {cap} ${negative ? '{negative} ' : ''}h =`,
+        `    (AtomBranch.agreement cap ${form} h, AtomBranch.actual cap ${form} h)`)
+      continue
+    }
     if (grammar === 'BaseProduction') {
       modules.add('BaseResult')
       proofs.push('',
