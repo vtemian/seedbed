@@ -1,0 +1,5 @@
+1:1: class Deps is a deps bag
+5:1: class AppDependencies is a deps bag
+9:1: class Runtime is a deps bag
+14:1: class ViewControls is a deps bag
+15:5: class InnerDeps is a deps bag

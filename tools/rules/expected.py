@@ -53,6 +53,47 @@ def direct_definition_names(difference: Difference) -> bool:
     return len(own) < len(entered) and int(message[2]) == len(counted)
 
 
+SIGNATURE = re.compile(r"(\S+) mentions Any in its signature")
+VARIABLE = "annotation mentions Any"
+
+
+def mentions_any(annotation: ast.expr) -> bool:
+    for node in ast.walk(annotation):
+        if isinstance(node, ast.Name) and node.id == "Any":
+            return True
+        if isinstance(node, ast.Attribute) and node.attr == "Any":
+            return True
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and "Any" in node.value:
+            return True
+    return False
+
+
+@lru_cache(maxsize=32)
+def variables(source: Path) -> dict[int, ast.expr]:
+    nodes = ast.walk(ast.parse(source.read_bytes()))
+    return {node.lineno: node.annotation for node in nodes if isinstance(node, ast.AnnAssign)}
+
+
+def signature(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.expr]:
+    taken = function.args
+    every = [*taken.posonlyargs, *taken.args, *taken.kwonlyargs, taken.vararg, taken.kwarg]
+    annotations = [argument.annotation for argument in every if argument is not None]
+    return [annotation for annotation in [*annotations, function.returns] if annotation is not None]
+
+
+def any_mention(difference: Difference) -> bool:
+    if difference.only_in != "reference":
+        return False
+    if difference.message == VARIABLE:
+        annotation = variables(difference.source).get(difference.line)
+        return annotation is not None and mentions_any(annotation)
+    found = SIGNATURE.fullmatch(difference.message)
+    if found is None:
+        return False
+    function = functions(difference.source).get((difference.line, found[1]))
+    return function is not None and any(map(mentions_any, signature(function)))
+
+
 SUPPRESSION = re.compile(r"#\s*(noqa\b|type:\s*ignore|(?:ruff|flake8|mypy|pylint|pyright|isort|fmt):)", re.IGNORECASE)
 
 
@@ -159,4 +200,5 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
     },
     "function-size": {"names-of-a-nested-definition": direct_definition_names},
     "no-comments": {"suppression-comment": suppression_comment},
+    "untyped-collections": {"any-in-signature": any_mention},
 }

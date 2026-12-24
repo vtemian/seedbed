@@ -1,0 +1,10 @@
+8:7: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made
+9:7: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made
+10:9: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made
+11:8: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made
+12:8: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made
+13:7: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made
+17:12: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made
+21:12: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made
+23:14: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made
+25:26: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made

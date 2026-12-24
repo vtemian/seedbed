@@ -1,0 +1,8 @@
+3:20: Any switches the type checker off for this value. Name the record (a model or dataclass) or write `object` for JSON that is only passed through
+6:16: Any switches the type checker off for this value. Name the record (a model or dataclass) or write `object` for JSON that is only passed through
+10:16: Any switches the type checker off for this value. Name the record (a model or dataclass) or write `object` for JSON that is only passed through
+14:18: Any switches the type checker off for this value. Name the record (a model or dataclass) or write `object` for JSON that is only passed through
+18:9: Any switches the type checker off for this value. Name the record (a model or dataclass) or write `object` for JSON that is only passed through
+22:12: Any switches the type checker off for this value. Name the record (a model or dataclass) or write `object` for JSON that is only passed through
+25:23: Any switches the type checker off for this value. Name the record (a model or dataclass) or write `object` for JSON that is only passed through
+26:20: Any switches the type checker off for this value. Name the record (a model or dataclass) or write `object` for JSON that is only passed through

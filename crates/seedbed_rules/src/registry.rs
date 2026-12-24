@@ -6,10 +6,14 @@ use crate::house::file_size::FILE_SIZE;
 use crate::house::function_size::FUNCTION_SIZE;
 use crate::house::interpolated_docstring::INTERPOLATED_DOCSTRING;
 use crate::house::nesting::NESTING;
+use crate::house::no_any::NO_ANY;
+use crate::house::no_cast::NO_CAST;
 use crate::house::no_comments::NO_COMMENTS;
+use crate::house::no_deps_bags::NO_DEPS_BAGS;
 use crate::house::no_docstrings::NO_DOCSTRINGS;
 use crate::house::no_suppressions::NO_SUPPRESSIONS;
 use crate::house::syntax_error::SYNTAX_ERROR;
+use crate::house::untyped_collections::UNTYPED_COLLECTIONS;
 use crate::rule::Rule;
 
 #[must_use]
@@ -23,9 +27,13 @@ pub fn all() -> &'static [&'static Rule] {
         &FUNCTION_SIZE,
         &INTERPOLATED_DOCSTRING,
         &NESTING,
+        &NO_ANY,
+        &NO_CAST,
         &NO_COMMENTS,
+        &NO_DEPS_BAGS,
         &NO_DOCSTRINGS,
         &NO_SUPPRESSIONS,
         &SYNTAX_ERROR,
+        &UNTYPED_COLLECTIONS,
     ]
 }

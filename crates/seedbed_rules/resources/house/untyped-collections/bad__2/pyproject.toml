@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["."]
+
+[tool.seedbed.allow.untyped-collections]
+"app.py::Box.load" = "the shape is the caller's"

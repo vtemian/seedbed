@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["."]
+
+[tool.seedbed.allow.no-cast]
+"app.py::Box.load" = "the plugin hands back object"

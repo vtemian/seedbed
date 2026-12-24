@@ -1,3 +1,4 @@
+mod annotation;
 pub(crate) mod blank_after_def;
 pub(crate) mod blank_after_return;
 pub(crate) mod block_spacing;
@@ -6,8 +7,12 @@ pub(crate) mod file_size;
 pub(crate) mod function_size;
 pub(crate) mod interpolated_docstring;
 pub(crate) mod nesting;
+pub(crate) mod no_any;
+pub(crate) mod no_cast;
 pub(crate) mod no_comments;
+pub(crate) mod no_deps_bags;
 pub(crate) mod no_docstrings;
 pub(crate) mod no_suppressions;
 mod spacing;
 pub(crate) mod syntax_error;
+pub(crate) mod untyped_collections;

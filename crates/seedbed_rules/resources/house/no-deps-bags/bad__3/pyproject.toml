@@ -1,0 +1,6 @@
+[tool.seedbed]
+source = ["."]
+
+[tool.seedbed.allow.no-deps-bags]
+"app.py::Box.load" = "the framework builds the signature"
+"app.py::Box.InnerDeps" = "a fixture of the framework"

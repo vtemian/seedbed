@@ -78,3 +78,11 @@ The reference reports a suppression comment here and again in `check_noqa.py`. T
 to `no-suppressions`, so that one comment is one finding.
 
 `import os  # noqa: F401`
+
+## untyped-collections
+
+### any-in-signature
+
+The reference also reports `Any` in a signature and in the annotation of a variable. The rule
+reports bare collections only and leaves `Any` to `no-any`, so that one `Any` is one finding.
+`def load(value: Any) -> None:`
