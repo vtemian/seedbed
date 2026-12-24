@@ -40,7 +40,7 @@ private theorem choose (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (c : Candidate) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val)
     (next : Initial.Reply Full.Node)
-    (rest : ∀ t : full.Parser, full.Extends s t → t.log.tokens = s.log.tokens →
+    (rest : ∀ t : full.Parser, full.Extends s t → t.log.entries = s.log.entries →
       after_member src t q c (.Err (.Parse .Miss)) ⦃ k u =>
         Data src t q q.pos.val next k u ⦄) :
     try_member q c ⦃ k => Data src s q q.pos.val
