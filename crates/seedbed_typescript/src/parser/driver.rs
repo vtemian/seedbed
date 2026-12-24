@@ -56,6 +56,7 @@ mod export_value;
 #[cfg(test)]
 mod expression_cursor_tests;
 mod expression_statement;
+mod external;
 mod for_binding;
 mod for_loop;
 mod function_signature;
@@ -215,6 +216,7 @@ enum Next {
 }
 
 enum ModuleFrame {
+    External(module_statement::Lead, usize),
     ExportValue(module_statement::Lead, bool, usize),
 }
 
@@ -804,6 +806,7 @@ fn enter_types(
         Rule::Node(NodeRule::ModuleSpecifier) => module_attributes::specifier(src, state, inner),
         Rule::Node(NodeRule::ExportAssignment) => export_value::start(src, state, inner, true),
         Rule::Node(NodeRule::ExportDefault) => export_value::start(src, state, inner, false),
+        Rule::Node(NodeRule::ExternalModuleReference) => external::start(src, state, inner),
         Rule::Node(NodeRule::AttributeEntry) => attribute_entry::start(src, state, inner),
         Rule::Node(NodeRule::ImportAttributes) => import_attributes::start(src, state, inner),
         Rule::Node(NodeRule::ImportTypeAttributes) => import_options::start(src, state, inner),
@@ -1149,6 +1152,7 @@ fn resume_member(src: &[u8], state: &mut Parser, frame: MemberFrame, reply: Repl
 
 fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Reply) -> Step {
     match frame {
+        ModuleFrame::External(lead, pos) => external::resume(src, state, lead, pos, reply),
         ModuleFrame::ExportValue(lead, equals, pos) => {
             export_value::resume(src, state, lead, (equals, pos), reply)
         }
