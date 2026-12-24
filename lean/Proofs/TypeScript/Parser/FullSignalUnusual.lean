@@ -56,6 +56,7 @@ private theorem meta_view (src : Source) (n : full.Node) (out : full.Table) (id 
   · rw [kw]
     cases r with | mk _ _ label _ _ _ _ => cases label <;> rfl
   · simp [kw, Flow.view, localHint]
+    rfl
 
 private theorem deferred_view (src : Source) (mode : Mode) (stop : Nat) (deferred : Bool) :
     (localHint src mode stop .kwImport deferred).view =
@@ -121,7 +122,7 @@ theorem inspect_unusual {src : Slice U8} {t : Table} {out table : full.Table} {i
           erw [inspect_mk]
           simp only [himp, Full.Fields.childRoles, fields_cons, fields_nil,
             Full.FileSignal.Flow.join_empty, deferred_view, assemble, Full.Node.isImportMeta,
-            Full.Node.importHints, Full.Node.identifierIs]
+            Full.Node.identifierIs]
           rfl
         next => contradiction
   next => contradiction

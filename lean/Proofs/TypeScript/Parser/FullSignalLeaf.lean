@@ -70,9 +70,9 @@ theorem inspect_leaf {src : Slice U8} {t : Table} {out table : full.Table} {id :
             some (Initial.ascii "meta")) = true
         · simp only [thisWord, metaWord, ↓reduceIte]
           rfl
-        · cases replayName (specSource src) span.start.val span.stop.val ==
-              some (Initial.ascii "defer") <;>
-            simp only [thisWord, metaWord, ↓reduceIte] <;> rfl
+        · by_cases deferred : (replayName (specSource src) span.start.val span.stop.val ==
+              some (Initial.ascii "defer")) = true <;>
+            simp only [thisWord, metaWord, deferred, ↓reduceIte] <;> rfl
     case KeywordType =>
       erw [primitive_leaf _ _ _ _ hd]
       rfl
