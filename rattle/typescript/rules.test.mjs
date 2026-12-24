@@ -481,7 +481,8 @@ test('compiler list item guards distinguish binding, contextual and property nam
 
 test('type arguments distinguish rescan and line guards and share tuple item lookahead', () => {
   const parser = parserFunctions()
-  assert.deepEqual(typeArguments(parser), { open: 30, close: 32, shift: 48, comma: 28 })
+  assert.deepEqual(typeArguments(parser), { open: 30, close: 32, shift: 48, comma: 28,
+    callers: { reference: 184, query: 187, imported: 206, typeOf: 114, fromImport: 102, dot: 25 } })
   function change(name, from, to) {
     const source = parser.get(name).getText().replace(from, to)
     assert.notEqual(source, parser.get(name).getText())
@@ -493,6 +494,11 @@ test('type arguments distinguish rescan and line guards and share tuple item loo
   assert.throws(() => change('parseTypeArgumentsOfTypeReference', 'parseType,', 'parseTypeParameter,'), /TypeArgumentsOfTypeReference/)
   assert.throws(() => change('reScanLessThanToken', 'currentToken = ', ''), /reScanLessThanToken/)
   assert.throws(() => change('isListElement2', '|| isStartOfType();', '|| isStartOfType(true);'), /TypeArguments item/)
+  assert.throws(() => change('parseTypeQuery', '!scanner2', 'scanner2'), /parseTypeQuery/)
+  assert.throws(() => change('parseTypeQuery', 'tryParseTypeArguments()', 'parseTypeArgumentsOfTypeReference()'), /parseTypeQuery/)
+  assert.throws(() => change('parseTypeReference', 'parseTypeArgumentsOfTypeReference()', 'tryParseTypeArguments()'), /parseTypeReference/)
+  assert.throws(() => change('parseImportType', 'parseTypeArgumentsOfTypeReference()', 'tryParseTypeArguments()'), /parseImportType/)
+  assert.throws(() => change('parseEntityName', 'break;', 'continue;'), /parseEntityName/)
   const scan = ts.createScanner.toString().replace(/(function reScanLessThanToken\(\)[^}]*tokenStart \+ )1/, (_, prefix) => prefix + '2')
   assert.throws(() => typeArguments(parser, scan), /angle rescan/)
 })

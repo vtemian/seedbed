@@ -268,12 +268,19 @@ function typeStartPredicates({ ordinary, parameter, numeric, minus, paren }) {
   ]
 }
 
-function argumentPredicates({ open, close, shift, comma }) {
+function argumentPredicates({ open, close, shift, comma, callers }) {
   return [
     'abbrev pub TryArguments : ℕ → Type 0',
     `TryArguments k = k ≡ ${open}`, '',
     'abbrev pub ReferenceArguments : Bool → ℕ → Type 0',
     `ReferenceArguments line k = line ≡ false × (TryArguments k ⊎ (k ≡ ${shift}))`, '',
+    'abbrev pub ReferenceTail : Bool → Bool → Bool → ℕ → Type 0',
+    'ReferenceTail query imported line k =',
+    '    (query ≡ true × imported ≡ false × line ≡ false × TryArguments k) ⊎',
+    '    (((query ≡ false) ⊎ (imported ≡ true)) × ReferenceArguments line k)', '',
+    ...Object.entries(callers).flatMap(([key, n]) => [
+      `abbrev pub ref_${key} : ℕ`, `ref_${key} = ${n}`, ''
+    ]),
     'abbrev pub shiftLeft : ℕ',
     `shiftLeft = ${shift}`, '',
     'abbrev pub argumentClose : ℕ',

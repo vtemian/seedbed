@@ -212,6 +212,29 @@ TryArguments k = k ≡ 30
 abbrev pub ReferenceArguments : Bool → ℕ → Type 0
 ReferenceArguments line k = line ≡ false × (TryArguments k ⊎ (k ≡ 48))
 
+abbrev pub ReferenceTail : Bool → Bool → Bool → ℕ → Type 0
+ReferenceTail query imported line k =
+    (query ≡ true × imported ≡ false × line ≡ false × TryArguments k) ⊎
+    (((query ≡ false) ⊎ (imported ≡ true)) × ReferenceArguments line k)
+
+abbrev pub ref_reference : ℕ
+ref_reference = 184
+
+abbrev pub ref_query : ℕ
+ref_query = 187
+
+abbrev pub ref_imported : ℕ
+ref_imported = 206
+
+abbrev pub ref_typeOf : ℕ
+ref_typeOf = 114
+
+abbrev pub ref_fromImport : ℕ
+ref_fromImport = 102
+
+abbrev pub ref_dot : ℕ
+ref_dot = 25
+
 abbrev pub shiftLeft : ℕ
 shiftLeft = 48
 

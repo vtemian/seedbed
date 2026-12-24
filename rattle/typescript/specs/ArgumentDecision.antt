@@ -29,9 +29,7 @@ pub scanned : {a b : Parser} → Valid (point a) → Rescan a b →
 scanned cur d = grind only (cur.4, d)
 
 abbrev pub Enabled : Bool → Bool → Parser → Type 0
-Enabled query imported a =
-    (query ≡ true × imported ≡ false × a.line ≡ false × ts.TryArguments a.token.kind) ⊎
-    (((query ≡ false) ⊎ (imported ≡ true)) × ts.ReferenceArguments a.line a.token.kind)
+Enabled query imported a = ts.ReferenceTail query imported a.line a.token.kind
 
 pub reference : {cap : ℕ} (query imported : Bool) (a : Parser) →
     (HasArguments cap query imported a ↔ Enabled query imported a)

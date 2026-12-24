@@ -478,6 +478,65 @@ export function typeStarts(parser) {
   }
 }
 
+function referenceCallers(parser) {
+  const k = ts.SyntaxKind
+  const check = (name, body) => checkProduction(parser, name, '', body)
+  check('parseTypeReference', `
+    const pos = getNodePos();
+    return finishNode(factory2.createTypeReferenceNode(
+      parseEntityNameOfTypeReference(), parseTypeArgumentsOfTypeReference()), pos);`)
+  check('parseEntityNameOfTypeReference', 'return parseEntityName(true, Diagnostics.Type_expected);')
+  checkProduction(parser, 'parseEntityName', 'allowReservedWords diagnosticMessage', `
+    const pos = getNodePos();
+    let entity = allowReservedWords ? parseIdentifierName(diagnosticMessage) : parseIdentifier(diagnosticMessage);
+    while (parseOptional(${k.DotToken})) {
+      if (token() === ${k.LessThanToken}) { break; }
+      entity = finishNode(factory2.createQualifiedName(entity,
+        parseRightSideOfDot(allowReservedWords, false, true)), pos);
+    }
+    return entity;`)
+  check('parseTypeQuery', `
+    const pos = getNodePos();
+    parseExpected(${k.TypeOfKeyword});
+    const entityName = parseEntityName(true);
+    const typeArguments = !scanner2.hasPrecedingLineBreak() ? tryParseTypeArguments() : void 0;
+    return finishNode(factory2.createTypeQueryNode(entityName, typeArguments), pos);`)
+  check('parseImportType', `
+    sourceFlags |= 4194304;
+    const pos = getNodePos();
+    const isTypeOf = parseOptional(${k.TypeOfKeyword});
+    parseExpected(${k.ImportKeyword});
+    parseExpected(${k.OpenParenToken});
+    const type = parseType();
+    let attributes;
+    if (parseOptional(${k.CommaToken})) {
+      const openBracePosition = scanner2.getTokenStart();
+      parseExpected(${k.OpenBraceToken});
+      const currentToken2 = token();
+      if (currentToken2 === ${k.WithKeyword} || currentToken2 === ${k.AssertKeyword}) {
+        nextToken();
+      } else {
+        parseErrorAtCurrentToken(Diagnostics._0_expected, tokenToString(${k.WithKeyword}));
+      }
+      parseExpected(${k.ColonToken});
+      attributes = parseImportAttributes(currentToken2, true);
+      parseOptional(${k.CommaToken});
+      if (!parseExpected(${k.CloseBraceToken})) {
+        const lastError = lastOrUndefined(parseDiagnostics);
+        if (lastError && lastError.code === Diagnostics._0_expected.code) {
+          addRelatedInfo(lastError, createDetachedDiagnostic(fileName, sourceText, openBracePosition, 1,
+            Diagnostics.The_parser_expected_to_find_a_1_to_match_the_0_token_here, "{", "}"));
+        }
+      }
+    }
+    parseExpected(${k.CloseParenToken});
+    const qualifier = parseOptional(${k.DotToken}) ? parseEntityNameOfTypeReference() : void 0;
+    const typeArguments = parseTypeArgumentsOfTypeReference();
+    return finishNode(factory2.createImportTypeNode(type, attributes, qualifier, typeArguments, isTypeOf), pos);`)
+  return { reference: k.TypeReference, query: k.TypeQuery, imported: k.ImportType,
+    typeOf: k.TypeOfKeyword, fromImport: k.ImportKeyword, dot: k.DotToken }
+}
+
 export function typeArguments(parser, source = ts.createScanner.toString()) {
   const k = ts.SyntaxKind
   const { open, close, comma } = genericProduction(parser)
@@ -504,7 +563,7 @@ export function typeArguments(parser, source = ts.createScanner.toString()) {
       return token = ${open};
     }
     return token;`)
-  return { open, close, shift, comma }
+  return { open, close, shift, comma, callers: referenceCallers(parser) }
 }
 
 export function genericProduction(parser) {
