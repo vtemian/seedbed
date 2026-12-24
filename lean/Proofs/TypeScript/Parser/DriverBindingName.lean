@@ -5,27 +5,27 @@ namespace seedbed_typescript.parser.driver.binding_element
 
 open Spec.TypeScript
 
-theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem call_name (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
     (first : Initial.Derivation) (pos : Nat)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (hd : OptionalNode (specSource src) t savedDots dots)
+    (hd : OptionalNode src.spec t savedDots dots)
     (lo : ∀ v, dots = some v → v.span.start ≤ q.pos.val)
-    (upper : q.pos.val ≤ (specSource src).length)
+    (upper : q.pos.val ≤ src.spec.bytes.length)
     (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.tokens = s.log.tokens) :
-    let child := Initial.run (Full.incremental Full.driverRules) (specSource src)
+    let child := Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .binding_name ctx q.pos.val
     Delivers src (q.depth.val + 1) (result src pos s (Full.bindingNameFinish ctx pos dots first
       (if dots.isSome then Initial.cutReply q.pos.val child else child)
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val .initializer ctx)))
       (.Call (.Node .BindingName) q (.Bindings (.BindingName q s.log.live savedDots))) t := by
   intro child
   apply Delivers.call (Nat.lt_succ_self _) (ih t q (.Node .BindingName) ctx rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u child at post
+  change dispatch.StagePost (NodeValue src.spec) t r u child at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
   cases r with
@@ -62,7 +62,7 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
       all_goals rw [reply]; cases dots <;> rfl
   | Ok x =>
     obtain ⟨v, stop, tr, hit, ⟨p, rfl, rel⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .binding_name) rfl upper hit
+    have progress := Full.Read.incremental_progress (r := .binding_name) rfl upper hit
     have start : (dots.getD v).span.start ≤ stop := by
       cases dots with
       | none =>
@@ -87,6 +87,6 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
     · exact rel.1 ▸ start
     · exact (prior.trans progress.1.le).trans rel.1.le
     · intro node endPos last ok
-      exact (Full.incremental_progress (r := .initializer) rfl (rel.1 ▸ progress.2) ok).1.le
+      exact (Full.Read.incremental_progress (r := .initializer) rfl (rel.1 ▸ progress.2) ok).1.le
 
 end seedbed_typescript.parser.driver.binding_element

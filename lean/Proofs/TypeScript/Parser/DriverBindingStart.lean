@@ -5,10 +5,10 @@ namespace seedbed_typescript.parser.driver.binding_element
 
 open Spec.TypeScript
 
-theorem elision_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem elision_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (owner : Rule) (token : token.Token)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (valid : q.pos.val ≤ (specSource src).length) :
+    (valid : q.pos.val ≤ src.spec.bytes.length) :
     elision s q token ⦃ next t => Delivers src (q.depth.val + 1) (result src q.pos.val s
       (.hit (Full.Node.inContext ctx ⟨q.pos.val, q.pos.val⟩ .omittedExpression .nil)
         token.span.stop.val ⟨[specToken token], [⟨owner, "elision", q.pos.val, token.span.stop.val⟩]⟩))
@@ -23,10 +23,10 @@ theorem elision_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   let node : full.Node := ⟨⟨q.pos, q.pos⟩, q.context, .OmittedExpression⟩
   let omitted := Full.Node.inContext ctx ⟨q.pos.val, q.pos.val⟩ .omittedExpression .nil
   have ext := full.Extends.append_log (s := s) hv ht
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+  have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       node = some omitted := by
     have span : node.span.start.val ≤ node.span.stop.val ∧
-        node.span.stop.val ≤ (specSource src).length := ⟨Nat.le_refl _, valid⟩
+        node.span.stop.val ≤ src.spec.bytes.length := ⟨Nat.le_refl _, valid⟩
     rw [full.decodeNode, ite_eq_left span]
     simp only [node, hc]
     rfl
@@ -45,15 +45,15 @@ theorem elision_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       exact ⟨p, token.span.stop, rfl, rfl, rfl, rel.2⟩
     · simp [same, t, ht]
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (result src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .binding_element ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_binding_element _ rfl, Full.bindingElementReply]
   unfold start
-  step as ⟨item, hi⟩
+  step with reader.scan_doc_spec src q.pos .Normal s.mode as ⟨item, hi⟩
   simp only [specGoal, ← hm] at hi
   rw [← hi]
   cases item with
@@ -62,9 +62,9 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.done
     exact ⟨.refl h, rfl⟩
   | Ok token =>
-    have scan : Initial.scan (specSource src) q.pos.val .normal ctx.mode =
+    have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal =
         .ok (specToken token) := hi.symm
-    have bounds := (Initial.scan_valid scan).1.1.bounds
+    have bounds := (reader.scan_valid scan).1.1.bounds
     have valid := Nat.le_trans bounds.1 bounds.2
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken token).kind = specTokenKind token.kind by rfl,

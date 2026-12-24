@@ -5,20 +5,20 @@ namespace seedbed_typescript.parser.driver.binding_element
 
 open Spec.TypeScript
 
-theorem call_rest (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem call_rest (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (valid : q.pos.val ≤ (specSource src).length) :
+    (valid : q.pos.val ≤ src.spec.bytes.length) :
     Delivers src (q.depth.val + 1) (result src q.pos.val s (Full.bindingRestReply ctx q.pos.val
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
         .rest_binding ctx q.pos.val)
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .binding_name ctx)
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val .binding_name ctx)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val .initializer ctx)))
       (.Call (.Node .RestBinding) q (.Bindings (.BindingRest q s.log.live))) s := by
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .RestBinding) ctx rfl hm hc h)
   intro r t answer
-  change dispatch.StagePost (NodeValue (specSource src)) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (NodeValue src.spec) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .rest_binding ctx q.pos.val) at answer
   obtain ⟨ext, post⟩ := answer
   have mode := hm.trans (congrArg specMode ext.1.symm)
@@ -31,7 +31,7 @@ theorem call_rest (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [resume, resume_binding, after_rest, Std.bind_ok, WP.spec_ok, hit, rel.1]
     refine call_name src s t { q with pos := p.span.stop } ctx (some p) (some v) tr
       q.pos.val mode hc h h32 ih ext tokens (OptionalNode.some rel) ?_ bounds.2
-      ((Initial.run_hit_le hit).trans rel.1.le) (by simp)
+      ((Full.Read.run_hit_le hit).trans rel.1.le) (by simp)
     rintro _ eq
     cases eq
     exact bounds.1
