@@ -1,3 +1,7 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadGrowth
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.SwitchRun
 
 namespace Spec.TypeScript.Full
@@ -10,33 +14,33 @@ def caseEntry (call : Call Value) (ctx : Context) (p : Nat) : Reply Node :=
 def caseBlockNode (ctx : Context) (start stop : Nat) (items : Items Node) : Node :=
   .inContext ctx ⟨start, stop⟩ .caseBlock (.many items .nil)
 
-def caseClose (src : Source) (ctx : Context) (start : Nat)
+def caseClose (src : Read.Input) (ctx : Context) (start : Nat)
     (items : Items Node) (pos : Nat) : Reply Node :=
   bindReply (typeCloseRequired src ctx pos .rightBrace) fun right q =>
     .hit (caseBlockNode ctx start right.span.stop items) q {}
 
-def caseRest (src : Source) (ctx : Context) (call : Call Value)
+def caseRest (src : Read.Input) (ctx : Context) (call : Call Value)
     (start inside pos : Nat) (values : List Node) (fuel : Nat) : Reply Node :=
   bindReply (decoratorRest (caseEntry call ctx) inside pos values fuel) (caseClose src ctx start)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos start inside d : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos start inside d : Nat}
   {extra : Rule → Bool} {v : Node} {stop : Nat} {tr : Derivation}
 
-theorem caseEntry_progress (lo : pos ≤ src.length)
-    (hit : caseEntry (run (incremental extra) src d) ctx pos = .hit v stop tr) :
-    pos < stop ∧ stop ≤ src.length := by
+theorem caseEntry_progress (lo : pos ≤ src.bytes.length)
+    (hit : caseEntry (Read.run (incremental extra) src d) ctx pos = .hit v stop tr) :
+    pos < stop ∧ stop ≤ src.bytes.length := by
   unfold caseEntry at hit
-  cases hc : run (incremental extra) src d .case_clause ctx pos with
+  cases hc : Read.run (incremental extra) src d .case_clause ctx pos with
   | hit =>
     rw [hc] at hit
     cases hit
-    exact incremental_progress (r := .case_clause) rfl lo hc
+    exact Read.incremental_progress (r := .case_clause) rfl lo hc
   | fail why =>
     rw [hc] at hit
-    cases why <;> first | exact incremental_progress (r := .default_clause) rfl lo hit | cases hit
+    cases why <;> first | exact Read.incremental_progress (r := .default_clause) rfl lo hit | cases hit
 
-theorem caseRest_succ (values : List Node) (fuel : Nat) (lo : pos ≤ src.length) :
-    let read := run (incremental extra) src d
+theorem caseRest_succ (values : List Node) (fuel : Nat) (lo : pos ≤ src.bytes.length) :
+    let read := Read.run (incremental extra) src d
     caseRest src ctx read start inside pos values (fuel + 1) =
       match caseEntry read ctx pos with
       | .fail .miss => caseClose src ctx start ⟨⟨inside, pos⟩, values, false⟩ pos
@@ -45,18 +49,18 @@ theorem caseRest_succ (values : List Node) (fuel : Nat) (lo : pos ≤ src.length
         prependReply trace (caseRest src ctx read start inside q (values ++ [n]) fuel) := by
   dsimp only
   rw [caseRest, decoratorRest_succ _ _ _ _ _ (fun hit => (caseEntry_progress lo hit).1)]
-  cases caseEntry (run (incremental extra) src d) ctx pos with
+  cases caseEntry (Read.run (incremental extra) src d) ctx pos with
   | fail why => cases why <;> first | rfl | exact bindReply_pure ..
   | hit n q trace =>
     dsimp only [caseRest]
-    cases decoratorRest (caseEntry (run (incremental extra) src d) ctx) inside q (values ++ [n]) fuel with
+    cases decoratorRest (caseEntry (Read.run (incremental extra) src d) ctx) inside q (values ++ [n]) fuel with
     | fail => rfl
     | hit items p other =>
       cases h : caseClose src ctx start items p <;>
         simp [bindReply, h, prependReply, Derivation.append]
 
-theorem caseRest_step (values : List Node) (fuel : Nat) (lo : pos ≤ src.length) :
-    let read := run (incremental extra) src d
+theorem caseRest_step (values : List Node) (fuel : Nat) (lo : pos ≤ src.bytes.length) :
+    let read := Read.run (incremental extra) src d
     let finish := caseClose src ctx start ⟨⟨inside, pos⟩, values, false⟩ pos
     let next := fun v q => caseRest src ctx read start inside q (values ++ [v]) fuel
     caseRest src ctx read start inside pos values (fuel + 1) =
@@ -64,45 +68,45 @@ theorem caseRest_step (values : List Node) (fuel : Nat) (lo : pos ≤ src.length
         (controlStep (read .default_clause ctx pos) finish next) next := by
   dsimp only
   rw [caseRest_succ values fuel lo, caseEntry]
-  cases run (incremental extra) src d .case_clause ctx pos with
+  cases Read.run (incremental extra) src d .case_clause ctx pos with
   | hit => rfl
   | fail why =>
     cases why <;> rfl
 
 private theorem eval_caseItems :
-    eval src call ctx pos caseItems =
-      decoratorRest (caseEntry call ctx) pos pos [] (src.length - pos + 1) := by
-  simp only [caseItems, eval_map, eval_seq, eval_ref, eval_here, eval_many, eval_choice,
+    Doc.eval src.entry src.bytes call ctx pos caseItems =
+      decoratorRest (caseEntry call ctx) pos pos [] (src.bytes.length - pos + 1) := by
+  simp only [caseItems, Doc.eval_map, Doc.eval_seq, Doc.eval_ref, Doc.eval_here, Doc.eval_many, Doc.eval_choice,
     bindReply_assoc, bindReply_pure, decoratorRest]
   rw [show caseEntry call ctx = (fun q => choiceReply (call .case_clause ctx q)
     (call .default_clause ctx q)) by rfl]
   cases gather (fun p => choiceReply (call .case_clause ctx p) (call .default_clause ctx p))
-    pos (src.length - pos + 1) <;> simp [bindReply, Derivation.append]
+    pos (src.bytes.length - pos + 1) <;> simp [bindReply, Derivation.append]
 
 private theorem cut_caseItems :
-    cutReply start (eval src call ctx pos caseItems) = eval src call ctx pos caseItems := by
+    cutReply start (Doc.eval src.entry src.bytes call ctx pos caseItems) = Doc.eval src.entry src.bytes call ctx pos caseItems := by
   apply import_cut_stable
-  rw [eval_caseItems, decoratorRest]
-  cases hg : gather (caseEntry call ctx) pos (src.length - pos + 1) with
+  rw [eval_caseItems (src := src), decoratorRest]
+  cases hg : gather (caseEntry call ctx) pos (src.bytes.length - pos + 1) with
   | hit => simp
   | fail why =>
     cases why <;> simp
     exact False.elim (gather_committed hg)
 
 theorem run_incremental_case_block (d : Nat) (on : extra .case_block = true) :
-    run (incremental extra) src (d + 1) .case_block ctx pos =
+    Read.run (incremental extra) src (d + 1) .case_block ctx pos =
       markReply .case_block "braces" pos
         (bindReply (importToken src ctx pos .leftBrace) fun left p =>
-          caseRest src ctx (run (incremental extra) src d)
-            left.span.start p p [] (src.length - p + 1)) := by
-  rw [run, incremental_step (body := caseBlock) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos caseBlock = _
-  rw [caseBlock, eval_tag, ite_eq_left (by rfl)]
-  simp only [eval_importMap, Form.delimited, eval_map, eval_seq, eval_cut, cut_caseItems,
-    eval_importToken (by decide : TokenKind.leftBrace ≠ .eof),
-    eval_importRequired (by decide : TokenKind.rightBrace ≠ .eof), import_cut_required,
+          caseRest src ctx (Read.run (incremental extra) src d)
+            left.span.start p p [] (src.bytes.length - p + 1)) := by
+  rw [Read.incremental_step (body := caseBlock) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos caseBlock = _
+  rw [caseBlock, Doc.eval_tag, ite_eq_left (by rfl)]
+  simp only [Doc.eval_importMap, Form.delimited, Doc.eval_map, Doc.eval_seq, Doc.eval_cut, cut_caseItems,
+    eval_importToken (src := src) (by decide : TokenKind.leftBrace ≠ .eof),
+    eval_importRequired (src := src) (by decide : TokenKind.rightBrace ≠ .eof), import_cut_required,
     bindReply_assoc, bindReply_pure]
-  simp only [eval_caseItems, caseRest, Enclosed.span]
+  simp only [eval_caseItems (src := src), caseRest, Enclosed.span]
   rfl
 
 end Spec.TypeScript.Full
