@@ -31,8 +31,7 @@ private theorem emit_loop_spec (xs : Slice Directive) (m : Bool)
   split
   · have hi : i.val < xs.val.length := by scalar_tac
     step as ⟨entry, he⟩
-    step with transition_spec entry m named as ⟨pair, hp⟩
-    obtain ⟨more, issue⟩ := pair
+    step with transition_spec entry m named as ⟨more, issue, hp⟩
     have splitAt : remaining xs i m named =
         (issue.map PragmaIssue.view).toList ++
           Full.directiveIssues m more ((xs.val.drop (i.val + 1)).map Directive.view) := by
@@ -66,11 +65,11 @@ theorem modules_first_spec (xs : Slice Directive) :
   unfold modules_first
   simp only [core.slice.Slice.is_empty, Std.bind_ok]
   split
+  · have nil : xs.val = [] := List.eq_nil_of_length_eq_zero (by scalar_tac)
+    simp [nil]
   · have hi : 0 < xs.val.length := by scalar_tac
     step as ⟨entry, he⟩
     rw [show xs.val = entry :: xs.val.drop 1 by rw [he]; exact List.drop_eq_getElem_cons hi]
     cases entry <;> simp [Directive.view, Full.Directive.isModule]
-  · have nil : xs.val = [] := List.eq_nil_of_length_eq_zero (by scalar_tac)
-    simp [nil]
 
 end seedbed_typescript.parser.full.pragma

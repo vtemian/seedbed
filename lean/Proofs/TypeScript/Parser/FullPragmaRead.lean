@@ -23,7 +23,7 @@ private theorem reference_issue_spec (range : text.Span) (value : entry.Referenc
 
 private theorem project_spec (item : Option entry.Pragma) :
     project item ⦃ r => r.map Directive.view = (item.map entry.Pragma.view).bind Full.directive ⦄ := by
-  rw [project]
+  rw [project.eq_def]
   cases item with
   | none => rw [WP.spec_ok]; rfl
   | some value =>

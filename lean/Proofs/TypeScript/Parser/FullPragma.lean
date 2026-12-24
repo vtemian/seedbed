@@ -39,7 +39,8 @@ theorem first_spec (src : Slice U8) :
     simp [nil]
   · have hi : 0 < xs.val.length := by scalar_tac
     step as ⟨x, hx⟩
-    simp [List.head?_eq_getElem?_zero, List.getElem?_eq_getElem hi, hx]
+    rw [show xs.val = x :: xs.val.drop 1 by rw [hx]; exact List.drop_eq_getElem_cons hi]
+    rfl
 
 def AfterRead {src : Source} {kind : Spec.TypeScript.FileKind}
     (issue : Option PragmaIssue) (file : Full.SourceFile src kind) : Except Full.FileError (Full.SourceFile src kind) :=
