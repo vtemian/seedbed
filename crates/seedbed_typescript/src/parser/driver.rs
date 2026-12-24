@@ -97,6 +97,7 @@ mod interface;
 #[cfg(test)]
 mod interface_tests;
 mod jsdoc;
+mod jsdoc_parameters;
 mod jsdoc_type;
 mod jsx_attribute;
 mod jsx_box;
@@ -1057,9 +1058,11 @@ fn enter(src: Input<'_>, state: &mut Parser, request: Request, rule: Rule) -> St
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
         Rule::Node(NodeRule::JsdocFunctionType) => jsdoc::start(src, state, inner),
-        Rule::Node(NodeRule::JsdocParameter) => jsdoc::parameter(src, state.mode, inner),
+        Rule::Node(NodeRule::JsdocParameter) => jsdoc_parameters::parameter(src, state.mode, inner),
         Rule::Node(NodeRule::JsdocParameterType) => jsdoc_type::start(state, inner),
-        Rule::Delimited(DelimitedRule::JsdocParameters) => jsdoc::parameters(src, state, inner),
+        Rule::Delimited(DelimitedRule::JsdocParameters) => {
+            jsdoc_parameters::parameters(src, state, inner)
+        }
         Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
         Rule::Node(NodeRule::TypeQuery) => type_query::start(src, state, inner),
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Terminator(_) => {
@@ -1172,7 +1175,7 @@ fn resume_type(src: Input<'_>, state: &mut Parser, frame: TypeFrame, reply: Repl
         TypeFrame::Alias(phase) => type_alias::resume(src, state, phase, reply),
         TypeFrame::Heritage(phase) => heritage::resume(src, state, phase, reply),
         TypeFrame::Interface(phase) => interface::resume(src, state, phase, reply),
-        TypeFrame::DocList(head) => jsdoc::after_item(src, state, head, reply),
+        TypeFrame::DocList(head) => jsdoc_parameters::after_item(src, state, head, reply),
         TypeFrame::DocPath(head) => jsdoc_type::after_path(src, state, head, reply),
         TypeFrame::DocTyped(head, dots) => jsdoc_type::after_operand(src, state, head, dots, reply),
         TypeFrame::DocSignature(lead) => jsdoc::after_parameters(src, state, lead, reply),
