@@ -65,6 +65,8 @@ theorem close_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Conte
       exact ⟨grow.trans more, Or.inl size⟩
     · apply Delivers.done
       refine ⟨grow.trans more, _, _, _, rfl, ⟨q, rfl, rel⟩, ?_⟩
-      simp [same, u, ht, tokens]
+      have tail := Initial.Derivation.observed_append tr ⟨[specToken right], []⟩
+      simp [Initial.Derivation.append] at tail
+      simp [same, u, ht, tokens, tail]
 
 end seedbed_typescript.parser.driver.atom

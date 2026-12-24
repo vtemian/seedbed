@@ -101,6 +101,9 @@ theorem tuple_spec (src : reader.Input) (s t : full.Parser) (head : list.Head) (
         rw [← start']
         exact recur w after _ (first.append {tokens := [specToken x]}) (context'.trans hc)
           ((congrArg UScalar.val depth').trans hd) (saved'.trans saved) (ext.trans (more.trans logged))
-          ok (by simp [w, added, same, ht, Initial.Derivation.append]) remaining
+          ok (by
+            have tail := Initial.Derivation.observed_append first ⟨[specToken x], []⟩
+            simp [Initial.Derivation.append] at tail
+            simp [w, added, same, ht, Initial.Derivation.append, tail]) remaining
 
 end seedbed_typescript.parser.driver.compound

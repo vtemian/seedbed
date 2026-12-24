@@ -61,7 +61,9 @@ theorem close_spec (src : reader.Input) (s t : full.Parser) (form : Form) (ctx :
       rw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, _, _, _, rfl, ⟨p.node, right.span.stop, rfl, rfl, rel.grow appended⟩, ?_⟩
-      simp [ht, tokens]
+      have tail := Initial.Derivation.observed_append tr ⟨[specToken right], []⟩
+      simp [Initial.Derivation.append] at tail
+      simp [ht, tokens, Form.target, Full.BracketForm.rule, tail]
     | Computed =>
       have bounds := (reader.scan_valid (t := specToken right) hi.symm).1.1.bounds
       let u := { t with log }
@@ -83,6 +85,8 @@ theorem close_spec (src : reader.Input) (s t : full.Parser) (form : Form) (ctx :
         exact ⟨grow.trans more, Or.inl size⟩
       · apply Delivers.done
         refine ⟨grow.trans more, _, _, _, rfl, ⟨q, rfl, result⟩, ?_⟩
-        simp [same, u, ht, tokens]
+        have tail := Initial.Derivation.observed_append tr ⟨[specToken right], []⟩
+        simp [Initial.Derivation.append] at tail
+        simp [same, u, ht, tokens, Form.target, Full.BracketForm.rule, tail]
 
 end seedbed_typescript.parser.driver.key
