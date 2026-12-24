@@ -47,6 +47,7 @@ use Rattle.seedbed_typescript.specs.RawDriver as reference
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-computed-goal
 use Rattle.seedbed_typescript.specs.SelectDriver as selection
 use Rattle.seedbed_typescript.specs.LookProof as look
+use Rattle.seedbed_typescript.specs.DocScan as doc-scan
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-trace-goal, lexer-tokenize-returns-clause-first-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-matches-clause-spelling-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-b-eq35-clause-spelling-goal
@@ -58,6 +59,8 @@ from Rattle.seedbed_typescript.crate.needs use lexer-space-loop-i-init-goal, lex
     lexer-space-returns-clause-trace-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-init-goal, lexer-tokenize-loop-i-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-significant-returns-then-code-ne0-clause-trace-goal
+from Rattle.seedbed_typescript.crate.needs use parser-significant_in-returns-then-kind-eq42-clause-scan-goal,
+    parser-significant_in-returns-clause-scan-goal
 from Rattle.seedbed_typescript.crate.needs use parser-significant-loop-t-init-goal, parser-significant-loop-t-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-file-loop-p-init-goal, parser-file-loop-p-preserved-goal,
     parser-file-returns-in_err-parse_statement-clause-run-goal, parser-file-returns-in_err-progress-clause-run-goal
@@ -218,6 +221,17 @@ parser-significant-loop-t-preserved known =
 pub parser-significant-returns-then-code-ne0-clause-trace {𝓁} : parser-significant-returns-then-code-ne0-clause-trace-goal {𝓁}
 parser-significant-returns-then-code-ne0-clause-trace known =
     look.exact (scan.found known.loop-t.invariant.2 known.scan-t.ensures.spelling.0 (grind with_elements))
+
+pub parser-significant_in-returns-then-kind-eq42-clause-scan {𝓁} :
+    parser-significant_in-returns-then-kind-eq42-clause-scan-goal {𝓁}
+parser-significant_in-returns-then-kind-eq42-clause-scan known =
+    doc-scan.exact (doc-scan.starred known.significant-first.ensures.trace.0 (grind)
+        known.significant-next.ensures.trace.0)
+
+pub parser-significant_in-returns-clause-scan {𝓁} :
+    parser-significant_in-returns-clause-scan-goal {𝓁}
+parser-significant_in-returns-clause-scan known =
+    doc-scan.exact (doc-scan.plain known.significant-first.ensures.trace.0 (grind))
 
 statement-roots : {initial stop : Parser} → program.Prefix initial stop →
     (nodes : List Node) → Preserves stop.nodes nodes →
