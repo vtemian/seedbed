@@ -49,25 +49,7 @@ impl Trace {
             None
         }
     }
-}
 
-pub(crate) fn take_token(slot: &mut Token) -> Token {
-    core::mem::replace(
-        slot,
-        Token {
-            span: crate::text::Span { start: 0, stop: 0 },
-            kind: crate::token::TokenKind::Eof,
-            leading: Vec::new(),
-            goal: crate::token::Goal::Normal,
-            flags: crate::token::TokenFlags {
-                fixed: false,
-                braced: false,
-            },
-        },
-    )
-}
-
-impl Trace {
     fn release(&mut self, end: usize, mut i: usize) -> Vec<Token> {
         let mut tail = Vec::new();
         while i < end {
@@ -85,6 +67,22 @@ impl Trace {
         self.rewind(cut);
         self.release(end, cut + 1)
     }
+}
+
+pub(crate) fn take_token(slot: &mut Token) -> Token {
+    core::mem::replace(
+        slot,
+        Token {
+            span: crate::text::Span { start: 0, stop: 0 },
+            kind: crate::token::TokenKind::Eof,
+            leading: Vec::new(),
+            goal: crate::token::Goal::Normal,
+            flags: crate::token::TokenFlags {
+                fixed: false,
+                braced: false,
+            },
+        },
+    )
 }
 
 #[cfg(test)]
