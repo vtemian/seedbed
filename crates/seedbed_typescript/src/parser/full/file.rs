@@ -264,8 +264,8 @@ pub fn first_pass(src: &[u8], kind: FileKind, depth: usize) -> Result<FirstPass,
 
 #[cfg(test)]
 mod tests {
-    use super::{FileKind, FirstPass, StageError, first_pass};
-    use crate::full::Kind;
+    use super::{FileKind, FirstPass, StageError, element, first_pass, request};
+    use crate::full::{Kind, Parser};
     use crate::{Goal, LexError, Mode, ParseError, TokenKind};
 
     #[test]
@@ -304,6 +304,23 @@ mod tests {
             assert!(matches!(token.goal, Goal::Normal));
             assert_eq!(token.leading.is_empty(), src.is_empty());
         }
+    }
+
+    #[test]
+    fn byte_ranges_and_token_indices_are_distinct() {
+        let src = " /*π*/ ;\n debugger; /*end*/";
+        let pass = read(src, FileKind::Ts);
+        let [a, b] = pass.entries.as_slice() else {
+            panic!("expected two statements");
+        };
+        assert_eq!((a.start, a.item.span.start, a.item.span.stop), (0, 8, 9));
+        assert_eq!((b.start, b.item.span.start, b.item.span.stop), (9, 11, 20));
+        assert_eq!((a.tokens.start, a.tokens.stop), (0, 1));
+        assert_eq!((b.tokens.start, b.tokens.stop), (1, 3));
+        assert!(a.diagnostic.is_none() && b.diagnostic.is_none());
+        assert_eq!(pass.stop, b.item.span.stop);
+        assert_eq!(pass.eof.start, src.len());
+        assert_eq!(pass.state.log.checkpoint(), 4);
     }
 
     #[test]
@@ -346,6 +363,32 @@ mod tests {
     }
 
     #[test]
+    fn ordinary_success_does_not_trigger_a_provisional_retry() {
+        let pass = read("await\nx;y;", FileKind::Tsx);
+        assert_eq!(pass.entries.len(), 3);
+        assert_eq!(pass.entries[0].item.span.stop, 5);
+        assert_eq!(pass.entries[1].start, 5);
+        for row in &pass.entries {
+            assert!(row.diagnostic.is_none());
+            assert!(!pass.state.node(row.item.id).unwrap().context.await_context);
+        }
+    }
+
+    #[test]
+    fn the_first_diagnostic_wins_after_multiple_retries() {
+        for src in ["await /x/; }", "await /x/; await /y/; /*"] {
+            assert!(matches!(
+                first_pass(src.as_bytes(), FileKind::Ts, 64),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: 9 }))
+            ));
+        }
+        assert!(matches!(
+            first_pass(b"; /*x*/ }", FileKind::Ts, 64),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 8 }))
+        ));
+    }
+
+    #[test]
     fn validation_precedes_lookahead_and_only_statements_consume_depth() {
         assert!(matches!(
             first_pass(b"} \xff", FileKind::Ts, 0),
@@ -358,5 +401,20 @@ mod tests {
             Err(StageError::Parse(ParseError::Exhausted))
         ));
         assert!(first_pass(b";;", FileKind::Ts, 3).is_ok());
+    }
+
+    #[test]
+    fn an_element_failure_restores_the_original_live_prefix() {
+        let mut state = Parser::empty(Mode::Ts);
+        let src = b"; await /x/;";
+        assert!(element(src, &mut state, request(FileKind::Ts, 0, 64, false)).is_ok());
+        assert!(matches!(
+            element(src, &mut state, request(FileKind::Ts, 1, 64, false)),
+            Err(StageError::Parse(ParseError::SyntaxError { .. }))
+        ));
+        assert_eq!(state.log.checkpoint(), 1);
+        assert!(state.log.token(1).is_none());
+        assert!(element(src, &mut state, request(FileKind::Ts, 1, 64, true)).is_ok());
+        assert_eq!(state.log.checkpoint(), 4);
     }
 }
