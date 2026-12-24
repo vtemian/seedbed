@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ModifierGroupBounds
 import Spec.TypeScript.Full.NamedSignatureEval
 import Spec.TypeScript.Full.SpreadRun
@@ -45,19 +48,19 @@ def readTypeMember (ctx : Context) (call : Call Value) (pos : Nat) :=
   choiceReply (markReply .type_member "signature" pos (call .call_signature ctx pos))
     (memberWithModifiers ctx call pos)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos stop d : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos stop d : Nat}
   {extra : Rule → Bool} {v : Node} {tr : Derivation}
 
 theorem run_incremental_type_member (d : Nat) (on : extra .type_member = true) :
-    run (incremental extra) src (d + 1) .type_member ctx pos =
-      readTypeMember ctx (run (incremental extra) src d) pos := by
-  rw [run, incremental_step (body := typeMember) on rfl]
-  let read := run (incremental extra) src d
-  change eval src read ctx pos typeMember = readTypeMember ctx read pos
-  rw [typeMember, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref, eval, eval, eval_opt,
-    eval_tag, ite_eq_left (by rfl), eval_ref, readTypeMember, memberWithModifiers]
-  have body (q : Nat) : eval src read ctx q memberBody = memberAccessor ctx read q := by
-    simp only [memberBody, eval_choice, eval_tag, eval_ref]
+    Read.run (incremental extra) src (d + 1) .type_member ctx pos =
+      readTypeMember ctx (Read.run (incremental extra) src d) pos := by
+  rw [Read.incremental_step (body := typeMember) on rfl (by decide), Read.eval]
+  let read := Read.run (incremental extra) src d
+  change Doc.eval src.entry src.bytes read ctx pos typeMember = readTypeMember ctx read pos
+  rw [typeMember, Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref, Doc.eval, Doc.eval, Doc.eval_opt,
+    Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref, readTypeMember, memberWithModifiers]
+  have body (q : Nat) : Doc.eval src.entry src.bytes read ctx q memberBody = memberAccessor ctx read q := by
+    simp only [memberBody, Doc.eval_choice, Doc.eval_tag, Doc.eval_ref]
     rfl
   simp only [body]
   cases optReply pos (markReply .type_member "modifiers" pos (read .modifier_list ctx pos)) with
@@ -67,54 +70,54 @@ theorem run_incremental_type_member (d : Nat) (on : extra .type_member = true) :
     cases memberAccessor ctx read q <;> rfl
 
 theorem named_signature_bare
-    (hit : run (incremental extra) src d .named_signature ctx pos = .hit v stop tr) :
+    (hit : Read.run (incremental extra) src d .named_signature ctx pos = .hit v stop tr) :
     bareMember v = true ∧ v.flags = Flags.ofContext ctx := by
   have full := incremental_hit_full hit
   cases d with
   | zero => cases hit
   | succ d =>
-    change eval src (run grammar src d) ctx pos namedSignature = _ at full
+    change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos namedSignature = _ at full
     obtain ⟨_, _, tail, _, _, _, _, _, _, _, _, rfl, _⟩ := namedSignature_hit full
     cases tail <;> exact ⟨rfl, rfl⟩
 
 theorem index_signature_bare
-    (hit : run (incremental extra) src d .index_signature ctx pos = .hit v stop tr) :
+    (hit : Read.run (incremental extra) src d .index_signature ctx pos = .hit v stop tr) :
     bareMember v = true ∧ v.flags = Flags.ofContext ctx := by
   have full := incremental_hit_full hit
   cases d with
   | zero => cases hit
   | succ d =>
-    change eval src (run grammar src d) ctx pos indexSignature = _ at full
-    obtain ⟨_, _, ok, _⟩ := eval_tag_hit.mp full
-    obtain ⟨⟨_, _, _, _⟩, _, rfl⟩ := eval_mapWithContext_hit.mp ok
+    change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos indexSignature = _ at full
+    obtain ⟨_, _, ok, _⟩ := Doc.eval_tag_hit.mp full
+    obtain ⟨⟨_, _, _, _⟩, _, rfl⟩ := Doc.eval_mapWithContext_hit.mp ok
     exact ⟨rfl, rfl⟩
 
 private theorem choice_member {a b : Body .accessor_signature Node}
-    (hit : eval src call ctx pos (.choice a b) = .hit v stop tr) :
-    eval src call ctx pos a = .hit v stop tr ∨ eval src call ctx pos b = .hit v stop tr := by
-  rw [eval] at hit
+    (hit : Doc.eval src.entry src.bytes call ctx pos (.choice a b) = .hit v stop tr) :
+    Doc.eval src.entry src.bytes call ctx pos a = .hit v stop tr ∨ Doc.eval src.entry src.bytes call ctx pos b = .hit v stop tr := by
+  rw [Doc.eval] at hit
   split at hit
   · exact Or.inr hit
   · exact Or.inl hit
 
 theorem accessor_signature_bare
-    (hit : run (incremental extra) src d .accessor_signature ctx pos = .hit v stop tr) :
+    (hit : Read.run (incremental extra) src d .accessor_signature ctx pos = .hit v stop tr) :
     bareMember v = true ∧ v.flags = Flags.ofContext ctx := by
   have full := incremental_hit_full hit
   cases d with
   | zero => cases hit
   | succ d =>
-    change eval src (run grammar src d) ctx pos accessorSignature = _ at full
+    change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos accessorSignature = _ at full
     rcases choice_member full with h | rest
-    · obtain ⟨_, _, ok, _⟩ := eval_tag_hit.mp h
-      obtain ⟨⟨_, _, _, _, _, _⟩, _, rfl⟩ := eval_mapWithContext_hit.mp ok
+    · obtain ⟨_, _, ok, _⟩ := Doc.eval_tag_hit.mp h
+      obtain ⟨⟨_, _, _, _, _, _⟩, _, rfl⟩ := Doc.eval_mapWithContext_hit.mp ok
       exact ⟨rfl, rfl⟩
     rcases choice_member rest with h | rest
-    · obtain ⟨_, _, ok, _⟩ := eval_tag_hit.mp h
-      obtain ⟨⟨_, _, _, _, _, _⟩, _, rfl⟩ := eval_mapWithContext_hit.mp ok
+    · obtain ⟨_, _, ok, _⟩ := Doc.eval_tag_hit.mp h
+      obtain ⟨⟨_, _, _, _, _, _⟩, _, rfl⟩ := Doc.eval_mapWithContext_hit.mp ok
       exact ⟨rfl, rfl⟩
     rcases choice_member rest with h | h <;>
-      obtain ⟨_, _, ok, _⟩ := eval_tag_hit.mp h <;>
-      obtain ⟨⟨_, _, _, _, _, _⟩, _, rfl⟩ := eval_mapWithContext_hit.mp ok <;> exact ⟨rfl, rfl⟩
+      obtain ⟨_, _, ok, _⟩ := Doc.eval_tag_hit.mp h <;>
+      obtain ⟨⟨_, _, _, _, _, _⟩, _, rfl⟩ := Doc.eval_mapWithContext_hit.mp ok <;> exact ⟨rfl, rfl⟩
 
 end Spec.TypeScript.Full
