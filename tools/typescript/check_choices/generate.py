@@ -31,7 +31,7 @@ def owns(path):
 
 
 def paths(root):
-    return {p.relative_to(root) for pat in PATTERNS for p in root.glob(str(p))
+    return {p.relative_to(root) for pat in PATTERNS for p in root.glob(str(pat))
             if owns(p.relative_to(root))}
 
 
