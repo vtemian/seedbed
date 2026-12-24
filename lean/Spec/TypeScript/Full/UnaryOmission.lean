@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.JsxElementEval
 import Spec.TypeScript.Full.JsxOpeningEval
 import Spec.TypeScript.Full.PrimaryOmission
@@ -13,7 +15,7 @@ private theorem jsxElement_nonElision : Produces jsxElement NonElision := by
   · cases d with
     | zero => cases first
     | succ d =>
-      change eval src (run grammar src d) ctx pos jsxOpeningElement = _ at first
+      change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos jsxOpeningElement = _ at first
       obtain ⟨_, _, _, _, _, _, self, _, _, _, _, _, _, kind, _⟩ := jsxOpeningElement_hit first
       change opening.kind ≠ .omittedExpression
       rw [kind]
@@ -38,21 +40,21 @@ private theorem updateTail_nonElision :
 
 private theorem updateOperand_nonElision : Produces updateOperand NonElision := by
   intro src d ctx pos stop tr value hit
-  obtain ⟨⟨head, tail⟩, pair, rfl⟩ := eval_map_hit.mp hit
-  obtain ⟨_, _, _, hh, ht, _⟩ := eval_seq_hit.mp pair
+  obtain ⟨⟨head, tail⟩, pair, rfl⟩ := Doc.eval_map_hit.mp hit
+  obtain ⟨_, _, _, hh, ht, _⟩ := Doc.eval_seq_hit.mp pair
   cases tail with
   | none =>
-    obtain ⟨_, _, first, _⟩ := eval_tag_hit.mp hh
+    obtain ⟨_, _, first, _⟩ := Doc.eval_tag_hit.mp hh
     exact Produces.ofRule leftHandSide (by intros; rfl) leftHandSide_nonElision first
-  | some build => exact updateTail_nonElision (eval_opt_some.mp ht) head
+  | some build => exact updateTail_nonElision (Doc.eval_opt_some.mp ht) head
 
 private theorem jsxUpdate_nonElision : Produces jsxUpdate NonElision := by
   intro src d ctx pos stop tr value hit
-  obtain ⟨_, _, inner, _⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨_, root, _⟩, valid, rfl⟩ := eval_map_hit.mp inner
-  obtain ⟨_, _, _, _, rest, _⟩ := eval_seq_hit.mp (eval_validate_hit.mp valid).1
-  obtain ⟨_, _, _, parsed, _, _⟩ := eval_seq_hit.mp rest
-  exact jsxRoot_nonElision (eval_cut_hit.mp parsed)
+  obtain ⟨_, _, inner, _⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨_, root, _⟩, valid, rfl⟩ := Doc.eval_map_hit.mp inner
+  obtain ⟨_, _, _, _, rest, _⟩ := Doc.eval_seq_hit.mp (Doc.eval_validate_hit.mp valid).1
+  obtain ⟨_, _, _, parsed, _, _⟩ := Doc.eval_seq_hit.mp rest
+  exact jsxRoot_nonElision (Doc.eval_cut_hit.mp parsed)
 
 theorem update_nonElision : Produces updateExpression NonElision := by
   refine Produces.choice ?_ (Produces.choice ?_
@@ -84,18 +86,18 @@ theorem unary_nonElision : Produces unaryExpression NonElision := by
 
 theorem power_nonElision : Produces exponentiationExpression NonElision := by
   intro src d ctx pos stop tr value hit
-  obtain ⟨⟨base, tail⟩, pair, rfl⟩ := eval_mapWithContext_hit.mp hit
+  obtain ⟨⟨base, tail⟩, pair, rfl⟩ := Doc.eval_mapWithContext_hit.mp hit
   cases tail with
   | some action =>
     obtain ⟨_, _⟩ := action
     intro bad
     cases bad
   | none =>
-    obtain ⟨_, _, _, hh, _, _⟩ := eval_seq_hit.mp pair
-    obtain ⟨_, _, inner, _⟩ := eval_tag_hit.mp hh
-    obtain ⟨⟨_, _, _⟩, valid, rfl⟩ := eval_map_hit.mp inner
-    obtain ⟨_, _, _, _, rest, _⟩ := eval_seq_hit.mp (eval_validate_hit.mp valid).1
-    obtain ⟨_, _, _, parsed, _, _⟩ := eval_seq_hit.mp rest
+    obtain ⟨_, _, _, hh, _, _⟩ := Doc.eval_seq_hit.mp pair
+    obtain ⟨_, _, inner, _⟩ := Doc.eval_tag_hit.mp hh
+    obtain ⟨⟨_, _, _⟩, valid, rfl⟩ := Doc.eval_map_hit.mp inner
+    obtain ⟨_, _, _, _, rest, _⟩ := Doc.eval_seq_hit.mp (Doc.eval_validate_hit.mp valid).1
+    obtain ⟨_, _, _, parsed, _, _⟩ := Doc.eval_seq_hit.mp rest
     exact Produces.ofRule unaryExpression (by intros; rfl) unary_nonElision parsed
 
 end Spec.TypeScript.Full

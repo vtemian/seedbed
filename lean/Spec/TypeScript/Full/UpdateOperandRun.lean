@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.PrefixUnaryRun
 
 namespace Spec.TypeScript.Full
@@ -8,11 +10,11 @@ def UpdateOp.postNode (op : UpdateOp) (ctx : Context) (t : Token) (operand : Nod
   Node.inContext ctx ⟨operand.span.start, t.span.stop⟩ .postfixUnaryExpression
     (.token op.kind op.postfixKind (.child operand .nil))
 
-def updateFinish (src : Source) (ctx : Context) (pos : Nat) (child : Reply Node) : Reply Node :=
+def updateFinish (src : Read.Input) (ctx : Context) (pos : Nat) (child : Reply Node) : Reply Node :=
   match markReply .update_expression "operand" pos child with
   | .fail why => .fail why
   | .hit operand q first =>
-    match scan src q .normal ctx.mode with
+    match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal with
     | .error e => .fail (.lexical e)
     | .ok t =>
       if t.precedingLineBreak then .hit operand q first
@@ -22,12 +24,12 @@ def updateFinish (src : Source) (ctx : Context) (pos : Nat) (child : Reply Node)
           .hit (op.postNode ctx t operand) t.span.stop
             (first.append ⟨[t], [⟨.update_expression, op.postLabel, q, t.span.stop⟩]⟩)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat}
 
 private theorem eval_postfix (label : Alternative .update_expression) (kind : TokenKind)
     (h : kind ∈ [TokenKind.increment, .decrement]) (active : enabled .update_expression label ctx = true) :
-    eval src call ctx pos (postfixUpdate label kind h) =
-      match scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos (postfixUpdate label kind h) =
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok t =>
         if t.precedingLineBreak then .fail .miss
@@ -40,8 +42,8 @@ private theorem eval_postfix (label : Alternative .update_expression) (kind : To
     intro eq
     subst kind
     simp at h
-  rw [postfixUpdate, eval_tag, ite_eq_left active, eval_mapWithContext, postfixToken, eval, tok, eval]
-  cases scan src pos .normal ctx.mode with
+  rw [postfixUpdate, Doc.eval_tag, ite_eq_left active, Doc.eval_mapWithContext, postfixToken, Doc.eval, tok, Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = kind
@@ -51,8 +53,8 @@ private theorem eval_postfix (label : Alternative .update_expression) (kind : To
     · simp [hk, markReply]
 
 theorem eval_updateTail :
-    eval src call ctx pos updateTail =
-      match scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos updateTail =
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok t =>
         if t.precedingLineBreak then .fail .miss
@@ -61,10 +63,10 @@ theorem eval_updateTail :
           | some op =>
             .hit (op.postNode ctx t) t.span.stop
               ⟨[t], [⟨.update_expression, op.postLabel, pos, t.span.stop⟩]⟩ := by
-  rw [updateTail, eval_choice,
-    eval_postfix ⟨"post_increment", by decide⟩ .increment (by decide) (by rfl),
-    eval_postfix ⟨"post_decrement", by decide⟩ .decrement (by decide) (by rfl)]
-  cases scan src pos .normal ctx.mode with
+  rw [updateTail, Doc.eval_choice,
+    eval_postfix (src := src) ⟨"post_increment", by decide⟩ .increment (by decide) (by rfl),
+    eval_postfix (src := src) ⟨"post_decrement", by decide⟩ .decrement (by decide) (by rfl)]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     dsimp only
@@ -83,13 +85,13 @@ theorem eval_updateTail :
           rfl
 
 theorem eval_updateOperand :
-    eval src call ctx pos updateOperand = updateFinish src ctx pos (call .left_hand_side ctx pos) := by
-  rw [updateOperand, eval, eval, eval_tag, ite_eq_left (by rfl), eval_ref, updateFinish]
+    Doc.eval src.entry src.bytes call ctx pos updateOperand = updateFinish src ctx pos (call .left_hand_side ctx pos) := by
+  rw [updateOperand, Doc.eval, Doc.eval, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref, updateFinish]
   cases call .left_hand_side ctx pos with
   | fail => rfl
   | hit operand q tr =>
-    simp only [markReply, eval_opt, eval_updateTail]
-    cases scan src q .normal ctx.mode with
+    simp only [markReply, Doc.eval_opt, eval_updateTail (src := src)]
+    cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal with
     | error => rfl
     | ok t =>
       dsimp only

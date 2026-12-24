@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.EvalPeek
 import Spec.TypeScript.EvalScope
 import Spec.TypeScript.Full.ExpressionEval
@@ -10,21 +12,21 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos q : Nat}
   {first next : Token} {left : Node} {tr : Derivation}
 
-theorem powerBase_error (hf : scan src pos .normal ctx.mode = .ok first)
+theorem powerBase_error {src : Read.Input} (hf : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok first)
     (ha : allowsPower ctx.mode first.kind = false)
     (hu : call .unary_expression ctx pos = .hit left q tr)
-    (hn : scan src q .normal ctx.mode = .ok next) (hk : next.kind = .power) :
-    eval src call ctx pos powerBase = .fail (.syntaxError first.span.start) := by
-  rw [powerBase, eval_tag, ite_eq_left (by rfl)]
-  simp only [eval, hf, hu, hn, powerIssue, hk, ha]
+    (hn : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal = .ok next) (hk : next.kind = .power) :
+    Doc.eval src.entry src.bytes call ctx pos powerBase = .fail (.syntaxError first.span.start) := by
+  rw [powerBase, Doc.eval_tag, ite_eq_left (by rfl)]
+  simp only [Doc.eval, hf, hu, hn, powerIssue, hk, ha]
   rfl
 
-theorem exponentiation_error (hf : scan src pos .normal ctx.mode = .ok first)
+theorem exponentiation_error {src : Read.Input} (hf : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok first)
     (ha : allowsPower ctx.mode first.kind = false)
     (hu : call .unary_expression ctx pos = .hit left q tr)
-    (hn : scan src q .normal ctx.mode = .ok next) (hk : next.kind = .power) :
-    eval src call ctx pos exponentiationExpression = .fail (.syntaxError first.span.start) := by
-  rw [exponentiationExpression, eval_mapWithContext, eval, powerBase_error hf ha hu hn hk]
+    (hn : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal = .ok next) (hk : next.kind = .power) :
+    Doc.eval src.entry src.bytes call ctx pos exponentiationExpression = .fail (.syntaxError first.span.start) := by
+  rw [exponentiationExpression, Doc.eval_mapWithContext, Doc.eval, powerBase_error hf ha hu hn hk]
 
 theorem powerBase_allows (hf : scan src pos .normal ctx.mode = .ok first)
     (hit : eval src call ctx pos powerBase = .hit left q tr)

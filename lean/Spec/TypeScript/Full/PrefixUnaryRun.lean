@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Combinators
 import Spec.TypeScript.EvalScope
 import Spec.TypeScript.Full.Rules.Update
@@ -16,7 +18,7 @@ def prefixResult (ctx : Context) (r : Rule) (label : String) (kind : TokenKind)
       (.token kind h (.child operand .nil))) stop
       ⟨t :: tr.tokens, ⟨r, label, pos, stop⟩ :: tr.marks⟩
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {t : Token}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {t : Token}
   {r : Rule} {label : String}
 
 theorem prefixResult_choice {kind : TokenKind}
@@ -31,25 +33,25 @@ theorem prefixResult_choice {kind : TokenKind}
 theorem eval_prefixUnary (name : Alternative r) (op : TokenKind)
     (ok : op ∈ [TokenKind.increment, .decrement, .plus, .minus, .tilde, .bang])
     (arg : Body r Node) (active : enabled r name ctx = true) :
-    eval src call ctx pos (prefixUnary name op ok arg) =
-      match scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos (prefixUnary name op ok arg) =
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok first =>
         if first.kind = op then
-          prefixResult ctx r name.val op ok pos first (eval src call ctx first.span.stop arg)
+          prefixResult ctx r name.val op ok pos first (Doc.eval src.entry src.bytes call ctx first.span.stop arg)
         else .fail .miss := by
   have ne : op ≠ .eof := by
     intro eq
     subst op
     simp at ok
-  rw [prefixUnary, eval_tag, ite_eq_left active, eval_mapWithContext, eval, tok, eval]
-  cases scan src pos .normal ctx.mode with
+  rw [prefixUnary, Doc.eval_tag, ite_eq_left active, Doc.eval_mapWithContext, Doc.eval, tok, Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok first =>
     by_cases hk : first.kind = op
     · have he : first.kind ≠ .eof := fun eq => ne (hk.symm.trans eq)
-      simp only [ite_eq_left (And.intro hk he), ite_eq_left hk, eval_cut, prefixResult]
-      cases cutReply first.span.stop (eval src call ctx first.span.stop arg) <;> rfl
+      simp only [ite_eq_left (And.intro hk he), ite_eq_left hk, Doc.eval_cut, prefixResult]
+      cases cutReply first.span.stop (Doc.eval src.entry src.bytes call ctx first.span.stop arg) <;> rfl
     · simp [hk, markReply]
 
 inductive UpdateOp where
