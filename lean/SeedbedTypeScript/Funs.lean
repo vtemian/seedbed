@@ -305,9 +305,7 @@ def check.accessor_check.ending
   (src : Slice Std.U8) (stop : Std.Usize) (width : Std.Usize) :
   Result (Option text.Span)
   := do
-  let start ← if stop < width
-                then ok 0#usize
-                else stop - width
+  let start ← lift (core.num.Usize.saturating_sub stop width)
   let r ← scanner.utf8.scan_source_character src start
   match r with
   | core.result.Result.Ok o =>
