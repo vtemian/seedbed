@@ -582,6 +582,7 @@ pub mod MappedDecision
 pub mod AtomDecision
 pub mod NamedProduction
 pub mod GroupedType
+pub mod LiteralProduction
 pub mod MappedDriver
 pub mod DocValueDriver
 pub mod DocFunctionDriver

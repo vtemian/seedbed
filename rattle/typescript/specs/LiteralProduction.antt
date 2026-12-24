@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌<◌, ◌+◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, TemplateToken, issue, mark, close
+from Rattle.seedbed_typescript.specs.Types use Literals, Negative, not-number, negative, LiteralStart
+from Rattle.seedbed_typescript.specs.TypeForms 0 use Star
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.AtomDecision use literal
+from Rattle.seedbed_typescript.specs.CompilerLookahead use NegativeLiteral
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub leaf : ℕ → Parser → Parser
+leaf k a = (emit k a).0
+
+pub emission : {k : ℕ} {a b : Parser} → (Emit k a b ↔ b ≡ leaf k a)
+emission {k} {a} {b} =
+    let d = emit k a in
+    (λ h. grind only (d.2 b h), λ h. rw h d.1)
+
+pub data Signed (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → ¬ (NegativeLiteral a.token.kind (next a).token.kind) →
+        b ≡ a → e ≡ issue a.token 1110 → Signed a b (Err e)
+    number : {b : Parser} → NegativeLiteral a.token.kind (next a).token.kind →
+        b ≡ close (mark a) 202 (close (mark a) 225 (leaf (next a).token.kind (next a))) → Signed a b (Ok tt)
+
+sign : {a b : Parser} {r : Step} → a.token.kind ≡ 41 → Negative (mark a) a b r → Signed a b r
+sign {a} k (not-number s n reject) = invalid (grind only (n, (advance {a = a}).0 s)) reject.0 reject.1
+sign {a} k (negative {p} s n d eq) =
+    let pre = (advance {a = a}).0 s in
+    let row = (emission {k = p.token.kind} {a = p}).0 d in
+    number (grind only (k, n, pre)) (grind only (eq, pre, row))
+
+restore : {a b : Parser} {r : Step} → a.token.kind ≡ 41 → Signed a b r → Negative (mark a) a b r
+restore {a} k (invalid n end err) =
+    not-number {p = next a} ((advance {a = a}).1 refl) (grind only (n, k)) (end, err)
+restore {a} _ (number n end) =
+    negative {p = next a} ((advance {a = a}).1 refl) n.1 (emit (next a).token.kind (next a)).1 end
+
+abbrev pub Value : Parser → Parser → Type 0
+Value a x = (a.token.kind ≡ 15 → TemplateToken true a x) ×
+    (¬ (a.token.kind ≡ 15) → x ≡ leaf a.token.kind a)
+
+abbrev pub Meaning : Parser → Parser → Step → Type 0
+Meaning a b r = (a.token.kind ≡ 41 → Signed a b r) ×
+    (ts.Literal a.token.kind → (x : Parser) × Value a x × b ≡ close (mark a) 202 x × r ≡ Ok tt)
+
+pub forward : {a b : Parser} {r : Step} → Literals (mark a) a b r → Meaning a b r
+forward {a} d =
+    (λ k. sign k (d.0 k), λ h. elim (literal.1 h) [
+      | inl k ↦
+          let v = d.1 k in
+          (v.0, (λ bad. absurd (grind only (bad, k)), λ _. (emission {k = a.token.kind} {a = a}).0 v.1), v.2, v.3)
+      | inr k ↦
+          let v = d.2 k in
+          (v.0, (λ _. v.1, λ bad. absurd (bad k)), v.2, v.3)
+    ])
+
+pub reverse : {a b : Parser} {r : Step} → Meaning a b r → Literals (mark a) a b r
+reverse {a} d =
+    (λ k. restore k (d.0 k), λ k.
+        let v = d.1 (literal.0 (inl k)) in
+        (v.0, (emission {k = a.token.kind} {a = a}).1 (v.1.1 (grind only (k))), v.2, v.3),
+     λ k. let v = d.1 (literal.0 (inr k)) in (v.0, v.1.0 k, v.2, v.3))
+
+pub agreement : {a b : Parser} {r : Step} → (Literals (mark a) a b r ↔ Meaning a b r)
+agreement = (forward, reverse)
+
+abbrev pub Split : Parser → Type 0
+Split a = a.token.kind ≡ 67 × a.token.start < a.token.end
+
+abbrev pub single : Parser → Parser
+single a = record a { token = record a.token { end = a.token.start + 1 } }
+
+abbrev pub Wildcard : Parser → Parser → Step → Type 0
+Wildcard a b r = ts.Star a.token.kind → r ≡ Ok tt ×
+    (Split a → b ≡ leaf 313 (single a)) × (¬ (Split a) → b ≡ leaf 313 a)
+
+pub star : {a b : Parser} {r : Step} → (Star a b r ↔ Wildcard a b r)
+star {a} =
+    (λ d h. ((d h).0, λ hit. (emission {k = 313} {a = single a}).0 ((d h).1 hit),
+        λ n. (emission {k = 313} {a = a}).0 ((d h).2 n)),
+     λ d h. ((d h).0, λ hit. (emission {k = 313} {a = single a}).1 ((d h).1 hit),
+        λ n. (emission {k = 313} {a = a}).1 ((d h).2 n)))
