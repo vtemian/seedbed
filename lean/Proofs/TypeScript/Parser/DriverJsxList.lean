@@ -18,7 +18,7 @@ private theorem next_eq (s : full.Parser) (head : Head) (attr : Bool) (first : O
       let fresh ← list.append head v v.span.stop false
       let k ← request fresh (initial attr) (some (first.getD v.span.start))
       ok (k, s)) := by
-  cases attr <;> cases first <;> rfl
+  cases attr <;> cases first <;> simp [last, initial, after_item]
 
 private theorem finish_eq (s : full.Parser) (head : Head) (first : Option Usize) :
     after_item s head .Name first (.Err (.Parse .Miss)) =
@@ -59,7 +59,7 @@ private theorem loop (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : I
     | Err err =>
       cases err with
       | Pending target =>
-        cases attr <;> simp only [last, resume, resume_jsx, after_item, Output, ↓reduceIte, saved]
+        cases attr <;> simp only [after_item, Output, ↓reduceIte, saved]
         · exact decorators.pending_list h grow (by rw [reply.2]; rfl)
         exact jsx.pending_node h grow (by rw [reply.2]; rfl)
       | Parse e =>
@@ -131,6 +131,11 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     ((specSource src).length - q.pos.val + 1) h wide ih hm tsx hc rfl rfl rfl rfl rfl
     (Nat.le_refl _) (.refl h) (fun hi => list.Head.Valid.initial _ _ _ _ _ _ _ (Nat.le_refl _) hi)
     (by simp [jsx.Trace]) (Nat.lt_succ_self _)
-  simpa [Initial.prependReply, Initial.Derivation.append] using result
+  have empty (a : Initial.Reply (Initial.Items Full.Node)) : Initial.prependReply {} a = a := by
+    cases a with
+    | fail => rfl
+    | hit x p tr => cases tr; rfl
+  rw [empty] at result
+  exact result
 
 end seedbed_typescript.parser.driver.jsx_list

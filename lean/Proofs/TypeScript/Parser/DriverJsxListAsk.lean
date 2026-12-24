@@ -51,7 +51,8 @@ theorem ask_spec (src : Slice U8) (s : full.Parser) (head : Head) (ctx : Initial
   by_cases miss : r = .Err (.Parse .Miss)
   · subst r
     obtain ⟨ext, tokens, failed⟩ := answer
-    simp only [resume, resume_jsx, after_item, finish, request_eq, Std.bind_ok, WP.spec_ok]
+    simp only [initial, resume, resume_jsx, after_item, finish, request_eq, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.call (Nat.lt_succ_self _) (ih t q (.Node .JsxAttribute) ctx rfl
       (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1)
     intro r u post
@@ -69,7 +70,7 @@ theorem ask_spec (src : Slice U8) (s : full.Parser) (head : Head) (ctx : Initial
         cases e with
         | Pending => rfl
         | Parse p => cases p <;> first | rfl | exact False.elim (miss rfl)
-    rw [eq]
+    simp only [initial, ↓reduceIte, eq]
     exact next t r (dispatch.StagePost.keep answer miss _)
 
 end seedbed_typescript.parser.driver.jsx_list
