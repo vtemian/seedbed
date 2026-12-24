@@ -110,13 +110,15 @@ mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
       q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
       TrackParts xs old d seed new (record { items = items; end = h.end })
   keep_parts mid q new found track child =
-      advance parts (Condition parse-fstring fs) Plain xs old d seed mid q new found track child
+      advance parts (Condition parse-fstring fs) Plain xs old d seed mid q new found track
+          (λ ready. ((child ready).0, (child ready).1.0))
 
   pub end_parts : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
       TrackParts xs old d seed mid q → Part xs mid after q.end d found → new ≡ after →
       ((v : NativeStep) × (found ≡ v) × Exit q v out) → RepeatParts xs old d seed new out
   end_parts new out mid q after found track child =
-      finish parts (Condition parse-fstring fs) Plain xs old d seed new out mid q after found track child
+      finish parts (Condition parse-fstring fs) Plain xs old d seed new out mid q after found track
+          (λ ready. ((child ready).0, (child ready).1.0))
 
 abbrev Vacant : Test
 Vacant old i = Unit {0}

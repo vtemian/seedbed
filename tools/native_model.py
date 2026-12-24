@@ -2037,14 +2037,15 @@ def actions(target):
     kind: NodeKind,
     range: TextRange,
 ) -> Result<NodeId, ParseError>"""
-    paths(target, "parser/action", "add_with_range", ranged, "Actions", "Ranged", "ranged_model", (),
-          ("state.old", "state.new", "kind", "range"), witnesses=("borrow-push.new", "push.ensures.model"))
+    paths(target, "parser/action", "add_with_range", ranged, "Actions", "Installed", "installed_model", (),
+          ("state.old", "state.new", "kind", "range"), witnesses=("borrow-push.new", "push.ensures.model"),
+          evidence="(grind default_tactic) (λ id eq. grind only (known.push.ensures.value, eq))")
     literal = """pub(super) fn add_literal(
     state: &mut Parser,
     literal: Literal,
     unicode: Option<Literal>,
 ) -> Result<NodeId, ParseError>"""
-    paths(target, "parser/action", "add_literal", literal, "Actions", "Literal", "literal_model", (),
+    paths(target, "parser/action", "add_literal", literal, "Actions", "Inserted", "inserted_model", (),
           ("state.old", "state.new", "literal", "unicode"), evidence="known.add_with_range.ensures.model")
     args = ("state.old", "state.new", "kind", "start", "end")
     add = """pub(super) fn add_node(
@@ -4909,8 +4910,11 @@ def string_start(target):
 
     seen = "grind only (known.at.ensures.value, known.if-not-at.is)"
     plain = dict.fromkeys(("-in_err-descend", "-then-not-at", "-in_err-node"), "(inr (grind default_tactic))")
-    plain[""] = f"(inl ({seen}))"
-    link_start("parse_string", "Plain", "plain_start", plain, ("state.old", "pos"), False)
+    plain[""] = f"""(inl (({seen}), (record {{ range = known.element-value.value.range;
+        kind = known.string_kind-kind.result }}), known.unicode_marker.result, known.add_literal-node.result,
+        known.add_literal-node.ensures.model.1,
+        λ h eq. grind only (eq, known.in_ok-node.is, known.matched.ensures.value)))"""
+    link_start("parse_string", "Plain", "plain_start", plain, ("state.old", "state.new", "pos"), False)
     paths_after_open = ("-in_err-sequence", "-then-not-at-2", "-in_err-values", "-in_err-list", "")
     raw = dict.fromkeys(paths_after_open, f"(inl ({seen}))")
     raw["-then-not-at"] = "(inr (grind default_tactic))"
@@ -4924,10 +4928,11 @@ def string_start(target):
     start = "(known.parse_fstring-found.ensures.opening ready)"
     cases = choice_evidence("parse_fstring", "known.parse_string.ensures.model", start + ".0")
     proof = {
-        "-in_err-found": f"(λ ready. ({cases['-in_err-found']}, grind default_tactic))",
+        "-in_err-found": f"(λ ready. ({cases['-in_err-found']}, (grind default_tactic, λ h eq. absurd (grind default_tactic))))",
         "-in-Some": f"(λ ready. absurd ({start}.1 known.in-Some.field-0 (grind default_tactic)))",
-        "": f"""(λ ready. ({cases[""]}, λ away. known.parse_string.ensures.opening
-            (λ bad. away (grind only (known.parse_fstring-found.ensures.frame.0, bad)))))""",
+        "": f"""(λ ready. ({cases[""]}, (λ away. known.parse_string.ensures.opening.0
+            (λ bad. away (grind only (known.parse_fstring-found.ensures.frame.0, bad))),
+            known.parse_string.ensures.opening.1)))""",
     }
     link_start("string_part", "Part", "string_part_model", proof)
 
@@ -4958,7 +4963,7 @@ def concatenate_constants(target):
         known.matched.ensures.value, known.end-state))"""
     many = """(inr (grind default_tactic, known.first_constant-kind.result, known.first_constant-kind.ensures.model,
         known.node_range-range.result, known.node_range-range.ensures.model,
-        known.add_literal-node.result, known.add_literal-node.ensures.model, grind default_tactic))"""
+        known.add_literal-node.result, known.add_literal-node.ensures.model.0, grind default_tactic))"""
     facts = {"-then-len-eq1": one, "-in_err-node": many, "": many}
     paths(target, "parser/string", "concatenate_constants", header, "JoinConstants", "Join", "join_constants_model",
           tuple(k for k in facts if k), ("state.old", "state.new", "parts.now", "pos", "end"), evidence=facts)
@@ -5018,7 +5023,7 @@ def string_node(target):
         grind only (known.element-value.is, known.deref.ensures.value),
         known.string_kind-kind.result, known.string_kind-kind.ensures.model,
         known.unicode_marker.result, known.unicode_marker.ensures.model,
-        known.add_literal-node.result, known.add_literal-node.ensures.model, grind default_tactic)))"""
+        known.add_literal-node.result, known.add_literal-node.ensures.model.0, grind default_tactic)))"""
     paths(target, "parser/string", "parse_string", pattern_signature("parse_string"), "StringNode", "Parse",
           "string_model", ("-in_err-descend", "-then-not-at", "-in_err-node"),
           ("source.now", "state.old", "state.new", "pos", "budget"),

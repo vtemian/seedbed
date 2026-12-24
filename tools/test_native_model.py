@@ -3661,6 +3661,8 @@ class ImplementationLinks(unittest.TestCase):
             self.assertNotIn("known.at.", body)
             self.assertNotIn("known.tstring_raw.", body)
         self.assertIn("known.tstring_raw.ensures.opening", proof)
+        self.assertIn("known.add_literal-node.ensures.model.1", proof)
+        self.assertIn("known.parse_string.ensures.opening.1", proof)
 
     def test_first_constant_reads_the_first_node_only_for_nonempty_parts(self):
         path = "src/parser/string.rt"
@@ -5710,12 +5712,13 @@ class ImplementationLinks(unittest.TestCase):
         linked = self.source.read_text()
         for action in ("Add", "Finish", "FinishSolid"):
             self.assertIn(f"actions.{action} state.old state.new kind start end result", linked)
-        self.assertIn("actions.Ranged state.old state.new kind range result", linked)
-        self.assertIn("actions.Literal state.old state.new literal unicode result", linked)
+        self.assertIn("actions.Installed state.old state.new kind range result", linked)
+        self.assertIn("actions.Inserted state.old state.new literal unicode result", linked)
         proof = self.lib.read_text()
-        self.assertIn("ranged_model known.args.state.old known.args.state.new known.args.kind known.args.range "
+        self.assertIn("installed_model known.args.state.old known.args.state.new known.args.kind known.args.range "
                       "_ known.borrow-push.new known.push.ensures.model", proof)
-        self.assertIn("literal_model known.args.state.old known.args.state.new known.args.literal known.args.unicode "
+        self.assertIn("known.push.ensures.value, eq", proof)
+        self.assertIn("inserted_model known.args.state.old known.args.state.new known.args.literal known.args.unicode "
                       "_ known.add_with_range.ensures.model", proof)
         self.assertIn("known.node_range-range.ensures.model known.push.ensures.model", proof)
         self.assertEqual(proof.count("known.add_node-node.result known.add_node-node.ensures.model"), 2)

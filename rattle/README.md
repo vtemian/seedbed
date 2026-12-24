@@ -3201,6 +3201,9 @@ range. `add_literal` uses the range of the literal itself. Its
 `Constant` node carries the literal and the optional Unicode marker
 separately. The comparison includes both ranges, both literal kinds
 when a marker is present, and the parser state on allocation failure.
+On success the returned ID indexes the exact inserted node. Both
+`parse_string` and the plain branch of `string_part` retain that
+lookup in their returned state.
 
 `linked/Steps.antt` proves how `?` carries the updated parser through
 success and failure. `linked/FileTail.antt` applies it to the two

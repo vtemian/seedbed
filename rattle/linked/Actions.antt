@@ -21,7 +21,8 @@ from Rattle.seedbed_python.specs.Early use code, flow
 from Rattle.seedbed_python.specs.Results use Word, Returns, result
 from Rattle.seedbed_python.specs.Spans use Range, Last
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
-from RattleGenerated.Prelude use Result, Ok, Err, Option, Some
+from RattleGenerated.Prelude use Result, Ok, Err, Option, Some, length, [], ◌∷◌, ◌++◌
+from native.List use get_elem?, get_elem?-eq-get_or, get_or-append_right, length-append
 from std.Path use refl, ◌∙◌, ◌≡◌
 
 abbrev pub state_code : {A : Type 0} (a : Coded A) → Coded (A × model.Parser)
@@ -66,6 +67,37 @@ unfolding Literal Ranged
 literal_model old new value unicode r add s v u same val marker =
     add s (model.NodeKind-Expr-con (model.Expr-Constant-con v u)) v.range same
         (λ j. rt.tree-NodeKind.Expr (rt.tree-Expr.Constant (val j) (marker j))) (λ j. (val j).range)
+
+abbrev pub Stored : rt.parser-Parser → rt.tree-NodeKind → rt.text-TextRange → Native → Type 0
+Stored new kind range r = (id : rt.tree-NodeId) → r ≡ Ok id →
+    get_elem? new.arena.nodes id.field-0 ≡ Some (record { kind = kind; range = range })
+
+abbrev pub Installed : rt.parser-Parser → rt.parser-Parser → rt.tree-NodeKind → rt.text-TextRange → Native → Type 0
+Installed old new kind range r = Ranged old new kind range r × Stored new kind range r
+
+pub installed_model : (old new : rt.parser-Parser) (kind : rt.tree-NodeKind) (range : rt.text-TextRange)
+    (r : Native) (tree : rt.tree-Tree) → Push old.arena tree (record { kind = kind; range = range }) r →
+    new ≡ record old { arena = tree } →
+    ((id : rt.tree-NodeId) → r ≡ Ok id → (id.field-0 ≡ length old.arena.nodes) ×
+        (tree.nodes ≡ old.arena.nodes ++ [ record { kind = kind; range = range } ])) →
+    Installed old new kind range r
+installed_model old new kind range r tree push state added =
+    (ranged_model old new kind range r tree push state, λ id ok.
+        let node : rt.tree-Node = record { kind = kind; range = range } in
+        let xs = old.arena.nodes in
+        let eq = added id ok in
+        let size = length-append xs [ node ] in
+        let last = get_or-append_right xs [ node ] node (length xs) (grind) in
+        grind only (eq, state, size, last, get_elem?-eq-get_or (xs ++ [ node ]) node))
+
+abbrev pub Inserted : rt.parser-Parser → rt.parser-Parser → rt.tree-Literal → Option rt.tree-Literal → Native → Type 0
+Inserted old new value unicode r = Literal old new value unicode r ×
+    Stored new (rt.tree-NodeKind.Expr (rt.tree-Expr.Constant value unicode)) value.range r
+
+pub inserted_model : (old new : rt.parser-Parser) (value : rt.tree-Literal) (unicode : Option rt.tree-Literal)
+    (r : Native) → Installed old new (rt.tree-NodeKind.Expr (rt.tree-Expr.Constant value unicode)) value.range r →
+    Inserted old new value unicode r
+inserted_model old new value unicode r h = (literal_model old new value unicode r h.0, h.1)
 
 unfoldable pub Add : rt.parser-Parser → rt.parser-Parser → rt.tree-NodeKind → ℕ → ℕ → Native → Type 0
 Add old new kind start end r =
