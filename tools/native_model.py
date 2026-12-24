@@ -5447,6 +5447,45 @@ def continuation_width(target):
           evidence={branch: f"{room} {proof}" for branch, proof in cases.items()})
 
 
+def text_is_empty(target):
+    module = "Rattle.seedbed_python.specs.EmptyText"
+    inv = target / "proofs/Invariants.antt"
+    old = """parser-string-text_is_empty = record {
+  loop-index = λ _. Unit {0};"""
+    new = """parser-string-text_is_empty = record {
+  loop-index = λ now. TrackText now.args.source.now now.args.range now.args.raw now.index;"""
+    inv.write_text(f"from {module} use Track as TrackText\n" + link.replace_once(inv.read_text(), old, new))
+    header = "fn text_is_empty(source: &[u8], range: TextRange, raw: bool) -> bool"
+    args = ("source.now", "range", "raw")
+    run = "(inr (inr (known.loop-index.index, known.loop-index.invariant, "
+    paths(target, "parser/string", "text_is_empty", header, "EmptyText", "Empty", "text_empty_model",
+          ("-then-end-len", "-then-raw", "-then-width-eq0"), args, evidence={
+              "-then-end-len": "(inl (grind default_tactic))",
+              "-then-raw": "(inr (inl (grind default_tactic)))",
+              "-then-width-eq0": run + """inr (grind default_tactic,
+        grind only (known.continuation_width-width.ensures.model, known.if-width-eq0.is), refl))))""",
+              "": run + "inl (grind default_tactic))))",
+          })
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"use {module} as emptytext\n{needs}")
+    start = " ".join(f"known.args.{arg}" for arg in args)
+    for ending, proof in (
+        ("init", f"emptytext.begin_text {start} (grind default_tactic) (grind default_tactic)"),
+        ("preserved", f"""emptytext.keep_text {start}
+    known.loop-index.index known.index.result known.loop-index.invariant (grind default_tactic)
+    known.continuation_width-width.result known.continuation_width-width.ensures.model known.if-width-eq0.is
+    (grind only (known.add-index.passed, known.wide_words.address_space)) (grind default_tactic)"""),
+    ):
+        goal = f"parser-string-text_is_empty-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7946,7 +7985,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
-               "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth",
+               "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8143,6 +8182,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     template_items(target)
     template_join(target)
     continuation_width(target)
+    text_is_empty(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

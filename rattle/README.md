@@ -2941,6 +2941,11 @@ width at every byte inside a supplied range. A backslash followed
 by LF or CR consumes two bytes. A CR followed by LF consumes a
 third byte only when it lies inside the same range.
 
+`linked/EmptyText.antt` compares `text_is_empty` on any range,
+including one ending beyond the source. Raw mode compares the
+endpoints directly. Otherwise the loop consumes each continuation
+and stops on the first byte with zero continuation width.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

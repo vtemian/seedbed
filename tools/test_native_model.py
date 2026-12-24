@@ -3929,6 +3929,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.after-if-add-end.branch", proof)
         self.assertIn("rest.not-then-add-end-2.branch", proof)
 
+    def test_text_empty_skips_only_nonzero_widths_and_compares_raw_ranges_directly(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.text_is_empty(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("TrackText now.args.source.now now.args.range now.args.raw now.index", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.continuation_width-width.ensures.model"), 2)
+        self.assertEqual(proof.count("known.if-width-eq0.is"), 2)
+        self.assertIn("returns-then-raw-clause-model", proof)
+        self.assertIn("emptytext.keep_text", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
