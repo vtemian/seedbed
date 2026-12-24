@@ -4196,7 +4196,7 @@ private def driverNamespaceCases : IO (Array Json) := do
       let mut children := #[]
       let starts := match answer with
         | .hit _ _ tr => tr.marks.filter fun m =>
-          [.namespace_body, .ambient_module, .global_augmentation, .module_block].contains m.rule
+          [Rule.namespace_body, .ambient_module, .global_augmentation, .module_block].contains m.rule
         | .fail _ => []
       for m in starts do
         let read := fun (g : Initial.Grammar Value) (d : Nat) =>
