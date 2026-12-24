@@ -72,7 +72,7 @@ assertion {a} d h =
     let text = (same {p = a} {k = peek a}).1 refl in
     let test = predicate {p = a} text in
     let direct : refs.select a ≡ 184 = grind only (h) in
-    (peek a, text, λ yes. ((d.3 h).0 (test.0 yes)).0,
+    (peek a, text, λ yes. (names.predicate-run ((d.3 h).0 (test.0 yes))).0,
         λ no. (refs.actual direct ((d.3 h).1 (grind only (no, test)))).2)
 
 pub reverse : {a b : Parser} {r : Step} → Meaning a b r → Execution a b r

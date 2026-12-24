@@ -4,7 +4,8 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, close
 from Rattle.seedbed_typescript.specs.NamedProof cap use Named, Word
 from Rattle.seedbed_typescript.specs.ReferenceRules cap use NamedBase, NamedSyntax
-from Rattle.seedbed_typescript.specs.AnnotationRules cap use Assertion, AssertionCalls
+use Rattle.seedbed_typescript.specs.AssertionProduction cap as assertions
+use Rattle.seedbed_typescript.specs.AssertionResult as checked
 from Rattle.seedbed_typescript.specs.DocRules cap use DocFunction, DocFunctionCalls
 from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
 from Rattle.seedbed_typescript.specs.AtomDecision use word, keyword, assertion, function,
@@ -18,7 +19,10 @@ abbrev pub Execution : Mark → Parser → Parser → Step → Type 0
 Execution m = Named m false
 
 abbrev pub Predicate : Mark → Parser → Parser → Step → Type 0
-Predicate m a b r = (d : Assertion m a b r) × Children (AssertionCalls d)
+Predicate = checked.Result cap
+
+pub predicate-run : {m : Mark} {a b : Parser} {r : Step} → Predicate m a b r → assertions.Execution m a b r
+predicate-run d = assertions.reverse d.0.0.0
 
 abbrev pub Function : Mark → Parser → Parser → Step → Type 0
 Function m a b r = (d : DocFunction m a b r) × Children (DocFunctionCalls d)
@@ -59,7 +63,7 @@ forward {a = a} {b} (d, sub) =
          let p = d.3 h in
          let select = assertion {p = a} p.1 in
          (λ t. let yes = select.1 t in
-             (p.2 yes, λ g n. sub g (inr (inr (inr (h, inl (yes, n)))))),
+             checked.result h (p.2 yes, λ g n. sub g (inr (inr (inr (h, inl (yes, n)))))),
           λ t. let no : p.0 < 80 = grind only (select, t) in
              ref-result.result (p.3 no, λ g n. sub g (inr (inr (inr (h, inr (no, n))))))),
      λ h.
@@ -80,7 +84,7 @@ reverse {m} {a} {b} {r} d =
          λ k. let h = d.1 (inl k) in ((change {a = a} {b = b} k).0 h.0, h.1),
          λ t n. let h = keyword.0 (t, n) in
              (following a, view, λ dot. (refs.reverse (d.2 h dot).0.0.0).0, λ no. d.1 (inr (h, no))),
-         λ h. (peek a, text, λ yes. ((d.3 h).0 (test.0 yes)).0,
+         λ h. (peek a, text, λ yes. (predicate-run ((d.3 h).0 (test.0 yes))).0,
              λ no. (refs.reverse ((d.3 h).1 (small no)).0.0.0).0),
          λ h. (following a, view, λ yes. ((d.4 h).0 yes).0, (d.4 h).1), d.5) in
     (raw, λ g n. elim n [
@@ -88,7 +92,7 @@ reverse {m} {a} {b} {r} d =
       | inr (inl x) ↦ (refs.reverse (d.0 (word.0 x.0)).0.0.0).1 g x.1
       | inr (inr (inl x)) ↦ (refs.reverse (d.2 (keyword.0 x.0) x.1.0).0.0.0).1 g x.1.1
       | inr (inr (inr x)) ↦ elim x.1 [
-          | inl y ↦ ((d.3 x.0).0 (test.0 y.0)).1 g y.1
+          | inl y ↦ (predicate-run ((d.3 x.0).0 (test.0 y.0))).1 g y.1
           | inr y ↦ (refs.reverse ((d.3 x.0).1 (small y.0)).0.0.0).1 g y.1
         ]
     ])
