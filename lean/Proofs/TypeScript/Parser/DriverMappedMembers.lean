@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.mapped_body
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {ro : Option Full.Node}
   {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
@@ -22,8 +22,8 @@ private theorem members_spec (a : Ready src s t tail.body.key.lead ctx pos first
   apply Delivers.call (Nat.lt_succ_self _)
     (a.children t q (.Items .TypeMemberList) ctx rfl a.mode a.context a.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.MembersValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) tail.body.key.lead.q.depth.val
+  change dispatch.StagePost (dispatch.MembersValue src.spec) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec tail.body.key.lead.q.depth.val
       .type_member_list ctx pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := a.ext.trans more
@@ -59,7 +59,7 @@ theorem ending_spec (a : Ready src s t tail.body.key.lead ctx pos first ro)
       ((input src tail.body.key.lead ctx).ending (fields tail ro param «name» markerValue ty) pos.val)
       next u ⦄ := by
   simp only [ending, Full.MappedInput.ending, input]
-  apply WP.spec_bind (jump.checked_stop_spec src t {tail.body.key.lead.q with pos} ctx
+  apply WP.spec_bind (jump.read_checked_stop_spec src t {tail.body.key.lead.q with pos} ctx
     a.mode a.context a.ext.2.1 a.hi)
   rintro ⟨r, u⟩ ⟨more, post⟩
   dsimp only at post
@@ -71,7 +71,7 @@ theorem ending_spec (a : Ready src s t tail.body.key.lead ctx pos first ro)
     apply Delivers.done
     refine ⟨grow, ?_⟩
     cases e
-    case Miss => exact False.elim (Full.checkedStopReply_committed post.2)
+    case Miss => exact False.elim (Full.Read.checkedStopReply_committed post.2)
     case TooLarge => exact post
     all_goals rw [post]; rfl
   | Ok stop =>

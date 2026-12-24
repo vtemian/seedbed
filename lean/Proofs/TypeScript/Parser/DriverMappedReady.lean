@@ -8,18 +8,18 @@ namespace seedbed_typescript.parser.driver.mapped_body
 
 open Spec.TypeScript
 
-abbrev input (src : Slice U8) (lead : mapped.Opening) (ctx : Initial.Context) : Full.MappedInput :=
-  ⟨specSource src, lead.q.depth.val, Full.driverRules, ctx⟩
+abbrev input (src : reader.Input) (lead : mapped.Opening) (ctx : Initial.Context) : Full.MappedInput :=
+  ⟨src.spec, lead.q.depth.val, Full.driverRules, ctx⟩
 
-abbrev Goal (src : Slice U8) (s : full.Parser) (lead : mapped.Opening)
+abbrev Goal (src : reader.Input) (s : full.Parser) (lead : mapped.Opening)
     (first : Initial.Derivation) (rest : Initial.Reply Full.Node) :=
   Delivers src (lead.q.depth.val + 1) (nodePost src s
     (Full.mappedCover lead.q.pos.val lead.left.stop.val first rest))
 
-abbrev Slot (src : Slice U8) (t : full.Parser) (id : Option full.NodeId) (n : Option Full.Node) :=
-  full.resolveOptional (full.decode (specSource src) t.nodes.val) id = some n
+abbrev Slot (src : reader.Input) (t : full.Parser) (id : Option full.NodeId) (n : Option Full.Node) :=
+  full.resolveOptional (full.decode src.spec t.nodes.val) id = some n
 
-structure Ready (src : Slice U8) (s t : full.Parser) (lead : mapped.Opening) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (lead : mapped.Opening) (ctx : Initial.Context)
     (pos : Usize) (first : Initial.Derivation) (ro : Option Full.Node) : Prop where
   mode : ctx.mode = specMode t.mode
   context : lead.q.context = full.project ctx
@@ -30,17 +30,17 @@ structure Ready (src : Slice U8) (s t : full.Parser) (lead : mapped.Opening) (ct
   ext : full.Extends s t
   modifier : Slot src t lead.readonly ro
   lo : lead.left.start.val ≤ pos.val
-  hi : pos.val ≤ (specSource src).length
+  hi : pos.val ≤ src.spec.bytes.length
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {ro : Option Full.Node}
   {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
 
 theorem Ready.advance (a : Ready src s t lead ctx pos first ro) (more : full.Extends t u)
     {stop : Usize} {last : Initial.Derivation} (le : pos.val ≤ stop.val)
-    (hi : stop.val ≤ (specSource src).length)
+    (hi : stop.val ≤ src.spec.bytes.length)
     (ht : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
     Ready src s u lead ctx stop (first.append last) ro :=
   ⟨a.mode.trans (congrArg specMode more.1.symm), a.context, a.valid, a.wide, a.children,
@@ -58,7 +58,7 @@ theorem Slot.grow {id : Option full.NodeId} {v : Option Full.Node}
   arrow.optional_grow h more.2.2.1
 
 theorem Slot.ofNode {id : full.NodeId} {v : Full.Node}
-    (h : full.Means (specSource src) t id v) : Slot src t (some id) (some v) :=
+    (h : full.Means src.spec t id v) : Slot src t (some id) (some v) :=
   Option.map_eq_some_iff.mpr ⟨v, h, rfl⟩
 
 theorem goal_hit {α : Type} {v : α} {stop : Nat} {last : Initial.Derivation}

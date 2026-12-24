@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.mapped_body
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {ro : Option Full.Node}
   {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
@@ -15,9 +15,9 @@ abbrev fields (tail : Tail) (ro : Option Full.Node) (param : Full.Node)
     («name» markerValue ty : Option Full.Node) : Full.MappedFields :=
   ⟨tail.body.key.lead.left.start.val, ro, param, «name», markerValue, ty⟩
 
-structure Resolved (src : Slice U8) (t : full.Parser) (tail : Tail) (param : Full.Node)
+structure Resolved (src : reader.Input) (t : full.Parser) (tail : Tail) (param : Full.Node)
     («name» markerValue ty : Option Full.Node) : Prop where
-  parameter : full.Means (specSource src) t tail.body.key.parameter param
+  parameter : full.Means src.spec t tail.body.key.parameter param
   remap : Slot src t tail.body.name «name»
   question : Slot src t tail.body.question markerValue
   result : Slot src t tail.ty ty
@@ -29,7 +29,7 @@ theorem Resolved.grow (f : Resolved src t tail param «name» markerValue ty) (m
 theorem close_spec {items : full.Items} {ms : Initial.Items Full.Node}
     (a : Ready src s t tail.body.key.lead ctx items.span.stop first ro)
     (f : Resolved src t tail param «name» markerValue ty)
-    (rel : full.ItemsRel (specSource src) t items ms items.span.stop.val) :
+    (rel : full.ItemsRel src.spec t items ms items.span.stop.val) :
     close src t tail items ⦃ next u => Goal src s tail.body.key.lead first
       ((input src tail.body.key.lead ctx).close (fields tail ro param «name» markerValue ty)
         ms items.span.stop.val) next u ⦄ := by
@@ -67,10 +67,10 @@ theorem close_spec {items : full.Items} {ms : Initial.Items Full.Node}
       .MappedType tail.body.key.lead.readonly tail.body.key.parameter tail.body.name
         tail.body.question tail.ty items⟩
     let v := Full.Node.mapped ctx (specSpan node.span) ro param «name» markerValue ty ms
-    have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+    have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
         node = some v := by
       have limits : node.span.start.val ≤ node.span.stop.val ∧
-          node.span.stop.val ≤ (specSource src).length := ⟨a.lo.trans le, bound⟩
+          node.span.stop.val ≤ src.spec.bytes.length := ⟨a.lo.trans le, bound⟩
       rw [full.decodeNode, ite_eq_left limits]
       simp only [node, full.resolveMappedType, readonly, params, nm, question, annotation,
         members.2, a.context]

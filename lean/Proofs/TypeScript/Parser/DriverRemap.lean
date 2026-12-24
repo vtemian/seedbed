@@ -7,14 +7,14 @@ namespace seedbed_typescript.parser.driver.mapped_parameter
 
 open Spec.TypeScript
 
-theorem remap_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem remap_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     remap src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .remap ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_remap _ rfl, Full.remapReply, remap]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -48,7 +48,7 @@ theorem remap_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     let t := {s with log}
     have ext := full.Extends.append_log (s := s) hv ht
     apply Delivers.tagged
-    exact Delivers.cursor_cut (q := child) (Initial.scan_valid (t := specToken kw) hs.symm).1.1.bounds.1
+    exact Delivers.cursor_cut (q := child) (reader.scan_valid (t := specToken kw) hs.symm).1.1.bounds.1
       {tokens := [specToken kw]} h ext (by simp [ht])
       (ih t child (.Node .«Type») ctx rfl hm hc hv)
 
