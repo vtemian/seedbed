@@ -81,7 +81,7 @@ theorem Ready.next (h : Ready src xs t i) (hi : i.val < xs.length)
       rw [List.append_assoc, List.singleton_append, ← List.drop_eq_getElem_cons hi,
         List.take_append_drop]
     have found : resolve (decode (specSource src) xs) i = some v := by
-      rw [resolve_prefix _ hp (by simp [Nat.min_eq_left hi.le]),
+      rw [resolve_prefix _ hp (by simp [hi]),
         resolve_push _ _ (by simp [Nat.min_eq_left hi.le])]
       exact hd
     apply WP.spec_mono (sound h.valid hd found)

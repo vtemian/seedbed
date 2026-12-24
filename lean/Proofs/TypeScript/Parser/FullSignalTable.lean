@@ -12,6 +12,7 @@ def lookup (t : Table) (i : NodeId) : Row :=
 private theorem get_lookup (t : Table) (i : NodeId) :
     t.get i ⦃ r => r = lookup t i ⦄ := by
   unfold Table.get lookup
+  simp only []
   split
   · have hi : i.val < t.entries.val.length := by scalar_tac
     step as ⟨r, hr⟩
@@ -19,7 +20,8 @@ private theorem get_lookup (t : Table) (i : NodeId) :
     rfl
   · have hi : t.entries.val.length ≤ i.val := by scalar_tac
     rw [List.getElem?_eq_none hi]
-    exact (WP.spec_ok _).mpr rfl
+    rw [empty_eq, Std.bind_ok, ordinary_eq, WP.spec_ok]
+    rfl
 
 theorem get_eq (t : Table) (i : NodeId) : t.get i = ok (lookup t i) := by
   obtain ⟨_, eq, rfl⟩ := parser.file.result_of_spec (get_lookup t i)
@@ -60,6 +62,7 @@ def collect (t : Table) (xs : List NodeId) (acc : Flow) : Flow :=
 private theorem items_steps (t : Table) (xs : Items) (i : Usize) (acc : Flow) :
     Table.items_loop t xs i acc ⦃ out => out = collect t (xs.values.val.drop i.val) acc ⦄ := by
   unfold Table.items_loop
+  simp only []
   split
   · have hi : i.val < xs.values.val.length := by scalar_tac
     rw [List.drop_eq_getElem_cons hi]
@@ -79,7 +82,8 @@ def optBundle (t : Table) (xs : Option Items) : Flow := (xs.map (bundle t)).getD
 
 theorem at_items (t : Table) (xs : Items) : t.items xs = ok (bundle t xs) := by
   obtain ⟨_, eq, rfl⟩ := parser.file.result_of_spec (items_steps t xs 0#usize .zero)
-  exact eq
+  rw [Table.items, empty_eq, Std.bind_ok, eq]
+  rfl
 
 theorem at_optional_items (t : Table) (xs : Option Items) :
     t.optional_items xs = ok (optBundle t xs) := by
@@ -94,6 +98,7 @@ private theorem has_steps (t : Table) (xs : Items) (decl : Bool) (i : Usize) :
     Table.has_loop t xs decl i ⦃ out =>
       out = (xs.values.val.drop i.val).any fun j => finds decl (lookup t j).tag.view ⦄ := by
   unfold Table.has_loop
+  simp only []
   split
   · have hi : i.val < xs.values.val.length := by scalar_tac
     rw [List.drop_eq_getElem_cons hi, List.any_cons]
@@ -106,6 +111,7 @@ private theorem has_steps (t : Table) (xs : Items) (decl : Bool) (i : Usize) :
       rw [← hj]
       exact has_steps t xs decl j
     cases decl <;> cases (lookup t id).tag <;>
+      simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok] <;>
       first | exact cont | exact (WP.spec_ok _).mpr rfl
   · rw [WP.spec_ok, List.drop_eq_nil_of_le (by scalar_tac)]
     rfl

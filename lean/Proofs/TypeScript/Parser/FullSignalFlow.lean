@@ -44,13 +44,14 @@ theorem first_eq (a b : Option NodeId) : first a b = ok (a <|> b) := by
 theorem empty_eq : empty = ok Flow.zero := rfl
 
 theorem join_eq (a b : Flow) : join a b = ok (a.combine b) := by
-  cases a with | mk «meta» p => cases «meta» <;> cases p <;> rfl
+  rw [join, first_eq, Std.bind_ok]
+  cases a with | mk _ p => cases p <;> rfl
 
 theorem child_eq (r : Row) : child r = ok r.useChild := by
   cases r with | mk _ _ _ _ p _ _ => cases p <;> rfl
 
 theorem masked_eq (r : Row) : masked r = ok r.useName := by
-  cases r with | mk _ _ tag _ p _ _ => cases tag <;> cases p <;> rfl
+  cases r with | mk _ _ tag _ p _ _ => cases tag <;> cases p <;> simp only [masked, Std.bind_ok] <;> rfl
 
 theorem hidden_eq (r : Row) : hidden r = ok r.useBody := rfl
 
@@ -79,24 +80,36 @@ def pureRow (x : Flow) (active : Bool) (tag : Tag := .Plain) (passes := true)
 
 def freeze (f : Flow) : Flow := ⟨f.meta, false⟩
 
-theorem ordinary_eq (a : Bool) (f : Flow) : ordinary a f = ok (pureRow f a) := rfl
+theorem ordinary_eq (a : Bool) (f : Flow) : ordinary a f = ok (pureRow f a) := by
+  rw [ordinary, empty_eq, Std.bind_ok]
+  rfl
 
 theorem blocked_eq (a : Bool) (f : Flow) :
-    blocked a f = ok (pureRow (freeze f) a .Plain true false) := rfl
+    blocked a f = ok (pureRow (freeze f) a .Plain true false) := by
+  rw [blocked, ordinary_eq, Std.bind_ok]
+  rfl
 
 theorem direct_eq (a : Bool) (f : Flow) :
-    direct a f = ok (pureRow (freeze f) a .Plain true false true) := rfl
+    direct a f = ok (pureRow (freeze f) a .Plain true false true) := by
+  rw [direct, blocked_eq, Std.bind_ok]
+  rfl
 
 theorem declaration_eq (a : Bool) (f : Flow) :
-    declaration a f = ok (pureRow (freeze f) a .Exportable true false) := rfl
+    declaration a f = ok (pureRow (freeze f) a .Exportable true false) := by
+  rw [declaration, blocked_eq, Std.bind_ok]
+  rfl
 
-theorem declared_eq (a : Bool) (f : Flow) : declared a f = ok (pureRow f a .Ambient) := rfl
+theorem declared_eq (a : Bool) (f : Flow) : declared a f = ok (pureRow f a .Ambient) := by
+  rw [declared, ordinary_eq, Std.bind_ok]
+  rfl
 
-theorem boundary_eq (a : Bool) (f : Flow) : boundary a f = ok (pureRow f a .Plain false) := rfl
+theorem boundary_eq (a : Bool) (f : Flow) : boundary a f = ok (pureRow f a .Plain false) := by
+  rw [boundary, ordinary_eq, Std.bind_ok]
+  rfl
 
 theorem method_eq (a : Bool) (f : Flow) (b : Option NodeId) :
     method a f b = ok (pureRow (if b.isSome then f else freeze f) a .Plain true b.isSome) := by
-  cases b <;> rfl
+  cases b <;> simp only [method, blocked_eq, ordinary_eq] <;> rfl
 
 theorem view_row (out : full.Table) (f : Flow) (a : Bool) (k : Tag) (p c e : Bool) :
     (pureRow f a k p c e).view out = ⟨f.view out, .empty, k.view, a, p, c, e⟩ := rfl

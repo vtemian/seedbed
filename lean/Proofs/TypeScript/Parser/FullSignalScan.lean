@@ -13,6 +13,7 @@ private theorem scan_steps (sound : InspectSpec) (total : InspectTotal)
       Valid (specSource src) (decode (specSource src) s.nodes.val) ⟨rows⟩
         (decode (specSource src) s.nodes.val) ⦄ := by
   unfold scan_loop
+  simp only []
   split
   · have hi : i.val < s.nodes.val.length := by scalar_tac
     have room : vec.val.length < Usize.max := by

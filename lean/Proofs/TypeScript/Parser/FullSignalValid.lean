@@ -65,7 +65,7 @@ theorem resolved_cons {ids : List NodeId} {nodes : List Full.Node}
     | none => simp [head, tail] at hi
     | some ns =>
       simp [head, tail] at hi
-      refine ⟨n, ns, ?_, ?_, hi.symm⟩ <;> first | rfl | exact head | exact tail
+      refine ⟨n, ns, ?_, ?_, hi.symm⟩ <;> first | rfl | exact tail
 
 private theorem collect_ok (h : Valid src out t table) {ids : List NodeId}
     {ns : List Full.Node} (hi : resolveMany table ids = some ns) (f : Flow) :
@@ -105,7 +105,9 @@ private theorem finds_tag (src : Source) (v : Full.Node) (b : Bool) :
   change finds b (Full.FileSignal.tag src v) = _
   unfold Full.FileSignal.tag
   cases b <;> cases v.kind <;> try rfl
-  all_goals repeat' first | rfl | split
+  all_goals
+    simp only []
+    split <;> first | rfl | (split <;> rfl)
 
 theorem Valid.has (h : Valid src out t table) {xs : Items} {ns : Initial.Items Full.Node}
     (hi : resolveItems src table xs = some ns) (b : Bool) :
@@ -121,6 +123,6 @@ theorem Valid.has (h : Valid src out t table) {xs : Items} {ns : Initial.Items F
     obtain ⟨v, vs, head, tail, rfl⟩ := resolved_cons many
     have eq : (lookup t i).tag.view = (Full.FileSignal.inspect src v).tag :=
       congrArg Full.FileSignal.Row.tag (h i v head)
-    rw [List.any_cons, List.any_cons, eq, finds_tag, ih tail]
+    rw [List.any_cons, List.any_cons, eq, finds_tag, ih vs tail]
 
 end seedbed_typescript.parser.full.file_module
