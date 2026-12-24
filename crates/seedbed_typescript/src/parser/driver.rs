@@ -71,6 +71,7 @@ mod enumeration;
 mod enumeration_tests;
 mod export_value;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/expression_cursor_tests.rs"]
 mod expression_cursor_tests;
 mod expression_statement;
 mod external;
@@ -79,6 +80,7 @@ mod for_loop;
 mod function_signature;
 mod functions;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/functions_tests.rs"]
 mod functions_tests;
 mod generic_arrow_head;
 mod groups;
@@ -106,6 +108,7 @@ mod import_token;
 mod import_type;
 mod index_signature;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/index_signature_tests.rs"]
 mod index_signature_tests;
 mod infer;
 mod interface;
@@ -123,6 +126,7 @@ mod jsx_list;
 mod jsx_open;
 mod jsx_pair;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/jsx_tests.rs"]
 mod jsx_tests;
 mod jump_value;
 mod key;
@@ -146,6 +150,7 @@ mod module_statement;
 mod named_signature;
 mod named_space;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/namespace_tests.rs"]
 mod namespace_tests;
 mod object_binding;
 mod object_data;
@@ -159,6 +164,7 @@ mod optional;
 mod parameter;
 mod parameter_binding;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/parameter_cursor_tests.rs"]
 mod parameter_cursor_tests;
 mod parameter_probe;
 mod paren_arrow;
@@ -168,6 +174,7 @@ mod returns;
 mod scoped;
 mod signature;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/signature_tests.rs"]
 mod signature_tests;
 #[cfg(test)]
 #[path = "../../tests/unit/parser/driver/statement_tests.rs"]
