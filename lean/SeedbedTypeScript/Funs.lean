@@ -105,19 +105,19 @@ def check.attribute.key.stream_loop
   (right : check.attribute.key.Key) :
   Result Bool
   := do
-  let a ← check.attribute.key.take src left
-  let b ← check.attribute.key.take src right
-  match a with
-  | none => ok (core.option.Option.is_none b)
+  let first ← check.attribute.key.take src left
+  let second ← check.attribute.key.take src right
+  match first with
+  | none => ok (core.option.Option.is_none second)
   | some p =>
-    let (x, l) := p
-    match b with
+    let (x, next_left) := p
+    match second with
     | none => ok false
     | some p1 =>
-      let (y, r) := p1
+      let (y, next_right) := p1
       if x != y
       then ok false
-      else check.attribute.key.stream_loop src l r
+      else check.attribute.key.stream_loop src next_left next_right
 partial_fixpoint
 
 /-- [seedbed_typescript::check::attribute::key::stream]:
@@ -22653,8 +22653,31 @@ def check.attribute.attribute_problem
       | some list => check.attribute.properties src file node list.count
     else ok none
 
+/-- [seedbed_typescript::check::dialect::{impl core::clone::Clone for seedbed_typescript::check::dialect::Angle}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 6:9-6:14
+    Visibility: public -/
+def check.dialect.Angle.Insts.CoreCloneClone.clone
+  (self : check.dialect.Angle) : Result check.dialect.Angle := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::dialect::{impl core::clone::Clone for seedbed_typescript::check::dialect::Angle}]
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 6:9-6:14 -/
+@[reducible]
+def check.dialect.Angle.Insts.CoreCloneClone : core.clone.Clone
+  check.dialect.Angle := {
+  clone := check.dialect.Angle.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::dialect::{impl core::marker::Copy for seedbed_typescript::check::dialect::Angle}]
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 6:16-6:20 -/
+@[reducible]
+def check.dialect.Angle.Insts.CoreMarkerCopy : core.marker.Copy
+  check.dialect.Angle := {
+  cloneInst := check.dialect.Angle.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::check::dialect::restricted]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 11:0-16:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 12:0-17:1 -/
 def check.dialect.restricted
   (kind : parser.full.file.FileKind) : Result Bool := do
   match kind with
@@ -22667,7 +22690,7 @@ def check.dialect.restricted
   | parser.full.file.FileKind.Dcts => ok true
 
 /-- [seedbed_typescript::check::dialect::jsx_expression]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 18:0-20:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 19:0-21:1 -/
 def check.dialect.jsx_expression
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -22916,7 +22939,7 @@ def check.dialect.jsx_expression
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::dialect::binary_expression]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 22:0-24:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 23:0-25:1 -/
 def check.dialect.binary_expression
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -23165,7 +23188,7 @@ def check.dialect.binary_expression
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::dialect::type_parameter]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 26:0-28:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 27:0-29:1 -/
 def check.dialect.type_parameter
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -23414,7 +23437,7 @@ def check.dialect.type_parameter
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::dialect::arrow_function]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 30:0-32:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 31:0-33:1 -/
 def check.dialect.arrow_function
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -23663,7 +23686,7 @@ def check.dialect.arrow_function
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::dialect::assertion_expression]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 34:0-36:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 35:0-37:1 -/
 def check.dialect.assertion_expression
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -24174,7 +24197,7 @@ def parser.full.check_view.is_comma_token
   | some info => parser.full.check_view.comma_tag info.tag
 
 /-- [seedbed_typescript::check::dialect::comma_operand]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 38:0-47:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 39:0-48:1 -/
 def check.dialect.comma_operand
   (file : parser.full.source_file.SourceFile)
   (expr : parser.full.check_stack.Handle) :
@@ -24198,7 +24221,7 @@ def check.dialect.comma_operand
     else ok none
 
 /-- [seedbed_typescript::check::dialect::comma]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 49:0-57:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 50:0-58:1 -/
 def check.dialect.comma
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -24218,7 +24241,7 @@ def check.dialect.comma
     else ok none
 
 /-- [seedbed_typescript::check::dialect::check_jsx_check]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 65:0-77:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 66:0-78:1 -/
 def check.dialect.check_jsx_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -24237,7 +24260,7 @@ def check.dialect.check_jsx_check
   ok { duplicate, empty, comma := o }
 
 /-- [seedbed_typescript::check::dialect::parameter]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 80:0-88:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 81:0-89:1 -/
 def check.dialect.parameter
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -24258,7 +24281,7 @@ def check.dialect.parameter
     else ok (some info.span)
 
 /-- [seedbed_typescript::check::dialect::arrow]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 90:0-99:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 91:0-100:1 -/
 def check.dialect.arrow
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -24280,7 +24303,7 @@ def check.dialect.arrow
     else ok none
 
 /-- [seedbed_typescript::check::dialect::check_angle_check]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 102:0-122:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 103:0-123:1 -/
 def check.dialect.check_angle_check
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) (angle : check.dialect.Angle) :
@@ -24307,8 +24330,31 @@ def check.dialect.check_angle_check
         else ok none
   else ok none
 
+/-- [seedbed_typescript::check::index::{impl core::clone::Clone for seedbed_typescript::check::index::Policy}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 12:9-12:14
+    Visibility: public -/
+def check.index.Policy.Insts.CoreCloneClone.clone
+  (self : check.index.Policy) : Result check.index.Policy := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::index::{impl core::clone::Clone for seedbed_typescript::check::index::Policy}]
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 12:9-12:14 -/
+@[reducible]
+def check.index.Policy.Insts.CoreCloneClone : core.clone.Clone
+  check.index.Policy := {
+  clone := check.index.Policy.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::index::{impl core::marker::Copy for seedbed_typescript::check::index::Policy}]
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 12:16-12:20 -/
+@[reducible]
+def check.index.Policy.Insts.CoreMarkerCopy : core.marker.Copy
+  check.index.Policy := {
+  cloneInst := check.index.Policy.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::check::index::signature]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 17:0-19:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 18:0-20:1 -/
 def check.index.signature
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -24557,7 +24603,7 @@ def check.index.signature
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::index::class_like]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 21:0-23:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 22:0-24:1 -/
 def check.index.class_like
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -24823,7 +24869,7 @@ def parser.full.check_stack.Stack.ancestor
     ok (some f)
 
 /-- [seedbed_typescript::check::index::in_class]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 25:0-32:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 26:0-33:1 -/
 def check.index.in_class
   (file : parser.full.source_file.SourceFile)
   (path : parser.full.check_stack.Stack) :
@@ -24839,7 +24885,7 @@ def check.index.in_class
     | some owner => check.index.class_like owner.tag
 
 /-- [seedbed_typescript::check::index::decorator]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 34:0-36:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 35:0-37:1 -/
 def check.index.decorator
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -25088,7 +25134,7 @@ def check.index.decorator
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::index::rejected]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 38:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 39:0-46:1 -/
 def check.index.rejected
   (tag : parser.full.check_view.Tag) (policy : check.index.Policy) :
   Result Bool
@@ -25342,10 +25388,10 @@ def check.index.rejected
       | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
       | parser.full.check_view.Tag.BarBarEqualsToken => ok false
       | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
-    if b
-    then ok false
-    else
-      let b1 ←
+    let b1 ←
+      if b
+      then ok true
+      else
         if «class»
         then
           match tag with
@@ -25599,13 +25645,13 @@ def check.index.rejected
           | parser.full.check_view.Tag.BarBarEqualsToken => ok false
           | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
         else ok false
-      ok (¬ b1)
+    ok (¬ b1)
   | check.index.Policy.Parameter =>
     let b ← check.index.decorator tag
     ok (¬ b)
 
 /-- [seedbed_typescript::check::index::scan_modifiers]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 50:4-60:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 51:4-61:1 -/
 @[rust_loop]
 def check.index.scan_modifiers_loop
   (i : Std.Usize) (file : parser.full.source_file.SourceFile)
@@ -25630,7 +25676,7 @@ def check.index.scan_modifiers_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::check::index::scan_modifiers]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 48:0-60:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 49:0-61:1 -/
 @[reducible]
 def check.index.scan_modifiers
   (file : parser.full.source_file.SourceFile)
@@ -25671,7 +25717,7 @@ def parser.full.roles.locate
   parser.full.roles.locate_loop 0#usize file node role
 
 /-- [seedbed_typescript::check::index::bad]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 62:0-67:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 63:0-68:1 -/
 def check.index.bad
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) (policy : check.index.Policy) :
@@ -25707,7 +25753,7 @@ def parser.full.roles.read
   | some h => parser.full.check_view.header file h
 
 /-- [seedbed_typescript::check::index::tail]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 69:0-97:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 70:0-98:1 -/
 def check.index.tail
   (file : parser.full.source_file.SourceFile)
   (owner : parser.full.check_stack.Handle)
@@ -25739,7 +25785,7 @@ def check.index.tail
   | some q => ok (some { priority := 205#usize, span := q.span })
 
 /-- [seedbed_typescript::check::index::parameter]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 100:0-123:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 101:0-124:1 -/
 def check.index.parameter
   (file : parser.full.source_file.SourceFile)
   (owner : parser.full.check_stack.Handle)
@@ -25764,7 +25810,7 @@ def check.index.parameter
       | some dots => ok (some { priority := 203#usize, span := dots.span })
 
 /-- [seedbed_typescript::check::index::trailing]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 125:0-135:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 126:0-136:1 -/
 def check.index.trailing
   (list : parser.full.check_view.ListMeta) :
   Result (Option parser.full.check_stack.Issue)
@@ -25785,7 +25831,7 @@ def check.index.trailing
   else ok none
 
 /-- [seedbed_typescript::check::index::parameters]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 137:0-149:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 138:0-150:1 -/
 def check.index.parameters
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) (span : text.Span)
@@ -25806,7 +25852,7 @@ def check.index.parameters
   ok { problem, comma := o1 }
 
 /-- [seedbed_typescript::check::index::check_index_check]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 151:0-177:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 152:0-178:1 -/
 def check.index.check_index_check
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -33071,8 +33117,33 @@ def check.operand.span
     | check.operand.Route.Arrow => check.operand.arrow src file node info.span
     | check.operand.Route.Whole => ok (some info.span)
 
+/-- [seedbed_typescript::check::operator::nullish::{impl core::clone::Clone for seedbed_typescript::check::operator::nullish::Token}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 6:9-6:14
+    Visibility: public -/
+def check.operator.nullish.Token.Insts.CoreCloneClone.clone
+  (self : check.operator.nullish.Token) :
+  Result check.operator.nullish.Token
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::operator::nullish::{impl core::clone::Clone for seedbed_typescript::check::operator::nullish::Token}]
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 6:9-6:14 -/
+@[reducible]
+def check.operator.nullish.Token.Insts.CoreCloneClone : core.clone.Clone
+  check.operator.nullish.Token := {
+  clone := check.operator.nullish.Token.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::operator::nullish::{impl core::marker::Copy for seedbed_typescript::check::operator::nullish::Token}]
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 6:16-6:20 -/
+@[reducible]
+def check.operator.nullish.Token.Insts.CoreMarkerCopy : core.marker.Copy
+  check.operator.nullish.Token := {
+  cloneInst := check.operator.nullish.Token.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::check::operator::nullish::accepts]:
-    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 13:0-20:1 -/
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 14:0-21:1 -/
 def check.operator.nullish.accepts
   (tag : parser.full.check_view.Tag) (token : check.operator.nullish.Token) :
   Result Bool
@@ -34064,7 +34135,7 @@ def check.operator.nullish.accepts
     | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::operator::nullish::binary]:
-    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 22:0-24:1 -/
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 23:0-25:1 -/
 def check.operator.nullish.binary
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -34313,7 +34384,7 @@ def check.operator.nullish.binary
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::operator::nullish::symbol]:
-    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 26:0-33:1 -/
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 27:0-34:1 -/
 def check.operator.nullish.symbol
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -34330,7 +34401,7 @@ def check.operator.nullish.symbol
     | some info => check.operator.nullish.accepts info.tag token
 
 /-- [seedbed_typescript::check::operator::nullish::outer]:
-    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 35:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 36:0-45:1 -/
 def check.operator.nullish.outer
   (file : parser.full.source_file.SourceFile)
   (parent : parser.full.check_stack.Handle) :
@@ -34355,7 +34426,7 @@ def check.operator.nullish.outer
   else ok none
 
 /-- [seedbed_typescript::check::operator::nullish::right]:
-    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 46:0-55:1 -/
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 47:0-56:1 -/
 def check.operator.nullish.right
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -34381,7 +34452,7 @@ def check.operator.nullish.right
       else ok none
 
 /-- [seedbed_typescript::check::operator::nullish::ungrouped]:
-    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 57:0-70:1 -/
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 58:0-71:1 -/
 def check.operator.nullish.ungrouped
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -34407,7 +34478,7 @@ def check.operator.nullish.ungrouped
       else check.operator.nullish.right file node
 
 /-- [seedbed_typescript::check::operator::nullish::parent]:
-    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 72:0-82:1 -/
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 73:0-83:1 -/
 def check.operator.nullish.parent
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -34428,7 +34499,7 @@ def check.operator.nullish.parent
       else check.operator.nullish.ungrouped file node
 
 /-- [seedbed_typescript::check::operator::nullish::check]:
-    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 84:0-92:1 -/
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 85:0-93:1 -/
 def check.operator.nullish.check
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -38211,8 +38282,31 @@ def check.tuple.array_rest
   := do
   check.tuple.search file (check.tuple.Work.Visit node check.tuple.Work.End)
 
+/-- [seedbed_typescript::check::tuple::{impl core::clone::Clone for seedbed_typescript::check::tuple::Problem}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 132:9-132:14
+    Visibility: public -/
+def check.tuple.Problem.Insts.CoreCloneClone.clone
+  (self : check.tuple.Problem) : Result check.tuple.Problem := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::tuple::{impl core::clone::Clone for seedbed_typescript::check::tuple::Problem}]
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 132:9-132:14 -/
+@[reducible]
+def check.tuple.Problem.Insts.CoreCloneClone : core.clone.Clone
+  check.tuple.Problem := {
+  clone := check.tuple.Problem.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::tuple::{impl core::marker::Copy for seedbed_typescript::check::tuple::Problem}]
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 132:16-132:20 -/
+@[reducible]
+def check.tuple.Problem.Insts.CoreMarkerCopy : core.marker.Copy
+  check.tuple.Problem := {
+  cloneInst := check.tuple.Problem.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::check::tuple::order]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 148:4-172:1 -/
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 149:4-173:1 -/
 @[rust_loop]
 def check.tuple.order_loop
   (cursor : parser.full.check_stack.Cursor)
@@ -38266,7 +38360,7 @@ def check.tuple.order_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::check::tuple::order]:
-    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 141:0-172:1 -/
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 142:0-173:1 -/
 @[reducible]
 def check.tuple.order
   (file : parser.full.source_file.SourceFile)
@@ -38278,7 +38372,7 @@ def check.tuple.order
   check.tuple.order_loop cursor file parent seen_optional seen_rest
 
 /-- [seedbed_typescript::check::tuple::bad_type]:
-    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 175:0-189:1 -/
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 176:0-190:1 -/
 def check.tuple.bad_type
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -38302,7 +38396,7 @@ def check.tuple.bad_type
         else ok none
 
 /-- [seedbed_typescript::check::tuple::slots]:
-    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 200:0-218:1 -/
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 201:0-219:1 -/
 def check.tuple.slots
   (issue : Option check.tuple.Problem) (optional_rest : Option text.Span) :
   Result check.tuple.Hits
@@ -38372,7 +38466,7 @@ def check.tuple.slots
         }
 
 /-- [seedbed_typescript::check::tuple::optional_rest]:
-    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 220:0-226:1 -/
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 221:0-227:1 -/
 def check.tuple.optional_rest
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) (tag : parser.full.check_view.Tag)
@@ -38389,8 +38483,7 @@ def check.tuple.optional_rest
   else ok none
 
 /-- [seedbed_typescript::check::tuple::check_tuple_check]:
-    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 229:0-242:1
-    Visibility: public -/
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 230:0-243:1 -/
 def check.tuple.check_tuple_check
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :

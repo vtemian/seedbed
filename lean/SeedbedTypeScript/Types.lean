@@ -1362,14 +1362,14 @@ structure parser.full.check_view.ListMeta where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::check::dialect::Angle]
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 6:0-9:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 7:0-10:1 -/
 @[discriminant isize]
 inductive check.dialect.Angle where
 | Assertion : check.dialect.Angle
 | Arrow : check.dialect.Angle
 
 /-- [seedbed_typescript::check::dialect::Jsx]
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 59:0-63:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 60:0-64:1 -/
 structure check.dialect.Jsx where
   duplicate : Option text.Span
   empty : Option text.Span
@@ -1389,7 +1389,7 @@ structure check.index.Report where
   comma : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::check::index::Policy]
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 12:0-15:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 13:0-16:1 -/
 @[discriminant isize]
 inductive check.index.Policy where
 | Owner : Bool → check.index.Policy
@@ -1732,7 +1732,7 @@ inductive scanner.jsdoc.PathName where
 | Escaped : scanner.jsdoc.PathName
 
 /-- [seedbed_typescript::check::operator::nullish::Token]
-    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 6:0-11:1 -/
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 7:0-12:1 -/
 @[discriminant isize]
 inductive check.operator.nullish.Token where
 | Question : check.operator.nullish.Token
@@ -1774,7 +1774,7 @@ structure parser.full.check_stack.Edge where
   rest : parser.full.check_stack.Cursor
 
 /-- [seedbed_typescript::check::tuple::Problem]
-    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 132:0-138:1 -/
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 133:0-139:1 -/
 @[discriminant isize]
 inductive check.tuple.Problem where
 | Required : text.Span → check.tuple.Problem
@@ -1784,7 +1784,7 @@ inductive check.tuple.Problem where
 | Misplaced : text.Span → check.tuple.Problem
 
 /-- [seedbed_typescript::check::tuple::Hits]
-    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 191:0-198:1
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 192:0-199:1
     Visibility: public -/
 structure check.tuple.Hits where
   required : Option text.Span
