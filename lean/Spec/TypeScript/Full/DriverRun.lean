@@ -65,6 +65,7 @@ def driverRules : Rule → Bool
   | .for_statement => true
   | .case_clause | .default_clause | .case_block | .switch_statement => true
   | .catch_clause | .finally_clause | .try_statement => true
+  | .exported_declaration => true
   | .declaration | .statement_list_item | .statement_list | .block => true
   | .type_reference => true
   | .type_query => true

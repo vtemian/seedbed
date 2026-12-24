@@ -1,4 +1,4 @@
-use super::{Frame, Step, arrow_probe, failed, variable_statement};
+use super::{Frame, StatementFrame, Step, arrow_probe, failed, variable_statement};
 use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, Request};
@@ -177,7 +177,11 @@ pub(super) fn item(src: &[u8], mode: Mode, q: Request) -> Step {
 
 pub(super) fn declaration(src: &[u8], mode: Mode, q: Request) -> Step {
     if ahead(src, mode, q) {
-        Step::Call(Rule::Node(NodeRule::ExportedDeclaration), q, Frame::Forward)
+        Step::Call(
+            Rule::Node(NodeRule::ExportedDeclaration),
+            q,
+            Frame::Statements(StatementFrame::AfterExport(q)),
+        )
     } else {
         failed(ParseError::Miss)
     }

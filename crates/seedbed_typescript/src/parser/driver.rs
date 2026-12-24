@@ -46,7 +46,10 @@ mod control_tests;
 mod cursor;
 #[cfg(test)]
 mod cursor_tests;
+mod declaration;
 mod declaration_ahead;
+#[cfg(test)]
+mod declaration_tests;
 mod declarations;
 mod decorator;
 mod decorators;
@@ -314,6 +317,8 @@ enum ParameterFrame {
 }
 
 enum StatementFrame {
+    AfterExport(Request),
+    Declaration(declaration::Head, declaration::Part),
     Jump(jump_value::Lead),
     Expression(Request),
     Branch(branch::Lead, branch::Phase),
@@ -738,6 +743,7 @@ fn enter_statements(
         Rule::Node(NodeRule::ForInit) => for_binding::initial(inner),
         Rule::Node(NodeRule::ForStatement) => for_loop::start(src, state, inner),
         Rule::Node(NodeRule::StatementListItem) => declaration_ahead::item(src, state.mode, inner),
+        Rule::Node(NodeRule::ExportedDeclaration) => declaration::grouped(state, inner, true),
         Rule::Node(NodeRule::Declaration) => declaration_ahead::declaration(src, state.mode, inner),
         Rule::Node(NodeRule::Block) => block::start(src, state, inner),
         Rule::Items(ItemsRule::StatementList) => statements::start(state, inner),
@@ -1139,6 +1145,8 @@ fn resume_parameter(src: &[u8], state: &mut Parser, frame: ParameterFrame, reply
 
 fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply: Reply) -> Step {
     match frame {
+        StatementFrame::AfterExport(q) => declaration::after_export(src, state, q, reply),
+        StatementFrame::Declaration(head, part) => declaration::resume(state, head, part, reply),
         StatementFrame::Jump(lead) => jump_value::resume(src, state, lead, reply),
         StatementFrame::Expression(q) => expression_statement::resume(src, state, q, reply),
         StatementFrame::Branch(lead, phase) => branch::resume(src, state, lead, phase, reply),
