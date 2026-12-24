@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Jsx {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Jsx as rule
+use Rattle.seedbed_typescript.specs.JsxOpeningError as opening
 use Rattle.seedbed_typescript.specs.JsxAgreement 256 as elements
 use Rattle.seedbed_typescript.specs.JsxLists 256 as lists
 use Rattle.seedbed_typescript.specs.JsxNames as names
@@ -426,6 +427,12 @@ pub parser-context-parse_jsx-returns-in_err-tag_name-clause-derivation :
     needs.parser-context-parse_jsx-returns-in_err-tag_name-clause-derivation-goal
 parser-context-parse_jsx-returns-in_err-tag_name-clause-derivation known =
     links.checked-jsx (rule.bad-tag {p = known.borrow-expect.new} (grind) (grind) (grind)) tt
+
+pub parser-context-jsx_attribute_error-prove : needs.parser-context-jsx_attribute_error-prove-goal
+parser-context-jsx_attribute_error-prove known =
+    opening.recognize known.args.p.now.source.now known.start.result
+        known.attribute_end-close.result known.attribute_end-slash.result known.attribute_end-next.result
+        (grind) (grind) (grind) (grind)
 
 pub parser-context-parse_jsx-returns-in-Err-clause-derivation :
     needs.parser-context-parse_jsx-returns-in-Err-clause-derivation-goal

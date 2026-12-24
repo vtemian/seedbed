@@ -3,6 +3,7 @@ use crate::ascii::byte_at;
 use crate::lexer::{marker, wide_space};
 use crate::name::{allowed, decode, escaped};
 
+ghost { use Rattle.seedbed_typescript.specs.JsxOpeningError as opening };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
@@ -564,6 +565,24 @@ fn jsx_type_error(p: &Parser, name: usize, error: Diagnostic) -> Diagnostic
 }
 
 #[total]
+fn jsx_attribute_error(p: &Parser, name: usize, error: Diagnostic) -> Diagnostic
+    ensures choice { opening.Diagnosis name p.now error result }
+{
+    if error.code != 1003 || error.offset != p.token.start || !closing_slash(p) {
+        return error;
+    }
+    let start = p.token.end + 1;
+    let close = attribute_end(p.source, start, b'>');
+    let slash = attribute_end(p.source, start, b'/');
+    let next = attribute_end(p.source, start, b'<');
+    prove! { (close < slash × next ≡ length p.now.source.now) ↔ opening.Ending p.now.source.now start };
+    if close < slash && next == p.source.len() {
+        return Diagnostic { code: 17008, offset: name };
+    }
+    error
+}
+
+#[total]
 pub(super) fn parse_jsx(p: &mut Parser) -> Step
     ensures derivation { links.JsxElement p.old p.new result }
     ensures compiler { result ≡ Ok tt → jsx_tree.Meaning p.old p.new }
@@ -621,4 +640,32 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
     p.finish(mark, if fragment { JSX_FRAGMENT } else { JSX_ELEMENT });
     p.leave();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Diagnostic, Parser, jsx_attribute_error, significant};
+
+    #[test]
+    fn closing_angle_without_an_opening_end() {
+        fn check(source: &[u8], code: usize, expected: usize) {
+            let (token, line) = significant(source, 1);
+            let p = Parser {
+                source, token, end: 1, line, nodes: Vec::new(), depth: 0, tsx: true,
+                error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
+                schedule: &[], left: 0, reparsing: false,
+            };
+            let answer = jsx_attribute_error(&p, 0, Diagnostic { code, offset: 1 });
+            assert_eq!(answer.code, expected);
+            assert_eq!(answer.offset, if expected == 17008 { 0 } else { 1 });
+        }
+        check(b"A</A>", 1003, 17008);
+        check(b"A</>", 1003, 17008);
+        check(b"A</ns:b>text", 1003, 17008);
+        check(b"A</A>", 2321, 2321);
+        check(b"A</A", 1003, 1003);
+        check(b"A</A/>", 1003, 1003);
+        check(b"A</A></A>", 1003, 1003);
+        check(b"A< /A>", 1003, 1003);
+    }
 }

@@ -1,0 +1,41 @@
+from RattleGenerated.Prelude use ℕ, List, false, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash
+from Rattle.seedbed_typescript.specs.JsxTokens use unclosed
+from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd
+
+abbrev pub Probe : Parser → Diagnostic → Type 0
+Probe p e = e.code ≡ 1003 × e.offset ≡ p.token.start × ClosingSlash p
+
+abbrev pub Ending : List ℕ → ℕ → Type 0
+Ending s start =
+    ((j : ℕ) → start ≤ j → j < length s → ¬ (get_or s j 0 ≡ 60)) ×
+    (i : ℕ) × start ≤ i × i < length s × get_or s i 0 ≡ 62 ×
+        ((j : ℕ) → start ≤ j → j < i → ¬ (get_or s j 0 ≡ 47))
+
+abbrev pub Missing : Parser → Diagnostic → Type 0
+Missing p e = Probe p e × Ending p.source.now (p.token.end + 1)
+
+abbrev pub Diagnosis : ℕ → Parser → Diagnostic → Diagnostic → Type 0
+Diagnosis loc p e answer =
+    (Missing p e → answer ≡ unclosed loc false) × (¬ (Missing p e) → answer ≡ e)
+
+pub recognize : (s : List ℕ) (start close slash next : ℕ) → start ≤ length s →
+    AttributeEnd s start 62 close → AttributeEnd s start 47 slash → AttributeEnd s start 60 next →
+    (close < slash × next ≡ length s) ↔ Ending s start
+recognize s start close slash next room gt bar lt =
+    (λ h.
+        let bound : close < length s = grind only (room, bar.0.1, h.0) in
+        (λ j lo hi. lt.0.2 j lo (grind only (h.1, hi)),
+         close, gt.0.0, bound, gt.1 bound, λ j lo hi. bar.0.2 j lo (grind only (hi, h.0))),
+     λ d.
+        let limit : close ≤ d.1 = grind only (gt.0.2 d.1 d.2, d.4) in
+        let later : d.1 < slash = grind only (bar.0.0, d.3, bar.1, d.5 slash bar.0.0, d.4) in
+        (grind only (limit, later), grind only (room, lt.0.1, lt.1, d.0 next lt.0.0)))
+
+pub unique : {loc : ℕ} {p : Parser} {e x y : Diagnostic} → Diagnosis loc p e x → Diagnosis loc p e y → x ≡ y
+unique l r = grind only (l, r)
+
+pub depth : {loc : ℕ} {p : Parser} {e x : Diagnostic} → Diagnosis loc p e x → (x.code ≡ 2321 ↔ e.code ≡ 2321)
+depth d = grind only (d)
