@@ -47,15 +47,17 @@ theorem recordFragment_spec {src : reader.Input} {s t : full.Parser} {f : Flavor
     {first : Initial.Derivation} {marks : List Initial.Mark}
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (rel : full.NodeRel src.spec t p value p.span.stop.val)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (lo : p.span.stop.val ≤ x.span.stop.val)
     (hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
-      ⟨x.span, full.project ctx, k⟩ = some lit) (hs : lit.span = specSpan x.span) :
+      ⟨x.span, full.project ctx, k⟩ = some lit) (hs : lit.span = specSpan x.span)
+    (quiet : Initial.Derivation.observed ⟨[specToken x], marks⟩ =
+      Full.HintReport.atom (specToken x) := by rfl) :
     recordFragment t f ctx p x k ⦃ next u => Delivers src depth (nodePost src s
       (Initial.prependReply first (.hit (Full.Node.templateSpan f.target ctx value lit)
         x.span.stop.val ⟨[specToken x], marks⟩))) next u ⦄ := by
   unfold recordFragment
-  apply WP.spec_bind (primary.record_spec (x := x) (marks := marks) ext.2.1 h32 hd hs)
+  apply WP.spec_bind (primary.record_spec (x := x) (marks := marks) ext.2.1 h32 hd hs quiet)
   rintro ⟨r, u⟩ ⟨more, result⟩
   have grow := ext.trans more
   cases r with
@@ -78,6 +80,6 @@ theorem recordFragment_spec {src : reader.Input} {s t : full.Parser} {f : Flavor
       exact ⟨grow.trans last, Or.inl size⟩
     · apply Delivers.done
       refine ⟨grow.trans last, _, _, _, rfl, ⟨item, rfl, answer⟩, ?_⟩
-      simp [log, ht, tokens, Initial.Derivation.append]
+      simp [log, ht, tokens]
 
 end seedbed_typescript.parser.driver.template
