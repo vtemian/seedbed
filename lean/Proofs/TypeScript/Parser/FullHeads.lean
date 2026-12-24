@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadMeta
 import Proofs.TypeScript.Parser.FullLeaves
 import Proofs.TypeScript.Parser.FullNames
 import Spec.TypeScript.Full.MetaEval
@@ -18,35 +19,35 @@ private theorem import_hit {s : full.Parser} {src : Source} {x : token.Token}
     (marks := [⟨.import_head, label.val, pos, x.span.stop.val⟩]) h h32
     (by simp [full.decodeNode, hb, full.fullFlags_project, Full.Node.inContext]) rfl
 
-theorem parse_import_head_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_import_head_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_import_head src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .import_head ctx q.pos.val) ⦄ := by
-  unfold parse_import_head
+    read_import_head src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .import_head ctx q.pos.val) ⦄ := by
+  unfold read_import_head
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
     exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hd, Full.run_import_head, Full.importHeadReply, hm]
+    rw [hd, Full.Read.run_import_head, Full.Read.importHeadReply, hm]
     step as ⟨item, hi⟩
-    simp only [specGoal] at hi
+    simp only [specGoal, Full.Read.scan] at hi
     rw [← hi]
     cases item with
     | Err e =>
       simp only [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok x =>
-      have hb := primary.scanned_bounds (x := x) hi.symm
+      have hb := reader.scanned_bounds (x := x) hi.symm
       simp only [kind_eq, Std.bind_ok, decide_eq_true_eq, specScan,
         show specTokenKind .KwImport = .kwImport by rfl,
         show (specToken x).kind = specTokenKind x.kind by rfl]
       by_cases hk : specTokenKind x.kind = .kwImport
       · simp only [ite_eq_left hk]
         step as ⟨peek, hn⟩
-        simp only [specGoal] at hn
+        simp only [specGoal, Full.Read.scan] at hn
         rw [show (specToken x).span.stop = x.span.stop.val by rfl, ← hn]
         cases peek with
         | Err e =>
@@ -69,12 +70,21 @@ theorem parse_import_head_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
       · simp only [ite_eq_right hk, WP.spec_ok]
         exact ⟨.refl h, rfl, rfl⟩
 
-theorem parse_super_expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem parse_import_head_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_super_expression src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .super_expression ctx q.pos.val) ⦄ := by
-  unfold parse_super_expression
+    parse_import_head src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .import_head ctx q.pos.val) ⦄ := by
+  rw [parse_import_head]
+  simpa only [reader.Input.run_plain] using
+    read_import_head_spec ⟨src, none⟩ s q ctx hm hc h h32
+
+theorem read_super_expression_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_super_expression src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .super_expression ctx q.pos.val) ⦄ := by
+  unfold read_super_expression
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
@@ -82,8 +92,8 @@ theorem parse_super_expression_spec (src : Slice U8) (s : full.Parser) (q : full
   next =>
     step as ⟨d, hd⟩
     have he : q.depth.val = d.val + 1 := by scalar_tac
-    rw [he, Full.run_super_expression]
-    step with primary.parse_super_keyword_spec src s { q with depth := d } ctx hm hc h h32
+    rw [he, Full.Read.run_super_expression]
+    step with primary.read_super_keyword_spec src s { q with depth := d } ctx hm hc h h32
       as ⟨r, t, hp⟩
     obtain ⟨ext, post⟩ := hp
     cases r with
@@ -99,15 +109,15 @@ theorem parse_super_expression_spec (src : Slice U8) (s : full.Parser) (q : full
       obtain ⟨v, stop, tr, hit, rel, tokens⟩ := post
       have hs := rel.1
       subst stop
-      have marked (label : String) : full.NodePost (specSource src) s (.Ok p) t
+      have marked (label : String) : full.NodePost (specSource src.src) s (.Ok p) t
           (Initial.markReply .super_expression label q.pos.val (.hit v p.span.stop.val tr)) :=
         ⟨ext, v, p.span.stop.val,
           { tr with marks := ⟨.super_expression, label, q.pos.val, p.span.stop.val⟩ :: tr.marks },
           rfl, rel, tokens⟩
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-      rw [hit, Full.superReply, hm, ← ext.1]
+      rw [hit, Full.Read.superReply, hm, ← ext.1]
       step as ⟨peek, hn⟩
-      simp only [specGoal] at hn
+      simp only [specGoal, Full.Read.scan] at hn
       rw [← hn]
       cases peek with
       | Err e =>
@@ -133,12 +143,21 @@ theorem parse_super_expression_spec (src : Slice U8) (s : full.Parser) (q : full
         simp only [ite_eq_right helem, WP.spec_ok]
         exact ⟨ext, rfl⟩
 
-theorem parse_identifier_or_keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem parse_super_expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_identifier_or_keyword src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .identifier_or_keyword ctx q.pos.val) ⦄ := by
-  unfold parse_identifier_or_keyword
+    parse_super_expression src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .super_expression ctx q.pos.val) ⦄ := by
+  rw [parse_super_expression]
+  simpa only [reader.Input.run_plain] using
+    read_super_expression_spec ⟨src, none⟩ s q ctx hm hc h h32
+
+theorem read_identifier_or_keyword_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_identifier_or_keyword src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .identifier_or_keyword ctx q.pos.val) ⦄ := by
+  unfold read_identifier_or_keyword
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
@@ -146,8 +165,8 @@ theorem parse_identifier_or_keyword_spec (src : Slice U8) (s : full.Parser) (q :
   next =>
     step as ⟨d, hd⟩
     have he : q.depth.val = d.val + 1 := by scalar_tac
-    rw [he, Full.run_identifier_or_keyword, Full.identifierOrKeywordReply]
-    step with primary.parse_property_identifier_spec src s { q with depth := d } ctx hm hc h h32
+    rw [he, Full.Read.run_identifier_or_keyword, Full.Read.identifierOrKeywordReply]
+    step with primary.read_property_identifier_spec src s { q with depth := d } ctx hm hc h h32
       as ⟨r, t, hp⟩
     obtain ⟨ext, post⟩ := hp
     cases r with
@@ -163,7 +182,7 @@ theorem parse_identifier_or_keyword_spec (src : Slice U8) (s : full.Parser) (q :
       case Miss =>
         rw [post.2, Initial.markReply, Initial.choiceReply]
         have mode : ctx.mode = specMode t.mode := by rw [ext.1, hm]
-        refine WP.spec_mono (primary.fixed_leaf_spec src t q ctx mode hc ext.2.1 h32
+        refine WP.spec_mono (primary.read_fixed_leaf_spec src t q ctx mode hc ext.2.1 h32
           Full.hashIdentifier .PrivateIdentifier .Identifier rfl ?_ (by rw [he]; exact Nat.succ_ne_zero _)) ?_
         · intro x hb
           simp [full.decodeNode, hb, full.fullFlags_project, Full.hashIdentifier, Full.Node.inContext]
@@ -177,5 +196,14 @@ theorem parse_identifier_or_keyword_spec (src : Slice U8) (s : full.Parser) (q :
         refine ⟨ext, ?_⟩
         rw [post]
         rfl
+
+theorem parse_identifier_or_keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_identifier_or_keyword src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .identifier_or_keyword ctx q.pos.val) ⦄ := by
+  rw [parse_identifier_or_keyword]
+  simpa only [reader.Input.run_plain] using
+    read_identifier_or_keyword_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.keyword_head
