@@ -3542,6 +3542,46 @@ proves both directions on the explicit labels, and `parse_base` requires
 membership on success. Allowing a type reference for `void` in the
 compiler table broke this proof.
 
+[CompilerAtoms](specs/CompilerAtoms.antt) derives predicates from the
+pinned compiler’s branch bodies and checks their lookahead helpers.
+[AtomicProduction](specs/AtomicProduction.antt) composes those tests with
+the child parses. [BaseProduction](specs/BaseProduction.antt) handles the
+recursive prefix `!`. A failed child keeps its parser state. Only success
+restores the parent depth and closes the node. [BaseResult](specs/BaseResult.antt)
+proves uniqueness, stability of ordinary answers and a sufficient depth
+condition of `Ready cap 2 a`. The [base-selection proof](proofs/Arguments.antt)
+takes Rattle’s generated record of `parse_base` postconditions and the
+equality of the supplied mark with the entry mark. It derives that result
+at the implementation limit of 256 for every return. Replacing the
+invalid-token clause with reflexivity broke the proof. The full Rattle
+build and all 96 uncached unit tests passed at `8c9a6862d`.
+
+[AtomBranch](specs/AtomBranch.antt) proves both directions for each
+guarded action, including the signed numeric literal after a successful
+lookahead, parentheses, the receiver and JSDoc prefixes. For a minus
+without a following number or bigint, the compiler takes its reference
+fallback. The local grammar rejects directly. The signed-literal theorem
+does not cover that recovery path. Changing the prefix unary node kind
+from 225 to 224 broke both directions.
+
+[AssertionProduction](specs/AssertionProduction.antt) uses the identifier
+test after type entry clears the yield and await contexts. The token bound
+for the subject follows from the actual scan after `asserts`.
+[AssertionResult](specs/AssertionResult.antt) covers all three exits of
+`parse_assertion`, with `Ready cap 0 a` sufficient at an `asserts` token.
+[ReceiverSite](specs/ReceiverSite.antt) follows the intermediate `ThisType`
+node in both callers. Ordinary `this is T` requires `is` on the same line.
+An assertion subject tests only the token. Imposing the line test there,
+or changing the reserved-word diagnostic from 1359 to 1003, broke the
+corresponding proofs. These are first-error rules. Compiler recovery,
+including rescanning invalid identifiers, remains outside their scope.
+
+At `0d112f8bb` the production report counted 29 local links. All still
+had dependencies without their own links. The tuple, template, object
+member and JSDoc function branches still relied on operational child
+contracts. The additional links after `8c9a6862d` passed focused proof
+checks.
+
 For primary expressions, the generator extracts the 21 explicit token
 labels from `parsePrimaryExpression` and maps successful actions to 23
 token and root pairs. This includes the rescan for slash and slash-equals,
