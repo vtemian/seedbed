@@ -1413,7 +1413,8 @@ class ImplementationLinks(unittest.TestCase):
         for name in ("parse_genexp", "parse_listcomp"):
             self.assertEqual(proof.count(f"known.{name}.ensures.opening"), 1)
         self.assertEqual(proof.count("known.parse_group-found.ensures.edge"), 3)
-        self.assertEqual(proof.count("known.parenthesized_sequence.ensures.display"), 1)
+        self.assertEqual(proof.count("known.bracket_sequence-found.ensures.display level"), 3)
+        self.assertEqual(proof.count("known.parenthesized_sequence.ensures.display level"), 1)
 
     def test_dotted_names_link_the_growth_cycle_without_changing_the_loop(self):
         files = ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt")
@@ -1817,6 +1818,9 @@ class ImplementationLinks(unittest.TestCase):
             if module == "target":
                 self.assertIn(".ensures.gather f (ready", match)
                 self.assertIn(".ensures.gather f (ready", miss)
+            if module == "pattern":
+                self.assertIn(".ensures.gather level (ready", match)
+                self.assertIn(".ensures.gather level (ready", miss)
 
     def test_separated_item_preserves_the_next_position_and_checks_import_calls(self):
         source = self.root / "src/parser.rt"
@@ -3750,6 +3754,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertIn("way.closed_pattern_raw.ensures.model level", proof)
         self.assertIn("known.parse_group_pattern-found.ensures.edge level", proof)
+        self.assertIn("known.parse_sequence_pattern-found.ensures.display level", proof)
         self.assertIn("known.parse_mapping_pattern-found.ensures.model level", proof)
         self.assertIn("known.parse_class_pattern.ensures.model level", proof)
         self.assertEqual(proof.count("memo_dispatch-found.ensures.patterns"), 2)

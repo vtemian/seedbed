@@ -61,10 +61,10 @@ abbrev pub brackets : Node
 brackets = guard sqb (alt word_code project.tree-NodeId parse-list parse_list_plan.1
     (leaf word_code project.tree-NodeId parse-listcomp (λ xs old i d. 0 < d → ¬ Has old.tokens i rt.Lsqb)))
 
-abbrev pub sequence : Node
-sequence = depth word_code project.tree-NodeId
-    (alt word_code project.tree-NodeId bracket_sequence bracket_sequence_plan.1
-        (leaf word_code project.tree-NodeId parenthesized_sequence parenthesized_sequence_plan.1))
+abbrev pub sequence : Domain → Node
+sequence C = depth word_code project.tree-NodeId
+    (alt word_code project.tree-NodeId bracket_sequence (bracket_sequence_plan C).1
+        (leaf word_code project.tree-NodeId parenthesized_sequence (parenthesized_sequence_plan C).1))
 
 abbrev pub Parens : Evidence
 Parens = Claim word_code project.tree-NodeId atom_parenthesized parens.1
@@ -72,8 +72,8 @@ Parens = Claim word_code project.tree-NodeId atom_parenthesized parens.1
 abbrev pub Brackets : Evidence
 Brackets = Claim word_code project.tree-NodeId atom_bracketed brackets.1
 
-abbrev pub Sequence : Evidence
-Sequence = Claim word_code project.tree-NodeId parse_sequence_pattern sequence.1
+abbrev pub Sequence : Domain → Evidence
+Sequence C = Claim word_code project.tree-NodeId parse_sequence_pattern (sequence C).1
 
 pub choose_parens : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     parens.2 xs old new i d r → Parens xs old new i d r
@@ -85,9 +85,9 @@ pub choose_brackets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Native
 choose_brackets = prove word_code project.tree-NodeId atom_bracketed brackets
     (λ j src s p b. atom_bracketed-eq_def src s p b j)
 
-pub choose_sequence : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    sequence.2 xs old new i d r → Sequence xs old new i d r
-choose_sequence = prove word_code project.tree-NodeId parse_sequence_pattern sequence
+pub choose_sequence : (C : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (sequence C).2 xs old new i d r → Sequence C xs old new i d r
+choose_sequence C = prove word_code project.tree-NodeId parse_sequence_pattern (sequence C)
     (λ j src s p b. parse_sequence_pattern-eq_def src s p b j)
 
 abbrev pub Allowed : Domain

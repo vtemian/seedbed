@@ -1,5 +1,8 @@
+from textwrap import indent
+
 import native_atoms
 import native_choices
+import native_edges
 from native_wrappers import ARGUMENTS
 
 RULES = (
@@ -9,9 +12,9 @@ RULES = (
     ("expression", "parse_set", "parse-set", "parse_star_named_expressions", "early.parse-star-named-expressions",
      "(plan named true)", "brace", "Set", ""),
     ("pattern", "bracket_sequence", "bracket_sequence", "parse_maybe_sequence_pattern", "late.parse_maybe_sequence_pattern",
-     "(plan maybe true)", "sqb", "MatchSequence", ""),
+     "(plan (maybe_at C) true)", "sqb", "MatchSequence", ""),
     ("pattern", "parenthesized_sequence", "parenthesized_sequence", "parse_open_sequence_pattern",
-     "early.parse-open_sequence_pattern", "front.pattern", "par", "MatchSequence", ""),
+     "early.parse-open_sequence_pattern", "(front.pattern_at C)", "par", "MatchSequence", ""),
     ("target", "del_tuple", "del_tuple", "parse_del_targets", "late.parse_del_targets", "(plan (using deleting F) true)", "par", "Tuple", "Del"),
     ("target", "del_list", "del_list", "parse_del_targets", "late.parse_del_targets", "(plan (using deleting F) true)", "sqb", "List", "Del"),
     ("target", "list_target", "list-target", "parse_star_targets_list_seq", "late.parse-star_targets_list-seq",
@@ -46,7 +49,7 @@ use Rattle.seedbed_python.specs.SequenceFront as front
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.CommaLists use plan, tuple_sequence
-from Rattle.seedbed_python.specs.CommaLoop use named, maybe, deleting, target, using
+from Rattle.seedbed_python.specs.CommaLoop use named, maybe_at, deleting, target, using
 from Rattle.seedbed_python.specs.Display use display
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, depth, Claim, prove
 from Rattle.seedbed_python.specs.Ordered use Evidence
@@ -93,7 +96,7 @@ display_{name} = via late.{op} {name}_plan (λ n j src s p d. {eq}.{op}-eq_def s
         eq = {"expression": "expr", "pattern": "pattern"}[module]
         if module == "expression":
             call = f"depth word_code project.tree-NodeId ({call})"
-        text += f"""
+        block = f"""
 abbrev pub {name}_plan : Plan word_code project.tree-NodeId
 {name}_plan = {call}
 
@@ -105,6 +108,9 @@ pub display_{name} : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r
 display_{name} = prove word_code project.tree-NodeId late.{op} {name}_plan
     (λ j src s p d. {eq}.{op}-eq_def src s p d j)
 """
+        if module == "pattern":
+            block = "\nmod _ (C : Domain) where" + indent(block, "  ")
+        text += block
     return text, targets
 
 
@@ -134,7 +140,7 @@ def evidence(module, child, node):
                 | inl way ↦ grind default_tactic
                 | inr way ↦ grind default_tactic
               ], {end}))"""
-    index = {"target": " f", "pattern": " 0"}.get(module, "")
+    index = {"target": " f", "pattern": " level"}.get(module, "")
     facts = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
     for path, outcome in calls.items():
         facts[path] = f"""(λ ready. inl (grind default_tactic, (known.borrow-{child}.new, known.{child}-found.result,
@@ -156,12 +162,15 @@ def attach(target, paths, signature):
             model = "TargetDisplay"
             facts = {k: f"(λ f. {term})" for k, term in facts.items()}
         paths(target, f"parser/{module}", name, header, model, name, "display_" + name,
-              tuple(k for k in facts if k), ARGUMENTS, recursive=True, evidence=facts, label="display")
+              tuple(k for k in facts if k), ARGUMENTS, recursive=True, evidence=facts, label="display",
+              domain=native_edges.PATTERN_LEVEL if module == "pattern" else None)
 
 
 def choices(target, paths, signature, choice):
     def attempt(child, fallback):
         label = "edge" if child == "parse_group" else "display"
+        if module == "pattern":
+            label += " level"
         return choice(child, fallback, f"known.{child}-found.ensures.{label}")
 
     for name, result, children in (
@@ -171,7 +180,7 @@ def choices(target, paths, signature, choice):
     ):
         if result == "Sequence":
             module, header = "pattern", signature(name)
-            order = native_choices.ordered(children, attempt, "known.parenthesized_sequence.ensures.display")
+            order = native_choices.ordered(children, attempt, "known.parenthesized_sequence.ensures.display level")
             facts = native_choices.descending(order)
         else:
             module, header = "expression", native_atoms.signature(name)
@@ -181,4 +190,5 @@ def choices(target, paths, signature, choice):
             for path, term in order.items():
                 facts[path] = f"(inl (grind default_tactic, {term}))"
         paths(target, f"parser/{module}", name, header, "DisplayChoice", result, "choose_" + result.lower(),
-              tuple(k for k in facts if k), ARGUMENTS, recursive=True, label="display", evidence=facts)
+              tuple(k for k in facts if k), ARGUMENTS, recursive=True, label="display", evidence=facts,
+              domain=native_edges.PATTERN_LEVEL if module == "pattern" else None)

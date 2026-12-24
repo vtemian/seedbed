@@ -18,7 +18,6 @@ use ml.Proofs.Parser.LiteralPatternTotal as LiteralPatternTotal
 from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.NamedExpr use star
 from Rattle.seedbed_python.specs.PatternAs use Input as Single, Maybe
-from Rattle.seedbed_python.specs.PatternOr use Closed
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -164,9 +163,6 @@ abbrev pub positional_at : Domain → Spec
 positional_at C = (early.parse-pattern, Single C, later.repeat_positional_pattern,
     later.repeat_positional_pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_positional_pattern-eq_def src s b q j),
     λ j src s b q. later.repeat_positional_pattern-loop-eq_def src s b q j)
-
-abbrev pub maybe : Spec
-maybe = maybe_at Closed
 
 abbrev pub PatternRepeat : (Domain → Spec) → Domain → List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
 PatternRepeat g C = Repeat (g C)

@@ -2949,14 +2949,15 @@ The separated loop in `linked/StatementItems.antt` also follows
 hit the next lookup uses the updated memo table and the hit's end.
 
 The index in `PatternEntry.layer` counts how many fresh closed-pattern
-entries the proof may follow through groups, mappings and classes. At zero,
-a closed pattern needs a cached answer or an exhausted depth budget.
+entries the proof may follow. At zero, a closed pattern needs a
+cached answer or an exhausted depth budget.
 At a successor, a fresh lookup may enter the eight alternatives.
 The first operand and each operand after `|` use the same index.
-Inner groups, mapping values and class arguments use the preceding
-index. This includes mappings with a trailing rest capture and classes
-with both positional and keyword patterns. The proof index does not
-change the parser's runtime budget. Sequence children still use zero.
+Groups, sequence elements, mapping values and class arguments use
+the preceding index. Both bracketed and parenthesized sequences
+allow nested patterns, as do mappings with a trailing rest capture
+and classes with both positional and keyword patterns. The proof
+index does not change the parser's runtime budget.
 
 The pair reader takes a nesting index for its first pattern and
 reuses it after every comma. Each loop step retains both columns

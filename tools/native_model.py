@@ -4877,7 +4877,7 @@ def pattern_entry(target):
         label = labels[name.split("_")[1]]
         proof = f"known.{name}-found.ensures"
         evidence = f"{proof}.{label}" if label else f"(λ _. {proof}.model)"
-        if name in ("parse_group_pattern", "parse_mapping_pattern"):
+        if name in ("parse_group_pattern", "parse_sequence_pattern", "parse_mapping_pattern"):
             evidence += " level"
         return choice_evidence(name, fallback, evidence)
 
