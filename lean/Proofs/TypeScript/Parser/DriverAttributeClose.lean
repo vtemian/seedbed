@@ -13,7 +13,7 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
     (assertion multiline : Bool) {depth : Nat} (hm : ctx.mode = specMode t.mode)
     (hc : head.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     finish src t head assertion multiline ⦃ next u => Delivers src depth (nodePost src s
       (Initial.prependReply first (Full.attributeFinish assertion multiline src.spec
         ctx head.start.val items))) next u ⦄ := by
@@ -58,6 +58,6 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
     · exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, ⟨node', rfl, rel⟩, ?_⟩
-    simp [same, seen, ht, Initial.Derivation.append]
+    simp [same, seen, ht]
 
 end seedbed_typescript.parser.driver.import_attributes

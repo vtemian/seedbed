@@ -24,7 +24,7 @@ private theorem target_spec (src : reader.Input) (s t : full.Parser) (child : fu
     (ctx : Initial.Context) (pos : Nat) (colon : token.Token) (a : Initial.Reply Full.Node)
     (hm : ctx.mode = specMode t.mode) (hc : child.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [colon]) (hi : child.pos.val ≤ src.spec.bytes.length)
+    (ht : t.log.entries = s.log.entries ++ [trace.blank colon]) (hi : child.pos.val ≤ src.spec.bytes.length)
     (takeChild : Delivers src (child.depth.val + 1)
       (cursorPost src pos s (Full.annotationFinish pos (specToken colon) a))
       (.Call (.Node .«Type») child (.Cut s.log.live child.pos)) t) :
@@ -62,7 +62,7 @@ private theorem target_spec (src : reader.Input) (s t : full.Parser) (child : fu
         · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩
         apply Delivers.done
         refine ⟨ext.trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
-        simp [same, ht, Initial.Derivation.append]
+        simp [same, ht]
 
 theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -92,7 +92,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
     step as ⟨saved, eq⟩
     subst saved
-    step with trace.Trace.trace_push_spec s.log colon h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log colon h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done

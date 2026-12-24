@@ -15,8 +15,8 @@ private theorem close_assertion (src : reader.Input) (s t : full.Parser) (q : fu
     (unpacked : cursor.unpack x = ok (some p))
     (lo : left.span.start.val ≤ p.stop.val)
     (hty : full.Means src.spec t p.node.id ty)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (specToken left :: first.tokens)) :
+    (ht : trace.view t.log.entries =
+      trace.view s.log.entries ++ (Full.HintReport.atom (specToken left) ++ first.observed)) :
     asserted_type src t ⟨s.log.live, left.span.start, { q with pos := left.span.stop }⟩
       (.Ok x) ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
         (Full.assertionClose src.spec ctx q.pos.val (specToken left) ty p.stop.val first
@@ -41,7 +41,7 @@ private theorem close_assertion (src : reader.Input) (s t : full.Parser) (q : fu
       simp only [ite_eq_right close, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨ext, rfl⟩
     simp only [ite_eq_left close, Bool.false_eq_true, ↓reduceIte]
-    step with trace.Trace.trace_push_spec t.log right ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log right ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, appended⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
@@ -56,7 +56,7 @@ private theorem call_asserted_type (src : reader.Input) (s t : full.Parser) (q :
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [left])
+    (ht : t.log.entries = s.log.entries ++ [trace.blank left])
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken left)) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.assertionAfterType src.spec ctx q.pos.val (specToken left)
@@ -139,7 +139,7 @@ theorem assertion_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
         simp only [ite_eq_right angle, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨.refl h, rfl, rfl⟩
       simp only [ite_eq_left angle, Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint, Std.bind_ok]
-      step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+      step with trace.Trace.push_entries s.log left h as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done

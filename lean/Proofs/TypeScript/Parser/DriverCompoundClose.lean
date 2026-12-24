@@ -84,6 +84,6 @@ theorem close_spec (src : reader.Input) (s : full.Parser) (f : Form) (context : 
     rintro ⟨next, out⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, nodeRel⟩)⟩
     · exact ⟨_, rfl, more.trans grow, Or.inl size⟩
     · refine ⟨_, rfl, more.trans grow, _, _, _, rfl, ⟨p, rfl, nodeRel⟩, ?_⟩
-      simp [same, seen, Initial.Derivation.append]
+      simp [same, seen]
 
 end seedbed_typescript.parser.driver.compound

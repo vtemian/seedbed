@@ -40,7 +40,7 @@ theorem Delivers.weaken_cursor (le : pos ≤ start)
 
 theorem Delivers.cursor_cut (le : pos ≤ q.pos.val) (first : Initial.Derivation)
     (h : s.log.Valid) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (started : enter src t q k ⦃ next u => Delivers src q.depth.val
       (cursorPost src q.pos.val t a) next u ⦄) :
     Delivers src (q.depth.val + 1)

@@ -11,7 +11,7 @@ private theorem child_spec (src : reader.Input) (s t : full.Parser) (head : Head
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (saved : head.saved = s.log.live)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (lo : head.start.val ≤ head.q.pos.val) :
     Goal src s head (Initial.prependReply first
       (Initial.bindReply (Initial.cutReply head.q.pos.val
@@ -48,7 +48,7 @@ private theorem child_spec (src : reader.Input) (s t : full.Parser) (head : Head
     rw [hit, Full.import_cut_hit, Full.import_bind_hit, Full.prependReply_append]
     exact close_spec src s u head ids items ctx (first.append tr)
       (hm.trans (congrArg specMode more.1.symm)) hc h32 grow
-      (by simp [seen, ht, Initial.Derivation.append]) ⟨rfl, resolved⟩
+      (by simp [seen, ht]) ⟨rfl, resolved⟩
       (lo.trans (Full.Read.run_hit_le hit))
 
 theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
