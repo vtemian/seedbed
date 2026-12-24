@@ -16,7 +16,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead)
   children : Children src lead.q.depth.val
   saved : lead.saved = s.log.live
   ext : full.Extends s t
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
   lo : lead.start.val ≤ lead.q.pos.val
   hi : lead.q.pos.val ≤ src.spec.bytes.length
 
@@ -108,9 +108,9 @@ theorem Ready.operand_spec (h : Ready src s t lead ctx first) :
     all_goals
       let q := {lead.q with pos := item.stop}
       have low := h.lo.trans (valid.lo.trans valid.gap)
-      have ht : u.log.tokens.map specToken =
-          s.log.tokens.map specToken ++ (first.append tr).tokens := by
-        simp [seen, h.tokens, Initial.Derivation.append]
+      have ht : trace.view u.log.entries =
+          trace.view s.log.entries ++ (first.append tr).observed := by
+        simp [seen, h.tokens]
       apply finish_spec (q := q) (first := first.append tr) _ mode h.context h.width grow ht low valid.bound
       intro out ext stop lo hi
       have resolved := valid.node_rel.2.2.grow ext.2.2.1

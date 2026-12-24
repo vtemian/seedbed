@@ -16,7 +16,7 @@ variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Init
 theorem finish_spec (build : Nat → Full.Node)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (lo : start.val ≤ q.pos.val) (hi : q.pos.val ≤ src.spec.bytes.length)
     (read : ∀ u, full.Extends t u → ∀ stop : Usize, start.val ≤ stop.val →
       stop.val ≤ src.spec.bytes.length →
@@ -47,6 +47,6 @@ theorem finish_spec (build : Nat → Full.Node)
     rw [hit]
     apply Delivers.done
     exact ⟨grow.trans bigger, _, _, _, rfl, ⟨item, rfl, rel⟩,
-      by simp [log, seen, ht, Initial.Derivation.append]⟩
+      by simp [log, seen, ht]⟩
 
 end seedbed_typescript.parser.driver.jump_value

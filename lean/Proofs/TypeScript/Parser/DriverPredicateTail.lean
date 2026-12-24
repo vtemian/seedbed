@@ -46,7 +46,7 @@ theorem Ready.tail_spec (h : Ready src s t head ctx a) :
     · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨h.ext, rfl⟩
     simp only [ite_eq_right escaped]
-    step with trace.Trace.trace_push_spec t.log kw h.ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log kw h.ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, added⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
