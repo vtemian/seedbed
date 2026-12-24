@@ -1,13 +1,18 @@
 use super::check_stack::{Cursor, Edge, Handle, Issue, Limit, Stack, View, earlier, walk};
 use super::{FileError, FileKind, SourceFile, check_view, parse_source_file};
 use crate::check::accessor_check::check_accessor_check;
+use crate::check::angle_list::check_angle_list;
 use crate::check::check_enum_member_check;
 use crate::check::constructor_check::plan::check_constructor_check;
+use crate::check::decorator_check::check_decorator_check;
 use crate::check::dialect::{Angle, check_angle_check, check_jsx_check};
 pub use crate::check::flow::{Control, Labels, Returns};
 use crate::check::flow::{check_control_flow, check_labels, check_switch, check_throw};
 use crate::check::generator_check::check_generator_check;
+use crate::check::generic_parameter::check_generic_parameter;
+use crate::check::heritage_check::check_heritage_check;
 use crate::check::index::check_index_check;
+use crate::check::jsdoc_type_check::check_jsdoc_type_check;
 pub use crate::check::jump::Slots as JumpSlots;
 use crate::check::loop_head::check_loop_head;
 pub use crate::check::loop_head::{Declarations as LoopDeclarations, Hits as LoopHead, Waiting};
@@ -17,13 +22,17 @@ use crate::check::method_check::check_method_check;
 pub use crate::check::operator::Slots as OperatorSlots;
 use crate::check::operator::check_operator_check;
 use crate::check::parameter_check::check_parameter_check;
+use crate::check::predicate_check::check_predicate_check;
 use crate::check::receiver_check::check_receiver_check;
 pub use crate::check::reference::Slots as LoopTarget;
 use crate::check::reference::check_loop_target;
+use crate::check::reserved_type_name::check_reserved_type_name;
 pub use crate::check::super_check::Hits as SuperHits;
 use crate::check::super_check::check_super_check;
 pub use crate::check::tuple::Hits as TupleHits;
 use crate::check::tuple::check_tuple_check;
+use crate::check::type_context::check_type_context;
+use crate::check::type_operator_check::check_type_operator_check;
 use crate::text::Span;
 
 pub const UNBOUND_BREAK: usize = 8;
@@ -102,8 +111,17 @@ pub struct Candidates {
     pub ctor: Option<Issue>,
     pub method: Option<Issue>,
     pub generator: Option<Issue>,
+    pub heritage: Option<Issue>,
+    pub decorator: Option<Issue>,
+    pub generic_parameter: Option<Issue>,
+    pub reserved_name: Option<Issue>,
+    pub angles: Option<Issue>,
     pub tuples: TupleHits,
+    pub type_context: Option<Issue>,
+    pub predicate: Option<Issue>,
     pub indices: Pair,
+    pub type_operator: Option<Issue>,
+    pub jsdoc: Option<Issue>,
     pub dialect: Option<Issue>,
 }
 
@@ -134,8 +152,17 @@ impl<'a> Suite<'a> {
         let ctor = check_constructor_check(self.file, node);
         let method = check_method_check(self.src, self.file, node, path);
         let generator = check_generator_check(self.file, node, path, method);
+        let heritage = check_heritage_check(self.src, self.file, node, path);
+        let decorator = check_decorator_check(self.src, self.file, node, path);
+        let generic_parameter = check_generic_parameter(self.src, self.file, node, path);
+        let reserved_name = check_reserved_type_name(self.src, self.file, node, path);
+        let angles = check_angle_list(self.src, self.file, node, path);
         let tuples = check_tuple_check(self.file, node);
+        let type_context = check_type_context(self.src, self.file, node, path);
+        let predicate = check_predicate_check(self.src, self.file, node, path);
         let indices = index_candidates(self.file, node, path);
+        let type_operator = check_type_operator_check(self.src, self.file, node, path);
+        let jsdoc = check_jsdoc_type_check(self.src, self.file, node);
         let dialect = evaluate(self.src, self.file, node, None);
         Candidates {
             abrupt,
@@ -152,8 +179,17 @@ impl<'a> Suite<'a> {
             ctor,
             method,
             generator,
+            heritage,
+            decorator,
+            generic_parameter,
+            reserved_name,
+            angles,
             tuples,
+            type_context,
+            predicate,
             indices,
+            type_operator,
+            jsdoc,
             dialect,
         }
     }
@@ -266,6 +302,17 @@ fn operators(slots: &OperatorSlots, best: Option<Issue>) -> Option<Issue> {
     record(best, OPERATOR_DELETE_PRIVATE, slots.delete_private)
 }
 
+fn classes(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = earlier(best, hits.heritage);
+    earlier(best, hits.decorator)
+}
+
+fn generics(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = earlier(best, hits.generic_parameter);
+    let best = earlier(best, hits.reserved_name);
+    earlier(best, hits.angles)
+}
+
 fn tuples(hits: &TupleHits, best: Option<Issue>) -> Option<Issue> {
     let best = record(best, TUPLE_REQUIRED, hits.required);
     let best = record(best, TUPLE_REPEATED_REST, hits.repeated);
@@ -273,6 +320,11 @@ fn tuples(hits: &TupleHits, best: Option<Issue>) -> Option<Issue> {
     let best = record(best, TUPLE_OPTIONAL_REST, hits.optional_rest);
     let best = record(best, TUPLE_TRAILING_OPTIONAL, hits.trailing);
     record(best, TUPLE_MISPLACED_REST, hits.misplaced)
+}
+
+fn type_positions(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = earlier(best, hits.type_context);
+    earlier(best, hits.predicate)
 }
 
 fn indices(hits: &Pair, best: Option<Issue>) -> Option<Issue> {
@@ -313,8 +365,13 @@ pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = contexts(hits, best);
     let best = signatures(hits, best);
     let best = methods(hits, best);
+    let best = classes(hits, best);
+    let best = generics(hits, best);
     let best = tuples(&hits.tuples, best);
+    let best = type_positions(hits, best);
     let best = indices(&hits.indices, best);
+    let best = earlier(best, hits.type_operator);
+    let best = earlier(best, hits.jsdoc);
     earlier(best, hits.dialect)
 }
 
