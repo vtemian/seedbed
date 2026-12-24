@@ -259,12 +259,29 @@ example : (match generatorAt .new_expression "new C ?.x" 6, generatorAt .left_ha
     | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .update_expression "x\n++" 8,
-    generatorAt .await_expression "await x++" 10,
-    generatorAt .unary_expression "!<A/>" 5 with
-    | .hit n 1 _, .hit a 9 tr, .fail (.pending .jsx_fragment) =>
+    generatorAt .await_expression "await x++" 10 with
+    | .hit n 1 _, .hit a 9 tr =>
       n.kind == .identifier && a.kind == .awaitExpression &&
         tr.marks.contains ⟨.update_expression, "post_increment", 7, 9⟩
+    | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .unary_expression "!<A/>" 16,
+    generatorAt .unary_expression "!<A/>" 5, generatorAt .unary_expression "!<+" 16 with
+    | .hit n 5 tr, .fail .exhausted, .fail (.syntaxError 1) =>
+      n.kind == .prefixUnaryExpression &&
+      tr.tokens.map Token.goal == [.normal, .normal, .jsxTag, .normal, .jsxTag] &&
+      tr.marks.contains ⟨.unary_expression, "jsx", 1, 5⟩ &&
+      tr.marks.contains ⟨.jsx_element, "tag", 1, 5⟩
     | _, _, _ => false) = true := by decide +kernel
+
+private def beforeJsx : Rule → Bool
+  | .jsx_fragment => false
+  | r => driverRules r
+
+example : (match Initial.run (incremental beforeJsx) (Initial.ascii "!<A/>")
+    5 .unary_expression ((Initial.Context.root .tsx).enter (.functionBody .generator)) 0 with
+    | .fail (.pending .jsx_fragment) => true
+    | _ => false) = true := by decide +kernel
 
 example : (match generatorAt .exponentiation_expression "++x**-y" 12,
     generatorAt .exponentiation_expression "-x**y" 12,
@@ -332,5 +349,37 @@ example : (match generatorAt .arrow_function "(x)" 12,
         tr.marks.contains ⟨.parenthesized_head, "parameters", 0, 3⟩ &&
         tr.marks.contains ⟨.arrow_function, "parenthesized", 0, 6⟩
     | _, _ => false) = true := by decide +kernel
+
+private def jsxAt (r : Rule) (text : String) (d : Nat) (entry : Initial.JsxEntry := .expression)
+    (mode : Mode := .tsx) : Initial.Reply (Value r) :=
+  Initial.run (incremental driverRules) (Initial.ascii text) d r
+    ((Initial.Context.root mode).enter (.jsx entry)) 0
+
+example : (match jsxAt .jsx_element "<A><B></A>" 24, jsxAt .jsx_element "<C><B></A>" 24,
+    jsxAt .jsx_element "<UI.A><B></UI.A>" 24, jsxAt .jsx_element "<UI.A><B></UI:A>" 24 with
+    | .fail (.syntaxError 4), .fail (.syntaxError 8), .fail (.syntaxError 7), .fail (.syntaxError 11) => true
+    | _, _, _, _ => false) = true := by decide +kernel
+
+example : (match jsxAt .jsx_child "<B></A>" 16 (.child [("Identifier", Initial.ascii "A")]),
+    jsxAt .jsx_child "<B></A>" 16 (.child [("Identifier", Initial.ascii "C")]),
+    jsxAt .jsx_child "<B></A>" 16 (.child []) with
+    | .fail (.syntaxError 1), .fail (.syntaxError 5), .fail (.syntaxError 5) => true
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match jsxAt .update_expression "<A/>===x" 16,
+    jsxAt .update_expression "<A/> <B/>" 16, jsxAt .jsx_self_closing_element "<A>" 16 with
+    | .hit n 4 trace, .fail (.syntaxError 0), .fail .miss =>
+      n.kind == .jsxSelfClosingElement &&
+      trace.tokens.map Token.goal == [.normal, .jsxTag, .normal, .jsxTag] &&
+      trace.marks.contains ⟨.jsx_opening_element, "head", 0, 2⟩ &&
+      trace.marks.contains ⟨.jsx_opening_element, "self_closing", 2, 4⟩
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match jsxAt .jsx_expression "{...x}" 1 (.child []),
+    jsxAt .jsx_spread_child "{x}" 1 (.child []), jsxAt .jsx_child "text<" 1 (.child []),
+    jsxAt .jsx_child "/*" 1 .expression .ts, jsxAt .jsx_child "/*" 0 .expression .ts with
+    | .fail .miss, .fail .miss, .hit n 4 tr, .fail .miss, .fail .exhausted =>
+      n.kind == .jsxText && tr.tokens.map Token.goal == [.jsxChild]
+    | _, _, _, _, _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.DriverExamples

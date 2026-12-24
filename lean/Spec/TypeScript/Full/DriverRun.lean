@@ -67,6 +67,9 @@ def driverRules : Rule → Bool
   | .catch_clause | .finally_clause | .try_statement => true
   | .exported_declaration => true
   | .declaration | .statement_list_item | .statement_list | .block => true
+  | .jsx_element | .jsx_fragment | .jsx_opening_element | .jsx_self_closing_element => true
+  | .jsx_child | .jsx_children | .jsx_attribute | .jsx_attributes | .jsx_attribute_value => true
+  | .jsx_expression | .jsx_spread_attribute | .jsx_spread_child => true
   | .type_reference => true
   | .type_query => true
   | .static_block | .constructor_declaration => true
