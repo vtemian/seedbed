@@ -111,6 +111,10 @@ decorator/decorator_check__9.ts	ts	decorator.at	decorator_check.export_sides	10:
 decorator/decorator_check__10.ts	ts	decorator.at	decorator_check.export_sides	pass
 decorator/decorator_check__11.tsx	tsx	decorator.at	decorator_check.export_sides	10:12
 decorator/decorator_check__12.tsx	tsx	decorator.at	decorator_check.export_sides	pass
+decorator/decorator_check__13.ts	ts	decorator.at	decorator_check.expression	1:6
+decorator/decorator_check__14.ts	ts	decorator.at	decorator_check.expression	pass
+decorator/decorator_check__15.tsx	tsx	decorator.at	decorator_check.expression	1:6
+decorator/decorator_check__16.tsx	tsx	decorator.at	decorator_check.expression	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
