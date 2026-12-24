@@ -219,17 +219,17 @@ fn same(a: &[u8], mut left: Key, b: &[u8], mut right: Key) -> bool {
     loop {
         let x = take(a, left);
         let y = take(b, right);
-        match (x, y) {
-            (Some((u, xs)), Some((v, ys))) => {
-                if u != v {
-                    return false;
-                }
-                left = xs;
-                right = ys;
-            }
-            (None, None) => return true,
-            _ => return false,
+        let Some((u, xs)) = x else {
+            return y.is_none();
+        };
+        let Some((v, ys)) = y else {
+            return false;
+        };
+        if u != v {
+            return false;
         }
+        left = xs;
+        right = ys;
     }
 }
 
