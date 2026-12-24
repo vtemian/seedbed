@@ -1,14 +1,22 @@
 use crate::error::ParseError;
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
-use crate::parser::primary::parse_label_identifier;
+use crate::parser::primary::read_label_identifier;
+use crate::parser::reader::{Input, scan};
 use crate::parser::terminator::{Terminator, terminator};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
 pub(super) fn checked_stop(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<usize, ParseError> {
+    read_checked_stop(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_checked_stop(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<usize, ParseError> {
@@ -39,7 +47,7 @@ pub(super) fn ends_statement(item: &Token) -> bool {
 }
 
 fn jump_value(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     keyword: TokenKind,
@@ -54,7 +62,7 @@ fn jump_value(
     if ends_statement(&next) {
         return Ok(None);
     }
-    match parse_label_identifier(src, state, request) {
+    match read_label_identifier(src, state, request) {
         Ok(label) => Ok(Some(label)),
         Err(ParseError::Miss) => Ok(None),
         Err(e) => Err(e),
@@ -62,7 +70,7 @@ fn jump_value(
 }
 
 fn jump(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     keyword: TokenKind,
@@ -94,7 +102,7 @@ fn jump(
         Some(name) => (name.span.stop, Some(name.id)),
         None => (inner.pos, None),
     };
-    let stop = checked_stop(src, state, Request { pos, ..inner })?;
+    let stop = read_checked_stop(src, state, Request { pos, ..inner })?;
     let kind = if keyword == TokenKind::KwBreak {
         Kind::BreakStatement(label)
     } else if keyword == TokenKind::KwContinue {
@@ -109,12 +117,36 @@ fn jump(
     })
 }
 
+pub(super) fn read_break_statement(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    jump(src, state, request, TokenKind::KwBreak)
+}
+
+pub(super) fn read_continue_statement(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    jump(src, state, request, TokenKind::KwContinue)
+}
+
+pub(super) fn read_debugger_statement(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    jump(src, state, request, TokenKind::KwDebugger)
+}
+
 pub fn parse_break_statement(
     src: &[u8],
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    jump(src, state, request, TokenKind::KwBreak)
+    read_break_statement(Input { src, entry: None }, state, request)
 }
 
 pub fn parse_continue_statement(
@@ -122,7 +154,7 @@ pub fn parse_continue_statement(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    jump(src, state, request, TokenKind::KwContinue)
+    read_continue_statement(Input { src, entry: None }, state, request)
 }
 
 pub fn parse_debugger_statement(
@@ -130,7 +162,7 @@ pub fn parse_debugger_statement(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    jump(src, state, request, TokenKind::KwDebugger)
+    read_debugger_statement(Input { src, entry: None }, state, request)
 }
 
 #[cfg(test)]
@@ -279,5 +311,52 @@ mod tests {
             parse_break_statement(b"break", &mut state, request(2)),
             Err(ParseError::Exhausted)
         ));
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn active_jumps_keep_label_and_terminator_boundaries() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request(3);
+            q.pos = 1;
+            let Ok(node) =
+                super::read_break_statement(active(b"X\n* break\n* label"), &mut state, q)
+            else {
+                panic!("expected inserted semicolon")
+            };
+            assert_eq!((node.span.start, node.span.stop), (4, 9));
+            assert!(matches!(
+                state.node(node.id).unwrap().kind,
+                Kind::BreakStatement(None)
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+            let src = b"X\n* continue loop\n* ;";
+            let Ok(node) = super::read_continue_statement(active(src), &mut state, q) else {
+                panic!("expected labelled continue with a semicolon")
+            };
+            assert_eq!((node.span.start, node.span.stop), (4, src.len()));
+            assert!(matches!(
+                state.node(node.id).unwrap().kind,
+                Kind::ContinueStatement(Some(_))
+            ));
+            assert_eq!(state.log.checkpoint(), 4);
+            let semi = state.log.token(3).unwrap();
+            assert!(semi.kind == TokenKind::Semicolon);
+            assert!(semi.preceding_line_break());
+            let Ok(node) =
+                super::read_debugger_statement(active(b"X\n* debugger\n* x"), &mut state, q)
+            else {
+                panic!("expected debugger with implicit termination")
+            };
+            assert_eq!(node.span.stop, 12);
+            assert_eq!(state.log.checkpoint(), 5);
+        }
     }
 }
