@@ -13,12 +13,13 @@ private theorem committed (ready : Ready src s t depth ctx head items first)
     (right : token.Token)
     (bounds : head.items.span.stop.val ≤ right.span.stop.val ∧
       right.span.stop.val ≤ src.spec.bytes.length)
-    {tr : Initial.Derivation} (tokens : tr.tokens = first.tokens ++ [specToken right]) :
+    {tr : Initial.Derivation}
+    (tokens : tr.observed = first.observed ++ Full.HintReport.atom (specToken right)) :
     commit t head right ⦃ next u => Delivers src (depth + 1)
       (relatedPost (dispatch.DelimitedValue src.spec) s
         (.hit ⟨⟨head.start.val, right.span.stop.val⟩, items⟩ right.span.stop.val tr)) next u ⦄ := by
   unfold commit
-  step with trace.Trace.trace_push_spec t.log right ready.ext.2.1 as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries t.log right ready.ext.2.1 as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨ready.ext,
@@ -91,14 +92,14 @@ theorem finish_spec (site : Site) (h : s.log.Valid)
         apply Delivers.done
         refine ⟨ready.ext, _, _, _, rfl, ⟨_, _, rfl,
           ⟨rfl, rfl, ready.valid.lo, Nat.le_refl _, ready.valid.rel.bounds.2, ready.valid.rel⟩⟩, ?_⟩
-        simp [ready.tokens, Initial.Derivation.append]
+        simp [ready.tokens]
     simp only [ite_eq_left hr, Bool.false_eq_true, ↓reduceIte]
     cases site with
     | «Type» =>
       simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte, Goal, Site.site,
         Full.AngleSite.resolve, id_eq, Initial.prependReply]
       apply committed ready right bounds
-      rfl
+      simp
     | Expression =>
       have allow : head.context.allow_in = ctx.flags.allowIn := by rw [ready.context]; rfl
       simp only [allow, allowed_eq src t.mode ctx right.span.stop ready.mode, Std.bind_ok, ↓reduceIte,
@@ -109,6 +110,10 @@ theorem finish_spec (site : Site) (h : s.log.Valid)
         simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, rejected, Std.bind_ok]
         apply rejected_miss h ready.ext
         rfl
-      | some label => exact committed ready right bounds rfl
+      | some label =>
+        apply committed ready right bounds
+        rw [Initial.Derivation.observed_suffix _ .type_arguments_in_expression label _ _
+          (by decide) (by decide)]
+        simp
 
 end seedbed_typescript.parser.driver.angle
