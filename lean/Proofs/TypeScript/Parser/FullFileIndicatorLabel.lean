@@ -43,7 +43,6 @@ theorem parse_external_module_indicator_spec (src : Slice U8) (selected : file_r
   step with scan_spec inspect_spec inspect_total src selected.state as ⟨t, seen⟩
   step with roots_spec seen selected.statements valid.resolved as ⟨id, resolved⟩
   step with classify_spec seen resolved as ⟨label, eq⟩
-  rw [WP.spec_ok]
   exact ⟨(Full.indicatorBody_run parsed).trans (congrArg some eq.symm), resolved⟩
 
 end seedbed_typescript.parser.full.file_module
