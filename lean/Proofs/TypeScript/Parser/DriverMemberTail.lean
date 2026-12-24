@@ -46,7 +46,8 @@ theorem Ready.call_spec (h : p.Ready t) (recur : p.Recur) :
     rw [rel.cursor] at progress
     rw [hit, rel.cursor]
     simp only [after_call, Full.accessChild, Initial.choiceReply]
-    exact h.append_spec recur _ (.call value.items) _ _ more progress tokens
+    exact h.append_spec recur _ (.call value.items) _ "call" tr more progress tokens
+      (by rw [← rel.cursor]; exact Full.Read.run_logical (src := p.source) h.bounds.2 hit)
       (h.call_projects more progress rel.inner.2)
 
 theorem Ready.tail_step (h : p.Ready t) (recur : p.Recur) :
@@ -75,7 +76,7 @@ private theorem run_tail (src : reader.Input) (s t : full.Parser) (head : Head)
     (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
     (rel : full.NodeRel src.spec t left a left.span.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (fuel : Nat) (enough : src.spec.bytes.length - left.span.stop.val < fuel) :
     tail src t ⟨head, left⟩ ⦃ next u => Delivers src (head.inner.depth.val + 1) (nodePost src s
       (Initial.prependReply first (Full.accessRest src.spec ctx head.owner.site
@@ -98,7 +99,7 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
     (rel : full.NodeRel src.spec t left a left.span.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     tail src t ⟨head, left⟩ ⦃ next u => Delivers src (head.inner.depth.val + 1) (nodePost src s
       (Initial.prependReply first (Full.accessRest src.spec ctx head.owner.site
         (Full.Read.run (Full.incremental Full.driverRules) src.spec head.inner.depth.val)

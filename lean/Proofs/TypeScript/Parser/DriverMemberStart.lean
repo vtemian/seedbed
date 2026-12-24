@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverMemberTail
+import Proofs.TypeScript.Parser.DriverMemberHint
 import Proofs.TypeScript.Parser.DriverChain
 import Proofs.TypeScript.Parser.TokenEq
 import Spec.TypeScript.Full.LeftHeadRun
@@ -44,9 +45,9 @@ private theorem resume_error (src : reader.Input) (t : full.Parser) (head : Head
 private theorem candidate_spec (src : reader.Input) (s t : full.Parser) (head : Head) (c : Choice)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
-    (saved : head.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens)
+    (saved : head.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.entries = s.log.entries)
     (rest : Initial.Reply Full.Node)
-    (next : ∀ u : full.Parser, full.Extends s u → u.log.tokens = s.log.tokens →
+    (next : ∀ u : full.Parser, full.Extends s u → u.log.entries = s.log.entries →
       member.retry src u.mode head c ⦃ step => Delivers src (head.inner.depth.val + 1)
         (head.post src s ctx rest) step u ⦄) :
     candidate head c ⦃ step => Delivers src (head.inner.depth.val + 1)
@@ -68,9 +69,9 @@ private theorem candidate_spec (src : reader.Input) (s t : full.Parser) (head : 
     intro step done
     rw [WP.spec_ok, fail]
     exact done
-  have reply := (post.tagged head.owner.site.rule c.label head.inner.pos.val).keep miss rest
   cases v with
   | Err err =>
+    have reply := (post.tag_error head.owner.site.rule c.label head.inner.pos.val).keep miss rest
     rw [resume_error src u head c err miss, WP.spec_ok]
     apply Delivers.done
     obtain ⟨more, result⟩ := reply
@@ -83,11 +84,18 @@ private theorem candidate_spec (src : reader.Input) (s t : full.Parser) (head : 
       case TooLarge => exact result
       all_goals exact Full.accessReply_fail result
   | Ok x =>
-    obtain ⟨more, a, stop, first, hit, ⟨left, rfl, rel⟩, tokens⟩ := reply
+    obtain ⟨more, a, stop, first, hit, ⟨left, rfl, rel⟩, tokens⟩ := post
     obtain ⟨rfl, span, means⟩ := rel
-    rw [Full.accessReply_hit hit]
-    exact tail_spec src s u head ctx left a first h h32 ih hm hc saved more
-      ⟨rfl, span, means⟩ tokens
+    have endBound := means.bounds.2
+    rw [span] at endBound
+    have le : head.inner.pos.val ≤ src.spec.bytes.length := (nodeRun_le hit).trans endBound
+    have lt := (nodeProgress c.target (by cases c <;> rfl) _ _ _ _ le hit).1
+    simp only [hit, Initial.markReply, Initial.choiceReply]
+    rw [Full.accessReply_hit rfl, resume, resume_member, after_head]
+    apply entered_spec (ctx := ctx) c.label more tokens (nodeSegment le hit) lt
+    intro log written observed
+    exact tail_spec src s {u with log} head ctx left a _ h h32 ih hm hc saved written
+      ⟨rfl, span, means⟩ observed
 
 private theorem choice_end (a : Initial.Reply Full.Node) :
     Initial.choiceReply a (.fail .miss) = a := by
@@ -98,7 +106,7 @@ private theorem choice_end (a : Initial.Reply Full.Node) :
 private theorem primary_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
-    (saved : head.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens) :
+    (saved : head.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.entries = s.log.entries) :
     candidate head .Primary ⦃ step => Delivers src (head.inner.depth.val + 1)
       (head.post src s ctx (Choice.Primary.entry src head ctx)) step t ⦄ := by
   rw [← choice_end (Choice.Primary.entry src head ctx)]
@@ -110,7 +118,7 @@ private theorem primary_spec (src : reader.Input) (s t : full.Parser) (head : He
 private theorem import_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens) :
+    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries) :
     member.retry src t.mode ⟨.Left, s.log.live, q⟩ .Import ⦃ step =>
       Delivers src (q.depth.val + 1) (Head.post ⟨.Left, s.log.live, q⟩ src s ctx
         (Initial.choiceReply (Full.leftImport src.spec
