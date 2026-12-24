@@ -991,6 +991,79 @@ function assertionSyntax(parser) {
   }
 }
 
+export function tupleProduction(parser) {
+  const k = ts.SyntaxKind
+  const f = ts.factory
+  const open = k.OpenBracketToken
+  const close = k.CloseBracketToken
+  const dots = k.DotDotDotToken
+  const colon = k.ColonToken
+  const question = k.QuestionToken
+  const { identifier } = declarationNames(parser)
+  const { id, tokens } = listCases(parser).get('TupleElementTypes')
+  checkCompilerCode('tuple item', listDispatch(parser).startArms.get(id),
+    `return token() === ${k.CommaToken} || isStartOfType();`)
+  const errors = tokenSwitch(parser.get('parsingContextErrors').body.statements[0], 'context')
+  checkCompilerCode('tuple diagnostic', errors.get(id), 'return parseErrorAtCurrentToken(Diagnostics.Type_expected);')
+  const check = (name, body) => checkProduction(parser, name, '', body)
+  check('parseTupleType', `
+    const pos = getNodePos();
+    return finishNode(factory2.createTupleTypeNode(
+      parseBracketedList(${id}, parseTupleElementNameOrTupleElementType, ${open}, ${close})), pos);`)
+  check('isTupleElementName', `
+    if (token() === ${dots}) {
+      return tokenIsIdentifierOrKeyword(nextToken()) && isNextTokenColonOrQuestionColon();
+    }
+    return tokenIsIdentifierOrKeyword(token()) && isNextTokenColonOrQuestionColon();`)
+  check('isNextTokenColonOrQuestionColon', `
+    return nextToken() === ${colon} || token() === ${question} && nextToken() === ${colon};`)
+  checkProduction(parser, 'parseIdentifierName', 'diagnosticMessage',
+    'return createIdentifier(tokenIsIdentifierOrKeyword(token()), diagnosticMessage);')
+  check('parseTupleElementNameOrTupleElementType', `
+    if (lookAhead(isTupleElementName)) {
+      const pos = getNodePos();
+      const hasJSDoc = hasPrecedingJSDocComment();
+      const dotDotDotToken = parseOptionalToken(${dots});
+      const name = parseIdentifierName();
+      const questionToken = parseOptionalToken(${question});
+      parseExpected(${colon});
+      const type = parseTupleElementType();
+      const node = factory2.createNamedTupleMember(dotDotDotToken, name, questionToken, type);
+      return withJSDoc(finishNode(node, pos), hasJSDoc);
+    }
+    return parseTupleElementType();`)
+  check('parseTupleElementType', `
+    const pos = getNodePos();
+    if (parseOptional(${dots})) {
+      return finishNode(factory2.createRestTypeNode(parseType()), pos);
+    }
+    const type = parseType();
+    if (isJSDocNullableType(type) && type.pos === type.type.pos) {
+      const node = factory2.createOptionalTypeNode(type.type);
+      setTextRange(node, type);
+      node.flags = type.flags;
+      return node;
+    }
+    return type;`)
+  const type = f.createTypeReferenceNode('T')
+  const nullable = f.createJSDocNullableType(type, true)
+  for (let kind = 0; kind < k.Count; kind++) {
+    if (ts.isJSDocNullableType({ kind }) !== (kind === nullable.kind)) throw Error('Unexpected nullable predicate')
+  }
+  const optional = f.createOptionalTypeNode(nullable.type)
+  const rest = f.createRestTypeNode(type)
+  const name = f.createIdentifier('x')
+  const spread = f.createToken(dots)
+  const marker = f.createToken(question)
+  const named = f.createNamedTupleMember(spread, name, marker, type)
+  const tuple = f.createTupleTypeNode([named, optional, rest])
+  if (optional.type !== type || rest.type !== type || named.name !== name || named.dotDotDotToken !== spread ||
+      named.questionToken !== marker || named.type !== type || tuple.elements[0] !== named ||
+      tuple.elements[1] !== optional || tuple.elements[2] !== rest) throw Error('Unexpected tuple layout')
+  return { open, close, dots, colon, question, identifier, tokens, diagnostic: ts.Diagnostics.Type_expected.code,
+    root: tuple.kind, named: named.kind, rest: rest.kind, nullable: nullable.kind, optional: optional.kind }
+}
+
 export function atomicTypes(parser, cases = nonArraySyntax(parser)) {
   const k = ts.SyntaxKind
   const stop = [k.CommaToken, k.CloseBraceToken, k.CloseParenToken, k.GreaterThanToken, k.EqualsToken, k.BarToken]
@@ -1950,6 +2023,7 @@ export function productionEvidence(parser) {
   callableGuard(parser)
   typeOperators(parser)
   atomicTypes(parser)
+  tupleProduction(parser)
   const base = {
     production: 'parse_base', source: 'types', visibility: '',
     bridge: {

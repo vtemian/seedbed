@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -707,7 +707,24 @@ function atomPredicates({ explicit, keyword, literal, star, question, stop, iden
   ]
 }
 
-output('specs/CompilerAtoms.antt', atomPredicates(atomicTypes(parser, nonArray)))
+function tuplePredicates({ identifier, tokens, ...values }) {
+  return [
+    ...Object.entries(values).flatMap(([name, value]) => [
+      '', `abbrev pub tuple_${name} : ℕ`, `tuple_${name} = ${value}`
+    ]),
+    '', 'abbrev pub TupleLabel : ℕ → ℕ → ℕ → Type 0',
+    `TupleLabel k n h = ${identifier} ≤ k × ((n ≡ tuple_colon) ⊎ (n ≡ tuple_question × h ≡ tuple_colon))`,
+    '', 'abbrev pub TupleEnd : ℕ → Type 0',
+    'TupleEnd k = ' + alternatives(tokens),
+    '', 'abbrev pub TupleOptional : ℕ → ℕ → ℕ → Type 0',
+    'TupleOptional k i j = k ≡ tuple_nullable × i ≡ j'
+  ]
+}
+
+output('specs/CompilerAtoms.antt', [
+  ...atomPredicates(atomicTypes(parser, nonArray)),
+  ...tuplePredicates(tupleProduction(parser))
+])
 output('specs/CompilerKinds.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   ...kindPredicate('Statement', ts.isStatement),

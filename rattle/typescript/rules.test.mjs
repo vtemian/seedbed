@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, terminalInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -429,6 +429,33 @@ test('non-array alternatives require the compiler guards, lookahead and child ar
   assert.throws(() => change('nextTokenIsIdentifierOrKeywordOnSameLine', '!scanner2', 'scanner2'), /SameLine/)
   assert.throws(() => change('parseJSDocFunctionType', 'tryParse', 'lookAhead'), /parseJSDocFunctionType/)
   assert.throws(() => change('parseAssertsTypePredicate', 'parseOptional', 'parseExpected'), /parseAssertsTypePredicate/)
+})
+
+test('tuple lists preserve labeled syntax, rest and optional element positions', () => {
+  const parser = parserFunctions()
+  assert.deepEqual(tupleProduction(parser), {
+    open: 23, close: 24, dots: 26, colon: 59, question: 58, identifier: 80, tokens: [1, 24],
+    diagnostic: 1110, root: 190, named: 203, rest: 192, nullable: 315, optional: 191
+  })
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    assert.notEqual(source, parser.get(name).getText())
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return tupleProduction(new Map(parser).set(name, file.statements[0]))
+  }
+  assert.throws(() => change('parseTupleType', '21 /* TupleElementTypes */', '20'), /parseTupleType/)
+  assert.throws(() => change('isTupleElementName', 'nextToken()', 'token()'), /isTupleElementName/)
+  assert.throws(() => change('isNextTokenColonOrQuestionColon', '58', '61'), /isNextTokenColonOrQuestionColon/)
+  assert.throws(() => change('parseIdentifierName', 'tokenIsIdentifierOrKeyword(token())', 'isIdentifier2()'),
+    /parseIdentifierName/)
+  const member = 'parseTupleElementNameOrTupleElementType'
+  assert.throws(() => change(member, 'questionToken, type', 'type, questionToken'), /parseTupleElementName/)
+  const value = 'parseTupleElementType'
+  assert.throws(() => change(value, 'createRestTypeNode', 'createArrayTypeNode'), /parseTupleElementType/)
+  assert.throws(() => change(value, 'type.type.pos', 'type.end'), /parseTupleElementType/)
+  assert.throws(() => change(value, 'createOptionalTypeNode(type.type)', 'createOptionalTypeNode(type)'),
+    /parseTupleElementType/)
 })
 
 test('atomic types distinguish literal and prefix children and the six question stops', () => {

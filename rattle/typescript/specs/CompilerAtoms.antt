@@ -77,3 +77,45 @@ abbrev pub Mapped : Bool → Bool → ℕ → ℕ → ℕ → ℕ → Type 0
 Mapped gen async a b c d =
     (((a ≡ 40) ⊎ (a ≡ 41)) × b ≡ 148) ⊎
     (a ≡ 148 × Key gen async b c d) ⊎ Key gen async a b c
+
+abbrev pub tuple_open : ℕ
+tuple_open = 23
+
+abbrev pub tuple_close : ℕ
+tuple_close = 24
+
+abbrev pub tuple_dots : ℕ
+tuple_dots = 26
+
+abbrev pub tuple_colon : ℕ
+tuple_colon = 59
+
+abbrev pub tuple_question : ℕ
+tuple_question = 58
+
+abbrev pub tuple_diagnostic : ℕ
+tuple_diagnostic = 1110
+
+abbrev pub tuple_root : ℕ
+tuple_root = 190
+
+abbrev pub tuple_named : ℕ
+tuple_named = 203
+
+abbrev pub tuple_rest : ℕ
+tuple_rest = 192
+
+abbrev pub tuple_nullable : ℕ
+tuple_nullable = 315
+
+abbrev pub tuple_optional : ℕ
+tuple_optional = 191
+
+abbrev pub TupleLabel : ℕ → ℕ → ℕ → Type 0
+TupleLabel k n h = 80 ≤ k × ((n ≡ tuple_colon) ⊎ (n ≡ tuple_question × h ≡ tuple_colon))
+
+abbrev pub TupleEnd : ℕ → Type 0
+TupleEnd k = (k ≡ 1) ⊎ (k ≡ 24)
+
+abbrev pub TupleOptional : ℕ → ℕ → ℕ → Type 0
+TupleOptional k i j = k ≡ tuple_nullable × i ≡ j
