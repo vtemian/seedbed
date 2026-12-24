@@ -25329,7 +25329,7 @@ def parser.driver.callable.speculative
     parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::full::names::checkpoint]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 658:0-660:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 657:0-659:1 -/
 def parser.full.names.checkpoint
   (state : parser.full.Parser) : Result Std.Usize := do
   ok (alloc.vec.Vec.len state.nodes)
@@ -29342,7 +29342,7 @@ def parser.full.names.action
   | parser.full.Access.NonNull => ok parser.full.names.Status.Present
 
 /-- [seedbed_typescript::parser::full::names::inspect]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 537:0-639:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 537:0-638:1 -/
 def parser.full.names.inspect
   (t : parser.full.names.Table) (n : parser.full.Node) :
   Result parser.full.names.Summary
@@ -29956,7 +29956,7 @@ def parser.full.names.inspect
     parser.full.names.parameters t n
 
 /-- [seedbed_typescript::parser::full::names::scan]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 647:4-651:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 646:4-650:5 -/
 @[rust_loop]
 def parser.full.names.scan_loop
   (state : parser.full.Parser) (root : parser.full.NodeId) (base : Std.Usize)
@@ -29981,7 +29981,7 @@ def parser.full.names.scan_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::names::scan]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 641:0-656:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 640:0-655:1 -/
 def parser.full.names.scan
   (state : parser.full.Parser) (base : Std.Usize) (root : parser.full.NodeId) :
   Result parser.full.names.Status
@@ -29997,7 +29997,7 @@ def parser.full.names.scan
     ok s.all
 
 /-- [seedbed_typescript::parser::full::names::complete]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 662:0-668:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 661:0-667:1 -/
 def parser.full.names.complete
   (state : parser.full.Parser) (base : Std.Usize) (root : parser.full.NodeId) :
   Result Bool
@@ -45165,7 +45165,7 @@ def parser.driver.jsdoc_type.start
     })) q.pos)
 
 /-- [seedbed_typescript::trace::take_token]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 54:0-68:1 -/
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 72:0-86:1 -/
 def trace.take_token
   (slot : token.Token) : Result (token.Token × token.Token) := do
   ok (core.mem.replace slot
@@ -45178,7 +45178,7 @@ def trace.take_token
      } : token.Token))
 
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::release]: loop 0:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 73:8-76:9 -/
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 55:8-58:9 -/
 @[rust_loop]
 def trace.Trace.release_loop
   (self : trace.Trace) («end» : Std.Usize) (i : Std.Usize)
@@ -45199,7 +45199,7 @@ def trace.Trace.release_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::release]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 71:4-78:5 -/
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 53:4-60:5 -/
 @[reducible]
 def trace.Trace.release
   (self : trace.Trace) («end» : Std.Usize) (i : Std.Usize) :
@@ -45208,7 +45208,7 @@ def trace.Trace.release
   trace.Trace.release_loop self «end» i (alloc.vec.Vec.new token.Token)
 
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::document_tail]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 80:4-87:5 -/
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 62:4-69:5 -/
 def trace.Trace.document_tail
   (self : trace.Trace) (cut : Std.Usize) :
   Result ((alloc.vec.Vec token.Token) × trace.Trace)
