@@ -51,6 +51,7 @@ theorem inner_range_spec (all : Complete src file) (incoming : At src file h n)
       simpa using first
     apply WP.spec_bind read
     intro start hs
+    simp only [Option.map_some]
     generalize xs.values.head? = head at hs ⊢
     cases start with
     | none =>
@@ -72,8 +73,8 @@ theorem arm_spec {r : Rule} {g : Full.ChoiceGroup r} {a : Arm r} {rest : List (A
     (later : tail ⦃ hit => Reports g hit (inspect n rest) ⦄) :
     (do let s ← read
         match s with
-        | some span => ok (some ⟨priority, span⟩)
-        | none => tail) ⦃ hit => Reports g hit (inspect n (a :: rest)) ⦄ := by
+        | none => tail
+        | some span => ok (some (⟨priority, span⟩ : Issue))) ⦃ hit => Reports g hit (inspect n (a :: rest)) ⦄ := by
   apply WP.spec_bind field
   intro got hg
   rw [inspect, ← hg]
