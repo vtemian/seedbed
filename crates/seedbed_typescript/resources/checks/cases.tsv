@@ -23,6 +23,10 @@ parameter/parameter_check__21.ts	ts	function_declaration.ordinary	parameter_chec
 parameter/parameter_check__22.ts	ts	function_declaration.ordinary	parameter_check.required_after_optional	pass
 parameter/parameter_check__23.tsx	tsx	function_declaration.ordinary	parameter_check.required_after_optional	23:24
 parameter/parameter_check__24.tsx	tsx	function_declaration.ordinary	parameter_check.required_after_optional	pass
+parameter/parameter_check__25.ts	ts	function_declaration.ordinary	parameter_check.binding_optional	11:18
+parameter/parameter_check__26.ts	ts	function_declaration.ordinary	parameter_check.binding_optional	pass
+parameter/parameter_check__27.tsx	tsx	function_declaration.ordinary	parameter_check.binding_optional	11:18
+parameter/parameter_check__28.tsx	tsx	function_declaration.ordinary	parameter_check.binding_optional	pass
 jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
 jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
 jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
