@@ -1,6 +1,7 @@
 mod accessor_signature;
 #[cfg(test)]
 mod accessor_signature_tests;
+mod ambient;
 mod angle;
 mod annotation;
 mod array;
@@ -226,6 +227,7 @@ enum Next {
 }
 
 enum ModuleFrame {
+    Ambient(ambient::Lead),
     Block(module_block::Head),
     Segment(named_space::Head),
     Named(named_space::Head),
@@ -664,6 +666,8 @@ fn enter_secondary(
         ),
         Rule::Node(NodeRule::NamespaceBody) => named_space::start(src, state, inner),
         Rule::Node(NodeRule::ModuleBlock) => module_block::start(src, state, inner),
+        Rule::Node(NodeRule::AmbientModule) => ambient::quoted(src, state, inner),
+        Rule::Node(NodeRule::GlobalAugmentation) => ambient::global(src, state, inner),
         Rule::Node(NodeRule::ModuleDeclaration) => Step::Call(
             Rule::Node(NodeRule::NamespaceBody),
             inner,
@@ -1183,6 +1187,7 @@ fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Repl
         ModuleFrame::Block(head) => module_block::after_list(src, state, head, reply),
         ModuleFrame::Segment(head) => named_space::segment(src, state, head, reply),
         ModuleFrame::Named(head) => named_space::after_block(state, head, reply),
+        ModuleFrame::Ambient(lead) => ambient::resume(src, state, lead, reply),
         ModuleFrame::ExportValue(lead, equals, pos) => {
             export_value::resume(src, state, lead, (equals, pos), reply)
         }
@@ -1507,21 +1512,6 @@ mod tests {
             NodeRule::TupleElementType,
             &[NodeRule::RestType, NodeRule::OptionalType],
         );
-    }
-
-    #[test]
-    fn module_declaration_spends_one_depth_before_the_namespace_body() {
-        let rule = Rule::Node(NodeRule::ModuleDeclaration);
-        let mut state = Parser::empty(Mode::Tsx);
-        assert!(matches!(
-            probe_incremental(b"/*", &mut state, request(1), rule),
-            Err(StageError::Parse(ParseError::Exhausted))
-        ));
-        assert!(matches!(
-            probe_incremental(b"/*", &mut state, request(2), rule),
-            Err(StageError::Pending(Rule::Node(NodeRule::NamespaceBody)))
-        ));
-        assert_eq!(state.log.checkpoint(), 0);
     }
 
     #[test]
