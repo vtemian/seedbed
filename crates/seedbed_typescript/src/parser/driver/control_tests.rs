@@ -1,4 +1,4 @@
-use super::probe_incremental;
+use super::{probe_incremental, suspend_declaration};
 use crate::full::{Context, Kind, Parser, Request, StageError, Value};
 use crate::{Mode, NodeRule, ParseError, Rule};
 
@@ -178,7 +178,7 @@ fn pending_clauses_and_handlers_restore_the_callers_prefix() {
         assert!(probe_incremental(src, &mut s, request(0), stmt).is_ok());
         assert!(
             matches!(
-                probe_incremental(src, &mut s, request(1), Rule::Node(rule)),
+                suspend_declaration(src, &mut s, request(1), Rule::Node(rule)),
                 Err(StageError::Pending(Rule::Node(
                     NodeRule::ExportedDeclaration
                 )))

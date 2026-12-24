@@ -1309,8 +1309,48 @@ pub fn probe_incremental(src: &[u8], state: &mut Parser, request: Request, rule:
 }
 
 #[cfg(test)]
+fn suspend_declaration(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Reply {
+    let mut complete = Parser::empty(state.mode);
+    let deep = Request {
+        depth: request.depth.max(64),
+        ..request
+    };
+    assert!(
+        probe_incremental(src, &mut complete, deep, rule).is_ok(),
+        "expected the enclosing rule to finish on {src:?}"
+    );
+    assert!(
+        (0..complete.log.checkpoint()).any(|i| complete
+            .log
+            .token(i)
+            .is_some_and(|t| t.kind == TokenKind::KwClass)),
+        "expected a committed class in {src:?}"
+    );
+
+    let mut frames = Vec::new();
+    let mut step = enter(src, state, request, rule);
+    loop {
+        step = match step {
+            Step::Call(target, child, frame) => {
+                frames.push(frame);
+                if matches!(target, Rule::Node(NodeRule::ExportedDeclaration)) {
+                    assert!(child.depth > 0);
+                    Step::Done(Err(StageError::Pending(target)))
+                } else {
+                    enter(src, state, child, target)
+                }
+            }
+            Step::Done(reply) => match frames.pop() {
+                Some(frame) => resume(src, state, frame, reply),
+                None => return reply,
+            },
+        };
+    }
+}
+
+#[cfg(test)]
 mod tests {
-    use super::{Frame, Next, Stack, Step, enter, probe_incremental, resume};
+    use super::{Frame, Next, Stack, Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use alloc::vec::Vec;
@@ -1419,7 +1459,7 @@ mod tests {
                 pos: 1,
                 ..request(32)
             };
-            let result = probe_incremental(src, &mut state, q, Rule::Node(owner));
+            let result = suspend_declaration(src, &mut state, q, Rule::Node(owner));
             let Err(StageError::Pending(Rule::Node(target))) = result else {
                 panic!("expected the first pending alternative")
             };
@@ -1603,7 +1643,7 @@ mod tests {
             ..request(16)
         };
         assert!(matches!(
-            probe_incremental(src, &mut state, q, init),
+            suspend_declaration(src, &mut state, q, init),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

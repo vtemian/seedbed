@@ -1,4 +1,4 @@
-use super::{Step, declaration_ahead, enter, probe_incremental};
+use super::{Step, declaration_ahead, enter, probe_incremental, suspend_declaration};
 use crate::full::{Context, Kind, Parser, Request, StageError, Value};
 use crate::{ItemsRule, Mode, NodeRule, ParseError, Rule};
 
@@ -14,7 +14,7 @@ fn request(pos: usize) -> Request {
 }
 
 #[test]
-fn declaration_probe_is_contextual_and_restores_its_cursor() {
+fn declaration_probe_leaves_the_head_for_the_complete_parser() {
     for text in [
         "@d class C{}",
         "export default class C{}",
@@ -36,19 +36,20 @@ fn declaration_probe_is_contextual_and_restores_its_cursor() {
         );
         let mut s = Parser::empty(Mode::Tsx);
         let target = Rule::Node(NodeRule::Declaration);
-        assert!(matches!(
-            probe_incremental(src, &mut s, request(0), target),
-            Err(StageError::Pending(Rule::Node(
-                NodeRule::ExportedDeclaration
-            )))
-        ));
-        assert_eq!(s.log.checkpoint(), 0);
+        let Ok(Value::Node(n)) = probe_incremental(src, &mut s, request(0), target) else {
+            panic!("expected a declaration in {text}")
+        };
+        assert_eq!((n.span.start, n.span.stop), (0, src.len()), "{text}");
+        let last = s.log.token(s.log.checkpoint() - 1).unwrap();
+        assert_eq!(last.span.stop, src.len(), "{text}");
+        let mut s = Parser::empty(Mode::Tsx);
         let mut shallow = request(0);
         shallow.depth = 1;
         assert!(matches!(
             probe_incremental(src, &mut s, shallow, target),
             Err(StageError::Parse(ParseError::Exhausted))
         ));
+        assert_eq!(s.log.checkpoint(), 0);
     }
     for text in [
         "async\nfunction f(){}",
@@ -141,7 +142,7 @@ fn a_pending_declaration_rewinds_the_whole_block() {
     let stmt = Rule::Node(NodeRule::Statement);
     assert!(probe_incremental(src, &mut s, request(0), stmt).is_ok());
     assert!(matches!(
-        probe_incremental(src, &mut s, request(1), BLOCK),
+        suspend_declaration(src, &mut s, request(1), BLOCK),
         Err(StageError::Pending(Rule::Node(
             NodeRule::ExportedDeclaration
         )))

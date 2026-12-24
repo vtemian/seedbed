@@ -1,4 +1,4 @@
-use super::probe_incremental;
+use super::{probe_incremental, suspend_declaration};
 use crate::full::{Context, Kind, Parser, Request, StageError, Value};
 use crate::{Mode, NodeRule, ParseError, Rule};
 
@@ -176,7 +176,7 @@ fn nested_options_rewind_to_the_existing_prefix_when_an_entry_is_pending() {
     assert!(probe_incremental(src, &mut s, q, name).is_ok());
     q.pos = 1;
     assert!(matches!(
-        probe_incremental(src, &mut s, q, IMPORT),
+        suspend_declaration(src, &mut s, q, IMPORT),
         Err(StageError::Pending(Rule::Node(
             NodeRule::ExportedDeclaration
         )))

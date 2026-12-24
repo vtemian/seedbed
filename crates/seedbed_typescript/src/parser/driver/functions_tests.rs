@@ -1,4 +1,4 @@
-use super::probe_incremental;
+use super::{probe_incremental, suspend_declaration};
 use crate::full::{Context, Kind, Parser, Request, StageError, Value};
 use crate::{Mode, NodeRule, ParseError, Rule};
 
@@ -140,7 +140,7 @@ fn pending_nested_declarations_restore_the_prior_prefix_and_depth_is_spent_on_mi
     let mut q = request();
     q.pos = 1;
     assert!(matches!(
-        probe_incremental(src, &mut state, q, EXPR),
+        suspend_declaration(src, &mut state, q, EXPR),
         Err(StageError::Pending(Rule::Node(
             NodeRule::ExportedDeclaration
         )))

@@ -1,4 +1,4 @@
-use super::probe_incremental;
+use super::{probe_incremental, suspend_declaration};
 use crate::full::{Context, Kind, Parser, Request, StageError, Value};
 use crate::{Mode, NodeRule, ParseError, Rule};
 
@@ -104,7 +104,7 @@ fn pending_children_restore_the_prior_token_prefix() {
     let prefix = Rule::Node(NodeRule::BindingIdentifier);
     assert!(probe_incremental(src, &mut s, request(0, 1), prefix).is_ok());
     assert!(matches!(
-        probe_incremental(src, &mut s, request(1, 64), DECLARATION),
+        suspend_declaration(src, &mut s, request(1, 64), DECLARATION),
         Err(StageError::Pending(Rule::Node(
             NodeRule::ExportedDeclaration
         )))
