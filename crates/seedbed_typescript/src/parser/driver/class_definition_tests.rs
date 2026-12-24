@@ -1,6 +1,6 @@
 use super::{Step, enter, probe_incremental, resume};
 use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-use crate::{DelimitedRule, Mode, NodeRule, ParseError, Rule};
+use crate::{DelimitedRule, ItemsRule, Mode, NodeRule, ParseError, Rule};
 
 const EXPR: Rule = Rule::Node(NodeRule::ClassExpression);
 const DECL: Rule = Rule::Node(NodeRule::ClassDeclaration);
@@ -179,4 +179,36 @@ fn lookahead_is_free_and_the_body_spends_its_own_depth() {
         probe_incremental(b"class implements /*", &mut s, request(0), DECL),
         Err(StageError::Parse(ParseError::Lexical(_)))
     ));
+}
+
+#[test]
+fn classes_inside_assignments_now_finish_their_containers() {
+    let properties = Rule::Items(ItemsRule::PropertyList);
+    let primary = Rule::Node(NodeRule::PrimaryExpression);
+    let args = Rule::Delimited(DelimitedRule::Arguments);
+    for (text, rule) in [
+        ("π [{x:class C{}}]", primary),
+        ("π (yield, {x:class C{}})", args),
+        ("π key:class C{}", properties),
+        ("π ...yield, x=class C{}", properties),
+        ("π ...yield, [class C{}]:1", properties),
+        ("π ...x as .y, key:class C{}", properties),
+        (
+            "π new C({x:class C{}})",
+            Rule::Node(NodeRule::NewExpression),
+        ),
+        ("π {k:v=class C{}}", Rule::Node(NodeRule::BindingName)),
+    ] {
+        let mut s = Parser::empty(Mode::Tsx);
+        let mut q = request("π".len());
+        q.context.yield_context = true;
+        q.context.type_probe = text.contains(".y");
+        let stop = match probe_incremental(text.as_bytes(), &mut s, q, rule) {
+            Ok(Value::Node(n)) => n.span.stop,
+            Ok(Value::Delimited(span, _)) => span.stop,
+            Ok(Value::Items(items)) => items.span.stop,
+            _ => panic!("missing class in {text}"),
+        };
+        assert_eq!(stop, text.len(), "{text}");
+    }
 }

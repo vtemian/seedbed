@@ -556,7 +556,21 @@ mod tests {
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, OBJECT),
-            Err(StageError::Pending(Rule::Node(NodeRule::ClassExpression)))
+            Ok(Value::Node(n)) if n.span.stop == src.len()
+        ));
+        let mut state = Parser::empty(Mode::Tsx);
+        assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
+        let Step::Call(Rule::Items(ItemsRule::PropertyList), _, frame) =
+            enter(src, &mut state, q, OBJECT)
+        else {
+            panic!("expected a property list");
+        };
+        let target = Rule::Node(NodeRule::ClassExpression);
+        assert!(matches!(
+            resume(src, &mut state, frame, Err(StageError::Pending(target))),
+            Step::Done(Err(StageError::Pending(Rule::Node(
+                NodeRule::ClassExpression
+            ))))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(state.log.token(1).is_none());

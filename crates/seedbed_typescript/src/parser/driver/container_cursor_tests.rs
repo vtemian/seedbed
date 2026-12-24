@@ -1,6 +1,6 @@
 use super::probe_incremental;
 use crate::full::{Access, Context, Kind, Parser, Request, StageError, Value};
-use crate::{DelimitedRule, ItemsRule, Mode, NodeRule, ParseError, Rule};
+use crate::{DelimitedRule, Mode, NodeRule, ParseError, Rule};
 
 fn read(src: &str, state: &mut Parser, rule: Rule) -> Result<Value, StageError> {
     let q = Request {
@@ -218,11 +218,6 @@ fn later_failure_uses_the_cursor_and_pending_restores_the_prefix() {
         Err(StageError::Pending(Rule::Node(
             NodeRule::ExportedDeclaration
         )))
-    ));
-    let properties = Rule::Items(ItemsRule::PropertyList);
-    assert!(matches!(
-        read("π ...x as .y, key:class C{}", &mut s, properties),
-        Err(StageError::Pending(Rule::Node(NodeRule::ClassExpression)))
     ));
     assert_eq!(s.log.checkpoint(), saved);
 }

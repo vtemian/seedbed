@@ -717,18 +717,15 @@ mod tests {
     }
 
     #[test]
-    fn pending_expression_after_a_type_rewinds_the_whole_relational_suffix() {
+    fn a_class_expression_after_a_type_extends_the_relational_suffix() {
         let src = b"p x as number + class C {}";
         let mut s = Parser::empty(Mode::Ts);
         assert!(probe_incremental(src, &mut s, request(1), NAME).is_ok());
         assert!(matches!(
             keyword_assertions(src, &mut s, 1),
-            Step::Done(Err(StageError::Pending(Rule::Node(
-                NodeRule::ClassExpression
-            ))))
+            Step::Done(Ok(Value::Node(n))) if n.span.stop == src.len()
         ));
-        assert_eq!(s.log.checkpoint(), 1);
-        assert!(s.log.token(1).is_none());
+        assert_eq!(s.log.checkpoint(), 9);
     }
 
     #[test]

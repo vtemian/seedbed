@@ -549,11 +549,6 @@ mod tests {
                 NodeRule::ExportedDeclaration,
             ),
             (
-                "p (yield, {x:class C{}})",
-                ARGUMENTS,
-                NodeRule::ClassExpression,
-            ),
-            (
                 "p (yield, ...x=>{class C{}})",
                 ARGUMENTS,
                 NodeRule::ExportedDeclaration,
@@ -562,17 +557,6 @@ mod tests {
                 "p <T, U = {[K in T]: T; get x(){class C{}}}>",
                 TYPE_PARAMETERS,
                 NodeRule::ExportedDeclaration,
-            ),
-            ("p key:class C{}", PROPERTIES, NodeRule::ClassExpression),
-            (
-                "p ...yield, x=class C{}",
-                PROPERTIES,
-                NodeRule::ClassExpression,
-            ),
-            (
-                "p ...yield, [class C{}]:1",
-                PROPERTIES,
-                NodeRule::ClassExpression,
             ),
             (
                 "p ...yield, ...x=>{class C{}}",

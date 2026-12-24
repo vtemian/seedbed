@@ -1326,11 +1326,6 @@ mod tests {
                 NodeRule::ExportedDeclaration,
             ),
             (
-                "x {k:v=class C{}}",
-                NodeRule::BindingName,
-                NodeRule::ClassExpression,
-            ),
-            (
                 "x class C{}",
                 NodeRule::Statement,
                 NodeRule::ExportedDeclaration,

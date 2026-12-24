@@ -371,6 +371,9 @@ mod tests {
             ("[]", 2),
             ("`a${x}`", 3),
             ("new C()", 4),
+            ("class C {}", 4),
+            ("@d class C {}", 6),
+            ("new class {}", 4),
         ] {
             let mut state = Parser::empty(Mode::Tsx);
             let mut q = request(32);
@@ -389,11 +392,8 @@ mod tests {
         for (text, expected) in [
             ("p (x=>{class C{}})", NodeRule::ExportedDeclaration),
             ("p (yield, x=>{class C{}})", NodeRule::ExportedDeclaration),
-            ("p [{x:class C{}}]", NodeRule::ClassExpression),
             ("p `a${x=>{class C{}}}`", NodeRule::ExportedDeclaration),
             ("p new C(x=>{class C{}})", NodeRule::ExportedDeclaration),
-            ("p class C {}", NodeRule::ClassExpression),
-            ("p @d class C {}", NodeRule::ClassExpression),
             ("p function(){class C{}}", NodeRule::ExportedDeclaration),
             (
                 "p async function*(){class C{}}",
