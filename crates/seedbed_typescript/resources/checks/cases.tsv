@@ -316,6 +316,10 @@ jsdoc/jsdoc_type_check__1.ts	ts	variable_declaration.binding	jsdoc_type_check.do
 jsdoc/jsdoc_type_check__2.ts	ts	variable_declaration.binding	jsdoc_type_check.documentation_only	pass
 jsdoc/jsdoc_type_check__3.tsx	tsx	variable_declaration.binding	jsdoc_type_check.documentation_only	6:7
 jsdoc/jsdoc_type_check__4.tsx	tsx	variable_declaration.binding	jsdoc_type_check.documentation_only	pass
+jsdoc/jsdoc_type_check__5.ts	ts	variable_declaration.binding	jsdoc_type_check.prefix	6:13
+jsdoc/jsdoc_type_check__6.ts	ts	variable_declaration.binding	jsdoc_type_check.prefix	pass
+jsdoc/jsdoc_type_check__7.tsx	tsx	variable_declaration.binding	jsdoc_type_check.prefix	6:13
+jsdoc/jsdoc_type_check__8.tsx	tsx	variable_declaration.binding	jsdoc_type_check.prefix	pass
 enum/enum_member_check__1.ts	ts	enum_member.named	enum_member_check.private_name	9:11
 enum/enum_member_check__2.ts	ts	enum_member.named	enum_member_check.private_name	pass
 enum/enum_member_check__3.tsx	tsx	enum_member.named	enum_member_check.private_name	18:23
