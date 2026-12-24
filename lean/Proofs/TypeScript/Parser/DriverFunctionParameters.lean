@@ -5,20 +5,20 @@ namespace seedbed_typescript.parser.driver.function_signature
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {ctx scope : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx scope : Initial.Context}
   {kind : Initial.FunctionKind} {head : Head} {build : Full.FunctionBuilder}
   {types : Option Full.Delimited} {first : Initial.Derivation} {pos : Usize}
 
 private theorem after_parameters_spec (h : Ready src s t head ctx scope kind pos first)
-    (valid : head.Valid (specSource src) t ctx build types) (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+    (valid : head.Valid src.spec t ctx build types) (u : full.Parser) (r : Reply)
+    (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src head.key.q .parameter_list (scope.enter (.parameters kind)) pos.val)) :
     let q := head.key.q
     after_parameters src u head r ⦃ next out => delivers src s q
       (Initial.prependReply first (Initial.bindReply
         (Initial.cutReply head.anchor.val
           (calls src q .parameter_list (scope.enter (.parameters kind)) pos.val))
-        fun ps p => Full.functionReturn (specSource src) scope p q.depth.val
+        fun ps p => Full.functionReturn src.spec scope p q.depth.val
           (calls src q) kind head.anchor.val (build types ps))) next out ⦄ := by
   dsimp only
   obtain ⟨more, post⟩ := answer
@@ -38,20 +38,20 @@ private theorem after_parameters_spec (h : Ready src s t head ctx scope kind pos
   | Ok x =>
     obtain ⟨ps, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := post
     have ready := h.push (tr := tr) (stop := span.stop) more
-      ((Initial.run_hit_le hit).trans rel.cursor.le) seen
-    have fields : Tail.Valid (specSource src) u ctx ⟨head, items, span.stop⟩ build types ps :=
+      ((Full.Read.run_hit_le hit).trans rel.cursor.le) seen
+    have fields : Tail.Valid src.spec u ctx ⟨head, items, span.stop⟩ build types ps :=
       ⟨valid.grow more.2.2.1, rel.inner, rel.bound⟩
     rw [hit, rel.cursor]
     simp only [Initial.cutReply, Full.import_bind_hit, Full.prependReply_append]
     exact result_spec ready fields
 
 theorem parameters_spec (h : Ready src s t head ctx scope kind pos first)
-    (valid : head.Valid (specSource src) t ctx build types) :
+    (valid : head.Valid src.spec t ctx build types) :
     parameters src t.mode head pos ⦃ next => delivers src s head.key.q
-      (Initial.prependReply first (Full.functionParams (specSource src) scope pos.val
+      (Initial.prependReply first (Full.functionParams src.spec scope pos.val
         head.key.q.depth.val (calls src head.key.q) kind head.anchor.val (build types))) next t ⦄ := by
   rw [parameters, Full.functionParams, Full.functionRequired]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]

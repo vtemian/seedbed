@@ -5,17 +5,17 @@ namespace seedbed_typescript.parser.driver.function_signature
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {ctx scope : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx scope : Initial.Context}
   {kind : Initial.FunctionKind} {tail : Tail} {build : Full.FunctionBuilder}
   {types : Option Full.Delimited} {ps : Full.Delimited} {first : Initial.Derivation}
   {pos : Usize} {ty : Option full.NodeId} {v : Option Full.Node}
 
 theorem emit_spec (h : Ready src s t tail.head ctx scope kind pos first)
-    (valid : tail.Valid (specSource src) t ctx build types ps)
+    (valid : tail.Valid src.spec t ctx build types ps)
     {body : Option full.NodeId} {block : Option Full.Node} {value : Full.Node}
-    (ht : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some v)
-    (hb : full.resolveOptional (full.decode (specSource src) t.nodes.val) body = some block)
-    (hi : pos.val ≤ (specSource src).length) (out : Output (build types ps v) block pos.val value) :
+    (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
+    (hb : full.resolveOptional (full.decode src.spec t.nodes.val) body = some block)
+    (hi : pos.val ≤ src.spec.bytes.length) (out : Output (build types ps v) block pos.val value) :
     emit t tail ty body pos ⦃ next u => delivers src s tail.head.key.q
       (.hit value pos.val first) next u ⦄ := by
   have own := valid.head.own

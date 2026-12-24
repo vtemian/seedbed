@@ -5,12 +5,12 @@ namespace seedbed_typescript.parser.driver.function_signature
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {ctx scope : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx scope : Initial.Context}
   {kind : Initial.FunctionKind} {tail : Tail} {build : Full.FunctionBuilder}
   {types : Option Full.Delimited} {ps : Full.Delimited} {first : Initial.Derivation}
   {pos : Usize} {ty : Option full.NodeId} {v : Option Full.Node}
 
-def endReply (src : Slice U8) (q : full.Request) (scope : Initial.Context)
+def endReply (src : reader.Input) (q : full.Request) (scope : Initial.Context)
     (pos anchor : Nat) (child : Initial.Reply Full.Node) :
     Full.FunctionTarget → Initial.Reply Full.Node
   | .expression build =>
@@ -20,15 +20,15 @@ def endReply (src : Slice U8) (q : full.Request) (scope : Initial.Context)
       (match child with
        | .hit body p tr => .hit (some body, body.span.stop) p tr
        | .fail .miss =>
-         Initial.bindReply (Full.checkedStopReply (specSource src) scope pos q.depth.val)
+         Initial.bindReply (Full.Read.checkedStopReply src.spec scope pos q.depth.val)
            fun stop u => .hit (none, stop) u {}
        | .fail why => .fail why)
       fun pair p => .hit (build pair.1 pair.2) p {}
 
 theorem stop_spec (h : Ready src s t tail.head ctx scope kind pos first)
-    (valid : tail.Valid (specSource src) t ctx build types ps)
-    (ht : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some v)
-    (hi : pos.val ≤ (specSource src).length) :
+    (valid : tail.Valid src.spec t ctx build types ps)
+    (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
+    (hi : pos.val ≤ src.spec.bytes.length) :
     after_body src t tail (ty, pos) (.Err (.Parse .Miss)) ⦃ next u => delivers src s tail.head.key.q
       (Initial.prependReply first (endReply src tail.head.key.q scope pos.val tail.head.anchor.val
         (.fail .miss) (build types ps v))) next u ⦄ := by
@@ -41,13 +41,13 @@ theorem stop_spec (h : Ready src s t tail.head ctx scope kind pos first)
   | declaration f =>
     simp only [expressionTarget, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, endReply]
     let q : full.Request := ⟨pos, tail.head.key.q.depth, tail.head.context⟩
-    apply WP.spec_bind (jump.checked_stop_spec src t q scope h.mode h.signature h.ext.2.1 hi)
+    apply WP.spec_bind (jump.read_checked_stop_spec src t q scope h.mode h.signature h.ext.2.1 hi)
     rintro ⟨r, out⟩ ⟨more, post⟩
     have grow := h.ext.trans more
     cases r with
     | Err e =>
       cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok] <;> apply Delivers.done
-      case Miss => exact False.elim (Full.checkedStopReply_committed post.2)
+      case Miss => exact False.elim (Full.Read.checkedStopReply_committed post.2)
       case TooLarge => exact ⟨grow, post⟩
       all_goals
         refine ⟨grow, ?_⟩

@@ -5,16 +5,16 @@ namespace seedbed_typescript.parser.driver.function_signature
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {ctx scope : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx scope : Initial.Context}
   {kind : Initial.FunctionKind} {tail : Tail} {build : Full.FunctionBuilder}
   {types : Option Full.Delimited} {ps : Full.Delimited} {first : Initial.Derivation}
   {pos : Usize} {ty : Option full.NodeId} {v : Option Full.Node}
 
 theorem body_spec (h : Ready src s t tail.head ctx scope kind pos first)
-    (valid : tail.Valid (specSource src) t ctx build types ps)
-    (ht : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some v)
-    (hi : pos.val ≤ (specSource src).length) (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
+    (valid : tail.Valid src.spec t ctx build types ps)
+    (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
+    (hi : pos.val ≤ src.spec.bytes.length) (u : full.Parser) (r : Reply)
+    (answer : dispatch.StagePost (dispatch.NodeValue src.spec) t r u
       (calls src tail.head.key.q .function_body (scope.enter (.functionBody kind)) pos.val)) :
     let head := tail.head
     after_body src u tail (ty, pos) r ⦃ next out => delivers src s head.key.q
@@ -50,8 +50,8 @@ theorem body_spec (h : Ready src s t tail.head ctx scope kind pos first)
     have bound := rel.2.2.bounds.2
     rw [same] at bound
     have ready := h.push (tr := tr) (stop := item.span.stop) more
-      ((Initial.run_hit_le hit).trans rel.1.le) seen
-    have hb : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+      ((Full.Read.run_hit_le hit).trans rel.1.le) seen
+    have hb : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.id) = some (some block) := Option.map_eq_some_iff.mpr ⟨block, rel.2.2, rfl⟩
     rw [hit, rel.1]
     cases eq : build types ps v <;>

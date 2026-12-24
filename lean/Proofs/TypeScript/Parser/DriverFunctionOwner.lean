@@ -9,9 +9,9 @@ namespace seedbed_typescript.parser.driver.function_signature
 open Spec.TypeScript
 
 
-abbrev calls (src : Slice U8) (q : full.Request) := signature.calls src q.depth
+abbrev calls (src : reader.Input) (q : full.Request) := signature.calls src q.depth
 
-abbrev delivers (src : Slice U8) (s : full.Parser) (q : full.Request) (a : Initial.Reply Full.Node) :=
+abbrev delivers (src : reader.Input) (s : full.Parser) (q : full.Request) (a : Initial.Reply Full.Node) :=
   Delivers src (q.depth.val + 1) (nodePost src s a)
 
 def Owner.expression : Owner → Bool

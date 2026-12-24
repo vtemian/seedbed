@@ -5,20 +5,20 @@ namespace seedbed_typescript.parser.driver.function_signature
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {ctx scope : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx scope : Initial.Context}
   {kind : Initial.FunctionKind} {tail : Tail} {build : Full.FunctionBuilder}
   {types : Option Full.Delimited} {ps : Full.Delimited} {first : Initial.Derivation}
   {pos : Usize} {ty : Option full.NodeId} {v : Option Full.Node}
 
 private theorem after_result_spec (h : Ready src s t tail.head ctx scope kind tail.pos first)
-    (valid : tail.Valid (specSource src) t ctx build types ps) (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.CursorValue (specSource src) tail.pos.val) t r u
+    (valid : tail.Valid src.spec t ctx build types ps) (u : full.Parser) (r : Reply)
+    (answer : dispatch.StagePost (dispatch.CursorValue src.spec tail.pos.val) t r u
       (calls src tail.head.key.q .signature_return scope tail.pos.val)) :
     let q := tail.head.key.q
     after_result src u tail r ⦃ next out => delivers src s q
       (Initial.prependReply first (Initial.bindReply
         (Initial.optReply tail.pos.val (calls src q .signature_return scope tail.pos.val))
-        fun y p => Full.functionFinish (specSource src) scope p q.depth.val
+        fun y p => Full.functionFinish src.spec scope p q.depth.val
           (calls src q) kind tail.head.anchor.val (build types ps y))) next out ⦄ := by
   dsimp only
   obtain ⟨more, post⟩ := answer
@@ -43,8 +43,8 @@ private theorem after_result_spec (h : Ready src s t tail.head ctx scope kind ta
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨value, _, tr, hit, rel, tokens⟩ := post
-    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
-    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
+    have resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.node.id) = some (some value) :=
       Option.map_eq_some_iff.mpr ⟨value, read.node_rel.2.2, rfl⟩
     have ready := h.push (tr := tr) (stop := item.stop) more (read.lo.trans read.gap) tokens
@@ -53,13 +53,13 @@ private theorem after_result_spec (h : Ready src s t tail.head ctx scope kind ta
     exact finish_spec ready current resolved read.bound
 
 theorem result_spec (h : Ready src s t tail.head ctx scope kind tail.pos first)
-    (valid : tail.Valid (specSource src) t ctx build types ps) :
+    (valid : tail.Valid src.spec t ctx build types ps) :
     result src t tail ⦃ next u => delivers src s tail.head.key.q
-      (Initial.prependReply first (Full.functionReturn (specSource src) scope tail.pos.val
+      (Initial.prependReply first (Full.functionReturn src.spec scope tail.pos.val
         tail.head.key.q.depth.val (calls src tail.head.key.q) kind tail.head.anchor.val
         (build types ps))) next u ⦄ := by
   rw [result, Full.functionReturn, Full.accessorReturn]
-  apply WP.spec_bind (scanner.scan_correct src tail.pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src tail.pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]

@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.function_signature
 open Spec.TypeScript
 
 
-structure Ready (src : Slice U8) (s t : full.Parser) (head : Head)
+structure Ready (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx scope : Initial.Context) (kind : Initial.FunctionKind) (pos : Usize)
     (first : Initial.Derivation) : Prop where
   mode : scope.mode = specMode t.mode
@@ -22,7 +22,7 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head)
   lo : head.key.start.val ≤ pos.val
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx scope : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx scope : Initial.Context}
   {kind : Initial.FunctionKind} {pos stop : Usize} {first tr : Initial.Derivation}
 
 theorem Ready.push (h : Ready src s t head ctx scope kind pos first) (more : full.Extends t u)
@@ -40,7 +40,7 @@ theorem Ready.move (h : Ready src s t head ctx scope kind pos first) (more : ful
 
 theorem Ready.emit (h : Ready src s t head ctx scope kind pos first)
     {node : full.Node} {value : Full.Node}
-    (hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+    (hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       node = some value)
     (span : value.span = specSpan node.span) (endEq : node.span.stop = pos) :
     publish t node ⦃ next out => delivers src s head.key.q
