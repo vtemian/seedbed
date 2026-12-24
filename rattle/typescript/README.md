@@ -2272,6 +2272,11 @@ the full start broke both diagnostic proofs. The parenthesized probe
 still uses the local parameter and binding rules. Rattle returns a first
 diagnostic where the compiler also constructs a recovered signature.
 
+[SeriesResult](specs/SeriesResult.antt) proves uniqueness and stability for
+the union, intersection and constituent productions. The actual functions
+carry the theorem on all ten returns. Each has a non-exhausted answer
+from `Ready cap 2 a`. Swapping the outer and inner flags broke verification.
+
 [TypeProduction](specs/TypeProduction.antt) gives the actual `parse_type`
 return at budget 256 a unique final state and result for this grammar.
 A result other than depth exhaustion agrees with every larger budget and
@@ -3491,6 +3496,40 @@ the existing entity and attribute grammars and stop at the first error.
 The expression and JSX callers have separate rules. Replacing the shift
 token, dropping the line guard, disabling conditional types in the list
 or returning a reference node for an import each broke a proof.
+
+[OperandProduction](specs/OperandProduction.antt) gives recursive rules
+for `keyof`, `unique` and `readonly`. [OperatorBranch](specs/OperatorBranch.antt)
+requires the requested operator to match the current token and relates
+the `infer` branch to the dedicated parser. [InferSite](specs/InferSite.antt)
+exposes the parameter result before the enclosing node is built. It
+proves that an identifier followed by the constraint trial determines the
+entire parameter state, including either failure. Replacing the parameter
+node kind with the enclosing kind broke both proof directions.
+
+[PostfixProduction](specs/PostfixProduction.antt) starts with the local
+atomic type rule. It then applies array, indexed access, nullable and
+non-nullable suffixes in source order. A line break stops the loop.
+[SuffixDecision](specs/SuffixDecision.antt) leaves a question mark for
+a conditional when the next token starts a type. [IndexProduction](specs/IndexProduction.antt)
+distinguishes an empty bracket pair from a type followed by a required
+closing bracket. Changing the lookahead position, the indexed access
+kind or the nullable kind broke verification. The postfix result is
+independent of the enclosing conditional flag. The tree projection
+retains node kinds, spans and children. It omits the compiler's separate
+operator property and JSDoc postfix boolean.
+
+[OperandResult](specs/OperandResult.antt) covers all eight returns of
+`parse_operand`, including depth exhaustion, a child error and a failed
+progress test. The answer is unique at each budget. An ordinary result
+persists at higher budgets and agrees with ordinary results at lower
+budgets. The sufficient condition is `Ready cap 2 a` for operands and
+`Ready cap 0 a` for bracket access, `infer` and its constraint at their
+respective entry points. The full Rattle theorem build and all 96
+uncached unit tests passed at `be45e42b2`. The additional compiler
+links at `d9482c680` passed focused proof checks. The production report
+counts 20 local links at that revision. All still depend on helpers
+without a local link. The diagnostic differences on malformed trials
+remain outside these local grammar theorems.
 
 For non-array types, `parseNonArrayType` has 33 explicit token labels.
 [The compiler table](specs/CompilerKinds.antt) describes 50 successful
