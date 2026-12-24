@@ -36,13 +36,13 @@ private theorem jump_kind (u : full.Parser) (keyword : token.TokenKind) (id : Op
   · simp [jumpKind, hb]
   by_cases hc : specTokenKind keyword = .kwContinue <;> simp [jumpKind, hb, hc]
 
-theorem jump_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem jump_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (keyword : token.TokenKind) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (answer : Nat → Initial.Reply Full.Node) (hz : answer 0 = .fail .exhausted)
     (hr : ∀ d, answer (d + 1) =
-      Full.jumpReply (specSource src) ctx q.pos.val d (specTokenKind keyword)) :
-    jump src s q keyword ⦃ r' out => full.NodePost (specSource src) s r' out
+      Full.Read.jumpReply src.spec ctx q.pos.val d (specTokenKind keyword)) :
+    jump src s q keyword ⦃ r' out => full.NodePost (specSource src.src) s r' out
       (answer q.depth.val) ⦄ := by
   unfold jump
   split
@@ -51,16 +51,16 @@ theorem jump_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hd, hr, Full.jumpReply, hm, hc]
+    rw [hd, hr, Full.Read.jumpReply, hm, hc]
     step as ⟨item, hi⟩
-    simp only [specGoal] at hi
+    simp only [specGoal, Full.Read.scan] at hi
     rw [← hi]
     cases item with
     | Err e =>
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok kw =>
-      have bounds := primary.scanned_bounds (x := kw) hi.symm
+      have bounds := reader.scanned_bounds (src := specSource src.src) (x := kw) hi.symm
       simp only [specScan, kind_ne, Std.bind_ok, type_word.invalid_escape_eq,
         show (specToken kw).kind = specTokenKind kw.kind by rfl]
       by_cases hk : specTokenKind kw.kind = specTokenKind keyword
@@ -92,7 +92,7 @@ theorem jump_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         refine ⟨grow, ?_⟩
         cases e
-        case Miss => exact False.elim (Full.jumpValueReply_committed post.2)
+        case Miss => exact False.elim (Full.Read.jumpValueReply_committed post.2)
         case TooLarge => exact post
         all_goals rw [post]; rfl
       | Ok v =>
@@ -104,7 +104,7 @@ theorem jump_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         all_goals
           obtain ⟨hp, hid⟩ := he
           simp only [Std.bind_ok, hp, hid]
-          step with checked_stop_spec src t ⟨pos, i, full.project ctx⟩ ctx (by rw [grow.1, hm])
+          step with read_checked_stop_spec src t ⟨pos, i, full.project ctx⟩ ctx (by rw [grow.1, hm])
             rfl grow.2.1 (by rw [← eq]; exact vb.2) as ⟨rs, u, hp⟩
           obtain ⟨more', post⟩ := hp
           cases rs with
@@ -112,7 +112,7 @@ theorem jump_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
             simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
             refine ⟨grow.trans more', ?_⟩
             cases e
-            case Miss => exact False.elim (Full.checkedStopReply_committed post.2)
+            case Miss => exact False.elim (Full.Read.checkedStopReply_committed post.2)
             case TooLarge => exact post
             all_goals rw [post]; rfl
           | Ok j =>
@@ -125,31 +125,58 @@ theorem jump_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
               ⟨bounds.1.trans (vb.1.trans (eq.symm ▸ sb.1)), sb.2⟩ (resolved u more') ?_
             simp [tokens, toks, ht, Initial.Derivation.append]
 
+theorem read_break_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_break_statement src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .break_statement ctx q.pos.val) ⦄ :=
+  jump_spec src s q .KwBreak ctx hm hc h h32
+    (fun n => Full.Read.run Full.grammar src.spec n .break_statement ctx q.pos.val) rfl
+    (fun d => Full.Read.run_break_statement d)
+
+theorem read_continue_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_continue_statement src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .continue_statement ctx q.pos.val) ⦄ :=
+  jump_spec src s q .KwContinue ctx hm hc h h32
+    (fun n => Full.Read.run Full.grammar src.spec n .continue_statement ctx q.pos.val) rfl
+    (fun d => Full.Read.run_continue_statement d)
+
+theorem read_debugger_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_debugger_statement src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .debugger_statement ctx q.pos.val) ⦄ :=
+  jump_spec src s q .KwDebugger ctx hm hc h h32
+    (fun n => Full.Read.run Full.grammar src.spec n .debugger_statement ctx q.pos.val) rfl
+    (fun d => Full.Read.run_debugger_statement d)
+
 theorem parse_break_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_break_statement src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .break_statement ctx q.pos.val) ⦄ :=
-  jump_spec src s q .KwBreak ctx hm hc h h32
-    (fun n => Initial.run Full.grammar (specSource src) n .break_statement ctx q.pos.val) rfl
-    (fun d => Full.run_break_statement d)
+      (Initial.run Full.grammar (specSource src) q.depth.val .break_statement ctx q.pos.val) ⦄ := by
+  rw [parse_break_statement]
+  simpa only [reader.Input.run_plain] using
+    read_break_statement_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 theorem parse_continue_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_continue_statement src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .continue_statement ctx q.pos.val) ⦄ :=
-  jump_spec src s q .KwContinue ctx hm hc h h32
-    (fun n => Initial.run Full.grammar (specSource src) n .continue_statement ctx q.pos.val) rfl
-    (fun d => Full.run_continue_statement d)
+      (Initial.run Full.grammar (specSource src) q.depth.val .continue_statement ctx q.pos.val) ⦄ := by
+  rw [parse_continue_statement]
+  simpa only [reader.Input.run_plain] using
+    read_continue_statement_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 theorem parse_debugger_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_debugger_statement src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .debugger_statement ctx q.pos.val) ⦄ :=
-  jump_spec src s q .KwDebugger ctx hm hc h h32
-    (fun n => Initial.run Full.grammar (specSource src) n .debugger_statement ctx q.pos.val) rfl
-    (fun d => Full.run_debugger_statement d)
+      (Initial.run Full.grammar (specSource src) q.depth.val .debugger_statement ctx q.pos.val) ⦄ := by
+  rw [parse_debugger_statement]
+  simpa only [reader.Input.run_plain] using
+    read_debugger_statement_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jump

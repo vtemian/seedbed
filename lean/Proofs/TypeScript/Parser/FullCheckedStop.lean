@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadJump
+import Proofs.TypeScript.Parser.ParserLogical
 import Proofs.TypeScript.Parser.FullTerminator
 import Spec.TypeScript.Full.JumpRun
 open Aeneas Aeneas.Std Result
@@ -11,15 +13,15 @@ def StopRel (src : Source) (pos : Nat) (_ : full.Parser) (i : Usize) (v stop : N
 
 abbrev StopPost (src : Source) (pos : Nat) := full.Post (StopRel src pos)
 
-private theorem checked_stop_raw (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem read_checked_stop_raw (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) :
-    checked_stop src s q ⦃ r out =>
+    read_checked_stop src s q ⦃ r out =>
       full.Post (fun _ (i : Usize) (v stop : Nat) => v = i.val ∧ stop = i.val) s r out
-        (Full.checkedStopReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
-  unfold checked_stop Full.checkedStopReply
+        (Full.Read.checkedStopReply src.spec ctx q.pos.val q.depth.val) ⦄ := by
+  unfold read_checked_stop Full.Read.checkedStopReply
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
+  simp only [specGoal, Full.Read.scan] at hi
   rw [hm, ← hi]
   cases item with
   | Err e =>
@@ -53,18 +55,27 @@ private theorem checked_stop_raw (src : Slice U8) (s : full.Parser) (q : full.Re
         rw [post]
         rfl
 
-theorem checked_stop_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_checked_stop_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
-    (h : s.log.Valid) (le : q.pos.val ≤ (specSource src).length) :
-    checked_stop src s q ⦃ r out => StopPost (specSource src) q.pos.val s r out
-      (Full.checkedStopReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
-  apply WP.spec_mono (checked_stop_raw src s q ctx hm hc h)
+    (h : s.log.Valid) (le : q.pos.val ≤ (specSource src.src).length) :
+    read_checked_stop src s q ⦃ r out => StopPost (specSource src.src) q.pos.val s r out
+      (Full.Read.checkedStopReply src.spec ctx q.pos.val q.depth.val) ⦄ := by
+  apply WP.spec_mono (read_checked_stop_raw src s q ctx hm hc h)
   rintro ⟨r, out⟩ ⟨ext, post⟩
   refine ⟨ext, ?_⟩
   cases r with
   | Err e => exact post
   | Ok i =>
     obtain ⟨v, stop, tr, hit, rel, tokens⟩ := post
-    exact ⟨v, stop, tr, hit, ⟨Full.checkedStopReply_bounds le hit, rel⟩, tokens⟩
+    exact ⟨v, stop, tr, hit, ⟨Full.Read.checkedStopReply_bounds le hit, rel⟩, tokens⟩
+
+theorem checked_stop_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (le : q.pos.val ≤ (specSource src).length) :
+    checked_stop src s q ⦃ r out => StopPost (specSource src) q.pos.val s r out
+      (Full.checkedStopReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
+  rw [checked_stop]
+  simpa only [reader.Input.spec, Option.map_none, Full.Read.checkedStopReply_none] using
+    read_checked_stop_spec ⟨src, none⟩ s q ctx hm hc h le
 
 end seedbed_typescript.parser.jump
