@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.BindingElementRun
 import Spec.TypeScript.Lookahead
 
@@ -5,15 +8,15 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def propertyColon (src : Source) (mode : Mode) (pos : Nat) : Reply Token :=
-  match scan src pos .normal mode with
+def propertyColon (src : Read.Input) (mode : Mode) (pos : Nat) : Reply Token :=
+  match Doc.Reader.scan ⟨mode, src.entry⟩ src.bytes pos .normal with
   | .error d => .fail (.lexical d)
   | .ok t =>
     if t.kind = .colon then .hit t t.span.stop {tokens := [t]}
     else .fail .miss
 
-def hasPropertyColon (src : Source) (mode : Mode) (pos : Nat) : Bool :=
-  match scan src pos .normal mode with
+def hasPropertyColon (src : Read.Input) (mode : Mode) (pos : Nat) : Bool :=
+  match Doc.Reader.scan ⟨mode, src.entry⟩ src.bytes pos .normal with
   | .error _ => false
   | .ok t => t.kind == .colon
 
@@ -31,7 +34,7 @@ def renamedTarget (ctx : Context) (pos : Nat) (dots : Option Node) (key : Node)
   | .fail why => .fail why
   | .hit target p tr => propertyFinish ctx pos dots (some key) target p (first.append tr) (init p)
 
-def renamedKey (src : Source) (ctx : Context) (pos : Nat) (dots : Option Node)
+def renamedKey (src : Read.Input) (ctx : Context) (pos : Nat) (dots : Option Node)
     (first : Derivation) (key : Reply Node) (name init : Nat → Reply Node) : Reply Node :=
   match key with
   | .fail why => .fail why
@@ -41,7 +44,7 @@ def renamedKey (src : Source) (ctx : Context) (pos : Nat) (dots : Option Node)
     | .hit _ p colon => renamedTarget ctx pos dots node ((first.append tr).append colon) p
         (name p) init
 
-def propertyChoice (src : Source) (ctx : Context) (pos : Nat) (dots : Option Node)
+def propertyChoice (src : Read.Input) (ctx : Context) (pos : Nat) (dots : Option Node)
     (first : Derivation) (identifier key : Reply Node) (name init : Nat → Reply Node) :
     Reply Node :=
   match identifier with
@@ -51,7 +54,7 @@ def propertyChoice (src : Source) (ctx : Context) (pos : Nat) (dots : Option Nod
     if hasPropertyColon src ctx.mode next then renamedKey src ctx pos dots first key name init
     else propertyFinish ctx pos dots none node next (first.append tr) (init next)
 
-def bindingPropertyReply (src : Source) (ctx : Context) (pos : Nat) (rest : Reply Node)
+def bindingPropertyReply (src : Read.Input) (ctx : Context) (pos : Nat) (rest : Reply Node)
     (identifier key name init : Nat → Reply Node) : Reply Node :=
   match rest with
   | .fail .miss => propertyChoice src ctx pos none {} (identifier pos) (key pos) name init
@@ -59,22 +62,22 @@ def bindingPropertyReply (src : Source) (ctx : Context) (pos : Nat) (rest : Repl
   | .hit dots next tr => propertyChoice src ctx pos (some dots) tr (identifier next)
       (cutReply next (key next)) name init
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos next stop : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos next stop : Nat}
   {extra : Rule → Bool} {tr : Derivation} {node : Node} {dots key : Option Node}
 
 theorem eval_propertyColon :
-    eval (owner := .binding_property) src call ctx pos (tok .colon) =
+    Doc.eval (owner := .binding_property) src.entry src.bytes call ctx pos (tok .colon) =
       propertyColon src ctx.mode pos := by
-  rw [tok, eval, propertyColon]
-  cases scan src pos .normal ctx.mode with
+  rw [tok, Doc.eval, propertyColon]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t => by_cases hk : t.kind = .colon <;> simp [hk]
 
 theorem eval_negative_propertyColon :
-    eval (owner := .binding_property) src call ctx pos (.negative (tok .colon)) =
+    Doc.eval (owner := .binding_property) src.entry src.bytes call ctx pos (.negative (tok .colon)) =
       if hasPropertyColon src ctx.mode pos then .fail .miss else .hit () pos {} := by
-  rw [eval_negative, eval_propertyColon, propertyColon, hasPropertyColon]
-  cases scan src pos .normal ctx.mode with
+  rw [Doc.eval_negative, eval_propertyColon (src := src), propertyColon, hasPropertyColon]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t => by_cases hk : t.kind = .colon <;> simp [hk, negativeReply]
 
@@ -94,7 +97,7 @@ private def renamedProduction : Body .binding_property Node :=
     (.seq pair (.seq (.cut (tok .colon))
       (.seq (.cut (.ref .binding_name)) (opt (.ref .initializer))))))
 
-private def renamedReply (src : Source) (ctx : Context) (pos : Nat) (rest : Reply Node)
+private def renamedReply (src : Read.Input) (ctx : Context) (pos : Nat) (rest : Reply Node)
     (key name init : Nat → Reply Node) : Reply Node :=
   match rest with
   | .fail .miss => renamedKey src ctx pos none {} (key pos) name init
@@ -103,12 +106,12 @@ private def renamedReply (src : Source) (ctx : Context) (pos : Nat) (rest : Repl
     renamedKey src ctx pos (some dots) tr (cutReply next (key next)) name init
 
 private theorem eval_renamedProduction :
-    eval src call ctx pos renamedProduction =
+    Doc.eval src.entry src.bytes call ctx pos renamedProduction =
       renamedReply src ctx pos (call .rest_binding ctx pos) (call .property_name ctx)
         (call .binding_name ctx) (call .initializer ctx) := by
   dsimp only [renamedProduction]
-  rw [eval_tag, ite_eq_left (by rfl), eval_mapWithContext]
-  simp only [eval_opt, eval_propertyColon, eval, renamedReply]
+  rw [Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext]
+  simp only [Doc.eval_opt, eval_propertyColon (src := src), Doc.eval, renamedReply]
   cases call .rest_binding ctx pos with
   | fail why =>
     cases why
@@ -152,13 +155,13 @@ private def shorthandProduction : Body .binding_property Node :=
       (.seq (.negative (tok .colon)) (opt (.ref .initializer))))))
 
 theorem eval_bindingProperty :
-    eval src call ctx pos bindingProperty =
+    Doc.eval src.entry src.bytes call ctx pos bindingProperty =
       bindingPropertyReply src ctx pos (call .rest_binding ctx pos) (call .binding_identifier ctx)
         (call .property_name ctx) (call .binding_name ctx) (call .initializer ctx) := by
   rw [show bindingProperty = .choice shorthandProduction renamedProduction from rfl,
-    eval_choice, eval_renamedProduction, shorthandProduction,
-    eval_tag, ite_eq_left (by rfl), eval_mapWithContext]
-  simp only [eval_opt, eval_negative_propertyColon, eval, renamedReply, bindingPropertyReply]
+    Doc.eval_choice, eval_renamedProduction (src := src), shorthandProduction,
+    Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext]
+  simp only [Doc.eval_opt, eval_negative_propertyColon (src := src), Doc.eval, renamedReply, bindingPropertyReply]
   cases call .rest_binding ctx pos with
   | fail why =>
     cases why
@@ -189,13 +192,13 @@ theorem eval_bindingProperty :
       · rfl
 
 theorem run_incremental_binding_property (d : Nat) (he : extra .binding_property = true) :
-    run (incremental extra) src (d + 1) .binding_property ctx pos =
-      bindingPropertyReply src ctx pos (run (incremental extra) src d .rest_binding ctx pos)
-        (run (incremental extra) src d .binding_identifier ctx)
-        (run (incremental extra) src d .property_name ctx)
-        (run (incremental extra) src d .binding_name ctx)
-        (run (incremental extra) src d .initializer ctx) := by
-  rw [run, incremental_step (body := bindingProperty) he rfl]
-  exact eval_bindingProperty (call := run (incremental extra) src d)
+    Read.run (incremental extra) src (d + 1) .binding_property ctx pos =
+      bindingPropertyReply src ctx pos (Read.run (incremental extra) src d .rest_binding ctx pos)
+        (Read.run (incremental extra) src d .binding_identifier ctx)
+        (Read.run (incremental extra) src d .property_name ctx)
+        (Read.run (incremental extra) src d .binding_name ctx)
+        (Read.run (incremental extra) src d .initializer ctx) := by
+  rw [Read.incremental_step (body := bindingProperty) he rfl (by decide), Read.eval]
+  exact eval_bindingProperty (src := src) (call := Read.run (incremental extra) src d)
 
 end Spec.TypeScript.Full

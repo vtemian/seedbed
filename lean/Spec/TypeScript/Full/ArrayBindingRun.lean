@@ -1,15 +1,18 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ArrayItemsRun
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos start fuel : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos start fuel : Nat}
   {element : Nat → Reply Node} {items : Items Node} {extra : Rule → Bool}
 
-def arrayBindingFinish (src : Source) (ctx : Context) (start : Nat) (items : Items Node) :
+def arrayBindingFinish (src : Read.Input) (ctx : Context) (start : Nat) (items : Items Node) :
     Reply Node :=
-  match scan src items.span.stop .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes items.span.stop .normal with
   | .error e => .fail (.lexical e)
   | .ok right =>
     if right.kind = .rightBracket then
@@ -24,7 +27,7 @@ theorem arrayBindingFinish_committed :
   · simp
   split <;> simp
 
-def arrayBindingTail (src : Source) (ctx : Context) (start : Nat) (items : Items Node)
+def arrayBindingTail (src : Read.Input) (ctx : Context) (start : Nat) (items : Items Node)
     (element : Nat → Reply Node) (fuel : Nat) : Reply Node :=
   bindReply (arrayItemsRest src ctx.mode items element fuel)
     (fun done _ => arrayBindingFinish src ctx start done)
@@ -52,7 +55,7 @@ theorem bind_prepend {α β : Type} (first : Derivation) (a : Reply α)
     cases h : f v q <;> simp [bindReply, prependReply, h, Derivation.append]
 
 theorem arrayBindingTail_succ (progress : ArrayProgress src element)
-    (valid : items.span.stop ≤ src.length) (fuel : Nat) :
+    (valid : items.span.stop ≤ src.bytes.length) (fuel : Nat) :
     arrayBindingTail src ctx start items element (fuel + 1) =
       match arrayEntryReply src ctx.mode (element items.span.stop) with
       | .fail .miss => arrayBindingFinish src ctx start items
@@ -70,53 +73,53 @@ theorem arrayBindingTail_succ (progress : ArrayProgress src element)
     cases pair
     exact bind_prepend ..
 
-def arrayBindingReply (src : Source) (ctx : Context) (pos : Nat)
+def arrayBindingReply (src : Read.Input) (ctx : Context) (pos : Nat)
     (element : Nat → Reply Node) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok left =>
     if left.kind = .leftBracket then
       markReply .array_binding_pattern "brackets" pos
         (prependReply {tokens := [left]}
           (arrayBindingTail src ctx left.span.start (emptyArrayItems left.span.stop)
-            element (src.length - left.span.stop + 1)))
+            element (src.bytes.length - left.span.stop + 1)))
     else .fail .miss
 
 private theorem eval_arrayClose :
-    eval (owner := .array_binding_pattern) src call ctx pos (.cut (tok .rightBracket)) =
-      match scan src pos .normal ctx.mode with
+    Doc.eval (owner := .array_binding_pattern) src.entry src.bytes call ctx pos (.cut (tok .rightBracket)) =
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok right =>
         if right.kind = .rightBracket then .hit right right.span.stop {tokens := [right]}
         else .fail (.syntaxError pos) := by
-  rw [eval_cut, tok, eval]
-  cases scan src pos .normal ctx.mode with
+  rw [Doc.eval_cut, tok, Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t => by_cases hk : t.kind = .rightBracket <;> simp [hk, cutReply]
 
 theorem eval_arrayBindingPattern :
-    eval src call ctx pos arrayBindingPattern =
+    Doc.eval src.entry src.bytes call ctx pos arrayBindingPattern =
       arrayBindingReply src ctx pos (call .binding_element (ctx.enter .allowIn)) := by
   have active : enabled .array_binding_pattern ⟨"brackets", by decide⟩ ctx = true := rfl
-  rw [arrayBindingPattern, eval_tag, ite_eq_left active, eval_mapWithContext,
-    Form.delimited, eval, eval, tok, eval, arrayBindingReply]
-  cases scan src pos .normal ctx.mode with
+  rw [arrayBindingPattern, Doc.eval_tag, ite_eq_left active, Doc.eval_mapWithContext,
+    Form.delimited, Doc.eval, Doc.eval, tok, Doc.eval, arrayBindingReply]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok left =>
     by_cases hk : left.kind = .leftBracket
     · have he : left.kind ≠ .eof := by rw [hk]; decide
       simp only [ite_eq_left (And.intro hk he), ite_eq_left hk]
-      rw [eval, eval_cut, eval_within, eval_arrayItems]
-      simp only [Context.enter_mode, eval_ref, arrayBindingTail]
+      rw [Doc.eval, Doc.eval_cut, Doc.eval_within, eval_arrayItems (src := src)]
+      simp only [Context.enter_mode, Doc.eval_ref, arrayBindingTail]
       cases hi : arrayItemsRest src ctx.mode (emptyArrayItems left.span.stop)
-          (call .binding_element (ctx.enter .allowIn)) (src.length - left.span.stop + 1) with
+          (call .binding_element (ctx.enter .allowIn)) (src.bytes.length - left.span.stop + 1) with
       | fail why =>
         cases why
         case miss => exact False.elim (arrayItemsRest_committed hi)
         all_goals rfl
       | hit done next body =>
-        simp only [cutReply, eval_arrayClose, bindReply, arrayBindingFinish, arrayItemsRest_span hi]
-        cases scan src next .normal ctx.mode with
+        simp only [cutReply, eval_arrayClose (src := src), bindReply, arrayBindingFinish, arrayItemsRest_span hi]
+        cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes next .normal with
         | error => rfl
         | ok right =>
           by_cases ht : right.kind = .rightBracket <;> simp only [ht, ↓reduceIte] <;> rfl
@@ -124,10 +127,10 @@ theorem eval_arrayBindingPattern :
 
 theorem run_incremental_array_binding_pattern (d : Nat)
     (he : extra .array_binding_pattern = true) :
-    run (incremental extra) src (d + 1) .array_binding_pattern ctx pos =
+    Read.run (incremental extra) src (d + 1) .array_binding_pattern ctx pos =
       arrayBindingReply src ctx pos
-        (run (incremental extra) src d .binding_element (ctx.enter .allowIn)) := by
-  rw [run, incremental_step (body := arrayBindingPattern) he rfl]
-  exact eval_arrayBindingPattern (call := run (incremental extra) src d)
+        (Read.run (incremental extra) src d .binding_element (ctx.enter .allowIn)) := by
+  rw [Read.incremental_step (body := arrayBindingPattern) he rfl (by decide), Read.eval]
+  exact eval_arrayBindingPattern (src := src) (call := Read.run (incremental extra) src d)
 
 end Spec.TypeScript.Full

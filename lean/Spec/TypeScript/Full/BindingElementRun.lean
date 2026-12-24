@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.Incremental
 import Spec.TypeScript.Full.BindingEval
 
@@ -27,9 +30,9 @@ def bindingRestReply (ctx : Context) (pos : Nat) (rest : Reply Node)
   | .hit dots next first =>
     bindingNameFinish ctx pos (some dots) first (cutReply next (name next)) init
 
-def bindingElementReply (src : Source) (ctx : Context) (pos : Nat) (rest : Reply Node)
+def bindingElementReply (src : Read.Input) (ctx : Context) (pos : Nat) (rest : Reply Node)
     (name init : Nat → Reply Node) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .comma then
@@ -37,7 +40,7 @@ def bindingElementReply (src : Source) (ctx : Context) (pos : Nat) (rest : Reply
         ⟨[t], [⟨.binding_element, "elision", pos, t.span.stop⟩]⟩
     else bindingRestReply ctx pos rest name init
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos next stop : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos next stop : Nat}
   {extra : Rule → Bool} {tr : Derivation} {node : Node} {rest : Reply Node}
   {name init : Nat → Reply Node}
 
@@ -50,12 +53,12 @@ private def bindingItem : Body .binding_element Node :=
     Node.binding ctx dots none n value) (.seq pair (opt (.ref .initializer))))
 
 private theorem eval_bindingItem :
-    eval src call ctx pos bindingItem =
+    Doc.eval src.entry src.bytes call ctx pos bindingItem =
       bindingRestReply ctx pos (call .rest_binding ctx pos) (call .binding_name ctx)
         (call .initializer ctx) := by
   dsimp only [bindingItem]
-  rw [eval_tag, ite_eq_left (by rfl), eval_mapWithContext]
-  simp only [eval_opt, eval, bindingRestReply]
+  rw [Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext]
+  simp only [Doc.eval_opt, Doc.eval, bindingRestReply]
   cases call .rest_binding ctx pos with
   | fail why =>
     cases why
@@ -75,25 +78,25 @@ private theorem eval_bindingItem :
       cases optReply last (call .initializer ctx last) <;> rfl
 
 theorem eval_bindingElement :
-    eval src call ctx pos bindingElement =
+    Doc.eval src.entry src.bytes call ctx pos bindingElement =
       bindingElementReply src ctx pos (call .rest_binding ctx pos)
         (call .binding_name ctx) (call .initializer ctx) := by
   rw [show bindingElement = .choice (elision ⟨"elision", by decide⟩) bindingItem from rfl,
-    eval_choice, eval_bindingItem, elision, eval_tag, ite_eq_left (by rfl),
-    eval_mapWithContext, eval, eval_here, bindingElementReply]
-  simp only [tok, eval]
-  cases scan src pos .normal ctx.mode with
+    Doc.eval_choice, eval_bindingItem (src := src), elision, Doc.eval_tag, ite_eq_left (by rfl),
+    Doc.eval_mapWithContext, Doc.eval, Doc.eval_here, bindingElementReply]
+  simp only [tok, Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hc : t.kind = .comma <;> simp [hc, choiceReply, markReply, Derivation.append]
 
 theorem run_incremental_binding_element (d : Nat) (he : extra .binding_element = true) :
-    run (incremental extra) src (d + 1) .binding_element ctx pos =
-      bindingElementReply src ctx pos (run (incremental extra) src d .rest_binding ctx pos)
-        (run (incremental extra) src d .binding_name ctx)
-        (run (incremental extra) src d .initializer ctx) := by
-  rw [run, incremental_step (body := bindingElement) he rfl]
-  exact eval_bindingElement (call := run (incremental extra) src d)
+    Read.run (incremental extra) src (d + 1) .binding_element ctx pos =
+      bindingElementReply src ctx pos (Read.run (incremental extra) src d .rest_binding ctx pos)
+        (Read.run (incremental extra) src d .binding_name ctx)
+        (Read.run (incremental extra) src d .initializer ctx) := by
+  rw [Read.incremental_step (body := bindingElement) he rfl (by decide), Read.eval]
+  exact eval_bindingElement (src := src) (call := Read.run (incremental extra) src d)
 
 theorem bindingRestReply_cut (dots : Node) (h : name next = .fail .miss) :
     bindingRestReply ctx pos (.hit dots next tr) name init = .fail (.syntaxError next) := by
@@ -132,7 +135,7 @@ private theorem bindingRestReply_kind (hit : bindingRestReply ctx pos rest name 
 theorem bindingElementReply_omitted_iff
     (hit : bindingElementReply src ctx pos rest name init = .hit node stop tr) :
     node.kind = .omittedExpression ↔
-      ∃ t : Token, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .comma ∧
+      ∃ t : Token, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧ t.kind = .comma ∧
         node.span = ⟨pos, pos⟩ ∧ stop = t.span.stop ∧
         tr = ⟨[t], [⟨.binding_element, "elision", pos, t.span.stop⟩]⟩ := by
   unfold bindingElementReply at hit
