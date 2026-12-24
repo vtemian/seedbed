@@ -8,26 +8,26 @@ namespace seedbed_typescript.parser.driver.comma
 open Spec.TypeScript
 open list (Head)
 
-theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
+theorem tail_spec (src : reader.Input) (s t : full.Parser) (o : Owner) (head : Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (depth fuel : Nat) (h : s.log.Valid) (ih : Children src depth)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
-    (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
+    (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - items.span.stop < fuel)
+    (bound : src.spec.bytes.length - items.span.stop < fuel)
     (publish : o.canPublish := by exact True.intro) :
     next src t.mode o head ⦃ k => Delivers src (depth + 1)
-      (relatedPost (o.rel (specSource src)) s (Initial.prependReply first
-        (Full.commaCollect (specSource src) ctx items (o.read src ctx depth)
-          (o.doneWith (specSource src) ctx head.start.val)))) k t ⦄ := by
+      (relatedPost (o.rel src.spec) s (Initial.prependReply first
+        (Full.commaCollect src.spec ctx items (o.read src ctx depth)
+          (o.doneWith src.spec ctx head.start.val)))) k t ⦄ := by
   induction fuel generalizing t head items first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have itemEnd : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
-    have hi : items.span.stop ≤ (specSource src).length := by rw [itemEnd]; exact valid.rel.bounds.2
-    have progress : Full.ArrayProgress (specSource src) (o.read src ctx depth) :=
+    have hi : items.span.stop ≤ src.spec.bytes.length := by rw [itemEnd]; exact valid.rel.bounds.2
+    have progress : Full.ArrayProgress src.spec (o.read src ctx depth) :=
       o.progress src ctx depth
     rw [Full.commaCollect_step progress.comma]
     apply WP.spec_mono (next_spec src t.mode o head ctx depth mode)
@@ -41,8 +41,8 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
     have ih' : Children src (child head).depth.val := hd.symm ▸ ih
     apply Delivers.call room (ih'.cursorNode (q := child head) o.item o.acceptsCursor mode hc ext.2.1)
     intro r u post
-    change dispatch.StagePost (dispatch.CursorValue (specSource src) head.items.span.stop.val) t r u
-      (nodeRun (specSource src) head.depth.val o.item ctx head.items.span.stop.val) at post
+    change dispatch.StagePost (dispatch.CursorValue src.spec head.items.span.stop.val) t r u
+      (nodeRun src.spec head.depth.val o.item ctx head.items.span.stop.val) at post
     rw [hd, ← called, ← itemEnd] at post
     obtain ⟨more, reply⟩ := post
     have grow := ext.trans more

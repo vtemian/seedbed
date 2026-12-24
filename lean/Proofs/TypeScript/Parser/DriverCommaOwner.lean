@@ -35,12 +35,12 @@ def Owner.rel : (o : Owner) → Source → full.Parser → dispatch.Value → o.
   | .Properties => dispatch.ItemsValue
   | .Enclosed _ => dispatch.DelimitedValue
 
-def Owner.doneWith : (o : Owner) → Source → Initial.Context → Nat →
+def Owner.doneWith : (o : Owner) → Full.Read.Input → Initial.Context → Nat →
     Initial.Items Full.Node → Initial.Reply o.output
   | .Index => Full.indexFinish
-  | .Heritage e => Full.heritageFinish e
+  | .Heritage e => fun src => Full.heritageFinish e src.bytes
   | .Attributes a l => Full.attributeFinish a l
-  | .Declarations kind => Full.variableFinish kind.spec false
+  | .Declarations kind => fun src => Full.variableFinish kind.spec false src.bytes
   | .Properties => fun _ _ _ => Full.propertyDone
   | .Enclosed p => Full.enclosedFinish p.form
 
@@ -63,19 +63,19 @@ theorem Owner.acceptsCursor (o : Owner) : nodeLike o.item = true := by
   | Properties => rfl
   | Enclosed p => cases p <;> rfl
 
-def Owner.read (o : Owner) (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :
+def Owner.read (o : Owner) (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :
     Nat → Initial.Reply Full.Node :=
-  let raw := nodeRun (specSource src) depth o.item ctx
+  let raw := nodeRun src.spec depth o.item ctx
   match o with
   | .Index => raw
   | .Heritage _ => raw
   | .Attributes _ _ => raw
   | .Declarations _ => raw
-  | .Properties => Full.propertyRead (specSource src) ctx raw
+  | .Properties => Full.propertyRead src.spec ctx raw
   | .Enclosed _ => raw
 
-theorem Owner.progress (o : Owner) (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :
-    Full.ArrayProgress (specSource src) (o.read src ctx depth) := by
+theorem Owner.progress (o : Owner) (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :
+    Full.ArrayProgress src.spec (o.read src ctx depth) := by
   cases o with
   | Index => exact nodeProgress .Parameter rfl
   | Heritage _ => exact nodeProgress .HeritageElement rfl
@@ -88,14 +88,14 @@ theorem Owner.progress (o : Owner) (src : Slice U8) (ctx : Initial.Context) (dep
     | Parameters => exact nodeProgress .Parameter rfl
     | TypeParameters => exact nodeProgress .TypeParameter rfl
 
-theorem finish_spec {src : Slice U8} {s t : full.Parser} {head : Head}
+theorem finish_spec {src : reader.Input} {s t : full.Parser} {head : Head}
     {ctx : Initial.Context} {items : Initial.Items Full.Node} {first : Initial.Derivation}
     {depth : Nat} (o : Owner) (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t items)
+    (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
     (hc : head.context = full.project ctx) (publish : o.canPublish) :
-    finish src t o head ⦃ k u => Delivers src depth (relatedPost (o.rel (specSource src)) s
-      (Initial.prependReply first (o.doneWith (specSource src) ctx head.start.val items))) k u ⦄ := by
+    finish src t o head ⦃ k u => Delivers src depth (relatedPost (o.rel src.spec) s
+      (Initial.prependReply first (o.doneWith src.spec ctx head.start.val items))) k u ⦄ := by
   cases o with
   | Index =>
     rw [finish]

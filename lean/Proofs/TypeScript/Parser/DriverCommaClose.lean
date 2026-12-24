@@ -29,16 +29,16 @@ private theorem closeGoal_eq (f : Enclosure) : specGoal (closeGoal f) = f.form.c
 private theorem closeToken_eq (f : Enclosure) : specTokenKind (closeToken f) = f.form.closing := by
   cases f <;> rfl
 
-theorem close_enclosed_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem close_enclosed_spec (src : reader.Input) (t : full.Parser) (head : Head) (ctx : Initial.Context)
     (f : Enclosure) {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
     (lo : head.start.val ≤ head.items.span.start.val)
-    (rel : full.ItemsRel (specSource src) t head.items v head.items.span.stop.val) :
+    (rel : full.ItemsRel src.spec t head.items v head.items.span.stop.val) :
     close_enclosed src t head f ⦃ next out => ∃ r, next = .Done r ∧
-      dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r out
-        (Full.enclosedFinish f.form (specSource src) ctx head.start.val v) ⦄ := by
+      dispatch.StagePost (dispatch.DelimitedValue src.spec) t r out
+        (Full.enclosedFinish f.form src.spec ctx head.start.val v) ⦄ := by
   have stop : v.span.stop = head.items.span.stop.val := congrArg Span.stop rel.span
   simp only [close_enclosed, closing_eq, Std.bind_ok, Full.enclosedFinish]
-  apply WP.spec_bind (scanner.scan_correct src head.items.span.stop (closeGoal f) t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src head.items.span.stop (closeGoal f) t.mode)
   intro item hi
   rw [closeGoal_eq] at hi
   rw [hm, stop, ← hi]
@@ -60,7 +60,7 @@ theorem close_enclosed_spec (src : Slice U8) (t : full.Parser) (head : Head) (ct
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact ⟨_, rfl, .refl h, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h))⟩
     have ext := full.Extends.append_log (s := t) hv ht
-    have bounds := (Initial.scan_valid (t := specToken right) hi.symm).1.1.bounds
+    have bounds := (reader.scan_valid (t := specToken right) hi.symm).1.1.bounds
     let span : text.Span := ⟨head.start, right.span.stop⟩
     change ok (Step.Done (.Ok (.Delimited span head.items)), { t with log }) ⦃ next out => _ ⦄
     rw [WP.spec_ok]
@@ -68,13 +68,13 @@ theorem close_enclosed_spec (src : Slice U8) (t : full.Parser) (head : Head) (ct
       ⟨_, _, rfl, ⟨rfl, rfl, lo, bounds.1, bounds.2, rel⟩⟩, ?_⟩
     simp [ht]
 
-theorem close_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem close_spec (src : reader.Input) (t : full.Parser) (head : Head) (ctx : Initial.Context)
     {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
     (lo : head.start.val ≤ head.items.span.start.val)
-    (rel : full.ItemsRel (specSource src) t head.items v head.items.span.stop.val) :
+    (rel : full.ItemsRel src.spec t head.items v head.items.span.stop.val) :
     close src t head ⦃ next out => ∃ r, next = .Done r ∧
-      dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r out
-        (Full.enclosedFinish .parameters (specSource src) ctx head.start.val v) ⦄ :=
+      dispatch.StagePost (dispatch.DelimitedValue src.spec) t r out
+        (Full.enclosedFinish .parameters src.spec ctx head.start.val v) ⦄ :=
   close_enclosed_spec src t head ctx .Parameters hm h lo rel
 
 end seedbed_typescript.parser.driver.comma

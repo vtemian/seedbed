@@ -33,19 +33,19 @@ theorem begin_eq (saved : Usize) (q : full.Request) (left : text.Span) :
     «begin» saved q left = ok ⟨saved, left.start, q.depth, q.context,
       ⟨⟨left.stop, left.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩ := rfl
 
-theorem append_spec (src : Slice U8) (s : full.Parser) (head : Head) (item : full.Parsed)
+theorem append_spec (src : reader.Input) (s : full.Parser) (head : Head) (item : full.Parsed)
     (stop : Usize) (trailing : Bool) {v : Initial.Items Full.Node} {value : Full.Node}
-    (h : head.Valid (specSource src) s v) (means : full.Means (specSource src) s item.id value)
-    (lt : head.items.span.stop.val < stop.val) (hi : stop.val ≤ (specSource src).length) :
+    (h : head.Valid src.spec s v) (means : full.Means src.spec s item.id value)
+    (lt : head.items.span.stop.val < stop.val) (hi : stop.val ≤ src.spec.bytes.length) :
     append head item stop trailing ⦃ next =>
       next.saved = head.saved ∧ next.start = head.start ∧ next.depth = head.depth ∧
       next.context = head.context ∧ next.items.trailing_comma = trailing ∧
-      next.Valid (specSource src) s ⟨⟨v.span.start, stop.val⟩, v.values ++ [value], trailing⟩ ⦄ := by
+      next.Valid src.spec s ⟨⟨v.span.start, stop.val⟩, v.values ++ [value], trailing⟩ ⦄ := by
   unfold append
   have room := Nat.lt_of_le_of_lt h.size lt
   step with alloc.vec.Vec.push_spec head.items.values item.id (by scalar_tac) as ⟨xs, hx⟩
   let items : full.Items := ⟨⟨head.items.span.start, stop⟩, xs, trailing⟩
-  have ids : full.Resolved (specSource src) s xs.val (v.values ++ [value]) := by
+  have ids : full.Resolved src.spec s xs.val (v.values ++ [value]) := by
     rw [hx]
     exact h.ids.push means
   have size : xs.val.length ≤ stop.val := by

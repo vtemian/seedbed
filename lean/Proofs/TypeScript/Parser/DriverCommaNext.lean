@@ -18,12 +18,12 @@ private theorem request_eq (o : Owner) (head : Head) :
   | Properties => rfl
   | Enclosed p => cases p <;> rfl
 
-theorem next_spec (src : Slice U8) (mode : token.Mode) (o : Owner) (head : Head)
+theorem next_spec (src : reader.Input) (mode : token.Mode) (o : Owner) (head : Head)
     (ctx : Initial.Context) (depth : Nat) (hm : ctx.mode = specMode mode) :
     next src mode o head ⦃ k =>
       let a := o.read src ctx depth head.items.span.stop.val
       (k = .Call (.Node o.item) (child head) (.Comma o head) ∧
-        a = nodeRun (specSource src) depth o.item ctx head.items.span.stop.val) ∨
+        a = nodeRun src.spec depth o.item ctx head.items.span.stop.val) ∨
       (∃ e, k = .Done (.Err (.Parse (.Lexical e))) ∧ a = .fail (.lexical (specLexError e))) ∨
       (∃ p : Usize, k = .Done (.Err (.Parse (.SyntaxError p))) ∧
         a = .fail (.syntaxError p.val)) ⦄ := by
@@ -42,7 +42,7 @@ theorem next_spec (src : Slice U8) (mode : token.Mode) (o : Owner) (head : Head)
     exact .inl (by constructor <;> trivial)
   | Properties =>
     simp only [next, Std.bind_ok, ↓reduceIte, Owner.read, Full.propertyRead]
-    apply WP.spec_bind (scanner.scan_correct src head.items.span.stop .Normal mode)
+    apply WP.spec_bind (reader.scan_doc_spec src head.items.span.stop .Normal mode)
     intro item hi
     simp only [specGoal, ← hm] at hi
     rw [← hi]

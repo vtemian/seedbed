@@ -44,14 +44,14 @@ private theorem emit_spec (src : Source) (s : full.Parser) (f : Form) (context :
     cases f <;> simp only [compoundKind, hc, rel.2] <;> rfl
   · cases f <;> rfl
 
-theorem close_spec (src : Slice U8) (s : full.Parser) (f : Form) (context : full.Context)
+theorem close_spec (src : reader.Input) (s : full.Parser) (f : Form) (context : full.Context)
     (start : Usize) (items : full.Items) (ctx : Initial.Context) {v : Initial.Items Full.Node}
     (hm : ctx.mode = specMode s.mode) (hc : context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (lo : start.val ≤ items.span.stop.val)
-    (rel : full.ItemsRel (specSource src) s items v items.span.stop.val) :
+    (rel : full.ItemsRel src.spec s items v items.span.stop.val) :
     close src s (f, context) start items ⦃ next out => ∃ r, next = .Done r ∧
-      dispatch.StagePost (NodeValue (specSource src)) s r out
-        (Full.compoundClose f.target (specSource src) ctx start.val v items.span.stop.val) ⦄ := by
+      dispatch.StagePost (NodeValue src.spec) s r out
+        (Full.compoundClose f.target src.spec ctx start.val v items.span.stop.val) ⦄ := by
   have probe : context.type_probe = ctx.flags.typeProbe := by rw [hc]; rfl
   have unfold_close : close src s (f, context) start items = (do
       let (r, u) ← type_close.read src s items.span.stop (closeToken f) ctx.flags.typeProbe
@@ -79,7 +79,7 @@ theorem close_spec (src : Slice U8) (s : full.Parser) (f : Form) (context : full
     obtain ⟨right, q, last, hit, ⟨endEq, rfl, le, bound⟩, seen⟩ := post
     rw [hit]
     simp only [Initial.cutReply, Initial.bindReply, endEq]
-    apply WP.spec_mono (emit_spec (specSource src) u f context ⟨start, stop⟩ items ctx
+    apply WP.spec_mono (emit_spec src.spec u f context ⟨start, stop⟩ items ctx
       hc more.2.1 h32 ⟨lo.trans le, bound⟩ (rel.grow more.2.2.1))
     rintro ⟨next, out⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, nodeRel⟩)⟩
     · exact ⟨_, rfl, more.trans grow, Or.inl size⟩
