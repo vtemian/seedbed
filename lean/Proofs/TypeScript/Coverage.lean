@@ -51,6 +51,7 @@ import Proofs.TypeScript.Parser.Cut
 import Proofs.TypeScript.Parser.Encoding
 import Proofs.TypeScript.Parser.Dispatch
 import Proofs.TypeScript.Parser.Driver
+import Proofs.TypeScript.Parser.DriverReady
 import Proofs.TypeScript.Parser.StageNegative
 import Proofs.TypeScript.Parser.StageChoice
 import Proofs.TypeScript.Parser.Expressions
@@ -647,6 +648,17 @@ theorem coverage.probe_incremental : ∀ (src : Slice U8) (s : parser.full.Parse
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
           (parser.rule.decode d) ctx q.pos.val) ⦄ :=
   @parser.driver.probe_incremental_spec
+
+open Spec.TypeScript in
+theorem coverage.probe_complete : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (k : parser.rule.Rule) (ctx : Initial.Context)
+    (_ : ctx.mode = specMode s.mode) (_ : parser.driver.EntryContext (specSource src) s (parser.rule.decode k) q.context ctx)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.driver.probe_incremental src s q k ⦃ r out =>
+      parser.dispatch.CompletePost
+        (parser.driver.EntryRel (specSource src) q.pos.val (parser.rule.decode k)) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val (parser.rule.decode k) ctx q.pos.val) ⦄ :=
+  @parser.driver.probe_complete_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_negative : ∀ (src : Slice U8) (s : parser.full.Parser)
