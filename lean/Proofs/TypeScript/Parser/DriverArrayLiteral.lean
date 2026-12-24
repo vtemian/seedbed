@@ -19,11 +19,11 @@ private def itemsRule : Form → rule.ItemsRule
   | .Array => .ArrayElements
   | .Object => .PropertyList
 
-private def itemsRun (f : Form) (src : Source) (d : Nat) (ctx : Initial.Context) :
+private def itemsRun (f : Form) (src : Full.Read.Input) (d : Nat) (ctx : Initial.Context) :
     Nat → Initial.Reply (Initial.Items Full.Node) :=
   match f with
-  | .Array => Initial.run (Full.incremental Full.driverRules) src d .array_elements ctx
-  | .Object => Initial.run (Full.incremental Full.driverRules) src d .property_list ctx
+  | .Array => Full.Read.run (Full.incremental Full.driverRules) src d .array_elements ctx
+  | .Object => Full.Read.run (Full.incremental Full.driverRules) src d .property_list ctx
 
 private theorem opening_eq (f : Form) : opening f = ok (openToken f) := by
   cases f <;> rfl
@@ -34,11 +34,11 @@ private theorem openToken_eq (f : Form) : specTokenKind (openToken f) = f.target
 private theorem items_rule_eq (f : Form) : items_rule f = ok (itemsRule f) := by
   cases f <;> rfl
 
-variable {src : Source} {d pos : Nat} {ctx : Initial.Context} {s t : full.Parser} {v : Reply}
+variable {src : Full.Read.Input} {d pos : Nat} {ctx : Initial.Context} {s t : full.Parser} {v : Reply}
 
 private theorem post_items (f : Form) :
     dispatch.StagePost (EntryRel src pos (rule.decode (.Items (itemsRule f)))) s v t
-      (Initial.run (Full.incremental Full.driverRules) src d
+      (Full.Read.run (Full.incremental Full.driverRules) src d
         (rule.decode (.Items (itemsRule f))) ctx pos) ↔
     dispatch.StagePost (dispatch.ItemsValue src) s v t (itemsRun f src d ctx pos) := by
   cases f <;> rfl
@@ -62,20 +62,20 @@ private theorem run_literal (f : Form) (d : Nat) :
   | Array => exact Full.run_incremental_array_literal (extra := Full.driverRules) (ctx := ctx) d rfl
   | Object => exact Full.run_incremental_object_literal (extra := Full.driverRules) (ctx := ctx) d rfl
 
-private theorem after_elements_spec (src : Slice U8) (s t u : full.Parser) (q : full.Request)
+private theorem after_elements_spec (src : reader.Input) (s t u : full.Parser) (q : full.Request)
     (f : Form) (ctx : Initial.Context) (left : token.Token) (multi : Bool) (r : Reply)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [left]) (lo : left.span.start.val ≤ left.span.stop.val)
-    (post : dispatch.StagePost (dispatch.ItemsValue (specSource src)) t r u
-      (itemsRun f (specSource src) q.depth.val ctx left.span.stop.val)) :
+    (post : dispatch.StagePost (dispatch.ItemsValue src.spec) t r u
+      (itemsRun f src.spec q.depth.val ctx left.span.stop.val)) :
     after_elements src u ⟨f, s.log.live, left.span, q.context, multi⟩ r ⦃ next out =>
       Delivers src (q.depth.val + 1) (nodePost src s
         (Initial.markReply f.target.rule f.target.label.val q.pos.val
           (Initial.prependReply {tokens := [specToken left]}
-            (Full.collectionFinish f.target (specSource src) ctx left.span.start.val multi
+            (Full.collectionFinish f.target src.spec ctx left.span.start.val multi
               (Initial.cutReply left.span.stop.val
-                (itemsRun f (specSource src) q.depth.val ctx left.span.stop.val)))))) next out ⦄ := by
+                (itemsRun f src.spec q.depth.val ctx left.span.stop.val)))))) next out ⦄ := by
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
   cases r with
@@ -115,14 +115,14 @@ private theorem after_elements_spec (src : Slice U8) (s t u : full.Parser) (q : 
       Full.collectionClose_settled closed
     simp [tokens, ht, Initial.Derivation.append]
 
-theorem literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Form)
+theorem literal_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : Form)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     literal src s q f ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (nodeRun (specSource src) (q.depth.val + 1) f.rule ctx q.pos.val)) next t ⦄ := by
+      (nodeRun src.spec (q.depth.val + 1) f.rule ctx q.pos.val)) next t ⦄ := by
   rw [run_literal f q.depth.val, Full.collectionReply]
   unfold literal
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -132,7 +132,7 @@ theorem literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : 
     apply Delivers.done
     exact ⟨.refl h, rfl⟩
   | Ok left =>
-    have bounds := primary.scanned_bounds (x := left) hs.symm
+    have bounds := reader.scanned_bounds (x := left) hs.symm
     simp only [specScan, opening_eq, Std.bind_ok, kind_ne, openToken_eq,
       show (specToken left).kind = specTokenKind left.kind by rfl,
       show (specToken left).span.stop = left.span.stop.val by rfl]
@@ -142,7 +142,7 @@ theorem literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : 
       apply Delivers.done
       exact ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left hl, Bool.false_eq_true, ↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src left.span.stop .Normal s.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src left.span.stop .Normal s.mode)
     intro peek hp
     simp only [specGoal, ← hm] at hp
     rw [← hp]

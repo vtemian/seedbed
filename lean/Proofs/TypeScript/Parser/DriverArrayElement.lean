@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.array
 
 open Spec.TypeScript
 
-private theorem after_keep {src : Slice U8} {s : full.Parser} {q : full.Request} {r : Reply}
+private theorem after_keep {src : reader.Input} {s : full.Parser} {q : full.Request} {r : Reply}
     (hne : r ≠ .Err (.Parse .Miss)) : resume src s (.AfterSpread q) r = ok (.Done r, s) := by
   cases r with
   | Ok => simp only [resume, after_spread_choice, Std.bind_ok]
@@ -16,21 +16,21 @@ private theorem after_keep {src : Slice U8} {s : full.Parser} {q : full.Request}
     | Pending => simp only [resume, after_spread_choice, Std.bind_ok]
     | Parse e => cases e <;> first | exact False.elim (hne rfl) | simp only [resume, after_spread_choice, Std.bind_ok]
 
-private theorem choice_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (owner : Rule)
+private theorem choice_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (owner : Rule)
     (ctx other : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (mode : other.mode = specMode s.mode)
     (context : (q.freshAt q.pos).context = full.project other)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.spreadChoice owner q.pos.val
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
         .spread_element ctx q.pos.val)
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
         .assignment_expression other q.pos.val)))
       (.Call (.Node .SpreadElement) q (.AfterSpread (q.freshAt q.pos))) s := by
   apply Delivers.call (Nat.lt_succ_self _) (ih.cursorNode (q := q) .SpreadElement rfl hm hc h)
   intro r t post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec q.pos.val) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .spread_element ctx q.pos.val) at post
   by_cases miss : r = .Err (.Parse .Miss)
   · subst r
@@ -47,11 +47,11 @@ private theorem choice_spec (src : Slice U8) (s : full.Parser) (q : full.Request
   · rw [after_keep miss, WP.spec_ok, Full.spreadChoice]
     exact Delivers.done ((dispatch.StagePost.tagged post owner "spread" q.pos.val).keep miss _)
 
-theorem argument_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem argument_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     argument q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .argument ctx q.pos.val)) next s ⦄ := by
   let inner := (ctx.enter .allowIn).enter .expression
   let child := { q with context :=
@@ -78,15 +78,15 @@ private theorem element_post {src : Source} {pos : Nat} {s t : full.Parser} {r :
     rw [dispatch.ElementValue, ite_eq_right (ordinary v q tr hit)]
     exact rel
 
-theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem element_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     element src s q ⦃ next t => Delivers src (q.depth.val + 1) (binding_element.result src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .array_element ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_array_element _ rfl, Full.arrayElementReply]
   unfold element
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hi
   simp only [specGoal, ← hm] at hi
   rw [← hi]
@@ -96,9 +96,9 @@ theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.done
     exact ⟨.refl h, rfl⟩
   | Ok token =>
-    have scan : Initial.scan (specSource src) q.pos.val .normal ctx.mode =
+    have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal =
         .ok (specToken token) := hi.symm
-    have bounds := (Initial.scan_valid scan).1.1.bounds
+    have bounds := (reader.scan_valid scan).1.1.bounds
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken token).kind = specTokenKind token.kind by rfl,
       show specTokenKind .Comma = .comma by rfl]

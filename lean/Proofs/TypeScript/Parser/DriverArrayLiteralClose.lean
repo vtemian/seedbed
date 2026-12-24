@@ -36,17 +36,17 @@ private theorem build_span (f : Form) (ctx : Initial.Context) (span : Span)
     (f.target.build ctx span v multi).span = span := by
   cases f <;> rfl
 
-theorem close_spec (src : Slice U8) (t : full.Parser) (head : Literal) (items : full.Items)
+theorem close_spec (src : reader.Input) (t : full.Parser) (head : Literal) (items : full.Items)
     (ctx : Initial.Context) {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode)
     (hc : head.context = full.project ctx) (h : t.log.Valid) (h32 : U32.max < Usize.max)
     (lo : head.left.start.val ≤ items.span.stop.val)
-    (rel : full.ItemsRel (specSource src) t items v items.span.stop.val) :
+    (rel : full.ItemsRel src.spec t items v items.span.stop.val) :
     close src t head items ⦃ next out => ∃ r, next = .Done r ∧
-      dispatch.StagePost (NodeValue (specSource src)) t r out
-        (Full.collectionClose head.form.target (specSource src) ctx head.left.start.val
+      dispatch.StagePost (NodeValue src.spec) t r out
+        (Full.collectionClose head.form.target src.spec ctx head.left.start.val
           head.multi_line v items.span.stop.val) ⦄ := by
   unfold close Full.collectionClose
-  apply WP.spec_bind (scanner.scan_correct src items.span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src items.span.stop .Normal t.mode)
   intro item hi
   simp only [specGoal, ← hm] at hi
   rw [← hi]
@@ -68,15 +68,15 @@ theorem close_spec (src : Slice U8) (t : full.Parser) (head : Literal) (items : 
       exact ⟨_, rfl, .refl h, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h))⟩
     simp only [literal_kind_eq, Std.bind_ok]
     have ext := full.Extends.append_log (s := t) hv ht
-    have bounds := (Initial.scan_valid (t := specToken right) hi.symm).1.1.bounds
+    have bounds := (reader.scan_valid (t := specToken right) hi.symm).1.1.bounds
     let u := { t with log }
     let node : full.Node :=
       ⟨⟨head.left.start, right.span.stop⟩, head.context, literalKind head.form items head.multi_line⟩
     let value := head.form.target.build ctx (specSpan node.span) v head.multi_line
-    have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+    have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
         node = some value := by
       have span : node.span.start.val ≤ node.span.stop.val ∧
-          node.span.stop.val ≤ (specSource src).length := ⟨Nat.le_trans lo bounds.1, bounds.2⟩
+          node.span.stop.val ≤ src.spec.bytes.length := ⟨Nat.le_trans lo bounds.1, bounds.2⟩
       rw [full.decodeNode, ite_eq_left span]
       dsimp only [node, value]
       cases head.form <;> simp only [literalKind, hc, rel.2] <;> rfl

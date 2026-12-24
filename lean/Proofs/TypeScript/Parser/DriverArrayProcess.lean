@@ -20,33 +20,33 @@ def Processed (owner : Owner) (src : Source) (s : full.Parser) (head : Head)
       next.Valid src out (Full.pushArray items value stop (flag.getD true)) ∧
       out.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {items : Initial.Items Full.Node}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {items : Initial.Items Full.Node}
   {value : Full.Node} {p : full.Parsed} {first : Initial.Derivation} {mode : Mode}
 
 private theorem append_entry (owner : Owner) {stop : Usize} {flag : Option Bool}
-    (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
-    (means : full.Means (specSource src) t p.id value)
-    (lt : head.items.span.stop.val < stop.val) (hi : stop.val ≤ (specSource src).length)
+    (ext : full.Extends s t) (valid : head.Valid src.spec t items)
+    (means : full.Means src.spec t p.id value)
+    (lt : head.items.span.stop.val < stop.val) (hi : stop.val ≤ src.spec.bytes.length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     append head p stop (flag.getD true) owner ⦃ next =>
-      Processed owner (specSource src) s head items (.hit (value, flag) stop.val first) next t ⦄ := by
+      Processed owner src.spec s head items (.hit (value, flag) stop.val first) next t ⦄ := by
   apply WP.spec_mono (append_spec src t head p stop (flag.getD true) owner valid means lt hi)
   rintro next ⟨after, call, saved, start, depth, context, ok⟩
   exact ⟨ext, Or.inr ⟨after, _, _, _, _, rfl, call, saved, start, depth, context, ok, tokens⟩⟩
 
 private theorem separator_spec (owner : Owner) {endAt : Usize}
-    (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
+    (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (hm : mode = specMode t.mode)
-    (means : full.Means (specSource src) t p.id value)
+    (means : full.Means src.spec t p.id value)
     (ordinary : value.kind ≠ .omittedExpression)
     (lt : head.items.span.stop.val < endAt.val)
-    (hi : endAt.val ≤ (specSource src).length)
+    (hi : endAt.val ≤ src.spec.bytes.length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
-    separator src t head ⟨p, endAt⟩ owner ⦃ next out => Processed owner (specSource src) s head items
-      (Full.arrayEntryReply (specSource src) mode (.hit value endAt.val first)) next out ⦄ := by
+    separator src t head ⟨p, endAt⟩ owner ⦃ next out => Processed owner src.spec s head items
+      (Full.arrayEntryReply src.spec mode (.hit value endAt.val first)) next out ⦄ := by
   unfold separator
   rw [Full.arrayEntryReply, ite_eq_right ordinary]
-  apply WP.spec_bind (scanner.scan_correct src endAt .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src endAt .Normal t.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -71,9 +71,9 @@ private theorem separator_spec (owner : Owner) {endAt : Usize}
       · simp only [ite_eq_right hr, failed, Std.bind_ok, WP.spec_ok]
         exact ⟨ext, Or.inl ⟨.SyntaxError endAt, rfl, (fun bad => nomatch bad), rfl⟩⟩
     simp only [ite_eq_left hc]
-    have scan : Initial.scan (specSource src) endAt.val .normal mode = .ok (specToken x) :=
+    have scan : Initial.Doc.Reader.scan ⟨mode, src.spec.entry⟩ src.spec.bytes endAt.val .normal = .ok (specToken x) :=
       hs.symm
-    have order := Initial.scan_progress scan (by
+    have order := reader.scan_progress scan (by
       change specTokenKind x.kind ≠ .eof
       rw [hc]
       decide)
@@ -92,13 +92,13 @@ private theorem separator_spec (owner : Owner) {endAt : Usize}
     exact done
 
 theorem process_hit (owner : Owner) {x : dispatch.Value} {start stop : Nat}
-    (ext : full.Extends s t) (valid : head.Valid (specSource src) s items)
+    (ext : full.Extends s t) (valid : head.Valid src.spec s items)
     (hm : mode = specMode t.mode)
-    (rel : dispatch.ElementValue (specSource src) start t x value stop)
-    (lt : head.items.span.stop.val < stop) (hi : stop ≤ (specSource src).length)
+    (rel : dispatch.ElementValue src.spec start t x value stop)
+    (lt : head.items.span.stop.val < stop) (hi : stop ≤ src.spec.bytes.length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
-    after_element src t head (.Ok x) owner ⦃ next out => Processed owner (specSource src) s head items
-      (Full.arrayEntryReply (specSource src) mode (.hit value stop first)) next out ⦄ := by
+    after_element src t head (.Ok x) owner ⦃ next out => Processed owner src.spec s head items
+      (Full.arrayEntryReply src.spec mode (.hit value stop first)) next out ⦄ := by
   unfold dispatch.ElementValue at rel
   split at rel
   next omitted =>

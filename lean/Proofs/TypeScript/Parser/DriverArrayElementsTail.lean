@@ -9,34 +9,34 @@ open Spec.TypeScript
 open array_binding (Owner Processed after_element process_hit)
 open list (Head)
 
-abbrev readElement (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth .array_element ctx
+abbrev readElement (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth .array_element ctx
 
-theorem elements_tail (src : Slice U8) (s t : full.Parser) (head : Head)
+theorem elements_tail (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (depth fuel : Nat) (h : s.log.Valid) (ih : Children src depth)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
-    (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
+    (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - items.span.stop < fuel) :
-    Delivers src (depth + 1) (relatedPost (dispatch.ItemsValue (specSource src)) s
-      (Initial.prependReply first (Full.arrayItemsRest (specSource src) ctx.mode items
+    (bound : src.spec.bytes.length - items.span.stop < fuel) :
+    Delivers src (depth + 1) (relatedPost (dispatch.ItemsValue src.spec) s
+      (Initial.prependReply first (Full.arrayItemsRest src.spec ctx.mode items
         (readElement src ctx depth) fuel))) (Owner.Elements.request head) t := by
   induction fuel generalizing t head items first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have cursor : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
-    have hi : items.span.stop ≤ (specSource src).length := by rw [cursor]; exact valid.rel.bounds.2
-    have progress : Full.ArrayProgress (specSource src) (readElement src ctx depth) :=
+    have hi : items.span.stop ≤ src.spec.bytes.length := by rw [cursor]; exact valid.rel.bounds.2
+    have progress : Full.ArrayProgress src.spec (readElement src ctx depth) :=
       Full.arrayElementsProgress
     rw [Full.arrayItemsRest_succ progress hi fuel]
     let q : full.Request := ⟨head.items.span.stop, head.depth, head.context⟩
     apply Delivers.call (Nat.lt_succ_of_le hd.le)
       (ih t q (.Node .ArrayElement) ctx hd mode hc ext.2.1)
     intro r u post
-    change dispatch.StagePost (dispatch.ElementValue (specSource src) head.items.span.stop.val) t r u
+    change dispatch.StagePost (dispatch.ElementValue src.spec head.items.span.stop.val) t r u
       (readElement src ctx head.depth.val head.items.span.stop.val) at post
     rw [hd, ← cursor] at post
     obtain ⟨more, reply⟩ := post
@@ -71,8 +71,8 @@ theorem elements_tail (src : Slice U8) (s t : full.Parser) (head : Head)
       have step := progress hi hit
       have mode' := mode.trans (congrArg specMode more.1.symm)
       have processed : after_element src u head (.Ok x) .Elements ⦃ next out =>
-          Processed .Elements (specSource src) t head items
-            (Full.arrayEntryReply (specSource src) ctx.mode
+          Processed .Elements src.spec t head items
+            (Full.arrayEntryReply src.spec ctx.mode
               (readElement src ctx depth items.span.stop)) next out ⦄ := by
         rw [hit]
         exact process_hit .Elements more valid mode' rel (cursor ▸ step.1) step.2 tokens

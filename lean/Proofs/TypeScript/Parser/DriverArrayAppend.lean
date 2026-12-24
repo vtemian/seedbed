@@ -17,15 +17,15 @@ def Owner.request (owner : Owner) (head : Head) : Step :=
 
 theorem next_eq (head : Head) : array.next head = ok (Owner.Elements.request head) := rfl
 
-theorem append_spec (src : Slice U8) (s : full.Parser) (head : Head) (item : full.Parsed)
+theorem append_spec (src : reader.Input) (s : full.Parser) (head : Head) (item : full.Parsed)
     (stop : Usize) (trailing : Bool) (owner : Owner) {v : Initial.Items Full.Node} {value : Full.Node}
-    (h : head.Valid (specSource src) s v) (means : full.Means (specSource src) s item.id value)
-    (lt : head.items.span.stop.val < stop.val) (hi : stop.val ≤ (specSource src).length) :
+    (h : head.Valid src.spec s v) (means : full.Means src.spec s item.id value)
+    (lt : head.items.span.stop.val < stop.val) (hi : stop.val ≤ src.spec.bytes.length) :
     append head item stop trailing owner ⦃ step => ∃ next : Head,
       step = owner.request next ∧
       next.saved = head.saved ∧ next.start = head.start ∧ next.depth = head.depth ∧
       next.context = head.context ∧
-      next.Valid (specSource src) s ⟨⟨v.span.start, stop.val⟩, v.values ++ [value], trailing⟩ ⦄ := by
+      next.Valid src.spec s ⟨⟨v.span.start, stop.val⟩, v.values ++ [value], trailing⟩ ⦄ := by
   unfold append
   apply WP.spec_bind (list.append_spec src s head item stop trailing h means lt hi)
   rintro next ⟨saved, start, depth, context, _, valid⟩
