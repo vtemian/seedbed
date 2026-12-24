@@ -318,3 +318,7 @@ flow/update_target__1.tsx	tsx	expression_statement.value	update_target.invalid	2
 flow/update_target__2.tsx	tsx	expression_statement.value	update_target.invalid	pass
 flow/update_target__3.tsx	tsx	expression_statement.value	update_target.optional	0:8
 flow/update_target__4.tsx	tsx	expression_statement.value	update_target.optional	pass
+flow/meta_check__1.ts	ts	meta_property.new	meta_check.wrong_name	26:30
+flow/meta_check__2.ts	ts	meta_property.new	meta_check.wrong_name	pass
+flow/meta_check__1.tsx	tsx	meta_property.new	meta_check.wrong_name	26:30
+flow/meta_check__2.tsx	tsx	meta_property.new	meta_check.wrong_name	pass
