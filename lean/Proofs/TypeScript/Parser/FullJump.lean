@@ -123,7 +123,11 @@ theorem jump_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
               show specTokenKind .KwContinue = .kwContinue by rfl, jump_kind]
             refine push_jump_spec (k := keyword) (ctx := ctx) (grow.trans more') h32
               ⟨bounds.1.trans (vb.1.trans (eq.symm ▸ sb.1)), sb.2⟩ (resolved u more') ?_
-            simp [tokens, toks, ht, Initial.Derivation.append]
+            have quiet : Full.jumpRule (specTokenKind keyword) ≠ .left_hand_side ∧
+                Full.jumpRule (specTokenKind keyword) ≠ .import_type := by
+              unfold Full.jumpRule
+              split <;> first | decide | split <;> decide
+            simp [tokens, toks, ht, Initial.Derivation.append, quiet.1, quiet.2]
 
 theorem read_break_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

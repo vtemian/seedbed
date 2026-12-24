@@ -46,8 +46,9 @@ private theorem empty_trace {src : Full.Read.Input} (ext : full.Extends s t)
     t.log.entries = s.log.entries := by
   obtain ⟨_, rfl⟩ := Full.typeModifiersReply_none hit
   obtain ⟨suffix, eq⟩ := ext.2.2.2
-  rw [← eq, List.map_append] at tokens
-  have empty : suffix.map specToken = [] := List.append_cancel_left tokens
+  have seen := trace.Trace.tokens_of_seen tokens
+  simp only [trace.Trace.tokens, ← eq, List.map_append] at seen
+  have empty : (suffix.map trace.Slot.token).map specToken = [] := List.append_cancel_left seen
   have gone : suffix = [] := by simpa using empty
   rw [← eq, gone, List.append_nil]
 
