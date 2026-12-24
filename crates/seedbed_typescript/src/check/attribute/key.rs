@@ -46,17 +46,17 @@ fn stream(src: &[u8], mut left: Key, mut right: Key) -> bool {
     loop {
         let a = take(src, left);
         let b = take(src, right);
-        match (a, b) {
-            (Some((x, l)), Some((y, r))) => {
-                if x != y {
-                    return false;
-                }
-                left = l;
-                right = r;
-            }
-            (None, None) => return true,
-            _ => return false,
+        let Some((x, l)) = a else {
+            return b.is_none();
+        };
+        let Some((y, r)) = b else {
+            return false;
+        };
+        if x != y {
+            return false;
         }
+        left = l;
+        right = r;
     }
 }
 
