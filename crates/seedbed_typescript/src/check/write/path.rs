@@ -15,19 +15,34 @@ enum Route {
 }
 
 fn route(t: Tag) -> Route {
-    match t {
-        Tag::BinaryExpression => Route::Binary,
-        Tag::PrefixUnaryExpression | Tag::PostfixUnaryExpression => Route::Unary,
-        Tag::ForInStatement | Tag::ForOfStatement => Route::Loop,
-        Tag::ArrayLiteralExpression
-        | Tag::ParenthesizedExpression
-        | Tag::SpreadElement
-        | Tag::NonNullExpression => Route::Skip,
-        Tag::SpreadAssignment => Route::Spread,
-        Tag::ShorthandPropertyAssignment => Route::Shorthand,
-        Tag::PropertyAssignment => Route::Property,
-        _ => Route::Stop,
+    if matches!(t, Tag::BinaryExpression) {
+        return Route::Binary;
     }
+    if matches!(t, Tag::PrefixUnaryExpression | Tag::PostfixUnaryExpression) {
+        return Route::Unary;
+    }
+    if matches!(t, Tag::ForInStatement | Tag::ForOfStatement) {
+        return Route::Loop;
+    }
+    if matches!(
+        t,
+        Tag::ArrayLiteralExpression
+            | Tag::ParenthesizedExpression
+            | Tag::SpreadElement
+            | Tag::NonNullExpression
+    ) {
+        return Route::Skip;
+    }
+    if matches!(t, Tag::SpreadAssignment) {
+        return Route::Spread;
+    }
+    if matches!(t, Tag::ShorthandPropertyAssignment) {
+        return Route::Shorthand;
+    }
+    if matches!(t, Tag::PropertyAssignment) {
+        return Route::Property;
+    }
+    Route::Stop
 }
 
 enum Step {

@@ -67,21 +67,32 @@ enum Route {
 }
 
 fn route(tag: Tag) -> Route {
-    match tag {
-        Tag::ComputedPropertyName => Route::Computed,
-        Tag::Decorator => Route::Decorator,
-        Tag::ArrowFunction => Route::Arrow,
-        Tag::FunctionDeclaration | Tag::FunctionExpression => Route::Boundary,
-        Tag::PropertyDeclaration
-        | Tag::PropertySignature
-        | Tag::MethodDeclaration
-        | Tag::MethodSignature
-        | Tag::Constructor
-        | Tag::GetAccessor
-        | Tag::SetAccessor
-        | Tag::ClassStaticBlockDeclaration => Route::Member,
-        _ => Route::Pass,
+    if matches!(tag, Tag::ComputedPropertyName) {
+        return Route::Computed;
     }
+    if matches!(tag, Tag::Decorator) {
+        return Route::Decorator;
+    }
+    if matches!(tag, Tag::ArrowFunction) {
+        return Route::Arrow;
+    }
+    if matches!(tag, Tag::FunctionDeclaration | Tag::FunctionExpression) {
+        return Route::Boundary;
+    }
+    if matches!(
+        tag,
+        Tag::PropertyDeclaration
+            | Tag::PropertySignature
+            | Tag::MethodDeclaration
+            | Tag::MethodSignature
+            | Tag::Constructor
+            | Tag::GetAccessor
+            | Tag::SetAccessor
+            | Tag::ClassStaticBlockDeclaration
+    ) {
+        return Route::Member;
+    }
+    Route::Pass
 }
 
 fn search(file: &SourceFile, stack: &Stack, call: bool) -> Option<Fault> {
@@ -101,11 +112,7 @@ fn search(file: &SourceFile, stack: &Stack, call: bool) -> Option<Fault> {
                     skip = 1;
                 }
                 Route::Decorator => skip = after_decorator(file, stack, next),
-                Route::Arrow => {
-                    if call {
-                        return Some(illegal(call, computed));
-                    }
-                }
+                Route::Arrow if call => return Some(illegal(call, computed)),
                 Route::Boundary => return Some(illegal(call, computed)),
                 Route::Member => {
                     let query = owner::Query {
@@ -116,7 +123,7 @@ fn search(file: &SourceFile, stack: &Stack, call: bool) -> Option<Fault> {
                     };
                     return owner::resolve(file, stack, next, query);
                 }
-                Route::Pass => {}
+                Route::Arrow | Route::Pass => {}
             }
         }
         i = next;

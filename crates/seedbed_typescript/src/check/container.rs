@@ -39,7 +39,7 @@ fn decorator_skip(parent: Tag, outer: Tag) -> usize {
     if parameter(parent) && jump::callable(outer) {
         return 2;
     }
-    if scoped(parent) { 1 } else { 0 }
+    usize::from(scoped(parent))
 }
 
 fn after_decorator(file: &SourceFile, path: &Stack, start: usize) -> usize {
@@ -53,11 +53,13 @@ fn after_decorator(file: &SourceFile, path: &Stack, start: usize) -> usize {
 }
 
 fn offset(file: &SourceFile, path: &Stack, start: usize, tag: Tag) -> usize {
-    match tag {
-        Tag::ComputedPropertyName => 2,
-        Tag::Decorator => after_decorator(file, path, start),
-        _ => 0,
+    if matches!(tag, Tag::ComputedPropertyName) {
+        return 2;
     }
+    if matches!(tag, Tag::Decorator) {
+        return after_decorator(file, path, start);
+    }
+    0
 }
 
 pub(super) fn nearest(file: &SourceFile, path: &Stack, arrows: bool, mut i: usize) -> Option<Tag> {
