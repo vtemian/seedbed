@@ -46,3 +46,17 @@ Alias = Exception
 
 class Aliased(Alias):
     pass
+
+
+Stored = models.Model
+
+
+class Row(Stored):
+    pass
+
+
+IntBox = Box[int]
+
+
+class Boxed(IntBox):
+    pass

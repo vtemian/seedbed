@@ -128,6 +128,8 @@ const FRAMEWORKS: &[&str] = &[
     "httpx.SyncByteStream",
     "json.JSONDecoder",
     "json.JSONEncoder",
+    "json.decoder.JSONDecoder",
+    "json.encoder.JSONEncoder",
     "logging.Filter",
     "logging.Formatter",
     "logging.Handler",
@@ -220,6 +222,7 @@ const EXCEPTIONS: &[&str] = &[
 const PROTOCOLS: &[&str] = &["typing.Protocol", "typing_extensions.Protocol"];
 
 const MIXINS: &[&str] = &[
+    "_typing.Generic",
     "builtins.int",
     "builtins.object",
     "builtins.str",

@@ -289,16 +289,50 @@ def origins(source: Path, path: str) -> Origins:
     return Origins(frozenset(top_level), frozenset(inside), "*" in inside)
 
 
+def knows_more(difference: Difference) -> bool:
+    found = CLASS.fullmatch(difference.message)
+    return found is not None and difference.only_in == ("reference" if found[2] else "seedbed")
+
+
 def base_in_another_module(difference: Difference) -> bool:
+    if not knows_more(difference):
+        return False
     inside = origins(difference.source, difference.path).inside
     return any(head(base) in inside for node in family(difference) for base in node.bases)
 
 
+def second_kind_from_a_star_import(difference: Difference) -> bool:
+    found = CLASS.fullmatch(difference.message)
+    node = reported_class(difference)
+    if found is None or node is None or knows_more(difference):
+        return False
+    known = origins(difference.source, difference.path)
+    bound = known.top_level | {one.name for one in classes(difference.source)} | set(dir(builtins))
+    heads = {head(one) for one in node.decorator_list}
+    return known.has_inside_star and bool(node.bases) and bool(heads - bound)
+
+
 def name_from_a_star_import(difference: Difference) -> bool:
+    if not knows_more(difference):
+        return second_kind_from_a_star_import(difference)
     known = origins(difference.source, difference.path)
     bound = known.top_level | {node.name for node in classes(difference.source)} | set(dir(builtins))
     heads = {head(one) for node in family(difference) for one in (*node.bases, *node.decorator_list)}
     return known.has_inside_star and bool(heads - bound)
+
+
+def uncalled_not_implemented(difference: Difference) -> bool:
+    found = CLASS.fullmatch(difference.message)
+    if difference.only_in != "reference" or found is None or found[2]:
+        return False
+    node = reported_class(difference)
+    for statement in [] if node is None else node.body:
+        if statement.lineno == difference.line and isinstance(statement, FUNCTIONS):
+            body = statement.body[1:] if ast.get_docstring(statement) is not None else statement.body
+            match body:
+                case [ast.Raise(exc=ast.Name(id="NotImplementedError"))]:
+                    return True
+    return False
 
 
 LISTED_IN = {
@@ -331,6 +365,7 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
         "base-in-another-module": base_in_another_module,
         "library-that-is-listed": library_that_is_listed,
         "name-from-a-star-import": name_from_a_star_import,
+        "uncalled-not-implemented": uncalled_not_implemented,
     },
     "function-size": {"names-of-a-nested-definition": direct_definition_names},
     "names": {"name-as-written": name_as_written, "parameter-line": parameter_line},
