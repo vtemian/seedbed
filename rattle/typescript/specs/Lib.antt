@@ -3,6 +3,7 @@ pub mod CompilerOperators
 pub mod CompilerKinds
 pub mod CompilerLists
 pub mod CompilerLookahead
+pub mod CompilerTypeSeries
 pub mod CompilerStatements
 pub mod VariableLookahead
 pub mod DeclarationLookahead

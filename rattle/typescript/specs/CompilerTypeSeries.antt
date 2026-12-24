@@ -1,0 +1,10 @@
+from RattleGenerated.Prelude use ℕ, Bool
+mod CompilerTypeSeries (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause
+from Rattle.seedbed_typescript.specs.SeparatedProof cap use Series
+
+abbrev pub Intersection : (Bool → Bool → Clause) → Bool → Clause
+Intersection operand outer = Series 51 194 (operand outer)
+
+abbrev pub Union : (Bool → Bool → Clause) → Clause
+Union operand = Series 52 193 (Intersection operand)

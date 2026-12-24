@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -210,6 +210,18 @@ output('specs/CompilerLookahead.antt', [
   ...declarationPredicates(declarationLookahead(parser)), ...parameterPredicates(parameterGuard(parser)),
   ...namePredicates(invalidNames(parser)), ...inferPredicates(inferGuard(parser)),
   ...conditionalPredicates(conditionalProduction(parser))
+])
+
+const { union, intersection } = typeSeries(parser)
+output('specs/CompilerTypeSeries.antt', [
+  'from RattleGenerated.Prelude use ℕ, Bool',
+  'mod CompilerTypeSeries (cap : ℕ) where',
+  'from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause',
+  'from Rattle.seedbed_typescript.specs.SeparatedProof cap use Series', '',
+  'abbrev pub Intersection : (Bool → Bool → Clause) → Bool → Clause',
+  `Intersection operand outer = Series ${intersection.op} ${intersection.kind} (operand outer)`, '',
+  'abbrev pub Union : (Bool → Bool → Clause) → Clause',
+  `Union operand = Series ${union.op} ${union.kind} (Intersection operand)`
 ])
 
 const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>
