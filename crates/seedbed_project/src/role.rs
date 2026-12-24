@@ -14,7 +14,7 @@ impl Role {
     pub fn of(config: &Config, path: &str) -> Option<Self> {
         let (_, role) = roots(config)
             .filter_map(|(root, role)| {
-                let depth = root.matched_depths(path).last()?;
+                let depth = root.deepest_named_depth(path)?;
                 Some(((depth, !root.is_pattern(), role.precedence()), role))
             })
             .max_by_key(|(rank, _)| *rank)?;

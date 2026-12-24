@@ -67,6 +67,20 @@ def outer():
     def inner(): a = b = c = d = e = f = g = h = i = 0
 ```
 
+## names
+
+### name-as-written
+
+The reference prints the NFKC form of a name, which is what CPython keeps. The rule compares and
+prints the name as it is written.
+`µ = 2` is reported as `µ` (U+00B5), not as `μ` (U+03BC).
+
+### parameter-line
+
+The reference reports a parameter on the line of its `def` or `lambda`. The rule reports it on the
+line where it is written.
+`def compare(` then `    a,` on the next line.
+
 ## no-comments
 
 The reference prints the comment alone. The rule says `comment: <text>`, so `REWORDED` in
@@ -78,3 +92,11 @@ The reference reports a suppression comment here and again in `check_noqa.py`. T
 to `no-suppressions`, so that one comment is one finding.
 
 `import os  # noqa: F401`
+
+## untyped-collections
+
+### any-in-signature
+
+The reference also reports `Any` in a signature and in the annotation of a variable. The rule
+reports bare collections only and leaves `Any` to `no-any`, so that one `Any` is one finding.
+`def load(value: Any) -> None:`

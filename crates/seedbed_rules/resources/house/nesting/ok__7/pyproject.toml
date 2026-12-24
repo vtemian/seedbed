@@ -3,4 +3,4 @@ source = ["apps"]
 exclude = ["apps/vendor"]
 
 [tool.seedbed.allow.nesting]
-"apps/legacy.py" = "a walk that mirrors the file format"
+"apps/legacy.py::read" = "a walk that mirrors the file format"

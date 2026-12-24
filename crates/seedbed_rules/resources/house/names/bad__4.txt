@@ -1,0 +1,3 @@
+3:9: name x is a single letter; say what it holds
+4:9: name y_2 welds a single letter or digit onto a word; spell it out
+8:9: name z is a single letter; say what it holds

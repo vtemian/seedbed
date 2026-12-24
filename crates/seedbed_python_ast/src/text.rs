@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 const BYTE_ORDER_MARK: &[u8] = b"\xef\xbb\xbf";
+const BLOCK: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Position {
@@ -11,6 +12,7 @@ pub struct Position {
 pub struct LineIndex<'source> {
     source: &'source [u8],
     starts: Vec<usize>,
+    counted: Vec<usize>,
 }
 
 impl<'source> LineIndex<'source> {
@@ -27,22 +29,37 @@ impl<'source> LineIndex<'source> {
                 starts.push(at + 1);
             }
         }
-        Self { source, starts }
+        let counted = source
+            .chunks(BLOCK)
+            .scan(0, |total, block| {
+                let before = *total;
+                *total += characters(block);
+                Some(before)
+            })
+            .collect();
+        Self {
+            source,
+            starts,
+            counted,
+        }
     }
 
     #[must_use]
     pub fn position(&self, offset: usize) -> Position {
         let line = self.starts.partition_point(|start| *start <= offset).max(1);
         let start = self.starts[line - 1];
-        let before = self.source.get(start..offset).unwrap_or_default();
-        Position {
-            line,
-            column: before
-                .iter()
-                .filter(|byte| starts_character(**byte))
-                .count()
-                + 1,
-        }
+        let column = if (start..=self.source.len()).contains(&offset) {
+            self.characters_before(offset) - self.characters_before(start) + 1
+        } else {
+            1
+        };
+        Position { line, column }
+    }
+
+    fn characters_before(&self, offset: usize) -> usize {
+        let block = offset.min(self.source.len().saturating_sub(1)) / BLOCK;
+        let rest = self.source.get(block * BLOCK..offset).unwrap_or_default();
+        self.counted.get(block).copied().unwrap_or_default() + characters(rest)
     }
 }
 
@@ -50,8 +67,8 @@ fn ends_line(source: &[u8], at: usize, byte: u8) -> bool {
     byte == b'\n' || (byte == b'\r' && source.get(at + 1) != Some(&b'\n'))
 }
 
-fn starts_character(byte: u8) -> bool {
-    byte & 0xC0 != 0x80
+fn characters(bytes: &[u8]) -> usize {
+    bytes.iter().filter(|byte| **byte & 0xC0 != 0x80).count()
 }
 
 pub(crate) fn identifier(text: &str) -> Cow<'_, str> {

@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["."]
+
+[tool.seedbed.allow.no-any]
+"app.py::Box.load" = "the payload is opaque"

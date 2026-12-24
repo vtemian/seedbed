@@ -7,11 +7,11 @@ mod tests {
 
     use seedbed_rules::all;
 
-    const ONE: &str = "def f(a):\n    if a:\n        if a:\n            pass\n";
-    const FIXED: &str = "def f(a):\n    if a:\n        pass\n";
+    const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            pass\n";
+    const FIXED: &str = "def load(rows):\n    if rows:\n        pass\n";
     const BROKEN: &str = "x = = 1\n";
-    const KEY: &str = "a.py::control flow nested deeper than 1 in f";
-    const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in f";
+    const KEY: &str = "a.py::control flow nested deeper than 1 in load";
+    const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in load";
 
     fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("baseline_{name}"));

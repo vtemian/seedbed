@@ -1,4 +1,4 @@
 apps/gone.py:0:0: allow entry `apps/gone.py` matches no finding; delete it
 apps/models.py:3:9: control flow nested deeper than 1 in save
-apps/views.py:0:0: allow entry `apps/views.py` has no reason
+apps/views.py:0:0: allow entry `apps/views.py::handle` has no reason
 other/test_models.py:3:9: control flow nested deeper than 1 in test_save

@@ -6,6 +6,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from types import ModuleType
 
 ROW = re.compile(r"(.+?):(\d+): (.*)", re.DOTALL)
 
@@ -27,6 +28,21 @@ def parsed(root: Path, row: str) -> tuple[str, int, str]:
     return inside.as_posix(), int(found.group(2)), found.group(3)
 
 
+def unparsable_as_nameless(module: ModuleType) -> None:
+    names_in = module.names_in
+
+    def guarded(annotation: ast.expr) -> list[str]:
+        try:
+            return names_in(annotation)
+        except SyntaxError:
+            return []
+
+    module.names_in = guarded
+
+
+CRASHES = {"tools.check_untyped_records": unparsable_as_nameless}
+
+
 def rows(name: str, files: list[str]) -> list[str]:
     module = importlib.import_module(name)
     kept: list[str] = []
@@ -36,6 +52,8 @@ def rows(name: str, files: list[str]) -> list[str]:
         return 0
 
     module.findings.report = keep
+    if name in CRASHES:
+        CRASHES[name](module)
     if files:
         module.main(files)
     return kept

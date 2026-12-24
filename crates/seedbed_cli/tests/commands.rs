@@ -6,8 +6,8 @@ mod tests {
 
     use seedbed_rules::all;
 
-    const ONE: &str = "def f(a):\n    if a:\n        if a:\n            pass\n";
-    const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in f";
+    const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            pass\n";
+    const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in load";
     const CONFIG: &str = "[tool.seedbed]\nsource = [\"apps\"]\n";
 
     fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -335,8 +335,8 @@ mod tests {
     fn json_is_one_object_per_finding() {
         let folder = apps("json");
         let expected = [
-            "{\"rule\":\"nesting\",\"path\":\"apps/a.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in f\"}",
-            "{\"rule\":\"nesting\",\"path\":\"apps/web/b.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in f\"}",
+            "{\"rule\":\"nesting\",\"path\":\"apps/a.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in load\"}",
+            "{\"rule\":\"nesting\",\"path\":\"apps/web/b.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in load\"}",
         ];
         for arguments in [
             ["check", "--format", "json"],
@@ -405,7 +405,7 @@ mod tests {
     #[test]
     fn a_closed_pipe_is_not_a_failure() {
         let many: String = (0..3000)
-            .map(|number| ONE.replace("def f", &format!("def f{number}")))
+            .map(|number| ONE.replace("def load", &format!("def load{number}")))
             .collect();
         let folder = project("pipe", &[("pyproject.toml", CONFIG), ("apps/a.py", &many)]);
         for (arguments, expected) in [(&["list"][..], 0), (&["check"], 1)] {

@@ -788,7 +788,8 @@ fn check_function(file: &FileContext<'_>, function: NodeId, found: &mut Diagnost
             let level = level_of(file, parent, child, depth);
             if level > depth && level > MAX_DEPTH {
                 let message = format!("control flow nested deeper than {MAX_DEPTH} in {name}");
-                found.push(file, child, message);
+                let subject = file.ast.dotted_name(function).unwrap_or_default();
+                found.push_named(file, child, &subject, message);
             }
             waiting.push((child, level));
         }
@@ -828,7 +829,8 @@ fn is_control(kind: &NodeKind) -> bool {
   `Check::Refused` a file that does not parse. Project rules need every file: a partial run
   (`seedbed check <path>`) skips them, and so does a run in which a file is refused. Such a run says
   so on the error stream, keeps their baseline counts and does not report their allow entries as
-  stale. `baseline` does not record them then.
+  stale. `baseline` does not record them then. A run over named paths that together name every
+  root is a full run, not a partial one.
 - A `ProjectContext` holds the parsed `files`, the cross-file `index`, the `config` and the
   project's `root`, from which `ModuleRoots::new(root, config)` names modules.
 - `exempt_roles` is the only way to leave files out. `Diagnostics` drops a finding in such a file, so
@@ -855,6 +857,9 @@ fn is_control(kind: &NodeKind) -> bool {
 - `enclosing_function` and `enclosing_class` are lexical: the decorators, defaults and annotations
   of a function belong to that function, although they run outside it. Where code runs is a
   question for `seedbed_python_semantic`.
+- Names are compared as written: NFKC is not applied, so `ﬁ` and `fi` are two names to every rule,
+  where Python and the references read one.
+- `cognitive-complexity` does not score `and` or `or` in a match guard, as its reference does not.
 
 ### Cross-file index
 
@@ -925,10 +930,12 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 
 - The role of a file comes from the entry that matches the deepest prefix of its path. At equal
   depth a plain path beats a pattern, then test beats script beats production. A file under a
-  `migrations` folder is a migration.
+  `migrations` folder is a migration. A trailing `**` adds no depth: `apps/**` matches as deep as
+  `apps`, and is still a pattern at a tie.
 - Discovery walks only the folders that can lead to a covered file. A hidden file or folder is
   entered only when a segment without wildcards names it. A pattern that covers no Python file in a
-  full run is an error (exit 2), as a missing root is; a run over named paths does not check it.
+  full run is an error (exit 2), as a missing root is; a partial run does not check it, and a run
+  over named paths that together name every root is a full run and does.
 - Each folder a source pattern matches is an import root (`packages/*/src`). A trailing `**` adds
   nothing to a root's name. A file inside a source root keeps the name that root gives it, whatever
   test or script entry also covers it.

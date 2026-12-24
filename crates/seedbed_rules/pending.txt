@@ -8,15 +8,10 @@ import-time-config
 indirection
 log-arguments
 named-intermediates
-names
 nested-sequences
-no-any
-no-cast
 no-coercion
-no-deps-bags
 one-liners
 owned-literals
-private-names
 process-starts
 record-shapes
 route-modules
@@ -27,6 +22,5 @@ short-functions
 sql-text
 sync-in-async
 template-markup
-untyped-collections
 unused
 vocabulary

@@ -4,7 +4,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::thread;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use seedbed_project::{Config, ProjectError, Role, SourceFile};
     use seedbed_python::{Expr, NodeKind, TextRange};
@@ -33,6 +33,7 @@ mod tests {
     const AT_IMPORT: Rule = rule("at-import", &[], Check::File(at_import));
     const RANGED: Rule = rule("ranged", &[], Check::File(ranged));
     const PATHS: Rule = rule("paths", &[Role::Test], Check::Project(paths));
+    const CONSTANTS: Rule = rule("constants", &[], Check::File(constants));
     const ANNOTATED: &[u8] = b"class C:\n    field: build()\n";
 
     const fn rule(name: &'static str, exempt_roles: &'static [Role], check: Check) -> Rule {
@@ -121,6 +122,18 @@ mod tests {
         for path in ["a.py", "b.py", "c.toml"] {
             let position = Position { line: 1, column: 1 };
             found.push_path(path, position, "named".to_owned());
+        }
+    }
+
+    fn constants(file: &FileContext<'_>, found: &mut Diagnostics) {
+        let mut nodes: Vec<_> = file
+            .ast
+            .nodes()
+            .filter(|node| matches!(file.ast.kind(*node), NodeKind::Expr(Expr::Constant { .. })))
+            .collect();
+        nodes.reverse();
+        for node in nodes {
+            found.push(file, node, "constant".to_owned());
         }
     }
 
@@ -290,7 +303,7 @@ mod tests {
         let root = project(
             "refused",
             &[
-                ("a.py", b"def f(): pass\n"),
+                ("a.py", b"def run(): pass\n"),
                 ("b.py", b"def g(): pass\nx = = 1\n"),
             ],
         );
@@ -301,7 +314,7 @@ mod tests {
         assert_eq!(
             rows(&report),
             [
-                "a.py:1:1: functions: f",
+                "a.py:1:1: functions: run",
                 "b.py:2:1: syntax-error: invalid syntax",
             ]
         );
@@ -386,6 +399,44 @@ mod tests {
             .count();
         assert_eq!(nested, 3);
         assert!(!rows(&report).iter().any(|row| row.contains("syntax-error")));
+    }
+
+    #[test]
+    fn many_interpolated_triple_quotes_on_one_line_are_scanned_in_linear_time() {
+        let pieces = "'\\\"\\\"\\\"{', ".repeat(20_000);
+        let source = format!("x = [{pieces}]\ny = '\\\"\\\"\\\"{{'\n");
+        let root = project("quoted", &[("quoted.py", source.as_bytes())]);
+        let rules: Vec<&Rule> = all()
+            .iter()
+            .copied()
+            .filter(|rule| rule.name == "interpolated-docstring")
+            .collect();
+        let started = Instant::now();
+        let report = run(&root, &[("quoted.py", Role::Production)], &rules).expect("readable");
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert_eq!(report.diagnostics.len(), 2);
+    }
+
+    #[test]
+    fn many_findings_on_one_line_are_placed_in_linear_time() {
+        let source = format!("\u{feff}{}\n", "\"é\";".repeat(40_000));
+        let root = project("one_line", &[("line.py", source.as_bytes())]);
+        let mut rules: Vec<&Rule> = all()
+            .iter()
+            .copied()
+            .filter(|rule| rule.name == "no-docstrings")
+            .collect();
+        rules.push(&CONSTANTS);
+        let started = Instant::now();
+        let report = run(&root, &[("line.py", Role::Production)], &rules).expect("readable");
+        assert!(started.elapsed() < Duration::from_secs(5));
+        let columns: Vec<usize> = report
+            .diagnostics
+            .iter()
+            .map(|found| found.position.column)
+            .collect();
+        let expected: Vec<usize> = (0..40_000).flat_map(|number| [4 * number + 1; 2]).collect();
+        assert_eq!(columns, expected);
     }
 
     #[cfg(unix)]
