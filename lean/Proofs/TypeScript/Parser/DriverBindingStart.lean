@@ -8,13 +8,14 @@ open Spec.TypeScript
 theorem elision_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (owner : Rule) (token : token.Token)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (valid : q.pos.val ≤ src.spec.bytes.length) :
+    (valid : q.pos.val ≤ src.spec.bytes.length)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     elision s q token ⦃ next t => Delivers src (q.depth.val + 1) (result src q.pos.val s
       (.hit (Full.Node.inContext ctx ⟨q.pos.val, q.pos.val⟩ .omittedExpression .nil)
         token.span.stop.val ⟨[specToken token], [⟨owner, "elision", q.pos.val, token.span.stop.val⟩]⟩))
       next t ⦄ := by
   unfold elision
-  step with trace.Trace.trace_push_spec s.log token h as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries s.log token h as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done
@@ -43,7 +44,7 @@ theorem elision_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     refine ⟨ext.trans more, _, _, _, rfl, ?_, ?_⟩
     · rw [dispatch.ElementValue, ite_eq_left (by rfl)]
       exact ⟨p, token.span.stop, rfl, rfl, rfl, rel.2⟩
-    · simp [same, t, ht]
+    · simp [same, t, ht, quiet.1, quiet.2]
 
 theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

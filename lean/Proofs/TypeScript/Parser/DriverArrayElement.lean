@@ -20,7 +20,8 @@ private theorem choice_spec (src : reader.Input) (s : full.Parser) (q : full.Req
     (ctx other : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (mode : other.mode = specMode s.mode)
     (context : (q.freshAt q.pos).context = full.project other)
-    (h : s.log.Valid) (ih : Children src q.depth.val) :
+    (h : s.log.Valid) (ih : Children src q.depth.val)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.spreadChoice owner q.pos.val
       (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
         .spread_element ctx q.pos.val)
@@ -43,9 +44,9 @@ private theorem choice_spec (src : reader.Input) (s : full.Parser) (q : full.Req
     rw [resume, WP.spec_ok]
     apply Delivers.done
     exact dispatch.StagePost.retry ext tokens
-      (dispatch.StagePost.tagged answer owner "assignment" q.pos.val)
+      (dispatch.StagePost.tagged answer owner "assignment" q.pos.val quiet)
   · rw [after_keep miss, WP.spec_ok, Full.spreadChoice]
-    exact Delivers.done ((dispatch.StagePost.tagged post owner "spread" q.pos.val).keep miss _)
+    exact Delivers.done ((dispatch.StagePost.tagged post owner "spread" q.pos.val quiet).keep miss _)
 
 theorem argument_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
