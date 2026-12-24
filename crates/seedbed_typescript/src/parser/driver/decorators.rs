@@ -44,7 +44,7 @@ pub(super) fn after_item(state: &mut Parser, head: Head, reply: Reply) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -136,7 +136,7 @@ mod tests {
         let mut q = request(64);
         q.pos = 1;
         assert!(matches!(
-            probe_incremental(src, &mut state, q, LIST),
+            suspend_declaration(src, &mut state, q, LIST),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

@@ -76,7 +76,7 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -190,7 +190,7 @@ mod tests {
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(0, 1), name).is_ok());
         assert!(matches!(
-            probe_incremental(src, &mut state, request(1, 64), DECORATOR),
+            suspend_declaration(src, &mut state, request(1, 64), DECORATOR),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

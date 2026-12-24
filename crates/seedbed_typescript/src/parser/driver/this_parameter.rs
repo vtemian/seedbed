@@ -70,7 +70,7 @@ pub(super) fn finish(state: &mut Parser, head: &Head, reply: Reply) -> Step {
 mod tests {
     use alloc::format;
 
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -142,7 +142,7 @@ mod tests {
         assert!(probe_incremental(src, &mut state, q, name).is_ok());
         q.pos = 1;
         assert!(matches!(
-            probe_incremental(src, &mut state, q, THIS),
+            suspend_declaration(src, &mut state, q, THIS),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

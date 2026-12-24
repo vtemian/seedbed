@@ -141,7 +141,7 @@ pub(super) fn trailing(src: &[u8], state: &mut Parser, middle: Middle, reply: Re
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -211,7 +211,7 @@ mod tests {
             ..request()
         };
         assert!(matches!(
-            probe_incremental(src, &mut s, q, PARAMETER),
+            suspend_declaration(src, &mut s, q, PARAMETER),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

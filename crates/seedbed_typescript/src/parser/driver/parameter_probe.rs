@@ -228,7 +228,7 @@ pub(super) fn resume(
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Parser, Request, StageError, Value};
     use crate::{DelimitedRule, Mode, NodeRule, Rule};
 
@@ -286,7 +286,7 @@ mod tests {
         let id = Rule::Node(NodeRule::BindingIdentifier);
         assert!(probe_incremental(src, &mut s, request(0), id).is_ok());
         assert!(matches!(
-            probe_incremental(src, &mut s, request(1), PARAMETERS),
+            suspend_declaration(src, &mut s, request(1), PARAMETERS),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

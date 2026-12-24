@@ -304,7 +304,7 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{DelimitedRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -595,7 +595,7 @@ mod generic_tests {
                 let name = Rule::Node(NodeRule::IdentifierReference);
                 assert!(probe_incremental(src, &mut s, request(0), name).is_ok());
                 assert!(matches!(
-                    probe_incremental(src, &mut s, request(1), rule),
+                    suspend_declaration(src, &mut s, request(1), rule),
                     Err(StageError::Pending(Rule::Node(
                         NodeRule::ExportedDeclaration
                     )))

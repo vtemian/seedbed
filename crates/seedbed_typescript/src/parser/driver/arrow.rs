@@ -169,7 +169,7 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -267,7 +267,7 @@ mod tests {
             let mut state = Parser::empty(Mode::Tsx);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, request(0), name).is_ok());
-            let reply = probe_incremental(src, &mut state, request(1), ARROW);
+            let reply = suspend_declaration(src, &mut state, request(1), ARROW);
             let Err(StageError::Pending(target)) = reply else {
                 panic!("expected a pending child")
             };

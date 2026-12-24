@@ -240,7 +240,7 @@ pub(super) fn finish(state: &mut Parser, head: Head, ty: Option<Parsed>, reply: 
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule};
 
@@ -394,7 +394,11 @@ mod tests {
             assert!(probe_incremental(src, &mut state, request(false), name).is_ok());
             let mut q = request(target.is_none());
             q.pos = 1;
-            let result = probe_incremental(src, &mut state, q, PARAMETER);
+            let result = if target.is_some() {
+                suspend_declaration(src, &mut state, q, PARAMETER)
+            } else {
+                probe_incremental(src, &mut state, q, PARAMETER)
+            };
             match (target, result) {
                 (
                     Some(NodeRule::ExportedDeclaration),
