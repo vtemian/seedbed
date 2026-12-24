@@ -258,7 +258,11 @@ flow/labels__1.ts	ts	labelled_statement.label	labels.duplicate	3:9
 flow/labels__2.ts	ts	labelled_statement.label	labels.duplicate	pass
 flow/labels__3.ts	ts	break_statement.jump	labels.break_target	0:11
 flow/labels__4.ts	ts	break_statement.jump	labels.break_target	pass
+flow/labels__5.ts	ts	continue_statement.jump	labels.continue_target	3:14
+flow/labels__6.ts	ts	continue_statement.jump	labels.continue_target	pass
 flow/labels__1.tsx	tsx	labelled_statement.label	labels.duplicate	3:9
 flow/labels__2.tsx	tsx	labelled_statement.label	labels.duplicate	pass
 flow/labels__3.tsx	tsx	break_statement.jump	labels.break_target	0:11
 flow/labels__4.tsx	tsx	break_statement.jump	labels.break_target	pass
+flow/labels__5.tsx	tsx	continue_statement.jump	labels.continue_target	3:14
+flow/labels__6.tsx	tsx	continue_statement.jump	labels.continue_target	pass
