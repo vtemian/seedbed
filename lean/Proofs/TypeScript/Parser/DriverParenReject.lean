@@ -25,7 +25,7 @@ variable {src : reader.Input} {depth pos : Nat} {s t : full.Parser}
 theorem rollback_spec (h : s.log.Valid) (ext : full.Extends s t) :
     rollback t s.log.live ⦃ next u => Delivers src depth (cursorPost src pos s (.fail .miss)) next u ⦄ := by
   unfold rollback
-  apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
   simp only [failed, Std.bind_ok, WP.spec_ok]
   apply Delivers.done

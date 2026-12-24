@@ -22,7 +22,7 @@ private abbrev after (src : reader.Input) (q : full.Request) (ctx : Initial.Cont
 private theorem empty_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens) :
+    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries) :
     after_groups src t q s.log.live none ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (after src q ctx (.hit none q.pos.val {}))) next u ⦄ := by
   let inner := Full.classExpressionScope ctx none

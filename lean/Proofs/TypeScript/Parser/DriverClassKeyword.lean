@@ -36,7 +36,7 @@ theorem keyword_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     cases err
     case Miss =>
       simp only [post.2, Initial.bindReply, Initial.prependReply]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨⟨grow.1, valid, grow.2.2.1, by simp [tokens]⟩, tokens, rfl⟩

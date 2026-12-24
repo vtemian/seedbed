@@ -80,7 +80,7 @@ private theorem accept_spec (src : reader.Input) (s t : full.Parser) (q : full.R
       rintro ⟨k, out⟩ result
       exact Delivers.tagged _ _ _ result
   · erw [ite_eq_right (mt beq_iff_eq.mp accept), ite_eq_right accept]
-    apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+    apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
     rintro log ⟨valid, _, tokens⟩
     simp only [failed, Std.bind_ok]
     erw [WP.spec_ok]

@@ -48,7 +48,7 @@ private theorem tail_fuel (src : reader.Input) (s t : full.Parser) (head : Head)
     · intro u target more issue
       have grow := ext.trans more
       rw [saved, pending]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨ok, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -72,7 +72,7 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (_probe : ctx.flags.typeProbe = true) (saved : head.saved = s.log.live)
     (ext : full.Extends s t) (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     (do let k ← next head; ok (k, t)) ⦃ k u => Delivers src (head.depth.val + 1)
       (relatedPost (dispatch.DelimitedValue src.spec) s (Initial.prependReply first
         (Full.probeParameterTail src.spec head.depth.val Full.driverRules ctx

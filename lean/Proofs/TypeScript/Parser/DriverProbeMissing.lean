@@ -10,7 +10,7 @@ variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.C
   {items : Initial.Items Full.Node} {post : Post}
 
 theorem Loop.missing_spec (l : Loop src s head ctx items post)
-    (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens)
+    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries)
     (eq : read src head ctx = Full.probeParameterMissing src.spec head.depth.val
       Full.driverRules ctx head.items.span.stop.val) :
     missing src t head ⦃ k u => Goal src head post k u ⦄ := by
@@ -33,7 +33,7 @@ theorem Loop.missing_spec (l : Loop src s head ctx items post)
       simp only [ite_eq_right test, ↓reduceIte] at eq ⊢
       exact l.groups_spec ext ht scan eq
     simp only [ite_eq_left test, Bool.false_eq_true, ↓reduceIte] at eq ⊢
-    step with trace.Trace.trace_push_spec t.log x ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log x ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, added⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact l.large ext hmax
