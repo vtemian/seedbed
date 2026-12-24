@@ -59,8 +59,16 @@ theorem inspect_leaf {src : Slice U8} {t : Table} {out table : full.Table} {id :
       cases hd
       erw [inspect_mk]
       simp only [identityRow, view_row, specSpan]
-      simp only [tag, assemble, Full.Node.identifierIs, specSpan]
-      repeat' first | rfl | split
+      simp only [tag, assemble, Full.Node.identifierIs, Full.Node.span, Full.Node.kind]
+      simp only [Full.Fields.childRoles, fields_nil, Full.FileSignal.Flow.empty, Bool.and_false,
+        Bool.or_false]
+      by_cases thisWord : (replayName (specSource src) span.start.val span.stop.val ==
+          some (Initial.ascii "this")) = true
+      · simp only [thisWord, ↓reduceIte]
+        rfl
+      · by_cases metaWord : (replayName (specSource src) span.start.val span.stop.val ==
+            some (Initial.ascii "meta")) = true <;>
+          simp only [thisWord, metaWord, ↓reduceIte] <;> rfl
     case KeywordType =>
       erw [primitive_leaf _ _ _ _ hd]
       rfl
@@ -73,12 +81,15 @@ theorem inspect_leaf {src : Slice U8} {t : Table} {out table : full.Table} {id :
     case MissingTypeReference | JsDocFunctionReference =>
       cases hd
       erw [inspect_mk]
-      simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_nil,
-        Full.FileSignal.Flow.join_empty, optional_many, optMany, Full.FileSignal.select,
+      simp (disch := rfl) [Full.Fields.childRoles, fields_cons, fields_nil,
+        Full.FileSignal.Flow.join_empty, Full.FileSignal.select,
         usage, Full.FileSignal.assemble]
       erw [inspect_mk]
       rfl
-    all_goals cases hd <;> erw [inspect_mk] <;> rfl
+    all_goals
+      cases hd
+      erw [inspect_mk]
+      rfl
   next => contradiction
 
 end seedbed_typescript.parser.full.file_module
