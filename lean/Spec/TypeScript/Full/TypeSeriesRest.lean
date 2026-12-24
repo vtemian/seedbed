@@ -16,7 +16,7 @@ def complete (s : TypeSeries) (ctx : Context) (start : Nat) (anchor : Option Nat
   | none => item
   | some left => s.wrap ctx start ⟨left, stop⟩ (prior ++ [item])
 
-def rest (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value)
+def rest (s : TypeSeries) (src : Read.Input) (ctx : Context) (call : Call Value)
     (start : Nat) (anchor : Option Nat) (prior : List Node) (item : Node) (pos fuel : Nat) :
     Reply Node :=
   match gather (s.step src ctx call) pos fuel with
@@ -26,7 +26,7 @@ def rest (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value)
       s.wrap ctx start ⟨anchor.getD item.span.start, stop⟩ (prior ++ item :: xs)
     .hit value stop tr
 
-def later (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value)
+def later (s : TypeSeries) (src : Read.Input) (ctx : Context) (call : Call Value)
     (start : Nat) (anchor : Option Nat) (prior : List Node) (item : Node)
     (pos fuel : Nat) (op : Token) (child : Reply Node) : Reply Node :=
   match child with
@@ -36,13 +36,13 @@ def later (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value)
     else prependReply (s.marked "more" pos q (some op) first)
       (s.rest src ctx call start (some (anchor.getD item.span.start)) (prior ++ [item]) next q fuel)
 
-def initial (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value)
+def initial (s : TypeSeries) (src : Read.Input) (ctx : Context) (call : Call Value)
     (pos : Nat) (lead : Option Token) (child : Reply Node) : Reply Node :=
   match child with
   | .fail why => .fail why
   | .hit item q first =>
     prependReply (s.marked (if lead.isSome then "leading" else "first") pos q lead first)
-      (s.rest src ctx call pos (lead.map (·.span.start)) [] item q (src.length - q + 1))
+      (s.rest src ctx call pos (lead.map (·.span.start)) [] item q (src.bytes.length - q + 1))
 
 def reply (s : TypeSeries) (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat) :
     Reply Node :=

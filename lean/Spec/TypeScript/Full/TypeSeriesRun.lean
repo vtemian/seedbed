@@ -15,12 +15,12 @@ namespace TypeSeries
 variable {s : TypeSeries} {member : Body s.owner Node}
   {first leading more : Alternative s.owner}
 
-private def afterStart (s : TypeSeries) (src : Source) (ctx : Context)
+private def afterStart (s : TypeSeries) (src : Read.Input) (ctx : Context)
     (call : Call Value) (pos : Nat) (entry : Reply (Option Token × Node)) : Reply Node :=
   match entry with
   | .fail why => .fail why
   | .hit (lead, head) q tr =>
-    prependReply tr (s.rest src ctx call pos (lead.map (·.span.start)) [] head q (src.length - q + 1))
+    prependReply tr (s.rest src ctx call pos (lead.map (·.span.start)) [] head q (src.bytes.length - q + 1))
 
 private theorem eval_afterStart (a : enabled _ first ctx = true)
     (b : enabled _ leading ctx = true) (lab : first.val = "first") (pre : leading.val = "leading")
@@ -70,7 +70,7 @@ theorem run_incremental_intersection_type (d : Nat) (on : extra .intersection_ty
   rw [Read.incremental_step (body := intersectionType) on rfl (by decide), Read.eval]
   exact TypeSeries.eval_reply .intersection ⟨"first", by decide⟩ ⟨"leading", by decide⟩
     ⟨"more", by decide⟩ (.ref .type_operator) rfl rfl rfl rfl rfl rfl
-    (fun p => Doc.eval_ref src (Read.run (incremental extra) src d) ctx p .type_operator)
+    (fun _ => Doc.eval_ref .type_operator)
 
 theorem run_incremental_union_type (d : Nat) (on : extra .union_type = true) :
     Read.run (incremental extra) src (d + 1) .union_type ctx pos =
@@ -78,6 +78,6 @@ theorem run_incremental_union_type (d : Nat) (on : extra .union_type = true) :
   rw [Read.incremental_step (body := unionType) on rfl (by decide), Read.eval]
   exact TypeSeries.eval_reply .union ⟨"first", by decide⟩ ⟨"leading", by decide⟩
     ⟨"more", by decide⟩ (.ref .intersection_type) rfl rfl rfl rfl rfl rfl
-    (fun p => Doc.eval_ref src (Read.run (incremental extra) src d) ctx p .intersection_type)
+    (fun _ => Doc.eval_ref .intersection_type)
 
 end Spec.TypeScript.Full
