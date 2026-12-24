@@ -51,6 +51,10 @@ type_operator/type_operator_check__21.ts	ts	class_declaration.class	type_operato
 type_operator/type_operator_check__22.ts	ts	class_declaration.class	type_operator_check.class_property	pass
 type_operator/type_operator_check__23.tsx	tsx	class_declaration.class	type_operator_check.class_property	19:22
 type_operator/type_operator_check__24.tsx	tsx	class_declaration.class	type_operator_check.class_property	pass
+type_operator/type_operator_check__25.ts	ts	interface_declaration.interface	type_operator_check.property	14:17
+type_operator/type_operator_check__26.ts	ts	interface_declaration.interface	type_operator_check.property	pass
+type_operator/type_operator_check__27.tsx	tsx	interface_declaration.interface	type_operator_check.property	14:17
+type_operator/type_operator_check__28.tsx	tsx	interface_declaration.interface	type_operator_check.property	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
