@@ -347,18 +347,59 @@ export function declarationLookahead(parser) {
   return { groups, tests }
 }
 
+function semicolonGuard(parser) {
+  const [explicit, implicit, ...other] = parser.get('canParseSemicolon').body.statements
+  const test = singleReturn([implicit])
+  if (other.length || !ts.isBinaryExpression(test) || test.operatorToken.kind !== ts.SyntaxKind.BarBarToken ||
+      test.right.getText() !== 'scanner2.hasPrecedingLineBreak()') throw Error('Missing line break condition')
+  return { explicit: testToken(trueGuard(explicit)), implicit: tokenAlternatives(test.left) }
+}
+
+export function variableStatement(parser) {
+  const { explicit, implicit } = semicolonGuard(parser)
+  const enumeration = listCases(parser).get('EnumMembers')
+  function check(name, parameters, body) {
+    const fn = parser.get(name)
+    checkCompilerCode(name + ' parameters', fn.parameters, parameters)
+    checkCompilerCode(name, fn.body.statements, body)
+  }
+  check('token', '', 'return currentToken;')
+  check('parseExpected', 'kind diagnosticMessage shouldAdvance = true', `
+    if (token() === kind) {
+      if (shouldAdvance) { nextToken(); }
+      return true;
+    }
+    if (diagnosticMessage) { parseErrorAtCurrentToken(diagnosticMessage); }
+    else { parseErrorAtCurrentToken(Diagnostics._0_expected, tokenToString(kind)); }
+    return false;`)
+  check('getExpectedCommaDiagnostic', 'kind', `
+    return kind === ${enumeration.id} ? Diagnostics.An_enum_member_name_must_be_followed_by_a_or : void 0;`)
+  check('tryParseSemicolon', '', `
+    if (!canParseSemicolon()) { return false; }
+    if (token() === ${explicit}) { nextToken(); }
+    return true;`)
+  check('parseSemicolon', '', `return tryParseSemicolon() || parseExpected(${explicit});`)
+  check('parseVariableStatement', 'pos hasJSDoc modifiers', `
+    const declarationList = parseVariableDeclarationList(false);
+    parseSemicolon();
+    const node = factoryCreateVariableStatement(modifiers, declarationList);
+    return withJSDoc(finishNode(node, pos), hasJSDoc);`)
+  const kind = ts.factory.createVariableStatement(undefined, []).kind
+  const diagnostic = ts.Diagnostics._0_expected.code
+  if (kind !== ts.SyntaxKind.VariableStatement || !Number.isInteger(diagnostic)) {
+    throw Error('Expected variable statement and punctuation diagnostic')
+  }
+  return { explicit, implicit, kind, diagnostic }
+}
+
 function variableStop(parser) {
   const [semi, keyword, arrow, fallback, ...extra] = parser.get('isVariableDeclaratorListTerminator').body.statements
-  const [explicit, implicit, ...other] = parser.get('canParseSemicolon').body.statements
-  if (extra.length || other.length || trueGuard(semi).getText() !== 'canParseSemicolon()' ||
+  if (extra.length || trueGuard(semi).getText() !== 'canParseSemicolon()' ||
       trueGuard(keyword).getText() !== 'isInOrOfKeyword(token())' ||
       singleReturn([fallback]).kind !== ts.SyntaxKind.FalseKeyword) throw Error('Unexpected declarator stop')
-  const test = singleReturn([implicit])
-  if (!ts.isBinaryExpression(test) || test.operatorToken.kind !== ts.SyntaxKind.BarBarToken ||
-      test.right.getText() !== 'scanner2.hasPrecedingLineBreak()') throw Error('Missing line break condition')
+  const { explicit, implicit } = semicolonGuard(parser)
   const words = singleReturn(parser.get('isInOrOfKeyword').body.statements)
-  return [testToken(trueGuard(explicit)), ...tokenAlternatives(test.left),
-    ...tokenAlternatives(words, 't'), testToken(trueGuard(arrow))]
+  return [explicit, ...implicit, ...tokenAlternatives(words, 't'), testToken(trueGuard(arrow))]
 }
 
 function stopTest(parser, name, test) {

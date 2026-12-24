@@ -173,6 +173,18 @@ StartImportAttributes k = (80 ≤ k) ⊎ (k ≡ 11)
 abbrev pub StartJsxAttributes : ℕ → Type 0
 StartJsxAttributes k = (80 ≤ k) ⊎ (k ≡ 19)
 
+abbrev pub ExplicitSemicolon : ℕ → Type 0
+ExplicitSemicolon k = k ≡ 27
+
+abbrev pub CanInsert : ℕ → Bool → Type 0
+CanInsert k line = (k ≡ 20) ⊎ (k ≡ 1) ⊎ (line ≡ true)
+
+abbrev pub expectedError : ℕ
+expectedError = 1005
+
+abbrev pub variableStatement : ℕ
+variableStatement = 244
+
 abbrev pub AnnotationStart : ℕ → Type 0
 AnnotationStart k = k ≡ 59
 

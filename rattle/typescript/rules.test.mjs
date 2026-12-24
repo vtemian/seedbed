@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -471,6 +471,29 @@ test('compiler list item guards distinguish binding, contextual and property nam
   assert.throws(() => change(element, '|| isIdentifier2()', '|| isBindingIdentifier()'), /TypeParameters/)
   assert.throws(() => change(element, 'return isLiteralPropertyName();', 'return true;'), /object literal default/)
   assert.throws(() => change('isImportAttributeName2', 'tokenIsIdentifierOrKeyword', 'unknown'), /identifier test/)
+})
+
+test('variable statements distinguish consumed, inserted and missing semicolons', () => {
+  const parser = parserFunctions()
+  assert.deepEqual(variableStatement(parser), {
+    explicit: 27, implicit: [20, 1], kind: 244, diagnostic: 1005
+  })
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    assert.notEqual(source, parser.get(name).getText())
+    const file = ts.createSourceFile('semicolon.js', source, ts.ScriptTarget.Latest, true)
+    return variableStatement(new Map(parser).set(name, file.statements[0]))
+  }
+  assert.deepEqual(change('canParseSemicolon', '=== 20', '=== 21').implicit, [21, 1])
+  assert.throws(() => change('token', 'currentToken', 'scanner2.scan()'), /token/)
+  assert.throws(() => change('tryParseSemicolon', 'nextToken();', ''), /tryParseSemicolon/)
+  assert.throws(() => change('parseSemicolon', 'parseExpected(27', 'parseExpected(28'), /parseSemicolon/)
+  assert.throws(() => change('parseExpected', 'shouldAdvance = true', 'shouldAdvance = false'), /parameters/)
+  assert.throws(() => change('parseExpected', 'Diagnostics._0_expected', 'other'), /parseExpected/)
+  assert.throws(() => change('getExpectedCommaDiagnostic', '=== 6', '=== 8'), /getExpectedCommaDiagnostic/)
+  assert.throws(() => change('parseVariableStatement', 'false', 'true'), /parseVariableStatement/)
+  assert.throws(() => change('parseVariableStatement', 'parseSemicolon();', ''), /parseVariableStatement/)
+  assert.throws(() => change('parseVariableStatement', 'node, pos', 'node, getNodePos()'), /parseVariableStatement/)
 })
 
 test('variable lists distinguish binding starts from contextual of lookahead', () => {

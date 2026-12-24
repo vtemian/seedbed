@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -256,12 +256,21 @@ function listItemPredicates(items) {
 }
 
 const optional = optionalProductions(parser)
+const statement = variableStatement(parser)
 output('specs/CompilerLookahead.antt', [
   ...declarationPredicates(declarationLookahead(parser)), ...parameterPredicates(parameterGuard(parser)),
   ...namePredicates(invalidNames(parser)), ...inferPredicates(inferGuard(parser)),
   ...conditionalPredicates(conditionalProduction(parser)), '',
   ...variablePredicates(lists.get('VariableDeclarations').binding), '',
   ...listItemPredicates(listItemGuards(parser)),
+  'abbrev pub ExplicitSemicolon : ℕ → Type 0',
+  `ExplicitSemicolon k = k ≡ ${statement.explicit}`, '',
+  'abbrev pub CanInsert : ℕ → Bool → Type 0',
+  `CanInsert k line = ${alternatives(statement.implicit)} ⊎ (line ≡ true)`, '',
+  'abbrev pub expectedError : ℕ',
+  `expectedError = ${statement.diagnostic}`, '',
+  'abbrev pub variableStatement : ℕ',
+  `variableStatement = ${statement.kind}`, '',
   'abbrev pub AnnotationStart : ℕ → Type 0',
   `AnnotationStart k = k ≡ ${optional.colon}`, '',
   'abbrev pub InitializerStart : ℕ → Type 0',
