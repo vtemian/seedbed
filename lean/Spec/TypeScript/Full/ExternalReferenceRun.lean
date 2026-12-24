@@ -7,8 +7,8 @@ open Initial
 
 def externalFinish (src : Source) (ctx : Context) (start : Nat) (value : Node)
     (pos : Nat) : Reply Node :=
-  bindReply (typeCloseRequired src ctx pos .rightParen) fun _ stop =>
-    .hit (Node.inContext ctx ⟨start, stop⟩ .externalModuleReference (.child value .nil)) stop {}
+  bindReply (typeCloseRequired src ctx pos .rightParen) fun right stop =>
+    .hit (Node.inContext ctx ⟨start, right.span.stop⟩ .externalModuleReference (.child value .nil)) stop {}
 
 def externalOperand (src : Source) (ctx : Context) (start pos : Nat)
     (child : Reply Node) : Reply Node :=
@@ -85,25 +85,28 @@ theorem eval_externalModuleReference :
   simp only [externalModuleReference, eval_tag, ite_eq_left (show enabled .external_module_reference
       ⟨"require", by decide⟩ ctx = true by rfl), eval_importMap, eval_map, eval_seq,
     eval_requireLook, eval_importWord (k := .kwRequire) (by decide),
-    Form.delimited, eval_cut, eval_recoverSpecifier, eval_importRequired (k := .rightParen) (by decide),
+    Form.delimited, eval_cut, eval_importRequired (k := .rightParen) (by decide),
     eval_importToken (k := .leftParen) (by decide), bindReply_assoc, bindReply_pure, import_cut_bind,
-    import_cut_hit, import_cut_required, cut_recovered, import_cut_twice, Enclosed.span,
+    import_cut_hit, import_cut_required, Enclosed.span,
     externalReference]
   cases hs : scan src pos .normal ctx.mode with
   | error => rfl
   | ok kw =>
     by_cases hk : kw.kind = .kwRequire
     case neg => simp only [ite_eq_right hk]; rfl
+    simp only [ite_eq_left hk]
     cases hl : scan src kw.span.stop .normal ctx.mode with
-    | error => simp only [ite_eq_left hk]; rfl
+    | error => rfl
     | ok left =>
       by_cases good : left.kind = .leftParen
-      case neg => simp only [ite_eq_left hk, ite_eq_right good]; rfl
-      simp only [ite_eq_left hk, ite_eq_left good, bindReply_pure, importWord, hs]
+      case neg => simp only [ite_eq_right good]; rfl
+      simp only [ite_eq_left good, bindReply_pure, importWord, hs, ite_eq_left hk]
       split
       · rfl
       simp only [import_bind_hit, importToken, hl, ite_eq_left good,
-        import_cut_hit, prependReply_append, externalOperand, externalFinish]
+        import_cut_hit, prependReply_append, externalOperand]
+      erw [eval_recoverSpecifier, cut_recovered, cut_recovered]
+      rfl
 
 theorem run_incremental_external_module_reference (d : Nat)
     (on : extra .external_module_reference = true) :

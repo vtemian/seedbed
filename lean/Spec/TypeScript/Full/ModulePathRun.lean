@@ -60,7 +60,12 @@ theorem modulePathRest_committed : modulePathRest src ctx pos d head fuel ≠ .f
     cases moduleDotReply src ctx pos d with
     | fail reason =>
       cases reason
-      case miss => unfold modulePathEnd; split <;> simp <;> split <;> simp
+      case miss =>
+        change modulePathEnd src ctx pos head ≠ .fail .miss
+        unfold modulePathEnd
+        split
+        · simp
+        · split <;> simp
       all_goals simp
     | hit right next first =>
       dsimp only
@@ -88,7 +93,7 @@ private theorem rest_bounds {start : Nat} (lo : start ≤ head.span.stop) (curso
       next t ht =>
         split at hit
         · cases hit; exact ⟨lo, by rw [cursor]; exact (scan_valid ht).1.1.bounds⟩
-        · cases hit; exact ⟨lo, cursor.le, hi⟩
+        · cases hit; exact ⟨lo, Nat.le_of_eq cursor, hi⟩
     | hit right next first =>
       rw [part] at hit
       have advance := moduleDot_progress part
@@ -99,7 +104,7 @@ private theorem rest_bounds {start : Nat} (lo : start ≤ head.span.stop) (curso
         simp only [tail, prependReply] at hit
         cases hit
         exact ih (head := Node.qualify ctx head right)
-          (by change start ≤ right.span.stop; rw [span]; exact (lo.trans cursor.le).trans advance.1.le)
+          (by change start ≤ right.span.stop; rw [span]; exact Nat.le_trans (cursor ▸ lo) (Nat.le_of_lt advance.1))
           span advance.2 tail
 
 theorem modulePath_bounds (hit : modulePathReply src ctx pos d = .hit value stop tr) :
@@ -114,7 +119,7 @@ theorem modulePath_bounds (hit : modulePathReply src ctx pos d = .hit value stop
     | hit v p middle =>
       simp only [h, rest, prependReply] at hit
       cases hit
-      exact rest_bounds (hs.1.trans hs.2.1.ge) hs.2.1 hs.2.2 rest
+      exact rest_bounds (by rw [hs.2.1]; exact hs.1) hs.2.1 hs.2.2 rest
 
 theorem run_incremental_module_reference (d : Nat) (on : extra .module_reference = true) :
     run (incremental extra) src (d + 1) .module_reference ctx pos =

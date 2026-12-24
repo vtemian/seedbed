@@ -123,20 +123,24 @@ theorem moduleRight_committed (x : Token) :
   cases h : moduleWordReply src ctx pos d with
   | fail why => cases why <;> first | exact False.elim (moduleWord_committed h) | simp
   | hit v stop tr =>
-    cases x.precedingLineBreak <;> cases scan src stop .normal ctx.mode <;>
-      simp <;> split <;> simp
+    cases x.precedingLineBreak
+    · simp
+    simp only [↓reduceIte]
+    cases scan src stop .normal ctx.mode with
+    | error => simp
+    | ok next => simp only; split <;> simp
 
 theorem module_afterDot (miss : moduleDotReply src ctx pos d = .fail .miss)
     (hs : scan src pos .normal ctx.mode = .ok t) (hd : t.kind = .dot) :
     ∃ next, scan src t.span.stop .normal ctx.mode = .ok next ∧ next.kind = .less := by
-  rw [moduleDotReply, hs, if_pos hd] at miss
+  simp only [moduleDotReply, hs, ite_eq_left hd] at miss
   cases ht : scan src t.span.stop .normal ctx.mode with
-  | error => rw [ht] at miss; contradiction
+  | error => simp [ht] at miss
   | ok next =>
-    rw [ht] at miss
+    simp only [ht] at miss
     by_cases hk : next.kind = .less
     · exact ⟨_, rfl, hk⟩
-    rw [if_neg hk] at miss
+    rw [ite_eq_right hk] at miss
     cases hm : moduleRightReply src ctx t.span.stop d next with
     | hit => rw [hm] at miss; contradiction
     | fail why =>
