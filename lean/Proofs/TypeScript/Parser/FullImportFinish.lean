@@ -34,7 +34,7 @@ theorem clause_finish_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, hit,
       Full.importClauseFinish, Full.Node.importClause, hc]
     refine full.push_node_spec ext h32 ?_ rfl tokens
-    rw [full.decodeNode, ite_eq_left bounds]
+    erw [full.decodeNode, ite_eq_left bounds]
     simp only [first, second, full.decode_projectPhase]
     rfl
 
