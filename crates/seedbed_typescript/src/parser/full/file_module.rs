@@ -963,6 +963,34 @@ pub fn indicator(src: &[u8], state: &Parser, statements: &Items) -> Option<NodeI
     roots(&t, statements)
 }
 
+#[derive(Clone, Copy)]
+pub enum Indicator {
+    Explicit,
+    ImportMeta,
+    Script,
+}
+
+fn classify(t: &Table, id: Option<NodeId>) -> Indicator {
+    let Some(id) = id else {
+        return Indicator::Script;
+    };
+    if t.get(id).explicit {
+        Indicator::Explicit
+    } else {
+        Indicator::ImportMeta
+    }
+}
+
+#[must_use]
+pub fn parse_external_module_indicator(
+    src: &[u8],
+    selected: &super::file_reparse::Selected,
+) -> (Indicator, Option<NodeId>) {
+    let t = scan(src, &selected.state);
+    let id = roots(&t, &selected.statements);
+    (classify(&t, id), id)
+}
+
 #[cfg(test)]
 #[path = "file_module_tests.rs"]
 mod tests;
