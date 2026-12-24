@@ -19,7 +19,7 @@ private theorem replay_spec (src : Slice U8) (m : token.Mode) (t : token.Token)
     have plain : (specToken t).leading = [] := by simp [specToken, h]
     have empty : alloc.vec.Vec.is_empty t.leading = ok true := by
       simp [alloc.vec.Vec.is_empty, alloc.vec.Vec.length, h]
-    rw [empty, Std.bind_ok, Initial.Doc.expand_empty plain, WP.spec_ok]
+    rw [empty, Std.bind_ok, ite_eq_left rfl, Initial.Doc.expand_empty plain, WP.spec_ok]
     rfl
   | cons a rest =>
     have hv : 0 < t.leading.val.length := by simp [h]
@@ -30,7 +30,7 @@ private theorem replay_spec (src : Slice U8) (m : token.Mode) (t : token.Token)
     simp only [nonempty, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
     step as ⟨x, hx⟩
     have eq : x = a := by simpa [h] using hx
-    subst x
+    rw [eq]
     rw [Initial.Doc.expandToken, ite_eq_right other, origin]
     apply WP.spec_bind (scanner.scan_correct src a.span.start .Normal m)
     intro got hg
@@ -41,11 +41,13 @@ private theorem replay_spec (src : Slice U8) (m : token.Mode) (t : token.Token)
     | Ok first =>
       simp only [specScan, show (specToken first).span.start = first.span.start.val by rfl,
         show (specToken t).span.start = t.span.start.val by rfl]
-      split
-      · rw [ite_eq_right (show ¬first.span.start.val < t.span.start.val by scalar_tac),
-          WP.spec_ok]
+      by_cases order : first.span.start.val < t.span.start.val
+      case neg =>
+        have ge : first.span.start ≥ t.span.start := Nat.le_of_not_lt order
+        rw [ite_eq_left ge, ite_eq_right order, WP.spec_ok]
         rfl
-      rw [ite_eq_left (show first.span.start.val < t.span.start.val by scalar_tac)]
+      have lt : ¬first.span.start ≥ t.span.start := Nat.not_le.mpr order
+      rw [ite_eq_right lt, ite_eq_left order]
       apply WP.spec_bind (scanner.scan_correct src first.span.stop t.goal m)
       intro raw hr
       rw [show (specToken first).span.stop = first.span.stop.val by rfl,
@@ -55,10 +57,13 @@ private theorem replay_spec (src : Slice U8) (m : token.Mode) (t : token.Token)
 theorem recover_spec (src : Slice U8) (m : token.Mode) (t : token.Token) :
     recover src m t ⦃ packet =>
       recovered t packet = Initial.Doc.expandToken (specSource src) (specMode m) (specToken t) ⦄ := by
-  unfold recover
-  cases h : t.goal <;> first
-    | exact replay_spec src m t (by simp [specToken, h, specGoal])
-    | simp [Initial.Doc.expandToken, recovered, h, specToken, specGoal]
+  have eq : recover src m t = (if (specToken t).goal = .jsxChild then ok none else replay src m t) := by
+    rcases t with ⟨_, _, _, g, _⟩
+    cases g <;> simp [recover, specToken, specGoal]
+  rw [eq]
+  split
+  next child => rw [WP.spec_ok, Initial.Doc.expandToken, ite_eq_left child]; rfl
+  next other => exact replay_spec src m t other
 
 theorem append_item_spec (src : Slice U8) (m : token.Mode) (log : trace.Trace)
     (t : token.Token) (h : log.Valid) :

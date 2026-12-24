@@ -33,7 +33,7 @@ theorem Packet.commit_spec (p : Packet) (log : trace.Trace) (h : log.Valid) :
   unfold Packet.commit
   step with trace.Trace.trace_push_spec log star h as ⟨r, stage, hp⟩
   rcases hp with ⟨rfl, rfl, large⟩ | ⟨rfl, hv, _, ht⟩
-  · simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok,
+  · simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact ⟨h, by simp, .inl ⟨rfl, large⟩⟩
   · simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]

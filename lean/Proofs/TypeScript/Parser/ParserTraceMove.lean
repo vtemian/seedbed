@@ -79,7 +79,7 @@ theorem document_tail_spec (s : Trace) (cut : Usize) (h : s.Valid)
   step as ⟨i, hi⟩
   unfold release
   apply WP.spec_mono (release_loop_spec t s.live i (alloc.vec.Vec.new token.Token)
-    (by scalar_tac) (by scalar_tac) (by rw [same]; exact h) (by simp <;> scalar_tac))
+    (by scalar_tac) (by scalar_tac) (by rw [same]; exact h) (by simp; scalar_tac))
   rintro ⟨xs, out⟩ ⟨valid, fixed, tail⟩
   exact ⟨valid, fixed.trans seen, by simpa [tokens, remaining, same, hi] using tail⟩
 
