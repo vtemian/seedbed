@@ -6,19 +6,19 @@ namespace seedbed_typescript.parser.export_namespace
 
 open Spec.TypeScript
 
-theorem parse_namespace_export_declaration_spec (src : Slice U8) (s : full.Parser)
+theorem read_namespace_export_declaration_spec (src : reader.Input) (s : full.Parser)
     (q : full.Request) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_namespace_export_declaration src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .namespace_export_declaration ctx q.pos.val) ⦄ := by
-  unfold parse_namespace_export_declaration
+    read_namespace_export_declaration src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .namespace_export_declaration ctx q.pos.val) ⦄ := by
+  unfold read_namespace_export_declaration
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
     exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hd, Full.run_namespace_export_declaration, Full.exportNamespaceReply]
+    rw [hd, Full.Read.run_namespace_export_declaration, Full.Read.exportNamespaceReply]
     step with export_keyword_spec src s.mode q .KwExport false ctx hm hc as ⟨r, hk⟩
     cases r with
     | Err e =>
@@ -29,7 +29,7 @@ theorem parse_namespace_export_declaration_spec (src : Slice U8) (s : full.Parse
       exact ⟨.refl h, post s⟩
     | Ok kw =>
       simp only [KeywordPost, show specTokenKind .KwExport = .kwExport by rfl] at hk
-      have hlo := (primary.scanned_bounds (x := kw) (Full.exportKeywordReply_hit hk).1).1
+      have hlo := (reader.scanned_bounds (src := specSource src.src) (x := kw) (Full.Read.exportKeywordReply_hit hk).1).1
       simp only [hk, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok,
         show (specToken kw).span.stop = kw.span.stop.val by rfl]
       step with export_keyword_spec src s.mode { q with pos := kw.span.stop }
@@ -42,7 +42,7 @@ theorem parse_namespace_export_declaration_spec (src : Slice U8) (s : full.Parse
         exact ⟨.refl h, post s⟩
       | Ok marker =>
         simp only [KeywordPost, show specTokenKind .KwAs = .kwAs by rfl] at ha
-        have mid := (Initial.scan_valid (Full.exportKeywordReply_hit ha).1).1.1.bounds
+        have mid := (Full.Read.scan_valid (Full.Read.exportKeywordReply_hit ha).1).1.1.bounds
         simp only [ha, Std.bind_ok, show (specToken marker).span.stop = marker.span.stop.val by rfl]
         step with export_keyword_spec src s.mode { q with pos := marker.span.stop }
           .KwNamespace true ctx hm hc as ⟨r, hn⟩
@@ -54,7 +54,7 @@ theorem parse_namespace_export_declaration_spec (src : Slice U8) (s : full.Parse
           exact ⟨.refl h, post s⟩
         | Ok ns =>
           simp only [KeywordPost, show specTokenKind .KwNamespace = .kwNamespace by rfl] at hn
-          have last := (Initial.scan_valid (Full.exportKeywordReply_hit hn).1).1.1.bounds
+          have last := (Full.Read.scan_valid (Full.Read.exportKeywordReply_hit hn).1).1.1.bounds
           simp only [hn, Std.bind_ok]
           step as ⟨i, hi⟩
           rw [show d = i.val by scalar_tac]
@@ -69,5 +69,14 @@ theorem parse_namespace_export_declaration_spec (src : Slice U8) (s : full.Parse
             rw [ht]
             exact List.prefix_append ..
           · simp [ht]
+
+theorem parse_namespace_export_declaration_spec (src : Slice U8) (s : full.Parser)
+    (q : full.Request) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
+    (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_namespace_export_declaration src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .namespace_export_declaration ctx q.pos.val) ⦄ := by
+  rw [parse_namespace_export_declaration]
+  simpa only [reader.Input.run_plain] using
+    read_namespace_export_declaration_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.export_namespace

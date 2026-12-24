@@ -1,6 +1,7 @@
+import Spec.TypeScript.Full.ReadProgress
 import Proofs.TypeScript.Parser.FullCheckedStop
 import Proofs.TypeScript.Parser.FullNamespaceName
-import Spec.TypeScript.Full.ExportNamespaceRun
+import Spec.TypeScript.Full.ReadExportNamespaceRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.export_namespace
@@ -17,18 +18,18 @@ private theorem tail_error {α : Type} {s t out : full.Parser} {e : error.ParseE
   case TooLarge => exact post
   all_goals exact pass _ post
 
-theorem export_namespace_tail_spec (src : Slice U8) (s t : full.Parser) (depth : Usize)
+theorem export_namespace_tail_spec (src : reader.Input) (s t : full.Parser) (depth : Usize)
     (ctx : Initial.Context) (pos : Nat) (kw marker ns : token.Token)
     (hm : ctx.mode = specMode t.mode) (grow : full.Extends s t) (h32 : U32.max < Usize.max)
-    (bounds : kw.span.start.val ≤ ns.span.stop.val ∧ ns.span.stop.val ≤ (specSource src).length)
+    (bounds : kw.span.start.val ≤ ns.span.stop.val ∧ ns.span.stop.val ≤ src.spec.length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++
       [specToken kw, specToken marker, specToken ns]) :
     export_namespace_tail src t ⟨ns.span.stop, depth, full.project ctx⟩ kw.span.start ⦃ r out =>
-      full.NodePost (specSource src) s r out (Full.exportNamespaceTail (specSource src) ctx pos
+      full.NodePost (specSource src.src) s r out (Full.Read.exportNamespaceTail src.spec ctx pos
         depth.val (specToken kw) (specToken marker) (specToken ns)) ⦄ := by
-  unfold export_namespace_tail Full.exportNamespaceTail
+  unfold export_namespace_tail Full.Read.exportNamespaceTail
   rw [show (specToken ns).span.stop = ns.span.stop.val by rfl]
-  have readName := namespace_word.namespace_name_spec src t ⟨ns.span.stop, depth, full.project ctx⟩
+  have readName := namespace_word.read_namespace_name_spec src t ⟨ns.span.stop, depth, full.project ctx⟩
     false ctx hm rfl grow.2.1 h32
   simp only [Bool.false_eq_true, ↓reduceIte] at readName
   step with readName as ⟨r, u, hp⟩
@@ -38,23 +39,23 @@ theorem export_namespace_tail_spec (src : Slice U8) (s t : full.Parser) (depth :
   | Err e =>
     simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-    refine ⟨he, tail_error post (Full.namespaceName_committed false _) ?_⟩
+    refine ⟨he, tail_error post (Full.Read.namespaceName_committed false _) ?_⟩
     intro reason h
     rw [h]
   | Ok p =>
     obtain ⟨v, next, first, hit, rel, firstLog⟩ := post
     obtain ⟨rfl, _, child⟩ := rel
-    have progress := Initial.Ranks.run_progress Full.grammar_checked (r := .identifier_reference)
-      (by rfl) bounds.2 (Full.namespaceName_hit hit)
+    have progress := Full.Read.run_progress Full.grammar_checked (r := .identifier_reference)
+      (by rfl) bounds.2 (Full.Read.namespaceName_hit hit)
     simp [core.result.Result.Insts.CoreOpsTry.branch, hit]
-    step with jump.checked_stop_spec src u ⟨p.span.stop, depth, full.project ctx⟩
+    step with jump.read_checked_stop_spec src u ⟨p.span.stop, depth, full.project ctx⟩
       ctx (hm.trans (congrArg specMode extended.1.symm)) rfl extended.2.1 progress.2 as ⟨r, state, hp⟩
     obtain ⟨lastExt, result⟩ := hp
     have ext := he.trans lastExt
     cases r with
     | Err e =>
       simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-      refine ⟨ext, tail_error result Full.checkedStopReply_committed ?_⟩
+      refine ⟨ext, tail_error result Full.Read.checkedStopReply_committed ?_⟩
       intro reason h
       rw [h]
       rfl

@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Parser.FullTypeWord
-import Spec.TypeScript.Full.ExportNamespaceRun
+import Spec.TypeScript.Full.ReadExportNamespaceRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.export_namespace
@@ -13,15 +13,15 @@ def KeywordPost (r : core.result.Result token.Token error.ParseError)
       ∀ s : full.Parser, full.FailurePost (B := Full.Node) s s e (.fail reason)
   | .Ok x => answer = .hit (specToken x) x.span.stop.val { tokens := [specToken x] }
 
-theorem export_keyword_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
+theorem export_keyword_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
     (k : token.TokenKind) (required : Bool) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
     export_keyword src mode q k required ⦃ r => KeywordPost r
-      (Full.exportKeywordReply (specSource src) ctx q.pos.val (specTokenKind k) required) ⦄ := by
+      (Full.Read.exportKeywordReply src.spec ctx q.pos.val (specTokenKind k) required) ⦄ := by
   unfold export_keyword
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
-  rw [Full.exportKeywordReply, hm, ← hi]
+  simp only [specGoal, Full.Read.scan] at hi
+  rw [Full.Read.exportKeywordReply, hm, ← hi]
   cases item with
   | Err e =>
     rw [WP.spec_ok]
