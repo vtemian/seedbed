@@ -1,8 +1,11 @@
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
+
+    use seedbed_rules::{Check, all};
 
     const ONE: &str = "def f(a):\n    if a:\n        if a:\n            pass\n";
     const FIXED: &str = "def f(a):\n    if a:\n        pass\n";
@@ -69,15 +72,27 @@ mod tests {
         root
     }
 
+    fn written(entries: &[(&str, &str)]) -> String {
+        let mut rules: BTreeMap<&str, &str> = all()
+            .iter()
+            .filter(|rule| !matches!(rule.check, Check::Refused(_)))
+            .map(|rule| (rule.name, "{}"))
+            .collect();
+        rules.extend(entries.iter().copied());
+        let lines: Vec<String> = rules
+            .iter()
+            .map(|(name, counts)| format!(" \"{name}\": {counts}"))
+            .collect();
+        format!("{{\n{}\n}}\n", lines.join(",\n"))
+    }
+
     #[test]
     fn baseline_records_each_rule_and_a_rule_without_findings_as_empty() {
         let root = recorded("records", &[("a.py", ONE)]);
-        assert_eq!(
-            baseline(&root),
-            format!("{{\n \"nesting\": {{\n  \"{KEY}\": 1\n }}\n}}\n")
-        );
+        let counts = format!("{{\n  \"{KEY}\": 1\n }}");
+        assert_eq!(baseline(&root), written(&[("nesting", &counts)]));
         let clean = recorded("records_empty", &[("a.py", FIXED)]);
-        assert_eq!(baseline(&clean), "{\n \"nesting\": {}\n}\n");
+        assert_eq!(baseline(&clean), written(&[]));
     }
 
     #[test]
@@ -131,7 +146,7 @@ mod tests {
         assert!(err(&output).contains("seedbed/baseline.json"));
         write(&root, "a.py", FIXED);
         assert_eq!(code(&seedbed(&root, &["check"])), Some(0));
-        assert_eq!(baseline(&root), "{\n \"nesting\": {}\n}\n");
+        assert_eq!(baseline(&root), written(&[]));
         let left: Vec<_> = fs::read_dir(root.join("seedbed"))
             .expect("readable")
             .collect();
@@ -148,7 +163,7 @@ mod tests {
         assert!(err(&output).contains("run `seedbed baseline`"));
         assert_eq!(baseline(&root), before);
         assert_eq!(code(&seedbed(&root, &["baseline"])), Some(0));
-        assert_eq!(baseline(&root), "{\n \"nesting\": {}\n}\n");
+        assert_eq!(baseline(&root), written(&[]));
         assert_eq!(code(&seedbed_under(Some("1"), &root, &["check"])), Some(0));
     }
 
@@ -158,7 +173,7 @@ mod tests {
         write(&root, "a.py", ONE);
         let output = seedbed(&root, &["baseline"]);
         assert_eq!(code(&output), Some(0));
-        assert_eq!(baseline(&root), "{\n \"nesting\": {}\n}\n");
+        assert_eq!(baseline(&root), written(&[]));
         assert_eq!(code(&seedbed(&root, &["check"])), Some(1));
         assert_eq!(code(&seedbed(&root, &["baseline", "--force"])), Some(0));
         assert!(baseline(&root).contains(&format!("\"{KEY}\": 1")));
@@ -224,13 +239,14 @@ mod tests {
             "seedbed/baseline.json",
             "{\"house-own\": {\"a.py::x\": 2}, \"nesting\": {\"a.py::gone\": 1}}",
         );
-        for arguments in [&["check"][..], &["baseline", "--force"]] {
-            assert_eq!(code(&seedbed(&root, arguments)), Some(0));
-            assert_eq!(
-                baseline(&root),
-                "{\n \"house-own\": {\n  \"a.py::x\": 2\n },\n \"nesting\": {}\n}\n"
-            );
-        }
+        let kept = "{\n  \"a.py::x\": 2\n }";
+        assert_eq!(code(&seedbed(&root, &["check"])), Some(0));
+        assert_eq!(
+            baseline(&root),
+            format!("{{\n \"house-own\": {kept},\n \"nesting\": {{}}\n}}\n")
+        );
+        assert_eq!(code(&seedbed(&root, &["baseline", "--force"])), Some(0));
+        assert_eq!(baseline(&root), written(&[("house-own", kept)]));
     }
 
     #[test]
@@ -392,7 +408,7 @@ mod tests {
         assert_eq!(baseline(&root), before);
         write(&root, "a::b.py", FIXED);
         assert_eq!(code(&seedbed(&root, &["check", "a::b.py"])), Some(0));
-        assert_eq!(baseline(&root), "{\n \"nesting\": {}\n}\n");
+        assert_eq!(baseline(&root), written(&[]));
     }
 
     #[test]

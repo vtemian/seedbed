@@ -1,0 +1,5 @@
+1:1: comment: # leading
+2:8: comment: # trailing
+6:5: comment: # indented
+8:12: comment: # in brackets
+12:1: comment: #

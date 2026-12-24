@@ -1,8 +1,21 @@
+use crate::house::file_size::FILE_SIZE;
+use crate::house::interpolated_docstring::INTERPOLATED_DOCSTRING;
 use crate::house::nesting::NESTING;
+use crate::house::no_comments::NO_COMMENTS;
+use crate::house::no_docstrings::NO_DOCSTRINGS;
+use crate::house::no_suppressions::NO_SUPPRESSIONS;
 use crate::house::syntax_error::SYNTAX_ERROR;
 use crate::rule::Rule;
 
 #[must_use]
 pub fn all() -> &'static [&'static Rule] {
-    &[&NESTING, &SYNTAX_ERROR]
+    &[
+        &FILE_SIZE,
+        &INTERPOLATED_DOCSTRING,
+        &NESTING,
+        &NO_COMMENTS,
+        &NO_DOCSTRINGS,
+        &NO_SUPPRESSIONS,
+        &SYNTAX_ERROR,
+    ]
 }

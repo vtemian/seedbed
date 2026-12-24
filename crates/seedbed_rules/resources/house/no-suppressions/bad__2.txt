@@ -1,0 +1,7 @@
+1:1: lint or type suppression # mypy: ignore-errors
+2:1: lint or type suppression # pylint: disable=all
+3:1: lint or type suppression # pyright: basic
+4:1: lint or type suppression # isort: skip_file
+5:12: lint or type suppression # fmt: skip
+6:9: lint or type suppression # reason # noqa: E501
+9:15: lint or type suppression #	Type: Ignore

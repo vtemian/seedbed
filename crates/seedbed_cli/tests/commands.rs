@@ -4,6 +4,8 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output, Stdio};
 
+    use seedbed_rules::all;
+
     const ONE: &str = "def f(a):\n    if a:\n        if a:\n            pass\n";
     const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in f";
     const CONFIG: &str = "[tool.seedbed]\nsource = [\"apps\"]\n";
@@ -70,16 +72,28 @@ mod tests {
         ROW.replace("a.py", path)
     }
 
+    fn found(output: &Output) -> Vec<String> {
+        out(output)
+            .into_iter()
+            .filter(|line| !line.contains(" 0 findings "))
+            .map(|line| match line.strip_prefix("    ") {
+                Some(_) => line,
+                None => line.split_whitespace().collect::<Vec<_>>().join(" "),
+            })
+            .collect()
+    }
+
     #[test]
     fn list_names_every_rule_with_origin_and_summary() {
         let output = seedbed(&project("list", &[]), &["list"]);
         assert_eq!(output.status.code(), Some(0));
         let rows = out(&output);
-        assert_eq!(rows.len(), 2);
-        assert!(rows[0].starts_with("nesting "));
-        assert!(rows[0].contains(" house "));
-        assert!(rows[0].ends_with("control flow nested more than one level inside a function"));
-        assert!(rows[1].starts_with("syntax-error "));
+        assert_eq!(rows.len(), all().len());
+        for (row, rule) in rows.iter().zip(all()) {
+            assert!(row.starts_with(&format!("{} ", rule.name)), "{row}");
+            assert!(row.contains(" house "), "{row}");
+            assert!(row.ends_with(rule.summary), "{row}");
+        }
     }
 
     #[test]
@@ -293,19 +307,13 @@ mod tests {
         assert_eq!(seedbed(&folder, &["baseline"]).status.code(), Some(0));
         let output = seedbed(&folder, &["survey"]);
         assert_eq!(output.status.code(), Some(0));
-        assert_eq!(
-            out(&output),
-            [
-                "syntax-error  0 findings in 0 files",
-                "nesting       2 findings in 2 files",
-            ]
-        );
+        assert_eq!(out(&output).len(), all().len());
+        assert_eq!(found(&output), ["nesting 2 findings in 2 files"]);
         let output = seedbed(&folder, &["survey", "--rows"]);
         assert_eq!(
-            out(&output),
+            found(&output),
             [
-                "syntax-error  0 findings in 0 files".to_owned(),
-                "nesting       2 findings in 2 files".to_owned(),
+                "nesting 2 findings in 2 files".to_owned(),
                 format!("    {}", row("apps/a.py")),
                 format!("    {}", row("apps/web/b.py")),
             ]

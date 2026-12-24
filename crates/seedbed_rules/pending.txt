@@ -6,13 +6,11 @@ classes
 cognitive-complexity
 decision-records
 doc-paths
-file-size
 function-size
 guarded-awaits
 import-contracts
 import-time-config
 indirection
-interpolated-docstring
 log-arguments
 named-intermediates
 names
@@ -20,10 +18,7 @@ nested-sequences
 no-any
 no-cast
 no-coercion
-no-comments
 no-deps-bags
-no-docstrings
-no-suppressions
 one-liners
 owned-literals
 private-names

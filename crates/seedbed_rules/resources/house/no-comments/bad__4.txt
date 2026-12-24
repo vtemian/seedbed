@@ -1,0 +1,4 @@
+1:8: comment: # this is not a noqa
+2:8: comment: # noqax
+3:8: comment: # mypy is slow
+4:8: comment: # ruff : spaced

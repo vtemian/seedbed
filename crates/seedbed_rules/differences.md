@@ -9,4 +9,14 @@ why the rule is right, with one line of code that shows it. `tools/rules/expecte
 predicate that recognises the class, under the same rule and the same name. The tool fails when one
 of the two has a name that the other lacks. A bug is fixed, never listed here.
 
-No rule has an entry yet.
+## no-comments
+
+The reference prints the comment alone. The rule says `comment: <text>`, so `REWORDED` in
+`tools/rules/expected.py` puts that prefix on the reference's messages before the comparison.
+
+### suppression-comment
+
+The reference reports a suppression comment here and again in `check_noqa.py`. The rule leaves it
+to `no-suppressions`, so that one comment is one finding.
+
+`import os  # noqa: F401`
