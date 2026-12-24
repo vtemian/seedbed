@@ -102,7 +102,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
     have ext := full.Extends.append_log (s := s) hv ht
     refine target_spec src s t child ctx q.pos.val colon _ hm hc h32 ext ht bounds.2 ?_
     rw [Full.annotationFinish]
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     exact Delivers.cursor_cut (q := child) (reader.scan_valid (t := specToken colon) hi.symm).1.1.bounds.1
       { tokens := [specToken colon] } h ext (by simp [t, ht])
       (ih t child (.Node .«Type») ctx rfl hm hc hv)

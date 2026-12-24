@@ -129,13 +129,13 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f 
       simp only [list.begin_eq, Std.bind_ok, innerRun, Form.target]
       apply WP.spec_mono tail
       rintro ⟨k, u⟩ started
-      apply Delivers.tagged
+      refine Delivers.tagged _ _ _ ?_
       rw [Full.tupleTail_cut]
       exact started
     | Literal =>
       let child := { q with pos := left.span.stop }
       rw [WP.spec_ok]
-      apply Delivers.tagged
+      refine Delivers.tagged _ _ _ ?_
       apply Delivers.call (Nat.lt_succ_self _)
         (ih t child (.Items .TypeMemberList) ctx rfl hm hc hv)
       intro reply u post

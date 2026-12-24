@@ -110,7 +110,7 @@ private theorem after_elements_spec (src : reader.Input) (s t u : full.Parser) (
       (hm.trans (congrArg specMode grow.1.symm)) hc grow.2.1 h32 lower ⟨rfl, rel.2⟩)
     rintro ⟨next, out⟩ ⟨result, rfl, closed⟩
     apply Delivers.done
-    apply dispatch.StagePost.tagged
+    refine dispatch.StagePost.tagged ?_ _ _ _
     refine dispatch.StagePost.prepend grow ?_ Full.collectionClose_committed
       Full.collectionClose_settled closed
     simp [tokens, ht]

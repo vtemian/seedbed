@@ -74,11 +74,11 @@ theorem property_name_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
       rw [hl] at lookup
       change property_literal x.kind x.flags.braced = ok none at lookup
       simp only [specScan, hl, lookup, Std.bind_ok, WP.spec_ok]
-      apply Delivers.choice (ih s q (.Node .ComputedName) ctx rfl hm hc h)
+      refine Delivers.choice (ih s q (.Node .ComputedName) ctx rfl hm hc h) ?_
       intro t ext _
       have ht := hm.trans (congrArg specMode ext.1.symm)
       simp only [retry, WP.spec_ok]
-      apply Delivers.choice (ih t q (.Node .PrivateName) ctx rfl ht hc ext.2.1)
+      refine Delivers.choice (ih t q (.Node .PrivateName) ctx rfl ht hc ext.2.1) ?_
       intro u more _
       have hu := ht.trans (congrArg specMode more.1.symm)
       simp only [retry, WP.spec_ok]

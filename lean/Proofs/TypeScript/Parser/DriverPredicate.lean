@@ -47,7 +47,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   cases Full.namedPredicateStart src.spec ctx q.pos.val <;>
     simp only [trace.Trace.checkpoint, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
   · exact Delivers.forward (ih s q (.Node .«Type») ctx rfl hm hc h)
-  · apply Delivers.tagged
+  · refine Delivers.tagged _ _ _ ?_
     exact Delivers.cut_here h (ih s q (.Node .TypePredicate) ctx rfl hm hc h)
 
 end seedbed_typescript.parser.driver.predicate

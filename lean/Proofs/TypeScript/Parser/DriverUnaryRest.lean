@@ -31,14 +31,14 @@ theorem rest_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)))
       (.Call (.Node .AwaitExpression) q (.Retry q (.UnaryAssertion (Full.unaryIsJsx ctx item)))) s := by
   rw [Full.unaryRest]
-  apply Delivers.choice (ih.node .AwaitExpression rfl hm hc h)
+  refine Delivers.choice (ih.node .AwaitExpression rfl hm hc h) ?_
   intro t ext _
   have mode := hm.trans (congrArg specMode ext.1.symm)
   have jump (jsx : Bool) :
       retry q (.UnaryAssertion jsx) =
         ok (.Call (.Node .TypeAssertion) q (.Retry q (.UnaryFallback jsx))) := rfl
   rw [jump, WP.spec_ok]
-  apply Delivers.choice (ih.node .TypeAssertion rfl mode hc ext.2.1)
+  refine Delivers.choice (ih.node .TypeAssertion rfl mode hc ext.2.1) ?_
   intro u more _
   exact fallback_spec src u q ctx _ (mode.trans (congrArg specMode more.1.symm)) hc more.2.1 ih
 
