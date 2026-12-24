@@ -1,10 +1,12 @@
-from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
 mod VariableBoundary (cap : ℕ) where
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Semicolon, Reject, mark, close
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, variables, variable-statement, node
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.CompilerLists use StopVariableDeclarations
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.TerminalDecision as terminal
 use Rattle.seedbed_typescript.specs.VariableListProduction cap as list
 
 abbrev pub Stop : Parser → Type 0
@@ -24,25 +26,68 @@ pub missing : {x b : Parser} {r : Step} → Semicolon x b r → ¬ (Stop x) →
 missing {r = Ok _} d n = absurd (grind only (d, n))
 missing {r = Err e} d _ = (e, refl, d.2)
 
-pub data Statement (a : Parser) : Parser → Step → Type 0 where
-    failed : {b : Parser} {e : Diagnostic} → list.Meaning false a b (Err e) → Statement a b (Err e)
-    rejected : {x b : Parser} {e : Diagnostic} → list.Meaning false a x (Ok tt) →
-        Semicolon x b (Err e) → Reject 1005 x b e → Statement a b (Err e)
-    declared : {x y b : Parser} → Closed false a x → Semicolon x y (Ok tt) →
-        b ≡ close (mark a) 244 y → Statement a b (Ok tt)
+pub data Meaning (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    failed : {b : Parser} {e : Diagnostic} → list.Meaning false a b (Err e) → Meaning m a b (Err e)
+    comma : {x b : Parser} {e : Diagnostic} → list.Meaning false a x (Ok tt) → ¬ (Stop x) →
+        terminal.Expected 28 x b (Err e) → Meaning m a b (Err e)
+    rejected : {x b : Parser} {e : Diagnostic} → Closed false a x →
+        terminal.Finish x b (Err e) → Meaning m a b (Err e)
+    declared : {x y b : Parser} → Closed false a x → terminal.Finish x y (Ok tt) →
+        b ≡ close m ts.variableStatement y → Meaning m a b (Ok tt)
+
+abbrev pub Statement : Parser → Parser → Step → Type 0
+Statement a = Meaning (mark a) a
+
+unseparated : {a x : Parser} → list.Meaning false a x (Ok tt) → ¬ (Stop x) → ¬ (x.token.kind ≡ 28)
+unseparated (list.omitted-list _ omitted eq) bad = absurd (grind only (omitted.0, eq, bad))
+unseparated (list.stop _ _ stop eq) bad = absurd (grind only (stop, eq, bad))
+unseparated (list.final _ _ absent eq) _ = grind only (absent, eq)
+
+pub finish : {m : Mark} {a x y b : Parser} {r : Step} →
+    Run (variables false a x (Ok tt)) → Semicolon x y r →
+    b ≡ elim r [ | Ok _ ↦ close m 244 y | Err _ ↦ y ] → Meaning m a b r
+finish {x = x} {y} {r = Ok _} d semi eq =
+    declared (complete {y = y} d semi) ((terminal.semi {a = x} {b = y} {r = Ok tt}).0 semi) eq
+finish {x = x} {y} {r = Err e} d semi eq =
+    let items = list.forward d in
+    let cases : Stop x ⊎ ¬ (Stop x) = grind in
+    rw eq (elim cases [
+      | inl stop ↦ rejected (items, stop) ((terminal.semi {a = x} {b = y} {r = Err e}).0 semi)
+      | inr bad ↦ comma items bad ((terminal.expect {k = 28} {a = x} {b = y} {r = Err e}).0
+          (unseparated items bad, semi.2))
+    ])
 
 pub forward : {a b : Parser} {r : Step} → Run (variable-statement a b r) → Statement a b r
 forward {a} {r = Ok _} (node d sub) =
-    declared (complete {y = d.1} (sub (variables false a d.0 (Ok tt)) refl) d.3) d.3 d.4
+    finish {y = d.1} {r = Ok tt} (sub (variables false a d.0 (Ok tt)) refl) d.3 d.4
 forward {r = Err _} (node (inl _) sub) = failed (list.forward (sub _ refl))
-forward {r = Err _} (node (inr d) sub) = rejected (list.forward (sub _ refl)) d.2 d.2.2
+forward {b = b} {r = Err e} (node (inr d) sub) =
+    finish {y = b} {r = Err e} (sub _ refl) d.2 refl
+
+pub split : {m : Mark} {a b : Parser} {r : Step} → Meaning m a b r →
+    ((x y : Parser) × Run (variables false a x (Ok tt)) × Semicolon x y r ×
+        b ≡ elim r [ | Ok _ ↦ close m 244 y | Err _ ↦ y ]) ⊎
+    ((e : Diagnostic) × r ≡ Err e × Run (variables false a b (Err e)))
+split (failed {e = e} d) = inr (e, refl, list.reverse d)
+split {b = b} (comma {x} {e = e} d bad expected) =
+    let error = (terminal.expect {k = 28} {a = x} {b = b} {r = Err e}).1 expected in
+    inl (x, b, list.reverse d, (grind only (bad), grind only (bad), error.1), refl)
+split {b = b} (rejected {x} {e = e} d semi) =
+    inl (x, b, recover d, (terminal.semi {a = x} {b = b} {r = Err e}).1 semi, refl)
+split (declared {x} {y} d semi eq) =
+    inl (x, y, recover d, (terminal.semi {a = x} {b = y} {r = Ok tt}).1 semi, eq)
 
 pub reverse : {a b : Parser} {r : Step} → Statement a b r → Run (variable-statement a b r)
-reverse (failed d) = let child = list.reverse d in node (inl (project child)) (λ _ j. rw j child)
-reverse (rejected {x} d semi _) =
-    let child = list.reverse d in node (inr (x, project child, semi)) (λ _ j. rw j child)
-reverse (declared {x} {y} d semi eq) =
-    let child = recover d in node (x, y, project child, semi, eq) (λ _ j. rw j child)
+reverse {r = Ok _} d = elim (split d) [
+    | inl s ↦ node (s.0, s.1, project s.2, s.3, s.4) (λ _ j. rw j s.2)
+    | inr bad ↦ absurd (grind only (bad.1))
+  ]
+reverse {r = Err e} d = elim (split d) [
+    | inl s ↦ node (inr (s.0, project s.2, rw s.4 s.3)) (λ _ j. rw j s.2)
+    | inr f ↦
+        let child = rw (← f.1) at f.2 in
+        node (inl (project child)) (λ _ j. rw j child)
+  ]
 
 pub agreement : {a b : Parser} {r : Step} → (Run (variable-statement a b r) ↔ Statement a b r)
 agreement = (forward, reverse)
