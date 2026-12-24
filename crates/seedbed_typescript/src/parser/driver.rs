@@ -104,6 +104,7 @@ mod mapped_parameter;
 mod member;
 mod member_look;
 mod module_attributes;
+mod module_export;
 mod module_import;
 mod module_path;
 mod module_source;
@@ -819,6 +820,7 @@ fn enter_types(
         Rule::Node(NodeRule::ModuleReference) => module_path::start(inner),
         Rule::Node(NodeRule::ImportEqualsDeclaration) => import_equals::start(src, state, inner),
         Rule::Node(NodeRule::ImportDeclaration) => module_import::start(src, state, inner),
+        Rule::Node(NodeRule::ExportDeclaration) => module_export::start(src, state, inner),
         Rule::Node(NodeRule::AttributeEntry) => attribute_entry::start(src, state, inner),
         Rule::Node(NodeRule::ImportAttributes) => import_attributes::start(src, state, inner),
         Rule::Node(NodeRule::ImportTypeAttributes) => import_options::start(src, state, inner),

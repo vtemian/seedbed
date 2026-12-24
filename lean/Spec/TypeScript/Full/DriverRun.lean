@@ -103,6 +103,7 @@ def driverRules : Rule → Bool
   | .module_reference => true
   | .import_equals_declaration => true
   | .import_declaration => true
+  | .export_declaration => true
   | .attribute_entry => true
   | .import_attributes => true
   | .import_type_attributes => true
