@@ -40,7 +40,9 @@ fn report(file: &FileContext<'_>, statement: NodeId, string: NodeId, found: &mut
     let documented = owner.and_then(|owner| documented(file.ast.kind(owner)));
     let first = documented.filter(|(_, body)| is_first(file, *body, statement));
     let Some((name, _)) = first else {
-        found.push(file, string, ATTRIBUTE.to_owned());
+        let subject = file.ast.enclosing_dotted_name(string);
+        let range = file.ast.range(string);
+        found.push_range_within(&file.place, range, subject.as_deref(), ATTRIBUTE.to_owned());
         return;
     };
     let Some(name) = name else {

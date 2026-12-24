@@ -1,0 +1,2 @@
+src/two.py:7:1: 'stop' opens on a blank line; the body starts at the signature
+src/two.py:17:1: 'other' opens on a blank line; the body starts at the signature

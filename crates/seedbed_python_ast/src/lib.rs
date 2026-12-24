@@ -2,6 +2,7 @@ mod annotation;
 mod block;
 mod children;
 mod comment;
+mod definitions;
 mod index;
 mod literal;
 mod number;
@@ -20,6 +21,7 @@ pub use annotation::Annotation;
 pub use block::{Block, BlockName};
 pub use children::Field;
 pub use comment::{Comment, Placement};
+pub use definitions::Definitions;
 pub use literal::Constant;
 pub use number::Integer;
 pub use text::{LineIndex, Position};
@@ -160,6 +162,11 @@ impl Ast {
     #[must_use]
     pub fn comments(&self) -> Vec<Comment<'_>> {
         comment::comments(self)
+    }
+
+    #[must_use]
+    pub fn definitions(&self) -> Definitions {
+        Definitions::new(self)
     }
 
     #[must_use]

@@ -25,7 +25,8 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
             start: blank,
             end: blank,
         };
-        found.push_range(&file.place, range, message);
+        let subject = file.ast.dotted_name(function).unwrap_or_default();
+        found.push_range_named(&file.place, range, &subject, message);
     }
 }
 

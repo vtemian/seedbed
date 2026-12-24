@@ -106,6 +106,19 @@ impl Diagnostics {
         }
     }
 
+    pub(crate) fn push_range_within(
+        &mut self,
+        place: &Place<'_>,
+        range: TextRange,
+        subject: Option<&str>,
+        message: String,
+    ) {
+        match subject {
+            Some(subject) => self.push_range_named(place, range, subject, message),
+            None => self.push_range(place, range, message),
+        }
+    }
+
     pub fn push_range(&mut self, place: &Place<'_>, range: TextRange, message: String) {
         if self.rule.exempt_roles.contains(&place.role) {
             return;

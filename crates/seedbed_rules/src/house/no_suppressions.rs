@@ -1,3 +1,6 @@
+use seedbed_python::TextRange;
+use seedbed_python_ast::Definitions;
+
 use crate::diagnostic::Diagnostics;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -16,13 +19,27 @@ pub(crate) const NO_SUPPRESSIONS: Rule = Rule {
 };
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
+    let definitions = file.ast.definitions();
     for comment in file.ast.comments() {
         if comment.shebang || !is_suppression(comment.text) {
             continue;
         }
         let message = format!("lint or type suppression {}", comment.text.trim_end());
-        found.push_range(&file.place, comment.range, message);
+        report_comment(file, &definitions, comment.range, message, found);
     }
+}
+
+pub(crate) fn report_comment(
+    file: &FileContext<'_>,
+    definitions: &Definitions,
+    range: TextRange,
+    message: String,
+    found: &mut Diagnostics,
+) {
+    let subject = definitions
+        .innermost(range.start)
+        .and_then(|definition| file.ast.dotted_name(definition));
+    found.push_range_within(&file.place, range, subject.as_deref(), message);
 }
 
 pub(crate) fn is_suppression(comment: &str) -> bool {

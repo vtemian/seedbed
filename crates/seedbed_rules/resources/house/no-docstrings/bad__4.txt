@@ -1,0 +1,2 @@
+src/two.py:16:5: attribute docstring: a string under a constant or a field is still a docstring
+src/two.py:25:5: attribute docstring: a string under a constant or a field is still a docstring
