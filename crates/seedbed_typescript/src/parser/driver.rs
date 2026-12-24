@@ -19,6 +19,7 @@ mod binding_element;
 mod binding_property;
 mod block;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/block_tests.rs"]
 mod block_tests;
 mod branch;
 mod callable;
@@ -47,6 +48,7 @@ mod constructor_word;
 mod container_cursor_tests;
 mod control;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/control_tests.rs"]
 mod control_tests;
 mod cursor;
 #[cfg(test)]
@@ -55,6 +57,7 @@ mod cursor_tests;
 mod declaration;
 mod declaration_ahead;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/declaration_tests.rs"]
 mod declaration_tests;
 mod declarations;
 mod decorator;
@@ -64,6 +67,7 @@ mod decorators;
 mod doc_stack_tests;
 mod enumeration;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/enumeration_tests.rs"]
 mod enumeration_tests;
 mod export_value;
 #[cfg(test)]
@@ -96,6 +100,7 @@ mod import_equals;
 mod import_options;
 mod import_tail;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/import_tests.rs"]
 mod import_tests;
 mod import_token;
 mod import_type;
@@ -123,6 +128,7 @@ mod jump_value;
 mod key;
 mod list;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/loop_tests.rs"]
 mod loop_tests;
 mod loops;
 mod mapped;
@@ -164,6 +170,7 @@ mod signature;
 #[cfg(test)]
 mod signature_tests;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/statement_tests.rs"]
 mod statement_tests;
 mod statements;
 mod static_import;
