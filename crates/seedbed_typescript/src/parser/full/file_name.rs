@@ -96,17 +96,15 @@ fn classify(path: &[Glyph]) -> Option<FileKind> {
 
 #[must_use]
 pub fn of_name(path: &[u8]) -> Option<FileKind> {
-    match validate_utf8(path, 0) {
-        Err(_) => None,
-        Ok(()) => {
-            let range = Span {
-                start: 0,
-                stop: path.len(),
-            };
-            let chars = units(path, range, true);
-            classify(&chars)
-        }
-    }
+    let Ok(()) = validate_utf8(path, 0) else {
+        return None;
+    };
+    let range = Span {
+        start: 0,
+        stop: path.len(),
+    };
+    let chars = units(path, range, true);
+    classify(&chars)
 }
 
 #[cfg(test)]
