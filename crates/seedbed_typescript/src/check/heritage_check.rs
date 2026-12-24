@@ -111,3 +111,165 @@ fn stage(tag: Tag, word: bool, seen: Prior) -> Stage {
     }
     Stage::Common
 }
+
+fn common(xs: &ListMeta) -> Option<Issue> {
+    if xs.trailing_comma {
+        let stop = xs.span.stop;
+        return Some(marks::emit_trailing_comma(Span {
+            start: previous(stop),
+            stop,
+        }));
+    }
+    if xs.count == 0 {
+        return Some(marks::emit_empty(Span {
+            start: xs.span.start,
+            stop: xs.span.start,
+        }));
+    }
+    None
+}
+
+fn one_base(src: &[u8], file: &SourceFile, node: Handle, xs: &ListMeta) -> Option<Issue> {
+    if let Some(second) = child(file, node, 1, 1) {
+        if let Some(base) = header(file, second)
+            && let Some(range) = operand::token_at(src, file, base.span.start)
+        {
+            return Some(marks::emit_multiple_bases(range));
+        }
+        return None;
+    }
+    common(xs)
+}
+
+struct Lead {
+    node: Handle,
+    start: usize,
+    word: bool,
+}
+
+fn finish(
+    src: &[u8],
+    file: &SourceFile,
+    lead: Lead,
+    xs: &ListMeta,
+    action: Stage,
+) -> Option<Issue> {
+    let span = Span {
+        start: lead.start,
+        stop: xs.span.start,
+    };
+    match action {
+        Stage::RepeatExtends => Some(marks::emit_repeat_extends(span)),
+        Stage::LateExtends => Some(marks::emit_late_extends(span)),
+        Stage::RepeatImplements => Some(marks::emit_repeat_implements(span)),
+        Stage::InterfaceImplements => Some(marks::emit_interface_implements(span)),
+        Stage::OneBase => one_base(src, file, lead.node, xs),
+        Stage::Common => common(xs),
+    }
+}
+
+fn clause(src: &[u8], file: &SourceFile, lead: Lead, outer: Handle) -> Option<Issue> {
+    if let Some(owner) = header(file, outer)
+        && let Some(xs) = items(file, lead.node, 1)
+    {
+        let prior = earlier_clauses(file, outer, lead.start, lead.word);
+        let action = stage(owner.tag, lead.word, prior);
+        return finish(src, file, lead, &xs, action);
+    }
+    None
+}
+
+fn policy(tag: Tag, word: bool) -> Option<bool> {
+    if !word && class_like(tag) {
+        return Some(true);
+    }
+    if word && interface(tag) {
+        return Some(false);
+    }
+    None
+}
+
+fn context(file: &SourceFile, path: &Stack) -> Option<bool> {
+    if let Some(clause) = parent(path, 0)
+        && let Some(outer) = parent(path, 1)
+        && let Some(info) = header(file, clause)
+        && let Some(word) = keyword(file, clause, info.tag)
+        && let Some(owner) = header(file, outer)
+    {
+        return policy(owner.tag, word);
+    }
+    None
+}
+
+fn report(
+    src: &[u8],
+    file: &SourceFile,
+    expr: Handle,
+    optional: bool,
+    implementation: bool,
+) -> Option<Issue> {
+    if (optional || !name_chain::valid(file, expr, Mode::Entity))
+        && let Some(span) = operand::span(src, file, expr)
+    {
+        if implementation {
+            return Some(marks::emit_implements_name(span));
+        }
+        return Some(marks::emit_extends_name(span));
+    }
+    None
+}
+
+fn element(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    path: &Stack,
+    range: Span,
+) -> Option<Issue> {
+    if let Some(expr) = first(file, node, 10)
+        && let Some(info) = header(file, expr)
+    {
+        if import_tag(info.tag) && items(file, node, 1).is_some() {
+            return Some(marks::emit_invalid_import(range));
+        }
+        if let Some(implementation) = context(file, path) {
+            return report(src, file, expr, info.flags.optional_chain, implementation);
+        }
+    }
+    None
+}
+
+pub(crate) fn check_heritage_check(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    path: &Stack,
+) -> Option<Issue> {
+    if let Some(info) = header(file, node) {
+        if is_clause(info.tag) {
+            if let Some(outer) = parent(path, 0)
+                && let Some(word) = keyword(file, node, info.tag)
+            {
+                return clause(
+                    src,
+                    file,
+                    Lead {
+                        node,
+                        start: info.span.start,
+                        word,
+                    },
+                    outer,
+                );
+            }
+            return None;
+        }
+        if applied(info.tag) {
+            return element(src, file, node, path, info.span);
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/check/heritage_tests.rs"]
+mod tests;
