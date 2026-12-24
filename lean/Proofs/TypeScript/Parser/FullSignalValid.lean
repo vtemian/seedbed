@@ -107,7 +107,7 @@ private theorem finds_tag (src : Source) (v : Full.Node) (b : Bool) :
   cases b <;> cases v.kind <;> try rfl
   all_goals
     simp only []
-    split <;> first | rfl | (split <;> rfl)
+    split <;> first | rfl | (split <;> first | rfl | (split <;> rfl))
 
 theorem Valid.has (h : Valid src out t table) {xs : Items} {ns : Initial.Items Full.Node}
     (hi : resolveItems src table xs = some ns) (b : Bool) :

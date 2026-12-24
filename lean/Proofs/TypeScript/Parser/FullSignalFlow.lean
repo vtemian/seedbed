@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.FullSignalWord
+import Proofs.TypeScript.Parser.FullHintValue
 import Spec.TypeScript.Full.FileFields
 open Aeneas Aeneas.Std Result
 
@@ -15,6 +16,7 @@ def Tag.view : Tag → ReadTag
   | .Plain => .plain
   | .Identifier => .identifier
   | .MetaName => .metaName
+  | .DeferName => .deferName
   | .ThisName => .thisName
   | .External => .external
   | .Ambient => .ambient
@@ -23,20 +25,30 @@ def Tag.view : Tag → ReadTag
   | .ExportWord => .exportWord
 
 def Flow.view (out : full.Table) (x : Flow) : ReadFlow :=
-  ⟨x.meta.map (resolve out), x.possible⟩
+  ⟨x.meta.map (resolve out), x.possible, x.ts.view, x.tsx.view⟩
 
 def Row.view (out : full.Table) (x : Row) : ReadRow :=
   ⟨x.tree.view out, x.tail.view out, x.tag.view, x.active, x.passes, x.accepts, x.explicit⟩
 
-def Flow.zero : Flow := ⟨none, false⟩
+def Flow.zero : Flow := ⟨none, false, ⟨false, false⟩, ⟨false, false⟩⟩
 
 def Flow.combine (a b : Flow) : Flow :=
-  ⟨a.meta <|> b.meta, a.possible || b.possible⟩
+  ⟨a.meta <|> b.meta, a.possible || b.possible, a.ts.combine b.ts, a.tsx.combine b.tsx⟩
 
-def Row.useChild (r : Row) : Flow := ⟨r.tree.meta, r.passes && r.tree.possible⟩
+def Row.useChild (r : Row) : Flow := { r.tree with possible := r.passes && r.tree.possible }
 def Row.useName (r : Row) : Flow :=
-  ⟨r.tree.meta, r.passes && !r.tag.view.isName && r.tree.possible⟩
-def Row.useBody (r : Row) : Flow := ⟨r.tree.meta, false⟩
+  { r.tree with possible := r.passes && !r.tag.view.isName && r.tree.possible }
+def Row.useBody (r : Row) : Flow := { r.tree with possible := false }
+
+def Flow.markImport (x : Flow) : Flow :=
+  { x with ts := { x.ts with dynamic := true }, tsx := { x.tsx with dynamic := true } }
+
+theorem imported_eq (x : Flow) : imported x = ok x.markImport := rfl
+
+theorem view_imported (out : full.Table) (x : Flow) :
+    x.markImport.view out = { x.view out with
+      ts := { (x.view out).ts with dynamic := true }
+      tsx := { (x.view out).tsx with dynamic := true } } := rfl
 
 theorem first_eq (a b : Option NodeId) : first a b = ok (a <|> b) := by
   cases a <;> rfl
@@ -44,8 +56,10 @@ theorem first_eq (a b : Option NodeId) : first a b = ok (a <|> b) := by
 theorem empty_eq : empty = ok Flow.zero := rfl
 
 theorem join_eq (a b : Flow) : join a b = ok (a.combine b) := by
-  rw [join, first_eq, Std.bind_ok]
-  cases a with | mk _ p => cases p <;> rfl
+  cases a with
+  | mk m p x y =>
+    cases p <;> simp only [join, first_eq, Std.bind_ok, file_hints.merge_eq, Flow.combine,
+      Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 theorem child_eq (r : Row) : child r = ok r.useChild := by
   cases r with | mk _ _ _ _ p _ _ => cases p <;> rfl
@@ -63,7 +77,8 @@ theorem view_zero (out : full.Table) : Flow.zero.view out = .empty := rfl
 
 theorem view_join (out : full.Table) (a b : Flow) :
     (a.combine b).view out = (a.view out).join (b.view out) := by
-  simp only [Flow.view, Flow.combine, Full.FileSignal.Flow.join, view_first]
+  simp only [Flow.view, Flow.combine, Full.FileSignal.Flow.join, view_first,
+    file_hints.Hints.view_combine]
 
 theorem view_child (out : full.Table) (r : Row) :
     r.useChild.view out = (r.view out).child := rfl
@@ -78,7 +93,7 @@ def pureRow (x : Flow) (active : Bool) (tag : Tag := .Plain) (passes := true)
     (accepts := true) (explicit := false) : Row :=
   ⟨x, .zero, tag, active, passes, accepts, explicit⟩
 
-def freeze (f : Flow) : Flow := ⟨f.meta, false⟩
+def freeze (f : Flow) : Flow := { f with possible := false }
 
 theorem ordinary_eq (a : Bool) (f : Flow) : ordinary a f = ok (pureRow f a) := by
   rw [ordinary, empty_eq, Std.bind_ok]
@@ -115,6 +130,6 @@ theorem view_row (out : full.Table) (f : Flow) (a : Bool) (k : Tag) (p c e : Boo
     (pureRow f a k p c e).view out = ⟨f.view out, .empty, k.view, a, p, c, e⟩ := rfl
 
 theorem view_freeze (out : full.Table) (f : Flow) :
-    (freeze f).view out = ⟨(f.view out).meta, false⟩ := rfl
+    (freeze f).view out = { f.view out with possible := false } := rfl
 
 end seedbed_typescript.parser.full.file_module

@@ -9,7 +9,7 @@ open Spec.TypeScript.Full.FileSignal hiding Flow Row Tag inspect select
 
 private theorem view_member (out : full.Table) (mods : Flow) (r : Row) :
     (addMember mods r).view out = withModifiers (mods.view out) (r.view out) := by
-  simp only [addMember, Row.view, Flow.view, view_first, withModifiers]
+  simp only [addMember, Row.view, Flow.view, view_first, withModifiers, file_hints.Hints.view_combine]
 
 private theorem view_declaration (out : full.Table) (r : Row) (decl exported : Bool) :
     (addDecl r decl exported).view out = withDeclaration (r.view out) decl exported := by

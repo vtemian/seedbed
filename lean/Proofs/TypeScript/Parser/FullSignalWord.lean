@@ -11,6 +11,7 @@ open Spec.TypeScript.Full.FileSignal (replay_empty replay_step)
 
 def Word.text : Word → List Nat
   | .Await => Initial.ascii "await"
+  | .Defer => Initial.ascii "defer"
   | .This => Initial.ascii "this"
   | .Meta => Initial.ascii "meta"
 

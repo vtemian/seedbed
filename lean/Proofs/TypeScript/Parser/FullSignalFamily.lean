@@ -61,7 +61,8 @@ def family : full.Kind → Family
 
 theorem row_method (a : Bool) (out : full.Table) (x : Flow) (k : Tag) (b p : Bool) :
     (pureRow (if b then x else freeze x) a k p b false).view out =
-      ⟨⟨(x.view out).meta, b && (x.view out).possible⟩, .empty, k.view, a, p, b, false⟩ := by
+      ⟨{ x.view out with possible := b && (x.view out).possible },
+        .empty, k.view, a, p, b, false⟩ := by
   cases b <;> rfl
 
 theorem row_body (a : Bool) (x : Flow) (k : Tag) (b : Bool) :

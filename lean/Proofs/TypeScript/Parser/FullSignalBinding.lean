@@ -17,7 +17,7 @@ private theorem replace_parameter {src : Source} {n : Full.Node}
     Full.FileSignal.inspect src (.mk span .parameter fs flags) =
       let before := Full.FileSignal.inspect src n
       let f := (many src ms.values).join before.tail
-      (⟨⟨f.meta, before.accepts && f.possible⟩, before.tail, .plain,
+      (⟨{ f with possible := before.accepts && f.possible }, before.tail, .plain,
         flags.awaitContext, true, before.accepts, false⟩ : ReadRow) := by
   obtain ⟨_, k, fields, _⟩ := n
   cases k <;> try contradiction
@@ -34,7 +34,7 @@ private theorem replace_parameter {src : Source} {n : Full.Node}
 private theorem modified_param (out : full.Table) (mods : Flow) (r : Row) (a : Bool) :
     (paramRow a mods r.tail r.accepts).view out =
       let f := (mods.view out).join (r.view out).tail
-      (⟨⟨f.meta, (r.view out).accepts && f.possible⟩, (r.view out).tail, .plain,
+      (⟨{ f with possible := (r.view out).accepts && f.possible }, (r.view out).tail, .plain,
         a, true, (r.view out).accepts, false⟩ : ReadRow) := view_param ..
 
 private theorem doc_accepts {src : Source} {t : Table} {table out : full.Table}
