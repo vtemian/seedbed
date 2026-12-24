@@ -88,7 +88,7 @@ first_constant_model old xs r h s v same parts =
           | inl a ↦ absurd (nonempty (sym (ap length parts) ∙ a.0))
           | inr a ↦
               let b = item word_code f v first (grind only (parts, a.1)) in
-              let c = a.4 s b.0 same (grind only (parts, a.2, b.2)) in
+              let c = a.4.0 s b.0 same (grind only (parts, a.2, b.2)) in
               let d = inspect c.0 in
               (d.0, follow word_code code _ b.0 inspect_id d.0 b.1
                   (follow model.Shape-coded code _ c.0 read d.0 c.1 d.1), a.5 ∙ ap pick c.2 ∙ d.2)

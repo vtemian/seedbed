@@ -3318,6 +3318,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("nodeshape.Classify state.now id result", linked)
         self.assertIn("nodeshape.Template state.now id result", linked)
         proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.widen-index.ensures.value"), 4)
         for fn, branches in (("shape_of", ("-in-Constant", "-in-JoinedStr")), ("template_list", ("-in-TemplateStr",))):
             for suffix in ("-then-index-len", *branches, ""):
                 self.assertIn(f"{fn}-returns{suffix}-clause-model known", proof)
@@ -3637,6 +3638,7 @@ class ImplementationLinks(unittest.TestCase):
             for label in ("loop-found-preserved", "returns-in_err-found-clause-model", "returns-clause-model"):
                 body = proof.split(f"{name}-{label} known =", 1)[1].split("\n\n", 1)[0]
                 self.assertIn(f"known.{child}-found.ensures.opening", body)
+                self.assertEqual(f"known.{child}-found.ensures.frame.3.1" in body, variant == "Parts")
                 self.assertIn(f"_{variant.lower()} ", body)
         linked = (self.root / path).read_text()
         self.assertEqual(port_runtime.erase("parser/string", original).split(),

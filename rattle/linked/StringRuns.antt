@@ -12,15 +12,18 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
 from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.JoinedParts use NoJoined, Constants, clear
 from Rattle.seedbed_python.specs.Opening use Condition
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.ParameterRun use Remaining
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Repeat use Trace, Compare, Exit, begin, keep, stop
 from Rattle.seedbed_python.specs.RepeatStep use Program
-from Rattle.seedbed_python.specs.StringStart use Part, Template
+from Rattle.seedbed_python.specs.StringStart use Part, Template, Constant
 from RattleGenerated.Prelude use Ok, Err, Some, None, List, length, ◌++◌, ◌∷◌, [], ◌≢◌, ◌⊎◌, inl, inr
-from std.Path use refl, subst, ◌∙◌, ◌≡◌
+from native.Decide use dec_lt
+from native.List use get_elem?, get_elem?-eq-none, get_elem?-eq-get_or, get_or-append, get_or-append_right, length-append
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
 
 abbrev pub parts : Program
 parts = (string-part, repeat-string-part, repeat-string-part-loop,
@@ -94,31 +97,67 @@ Plain old i = ¬ Has old.tokens i rt.String
 abbrev pub Parts : Domain
 Parts = Need parts (Condition parse-fstring fs) Plain
 
+abbrev Retains : Parser → Parser → Type 0
+Retains mid new = (i : ℕ) → i < length mid.arena.nodes → get_elem? new.arena.nodes i ≡ get_elem? mid.arena.nodes i
+
+retain : (mid new : Parser) (ids : Nodes) → Retains mid new → Constants mid ids → Constants new ids
+retain mid new ids kept all i id at =
+    let a = all i id at in
+    (a.0, a.1, kept id.field-0 (grind only (a.2, get_elem?-eq-none mid.arena.nodes {n = id.field-0})) ∙ a.2)
+
+append : (new : Parser) (ids : Nodes) (x : rt.tree-NodeId) → Constants new ids → Constant new x →
+    Constants new (ids ++ [ x ])
+append new ids x all added i id at =
+    let size = length-append ids [ x ] in
+    let eq = get_elem?-eq-get_or (ids ++ [ x ]) x {n = i}
+        (grind only (at, get_elem?-eq-none (ids ++ [ x ]) {n = i})) in
+    elim (dec_lt i (length ids)) [
+      | yes inside ↦ all i id (grind only (at, eq, get_or-append ids [ x ] x i inside,
+          get_elem?-eq-get_or ids x inside))
+      | no last ↦
+          let same : x ≡ id = grind only (at, eq, size, last, get_elem?-eq-none (ids ++ [ x ]) {n = i},
+              get_or-append_right ids [ x ] x (length ids) (grind)) in
+          subst (Constant new) same added
+    ]
+
 abbrev pub TrackParts : List ℕ → Parser → ℕ → Seq → Parser → Seq → Type 0
-TrackParts = Track parts (Condition parse-fstring fs) Plain
+TrackParts xs old d seed mid q = Track parts (Condition parse-fstring fs) Plain xs old d seed mid q ×
+    (Parts xs old seed.end d → seed.items ≡ [] → Constants mid q.items)
 
 abbrev pub RepeatParts : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
-RepeatParts = Repeat parts (Condition parse-fstring fs) Plain
+RepeatParts xs old d seed new out = Parts xs old seed.end d →
+    Compare parts xs old d seed new out × (Plain old seed.end → (z : Seq) → out ≡ Ok z → z ≡ seed) ×
+    (seed.items ≡ [] → (z : Seq) → out ≡ Ok z → NoJoined new z.items)
 
 pub begin_parts : (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) → TrackParts xs old d seed old seed
-begin_parts = start parts (Condition parse-fstring fs) Plain
+begin_parts xs old d seed =
+    (start parts (Condition parse-fstring fs) Plain xs old d seed,
+     λ ready empty i id at. absurd (grind only (empty, at, get_elem?-eq-none seed.items {n = i})))
 
 mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
   pub keep_parts : (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) →
-      TrackParts xs old d seed mid q → Part xs mid new q.end d found →
+      TrackParts xs old d seed mid q → Part xs mid new q.end d found → Retains mid new →
       (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
       q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
       TrackParts xs old d seed new (record { items = items; end = h.end })
-  keep_parts mid q new found track child =
-      advance parts (Condition parse-fstring fs) Plain xs old d seed mid q new found track
-          (λ ready. ((child ready).0, (child ready).1.0))
+  keep_parts mid q new found track child kept h items ok more pushed room =
+      (advance parts (Condition parse-fstring fs) Plain xs old d seed mid q new found track.0
+          (λ ready. ((child ready).0, (child ready).1.0)) h items ok more pushed room,
+       λ ready empty.
+          let cond = available parts (Condition parse-fstring fs) Plain xs old d seed mid q (track.0 ready).1 in
+          let prior = retain mid new q.items kept (track.1 ready empty) in
+          subst (Constants new) (sym pushed) (append new q.items h.value prior ((child cond).1.1 h ok)))
 
   pub end_parts : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
-      TrackParts xs old d seed mid q → Part xs mid after q.end d found → new ≡ after →
+      TrackParts xs old d seed mid q → Part xs mid after q.end d found → Retains mid after → new ≡ after →
       ((v : NativeStep) × (found ≡ v) × Exit q v out) → RepeatParts xs old d seed new out
-  end_parts new out mid q after found track child =
-      finish parts (Condition parse-fstring fs) Plain xs old d seed new out mid q after found track
-          (λ ready. ((child ready).0, (child ready).1.0))
+  end_parts new out mid q after found track child kept final exit ready =
+      let a = finish parts (Condition parse-fstring fs) Plain xs old d seed new out mid q after found track.0
+          (λ input. ((child input).0, (child input).1.0)) final exit ready in
+      (a.0, a.1, λ empty z ok.
+          let same = unchanged q exit.0 out exit.2 z ok in
+          let all = retain mid after q.items kept (track.1 ready empty) in
+          clear new z.items (subst (λ P. P) (λ j. Constants (sym final j) (sym same j).items) all))
 
 abbrev Vacant : Test
 Vacant old i = Unit {0}

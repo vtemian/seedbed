@@ -26,10 +26,11 @@ from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Steps use Agrees
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringStart use Constant
 from Rattle.seedbed_python.specs.TokenChoice use resolve
 from Rattle.seedbed_python.specs.Trace use Run
 from RattleGenerated.Prelude use List, Some, length, cond, ◌⊎◌, inl, inr
-from native.List use get_elem?
+from native.List use get_elem?, get_elem?-eq-none
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 abbrev Shape : Type 0
@@ -77,7 +78,7 @@ step old xs i b s v j same parts pos h =
     let size = count (Slice-len ⦃cα = word_code⦄ v) in
     let n = ap length parts ∙ slice_size word_code f v in
     let x = item word_code f v j (grind only (parts, pos, h.0)) in
-    let k = h.4 s x.0 same (grind only (h.2, parts, pos, x.2)) in
+    let k = h.4.0 s x.0 same (grind only (h.2, parts, pos, x.2)) in
     any-joined-loop-eq_def s v j ∙ inside (count j) size (inspect s v j) (grind only (pos, n, h.0)) ∙
         advance word_code Bool-coded _ x.0 (read s v j) x.1 ∙
         advance model.Shape-coded Bool-coded _ k.0 (select (next s v j)) k.1 ∙ branch (next s v j) k.0 ∙
@@ -102,6 +103,18 @@ skip old xs i after h seen moved s v same parts =
 
 abbrev pub NoJoined : Parser → Nodes → Type 0
 NoJoined old xs = (i : ℕ) → ¬ Seen old xs i true
+
+abbrev pub Constants : Parser → Nodes → Type 0
+Constants old xs = (i : ℕ) (id : rt.tree-NodeId) → get_elem? xs i ≡ Some id → Constant old id
+
+pub clear : (old : Parser) (xs : Nodes) → Constants old xs → NoJoined old xs
+clear old xs all i seen =
+    let id = seen.1 in
+    let a = all i id seen.2 in
+    let n : rt.tree-Node = record {
+        kind = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant a.0 a.1); range = a.0.range } in
+    let eq = seen.4.1.1 n (grind only (a.2, get_elem?-eq-none old.arena.nodes {n = id.field-0})) a.2 in
+    grind only (eq, seen.5)
 
 abbrev pub Scan : Parser → Nodes → Bool → Type 0
 Scan old xs b = ((s : model.Parser) (v : Slice Word) → old ≡ project.parser-Parser s →

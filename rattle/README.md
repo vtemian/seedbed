@@ -2889,6 +2889,9 @@ including the returned parser state.
 `linked/StringRuns.antt` compares `repeat_string_part` and
 `repeat_tstring` under the opening conditions at each advancing
 cursor. The former can append any number of ordinary literals.
+Starting from an empty list, each ID still indexes its constant in
+the final arena, including after the last unsuccessful read. The
+shape lookup at each of these IDs rules out a joined string.
 When no first part is possible, either loop must return the original
 sequence on success. A child error preserves the state at failure.
 

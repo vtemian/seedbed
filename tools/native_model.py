@@ -2291,6 +2291,8 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
     known.loop-found.invariant{slot} known.{child}-found.ensures.{child_label or label}"""
         if separated and label == "model":
             call += " known.loop-found.invariant.0.0"
+        if variant == "Parts" and module == "StringRuns":
+            call += f" known.{child}-found.ensures.frame.3.1"
         stop = f"{call} (grind default_tactic)"
         paths(target, file_name, name, signature, module, "Repeat" + variant, f"end_{rule}",
               ("-in_err-found",), (*args, "state.new"), recursive=True, label=label, evidence={
@@ -5931,9 +5933,12 @@ def node_shapes(target):
         ("template_list", "Option<NodeList>", "Template", "template_model", ("-in-TemplateStr",)),
     ):
         signature = f"pub(super) fn {fn}(state: &Parser, id: NodeId) -> {ty}"
+        args = ("widen-index.result", "widen-index.ensures.model")
+        if fn == "shape_of":
+            args += ("widen-index.ensures.value",)
         paths(target, "parser/action", fn, signature, "NodeShape", model, proof,
               ("-then-index-len", *branches), ("state.now", "id"),
-              witnesses=("widen-index.result", "widen-index.ensures.model"), evidence="(grind with_elements)")
+              witnesses=args, evidence="(grind with_elements)")
 
 
 def indexed_positions(target):
