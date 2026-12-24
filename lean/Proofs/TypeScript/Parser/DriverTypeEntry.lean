@@ -18,11 +18,11 @@ theorem entry_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   have context : target.context = full.project c := by simp only [target, hc]; rfl
   rw [Full.run_incremental_type _ rfl]
   simp only [entry, Std.bind_ok, WP.spec_ok]
-  apply Delivers.choice (ih s target (.Node .FunctionType) c rfl mode context h)
+  refine Delivers.choice (ih s target (.Node .FunctionType) c rfl mode context h) ?_
   intro t ext _
   have mt := mode.trans (congrArg specMode ext.1.symm)
   simp only [retry, WP.spec_ok]
-  apply Delivers.choice (ih t target (.Node .ConstructorType) c rfl mt context ext.2.1)
+  refine Delivers.choice (ih t target (.Node .ConstructorType) c rfl mt context ext.2.1) ?_
   intro u more _
   have mu := mt.trans (congrArg specMode more.1.symm)
   simp only [retry, WP.spec_ok]

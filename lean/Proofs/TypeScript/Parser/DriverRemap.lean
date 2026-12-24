@@ -47,7 +47,7 @@ theorem remap_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
     let child := {q with pos := kw.span.stop}
     let t := {s with log}
     have ext := full.Extends.append_log (s := s) hv ht
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     exact Delivers.cursor_cut (q := child) (reader.scan_valid (t := specToken kw) hs.symm).1.1.bounds.1
       {tokens := [specToken kw]} h ext (by simp [ht])
       (ih t child (.Node .«Type») ctx rfl hm hc hv)

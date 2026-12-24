@@ -94,7 +94,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | true =>
     simp only [↓reduceIte, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     apply Delivers.call (Nat.lt_succ_self _)
       (ih s q (.Delimited .IndexParameters) ctx rfl hm hc h)
     intro r t answer

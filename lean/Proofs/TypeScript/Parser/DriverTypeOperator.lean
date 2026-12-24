@@ -35,7 +35,7 @@ private theorem base_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
       (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)))
       (.Call (.Node .InferType) q (.Retry q .TypePostfix)) s := by
   rw [Full.typeOperatorBase]
-  apply Delivers.choice (ih.cursorNode (q := q) .InferType rfl hm hc h)
+  refine Delivers.choice (ih.cursorNode (q := q) .InferType rfl hm hc h) ?_
   intro t ext _
   have mode : (ctx.enter .conditionalArm).mode = specMode t.mode :=
     (Initial.Context.enter_mode _ _).trans (hm.trans (congrArg specMode ext.1.symm))

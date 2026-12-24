@@ -37,7 +37,7 @@ private theorem path_spec {src : reader.Input} {s : full.Parser} {q : full.Reque
   | keyword => exact keyword_spec src s q ctx hm hc h h32 ih
   | more plain jump _ recurs =>
     rw [read, List.foldr_cons]
-    apply Delivers.choice (ih.cursorNode _ plain hm hc h)
+    refine Delivers.choice (ih.cursorNode _ plain hm hc h) ?_
     intro t ext _
     rw [jump, WP.spec_ok]
     exact recurs (hm.trans (congrArg specMode ext.1.symm)) ext.2.1

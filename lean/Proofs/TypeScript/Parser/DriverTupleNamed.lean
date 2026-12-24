@@ -24,7 +24,7 @@ theorem element_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     exact Delivers.forward (ih s q (.Node .TupleElementType) ctx rfl hm hc h)
   | Ok l =>
     simp only [trace.Trace.checkpoint, Std.bind_ok, hr.1, WP.spec_ok]
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     exact Delivers.cut_here h (ih s q (.Node .NamedTupleMember) ctx rfl hm hc h)
 
 private theorem active_eq (d : Usize) : (d != 0#usize) = decide (d.val ≠ 0) := by

@@ -55,7 +55,7 @@ private theorem Ends.delivers {src : reader.Input} {s : full.Parser} {q : full.R
         q.pos.val).keep miss _)
   | more plain jump _ recurs =>
     rw [readSuffix, List.foldr_cons]
-    apply Delivers.choice (ih.cursorNode _ plain hm hc h)
+    refine Delivers.choice (ih.cursorNode _ plain hm hc h) ?_
     intro t ext _
     rw [jump, WP.spec_ok]
     exact recurs (hm.trans (congrArg specMode ext.1.symm)) ext.2.1
