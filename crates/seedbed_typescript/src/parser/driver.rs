@@ -315,6 +315,7 @@ enum ClassFrame {
     Field(class_field::Head, class_field::Phase),
 }
 
+#[derive(Clone, Copy)]
 enum MemberFrame {
     Head(member::Head, member::Choice),
     Call(member::Prefix),
