@@ -11,8 +11,9 @@ def adjusted (folded : Bool) (x : Nat) : Nat :=
 @[step]
 theorem lower_spec (n : U32) (f : Bool) :
     lower n f ⦃ m => m.val = adjusted f n.val ⦄ := by
-  cases f <;> simp [lower, adjusted]
-  split_ifs <;> first | scalar_tac | step <;> scalar_tac
+  cases f <;> simp only [lower, adjusted, Bool.false_eq_true, ↓reduceIte]
+  · simp
+  split_ifs <;> simp <;> first | scalar_tac | (step; scalar_tac)
 
 private theorem word_loop_spec (xs : Slice Glyph) (key : Slice U8) (folded : Bool) (i : Usize)
     (hlen : xs.val.length = key.val.length) :
@@ -27,6 +28,7 @@ private theorem word_loop_spec (xs : Slice Glyph) (key : Slice U8) (folded : Boo
     step as ⟨x, hx⟩
     step as ⟨a, ha⟩
     step as ⟨k, hk⟩
+    simp only [lift, Std.bind_ok]
     step as ⟨b, hb⟩
     rw [core.convert.num.FromU32U8.from_val_eq] at hb
     have parts : ((codes xs).drop i.val).map (adjusted folded) =
@@ -40,7 +42,8 @@ private theorem word_loop_spec (xs : Slice Glyph) (key : Slice U8) (folded : Boo
     split
     · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
       intro h
-      exact ‹a ≠ b› (UScalar.eq_of_val_eq h.1)
+      have := h.1
+      scalar_tac
     · have eq : a.val = b.val := by scalar_tac
       step as ⟨j, hj'⟩
       simp only [eq, true_and, ← hj']

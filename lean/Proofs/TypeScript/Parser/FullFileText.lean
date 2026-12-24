@@ -24,7 +24,7 @@ def decodeView (src : Source) (offset pos : Nat) (path : Bool) :=
 theorem normal_spec (x : U32) (path : Bool) :
     normal x path ⦃ n => ∀ off : Usize, (Glyph.view ⟨n, off⟩) = convert path ⟨x.val, off.val⟩ ⦄ := by
   cases path <;> simp [normal, convert, Glyph.view]
-  split_ifs <;> first | rfl | scalar_tac
+  split_ifs <;> simp <;> scalar_tac
 
 private theorem decode_loop_spec (src : Slice U8) (off : Usize) (path : Bool)
     (out : alloc.vec.Vec Glyph) (pos : Usize)
@@ -52,7 +52,12 @@ private theorem decode_loop_spec (src : Slice U8) (off : Usize) (path : Bool)
     intro xs hx
     refine ⟨fun safe => hx.1 ?_, ?_⟩
     · have hp' : p.val < Usize.max := by scalar_tac
-      simpa [Safe, ha] using And.intro safe hp'
+      rw [ha]
+      intro c hc
+      rcases List.mem_append.mp hc with h | h
+      · exact safe c h
+      rw [List.mem_singleton.mp h]
+      exact hp'
     have eq : Glyph.view ⟨n, p⟩ = convert path ⟨x.val, off.val + pos.val⟩ := by
       simpa only [hp] using hn p
     simp only [hx.2, ha, decodeView, seq, Full.pragmaChars, List.map_append, List.map_cons,
@@ -89,22 +94,24 @@ theorem split_spec (xs : Slice Glyph) :
   unfold file_text.split
   simp only [core.slice.Slice.is_empty, Std.bind_ok]
   split
-  · simp; scalar_tac
+  · rw [WP.spec_ok]
+    exact List.eq_nil_of_length_eq_zero (by scalar_tac)
   · have h : 0 < xs.val.length := by scalar_tac
     step as ⟨x, hx⟩
     step as ⟨ys, eq, _⟩
-    rw [eq, hx, List.slice, List.take_of_length_le (by simp; scalar_tac)]
+    rw [eq, hx, List.slice, List.take_of_length_le (by simp)]
     exact List.drop_eq_getElem_cons h
 
 @[step]
 theorem drop_units_spec (xs : Slice Glyph) (n : Usize) :
     drop_units xs n ⦃ ys => ys.val = xs.val.drop n.val ⦄ := by
   unfold drop_units
+  dsimp only
   split
   · step as ⟨ys, eq, _⟩
     simp only [eq, List.slice, List.drop_eq_nil_of_le (by scalar_tac : xs.val.length ≤ n.val)]
     simp
   · step as ⟨ys, eq, _⟩
-    rw [eq, List.slice, List.take_of_length_le (by simp; scalar_tac)]
+    rw [eq, List.slice, List.take_of_length_le (by simp)]
 
 end seedbed_typescript.parser.full.file_text
