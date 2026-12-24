@@ -76345,14 +76345,14 @@ def parser.full.source_file.finish
     {
       source_kind := selected.kind,
       range := { start := 0#usize, stop := i },
-      parser := selected.state,
       list := selected.statements,
       last := selected.eof,
       hints,
       external,
       module_kind,
       decision,
-      again
+      again,
+      parser := selected.state
     }
 
 /-- [seedbed_typescript::parser::full::source_file::publish]:

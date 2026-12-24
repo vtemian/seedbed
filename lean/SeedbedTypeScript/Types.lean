@@ -4422,7 +4422,6 @@ inductive parser.full.file_reparse.Step where
 structure parser.full.source_file.SourceFile where
   source_kind : parser.full.file.FileKind
   range : text.Span
-  parser : parser.full.Parser
   list : parser.full.Items
   last : text.Span
   hints : parser.full.file_hints.Hints
@@ -4430,6 +4429,7 @@ structure parser.full.source_file.SourceFile where
   module_kind : parser.full.file_module.Indicator
   decision : Option parser.full.file_operation.Reparse
   again : Bool
+  parser : parser.full.Parser
 
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1
