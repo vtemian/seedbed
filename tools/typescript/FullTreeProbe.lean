@@ -4083,6 +4083,43 @@ private def driverClassDefinitionCases : IO (Array Json) := do
           ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverDeclarationCases : IO (Array Json) := do
+  let exported := ["export const x = 1;", "export type T = number;", "export interface I {}",
+    "export enum E {X}", "export namespace N {}", "export import F = A.B;",
+    "export declare function f():T;", "export default function(){}",
+    "export async function* f(){}", "export default class {}", "@d export class C {}",
+    "export default @d class C {}", "export default abstract class C {}"]
+  let localCases := ["let x = 1;", "declare const a:T;", "async function f(){}",
+    "function f(){}", "class C{}", "declare class C{}", "const enum E {A}",
+    "declare namespace N{}", "module M{}", "declare module 'pkg' {}",
+    "import 'pkg';", "import Q = require('pkg');", "export {x};", "export * from 'pkg';",
+    "export default x;", "export = x;", "export as namespace Lib;"]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    let context := if ext == "d.ts" then "ambient" else "ordinary"
+    for ex in [true, false] do
+      let success := if ex then exported else exported ++ localCases
+      let misses := if ex then ["export default x;", "export * from 'pkg';",
+        "@d class C{}", "declare const x:T;", "async function f(){}"]
+        else ["import.meta", "import('pkg')", "async\nfunction f(){}", "type\nT=number"]
+      let inputs := success.map (·, "tree") ++ misses.map (·, "miss") ++
+        [("export class C", "error"), ("export function f(", "error")]
+      for (input, outcome) in inputs do
+        let text := " /*🍐*/ " ++ input
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          if ex then driverNodeReply src (Initial.run g src d .exported_declaration ctx 0)
+          else driverNodeReply src (Initial.run g src d .declaration ctx 0)
+        let rule := if ex then Rule.exported_declaration else Rule.declaration
+        cases := cases.push (Json.mkObj [("name", .str s!"driverDeclaration{cases.size}.{ext}"),
+          ("text", .str text), ("pos", toJson 0), ("rule", .str rule.name),
+          ("context", .str context), ("outcome", .str outcome),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverInterfaceCases : IO (Array Json) := do
   let declarations := ["interface I {}", "interface 𐐀<T,> { value:T; get item():T; set item(x:T) }",
     "interface X extends A<T>, B<T>{x:T}", "interface X extends A<B<T>> {}",
@@ -4147,6 +4184,43 @@ private def driverTypeReferenceCases : IO (Array Json) := do
           ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
           ("shallow", ← read (incremental driverRules) 1)])
   return cases
+
+private def driverNamespaceCases : IO (Array Json) := do
+  let cases := ["namespace N {}", "namespace A. /*🍐*/ B.default {;}", "module M {}",
+    "module A.B { debugger; }", "module 'm';", "module '*.css'", "module 'm'\n{ ; }",
+    "global {}", "global\n{;}", "module '\\u{61}' {}", "namespace A.B.C {}"].map (·, 0) ++
+    [("namespace 'm' {}", 1003), ("namespace A. /*🍐*/ {}", 1003), ("module M;", 1005)]
+  let mut rows := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for (text, code) in cases do
+      let src := Spec.Lexical.utf8_text text
+      let answer := Initial.run grammar src (ranks.fuel src) .module_declaration ctx 0
+      let mut children := #[]
+      let starts := match answer with
+        | .hit _ _ tr => tr.marks.filter fun m =>
+          [.namespace_body, .ambient_module, .global_augmentation, .module_block].contains m.rule
+        | .fail _ => []
+      for m in starts do
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          let call := Initial.run g src d
+          let p := m.start
+          match m.rule with
+          | .namespace_body => call .namespace_body ctx p
+          | .ambient_module => call .ambient_module ctx p
+          | .global_augmentation => call .global_augmentation ctx p
+          | _ => call .module_block ctx p
+        children := children.push (Json.mkObj [("rule", .str m.rule.name), ("pos", toJson m.start),
+          ("full", ← driverNodeReply src (read grammar (ranks.fuel src))),
+          ("driver", ← driverNodeReply src (read (incremental driverRules) 64)),
+          ("shallow", ← driverNodeReply src (read (incremental driverRules) 1))])
+      let run := fun d => Initial.run (incremental driverRules) src d .module_declaration ctx 0
+      rows := rows.push (Json.mkObj [("name", .str s!"driverNamespace{rows.size}.{ext}"),
+        ("text", .str text), ("code", toJson code), ("pos", toJson 0), ("children", .arr children),
+        ("full", ← driverNodeReply src answer (some .moduleDeclaration)),
+        ("driver", ← driverNodeReply src (run 64)), ("shallow", ← driverNodeReply src (run 1))])
+  return rows
 
 private def driverEnumCases : IO (Array Json) := do
   let samples := ["enum E {}", "enum\nE { /*🍐*/ }", "enum E { A, B = 2, }",
@@ -5345,8 +5419,10 @@ private def probeGroups : List ProbeGroup := [
   [("driverJSDoc", driverJSDocCases)],
   [("driverInfers", driverInferCases)],
   [("driverClassDefinitions", driverClassDefinitionCases)],
+  [("driverDeclarations", driverDeclarationCases)],
   [("driverInterfaces", driverInterfaceCases)],
   [("driverTypeReferences", driverTypeReferenceCases)],
+  [("driverNamespaces", driverNamespaceCases)],
   [("driverEnums", driverEnumCases)],
   [("driverStatements", driverStatementCases)],
   [("driverLoops", driverLoopCases)],

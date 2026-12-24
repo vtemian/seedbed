@@ -62,8 +62,10 @@ const {
   driverJSDoc,
   driverInfers,
   driverClassDefinitions,
+  driverDeclarations,
   driverInterfaces,
   driverTypeReferences,
+  driverNamespaces,
   driverEnums,
   driverStatements,
   driverLoops,
@@ -2293,6 +2295,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false, typeP
   else if (returnType === 'classElement') classElement(node)
   else if (returnType === 'function') callable(node)
   else if (returnType === 'classDefinition') classDefinition(node)
+  else if (returnType === 'declaration') declaration(node)
   else if (returnType === 'statement') statement(node)
   else if (returnType === 'variable') {
     if (ts.isVariableStatement(node)) variable(node)
@@ -6643,6 +6646,49 @@ for (const ext of ['ts', 'tsx', 'd.ts']) {
   }
 }
 
+const declarationEntries = new Map()
+for (const row of driverDeclarations) {
+  const { name, text, rule, context, full, shallow, outcome } = row
+  const file = parse(name, text)
+  const ext = name.slice(name.indexOf('.') + 1)
+  if (!declarationEntries.has(ext)) declarationEntries.set(ext, new Set())
+  const seen = declarationEntries.get(ext)
+  compareDriverResult(file, row, rule, context)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  const guardedMiss = rule === 'declaration' && outcome === 'miss'
+  assert.deepEqual(shallow, guardedMiss ? emptyAccess : exhausted, text)
+  rustRule(file, rule + '_shallow', 0, shallow.tree, shallow.trace, context)
+  if (outcome === 'miss') {
+    assert.deepEqual(full, emptyAccess, text)
+    seen.add(rule + '.miss')
+    continue
+  }
+  if (outcome === 'error') {
+    checkFirstError(file, 1005, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(rule + '.error')
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [node] = file.statements
+  const marks = typeMarks(file, sourceView(file), node, undefined, 'declaration')
+  if (rule === 'exported_declaration') marks.shift()
+  assert.ok(marks[0][0].startsWith(rule + '.'), text)
+  templateValue(file, row, node, marks, typeGoals(file, node))
+  for (const [label] of marks) seen.add(label)
+}
+for (const ext of ['ts', 'tsx', 'd.ts']) {
+  const seen = declarationEntries.get(ext)
+  for (const label of ['declaration.statement', 'declaration.miss', 'declaration.error',
+    'exported_declaration.named', 'exported_declaration.default', 'exported_declaration.miss',
+    'exported_declaration.error', 'modifier.declare', 'modifier.async', 'decorator.at',
+    'import_declaration.side_effect', 'export_declaration.star', 'export_default.expression',
+    'namespace_export_declaration.namespace', 'export_assignment.equals', 'class_declaration.class',
+    'function_declaration.async_generator', 'module_declaration.named', 'module_declaration.ambient']) {
+    assert.ok(seen.has(label), ext + ' ' + label)
+  }
+}
+
 for (const row of driverInterfaces) {
   const { name, text, rule, pos, full, pending, code, shallow } = row
   const file = parse(name, text)
@@ -6721,6 +6767,38 @@ function probeMissingQuery(file, { name, pos, text, input }) {
   tree.fields.find(([key]) => key === 'exprName')[1] = hole
   tree.span[1] = stop
   return { tree, marks, trace: namedTypeTrace(file, pos, stop) }
+}
+
+for (const row of driverNamespaces) {
+  const { name, text, code, full, children } = row
+  const file = parse(name, text)
+  const compare = (entry, rule) => {
+    compareDriverResult(file, entry, rule)
+    assert.deepEqual(entry.shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+    rustRule(file, rule + '_shallow', entry.pos, entry.shallow.tree, entry.shallow.trace)
+  }
+  compare(row, 'module_declaration')
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const decl = file.statements[0]
+  assert.ok(ts.isModuleDeclaration(decl), text)
+  const marks = typeMarks(file, sourceView(file), decl).slice(1)
+  templateValue(file, row, decl, marks, typeGoals(file, decl))
+  let body = decl.body
+  while (body && ts.isModuleDeclaration(body)) body = body.body
+  assert.equal(children.length, body ? 2 : 1, text)
+  for (const child of children) {
+    compare(child, child.rule)
+    const block = child.rule === 'module_block'
+    const target = block ? body : decl
+    const index = block ? marks.findIndex(([key]) => key === 'module_block.braces') : 1
+    assert.ok(index > 0 && marks[index][0].startsWith(child.rule + '.'), text)
+    templateValue(file, child, target, marks.slice(index), typeGoals(file, target))
+  }
 }
 
 for (const row of driverEnums) {
