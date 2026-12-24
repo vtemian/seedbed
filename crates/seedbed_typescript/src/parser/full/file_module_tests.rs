@@ -1,0 +1,187 @@
+use super::{K, Node, NodeId, Parser, Selection, Word, select, spells};
+use crate::error::ParseError;
+use crate::parser::full::file::{FileKind, FirstElement, first_pass};
+use crate::parser::full::{Context, Parsed};
+use crate::text::Span;
+use crate::token::{Mode, TokenKind};
+
+fn selected(src: &[u8]) -> (Parser, Selection) {
+    let Ok(pass) = first_pass(src, FileKind::Ts, 256) else {
+        panic!("first pass failed");
+    };
+    let choice = select(src, &pass.state, &pass.entries);
+    (pass.state, choice)
+}
+
+#[test]
+fn first_explicit_statement_beats_earlier_nested_meta() {
+    let (state, choice) = selected(b"f(import.meta); export const x = 1; import 'later';");
+    let Some(node) = choice.indicator.and_then(|id| state.node(id)) else {
+        panic!("missing indicator");
+    };
+    assert!(matches!(node.kind, K::ModifiedDeclaration(..)));
+    assert_eq!(node.span.start, 16);
+    assert!(!choice.possible);
+    assert_eq!(choice.candidates, [false, false, false]);
+}
+
+#[test]
+fn import_equals_only_counts_external_targets_or_exports() {
+    let (_, local) = selected(b"import X = N.X;");
+    assert!(local.indicator.is_none());
+    let (_, exposed) = selected(b"export import X = N.X;");
+    assert!(exposed.indicator.is_some());
+    let (_, external) = selected(b"import X = require('lib');");
+    assert!(external.indicator.is_some());
+}
+
+#[test]
+fn await_flags_remain_local_to_scope_and_field() {
+    let (_, flags) =
+        selected(b"obj.await; const await=x; ({await: value}); function f(){await(x);} await(x);");
+    assert!(flags.possible);
+    assert_eq!(flags.candidates, [false, false, false, false, true]);
+}
+
+fn push(s: &mut Parser, kind: K, span: Span, active: bool) -> Parsed {
+    let mut context = Context::root();
+    context.await_context = active;
+    let Ok(item) = s.push(Node {
+        span,
+        kind,
+        context,
+    }) else {
+        panic!("expected an available slot");
+    };
+    item
+}
+
+fn element(item: Parsed) -> FirstElement {
+    FirstElement {
+        item,
+        start: item.span.start,
+        tokens: Span { start: 0, stop: 0 },
+        diagnostic: None,
+    }
+}
+
+fn meta(state: &mut Parser, name: NodeId, span: Span) -> Parsed {
+    push(
+        state,
+        K::MetaProperty {
+            keyword: TokenKind::KwImport,
+            name,
+        },
+        span,
+        false,
+    )
+}
+
+#[test]
+fn reachable_meta_is_in_preorder_even_if_await_is_hidden() {
+    let src = br"m\u0065ta";
+    let span = Span {
+        start: 0,
+        stop: src.len(),
+    };
+    let mut state = Parser::empty(Mode::Ts);
+    let name = push(&mut state, K::Identifier, span, false).id;
+    let _unreachable = meta(&mut state, name, span);
+    let later = meta(&mut state, name, span);
+    let earlier = meta(&mut state, name, span);
+    let hidden = push(&mut state, K::LiteralType(earlier.id), span, false);
+    let result = select(src, &state, &[element(hidden), element(later)]);
+    assert_eq!(result.indicator.map(|i| i.0), Some(earlier.id.0));
+    assert!(!result.possible);
+}
+
+#[test]
+fn escaped_names_and_saved_failures_match_await_candidates() {
+    let src = br"\u{61}wait";
+    let span = Span {
+        start: 0,
+        stop: src.len(),
+    };
+    let mut state = Parser::empty(Mode::Ts);
+    let active = push(&mut state, K::Identifier, span, true);
+    let ordinary = push(&mut state, K::Identifier, span, false);
+    let name = push(&mut state, K::SingleParameter(ordinary.id), span, false);
+    let mut retry = element(name);
+    retry.diagnostic = Some(ParseError::SyntaxError { offset: 0 });
+    let items = [element(name), element(active), element(ordinary), retry];
+    let choice = select(src, &state, &items);
+    assert_eq!(choice.candidates, [false, false, true, true]);
+    assert!(choice.possible);
+    assert!(select(src, &state, &[retry]).possible);
+    assert!(!select(src, &state, &[element(name)]).possible);
+    assert!(!spells(b"awaitx", Span { start: 0, stop: 6 }, Word::Await));
+    assert!(!spells(br"\u0", Span { start: 0, stop: 3 }, Word::Await));
+}
+
+#[test]
+fn explicit_modules_only_count_at_the_top_level() {
+    let statements: &[&[u8]] = &[
+        b"namespace N { export let x:T; }",
+        b"export as namespace Lib;",
+        b"import('m');",
+        b"import.defer;",
+        b"import.metadata;",
+        b"new.meta;",
+    ];
+    for &source in statements {
+        let (_, flags) = selected(source);
+        assert!(flags.indicator.is_none());
+    }
+    let (state, choice) = selected(br"namespace N { import.\u{6d}eta; }");
+    let Some(node) = choice.indicator.and_then(|id| state.node(id)) else {
+        panic!("missing nested meta-property");
+    };
+    assert!(matches!(node.kind, K::MetaProperty { .. }));
+    assert_eq!(node.span.start, 14);
+}
+
+#[test]
+fn computed_names_and_jsx_expression_children_propagate_await() {
+    let source = b"({[await]:x}); obj[await]; type X=await; <await/>; <A>{import.meta}</A>;";
+    let Ok(pass) = first_pass(source, FileKind::Tsx, 256) else {
+        panic!("first pass failed");
+    };
+    let choice = select(source, &pass.state, &pass.entries);
+    assert!(choice.possible);
+    assert_eq!(choice.candidates, [true, true, false, true, false]);
+    let Some(node) = choice.indicator.and_then(|id| pass.state.node(id)) else {
+        panic!("missing JSX meta-property");
+    };
+    assert!(matches!(node.kind, K::MetaProperty { .. }));
+}
+
+#[test]
+fn doc_parameters_mask_names_and_doc_types_hide_await_but_pass_meta() {
+    let src = b"awaitmeta";
+    let span = Span {
+        start: 0,
+        stop: src.len(),
+    };
+    let mut state = Parser::empty(Mode::Ts);
+    let word = push(&mut state, K::Identifier, Span { start: 0, stop: 5 }, false);
+    let key = push(&mut state, K::Identifier, Span { start: 5, stop: 9 }, false);
+    let found = meta(&mut state, key.id, span);
+    let optional = push(&mut state, K::JsDocOptionalType(found.id), span, false);
+    let variadic = push(&mut state, K::JsDocVariadicType(word.id), span, false);
+    let first = push(
+        &mut state,
+        K::JsDocParameter(Some(word.id), optional.id),
+        span,
+        false,
+    );
+    let second = push(
+        &mut state,
+        K::JsDocParameter(None, variadic.id),
+        span,
+        false,
+    );
+    let result = select(src, &state, &[element(first), element(second)]);
+    assert_eq!(result.indicator.map(|id| id.0), Some(found.id.0));
+    assert_eq!(result.candidates, [false, false]);
+    assert!(!result.possible);
+}

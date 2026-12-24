@@ -52,6 +52,7 @@ use crate::token::{Mode, TokenKind};
 use crate::trace::Trace;
 
 pub mod file;
+pub mod file_module;
 pub(super) mod names;
 
 #[derive(Clone, Copy)]
