@@ -13,6 +13,7 @@ pub mod InvalidNameAgreement
 pub mod InferAgreement
 pub mod ConditionalAgreement
 pub mod ListAgreement
+pub mod ListDecision
 pub mod Operators
 pub mod Greater
 pub mod Forest
