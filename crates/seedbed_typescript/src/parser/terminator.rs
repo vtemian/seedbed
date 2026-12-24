@@ -1,6 +1,6 @@
 use crate::error::ParseError;
 use crate::parser::full::{Parser, Request};
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -55,8 +55,8 @@ pub(super) fn terminator(
     }
 }
 
-pub fn parse_automatic_semicolon(
-    src: &[u8],
+pub(super) fn read_automatic_semicolon(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
@@ -70,8 +70,8 @@ pub fn parse_automatic_semicolon(
     automatic(request.pos, &item)
 }
 
-pub fn parse_for_separator(
-    src: &[u8],
+pub(super) fn read_for_separator(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
@@ -89,8 +89,8 @@ pub fn parse_for_separator(
     }
 }
 
-pub fn parse_terminator(
-    src: &[u8],
+pub(super) fn read_terminator(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
@@ -104,8 +104,8 @@ pub fn parse_terminator(
     terminator(state, request.pos, request.depth, item)
 }
 
-pub fn parse_do_while_terminator(
-    src: &[u8],
+pub(super) fn read_do_while_terminator(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
@@ -116,14 +116,14 @@ pub fn parse_do_while_terminator(
         depth: request.depth - 1,
         ..request
     };
-    match parse_terminator(src, state, inner) {
+    match read_terminator(src, state, inner) {
         Err(ParseError::Miss) => Ok(Terminator::Inserted(request.pos, Insertion::DoWhile)),
         result => result,
     }
 }
 
-pub fn parse_type_member_terminator(
-    src: &[u8],
+pub(super) fn read_type_member_terminator(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
@@ -141,6 +141,46 @@ pub fn parse_type_member_terminator(
     }
 }
 
+pub fn parse_automatic_semicolon(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Terminator, ParseError> {
+    read_automatic_semicolon(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_for_separator(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Terminator, ParseError> {
+    read_for_separator(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_terminator(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Terminator, ParseError> {
+    read_terminator(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_do_while_terminator(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Terminator, ParseError> {
+    read_do_while_terminator(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_type_member_terminator(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Terminator, ParseError> {
+    read_type_member_terminator(Input { src, entry: None }, state, request)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -155,6 +195,38 @@ mod tests {
             pos: 1,
             depth,
             context: Context::root(),
+        }
+    }
+
+    #[test]
+    fn only_a_written_separator_commits_the_star_prefixed_read() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let name = super::Input {
+                src: b"x\n* next",
+                entry: Some(0),
+            };
+            assert!(matches!(
+                super::read_terminator(name, &mut state, request(2)),
+                Ok(Terminator::Inserted(1, Insertion::LineBreak))
+            ));
+            let semi = super::Input {
+                src: b"x\n* ;",
+                entry: Some(0),
+            };
+            assert!(matches!(
+                super::read_automatic_semicolon(semi, &mut state, request(1)),
+                Err(ParseError::Miss)
+            ));
+            assert_eq!(state.log.checkpoint(), 0);
+            assert!(matches!(
+                super::read_for_separator(semi, &mut state, request(1)),
+                Ok(Terminator::Written(Span { start: 4, stop: 5 }))
+            ));
+            let token = state.log.token(0).unwrap();
+            assert!(token.preceding_line_break());
+            assert_eq!(token.leading.len(), 2);
+            assert_eq!(state.log.checkpoint(), 1);
         }
     }
 
