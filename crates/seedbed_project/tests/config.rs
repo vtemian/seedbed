@@ -3,7 +3,7 @@ mod tests {
     use std::fmt::Write;
     use std::path::Path;
 
-    use seedbed_project::{Config, ContractKind, ProjectError, PythonVersion};
+    use seedbed_project::{Config, ContractKind, ModuleExpression, ProjectError, PythonVersion};
 
     fn resources() -> &'static Path {
         Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/resources"))
@@ -145,6 +145,75 @@ mod tests {
             "pyproject.toml:5: `acyclic` for `type` in [tool.seedbed.imports.contracts] \
              is not one of layers, independence, forbidden"
         );
+    }
+
+    #[test]
+    fn a_contract_whose_values_cannot_be_read_is_refused() {
+        let contract = |body: &str| {
+            seedbed(&format!(
+                "[[tool.seedbed.imports.contracts]]\nname = \"n\"\n{body}"
+            ))
+        };
+        let refused = |key: &str, value: &str, reason: &str| {
+            format!(
+                "pyproject.toml:6: `{value}` for `{key}` in [tool.seedbed.imports.contracts] {reason}"
+            )
+        };
+        let layers = |layers: &str| contract(&format!("type = \"layers\"\nlayers = [{layers}]\n"));
+        for layer in ["a | b : c", "a |", "()", "a..b", "a.*"] {
+            assert_eq!(
+                refusal(&layers(&format!("\"{layer}\""))),
+                refused("layers", layer, "is not a layer")
+            );
+        }
+        for listed in ["\"a\", \"a\"", "\"x | a\", \"(a)\""] {
+            assert!(
+                refusal(&layers(listed)).ends_with("repeats a module of the layers"),
+                "{listed}"
+            );
+        }
+        for module in ["", "a.b*", "a.**.*", "a.*.**", "a..b"] {
+            assert_eq!(
+                refusal(&contract(&format!(
+                    "type = \"independence\"\nmodules = [\"{module}\"]\n"
+                ))),
+                refused("modules", module, "is not a module expression")
+            );
+        }
+        for ignored in ["a.b", "a -> ", "a -> b -> c", "a* -> b"] {
+            assert_eq!(
+                refusal(&contract(&format!(
+                    "type = \"independence\"\nignore_imports = [\"{ignored}\"]\nmodules = [\"a\"]\n"
+                ))),
+                refused("ignore_imports", ignored, "is not `importer -> imported`")
+            );
+        }
+    }
+
+    #[test]
+    fn a_contract_may_use_wildcards_optional_layers_and_sibling_marks() {
+        let text = seedbed(
+            "[[tool.seedbed.imports.contracts]]\nname = \"n\"\ntype = \"layers\"\n\
+             containers = [\"a.*\"]\nlayers = [\"(b)\", \"c.d | e\", \"f : g\"]\n\
+             ignore_imports = [\"a.** -> b.*.c\"]\n",
+        );
+        assert!(Config::parse(&text).is_ok());
+    }
+
+    #[test]
+    fn a_wildcard_stands_for_one_segment_and_a_double_one_for_one_or_more() {
+        let matched = |expression: &str| {
+            let expression = ModuleExpression::parse(expression).expect("an expression");
+            ["a", "a.b", "a.b.c", "a.b.d.c"]
+                .into_iter()
+                .filter(|name| expression.matches(name))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(matched("a.b"), ["a.b"]);
+        assert_eq!(matched("a.*"), ["a.b"]);
+        assert_eq!(matched("a.**"), ["a.b", "a.b.c", "a.b.d.c"]);
+        assert_eq!(matched("a.*.c"), ["a.b.c"]);
+        assert_eq!(matched("a.**.c"), ["a.b.c", "a.b.d.c"]);
     }
 
     #[test]

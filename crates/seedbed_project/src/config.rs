@@ -1,9 +1,10 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::ErrorKind;
 use std::path::Path;
 
 use toml::de::DeTable;
 
+use crate::contract::{IgnoredImport, Layer, ModuleExpression};
 use crate::discover::{excludes, excludes_something};
 use crate::error::ProjectError;
 use crate::files::read_text;
@@ -217,22 +218,69 @@ fn contract(table: &Table<'_>) -> Result<Contract, ProjectError> {
     Ok(Contract {
         name,
         kind,
-        ignore_imports: table.strings("ignore_imports")?.unwrap_or_default(),
+        ignore_imports: ignored(table)?,
     })
+}
+
+fn ignored(table: &Table<'_>) -> Result<Vec<String>, ProjectError> {
+    let listed = table.strings("ignore_imports")?.unwrap_or_default();
+    for entry in &listed {
+        if IgnoredImport::parse(entry).is_none() {
+            let reason = "is not `importer -> imported`";
+            return Err(table.invalid("ignore_imports", entry, reason));
+        }
+    }
+    Ok(listed)
+}
+
+fn required_expressions(table: &Table<'_>, key: &'static str) -> Result<Vec<String>, ProjectError> {
+    let listed = table.required(key, table.strings(key)?)?;
+    expressions(table, key, listed)
+}
+
+fn expressions(
+    table: &Table<'_>,
+    key: &str,
+    listed: Vec<String>,
+) -> Result<Vec<String>, ProjectError> {
+    for entry in &listed {
+        if ModuleExpression::parse(entry).is_none() {
+            return Err(table.invalid(key, entry, "is not a module expression"));
+        }
+    }
+    Ok(listed)
+}
+
+fn layer_list(table: &Table<'_>) -> Result<Vec<String>, ProjectError> {
+    let listed = table.required("layers", table.strings("layers")?)?;
+    let mut seen = HashSet::new();
+    for entry in &listed {
+        let Some(layer) = Layer::parse(entry) else {
+            return Err(table.invalid("layers", entry, "is not a layer"));
+        };
+        if !layer.modules.into_iter().all(|one| seen.insert(one.name)) {
+            return Err(table.invalid("layers", entry, "repeats a module of the layers"));
+        }
+    }
+    Ok(listed)
 }
 
 fn layers(table: &Table<'_>) -> Result<ContractKind, ProjectError> {
     table.allow_only(&["name", "type", "ignore_imports", "layers", "containers"])?;
     Ok(ContractKind::Layers {
-        layers: table.required("layers", table.strings("layers")?)?,
-        containers: table.strings("containers")?.unwrap_or_default(),
+        layers: layer_list(table)?,
+        containers: expressions(
+            table,
+            "containers",
+            table.strings("containers")?.unwrap_or_default(),
+        )?,
     })
 }
 
 fn independence(table: &Table<'_>) -> Result<ContractKind, ProjectError> {
     table.allow_only(&["name", "type", "ignore_imports", "modules"])?;
     Ok(ContractKind::Independence {
-        modules: table.required("modules", table.strings("modules")?)?,
+        modules: required_expressions(table, "modules")?,
     })
 }
 
@@ -246,9 +294,8 @@ fn forbidden(table: &Table<'_>) -> Result<ContractKind, ProjectError> {
         "allow_indirect_imports",
     ])?;
     Ok(ContractKind::Forbidden {
-        source_modules: table.required("source_modules", table.strings("source_modules")?)?,
-        forbidden_modules: table
-            .required("forbidden_modules", table.strings("forbidden_modules")?)?,
+        source_modules: required_expressions(table, "source_modules")?,
+        forbidden_modules: required_expressions(table, "forbidden_modules")?,
         allow_indirect_imports: table.boolean("allow_indirect_imports")?.unwrap_or(false),
     })
 }

@@ -1,5 +1,6 @@
 mod allow;
 mod config;
+mod contract;
 mod discover;
 mod error;
 mod facts;
@@ -16,6 +17,7 @@ mod uses;
 
 pub use allow::{AllowEntry, Allowances};
 pub use config::{Config, Contract, ContractKind, Owners, PythonVersion};
+pub use contract::{IgnoredImport, Layer, LayerModule, ModuleExpression};
 pub use discover::{SourceFile, discover, hidden_by_ignores, unmatched_pattern};
 pub use error::ProjectError;
 pub use facts::FileFacts;

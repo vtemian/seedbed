@@ -55,6 +55,7 @@ make rules-corpus  # rules against their references on sisif, kos, helmut and th
                    # (not part of make check: it needs the checkouts named in tools/rules/corpus.tsv)
 make rules-corpus ONLY=<rule>  # only that rule; SEEDBED_STDLIB=<folder> takes another standard library
 make rules-graph   # import edges against import-linter's graph on kos and helmut (part of a full rules-corpus)
+make rules-contracts # import-contracts against lint-imports on its fixtures and the three projects
 make rules-tools   # install the pinned ruff, pylint, vulture and import-linter into .tools/rules-venv
 make bench-rules   # time a release seedbed check on the three projects, best of 7 (not part of make check)
 ```
@@ -967,6 +968,31 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 - `exclude` is not this syntax: it is a list of gitignore patterns. A pattern with no `/` before its
   end matches at any depth (`tests`, `test_*.py`), one with a `/` is anchored at the project root
   (`apps/*/tests`), `**/` matches at any depth and a trailing `/**` everything inside a folder.
+- `[[tool.seedbed.imports.contracts]]` takes import-linter's `name`, `type` (`layers`,
+  `independence`, `forbidden`), `ignore_imports` and the keys of its type. A module expression is a
+  dotted name where `*` stands for one segment and `**` for one or more, a layer is names joined by
+  `|` (independent siblings) or `:`, each optionally in parentheses, and an ignored import is
+  `importer -> imported`. A value that does not read this way, or a layer that repeats a module, is
+  a config error.
+
+### Import contracts
+
+`import-contracts` (`crates/seedbed_rules/src/structure/`) checks the contracts over the import
+graph of the whole project, function-level and `TYPE_CHECKING` imports included, with the chain
+search of import-linter: direct imports first, then shortest chains through modules outside both
+ends (and outside the other modules of an `independence` contract or the other layers of the
+container), each chain's first and last imports spent once found. A finding sits at the first import
+of a chain. A forbidden module whose first name is no project package is external.
+`make rules-contracts` compares kept or broken and the edges of the chains with `lint-imports`. It
+differs where:
+
+- Every module that starts a chain through a shared middle is reported, also for `forbidden`, where
+  import-linter names one of them.
+- A wildcard list that matches no module, a module that matches nothing and an ignored import that
+  matches nothing are findings at `pyproject.toml`; import-linter errors on the last two only.
+- A folder without `__init__.py` still names a package.
+- A `from pkg import *` adds an edge to `pkg` only, as in import-linter, also when `__all__` lists
+  submodules.
 
 ### Fixtures
 
@@ -1031,6 +1057,10 @@ difference.
 `src/backend` in kos and helmut with those of grimp, the graph behind import-linter. Any difference
 fails. grimp does not look into a folder without `__init__.py` inside a package, so the run lists the
 modules there and leaves them out.
+
+`tools/rules/diff_contracts.py` (`make rules-contracts`, part of a full `rules-corpus`) runs
+`lint-imports`'s checks on the contracts in `tools/rules/projects/` and in the `import-contracts`
+fixtures.
 
 ### Command line
 

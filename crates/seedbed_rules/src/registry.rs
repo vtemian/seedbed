@@ -17,6 +17,7 @@ use crate::house::private_names::PRIVATE_NAMES;
 use crate::house::syntax_error::SYNTAX_ERROR;
 use crate::house::untyped_collections::UNTYPED_COLLECTIONS;
 use crate::rule::Rule;
+use crate::structure::import_contracts::IMPORT_CONTRACTS;
 
 #[must_use]
 pub fn all() -> &'static [&'static Rule] {
@@ -27,6 +28,7 @@ pub fn all() -> &'static [&'static Rule] {
         &COGNITIVE_COMPLEXITY,
         &FILE_SIZE,
         &FUNCTION_SIZE,
+        &IMPORT_CONTRACTS,
         &INTERPOLATED_DOCSTRING,
         &NAMES,
         &NESTING,

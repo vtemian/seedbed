@@ -1,0 +1,11 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Shared"
+type = "forbidden"
+source_modules = ["pkg.api"]
+forbidden_modules = ["pkg.db"]
+
+[tool.seedbed.allow.import-contracts]
+"src/pkg/api/a.py::Thing.load" = "loads through the hub until it moves"

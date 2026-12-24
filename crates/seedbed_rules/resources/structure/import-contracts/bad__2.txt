@@ -1,0 +1,2 @@
+src/pkg/core/x.py:1:1: Roots: pkg.core must not import pkg.api: pkg.core.x -> pkg.util -> pkg.api.v & pkg.api.w
+src/pkg/core/y.py:1:1: Roots: pkg.core must not import pkg.api: pkg.core.y -> pkg.util -> pkg.api.v & pkg.api.w

@@ -29,6 +29,6 @@ short-functions	sisif	.	scripts.check.check_short_funcs
 sql-text	skill	scripts	seedbed.check_sql_text
 untyped-collections	helmut	.	tools.check_untyped_records
 banned-imports	none	.	it replaces ruff TID251, which is not a house script
-import-contracts	none	.	it replaces import-linter, which is not a house script
+import-contracts	none	.	it replaces import-linter, and make rules-contracts compares it with that
 syntax-error	none	.	it replaces no script, and the run lists every file seedbed refuses
 unused	none	.	it replaces vulture, which is not a house script
