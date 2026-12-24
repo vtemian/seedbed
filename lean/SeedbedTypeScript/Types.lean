@@ -1466,40 +1466,15 @@ structure parser.full.check_stack.Stack where
   slots : alloc.vec.Vec parser.full.check_stack.Frame
   live : Std.Usize
 
-/-- [seedbed_typescript::check::attribute::key::Key]
-    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 6:0-9:1 -/
-structure check.attribute.key.Key where
-  first : text.Span
-  second : Option text.Span
-
-/-- [seedbed_typescript::check::attribute::Entry]
-    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 56:0-60:1 -/
-structure check.attribute.Entry where
-  spelling : check.attribute.key.Key
-  span : text.Span
-  empty : Option text.Span
-
-/-- [seedbed_typescript::check::dialect::Angle]
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 7:0-10:1 -/
+/-- [seedbed_typescript::check::angle_list::Route]
+    Source: 'crates/seedbed_typescript/src/check/angle_list.rs', lines 14:0-20:1 -/
 @[discriminant isize]
-inductive check.dialect.Angle where
-| Assertion : check.dialect.Angle
-| Arrow : check.dialect.Angle
-
-/-- [seedbed_typescript::check::dialect::Jsx]
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 60:0-64:1 -/
-structure check.dialect.Jsx where
-  duplicate : Option text.Span
-  empty : Option text.Span
-  comma : Option text.Span
-
-/-- [seedbed_typescript::check::flow::Returns]
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 9:0-13:1
-    Visibility: public -/
-structure check.flow.Returns where
-  outside : Option text.Span
-  in_static : Option text.Span
-  setter : Option text.Span
+inductive check.angle_list.Route where
+| Plain : check.angle_list.Route
+| Applied : check.angle_list.Route
+| Call : check.angle_list.Route
+| Tagged : check.angle_list.Route
+| Skip : check.angle_list.Route
 
 /-- [seedbed_typescript::scanner::run::Run]
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-9:1 -/
@@ -1733,6 +1708,92 @@ inductive scanner.jsdoc.PathName where
 | Literal : scanner.jsdoc.PathName
 | Escaped : scanner.jsdoc.PathName
 
+/-- [seedbed_typescript::check::attribute::key::Key]
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 6:0-9:1 -/
+structure check.attribute.key.Key where
+  first : text.Span
+  second : Option text.Span
+
+/-- [seedbed_typescript::check::attribute::Entry]
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 56:0-60:1 -/
+structure check.attribute.Entry where
+  spelling : check.attribute.key.Key
+  span : text.Span
+  empty : Option text.Span
+
+/-- [seedbed_typescript::check::decorator_check::Prefix]
+    Source: 'crates/seedbed_typescript/src/check/decorator_check.rs', lines 37:0-41:1 -/
+structure check.decorator_check.Prefix where
+  illegal : Bool
+  exported : Bool
+  first : Option Bool
+
+/-- [seedbed_typescript::check::decorator_check::State]
+    Source: 'crates/seedbed_typescript/src/check/decorator_check.rs', lines 44:0-49:1 -/
+structure check.decorator_check.State where
+  prior : check.decorator_check.Prefix
+  closed : Bool
+  later : Bool
+  restricted : Bool
+
+/-- [seedbed_typescript::check::operand::Route]
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 9:0-16:1 -/
+@[discriminant isize]
+inductive check.operand.Route where
+| Function : check.operand.Route
+| Class : check.operand.Route
+| Yield : check.operand.Route
+| Satisfies : check.operand.Route
+| Arrow : check.operand.Route
+| Whole : check.operand.Route
+
+/-- [seedbed_typescript::check::name_chain::Mode]
+    Source: 'crates/seedbed_typescript/src/check/name_chain.rs', lines 8:0-12:1 -/
+@[discriminant isize]
+inductive check.name_chain.Mode where
+| Entity : check.name_chain.Mode
+| Decorator : check.name_chain.Mode
+| Receiver : check.name_chain.Mode
+
+/-- [seedbed_typescript::check::name_chain::Action]
+    Source: 'crates/seedbed_typescript/src/check/name_chain.rs', lines 41:0-44:1 -/
+@[discriminant isize]
+inductive check.name_chain.Action where
+| Done : Bool → check.name_chain.Action
+| Next : check.name_chain.Mode → check.name_chain.Action
+
+/-- [seedbed_typescript::check::name_chain::Route]
+    Source: 'crates/seedbed_typescript/src/check/name_chain.rs', lines 14:0-20:1 -/
+@[discriminant isize]
+inductive check.name_chain.Route where
+| Leaf : check.name_chain.Route
+| Wrapper : check.name_chain.Route
+| Property : check.name_chain.Route
+| Call : check.name_chain.Route
+| Other : check.name_chain.Route
+
+/-- [seedbed_typescript::check::dialect::Angle]
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 7:0-10:1 -/
+@[discriminant isize]
+inductive check.dialect.Angle where
+| Assertion : check.dialect.Angle
+| Arrow : check.dialect.Angle
+
+/-- [seedbed_typescript::check::dialect::Jsx]
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 60:0-64:1 -/
+structure check.dialect.Jsx where
+  duplicate : Option text.Span
+  empty : Option text.Span
+  comma : Option text.Span
+
+/-- [seedbed_typescript::check::flow::Returns]
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 9:0-13:1
+    Visibility: public -/
+structure check.flow.Returns where
+  outside : Option text.Span
+  in_static : Option text.Span
+  setter : Option text.Span
+
 /-- [seedbed_typescript::check::jump::Slots]
     Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 179:0-185:1
     Visibility: public -/
@@ -1845,6 +1906,49 @@ structure check.jump.Query where
   label : Option parser.full.check_keys.Key
   iteration : Bool
 
+/-- [seedbed_typescript::check::generic_parameter::Seen]
+    Source: 'crates/seedbed_typescript/src/check/generic_parameter.rs', lines 41:0-44:1 -/
+structure check.generic_parameter.Seen where
+  input : Bool
+  output : Bool
+
+/-- [seedbed_typescript::check::generic_parameter::Search]
+    Source: 'crates/seedbed_typescript/src/check/generic_parameter.rs', lines 100:0-104:1 -/
+structure check.generic_parameter.Search where
+  parent : parser.full.check_stack.Handle
+  start : Std.Usize
+  key : Option parser.full.check_keys.Key
+
+/-- [seedbed_typescript::check::generic_parameter::Totals]
+    Source: 'crates/seedbed_typescript/src/check/generic_parameter.rs', lines 107:0-110:1 -/
+structure check.generic_parameter.Totals where
+  defaulted : Bool
+  duplicate : Bool
+
+/-- [seedbed_typescript::check::heritage_check::Prior]
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 46:0-49:1 -/
+structure check.heritage_check.Prior where
+  any : Bool
+  repeated : Bool
+
+/-- [seedbed_typescript::check::heritage_check::Stage]
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 84:0-91:1 -/
+@[discriminant isize]
+inductive check.heritage_check.Stage where
+| RepeatExtends : check.heritage_check.Stage
+| LateExtends : check.heritage_check.Stage
+| RepeatImplements : check.heritage_check.Stage
+| InterfaceImplements : check.heritage_check.Stage
+| OneBase : check.heritage_check.Stage
+| Common : check.heritage_check.Stage
+
+/-- [seedbed_typescript::check::heritage_check::Lead]
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 144:0-148:1 -/
+structure check.heritage_check.Lead where
+  node : parser.full.check_stack.Handle
+  start : Std.Usize
+  word : Bool
+
 /-- [seedbed_typescript::check::index::Report]
     Source: 'crates/seedbed_typescript/src/check/index.rs', lines 7:0-10:1 -/
 structure check.index.Report where
@@ -1857,6 +1961,15 @@ structure check.index.Report where
 inductive check.index.Policy where
 | Owner : Bool → check.index.Policy
 | Parameter : check.index.Policy
+
+/-- [seedbed_typescript::check::jsdoc_type_check::Route]
+    Source: 'crates/seedbed_typescript/src/check/jsdoc_type_check.rs', lines 9:0-14:1 -/
+@[discriminant isize]
+inductive check.jsdoc_type_check.Route where
+| Docs : check.jsdoc_type_check.Route
+| Mark : check.jsdoc_type_check.Route
+| Dotted : check.jsdoc_type_check.Route
+| Other : check.jsdoc_type_check.Route
 
 /-- [seedbed_typescript::check::loop_head::Declarations]
     Source: 'crates/seedbed_typescript/src/check/loop_head.rs', lines 8:0-12:1
@@ -1890,17 +2003,6 @@ structure check.meta.Hits where
   missing_call : Option text.Span
   new_target : Option text.Span
 
-/-- [seedbed_typescript::check::operand::Route]
-    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 9:0-16:1 -/
-@[discriminant isize]
-inductive check.operand.Route where
-| Function : check.operand.Route
-| Class : check.operand.Route
-| Yield : check.operand.Route
-| Satisfies : check.operand.Route
-| Arrow : check.operand.Route
-| Whole : check.operand.Route
-
 /-- [seedbed_typescript::check::operator::nullish::Token]
     Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 7:0-12:1 -/
 @[discriminant isize]
@@ -1933,6 +2035,38 @@ structure check.parameter_check.Tail where
   dots : text.Span
   key : text.Span
 
+/-- [seedbed_typescript::check::predicate_check::State]
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 14:0-18:1 -/
+@[discriminant isize]
+inductive check.predicate_check.State where
+| Looking : Bool → check.predicate_check.State
+| Clear : check.predicate_check.State
+| Rest : text.Span → Bool → check.predicate_check.State
+
+/-- [seedbed_typescript::check::tuple::Work]
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 76:0-80:1 -/
+@[discriminant isize]
+inductive check.tuple.Work where
+| End : check.tuple.Work
+| Visit :
+  parser.full.check_stack.Handle →
+  check.tuple.Work →
+  check.tuple.Work
+| Children :
+  parser.full.check_stack.Handle →
+  parser.full.check_stack.Cursor →
+  Bool →
+  check.tuple.Work →
+  check.tuple.Work
+
+/-- [seedbed_typescript::parser::full::check_stack::Edge]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 24:0-28:1
+    Visibility: public -/
+structure parser.full.check_stack.Edge where
+  child : parser.full.check_stack.Handle
+  role : parser.full.check_stack.Role
+  rest : parser.full.check_stack.Cursor
+
 /-- [seedbed_typescript::check::reference::Status]
     Source: 'crates/seedbed_typescript/src/check/reference.rs', lines 8:0-12:1 -/
 @[discriminant isize]
@@ -1947,6 +2081,15 @@ inductive check.reference.Status where
 structure check.reference.Slots where
   invalid : Option text.Span
   optional : Option text.Span
+
+/-- [seedbed_typescript::check::reserved_type_name::Target]
+    Source: 'crates/seedbed_typescript/src/check/reserved_type_name.rs', lines 46:0-51:1 -/
+@[discriminant isize]
+inductive check.reserved_type_name.Target where
+| Class : check.reserved_type_name.Target
+| Enum : check.reserved_type_name.Target
+| Interface : check.reserved_type_name.Target
+| Alias : check.reserved_type_name.Target
 
 /-- [seedbed_typescript::check::super_check::owner::Query]
     Source: 'crates/seedbed_typescript/src/check/super_check/owner.rs', lines 9:0-14:1 -/
@@ -1985,30 +2128,6 @@ structure check.super_check.Hits where
   member : Option text.Span
   base : Option text.Span
 
-/-- [seedbed_typescript::check::tuple::Work]
-    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 76:0-80:1 -/
-@[discriminant isize]
-inductive check.tuple.Work where
-| End : check.tuple.Work
-| Visit :
-  parser.full.check_stack.Handle →
-  check.tuple.Work →
-  check.tuple.Work
-| Children :
-  parser.full.check_stack.Handle →
-  parser.full.check_stack.Cursor →
-  Bool →
-  check.tuple.Work →
-  check.tuple.Work
-
-/-- [seedbed_typescript::parser::full::check_stack::Edge]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 24:0-28:1
-    Visibility: public -/
-structure parser.full.check_stack.Edge where
-  child : parser.full.check_stack.Handle
-  role : parser.full.check_stack.Role
-  rest : parser.full.check_stack.Cursor
-
 /-- [seedbed_typescript::check::tuple::Problem]
     Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 133:0-139:1 -/
 @[discriminant isize]
@@ -2029,6 +2148,30 @@ structure check.tuple.Hits where
   optional_rest : Option text.Span
   trailing : Option text.Span
   misplaced : Option text.Span
+
+/-- [seedbed_typescript::check::type_context::Target]
+    Source: 'crates/seedbed_typescript/src/check/type_context.rs', lines 11:0-16:1 -/
+@[discriminant isize]
+inductive check.type_context.Target where
+| Mapped : check.type_context.Target
+| Property : check.type_context.Target
+| Infer : check.type_context.Target
+| Other : check.type_context.Target
+
+/-- [seedbed_typescript::check::type_operator_check::Mods]
+    Source: 'crates/seedbed_typescript/src/check/type_operator_check.rs', lines 14:0-17:1 -/
+structure check.type_operator_check.Mods where
+  is_static : Bool
+  is_readonly : Bool
+
+/-- [seedbed_typescript::check::type_operator_check::Owner]
+    Source: 'crates/seedbed_typescript/src/check/type_operator_check.rs', lines 111:0-116:1 -/
+@[discriminant isize]
+inductive check.type_operator_check.Owner where
+| Variable : check.type_operator_check.Owner
+| Property : check.type_operator_check.Owner
+| Field : check.type_operator_check.Owner
+| Other : check.type_operator_check.Owner
 
 /-- [seedbed_typescript::check::write::path::Route]
     Source: 'crates/seedbed_typescript/src/check/write/path.rs', lines 6:0-15:1 -/
@@ -2059,7 +2202,7 @@ inductive check.write.Test where
 | Compound : check.write.Test
 
 /-- [seedbed_typescript::check::CheckError]
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 37:0-41:1
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 52:0-56:1
     Visibility: public -/
 @[discriminant isize]
 inductive check.CheckError where
@@ -4948,14 +5091,14 @@ inductive parser.full.check_stack.Task where
   parser.full.check_stack.Task
 
 /-- [seedbed_typescript::parser::full::checked::Pair]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 78:0-81:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 87:0-90:1
     Visibility: public -/
 structure parser.full.checked.Pair where
   first : Option parser.full.check_stack.Issue
   second : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Abrupt]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 83:0-88:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 92:0-97:1
     Visibility: public -/
 structure parser.full.checked.Abrupt where
   duplicate : Option text.Span
@@ -4964,7 +5107,7 @@ structure parser.full.checked.Abrupt where
   labels : check.flow.Labels
 
 /-- [seedbed_typescript::parser::full::checked::Candidates]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 90:0-108:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 99:0-126:1
     Visibility: public -/
 structure parser.full.checked.Candidates where
   abrupt : parser.full.checked.Abrupt
@@ -4981,12 +5124,21 @@ structure parser.full.checked.Candidates where
   ctor : Option parser.full.check_stack.Issue
   method : Option parser.full.check_stack.Issue
   generator : Option parser.full.check_stack.Issue
+  heritage : Option parser.full.check_stack.Issue
+  decorator : Option parser.full.check_stack.Issue
+  generic_parameter : Option parser.full.check_stack.Issue
+  reserved_name : Option parser.full.check_stack.Issue
+  angles : Option parser.full.check_stack.Issue
   tuples : check.tuple.Hits
+  type_context : Option parser.full.check_stack.Issue
+  predicate : Option parser.full.check_stack.Issue
   indices : parser.full.checked.Pair
+  type_operator : Option parser.full.check_stack.Issue
+  jsdoc : Option parser.full.check_stack.Issue
   dialect : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Suite]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 110:0-113:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 128:0-131:1
     Visibility: public -/
 structure parser.full.checked.Suite where
   src : Slice Std.U8
@@ -5012,7 +5164,7 @@ inductive parser.full.file_operation.Failure where
   parser.full.file_operation.Failure
 
 /-- [seedbed_typescript::parser::full::checked::Error]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 336:0-340:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 393:0-397:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.checked.Error where
