@@ -67,7 +67,8 @@ theorem present_equal_spec {src : Slice U8} {left right : Option Key}
       intro b hb
       rw [hb]
       apply Bool.eq_iff_iff.mpr
-      simp [eq_comm]
+      simp
+      exact eq_comm
 
 theorem spells_spec (src : Slice U8) (s : text.Span) (how : Spelling) (text : Slice U8) :
     spells src s how text ⦃ b =>
