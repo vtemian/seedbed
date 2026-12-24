@@ -49,19 +49,20 @@ reject cur eq hit bad v d =
 consume : {s : Context} {xs : List Node} {i k j : ℕ} {n : Node} {b : Bool} {v w : View} {out : List Entry} →
     get_elem? xs i ≡ some n → Flag s xs i n b → Last xs 0 n.first k j →
     ((tail : List Entry) → Schedule s w tail → Schedule s v (out ++ tail)) →
-    Means xs 0 (suc i) w → Rest s xs v n.first (out ++ [ (j, b) ])
-consume {j = j} {n} {b} {out = out} hit flag last more (snoc {n = m} {siblings} {children} read _ _ _ pre kids) =
+    Means xs 0 (suc i) w → Rest s xs v n.first (out ++ plan.group s n.kind n.start n.end j b)
+consume {s} {j = j} {n} {b} {out = out} hit flag last more (snoc {n = m} {siblings} {children} read _ _ _ pre kids) =
     let eq : n ≡ m = grind only (hit, read) in
     let before = last siblings (rw eq pre) in
     let own = flag children (rw eq kids) in
     (siblings, rw eq pre, λ tail prior.
-        let step = plan.snoc prior (rw eq at own) in
-        rw (append_assoc out [ (j, b) ] tail) (more ((j, b) ∷ tail) (rw before.1 step)))
+        let part = plan.group s n.kind n.start n.end j b in
+        let step = plan.snoc {b = b} prior (rw eq at own) in
+        rw (append_assoc out part tail) (more (part ++ tail) (rw (eq, before.1) step)))
 
 pub step : {s : Context} {xs : List Node} {hi pos i k j : ℕ} {out : List Entry} {n : Node} {b : Bool} →
     Remaining s xs hi pos out → pos ≡ suc i → get_elem? xs i ≡ some n → n.first < pos →
     Flag s xs i n b → Last xs 0 n.first k j →
-    Remaining s xs hi n.first (out ++ [ (j, b) ])
+    Remaining s xs hi n.first (out ++ plan.group s n.kind n.start n.end j b)
 step cur eq hit small flag last =
     (grind only (cur.0, small), λ v d.
         let w = cur.1 v d in

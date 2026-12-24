@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 314 |
+| Total with postcondition | 315 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 314 |
+| All | 315 |
 
 ## Grammar obligations
 
@@ -296,7 +296,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser/awaits.rt](src/parser/awaits.rt)
 
-**Total with postcondition** — `await_name`, `passes`, `name_role`, `child_role`, `previous`, `active`, `marked_child`, `node_flag`, `await_flags`, `boundary_token`, `split_statement`, `schedule`, `plan`, `next_plain`, `mode`, `activate`
+**Total with postcondition** — `await_name`, `passes`, `name_role`, `child_role`, `previous`, `active`, `marked_child`, `node_flag`, `await_flags`, `boundary_token`, `split_statement`, `append_entry`, `schedule`, `plan`, `next_plain`, `mode`, `activate`
 
 ## [src/parser/context.rt](src/parser/context.rt)
 

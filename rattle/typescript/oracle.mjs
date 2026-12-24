@@ -261,6 +261,26 @@ function generatedFixtures(test, recovery = false) {
       example('await-jsx', 'await <A/>; export {};', 0, '.tsx')
       if (recovery) return
     }
+    if (!recovery || recovery === 'await-boundary') {
+      const crossing = [
+        'await!x;', 'await !x;', 'await! x;', 'await /*c*/ ! x;', 'await! /*c*/ x;', 'await!x /*c*/;',
+        'await!x\n', 'await!\nx;', 'await!0;', 'await!1n;', 'await!"a";', 'await!true;', 'await!false;',
+        'await!this;', 'await!null;', 'await++x;', 'await --x;', 'await ~x;', 'x; await!x;',
+        'await!x; x;', 'await!x; import other from "m";', 'await!x; await!y;'
+      ]
+      const aligned = ['await!(x);', 'await![x];', 'await /x/;', 'await(p);', 'await!await(x);',
+        'await!x; await(p);', 'await!x; x; await(p);', 'await!x; await(p); x;']
+      for (const ext of ['.ts', '.tsx']) {
+        for (const [i, head] of crossing.entries()) {
+          example('await-split-import-' + i, head + ' import await from "m";', 1, ext)
+          example('await-split-export-' + i, head + ' export {};', 0, ext)
+        }
+        for (const [i, head] of aligned.entries()) {
+          example('await-aligned-' + i, head + ' import await from "m";', 0, ext)
+        }
+      }
+      if (recovery) return
+    }
     if (recovery === 'await-recovery') {
       for (const ext of ['.ts', '.tsx']) {
         example('await-duplicate', 'await {}; export {};', 0, ext)
@@ -2540,7 +2560,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['name-diagnostics', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['name-diagnostics', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

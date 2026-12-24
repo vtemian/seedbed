@@ -3055,7 +3055,18 @@ For `await {}; export {};`, TypeScript returns the export twice with the
 same byte range 10..20. This parser emits one export. Duplicating the
 statement would violate the statement order theorem. For
 `await!x; import await from "m";`, TypeScript reports 1005 at byte 27.
-This parser accepts the import. Both differences occur in TS and TSX.
+The build at `4903e180` accepted the import in both TS and TSX.
+[AwaitBoundary](specs/AwaitBoundary.antt) now identifies an interior
+script boundary in a marked probe statement with a single identifier or
+simple literal after `await` and `!`, `++`, `--` or `~`. For `await!x;`
+the first parse can stop at byte 6, after the postfix assertion.
+The probe sees a single statement ending at byte 8. Retaining byte 6
+keeps await context active for the following import. A newline before
+the operator or a tilde puts the boundary after `await` instead.
+In the 104 cases of `node oracle.mjs tree await-boundary`, the Spark
+comparison went from 62 matches to 104. The group now runs in the main
+suite. Compound operands such as `await!x.y` remain outside this rule,
+as does the duplicated export above.
 
 Nested ambiguous conditionals can reparse the same suffix repeatedly.
 The termination proof gives no polynomial time bound.
@@ -3238,7 +3249,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 314 functions marked total, each with a
+The current library has 315 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every

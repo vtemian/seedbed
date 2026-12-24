@@ -1,4 +1,5 @@
-from RattleGenerated.Prelude use ThisTarget, false
+from RattleGenerated.Prelude use ThisTarget, false, [], ◌∷◌
+from std.List use append_assoc
 mod Awaits {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -115,6 +116,13 @@ pub parser-awaits-boundary_token-returns-clause-token :
 parser-awaits-boundary_token-returns-clause-token known =
     boundary.scanned known.significant.ensures.trace
 
+pub parser-awaits-append_entry-returns-clause-appended :
+    needs.parser-awaits-append_entry-returns-clause-appended-goal
+parser-awaits-append_entry-returns-clause-appended known =
+    let a = known.args in
+    let eq = append_assoc a.out.old [ (a.pos, false) ] [ (a.start, a.marked) ] in
+    grind only (known.if-pos-ne0.branch, known.push-2.ensures.value, eq)
+
 pub parser-awaits-schedule-loop-pos-init :
     needs.parser-awaits-schedule-loop-pos-init-goal
 parser-awaits-schedule-loop-pos-init known =
@@ -129,7 +137,8 @@ pub parser-awaits-schedule-loop-pos-preserved :
     needs.parser-awaits-schedule-loop-pos-preserved-goal
 parser-awaits-schedule-loop-pos-preserved known =
     let row = known.requires.2 _ _ _ known.element-nodes.is known.element-flags.is in
-    rw known.push.ensures.value (entries.step known.loop-pos.invariant (grind) known.element-nodes.is
+    rw (known.append_entry.ensures.appended, known.split_statement-cut.ensures.original)
+        (entries.step known.loop-pos.invariant (grind) known.element-nodes.is
         known.if-first-pos.is row known.previous-start.ensures.sibling)
 
 pub parser-awaits-schedule-returns-clause-starts :

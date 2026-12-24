@@ -180,6 +180,16 @@ fn split_statement(s: &[u8], probe: bool, n: Node, marked: bool) -> usize
 }
 
 #[total]
+fn append_entry(out: &mut Vec<(usize, bool)>, pos: usize, start: usize, marked: bool)
+    ensures appended { out.new ≡ out.old ++ replay.chunk pos start marked }
+{
+    if pos != 0 {
+        out.push((pos, false));
+    }
+    out.push((start, marked));
+}
+
+#[total]
 fn schedule(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], hi: usize) -> Vec<(usize, bool)>
     requires { hi ≤ length nodes.now × hi ≤ length flags.now × marks.Table (s.now, probe) nodes.now flags.now }
     ensures starts { entries.Answer (s.now, probe) nodes.now hi result }
@@ -192,7 +202,9 @@ fn schedule(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], hi: usize) ->
             return out;
         }
         let start = previous(nodes, 0, n.first).1;
-        out.push((start, flags[pos - 1]));
+        let marked = flags[pos - 1];
+        let cut = split_statement(s, probe, n, marked);
+        append_entry(&mut out, cut, start, marked);
         pos = n.first;
     }
     out
@@ -309,6 +321,25 @@ mod tests {
         assert_eq!(mode(&entries, 7, false, 0), (0, false));
         assert_eq!(mode(&[], 0, true, 3), (0, true));
         assert_eq!(mode(&[], 0, false, 0), (0, false));
+    }
+
+    #[test]
+    fn probe_keeps_the_postfix_statement_boundary() {
+        let s = b"await!x; import await from \"m\";";
+        let (_, status, entries, _) = super::probe(s, false);
+        assert!(status.is_ok());
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0], (8, false));
+        assert_eq!(entries[1], (6, false));
+        assert_eq!(entries[2], (0, true));
+        let Err(error) = super::parse(s, false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1005);
+        assert_eq!(error.offset, 27);
+        assert!(super::parse(b"await!x; await(p); import await from \"m\";", false).is_ok());
+        assert!(super::parse(b"await!(x); import await from \"m\";", false).is_ok());
     }
 
     #[test]
