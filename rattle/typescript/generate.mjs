@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -212,16 +212,40 @@ output('specs/CompilerLookahead.antt', [
   ...conditionalPredicates(conditionalProduction(parser))
 ])
 
+function callablePredicates({ angle, paren, abstract, construct, union, intersection }) {
+  return [
+    'abbrev pub Active : Bool → Bool → Type 0',
+    'Active outer inner = (inner ≡ true) ⊎ (outer ≡ true)', '',
+    'abbrev pub NonParen : Parser → Bool → Type 0',
+    `NonParen a answer = ¬ (a.token.kind ≡ ${paren}) × ((answer ≡ true) ↔ (a.token.kind ≡ ${angle}))`, '',
+    'abbrev pub Paren : Parser → Type 0',
+    `Paren a = a.token.kind ≡ ${paren}`, '',
+    'abbrev pub Constructor : Parser → Bool → Type 0',
+    'Constructor a answer =',
+    '    let k = a.token.kind in',
+    `    (¬ (k ≡ ${abstract}) → ((answer ≡ true) ↔ (k ≡ ${construct}))) ×`,
+    `    (k ≡ ${abstract} → (n : ℕ) × Nth a 1 n × ((answer ≡ true) ↔ (n ≡ ${construct})))`, '',
+    'abbrev pub issue : Parser → Bool → Bool → Diagnostic',
+    'issue a inner ctor =',
+    `    let fn = cond inner ${intersection.fn} ${union.fn} in`,
+    `    let construct = cond inner ${intersection.ctor} ${union.ctor} in`,
+    '    record { code = cond ctor construct fn; offset = a.end }'
+  ]
+}
+
 const { union, intersection } = typeSeries(parser)
 output('specs/CompilerTypeSeries.antt', [
-  'from RattleGenerated.Prelude use ℕ, Bool',
+  'from RattleGenerated.Prelude use ℕ, Bool, true, cond, ◌↔◌, ◌≡◌, ◌⊎◌',
   'mod CompilerTypeSeries (cap : ℕ) where',
+  'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic',
+  'from Rattle.seedbed_typescript.specs.Prediction use Nth',
   'from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause',
   'from Rattle.seedbed_typescript.specs.SeparatedProof cap use Series', '',
   'abbrev pub Intersection : (Bool → Bool → Clause) → Bool → Clause',
   `Intersection operand outer = Series ${intersection.op} ${intersection.kind} (operand outer)`, '',
   'abbrev pub Union : (Bool → Bool → Clause) → Clause',
-  `Union operand = Series ${union.op} ${union.kind} (Intersection operand)`
+  `Union operand = Series ${union.op} ${union.kind} (Intersection operand)`, '',
+  ...callablePredicates(callableGuard(parser))
 ])
 
 const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>
