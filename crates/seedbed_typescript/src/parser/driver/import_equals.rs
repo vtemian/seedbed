@@ -1,12 +1,12 @@
 use super::module_statement::{self, Lead};
 use super::{Frame, ModuleFrame, Reply, Step, cursor, failed, pending, static_import};
 use crate::error::ParseError;
-use crate::parser::clause::import_phase;
+use crate::parser::clause::read_import_phase;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{ImportPhase, Kind, NodeId, Parser, Request};
-use crate::parser::primary::parse_identifier_reference;
+use crate::parser::primary::read_identifier_reference;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, Token, TokenKind};
 
 #[derive(Clone, Copy)]
@@ -16,7 +16,7 @@ pub(super) struct Target {
     pub(super) typed: bool,
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, target: Target, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, target: Target, reply: Reply) -> Step {
     let lead = target.lead;
     match reply {
         Ok(value) => {
@@ -32,7 +32,7 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, target: Target, reply: Repl
     }
 }
 
-fn separator(src: &[u8], state: &mut Parser, pos: usize) -> Result<usize, ParseError> {
+fn separator(src: Input<'_>, state: &mut Parser, pos: usize) -> Result<usize, ParseError> {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -50,9 +50,9 @@ fn separator(src: &[u8], state: &mut Parser, pos: usize) -> Result<usize, ParseE
     Ok(stop)
 }
 
-fn binding(src: &[u8], state: &mut Parser, lead: Lead, typed: bool, pos: usize) -> Step {
+fn binding(src: Input<'_>, state: &mut Parser, lead: Lead, typed: bool, pos: usize) -> Step {
     let q = Request { pos, ..lead.q };
-    let key = match parse_identifier_reference(src, state, q) {
+    let key = match read_identifier_reference(src, state, q) {
         Ok(key) => key,
         Err(ParseError::Miss) => return module_statement::rollback(state, lead.saved),
         Err(e) => return failed(e),
@@ -74,8 +74,8 @@ fn binding(src: &[u8], state: &mut Parser, lead: Lead, typed: bool, pos: usize) 
     )
 }
 
-fn branch(src: &[u8], state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
-    match import_phase(src, state.mode, lead.q.context, &first) {
+fn branch(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
+    match read_import_phase(src, state.mode, lead.q.context, &first) {
         ImportPhase::Ordinary => binding(src, state, lead, false, pos),
         ImportPhase::TypeOnly => {
             let stop = first.span.stop;
@@ -88,7 +88,7 @@ fn branch(src: &[u8], state: &mut Parser, lead: Lead, pos: usize, first: Token) 
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let (kw, first) = match static_import::read(src, state, q) {
         Ok(pair) => pair,

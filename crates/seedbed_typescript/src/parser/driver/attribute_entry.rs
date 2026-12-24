@@ -3,8 +3,9 @@ use super::{Frame, Reply, Step, TypeFrame, cursor, failed, missing_expression, p
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
-use crate::parser::keyword_head::parse_identifier_or_keyword;
-use crate::parser::named::export_string;
+use crate::parser::keyword_head::read_identifier_or_keyword;
+use crate::parser::named::read_export_string;
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
@@ -17,7 +18,7 @@ pub(super) struct Head {
     pos: usize,
 }
 
-fn colon(src: &[u8], state: &mut Parser, q: Request, saved: usize, key: Parsed) -> Step {
+fn colon(src: Input<'_>, state: &mut Parser, q: Request, saved: usize, key: Parsed) -> Step {
     let pos = match take(src, state, key.span.stop, TokenKind::Colon, Mode::Required) {
         Ok(span) => span.stop,
         Err(e) => return failed(e),
@@ -35,23 +36,23 @@ fn colon(src: &[u8], state: &mut Parser, q: Request, saved: usize, key: Parsed) 
     )
 }
 
-fn quoted(src: &[u8], state: &mut Parser, q: Request, saved: usize) -> Step {
-    match export_string(src, state, q) {
+fn quoted(src: Input<'_>, state: &mut Parser, q: Request, saved: usize) -> Step {
+    match read_export_string(src, state, q) {
         Ok(key) => colon(src, state, q, saved, key),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
-    match parse_identifier_or_keyword(src, state, q) {
+    match read_identifier_or_keyword(src, state, q) {
         Ok(key) => colon(src, state, q, saved, key),
         Err(ParseError::Miss) => quoted(src, state, q, saved),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn finish(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(value) => {
             let Some(item) = cursor::unpack(&value) else {

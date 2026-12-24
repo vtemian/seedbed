@@ -1,8 +1,8 @@
 use crate::error::ParseError;
 use crate::parser::full::{Parser, Request};
 use crate::parser::named::property_word;
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -14,7 +14,7 @@ fn allowed(kind: TokenKind) -> bool {
 }
 
 pub(super) fn read(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
 ) -> Result<(Span, Token), ParseError> {

@@ -3,10 +3,10 @@ use super::module_statement::{self, Lead};
 use super::{Step, failed, static_import};
 use crate::error::ParseError;
 use crate::name_role::NameRole;
-use crate::parser::clause::{import_phase, parse_import_clause};
+use crate::parser::clause::{read_import_clause, read_import_phase};
 use crate::parser::full::{Context, ImportPhase, Parser, Request};
 use crate::parser::primary::permits_reference;
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, Token, TokenKind};
 
 fn allowed(context: Context, kind: TokenKind) -> bool {
@@ -28,9 +28,9 @@ fn bare(state: &mut Parser, lead: Lead, pos: usize, first: &Token) -> Step {
     )
 }
 
-fn direct(src: &[u8], state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
+fn direct(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
     if !matches!(
-        import_phase(src, state.mode, lead.q.context, &first),
+        read_import_phase(src, state.mode, lead.q.context, &first),
         ImportPhase::Deferred
     ) {
         return bare(state, lead, pos, &first);
@@ -46,9 +46,9 @@ fn direct(src: &[u8], state: &mut Parser, lead: Lead, pos: usize, first: Token) 
     bare(state, lead, stop, &next)
 }
 
-fn branch(src: &[u8], state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
+fn branch(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
     let q = Request { pos, ..lead.q };
-    let clause = match parse_import_clause(src, state, q) {
+    let clause = match read_import_clause(src, state, q) {
         Ok(n) => n,
         Err(ParseError::Miss) => return direct(src, state, lead, pos, first),
         Err(e) => return failed(e),
@@ -60,7 +60,7 @@ fn branch(src: &[u8], state: &mut Parser, lead: Lead, pos: usize, first: Token) 
     module_source::from(src, state, head, clause.span.stop, true)
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let (kw, first) = match static_import::read(src, state, q) {
         Ok(pair) => pair,

@@ -3,9 +3,9 @@ use super::{Frame, ModuleFrame, Reply, Step, cursor, failed, missing_expression,
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::token::{Goal, Token, TokenKind};
 
 #[derive(Clone, Copy)]
@@ -32,7 +32,7 @@ fn exported(owner: Owner) -> bool {
 }
 
 fn complete(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     source: Source,
     attrs: Option<NodeId>,
@@ -48,7 +48,12 @@ fn complete(
     module_statement::finish(src, state, (head.lead, exported(head.owner)), kind, pos)
 }
 
-pub(super) fn after_attrs(src: &[u8], state: &mut Parser, source: Source, reply: Reply) -> Step {
+pub(super) fn after_attrs(
+    src: Input<'_>,
+    state: &mut Parser,
+    source: Source,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Node(n)) => complete(src, state, source, Some(n.id), n.span.stop),
         Err(StageError::Parse(ParseError::Miss)) => complete(src, state, source, None, source.pos),
@@ -61,7 +66,7 @@ fn allowed(exported: bool, t: &Token) -> bool {
     !t.preceding_line_break() || (!exported && t.kind == TokenKind::KwWith)
 }
 
-fn attached(src: &[u8], state: &mut Parser, source: Source) -> Step {
+fn attached(src: Input<'_>, state: &mut Parser, source: Source) -> Step {
     let next = match scan(src, source.pos, Goal::Normal, state.mode) {
         Ok(next) => next,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -85,7 +90,7 @@ fn attached(src: &[u8], state: &mut Parser, source: Source) -> Step {
 }
 
 pub(super) fn after_source(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: Head,
     pos: usize,
@@ -123,7 +128,7 @@ pub(super) fn operand(head: Head, pos: usize) -> Step {
     )
 }
 
-fn local(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
+fn local(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     match head.owner {
         Owner::Import(_) => module_statement::rollback(state, head.lead.saved),
         Owner::Export(typed, clause) => {
@@ -133,7 +138,13 @@ fn local(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
     }
 }
 
-pub(super) fn from(src: &[u8], state: &mut Parser, head: Head, pos: usize, required: bool) -> Step {
+pub(super) fn from(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: Head,
+    pos: usize,
+    required: bool,
+) -> Step {
     let t = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

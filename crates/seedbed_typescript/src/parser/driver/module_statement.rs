@@ -2,6 +2,7 @@ use super::{Step, failed, publish};
 use crate::error::ParseError;
 use crate::parser::full::{Context, Kind, Node, Parser, Request};
 use crate::parser::jump;
+use crate::parser::reader::Input;
 use crate::text::Span;
 
 #[derive(Clone, Copy)]
@@ -28,7 +29,7 @@ pub(super) fn rollback(state: &mut Parser, saved: usize) -> Step {
 }
 
 pub(super) fn finish(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     (lead, exported): (Lead, bool),
     kind: Kind,
@@ -39,7 +40,7 @@ pub(super) fn finish(
         context: scope(lead.q.context, exported),
         ..lead.q
     };
-    let stop = match jump::checked_stop(src, state, q) {
+    let stop = match jump::read_checked_stop(src, state, q) {
         Ok(stop) => stop,
         Err(e) => return failed(e),
     };
