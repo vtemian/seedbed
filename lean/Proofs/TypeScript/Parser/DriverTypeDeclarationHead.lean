@@ -1,6 +1,6 @@
 import Proofs.TypeScript.Parser.DriverArrowKind
 import Proofs.TypeScript.Parser.FullTypeWord
-import Spec.TypeScript.Full.TypeDeclarationLead
+import Spec.TypeScript.Full.NamespaceLead
 import Spec.TypeScript.RunHitLe
 open Aeneas Aeneas.Std Result
 
@@ -38,13 +38,13 @@ private theorem issue_spec (ctx : Initial.Context) (keyword : token.TokenKind) (
     cases (specToken x).precedingLineBreak <;> cases Full.typeParameterName ctx (specToken x) <;>
     simp [kw, eof, WP.spec_ok] <;> rfl
 
-theorem head_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
+theorem head_any_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     head src s q keyword ⦃ r t => full.Post (Lead.Valid (specSource src) s q) s r t
-      (Full.typeDeclarationLead (specSource src) ctx q.pos.val q.depth.val
+      (Full.namespaceLead (specSource src) ctx q.pos.val q.depth.val
         (specTokenKind keyword)) ⦄ := by
-  rw [head, Full.typeDeclarationLead, Full.importWord]
+  rw [head, Full.namespaceLead, Full.importWord]
   apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
   intro first hs
   simp only [specGoal, ← hm] at hs
@@ -66,7 +66,7 @@ theorem head_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (keyword
         ((specToken x).flags.fixed || (specToken x).flags.braced)) = true
     · simp only [ite_eq_left bad, WP.spec_ok]
       exact ⟨.refl h, rfl⟩
-    simp only [ite_eq_right bad, Full.import_bind_hit, Full.typeNameLook]
+    simp only [ite_eq_right bad, Full.import_bind_hit, Full.namespaceLook]
     apply WP.spec_bind (scanner.scan_correct src x.span.stop .Normal s.mode)
     intro look hn
     simp only [specGoal, ← hm] at hn
@@ -76,9 +76,17 @@ theorem head_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (keyword
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok y =>
+      simp only [specScan, kind_eq, Std.bind_ok, Bool.and_eq_true, decide_eq_true_eq,
+        show (specToken y).kind = specTokenKind y.kind by rfl,
+        show specTokenKind .KwModule = .kwModule by rfl,
+        show specTokenKind .StringLiteral = .stringLiteral by rfl]
+      by_cases quoted : specTokenKind keyword = .kwModule ∧ specTokenKind y.kind = .stringLiteral
+      · simp only [ite_eq_left quoted, WP.spec_ok]
+        exact ⟨.refl h, rfl, rfl⟩
+      simp only [ite_eq_right quoted]
       apply WP.spec_bind (issue_spec ctx keyword y)
       intro offset check
-      simp only [specScan, check]
+      simp only [check]
       cases offset with
       | some atByte =>
         rw [WP.spec_ok]
@@ -111,5 +119,14 @@ theorem head_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (keyword
           erw [WP.spec_ok, hit]
           refine ⟨grow, _, _, _, rfl, ⟨rfl, rfl, rfl, resolved, rfl, le, limits.2⟩, ?_⟩
           simp [seen, t, ht, Initial.Derivation.append]
+
+theorem head_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ne : specTokenKind keyword ≠ .kwModule) :
+    head src s q keyword ⦃ r t => full.Post (Lead.Valid (specSource src) s q) s r t
+      (Full.typeDeclarationLead (specSource src) ctx q.pos.val q.depth.val
+        (specTokenKind keyword)) ⦄ := by
+  rw [← Full.namespaceLead_ordinary ne]
+  exact head_any_spec src s q keyword ctx hm hc h h32
 
 end seedbed_typescript.parser.driver.type_declaration

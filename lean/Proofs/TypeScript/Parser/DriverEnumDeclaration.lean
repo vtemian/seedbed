@@ -14,7 +14,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .enum_declaration ctx q.pos.val)) next u ⦄ := by
   rw [start, Full.run_incremental_enum_declaration _ rfl, Full.enumDeclarationReply]
-  apply WP.spec_bind (type_declaration.head_spec src s q .KwEnum ctx hm hc h h32)
+  apply WP.spec_bind (type_declaration.head_spec src s q .KwEnum ctx hm hc h h32 (by decide))
   rintro ⟨r, t⟩ ⟨ext, post⟩
   simp only [show specTokenKind .KwEnum = .kwEnum by rfl] at post
   cases r with

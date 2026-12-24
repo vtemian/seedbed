@@ -52,7 +52,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .type_alias_declaration ctx q.pos.val)) next t ⦄ := by
   rw [start, Full.run_incremental_type_alias_declaration _ rfl, Full.typeAliasDeclarationReply]
-  apply WP.spec_bind (type_declaration.head_spec src s q .KwType ctx hm hc h h32)
+  apply WP.spec_bind (type_declaration.head_spec src s q .KwType ctx hm hc h h32 (by decide))
   rintro ⟨r, t⟩ ⟨ext, post⟩
   cases r with
   | Err e =>

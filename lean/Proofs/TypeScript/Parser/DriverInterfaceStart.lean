@@ -93,7 +93,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .interface_declaration ctx q.pos.val)) next t ⦄ := by
   rw [start, Full.run_incremental_interface_declaration _ rfl, Full.interfaceReply]
-  apply WP.spec_bind (type_declaration.head_spec src s q .KwInterface ctx hm hc h h32)
+  apply WP.spec_bind (type_declaration.head_spec src s q .KwInterface ctx hm hc h h32 (by decide))
   rintro ⟨r, t⟩ ⟨ext, post⟩
   cases r with
   | Err e =>

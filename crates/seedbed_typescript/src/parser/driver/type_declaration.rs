@@ -48,6 +48,9 @@ pub(super) fn head(
         Ok(t) => t,
         Err(e) => return Err(ParseError::Lexical(e)),
     };
+    if keyword == TokenKind::KwModule && next.kind == TokenKind::StringLiteral {
+        return Err(ParseError::Miss);
+    }
     if let Some(offset) = issue(q.context, keyword, &next) {
         return Err(ParseError::SyntaxError { offset });
     }
