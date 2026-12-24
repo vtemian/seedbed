@@ -40,7 +40,10 @@ private theorem refIssues (ps : List Pragma) (named : Bool) :
     | reference r v =>
       cases h : (Pragma.reference r v).referenceIssue <;>
         simp [directive, directiveIssues, Directive.step, h, ih]
-    | amd r v => cases v <;> simp [directive, directiveIssues, Directive.step, Pragma.referenceIssue, ih]
+    | amd r v =>
+      cases v with
+      | moduleName => simp [directive, directiveIssues, Directive.step, ih]; rfl
+      | dependency => exact ih named
 
 private theorem modIssues (ps : List Pragma) (named : Bool) :
     directiveIssues true named (ps.filterMap directive) = moduleIssues named ps := by
@@ -50,7 +53,9 @@ private theorem modIssues (ps : List Pragma) (named : Bool) :
     cases p with
     | reference r v => simp [directive, directiveIssues, Directive.step, moduleIssues, ih]
     | amd r v =>
-      cases v <;> cases named <;> simp [directive, directiveIssues, Directive.step, moduleIssues, ih]
+      cases v with
+      | moduleName => cases named <;> simp [directive, directiveIssues, Directive.step, moduleIssues, ih]
+      | dependency => exact ih named
 
 private def priority : List PragmaName → Bool
   | [] => false
@@ -101,7 +106,7 @@ private theorem absentRefs (ps : List Pragma) (h : PragmaName.reference ∉ ps.m
     simp only [List.map_cons, List.mem_cons, not_or] at h
     cases p with
     | reference => exact False.elim (h.1 rfl)
-    | amd r v => simp [Pragma.referenceIssue, ih h.2]
+    | amd => exact ih h.2
 
 private theorem absentMods (ps : List Pragma) (h : PragmaName.amdModule ∉ ps.map Pragma.name) :
     moduleIssues false ps = [] := by
@@ -125,8 +130,9 @@ theorem orderedIssues_eq (ps : List Pragma) :
       = ps.filterMap Pragma.referenceIssue := by split <;> first | rfl | exact (absentRefs ps ‹_›).symm
   have hm : (if .amdModule ∈ ps.map Pragma.name then moduleIssues false ps else [])
       = moduleIssues false ps := by split <;> first | rfl | exact (absentMods ps ‹_›).symm
+  rw [hr, hm]
   cases (ps.filterMap directive).head?.any Directive.isModule <;>
-    simp [hr, hm, refIssues, modIssues]
+    simp [refIssues, modIssues]
 
 theorem directiveIssues_size (xs : List Directive) (m a b : Bool) :
     (directiveIssues m a xs).length + (directiveIssues (!m) b xs).length ≤ xs.length := by
@@ -141,6 +147,7 @@ theorem directiveIssues_size (xs : List Directive) (m a b : Bool) :
     rw [List.length_cons, directiveIssues, directiveIssues]
     simp only [List.length_append]
     rw [Nat.add_add_add_comm]
-    exact Nat.add_le_add bound step |>.trans_eq (Nat.add_comm _ _)
+    rw [Nat.add_comm xs.length 1]
+    exact Nat.add_le_add bound step
 
 end Spec.TypeScript.Full
