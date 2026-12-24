@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
-import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -1103,6 +1103,26 @@ test('the compiler inventory follows callbacks and source file reparsing', () =>
   for (const name of ['parseIsolatedEntityName2', 'parseJsonText2', 'parseTokenNodeJSDoc']) {
     assert.ok(!rules.includes(name), name)
   }
+})
+
+test('typed production evidence requires the exact linked implementation clauses', () => {
+  const graph = compilerGraph()
+  const evidence = productionEvidence(parserFunctions())
+  const { local, missing, closed } = evidenceInventory(graph, evidence)
+  assert.deepEqual([...local], ['parseType', 'parseVariableDeclaration', 'parseVariableDeclarationList'])
+  assert.equal(closed.size, 0)
+  assert.equal(missing.size, graph.size)
+  const change = (pattern, replacement) => () => evidenceInventory(graph, evidence, path =>
+    readFileSync(path, 'utf8').replace(pattern, replacement))
+  assert.throws(change('pub mod CompilerEvidence', ''), /Missing evidence module/)
+  assert.throws(change('pub parseType :', ''), /Missing typed evidence parseType/)
+  assert.throws(change('abbrev pub DefiniteAssignment :', ''), /Missing compiler predicate/)
+  assert.throws(change('parseVariableDeclaration\tmapped', 'parseVariableDeclaration\tpartial'),
+    /Unmapped evidence/)
+  assert.throws(change('Verified 256 conditional p.old', 'Verified 256 false p.old'), /parse_type choice/)
+  assert.throws(change('Declarations 256 in_for p.old', 'Declarations 256 in_for p.new'), /parse_variables choice/)
+  assert.throws(change('links.binding-variable allow p.old', 'links.binding-variable false p.old'), /parse_variable run/)
+  assert.throws(change('requires { decl.Head p.old }', 'requires { decl.Head p.new }'), /Conditional entry point/)
 })
 
 test('dependency coverage propagates through cycles and reports a shortest gap', () => {

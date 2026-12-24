@@ -1436,7 +1436,7 @@ export function productionEvidence(parser) {
     ['parseVariableDeclarationList', {
       source: 'statement', production: 'parse_variables', flag: 'in_for', goal: 'variables',
       grammar: 'VariableListProduction', contract: 'VariableResult.Declarations', projection: '0.0.0',
-      predicates: ['VariableHead', 'OmitVariables', 'VariableItem', 'VariableError']
+      requires: 'Declarations.Head p.old', predicates: ['VariableHead', 'OmitVariables', 'VariableItem', 'VariableError']
     }]
   ])
 }

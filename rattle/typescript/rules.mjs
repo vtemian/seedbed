@@ -275,26 +275,62 @@ const required = {
   }]
 }
 
+function requireContract(name, source, expected, requires = '', visibility = 'pub') {
+  const imports = new Map([...source.matchAll(/^ghost \{ use Rattle\.seedbed_typescript\.specs\.(\w+) as (\w+) \};$/gm)]
+    .map(([, spec, alias]) => [alias, spec]))
+  const heads = /^#\[total\]\npub(?:\(super\))? fn (\w+)\([^\n]*\n((?: +[^\n]*\n)*)^\{$/gm
+  const found = [...source.matchAll(heads)].filter(([, fn]) => fn === name)
+  if (found.length !== 1 || !found[0][0].startsWith('#[total]\n' + visibility + ' fn ')) {
+    throw Error('Missing total entry point ' + name)
+  }
+  const head = found[0][2].replace(/\b(\w+)\./g,
+    (original, alias) => imports.has(alias) ? imports.get(alias) + '.' : original)
+  const preconditions = [...head.matchAll(/^ +requires \{ ([^{}]+) \}$/gm)].map(m => m[1])
+  if (preconditions.length !== (head.match(/\brequires\b/g) || []).length || preconditions.join(' ') !== requires) {
+    throw Error('Conditional entry point ' + name)
+  }
+  const clauses = new Map()
+  for (const [, label, body] of head.matchAll(/^ +ensures (\w+) \{([^{}]+)\}$/gm)) {
+    if (clauses.has(label)) throw Error('Repeated clause ' + name + ' ' + label)
+    clauses.set(label, body.trim().replace(/\s+/g, ' '))
+  }
+  for (const [label, body] of Object.entries(expected)) {
+    if (clauses.get(label) !== body) throw Error('Changed entry contract ' + name + ' ' + label)
+  }
+}
+
 export function entryPoints(load = read) {
   for (const [name, [module, expected]] of Object.entries(required)) {
     const source = load('src/' + module + '.rt').split('#[cfg(test)]')[0]
-    const imports = new Map([...source.matchAll(/^ghost \{ use Rattle\.seedbed_typescript\.specs\.(\w+) as (\w+) \};$/gm)]
-      .map(([, spec, alias]) => [alias, spec]))
-    const heads = /^#\[total\]\npub fn (\w+)\([^\n]*\n((?: +[^\n]*\n)*)^\{$/gm
-    const found = [...source.matchAll(heads)].filter(([, fn]) => fn === name)
-    if (found.length !== 1) throw Error('Missing total entry point ' + name)
-    const head = found[0][2]
-    if (/\brequires\b/.test(head)) throw Error('Conditional entry point ' + name)
-    const clauses = new Map()
-    for (const [, label, body] of head.matchAll(/^ +ensures (\w+) \{([^{}]+)\}$/gm)) {
-      if (clauses.has(label)) throw Error('Repeated clause ' + name + ' ' + label)
-      clauses.set(label, body.trim().replace(/\s+/g, ' ')
-        .replace(/\b(\w+)\./g, (original, alias) => imports.has(alias) ? imports.get(alias) + '.' : original))
-    }
-    for (const [label, body] of Object.entries(expected)) {
-      if (clauses.get(label) !== body) throw Error('Changed entry contract ' + name + ' ' + label)
-    }
+    requireContract(name, source, expected)
   }
+}
+
+export function evidenceInventory(graph, evidence, load = read) {
+  if (!/^pub mod CompilerEvidence$/m.test(load('specs/Lib.antt'))) throw Error('Missing evidence module')
+  const proofs = load('specs/CompilerEvidence.antt')
+  const lookahead = load('specs/CompilerLookahead.antt')
+  const rows = new Map(load('compiler-rules.tsv').trimEnd().split('\n').slice(1).map(row => {
+    const [name, status, targets] = row.split('\t')
+    return [name, { status, targets: targets.split(',') }]
+  }))
+  const local = new Set()
+  for (const [name, { production, source, flag, goal, contract, predicates, requires }] of evidence) {
+    const row = rows.get(name)
+    if (row?.status !== 'mapped' || !row.targets.includes(production)) throw Error('Unmapped evidence ' + name)
+    if (!proofs.includes('\npub ' + name + ' :')) throw Error('Missing typed evidence ' + name)
+    if (!predicates.length || predicates.some(p => !lookahead.includes('\nabbrev pub ' + p + ' :'))) {
+      throw Error('Missing compiler predicate for ' + name)
+    }
+    const args = flag + ' p.old p.new result'
+    requireContract(production, load('src/parser/' + source + '.rt').split('#[cfg(test)]')[0], {
+      run: 'Links.Run (Links.' + goal + ' ' + args + ')',
+      choice: contract + ' 256 ' + args
+    }, requires, 'pub(super)')
+    local.add(name)
+  }
+  const missing = missingDependencies(graph, local)
+  return { local, missing, closed: new Set([...local].filter(name => !missing.has(name))) }
 }
 
 export function missingDependencies(graph, local) {
