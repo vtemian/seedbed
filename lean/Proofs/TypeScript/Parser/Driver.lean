@@ -471,7 +471,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | template_span => exact template.span_spec src s q .Ordinary ctx hm hc h h32 ih rfl
   | tagged_template_span => exact template.span_spec src s q .Tagged ctx hm hc h h32 ih rfl
   | template_type_span => exact template.span_spec src s q .«Type» ctx hm hc h h32 ih rfl
-  | spread_element => exact array.spread_spec src s q .Element ctx hm hc h h32 ih
+  | spread_element =>
+    exact array.spread_spec src s q .Element ctx hm hc h h32 ih
       (object_entry.fallback_spec src s q ctx hm hc h h32 ih)
   | array_element => exact array.element_spec src s q ctx hm hc h h32 ih
   | argument =>
@@ -538,7 +539,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact declaration_ahead.declaration_spec src s q ctx hm hc h ih
   | type_reference => exact type_reference.start_spec src s q ctx hm hc h h32 ih
   | type_query => exact type_query.start_spec src s q ctx hm hc h h32 ih
-  | property => exact array.spread_spec src s q .Property ctx hm hc h h32 ih
+  | property =>
+    exact array.spread_spec src s q .Property ctx hm hc h h32 ih
       (object_entry.fallback_spec src s q ctx hm hc h h32 ih)
   | property_list => exact comma.properties_spec src s q ctx hm hc h ih
   | arguments => exact comma.arguments_spec src s q ctx hm hc h ih
