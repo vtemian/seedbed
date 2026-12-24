@@ -1,0 +1,91 @@
+import Proofs.TypeScript.Parser.DriverSourceFrom
+import Proofs.TypeScript.Parser.FullModuleChoice
+import Spec.TypeScript.Full.ModuleExportRun
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.module_export
+
+open Spec.TypeScript
+
+open module_statement
+
+variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+  {pos : Usize} {first : Initial.Derivation}
+
+private theorem followed_by_as_eq (src : Slice U8) (mode : token.Mode) (p : Usize) :
+    followed_by_as src mode p = ok (match Initial.scan (specSource src) p.val .normal (specMode mode)
+      with | .ok t => t.kind == .kwAs | .error _ => false) := by
+  obtain ⟨r, hr, hs⟩ := file.result_of_spec (scanner.scan_correct src p .Normal mode)
+  simp only [specGoal] at hs
+  rw [followed_by_as, hr, Std.bind_ok, ← hs]
+  cases r with
+  | Err => rfl
+  | Ok x =>
+    simp only [kind_eq, specScan, show (specToken x).kind = specTokenKind x.kind by rfl,
+      show specTokenKind .KwAs = .kwAs by rfl]
+    by_cases hk : specTokenKind x.kind = .kwAs <;> simp [hk]
+
+private theorem bare_spec (h : Ready src s t lead ctx pos first) (typed : Bool) (x : token.Token)
+    (hs : Initial.scan (specSource src) pos.val .normal ctx.mode = .ok (specToken x)) :
+    bare src t lead typed x ⦃ next u => delivers src s lead.q
+      (Full.reExportStar (specSource src) ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
+        lead.start.val typed first (specToken x)) next u ⦄ := by
+  simp only [bare, followed_by_as_eq, Std.bind_ok, Full.reExportStar,
+    show (specToken x).span.stop = x.span.stop.val by rfl, Initial.Context.enter_mode, h.mode]
+  split
+  · rw [h.saved]
+    exact rollback_spec h.log h.ext
+  step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, post⟩
+  rcases post with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
+  · simp only [failed, Std.bind_ok, WP.spec_ok]
+    exact Delivers.done ⟨h.ext, Or.inr
+      (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h.ext.2.1))⟩
+  have bounds := (Initial.scan_valid hs).1.1.bounds
+  have ready := h.push (stop := x.span.stop) (tr := {tokens := [specToken x]})
+    (u := {t with log}) (full.Extends.append_log hv ht) bounds.1 bounds.2 (by simp [ht])
+  apply WP.spec_mono (module_source.from_spec (head := ⟨lead, .Export typed none⟩)
+    (owner := .exporting typed none) ready (.exporting rfl) true)
+  rintro ⟨_, _⟩ result
+  exact result.tagged _ _ _
+
+theorem names_spec (h : Ready src s t lead ctx pos first) (typed : Bool) (x : token.Token)
+    (star : Bool) (hs : Initial.scan (specSource src) pos.val .normal ctx.mode = .ok (specToken x)) :
+    names src t (lead, pos) (typed, star) x ⦃ next u => delivers src s lead.q
+      (Full.reExportNames (specSource src) ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
+        lead.start.val pos.val typed first (specToken x) star) next u ⦄ := by
+  let c := ctx.enter .exportBody
+  let q := {lead.q with pos, context := full.project c}
+  simp only [names, h.context, scope_eq, Std.bind_ok, Full.reExportNames]
+  apply WP.spec_bind (clause.parse_export_clause_spec src t q c h.mode rfl h.ext.2.1 h.width)
+  rintro ⟨r, u⟩ ⟨more, post⟩
+  simp only [q, c] at post
+  cases r with
+  | Err e =>
+    cases e
+    case Miss =>
+      rw [post.2]
+      cases star
+      · simp only [Bool.false_eq_true, ↓reduceIte, h.saved]
+        exact rollback_spec h.log (h.ext.trans more)
+      · exact bare_spec (h.move more post.1) typed x hs
+    all_goals
+      simp only [failed, Std.bind_ok, WP.spec_ok]
+      apply Delivers.done
+      refine ⟨h.ext.trans more, ?_⟩
+    case TooLarge => exact post
+    all_goals rw [post]; rfl
+  | Ok item =>
+    obtain ⟨v, _, tr, hit, relation, seen⟩ := post
+    have bounds := relation.2.2.bounds
+    rw [relation.2.1] at bounds
+    have ready := h.push (tr := tr) more ((Initial.run_hit_le hit).trans relation.1.le)
+      bounds.2 seen
+    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+        (some item.id) = some (some v) := Option.map_eq_some_iff.mpr ⟨_, relation.2.2, rfl⟩
+    rw [hit, relation.1]
+    apply WP.spec_mono (module_source.from_spec
+      (head := ⟨lead, .Export typed (some item.id)⟩) ready (.exporting resolved) star)
+    rintro ⟨_, _⟩ result
+    exact result.tagged _ _ _
+
+end seedbed_typescript.parser.driver.module_export

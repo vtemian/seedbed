@@ -61,6 +61,8 @@ import Proofs.TypeScript.Parser.DriverExportValue
 import Proofs.TypeScript.Parser.DriverExternal
 import Proofs.TypeScript.Parser.DriverModuleReference
 import Proofs.TypeScript.Parser.DriverImportEquals
+import Proofs.TypeScript.Parser.DriverModuleExport
+import Proofs.TypeScript.Parser.DriverModuleImport
 import Proofs.TypeScript.Parser.DriverImportType
 import Proofs.TypeScript.Parser.DriverTypePredicate
 import Proofs.TypeScript.Parser.DriverReturns
@@ -308,6 +310,8 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     let k ← module_path.start q
     ok (k, s)
   | .import_equals_declaration => import_equals.start src s q
+  | .import_declaration => module_import.start src s q
+  | .export_declaration => module_export.start src s q
   | .attribute_entry => attribute_entry.start src s q
   | .import_attributes => import_attributes.start src s q
   | .import_type_attributes => import_options.start src s q
@@ -614,6 +618,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     apply keep_parser (s := s) (entry := module_path.start q)
     exact module_path.start_spec src s q ctx hm hc h h32 ih
   | import_equals_declaration => exact import_equals.start_spec src s q ctx hm hc h h32 ih
+  | import_declaration => exact module_import.start_spec src s q ctx hm hc h h32 ih
+  | export_declaration => exact module_export.start_spec src s q ctx hm hc h h32 ih
   | attribute_entry => exact attribute_entry.start_spec src s q ctx hm hc h h32 ih
   | import_attributes => exact import_attributes.start_spec src s q ctx hm hc h h32 ih
   | import_type_attributes => exact import_options.start_spec src s q ctx hm hc h ih
