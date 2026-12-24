@@ -1,46 +1,44 @@
 use crate::error::ParseError;
-use crate::parser::clause::{parse_export_clause, parse_import_clause, parse_named_bindings};
-use crate::parser::entity::parse_entity_name;
-use crate::parser::export_namespace::parse_namespace_export_declaration;
+use crate::parser::clause::{read_export_clause, read_import_clause, read_named_bindings};
+use crate::parser::entity::read_entity_name;
+use crate::parser::export_namespace::read_namespace_export_declaration;
 use crate::parser::full::{Chain, Items, Parsed, Parser, Request, Suffix};
-use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
-use crate::parser::jsx_delimiter::{parse_jsx_closing_fragment, parse_jsx_opening_fragment};
+use crate::parser::jsdoc_path::read_jsdoc_namepath_type;
+use crate::parser::jsx_delimiter::{read_jsx_closing_fragment, read_jsx_opening_fragment};
 use crate::parser::jsx_member::{
-    parse_jsx_closing_element, parse_jsx_member_name, parse_jsx_tag_name,
+    read_jsx_closing_element, read_jsx_member_name, read_jsx_tag_name,
 };
-use crate::parser::jsx_word::{parse_jsx_attribute_name, parse_jsx_namespaced_name};
-use crate::parser::jump::{
-    parse_break_statement, parse_continue_statement, parse_debugger_statement,
-};
+use crate::parser::jsx_word::{read_jsx_attribute_name, read_jsx_namespaced_name};
+use crate::parser::jump::{read_break_statement, read_continue_statement, read_debugger_statement};
 use crate::parser::keyword_head::{
-    parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
+    read_identifier_or_keyword, read_import_head, read_meta_property, read_super_expression,
 };
-use crate::parser::literal_type::parse_literal_type;
-use crate::parser::modifier::parse_modifier;
-use crate::parser::modifier_list::parse_modifier_list;
+use crate::parser::literal_type::read_literal_type;
+use crate::parser::modifier::read_modifier;
+use crate::parser::modifier_list::read_modifier_list;
 use crate::parser::named::{
-    parse_module_export_name, parse_namespace_segment, parse_property_access,
-    parse_single_parameter,
+    read_module_export_name, read_namespace_segment, read_property_access, read_single_parameter,
 };
-use crate::parser::named_list::{parse_named_exports, parse_named_imports};
-use crate::parser::namespace_word::{parse_namespace_export, parse_namespace_import};
+use crate::parser::named_list::{read_named_exports, read_named_imports};
+use crate::parser::namespace_word::{read_namespace_export, read_namespace_import};
 use crate::parser::primary::{
-    parse_binding_identifier, parse_identifier_reference, parse_label_identifier, parse_literal,
-    parse_private_name, parse_property_identifier, parse_super_keyword, parse_this_expression,
+    read_binding_identifier, read_identifier_reference, read_label_identifier, read_literal,
+    read_private_name, read_property_identifier, read_super_keyword, read_this_expression,
 };
 use crate::parser::punctuation::{
-    parse_assignment_operator, parse_definite_assignment, parse_empty_statement,
-    parse_jsdoc_all_type, parse_rest_binding, parse_rest_parameter, parse_semicolon_element,
+    read_assignment_operator, read_definite_assignment, read_empty_statement, read_jsdoc_all_type,
+    read_rest_binding, read_rest_parameter, read_semicolon_element,
 };
-use crate::parser::qualified::parse_qualified_name;
+use crate::parser::qualified::read_qualified_name;
+use crate::parser::reader::Input;
 use crate::parser::rule::{ItemsRule, NodeRule, Rule, TerminatorRule};
-use crate::parser::signed::{parse_optional_modifier, parse_readonly_modifier};
-use crate::parser::specifier::{parse_export_specifier, parse_import_specifier};
+use crate::parser::signed::{read_optional_modifier, read_readonly_modifier};
+use crate::parser::specifier::{read_export_specifier, read_import_specifier};
 use crate::parser::terminator::{
-    Terminator, parse_automatic_semicolon, parse_do_while_terminator, parse_for_separator,
-    parse_terminator, parse_type_member_terminator,
+    Terminator, read_automatic_semicolon, read_do_while_terminator, read_for_separator,
+    read_terminator, read_type_member_terminator,
 };
-use crate::parser::type_word::{parse_async_arrow_head, parse_keyword_type, parse_this_type};
+use crate::parser::type_word::{read_async_arrow_head, read_keyword_type, read_this_type};
 use crate::text::Span;
 use alloc::boxed::Box;
 
@@ -96,77 +94,75 @@ fn unavailable(rule: Rule, depth: usize) -> Result<Value, StageError> {
 }
 
 fn terminator_rule(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     rule: TerminatorRule,
 ) -> Result<Value, StageError> {
     match rule {
         TerminatorRule::AutomaticSemicolon => {
-            terminator_result(parse_automatic_semicolon(src, state, request))
+            terminator_result(read_automatic_semicolon(src, state, request))
         }
         TerminatorRule::DoWhileTerminator => {
-            terminator_result(parse_do_while_terminator(src, state, request))
+            terminator_result(read_do_while_terminator(src, state, request))
         }
-        TerminatorRule::ForSeparator => terminator_result(parse_for_separator(src, state, request)),
-        TerminatorRule::Terminator => terminator_result(parse_terminator(src, state, request)),
+        TerminatorRule::ForSeparator => terminator_result(read_for_separator(src, state, request)),
+        TerminatorRule::Terminator => terminator_result(read_terminator(src, state, request)),
         TerminatorRule::TypeMemberTerminator => {
-            terminator_result(parse_type_member_terminator(src, state, request))
+            terminator_result(read_type_member_terminator(src, state, request))
         }
     }
 }
 
-pub fn parse_rule(
-    src: &[u8],
+pub(super) fn read_rule(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     rule: Rule,
 ) -> Result<Value, StageError> {
     match rule {
         Rule::Node(NodeRule::BindingIdentifier) => {
-            node_result(parse_binding_identifier(src, state, request))
+            node_result(read_binding_identifier(src, state, request))
         }
         Rule::Node(NodeRule::PropertyIdentifier) => {
-            node_result(parse_property_identifier(src, state, request))
+            node_result(read_property_identifier(src, state, request))
         }
         Rule::Node(NodeRule::IdentifierReference) => {
-            node_result(parse_identifier_reference(src, state, request))
+            node_result(read_identifier_reference(src, state, request))
         }
         Rule::Node(NodeRule::LabelIdentifier) => {
-            node_result(parse_label_identifier(src, state, request))
+            node_result(read_label_identifier(src, state, request))
         }
         Rule::Node(NodeRule::ThisExpression) => {
-            node_result(parse_this_expression(src, state, request))
+            node_result(read_this_expression(src, state, request))
         }
-        Rule::Node(NodeRule::SuperKeyword) => node_result(parse_super_keyword(src, state, request)),
-        Rule::Node(NodeRule::PrivateName) => node_result(parse_private_name(src, state, request)),
-        Rule::Node(NodeRule::Literal) => node_result(parse_literal(src, state, request)),
+        Rule::Node(NodeRule::SuperKeyword) => node_result(read_super_keyword(src, state, request)),
+        Rule::Node(NodeRule::PrivateName) => node_result(read_private_name(src, state, request)),
+        Rule::Node(NodeRule::Literal) => node_result(read_literal(src, state, request)),
         Rule::Node(NodeRule::SuperExpression) => {
-            node_result(parse_super_expression(src, state, request))
+            node_result(read_super_expression(src, state, request))
         }
-        Rule::Node(NodeRule::ImportHead) => node_result(parse_import_head(src, state, request)),
+        Rule::Node(NodeRule::ImportHead) => node_result(read_import_head(src, state, request)),
         Rule::Node(NodeRule::IdentifierOrKeyword) => {
-            node_result(parse_identifier_or_keyword(src, state, request))
+            node_result(read_identifier_or_keyword(src, state, request))
         }
-        Rule::Node(NodeRule::MetaProperty) => node_result(parse_meta_property(src, state, request)),
+        Rule::Node(NodeRule::MetaProperty) => node_result(read_meta_property(src, state, request)),
         Rule::Node(NodeRule::EmptyStatement) => {
-            node_result(parse_empty_statement(src, state, request))
+            node_result(read_empty_statement(src, state, request))
         }
         Rule::Node(NodeRule::SemicolonElement) => {
-            node_result(parse_semicolon_element(src, state, request))
+            node_result(read_semicolon_element(src, state, request))
         }
-        Rule::Node(NodeRule::RestBinding) => node_result(parse_rest_binding(src, state, request)),
+        Rule::Node(NodeRule::RestBinding) => node_result(read_rest_binding(src, state, request)),
         Rule::Node(NodeRule::RestParameter) => {
-            node_result(parse_rest_parameter(src, state, request))
+            node_result(read_rest_parameter(src, state, request))
         }
-        Rule::Node(NodeRule::JsdocAllType) => {
-            node_result(parse_jsdoc_all_type(src, state, request))
-        }
+        Rule::Node(NodeRule::JsdocAllType) => node_result(read_jsdoc_all_type(src, state, request)),
         Rule::Node(NodeRule::DefiniteAssignment) => {
-            node_result(parse_definite_assignment(src, state, request))
+            node_result(read_definite_assignment(src, state, request))
         }
         Rule::Node(NodeRule::AssignmentOperator) => {
-            node_result(parse_assignment_operator(src, state, request))
+            node_result(read_assignment_operator(src, state, request))
         }
         Rule::Node(_)
         | Rule::Items(_)
@@ -178,7 +174,7 @@ pub fn parse_rule(
 }
 
 fn secondary_rule(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     rule: Rule,
@@ -186,62 +182,62 @@ fn secondary_rule(
     match rule {
         Rule::Terminator(kind) => terminator_rule(src, state, request, kind),
         Rule::Node(NodeRule::SingleParameter) => {
-            node_result(parse_single_parameter(src, state, request))
+            node_result(read_single_parameter(src, state, request))
         }
         Rule::Node(NodeRule::PropertyAccess) => {
-            node_result(parse_property_access(src, state, request))
+            node_result(read_property_access(src, state, request))
         }
-        Rule::Node(NodeRule::ThisType) => node_result(parse_this_type(src, state, request)),
+        Rule::Node(NodeRule::ThisType) => node_result(read_this_type(src, state, request)),
         Rule::Node(NodeRule::AsyncArrowHead) => {
-            node_result(parse_async_arrow_head(src, state, request))
+            node_result(read_async_arrow_head(src, state, request))
         }
-        Rule::Node(NodeRule::KeywordType) => node_result(parse_keyword_type(src, state, request)),
+        Rule::Node(NodeRule::KeywordType) => node_result(read_keyword_type(src, state, request)),
         Rule::Node(NodeRule::ReadonlyModifier) => {
-            at_result(parse_readonly_modifier(src, state, request))
+            at_result(read_readonly_modifier(src, state, request))
         }
         Rule::Node(NodeRule::OptionalModifier) => {
-            at_result(parse_optional_modifier(src, state, request))
+            at_result(read_optional_modifier(src, state, request))
         }
         Rule::Node(NodeRule::JsdocNamepathType) => {
-            node_result(parse_jsdoc_namepath_type(src, state, request))
+            node_result(read_jsdoc_namepath_type(src, state, request))
         }
-        Rule::Node(NodeRule::LiteralType) => node_result(parse_literal_type(src, state, request)),
+        Rule::Node(NodeRule::LiteralType) => node_result(read_literal_type(src, state, request)),
         Rule::Node(NodeRule::JsxOpeningFragment) => {
-            node_result(parse_jsx_opening_fragment(src, state, request))
+            node_result(read_jsx_opening_fragment(src, state, request))
         }
         Rule::Node(NodeRule::JsxClosingFragment) => {
-            node_result(parse_jsx_closing_fragment(src, state, request))
+            node_result(read_jsx_closing_fragment(src, state, request))
         }
         Rule::Node(NodeRule::JsxNamespacedName) => {
-            node_result(parse_jsx_namespaced_name(src, state, request))
+            node_result(read_jsx_namespaced_name(src, state, request))
         }
         Rule::Node(NodeRule::JsxAttributeName) => {
-            node_result(parse_jsx_attribute_name(src, state, request))
+            node_result(read_jsx_attribute_name(src, state, request))
         }
         Rule::Items(ItemsRule::ModifierList) => {
-            items_result(parse_modifier_list(src, state, request))
+            items_result(read_modifier_list(src, state, request))
         }
-        Rule::Node(NodeRule::Modifier) => node_result(parse_modifier(src, state, request)),
+        Rule::Node(NodeRule::Modifier) => node_result(read_modifier(src, state, request)),
         Rule::Node(NodeRule::QualifiedName) => {
-            node_result(parse_qualified_name(src, state, request))
+            node_result(read_qualified_name(src, state, request))
         }
         Rule::Node(NodeRule::BreakStatement) => {
-            node_result(parse_break_statement(src, state, request))
+            node_result(read_break_statement(src, state, request))
         }
         Rule::Node(NodeRule::ContinueStatement) => {
-            node_result(parse_continue_statement(src, state, request))
+            node_result(read_continue_statement(src, state, request))
         }
         Rule::Node(NodeRule::DebuggerStatement) => {
-            node_result(parse_debugger_statement(src, state, request))
+            node_result(read_debugger_statement(src, state, request))
         }
         Rule::Node(NodeRule::JsxMemberName) => {
-            node_result(parse_jsx_member_name(src, state, request))
+            node_result(read_jsx_member_name(src, state, request))
         }
-        Rule::Node(NodeRule::JsxTagName) => node_result(parse_jsx_tag_name(src, state, request)),
+        Rule::Node(NodeRule::JsxTagName) => node_result(read_jsx_tag_name(src, state, request)),
         Rule::Node(NodeRule::JsxClosingElement) => {
-            node_result(parse_jsx_closing_element(src, state, request))
+            node_result(read_jsx_closing_element(src, state, request))
         }
-        Rule::Node(NodeRule::EntityName) => at_result(parse_entity_name(src, state, request)),
+        Rule::Node(NodeRule::EntityName) => at_result(read_entity_name(src, state, request)),
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
             module_rule(src, state, request, rule)
         }
@@ -249,39 +245,39 @@ fn secondary_rule(
 }
 
 fn module_rule(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     rule: Rule,
 ) -> Result<Value, StageError> {
     match rule {
-        Rule::Node(NodeRule::NamedImports) => node_result(parse_named_imports(src, state, request)),
-        Rule::Node(NodeRule::NamedExports) => node_result(parse_named_exports(src, state, request)),
+        Rule::Node(NodeRule::NamedImports) => node_result(read_named_imports(src, state, request)),
+        Rule::Node(NodeRule::NamedExports) => node_result(read_named_exports(src, state, request)),
         Rule::Node(NodeRule::NamedBindings) => {
-            node_result(parse_named_bindings(src, state, request))
+            node_result(read_named_bindings(src, state, request))
         }
-        Rule::Node(NodeRule::ExportClause) => node_result(parse_export_clause(src, state, request)),
-        Rule::Node(NodeRule::ImportClause) => node_result(parse_import_clause(src, state, request)),
+        Rule::Node(NodeRule::ExportClause) => node_result(read_export_clause(src, state, request)),
+        Rule::Node(NodeRule::ImportClause) => node_result(read_import_clause(src, state, request)),
         Rule::Node(NodeRule::ModuleExportName) => {
-            node_result(parse_module_export_name(src, state, request))
+            node_result(read_module_export_name(src, state, request))
         }
         Rule::Node(NodeRule::NamespaceSegment) => {
-            node_result(parse_namespace_segment(src, state, request))
+            node_result(read_namespace_segment(src, state, request))
         }
         Rule::Node(NodeRule::NamespaceImport) => {
-            node_result(parse_namespace_import(src, state, request))
+            node_result(read_namespace_import(src, state, request))
         }
         Rule::Node(NodeRule::NamespaceExport) => {
-            node_result(parse_namespace_export(src, state, request))
+            node_result(read_namespace_export(src, state, request))
         }
         Rule::Node(NodeRule::NamespaceExportDeclaration) => {
-            node_result(parse_namespace_export_declaration(src, state, request))
+            node_result(read_namespace_export_declaration(src, state, request))
         }
         Rule::Node(NodeRule::ImportSpecifier) => {
-            node_result(parse_import_specifier(src, state, request))
+            node_result(read_import_specifier(src, state, request))
         }
         Rule::Node(NodeRule::ExportSpecifier) => {
-            node_result(parse_export_specifier(src, state, request))
+            node_result(read_export_specifier(src, state, request))
         }
         Rule::Node(_)
         | Rule::Items(_)
@@ -290,6 +286,15 @@ fn module_rule(
         | Rule::Chain(_)
         | Rule::Terminator(_) => unavailable(rule, request.depth),
     }
+}
+
+pub fn parse_rule(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    rule: Rule,
+) -> Result<Value, StageError> {
+    read_rule(Input { src, entry: None }, state, request, rule)
 }
 
 pub fn parse_optional(
@@ -349,6 +354,93 @@ mod tests {
             depth,
             context: Context::root(),
         }
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn rule_keeps_the_logical_reader_only_for_the_active_call() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request(1);
+            q.pos = 1;
+            let src = b"x\n* value\n* ;";
+            let rule = Rule::Node(NodeRule::BindingIdentifier);
+            let Ok(Value::Node(name)) = super::read_rule(active(src), &mut state, q, rule) else {
+                panic!("expected a name after the prefix")
+            };
+            assert_eq!((name.span.start, name.span.stop), (4, 9));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(0).unwrap().preceding_line_break());
+            assert!(matches!(
+                parse_rule(src, &mut state, q, rule),
+                Err(StageError::Parse(ParseError::Miss))
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+            let semi = Rule::Terminator(TerminatorRule::Terminator);
+            q.pos = name.span.stop;
+            let Ok(Value::Terminator(Terminator::Written(span))) =
+                super::read_rule(active(src), &mut state, q, semi)
+            else {
+                panic!("expected a written semicolon")
+            };
+            assert_eq!((span.start, span.stop), (12, 13));
+            assert_eq!(state.log.checkpoint(), 2);
+        }
+    }
+
+    #[test]
+    fn active_dispatch_preserves_item_and_cursor_results() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request(2);
+            q.pos = 1;
+            let list = Rule::Items(ItemsRule::ModifierList);
+            let Ok(Value::Items(mods)) =
+                super::read_rule(active(b"x\n* public y"), &mut state, q, list)
+            else {
+                panic!("expected modifiers")
+            };
+            assert_eq!((mods.span.start, mods.span.stop), (1, 10));
+            assert_eq!(mods.values.len(), 1);
+            assert_eq!(state.log.checkpoint(), 1);
+            let mut state = Parser::empty(mode);
+            q.depth = 4;
+            let name = Rule::Node(NodeRule::EntityName);
+            let Ok(Value::At(node, cursor)) =
+                super::read_rule(active(b"x\n* A.B\n* .<T>"), &mut state, q, name)
+            else {
+                panic!("expected a qualified name and a consumed dot")
+            };
+            assert_eq!((node.span.start, node.span.stop, cursor), (4, 7, 11));
+            assert_eq!(state.log.checkpoint(), 4);
+        }
+    }
+
+    #[test]
+    fn active_unavailable_rule_observes_depth_before_suspension() {
+        let mut state = Parser::empty(Mode::Ts);
+        let src = active(b"x\n* T");
+        let rule = Rule::Node(NodeRule::JsdocParameterType);
+        let mut q = request(0);
+        q.pos = 1;
+        assert!(matches!(
+            super::read_rule(src, &mut state, q, rule),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+        q.depth = 1;
+        assert!(matches!(
+            super::read_rule(src, &mut state, q, rule),
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::JsdocParameterType
+            )))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
     }
 
     #[test]
