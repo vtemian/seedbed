@@ -79,7 +79,7 @@ theorem expand_empty {src : Source} {mode : Mode} {t : Token}
   | error => rfl
   | ok first =>
     have ge := start_ge (scan_valid he).1
-    rw [ite_eq_right (Nat.not_lt.mpr ge)]
+    simp only [ite_eq_right (Nat.not_lt.mpr ge)]
 
 private theorem origin_star {src : Source} {pos : Nat} {star t : Token}
     (hv : star.ValidAt src.length pos) (br : star.precedingLineBreak = true) :
