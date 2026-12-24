@@ -10,7 +10,7 @@ private theorem import_type_reuse {src : Source} {n : Full.Node}
     {fs : Full.Fields Full.Node Full.Kind.importType.layout} (el : importOfFields n = some fs)
     (span : Span) (flags : Full.Flags) :
     Full.FileSignal.inspect src (.mk span .importType fs flags) =
-      ⟨⟨(Full.FileSignal.inspect src n).tree.meta, false⟩, .empty, .plain,
+      ⟨{ (Full.FileSignal.inspect src n).tree with possible := false }, .empty, .plain,
         flags.awaitContext, true, false, false⟩ := by
   obtain ⟨_, k, fields, _⟩ := n
   cases k <;> try contradiction
@@ -40,19 +40,27 @@ private theorem loop_reuse {src : Source} {n : Full.Node}
   erw [inspect_mk, inspect_mk]
   rfl
 
-private theorem meta_view (a : Bool) (out : full.Table) (id : NodeId)
+private theorem meta_view (src : Source) (n : full.Node) (out : full.Table) (id : NodeId)
     (k : token.TokenKind) (r : Row) :
-    (metaRow a id k r).view out =
-      let f := (r.view out).child
+    (metaRow src n id k r).view out =
       let here := decide (specTokenKind k = .kwImport) &&
         decide ((r.view out).tag = .metaName)
-      (⟨⟨if here then some (resolve out id) else f.meta, f.possible⟩, .empty, .plain,
-        a, true, true, false⟩ : ReadRow) := by
+      let deferred := decide ((r.view out).tag = .deferName)
+      let own := fun mode => (localHint src mode n.span.stop.val (specTokenKind k) deferred).view
+      let root : ReadFlow := ⟨if here then some (resolve out id) else none,
+        false, own .ts, own .tsx⟩
+      (⟨root.join (r.view out).child, .empty, .plain,
+        n.context.await_context, true, true, false⟩ : ReadRow) := by
+  simp only [metaRow, view_row, view_join, view_child]
   by_cases kw : specTokenKind k = .kwImport
-  · rw [metaRow, kw]
+  · rw [kw]
     cases r with | mk _ _ label _ _ _ _ => cases label <;> rfl
-  · simp [metaRow, kw, view_row, view_child]
-    rfl
+  · simp [kw, Flow.view, localHint]
+
+private theorem deferred_view (src : Source) (mode : Mode) (stop : Nat) (deferred : Bool) :
+    (localHint src mode stop .kwImport deferred).view =
+      if deferred then { dynamic := Full.deferCall src mode stop } else { importMeta := true } := by
+  cases deferred <;> rfl
 
 theorem inspect_unusual {src : Slice U8} {t : Table} {out table : full.Table} {id : NodeId}
     {n : full.Node} {v : Full.Node} (h : Valid (specSource src) out t table)
@@ -97,7 +105,7 @@ theorem inspect_unusual {src : Slice U8} {t : Table} {out table : full.Table} {i
       rfl
     case MetaProperty =>
       obtain ⟨n, sn, rest⟩ := Option.bind_eq_some_iff.mp hd
-      rw [meta_view, h _ _ sn, as_meta, self]
+      rw [meta_view, h _ _ sn, as_meta, as_defer, self]
       unfold decodeMeta at rest
       split at rest
       next hnew =>
@@ -111,9 +119,10 @@ theorem inspect_unusual {src : Slice U8} {t : Table} {out table : full.Table} {i
         next himp =>
           cases rest
           erw [inspect_mk]
-          simp [himp, Full.Fields.childRoles, fields_cons, fields_nil,
-            Full.FileSignal.Flow.join_empty, assemble, Full.Node.isImportMeta, Full.Node.identifierIs]
-          split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+          simp only [himp, Full.Fields.childRoles, fields_cons, fields_nil,
+            Full.FileSignal.Flow.join_empty, deferred_view, assemble, Full.Node.isImportMeta,
+            Full.Node.importHints, Full.Node.identifierIs]
+          rfl
         next => contradiction
   next => contradiction
 

@@ -23,7 +23,7 @@ theorem inspect_total : InspectTotal := by
         binding_this, binding_doc, binding_modified, module_row, function_row, function_tail, method_tail,
         typed_children, signature, parts, get_eq, at_optional_items, at_optional_body, at_optional_name, at_optional,
         at_name, at_body, at_child, at_items, access_eq, identifier_eq, token_eq, meta_property_eq,
-        modified_eq, member_eq, empty_eq, join_eq, ordinary_eq, direct_eq, declaration_eq,
+        modified_eq, member_eq, imported_eq, empty_eq, join_eq, ordinary_eq, direct_eq, declaration_eq,
         blocked_eq, declared_eq, boundary_eq, method_eq, Std.bind_ok, WP.spec_ok]
 
 theorem inspect_spec : InspectSpec := by

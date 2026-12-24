@@ -53,7 +53,7 @@ theorem inspect_leaf {src : Slice U8} {t : Table} {out table : full.Table} {id :
   next =>
     cases kind <;> try contradiction
     all_goals
-      simp only [inspect, identifier_eq, token_eq, empty_eq, ordinary_eq, blocked_eq, Std.bind_ok,
+      simp only [inspect, identifier_eq, token_eq, imported_eq, empty_eq, ordinary_eq, blocked_eq, Std.bind_ok,
         WP.spec_ok]
     case Identifier =>
       cases hd
@@ -67,8 +67,12 @@ theorem inspect_leaf {src : Slice U8} {t : Table} {out table : full.Table} {id :
       · simp only [thisWord, ↓reduceIte]
         rfl
       · by_cases metaWord : (replayName (specSource src) span.start.val span.stop.val ==
-            some (Initial.ascii "meta")) = true <;>
-          simp only [thisWord, metaWord, ↓reduceIte] <;> rfl
+            some (Initial.ascii "meta")) = true
+        · simp only [thisWord, metaWord, ↓reduceIte]
+          rfl
+        · cases replayName (specSource src) span.start.val span.stop.val ==
+              some (Initial.ascii "defer") <;>
+            simp only [thisWord, metaWord, ↓reduceIte] <;> rfl
     case KeywordType =>
       erw [primitive_leaf _ _ _ _ hd]
       rfl

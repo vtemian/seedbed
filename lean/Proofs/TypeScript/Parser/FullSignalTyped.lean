@@ -18,13 +18,14 @@ theorem inspect_typed {src : Slice U8} {t : Table} {out table : full.Table} {id 
     cases kind <;> try contradiction
     all_goals
       simp only [inspect, typed_children, signature, at_optional_items, at_optional, at_child, at_items, join_eq,
-        blocked_eq, Std.bind_ok, WP.spec_ok]
+        imported_eq, blocked_eq, Std.bind_ok, WP.spec_ok]
     case' ImportType =>
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
       obtain ⟨d, h_d, rfl⟩ := Option.map_eq_some_iff.mp rc
-      simp only [view_row, view_freeze, view_join, h.child ha, h.optional hb, h.optional hc, h.optional_items h_d]
+      simp only [view_row, view_freeze, view_imported, view_join, h.child ha,
+        h.optional hb, h.optional hc, h.optional_items h_d]
     case' MappedType =>
       obtain ⟨_, read, rfl⟩ := Option.map_eq_some_iff.mp hd
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
