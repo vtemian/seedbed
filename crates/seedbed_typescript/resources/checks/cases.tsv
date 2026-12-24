@@ -20,5 +20,9 @@ angle/angle_check__3.cts	ts	arrow_function.generic	angle_check.arrow	11:12
 angle/angle_check__4.cts	ts	arrow_function.generic	angle_check.arrow	pass
 operator/operator_check__1.ts	ts	expression_statement.value	operator_check.coalescing	0:6
 operator/operator_check__2.ts	ts	expression_statement.value	operator_check.coalescing	pass
+operator/operator_check__3.ts	ts	tagged_template.literal	operator_check.optional_tag	8:14
+operator/operator_check__4.ts	ts	tagged_template.literal	operator_check.optional_tag	pass
 operator/operator_check__9.tsx	tsx	expression_statement.value	operator_check.coalescing	5:11
 operator/operator_check__10.tsx	tsx	expression_statement.value	operator_check.coalescing	pass
+operator/operator_check__11.tsx	tsx	tagged_template.literal	operator_check.optional_tag	5:8
+operator/operator_check__12.tsx	tsx	tagged_template.literal	operator_check.optional_tag	pass
