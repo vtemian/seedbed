@@ -26,7 +26,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
   obtain ⟨ext, reply⟩ := post
   cases r with
   | Err err =>
-    simp only [resume, resume_class, after_name, Std.bind_ok, WP.spec_ok]
+    simp only [resume, resume_class, after_name, WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases err with
@@ -72,7 +72,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       cases question <;> simp only [object_marks.symbol, show specTokenKind .Question = .question by rfl,
         ↓reduceIte, full.objectQuestion, Option.map_none, Option.map_some, Option.isNone_none,
         Option.isNone_some, core.option.Option.is_none, Bool.false_eq_true, field_eq,
-        Std.bind_ok, WP.spec_ok]
+        Std.bind_ok] <;> erw [WP.spec_ok]
       · exact ready.bang_spec
       · exact ready.type_spec
 
