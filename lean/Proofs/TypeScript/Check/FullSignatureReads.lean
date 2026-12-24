@@ -17,10 +17,13 @@ variable {src : Source} {x : SourceFile} {h : Handle} {n : Full.Node}
 
 theorem parameters_spec (t : Tag) :
     parameters t ⦃ r => r.map (·.val) = parameterSlot t.view ⦄ := by
-  cases t <;> exact (WP.spec_ok _).mpr rfl
+  cases t <;> simp only [parameters, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    exact (WP.spec_ok _).mpr rfl
 
 theorem signature_eq (t : Tag) : signature t = ok t.view.signature := by
-  cases t <;> rfl
+  obtain ⟨r, hr, hp⟩ := parser.file.result_of_spec (parameters_spec t)
+  rw [signature, hr, Std.bind_ok, ← slot_present, ← hp]
+  cases r <;> rfl
 
 theorem has_spec {key : Usize} {role : String} (all : Complete src x) (incoming : At src x h n)
     (known : Full.CheckView.roleKey key.val = some role) :
@@ -66,11 +69,11 @@ private theorem identifier_tag_eq (t : Tag) :
   cases t <;> rfl
 
 theorem identifier_eq (bytes : Slice U8) {info : Header} (hdr : HeaderRel info n)
-    (w : Word) (text : String) (word : w.text = Initial.ascii text) :
+    (w : parser.full.file_module.Word) (text : String) (word : w.text = Initial.ascii text) :
     identifier bytes info w = ok (n.identifierIs (specSource bytes) text) := by
   rw [identifier, identifier_tag_eq, hdr.tag, Full.Node.identifierIs]
   cases n.kind == .identifier
-  · rfl
+  · simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte, Bool.false_and]
   · simp only [Std.bind_ok, Bool.true_and, ↓reduceIte, spells_eq, word, ← hdr.span, specSpan]
 
 theorem starts_receiver_spec {bytes : Slice U8} (all : Complete (specSource bytes) x)
@@ -83,7 +86,7 @@ theorem starts_receiver_spec {bytes : Slice U8} (all : Complete (specSource byte
   cases rel with
   | none => exact (WP.spec_ok _).mpr rfl
   | some hdr =>
-    rw [identifier_eq bytes hdr .This "this" rfl]
+    simp only [identifier_eq bytes hdr .This "this" rfl]
     exact (WP.spec_ok _).mpr rfl
 
 theorem ambient_eq {info : Header} (hdr : HeaderRel info n) :
