@@ -1913,7 +1913,7 @@ def primary_raw(target):
           "attribute_model", tuple(k for k in member if k), MEMO_ARGS[:-1], recursive=True, evidence=member, label="member")
     actions = ("attribute", "call_with_generator", "call", "subscript", "parse_atom")
     facts = native_choices.ordered(actions, lambda child, tail: choice_evidence(
-        child, tail, f"known.{child}-found.ensures.member" + {"attribute": "", "call": " 0"}.get(child, " n")),
+        child, tail, f"known.{child}-found.ensures.member" + ("" if child == "attribute" else " n")),
         "known.parse_atom.ensures.display")
     paths(target, "parser/expression", "primary_raw", pattern_signature("primary_raw"), "Subscript", "Primary",
           "primary_raw_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="member",

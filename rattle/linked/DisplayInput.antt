@@ -7,6 +7,7 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.AtomGate use Supported
+use Rattle.seedbed_python.specs.CallInput as call
 from Rattle.seedbed_python.specs.ChildNode use Rule, Hit, Exact
 use Rattle.seedbed_python.specs.Comprehension as comp
 from Rattle.seedbed_python.specs.Edges use prefix
@@ -88,4 +89,4 @@ mod _ (P : Domain × Domain) (n : ℕ) where
       (¬ Has old.tokens i rt.Lbrace)
 
   abbrev pub Later : Domain
-  Later = Progress (comp.generator P).1 Allowed (open_at rt.Lsqb (Slices P.0))
+  Later = Progress (comp.generator P).1 (open_at rt.Lpar (call.Input P.0)) Allowed (open_at rt.Lsqb (Slices P.0))

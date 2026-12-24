@@ -11,6 +11,7 @@ from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Call, Hit, Found, Act, Post, Good, Outcome, on_hit, wrap
 from Rattle.seedbed_python.specs.DisplayChoice use Allowed
 use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.CallRest use Open as Arguments
 from Rattle.seedbed_python.specs.GeneratorCall use Open as Generator
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim
 from Rattle.seedbed_python.specs.Ordered use Evidence
@@ -108,16 +109,16 @@ index_rule_model xs old new i d r calls n ready =
             (λ z. closed new i r p z pos))
 
 abbrev pub Primary : Evidence
-Primary xs old new i d r = (n : ℕ) → raw.Primary (Generator n) Allowed (Open n) xs old new i d r
+Primary xs old new i d r = (n : ℕ) → raw.Primary (Generator n) (Arguments n) Allowed (Open n) xs old new i d r
 
 pub primary_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    ((n : ℕ) → (raw.plan (Generator n) Allowed (Open n)).2 xs old new i d r) → Primary xs old new i d r
-primary_raw_model xs old new i d r h n = raw.primary_raw_model (Generator n) Allowed (Open n) xs old new i d r (h n)
+    ((n : ℕ) → (raw.plan (Generator n) (Arguments n) Allowed (Open n)).2 xs old new i d r) → Primary xs old new i d r
+primary_raw_model xs old new i d r h n = raw.primary_raw_model (Generator n) (Arguments n) Allowed (Open n) xs old new i d r (h n)
 
 abbrev pub Dispatch : memo.Contract
-Dispatch xs old new i d name r = (n : ℕ) → raw.Dispatch (Generator n) Allowed (Open n) xs old new i d name r
+Dispatch xs old new i d name r = (n : ℕ) → raw.Dispatch (Generator n) (Arguments n) Allowed (Open n) xs old new i d name r
 
 pub primary_dispatch : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized)
-    (r : NativeStep) → ((n : ℕ) → name ≡ rt.Primary → raw.Primary (Generator n) Allowed (Open n) xs old new i d r) →
+    (r : NativeStep) → ((n : ℕ) → name ≡ rt.Primary → raw.Primary (Generator n) (Arguments n) Allowed (Open n) xs old new i d r) →
     Dispatch xs old new i d name r
-primary_dispatch xs old new i d name r h n = raw.primary_dispatch (Generator n) Allowed (Open n) xs old new i d name r (h n)
+primary_dispatch xs old new i d name r h n = raw.primary_dispatch (Generator n) (Arguments n) Allowed (Open n) xs old new i d name r (h n)

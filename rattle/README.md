@@ -1449,7 +1449,9 @@ argument slice and empty keywords. On a miss it uses
 `linked/CallRest.antt` and checks the closing parenthesis
 in the state returned by the argument parser. Both paths
 advance past the closing parenthesis after the two writes.
-The primary dispatcher still uses the absent-opener case.
+At index zero the call condition excludes an opening parenthesis.
+At each positive index the ordinary call uses the preceding
+expression level for its argument list.
 
 `linked/GeneratorCall.antt` compares `call_with_generator` and
 `t_primary_generator` at each comprehension level. After a match,
@@ -1469,8 +1471,8 @@ condition. Each successor uses the corresponding slice proof.
 The raw primary and memo dispatch proofs accept either case.
 `linked/IndexGrowth.antt` carries the same index through every
 iteration of the primary loop, then through `left_recursive` and
-`parse_primary`. This permits successive attribute and subscript
-rounds under the corresponding conditions at each updated state.
+`parse_primary`. This permits successive attribute, call and
+subscript rounds under the conditions at each updated state.
 The opening atom and the final atom fallback both accept the display
 conditions for tuples, groups and lists. Induction on the remaining
 rounds proves that the earlier restriction to non-delimiters suffices
