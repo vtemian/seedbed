@@ -28,6 +28,7 @@ private theorem locate_loop_spec (valid : FieldsOk src x h n)
   | @cell f c relation value =>
     have pos := role_at hs
     change roleKey f.role.val = some c.role at relation
+    dsimp only
     split
     next eq =>
       have same : c.role = role := by

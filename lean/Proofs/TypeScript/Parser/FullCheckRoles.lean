@@ -13,19 +13,19 @@ theorem at_spec (all : Complete src x) (incoming : At src x h n)
     (position : (n.kind.layout.map Full.Slot.name)[k.val]? = some role) :
     child x h k 0#usize ⦃ r => ChildView src x r (n.atRole role) ⦄ := by
   obtain ⟨value, got⟩ := Full.CheckView.located_slot position
-  exact atRole_spec (k := k) all incoming got
+  exact atRole_spec (k := k) (c := ⟨role, value⟩) all incoming got
 
 theorem children_spec (all : Complete src x) (incoming : At src x h n)
     (position : (n.kind.layout.map Full.Slot.name)[k.val]? = some role) (i : Usize) :
     child x h k i ⦃ r => ChildView src x r (n.childrenAt role)[i.val]? ⦄ := by
   obtain ⟨value, got⟩ := Full.CheckView.located_slot position
-  exact child_spec (k := k) all incoming got i
+  exact child_spec (k := k) (c := ⟨role, value⟩) all incoming got i
 
 theorem group_spec (all : Complete src x) (incoming : At src x h n)
     (position : (n.kind.layout.map Full.Slot.name)[k.val]? = some role) :
     items x h k ⦃ r => Group r (n.itemsAt role) ⦄ := by
   obtain ⟨value, got⟩ := Full.CheckView.located_slot position
-  exact items_spec (k := k) (all.fields incoming) got
+  exact items_spec (k := k) (c := ⟨role, value⟩) (all.fields incoming) got
 
 theorem many_spec (all : Complete src x) (incoming : At src x h n)
     (position : n.kind.layout[k.val]? = some (.many role)) :
