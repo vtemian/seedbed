@@ -21,7 +21,8 @@ theorem class_like_eq (t : Tag) : class_like t = ok t.view.classLike := by
 
 private theorem concrete_eq (t : Tag) :
     concrete t = ok (t.view != .interfaceDeclaration && t.view != .typeLiteral) := by
-  cases t <;> rfl
+  unfold concrete
+  cases t <;> dsimp only <;> rw [Std.bind_ok] <;> rfl
 
 private theorem shape_spec (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n) (on : n.kind.accessor = true)
@@ -53,7 +54,7 @@ private theorem shape_spec (all : Complete (specSource src) x)
     intro got rel
     generalize n.itemsAt "typeParameters" = typed at rel ⊢
     cases rel with
-    | some => exact (WP.spec_ok _).mpr (.hit (by decide) keyEq)
+    | some => exact report_spec (marks.emit_type_parameters_spec _ _ keyEq)
     | none =>
       simp only [getter_eq, hdr.tag, Std.bind_ok, Full.Signatures.arity_eq _ _ _ _ on]
       exact arity_spec all incoming on key span keyEq (n.kind == .getAccessor)
@@ -61,10 +62,10 @@ private theorem shape_spec (all : Complete (specSource src) x)
       (do
         let r ← last_scalar src info.span.stop
         match r with
+        | none => ok none
         | some s =>
           let issue ← marks.emit_missing_body s
-          ok (some issue)
-        | none => ok none)
+          ok (some issue))
         ⦃ r => Found r (do
           let s ← n.finalCharacter (specSource src)
           return (⟨"missing_body", by decide⟩, s)) ⦄ := by
@@ -75,11 +76,11 @@ private theorem shape_spec (all : Complete (specSource src) x)
     rw [Full.Signatures.final_eq, ← eq]
     cases opt
     · exact (WP.spec_ok _).mpr .none
-    · exact (WP.spec_ok _).mpr (.hit (by decide) rfl)
+    · exact report_spec (marks.emit_missing_body_spec _ _ rfl)
   simp only [Full.Signatures.missing, concrete_eq, ambient_eq hdr, Std.bind_ok, Bool.and_assoc]
   cases n.flags.ambient <;> cases n.hasModifier .abstractKeyword <;> cases n.hasRole "body" <;>
     cases (owner.view != .interfaceDeclaration && owner.view != .typeLiteral) <;>
-    first | exact miss | exact rest | exact (WP.spec_ok _).mpr (.hit (by decide) keyEq)
+    first | exact miss | exact rest | exact report_spec (marks.emit_abstract_body_spec _ _ keyEq)
 
 private theorem inspect_spec (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n) (on : n.kind.accessor = true)
@@ -97,7 +98,7 @@ private theorem inspect_spec (all : Complete (specSource src) x)
       Std.bind_ok, Option.bind_eq_bind, Option.bind_some]
     have next := shape_spec all incoming on info hdr owner key read.span present.span
     cases owner.view.classLike <;> cases key.identifierIs (specSource src) "constructor" <;>
-      first | exact next | exact (WP.spec_ok _).mpr (.hit (by decide) present.span)
+      first | exact next | exact report_spec (marks.emit_constructor_name_spec _ _ present.span)
 
 theorem check_accessor_check_ready {src : Slice U8} {file : SourceFile}
     (all : Complete (specSource src) file) {h : Handle} {n : Full.Node}
