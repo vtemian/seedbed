@@ -13,8 +13,7 @@ private theorem view_member (out : full.Table) (mods : Flow) (r : Row) :
 
 private theorem view_declaration (out : full.Table) (r : Row) (decl exported : Bool) :
     (addDecl r decl exported).view out = withDeclaration (r.view out) decl exported := by
-  simp only [addDecl, Row.view, withDeclaration]
-  split <;> rfl
+  cases r with | mk _ _ label _ _ _ _ => cases label <;> cases decl <;> rfl
 
 theorem inspect_modified {src : Slice U8} {t : Table} {out table : full.Table} {id : NodeId}
     {n : full.Node} {v : Full.Node} (h : Valid (specSource src) out t table)
@@ -40,7 +39,8 @@ theorem inspect_modified {src : Slice U8} {t : Table} {out table : full.Table} {
       obtain ⟨ms, n, hm, hi, bare, _, rfl⟩ := resolveModifiedDeclaration_some hd
       have safe := resolveModifiedDeclaration_safe hd hm
       rw [view_declaration, view_member, h.items hm, h _ _ hi, h.has hm, h.has hm,
-        Full.FileSignal.inspect_modified _ ms _ safe bare] <;> rfl
+        Full.FileSignal.inspect_modified _ ms _ safe bare]
+      rfl
   next => contradiction
 
 end seedbed_typescript.parser.full.file_module

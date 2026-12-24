@@ -77,9 +77,9 @@ theorem inspect_plain {src : Slice U8} {t : Table} {out table : full.Table} {id 
       simp only [view_row, view_join, h.child ha, h.name_view hb]
     all_goals
       erw [inspect_mk]
-      simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, fields_append, fields_cons,
-        fields_optional, optional_many, fields_many, fields_nil, Full.FileSignal.Flow.join_empty,
-        Full.FileSignal.Flow.empty_join, optFlow] <;> rfl
+      simp [Full.Fields.childRoles, fields_append, fields_cons,
+        fields_optional, fields_nil, Full.FileSignal.Flow.join_empty, optFlow]
+      first | rfl | rw [fields_many] <;> rfl
   next => contradiction
 
 end seedbed_typescript.parser.full.file_module

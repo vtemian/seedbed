@@ -83,7 +83,7 @@ theorem inspect_unusual {src : Slice U8} {t : Table} {out table : full.Table} {i
       · cases rest
         rw [view_row, h.child sn]
         erw [inspect_mk]
-        simp [Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_nil,
+        simp [Full.Fields.childRoles, fields_cons, fields_nil,
           Full.FileSignal.Flow.join_empty]
         rfl
       · contradiction
@@ -92,8 +92,8 @@ theorem inspect_unusual {src : Slice U8} {t : Table} {out table : full.Table} {i
       obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp ra
       rw [view_alias, h.child ha, h _ _ hb, as_external]
       erw [inspect_mk]
-      simp [Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_nil, fields_append,
-        Full.FileSignal.Flow.join_empty, Full.FileSignal.Flow.empty_join]
+      simp [Full.Fields.childRoles, fields_cons, fields_nil,
+        Full.FileSignal.Flow.join_empty]
       rfl
     case MetaProperty =>
       obtain ⟨n, sn, rest⟩ := Option.bind_eq_some_iff.mp hd
@@ -103,7 +103,7 @@ theorem inspect_unusual {src : Slice U8} {t : Table} {out table : full.Table} {i
       next hnew =>
         cases rest
         erw [inspect_mk]
-        simp [hnew, Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_nil,
+        simp [hnew, Full.Fields.childRoles, fields_cons, fields_nil,
           Full.FileSignal.Flow.join_empty]
         rfl
       next =>
@@ -111,9 +111,9 @@ theorem inspect_unusual {src : Slice U8} {t : Table} {out table : full.Table} {i
         next himp =>
           cases rest
           erw [inspect_mk]
-          simp [himp, Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_nil,
+          simp [himp, Full.Fields.childRoles, fields_cons, fields_nil,
             Full.FileSignal.Flow.join_empty, assemble, Full.Node.isImportMeta, Full.Node.identifierIs]
-          split <;> rfl
+          split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
         next => contradiction
   next => contradiction
 
