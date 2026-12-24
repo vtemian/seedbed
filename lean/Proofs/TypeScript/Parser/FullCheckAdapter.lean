@@ -1,0 +1,45 @@
+import Proofs.TypeScript.Parser.FullCheckSource
+import Proofs.TypeScript.Parser.FullCheckSuite
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.full
+
+open Spec.TypeScript
+
+namespace check_stack
+
+def Generates (ops : Operations) (limit : Usize) (result : Result Reply) : Prop :=
+  ∃ loop, Unroll ops limit loop ∧ result = start loop
+
+theorem walk_generates {V : Type} (impl : View V) (x : V) (limit : Usize) :
+    Generates ⟨impl.next x, impl.visit x⟩ limit (walk impl x limit) := by
+  refine ⟨resume impl x limit, ?_, rfl⟩
+  intro task frames best
+  rw [resume, resume_loop]
+  cases task <;> rfl
+
+end check_stack
+
+namespace checked
+
+open check_stack source_file
+
+theorem run_generates (src : Slice U8) (x : SourceFile) (limit : Usize) :
+    Generates (ops x) limit (run src x limit) := by
+  rw [run, Suite.new, Std.bind_ok]
+  apply walk_generates
+
+theorem run_using (src : Slice U8) (x : SourceFile) (limit : Usize)
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (all : check_view.Complete (specSource src) x)
+    (parsed : Full.parseFile (specSource src) kind.spec = .ok f)
+    (valid : x.Valid (specSource src) kind f) :
+    run src x limit ⦃ r => CheckedPost limit.val f
+      (Full.parseCheckedActive Full.EnumCheck.active (specSource src) kind.spec) r ⦄ := by
+  obtain ⟨loop, unroll, eq⟩ := run_generates src x limit
+  rw [eq]
+  exact active_spec unroll (sound all f.env) parsed (check_view.root valid)
+
+end checked
+
+end seedbed_typescript.parser.full
