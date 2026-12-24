@@ -1529,7 +1529,7 @@ function nodeFields(include, visit) {
 
 export function productionEvidence(parser) {
   conditionalProduction(parser)
-  listCases(parser)
+  variableStatement(parser)
   return new Map([
     ['parseType', {
       source: 'types', production: 'parse_type', flag: 'conditional', goal: 'typed',
@@ -1555,6 +1555,20 @@ export function productionEvidence(parser) {
       source: 'statement', production: 'parse_variables', flag: 'in_for', goal: 'variables',
       grammar: 'VariableListProduction', contract: 'VariableResult.Declarations', projection: '0.0.0',
       requires: 'Declarations.Head p.old', predicates: ['VariableHead', 'OmitVariables', 'VariableItem', 'VariableError']
+    }],
+    ['parseVariableStatement', {
+      grammar: 'VariableBoundary',
+      entries: [
+        { source: 'statement', production: 'parse_statement', clauses: {
+          run: 'Links.Selected file p.old p.new result',
+          choice: 'StatementLookahead.Verdict 256 file p.old p.new result'
+        } },
+        { source: 'declaration', production: 'parse_declaration', clauses: {
+          derivation: 'Links.Declaration p.old p.new result',
+          choice: 'ModifiedResult.Whole 256 p.old p.new result'
+        } }
+      ],
+      predicates: ['ExplicitSemicolon', 'CanInsert', 'expectedError', 'variableStatement', 'VariableHead']
     }]
   ])
 }

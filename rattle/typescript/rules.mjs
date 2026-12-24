@@ -316,19 +316,25 @@ export function evidenceInventory(graph, evidence, load = read) {
     return [name, { status, targets: targets.split(',') }]
   }))
   const local = new Set()
-  for (const [name, { production, source, flag, goal, contract, predicates, requires, fixed = [] }] of evidence) {
+  for (const [name, descriptor] of evidence) {
+    const { production, source, flag, goal, contract, predicates, requires, fixed = [] } = descriptor
     const row = rows.get(name)
-    if (row?.status !== 'mapped' || !row.targets.includes(production)) throw Error('Unmapped evidence ' + name)
     if (!proofs.includes('\npub ' + name + ' :')) throw Error('Missing typed evidence ' + name)
     if (!predicates.length || predicates.some(p => !lookahead.includes('\nabbrev pub ' + p + ' :'))) {
       throw Error('Missing compiler predicate for ' + name)
     }
     const args = [...(flag ? [flag] : []), 'p.old p.new result'].join(' ')
     const call = [goal, ...(flag ? [flag] : []), ...fixed, 'p.old p.new result'].join(' ')
-    requireContract(production, load('src/parser/' + source + '.rt').split('#[cfg(test)]')[0], {
+    const entries = descriptor.entries ?? [{ production, source, requires, clauses: {
       run: 'Links.Run (Links.' + call + ')',
       choice: contract + ' 256 ' + args
-    }, requires, 'pub(super)')
+    } }]
+    if (row?.status !== 'mapped' || !entries.length) throw Error('Unmapped evidence ' + name)
+    for (const entry of entries) {
+      if (!row.targets.includes(entry.production)) throw Error('Unmapped evidence ' + name)
+      const code = load('src/parser/' + entry.source + '.rt').split('#[cfg(test)]')[0]
+      requireContract(entry.production, code, entry.clauses, entry.requires, 'pub(super)')
+    }
     local.add(name)
   }
   const missing = missingDependencies(graph, local)

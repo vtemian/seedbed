@@ -1181,7 +1181,8 @@ test('typed production evidence requires the exact linked implementation clauses
   const evidence = productionEvidence(parserFunctions())
   const { local, missing, closed } = evidenceInventory(graph, evidence)
   assert.deepEqual([...local], [
-    'parseType', 'parseTypeAnnotation', 'parseInitializer', 'parseVariableDeclaration', 'parseVariableDeclarationList'
+    'parseType', 'parseTypeAnnotation', 'parseInitializer', 'parseVariableDeclaration', 'parseVariableDeclarationList',
+    'parseVariableStatement'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1189,6 +1190,12 @@ test('typed production evidence requires the exact linked implementation clauses
     readFileSync(path, 'utf8').replace(pattern, replacement))
   assert.throws(change('pub mod CompilerEvidence', ''), /Missing evidence module/)
   assert.throws(change('pub parseType :', ''), /Missing typed evidence parseType/)
+  assert.throws(change('pub parseVariableStatement :', ''), /Missing typed evidence parseVariableStatement/)
+  assert.throws(change('parseVariableStatement\tmapped\tparse_statement,parse_declaration,',
+    'parseVariableStatement\tmapped\tparse_statement,'), /Unmapped evidence parseVariableStatement/)
+  assert.throws(change('modified.Whole 256 p.old p.new result', ''), /parse_declaration choice/)
+  assert.throws(change('dispatch_test.Verdict 256 file p.old', 'dispatch_test.Verdict 256 false p.old'),
+    /parse_statement choice/)
   assert.throws(change('abbrev pub DefiniteAssignment :', ''), /Missing compiler predicate/)
   assert.throws(change('parseVariableDeclaration\tmapped', 'parseVariableDeclaration\tpartial'),
     /Unmapped evidence/)

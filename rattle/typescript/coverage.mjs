@@ -117,7 +117,8 @@ const report = [
   '| No local theorem in this inventory | ' + (graph.size - links.local.size) + ' |', '',
   '| Compiler function | Rattle function | Production | Shortest path to missing evidence |',
   '| --- | --- | --- | --- |',
-  ...[...evidence].map(([name, row]) => '| ' + quote(name) + ' | ' + quote(row.production) + ' | [' +
+  ...[...evidence].map(([name, row]) => '| ' + quote(name) + ' | ' +
+    (row.entries ?? [row]).map(entry => quote(entry.production)).join(', ') + ' | [' +
     row.grammar + '](specs/' + row.grammar + '.antt) | ' + pathToGap(name) + ' |'),
   '',
   'The dependency check includes cycles, recovery and shared helpers. It counts only the typed',

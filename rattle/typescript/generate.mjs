@@ -285,6 +285,27 @@ function evidencePredicates(productions) {
   const proofs = []
   for (const [name, { grammar, contract, goal, projection, flag, fixed = [] }] of productions) {
     modules.add(grammar)
+    if (name === 'parseVariableStatement') {
+      for (const mod of ['VariableResult', 'DirectVariable', 'StatementLookahead', 'ModifiedVariable', 'ModifiedResult']) {
+        modules.add(mod)
+      }
+      for (const rule of ['variable-statement', 'statement', 'declaration']) goals.add(rule)
+      proofs.push('',
+        'pub parseVariableStatement : {cap : ℕ} {a b : Parser} {r : Step} →',
+        '    (Run cap (variable-statement a b r) ↔ VariableBoundary.Statement cap a b r) ×',
+        '    (VariableResult.Whole cap a b r → VariableBoundary.Statement cap a b r) ×',
+        '    ((file : Bool) → DirectVariable.Direct cap (enter a) →',
+        '        (Ready cap 7 a → (Run cap (statement file a b r) ↔ DirectVariable.Meaning cap a b r)) ×',
+        '        (StatementLookahead.Verdict cap file a b r → DirectVariable.Meaning cap a b r)) ×',
+        '    ((p : Parser) (f : Flags) → ModifiedVariable.Prefix cap a p f →',
+        '        (Run cap (declaration a b r) ↔ ModifiedVariable.Meaning cap a p b r) ×',
+        '        (ModifiedResult.Whole cap a b r → ModifiedVariable.Meaning cap a p b r))',
+        'parseVariableStatement {cap} =',
+        '    (VariableBoundary.agreement cap, λ d. d.0.0.0,',
+        '     λ file guard. (DirectVariable.agreement cap {file = file} guard, λ d. (d.2 guard).0.0),',
+        '     λ p f pre. (ModifiedVariable.agreement cap pre, λ d. (d.1 p f pre).0.0.0.1))')
+      continue
+    }
     modules.add(contract.split('.')[0])
     goals.add(goal)
     const parameter = flag ? '{flag : Bool} ' : ''
@@ -298,8 +319,9 @@ function evidencePredicates(productions) {
   }
   return [
     'from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌',
-    'from Rattle.seedbed_typescript.types use parser-Parser as Parser',
-    'from Rattle.seedbed_typescript.specs.Grammar use Step',
+    'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags',
+    'from Rattle.seedbed_typescript.specs.Grammar use Step, enter',
+    'from Rattle.seedbed_typescript.specs.DepthRoom use Ready',
     'from Rattle.seedbed_typescript.specs.Derivations use Run',
     'from Rattle.seedbed_typescript.specs.Goals use ' + [...goals].join(', '),
     ...[...modules].map(mod => `use Rattle.seedbed_typescript.specs.${mod} as ${mod}`),

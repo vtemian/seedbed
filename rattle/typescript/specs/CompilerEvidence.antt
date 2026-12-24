@@ -1,8 +1,9 @@
 from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
 from Rattle.seedbed_typescript.specs.Derivations use Run
-from Rattle.seedbed_typescript.specs.Goals use typed, annotation, initialize, binding-variable, variables
+from Rattle.seedbed_typescript.specs.Goals use typed, annotation, initialize, binding-variable, variables, variable-statement, statement, declaration
 use Rattle.seedbed_typescript.specs.ConditionalAgreement as ConditionalAgreement
 use Rattle.seedbed_typescript.specs.TypeProduction as TypeProduction
 use Rattle.seedbed_typescript.specs.AnnotationProduction as AnnotationProduction
@@ -10,6 +11,11 @@ use Rattle.seedbed_typescript.specs.InitializerProduction as InitializerProducti
 use Rattle.seedbed_typescript.specs.VariableProduction as VariableProduction
 use Rattle.seedbed_typescript.specs.VariableResult as VariableResult
 use Rattle.seedbed_typescript.specs.VariableListProduction as VariableListProduction
+use Rattle.seedbed_typescript.specs.VariableBoundary as VariableBoundary
+use Rattle.seedbed_typescript.specs.DirectVariable as DirectVariable
+use Rattle.seedbed_typescript.specs.StatementLookahead as StatementLookahead
+use Rattle.seedbed_typescript.specs.ModifiedVariable as ModifiedVariable
+use Rattle.seedbed_typescript.specs.ModifiedResult as ModifiedResult
 
 pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
@@ -35,3 +41,17 @@ pub parseVariableDeclarationList : {cap : ℕ} {flag : Bool} {a b : Parser} {r :
     (Run cap (variables flag a b r) ↔ VariableListProduction.Meaning cap flag a b r) ×
     (VariableResult.Declarations cap flag a b r → VariableListProduction.Meaning cap flag a b r)
 parseVariableDeclarationList {cap} = (VariableListProduction.agreement cap, λ d. d.0.0.0)
+
+pub parseVariableStatement : {cap : ℕ} {a b : Parser} {r : Step} →
+    (Run cap (variable-statement a b r) ↔ VariableBoundary.Statement cap a b r) ×
+    (VariableResult.Whole cap a b r → VariableBoundary.Statement cap a b r) ×
+    ((file : Bool) → DirectVariable.Direct cap (enter a) →
+        (Ready cap 7 a → (Run cap (statement file a b r) ↔ DirectVariable.Meaning cap a b r)) ×
+        (StatementLookahead.Verdict cap file a b r → DirectVariable.Meaning cap a b r)) ×
+    ((p : Parser) (f : Flags) → ModifiedVariable.Prefix cap a p f →
+        (Run cap (declaration a b r) ↔ ModifiedVariable.Meaning cap a p b r) ×
+        (ModifiedResult.Whole cap a b r → ModifiedVariable.Meaning cap a p b r))
+parseVariableStatement {cap} =
+    (VariableBoundary.agreement cap, λ d. d.0.0.0,
+     λ file guard. (DirectVariable.agreement cap {file = file} guard, λ d. (d.2 guard).0.0),
+     λ p f pre. (ModifiedVariable.agreement cap pre, λ d. (d.1 p f pre).0.0.0.1))

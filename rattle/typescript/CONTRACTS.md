@@ -62,9 +62,9 @@ preconditions and predicate declarations. Run the Rattle build to check the proo
 
 | Evidence | Helpers |
 | --- | ---: |
-| Local theorem and contract | 5 |
+| Local theorem and contract | 6 |
 | Local theorem and every reachable dependency listed | 0 |
-| No local theorem in this inventory | 400 |
+| No local theorem in this inventory | 399 |
 
 | Compiler function | Rattle function | Production | Shortest path to missing evidence |
 | --- | --- | --- | --- |
@@ -73,6 +73,7 @@ preconditions and predicate declarations. Run the Rattle build to check the proo
 | `parseInitializer` | `initializer` | [InitializerProduction](specs/InitializerProduction.antt) | `parseInitializer` → `parseAssignmentExpressionOrHigher` |
 | `parseVariableDeclaration` | `parse_variable` | [VariableProduction](specs/VariableProduction.antt) | `parseVariableDeclaration` → `finishNode` |
 | `parseVariableDeclarationList` | `parse_variables` | [VariableListProduction](specs/VariableListProduction.antt) | `parseVariableDeclarationList` → `canFollowContextualOfKeyword` |
+| `parseVariableStatement` | `parse_statement`, `parse_declaration` | [VariableBoundary](specs/VariableBoundary.antt) | `parseVariableStatement` → `finishNode` |
 
 The dependency check includes cycles, recovery and shared helpers. It counts only the typed
 links above. A gap can include a separate proof with a different signature. Static references
