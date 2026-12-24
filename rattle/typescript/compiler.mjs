@@ -1419,6 +1419,28 @@ function nodeFields(include, visit) {
   return new Map([...layouts].sort(([a], [b]) => a - b))
 }
 
+export function productionEvidence(parser) {
+  conditionalProduction(parser)
+  listCases(parser)
+  return new Map([
+    ['parseType', {
+      source: 'types', production: 'parse_type', flag: 'conditional', goal: 'typed',
+      grammar: 'ConditionalAgreement', contract: 'TypeProduction.Verified', projection: '0.0',
+      predicates: ['ConditionalStart']
+    }],
+    ['parseVariableDeclaration', {
+      source: 'statement', production: 'parse_variable', flag: 'allow', goal: 'binding-variable',
+      grammar: 'VariableProduction', contract: 'VariableResult.Declarator', projection: '0.0.0',
+      predicates: ['PrivateName', 'DefiniteAssignment', 'privateNameError']
+    }],
+    ['parseVariableDeclarationList', {
+      source: 'statement', production: 'parse_variables', flag: 'in_for', goal: 'variables',
+      grammar: 'VariableListProduction', contract: 'VariableResult.Declarations', projection: '0.0.0',
+      predicates: ['VariableHead', 'OmitVariables', 'VariableItem', 'VariableError']
+    }]
+  ])
+}
+
 export function compilerGraph() {
   const functions = parserFunctions()
   const root = functions.get('parseSourceFileWorker')

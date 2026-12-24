@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.Goals use typed, binding-variable, variables
+use Rattle.seedbed_typescript.specs.ConditionalAgreement as ConditionalAgreement
+use Rattle.seedbed_typescript.specs.TypeProduction as TypeProduction
+use Rattle.seedbed_typescript.specs.VariableProduction as VariableProduction
+use Rattle.seedbed_typescript.specs.VariableResult as VariableResult
+use Rattle.seedbed_typescript.specs.VariableListProduction as VariableListProduction
+
+pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
+    (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
+    (TypeProduction.Verified cap flag a b r → ConditionalAgreement.Meaning cap flag a b r)
+parseType {cap} = (ConditionalAgreement.agreement cap, λ d. d.0.0)
+
+pub parseVariableDeclaration : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
+    (Run cap (binding-variable flag a b r) ↔ VariableProduction.Meaning cap flag a b r) ×
+    (VariableResult.Declarator cap flag a b r → VariableProduction.Meaning cap flag a b r)
+parseVariableDeclaration {cap} = (VariableProduction.agreement cap, λ d. d.0.0.0)
+
+pub parseVariableDeclarationList : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
+    (Run cap (variables flag a b r) ↔ VariableListProduction.Meaning cap flag a b r) ×
+    (VariableResult.Declarations cap flag a b r → VariableListProduction.Meaning cap flag a b r)
+parseVariableDeclarationList {cap} = (VariableListProduction.agreement cap, λ d. d.0.0.0)

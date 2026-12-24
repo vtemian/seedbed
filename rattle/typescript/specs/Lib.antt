@@ -139,6 +139,7 @@ pub mod VariableBoundary
 pub mod VariableLoop
 pub mod ProductionLaw
 pub mod VariableResult
+pub mod CompilerEvidence
 pub mod EnumRules
 pub mod Declarations
 pub mod MethodRules

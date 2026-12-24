@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -242,6 +242,33 @@ output('specs/CompilerLookahead.antt', [
   'abbrev pub DocStar : Bool → Bool → ℕ → Type 0',
   `DocStar enabled line k = enabled ≡ true × line ≡ true × k ≡ ${docScan(parser).token}`
 ])
+
+function evidencePredicates(productions) {
+  const modules = new Set()
+  const goals = new Set()
+  const proofs = []
+  for (const [name, { grammar, contract, goal, projection }] of productions) {
+    modules.add(grammar)
+    modules.add(contract.split('.')[0])
+    goals.add(goal)
+    proofs.push('',
+      `pub ${name} : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →`,
+      `    (Run cap (${goal} flag a b r) ↔ ${grammar}.Meaning cap flag a b r) ×`,
+      `    (${contract} cap flag a b r → ${grammar}.Meaning cap flag a b r)`,
+      `${name} {cap} = (${grammar}.agreement cap, λ d. d.${projection})`)
+  }
+  return [
+    'from RattleGenerated.Prelude use ℕ, Bool, ◌↔◌',
+    'from Rattle.seedbed_typescript.types use parser-Parser as Parser',
+    'from Rattle.seedbed_typescript.specs.Grammar use Step',
+    'from Rattle.seedbed_typescript.specs.Derivations use Run',
+    'from Rattle.seedbed_typescript.specs.Goals use ' + [...goals].join(', '),
+    ...[...modules].map(mod => `use Rattle.seedbed_typescript.specs.${mod} as ${mod}`),
+    ...proofs
+  ]
+}
+
+output('specs/CompilerEvidence.antt', evidencePredicates(productionEvidence(parser)))
 
 function callablePredicates({ angle, paren, abstract, construct, union, intersection }) {
   return [
