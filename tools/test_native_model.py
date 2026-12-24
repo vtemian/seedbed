@@ -606,6 +606,28 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
                          port_runtime.erase("parser/parameter", source.read_text()).split())
 
+    def test_lambda_defaults_use_the_plain_name_and_leave_the_colon(self):
+        path = "src/parser/lambda.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.parameter_defaults(self.root, is_lambda=True)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        for rule, suffix in (("param_default_then", "with_default"), ("param_maybe_default_then", "maybe_default")):
+            prefix = f"parser-lambda-{rule}-returns"
+            missing = prefix + "-else-found-2-clause-model known ="
+            self.assertEqual(missing in proof, suffix == "with_default")
+            for path in ("-in_err-found", "-in_err-found-2", "-then-not-follows", ""):
+                body = proof.split(f"{prefix}{path}-clause-model known =", 1)[1].split("\n\n", 1)[0]
+                self.assertIn("known.parse_lambda_param-found.ensures.model", body)
+                self.assertEqual("known.parse_default-found.ensures.edge" in body, path != "-in_err-found")
+                self.assertEqual("known.name_default_pair" in body, not path)
+            key = f"parser-lambda-parse_lambda_param_{suffix}-returns-clause-model known ="
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("lambda-Follow-comma-con", body)
+            self.assertIn("Follow-colon-con", body)
+
     def test_following_comma_consumes_one_token_and_rpar_is_left_to_the_function(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()

@@ -1087,6 +1087,11 @@ optional form tests the delimiter at the parameter end and records
 `None` for the value. Both construct the name and value pair only
 after the delimiter test succeeds.
 
+`linked/LambdaDefault.antt` uses the same default rules after
+`parse_lambda_param`. A lambda tries a comma first, then a colon.
+The comma advances the cursor. A colon stays in place for the body.
+The comparison assumes the expression input at each default.
+
 `linked/ParameterRun.antt` compares `repeat_param_no_default` from
 any initial sequence. The loop appends a node only on a hit that
 advances. A miss or a nonadvancing hit returns the existing list

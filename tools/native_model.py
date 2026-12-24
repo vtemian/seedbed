@@ -918,7 +918,7 @@ def parameter_run(target):
                  "ParameterRun", "plain_run")
 
 
-def parameter_defaults(target):
+def parameter_defaults(target, *, is_lambda=False):
     def checked(missing, field):
         test = "known.follows.result, grind only (tag, known.follows.ensures.model)"
         if missing:
@@ -944,6 +944,14 @@ def parameter_defaults(target):
               | inl way ↦ grind only (way.in-Some-found.is, way.value-field-0-is, way.value-field-1-is)
               | inr way ↦ grind only (way.in-None-found.is, way.value-field-0-is, way.value-field-1-is)
             ], """ + checked(path, "name_default_pair") + "))))"
+    grammar = "lambda" if is_lambda else "parameter"
+    module = "LambdaDefault" if is_lambda else "ParameterDefault"
+    param = "parse_lambda_param" if is_lambda else "parse_param"
+    stop = "colon" if is_lambda else "rpar"
+    name_call = None
+    if is_lambda:
+        name_call = """(λ _ src s p d _ same pos n.
+            known.parse_lambda_param-found.ensures.model src s p d same pos n)"""
     for suffix, child, model, proof, wrapper, close, tail in (
         ("with_default", "param_default_then", "Required", "default_then_model",
          "WithDefault", "with_default_model", required),
@@ -951,14 +959,17 @@ def parameter_defaults(target):
          "MaybeDefault", "maybe_default_model", possible),
     ):
         header = signature(child).removeprefix("pub(super) ").replace("\n)", "\n    follow: Follow,\n)")
-        calls = child_call("parse_param", tail)
-        paths(target, "parser/parameter", child, header, "ParameterDefault", model, proof, tuple(k for k in calls if k),
+        calls = child_call(param, tail, name_call)
+        if is_lambda:
+            proof = "lambda_default_then" if model == "Required" else "lambda_maybe_then"
+            close = "lambda_" + suffix
+        paths(target, f"parser/{grammar}", child, header, module, model, proof, tuple(k for k in calls if k),
               (*MEMO_ARGS[:-1], "follow"), recursive=True, evidence={k: f"(λ w tag. {v})" for k, v in calls.items()})
-        comma = f"(known.{child}-found.ensures.model model.seedbed_python-parser-parameter-Follow-comma-con refl)"
-        rpar = f"(known.{child}.ensures.model model.Follow-rpar-con refl)"
-        arms = native_choices.descending(choice_evidence(child, rpar, comma))
-        rule = "parse_param_" + suffix
-        paths(target, "parser/parameter", rule, signature(rule), "ParameterDefault", wrapper, close,
+        comma = f"(known.{child}-found.ensures.model model.seedbed_python-parser-{grammar}-Follow-comma-con refl)"
+        last = f"(known.{child}.ensures.model model.Follow-{stop}-con refl)"
+        arms = native_choices.descending(choice_evidence(child, last, comma))
+        rule = param + "_" + suffix
+        paths(target, f"parser/{grammar}", rule, signature(rule), module, wrapper, close,
               tuple(k for k in arms if k), MEMO_ARGS[:-1], recursive=True, evidence=arms)
 
 
@@ -8656,7 +8667,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallInput", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "NodeRun", "ParameterRun", "ForClauses", "ClauseRun", "Comprehension", "DefaultRun", "ParameterSlash",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "LambdaDefault", "NodeRun", "ParameterRun", "ForClauses", "ClauseRun", "Comprehension", "DefaultRun", "ParameterSlash",
                "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry", "FunctionParameters", "FunctionHeader",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
@@ -8809,6 +8820,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     parameter_names(target)
     parameter_follow(target)
     parameter_defaults(target)
+    parameter_defaults(target, is_lambda=True)
     parameter_run(target)
     default_runs(target)
     parameter_slash(target)
