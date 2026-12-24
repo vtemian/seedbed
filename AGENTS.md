@@ -927,7 +927,8 @@ findings of both sides in the rule's exempt roles, and compares path, line and m
 line for every difference and fails on one that nobody explained. A rule with no script has a row
 with `none` as its tree and the reason in the `module` column: the run lists it as not compared. A
 new house rule needs one of the two rows, and a registered rule without a row fails the run after
-the others are compared.
+the others are compared. A rule in `TEMPLATE_RULES` of `diff_house.py` gives its script every
+tracked `*.html` file under a `templates` folder instead of the Python files.
 
 The run also fails when a tree has no file compared, or when a `.py` or `.pyi` file is left out of
 discovery, refused by seedbed or unreadable by the reference without a row in
@@ -944,6 +945,19 @@ which describes the format. A predicate that explains nothing in any tree fails 
 `ONLY` for that rule, so one that matches only in the full standard library needs `SEEDBED_STDLIB`.
 So do predicates of a rule that is not registered. Never narrow the corpus or a fixture to hide a
 difference.
+
+### Templates
+
+`seedbed_project::templates` lists the templates: the `*.html` files under a folder named
+`templates`, at the project's root or under an entry of `source`, `tests` or `scripts`, without what
+`.gitignore` and `exclude` leave out and without hidden folders that no entry names.
+`docs/markup.rs` reads their tags and attributes and is not a full HTML parser. It skips HTML and
+Django comments, reads no tags inside `script`, `style`, `textarea` or `title`, and treats `{% %}`
+and `{{ }}` as opaque, so their quotes do not split a tag.
+
+`template-markup` reports a `<script>` that has a body or no end tag, unless its `type` is
+`application/ld+json`, and every `style=` and `on<letters>=` attribute. Mail templates under an
+`email` folder are not judged. An allow entry names the template's path.
 
 ### Command line
 

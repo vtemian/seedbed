@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["src"]
+
+[tool.seedbed.allow.template-markup]
+"templates/embed.html" = "the vendor bootstrap is inline by the vendor's design"
+"templates/clean.html" = "nothing is inline here"
+"templates/bare.html" = ""

@@ -1,3 +1,4 @@
+use crate::docs::template_markup::TEMPLATE_MARKUP;
 use crate::house::blank_after_def::BLANK_AFTER_DEF;
 use crate::house::blank_after_return::BLANK_AFTER_RETURN;
 use crate::house::block_spacing::BLOCK_SPACING;
@@ -31,5 +32,6 @@ pub fn all() -> &'static [&'static Rule] {
         &NO_SUPPRESSIONS,
         &PRIVATE_NAMES,
         &SYNTAX_ERROR,
+        &TEMPLATE_MARKUP,
     ]
 }

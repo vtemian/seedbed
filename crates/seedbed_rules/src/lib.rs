@@ -1,4 +1,5 @@
 mod diagnostic;
+mod docs;
 mod house;
 mod registry;
 mod rule;

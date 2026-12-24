@@ -11,6 +11,8 @@ use crate::ignores::{Ignores, literal_braces};
 use crate::pattern::PathPattern;
 use crate::role::{Role, roots};
 
+const TEMPLATES: &str = "templates";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceFile {
     pub path: String,
@@ -72,18 +74,58 @@ pub fn unmatched_pattern(config: &Config, files: &[SourceFile]) -> Result<(), Pr
 fn walk(
     project: &Path,
     config: &Config,
-    mut ignores: Ignores,
+    ignores: Ignores,
 ) -> Result<Vec<SourceFile>, ProjectError> {
     for root in plain_roots(config) {
         check_root(project, root)?;
     }
-    let project = &fs::canonicalize(project).map_err(|error| unreadable(project, &error))?;
+    let project = &canonical(project)?;
     let selection = Selection::new(config)?;
     let mut unreached: BTreeSet<&str> = plain_roots(config).collect();
     unreached.remove(".");
-    let above = ignores.above(project)?;
-    let mut waiting = vec![(project.clone(), above)];
     let mut files = Vec::new();
+    for (path, is_folder) in reached(project, &selection, ignores)? {
+        unreached.retain(|root| Path::new(root) != path);
+        if !is_folder && is_python(&path) {
+            files.extend(source_file(config, &path)?);
+        }
+    }
+    if let Some(root) = unreached.first() {
+        return Err(ProjectError::SkippedRoot {
+            root: (*root).to_owned(),
+        });
+    }
+    files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
+    Ok(files)
+}
+
+pub fn templates(project: &Path, config: &Config) -> Result<Vec<String>, ProjectError> {
+    let project = &canonical(project)?;
+    let at_the_top = PathPattern::new(TEMPLATES);
+    let mut selection = Selection::new(config)?;
+    selection.roots.extend(at_the_top.as_ref());
+    let mut found = Vec::new();
+    for (path, is_folder) in reached(project, &selection, Ignores::default())? {
+        if !is_folder && is_template(&path) {
+            found.push(written(&path)?);
+        }
+    }
+    found.sort_unstable();
+    Ok(found)
+}
+
+fn canonical(project: &Path) -> Result<PathBuf, ProjectError> {
+    fs::canonicalize(project).map_err(|error| unreadable(project, &error))
+}
+
+fn reached(
+    project: &Path,
+    selection: &Selection<'_>,
+    mut ignores: Ignores,
+) -> Result<Vec<(PathBuf, bool)>, ProjectError> {
+    let above = ignores.above(project)?;
+    let mut waiting = vec![(project.to_path_buf(), above)];
+    let mut found = Vec::new();
     while let Some((folder, above)) = waiting.pop() {
         let layer = ignores.enter(&folder, above)?;
         for (full, kind) in entries(&folder)? {
@@ -95,21 +137,13 @@ fn walk(
             if skipped {
                 continue;
             }
-            unreached.retain(|root| Path::new(root) != path);
+            found.push((path.to_path_buf(), is_folder));
             if is_folder {
                 waiting.push((full, layer));
-            } else if is_python(path) {
-                files.extend(source_file(config, path)?);
             }
         }
     }
-    if let Some(root) = unreached.first() {
-        return Err(ProjectError::SkippedRoot {
-            root: (*root).to_owned(),
-        });
-    }
-    files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
-    Ok(files)
+    Ok(found)
 }
 
 fn entries(folder: &Path) -> Result<Vec<(PathBuf, FileType)>, ProjectError> {
@@ -148,14 +182,25 @@ fn check_root(project: &Path, root: &str) -> Result<(), ProjectError> {
 }
 
 fn source_file(config: &Config, path: &Path) -> Result<Option<SourceFile>, ProjectError> {
+    let path = written(path)?;
+    Ok(Role::of(config, &path).map(|role| SourceFile { path, role }))
+}
+
+fn written(path: &Path) -> Result<String, ProjectError> {
     let parts: Option<Vec<&str>> = path.iter().map(|part| part.to_str()).collect();
     let Some(parts) = parts else {
         return Err(ProjectError::PathNotUtf8 {
             path: path.to_path_buf(),
         });
     };
-    let path = parts.join("/");
-    Ok(Role::of(config, &path).map(|role| SourceFile { path, role }))
+    Ok(parts.join("/"))
+}
+
+fn is_template(path: &Path) -> bool {
+    path.extension().is_some_and(|suffix| suffix == "html")
+        && path
+            .parent()
+            .is_some_and(|folder| folder.iter().any(|part| part == TEMPLATES))
 }
 
 fn plain_roots(config: &Config) -> impl Iterator<Item = &str> {

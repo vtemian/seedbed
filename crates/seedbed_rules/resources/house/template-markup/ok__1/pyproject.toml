@@ -1,0 +1,6 @@
+[tool.seedbed]
+source = ["src"]
+exclude = ["legacy"]
+
+[tool.seedbed.allow.template-markup]
+"templates/embed.html" = "the vendor bootstrap is inline by the vendor's design"

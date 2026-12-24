@@ -3,7 +3,9 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use seedbed_project::{Config, ProjectError, Role, SourceFile, discover, unmatched_pattern};
+    use seedbed_project::{
+        Config, ProjectError, Role, SourceFile, discover, templates, unmatched_pattern,
+    };
 
     fn resource(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -563,6 +565,37 @@ mod tests {
         assert_eq!(
             paths(&folder, "source = [\".\"]\nexclude = [\"**/tests/**\"]\n"),
             ["apps/a/keep.py", "apps/a/test_y.py", "test_z.py"]
+        );
+    }
+
+    #[test]
+    fn templates_are_the_html_files_of_a_templates_folder_under_the_roots() {
+        let folder = project(
+            "templates_layout",
+            &[
+                (".gitignore", "built/\n"),
+                ("apps/web/views.py", ""),
+                ("apps/web/templates/web/b.html", ""),
+                ("apps/web/templates/web/notes.txt", ""),
+                ("apps/web/pages/c.html", ""),
+                ("apps/web/templates.html", ""),
+                ("apps/web/built/templates/d.html", ""),
+                ("apps/legacy/templates/e.html", ""),
+                ("apps/.cache/templates/f.html", ""),
+                ("templates/a.html", ""),
+                ("templates/deep/er/g.html", ""),
+                ("other/templates/h.html", ""),
+            ],
+        );
+        let body = "[tool.seedbed]\nsource = [\"apps\"]\nexclude = [\"legacy\"]\n";
+        let config = Config::parse(body).expect("valid");
+        assert_eq!(
+            templates(&folder, &config).expect("readable"),
+            [
+                "apps/web/templates/web/b.html",
+                "templates/a.html",
+                "templates/deep/er/g.html",
+            ]
         );
     }
 }
