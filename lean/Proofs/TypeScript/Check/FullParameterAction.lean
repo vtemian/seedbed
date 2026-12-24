@@ -28,7 +28,8 @@ private theorem trailing_spec (ok : ListRel m xs) :
   have stop : m.span.stop.val = xs.span.stop := congrArg Span.stop ok.span
   rw [trailing]
   split
-  · apply marks.emit_rest_comma_spec
+  · rw [Std.bind_ok]
+    apply marks.emit_rest_comma_spec
     simp only [specSpan, Span.mk.injEq]
     scalar_tac
   · step
@@ -42,18 +43,27 @@ private theorem rest_spec (all : Complete src x) (present : At src x p n)
     rest x p m tail ⦃ r => Found r (Full.Signatures.rest xs n dots key tail.later) ⦄ := by
   rw [rest, Full.Signatures.rest]
   cases tail.later with
-  | true => exact (WP.spec_ok _).mpr (.hit (by decide) dotsEq)
+  | true =>
+    apply WP.spec_bind (marks.emit_rest_last_spec _ _ dotsEq)
+    intro _ rel
+    exact (WP.spec_ok _).mpr rel
   | false =>
     apply WP.spec_bind (roles.read_spec (key := 5#usize) (role := "questionToken") all present rfl)
     intro q viewed
     generalize n.atRole "questionToken" = opt at viewed ⊢
     cases viewed with
-    | some hdr => exact (WP.spec_ok _).mpr (.hit (by decide) hdr.span)
+    | some hdr =>
+      apply WP.spec_bind (marks.emit_rest_optional_spec _ _ hdr.span)
+      intro _ rel
+      exact (WP.spec_ok _).mpr rel
     | none =>
       apply WP.spec_bind (has_spec (key := 7#usize) (role := "initializer") all present rfl)
       rintro _ rfl
       cases n.hasRole "initializer" with
-      | true => exact (WP.spec_ok _).mpr (.hit (by decide) keyEq)
+      | true =>
+        apply WP.spec_bind (marks.emit_rest_initializer_spec _ _ keyEq)
+        intro _ rel
+        exact (WP.spec_ok _).mpr rel
       | false =>
         rw [← ok.comma]
         cases m.trailing_comma with
@@ -61,7 +71,7 @@ private theorem rest_spec (all : Complete src x) (present : At src x p n)
         | true =>
           apply WP.spec_bind (all.header present)
           rintro _ ⟨info, rfl, hdr⟩
-          rw [ambient_eq hdr]
+          simp only [ambient_eq hdr]
           cases n.flags.ambient with
           | true => exact (WP.spec_ok _).mpr .none
           | false =>
@@ -84,8 +94,14 @@ private theorem ordinary_spec (all : Complete src x) (present : At src x p n)
       .stop (some (⟨"required_after_optional", by decide⟩, key.span))
     else .more (seen || n.hasRole "questionToken")) ⦄
   cases seen <;> cases n.hasRole "questionToken" <;> cases n.hasRole "initializer" <;>
-    first | exact (WP.spec_ok _).mpr (.more _) |
-      exact (WP.spec_ok _).mpr (.stop (.hit (by decide) he))
+    first
+    | exact (WP.spec_ok _).mpr (.more _)
+    | (apply WP.spec_bind (marks.emit_optional_initializer_spec _ _ he)
+       intro _ rel
+       exact (WP.spec_ok _).mpr (.stop rel))
+    | (apply WP.spec_bind (marks.emit_required_after_optional_spec _ _ he)
+       intro _ rel
+       exact (WP.spec_ok _).mpr (.stop rel))
 
 theorem consider_spec (all : Complete src x) (present : At src x p n)
     (ok : ListRel m xs) (seen later : Bool) :

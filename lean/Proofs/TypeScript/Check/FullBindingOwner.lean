@@ -53,7 +53,8 @@ private theorem binding_owner_loop_spec (all : Complete src x)
       | false =>
         cases us <;> simp [Full.bindingOwner, on, WP.spec_ok] <;> exact .none
       | true =>
-        simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+        simp only [↓reduceIte]
+        have room₁ : i.val + 1 ≤ Usize.max := by scalar_tac
         step as ⟨j, hj⟩
         have right : (Full.CheckCursor.path fs).drop j.val = us := by
           rw [hj, ← List.drop_drop, left, List.drop_succ_cons, List.drop_zero]
@@ -68,19 +69,22 @@ private theorem binding_owner_loop_spec (all : Complete src x)
         | cons v rest =>
           obtain ⟨wrapper, label⟩ := v
           cases pair with
-          | @some frame _ _ present hr =>
+          | some present hr =>
             have named := name_code hr
+            simp only
             split
             next wrong =>
-              have bad : label ≠ "name" := named.not.mp wrong
+              have bad : label ≠ "name" := named.not.mp (by simpa using wrong)
               simp [Full.bindingOwner, on, bad, WP.spec_ok]
               exact .none
             next good =>
-              have word : label = "name" := named.mp (by scalar_tac)
+              have word : label = "name" := named.mp (by simp at good; scalar_tac)
               apply WP.spec_bind (all.header present)
               rintro _ ⟨rightInfo, rfl, rightHdr⟩
               have secondBound := congrArg List.length right
               simp only [List.length_drop, List.length_cons] at secondBound
+              have room₂ : j.val + 1 ≤ Usize.max := by scalar_tac
+              simp only
               step as ⟨k, hk⟩
               have remaining : (Full.CheckCursor.path fs).drop k.val = rest := by
                 rw [hk, ← List.drop_drop, right, List.drop_succ_cons, List.drop_zero]
@@ -105,6 +109,7 @@ theorem binding_owner_spec (all : Complete src x) (path : (projection src x).Pat
     binding_owner x s ⦃ r => ChildView src x r
       (Full.bindingOwner (Full.CheckCursor.path fs)) ⦄ := by
   rw [binding_owner]
-  exact binding_owner_loop_spec all path 0#usize
+  simpa only [show (0#usize).val = 0 from rfl, List.drop_zero] using
+    binding_owner_loop_spec all path 0#usize
 
 end seedbed_typescript.check.parameter_check

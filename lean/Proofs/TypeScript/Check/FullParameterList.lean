@@ -23,6 +23,7 @@ private theorem walk_eq (x : SourceFile) (h : Handle) (slot : Usize) (m : ListMe
   intro i seen
   simp only [walk]
   rw [scan_loop]
+  rfl
 
 variable {src : Source} {x : SourceFile} {h : Handle} {n : Full.Node}
   {m : ListMeta} {xs : Initial.Items Full.Node} {slot : Usize}
