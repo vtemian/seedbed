@@ -68010,7 +68010,7 @@ def parser.full.file_cursor.begin
     else ok (parser.full.file_cursor.Cursor.Retain i)
 
 /-- [seedbed_typescript::parser::full::file_cursor::advance]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 30:0-53:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 30:0-54:1 -/
 def parser.full.file_cursor.advance
   (entries : Slice parser.full.file.FirstElement) (candidates : Slice Bool)
   (cursor : parser.full.file_cursor.Cursor) (stop : Std.Usize) :
