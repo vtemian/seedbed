@@ -5,11 +5,11 @@ namespace seedbed_typescript.parser.driver.functions
 
 open Spec.TypeScript
 
-theorem declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem declaration_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q false ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .function_declaration ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_function_declaration _ rfl, Full.functionDeclarationReply]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]
@@ -44,15 +44,15 @@ theorem declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [asyncEq]
     exact star_spec ready
 
-theorem expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem expression_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q true ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .function_expression ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_function_expression _ rfl, Full.functionExpressionReply]
-  have eq : Full.importWord (specSource src) (ctx.enter .expression) q.pos.val .kwFunction =
-      Full.importWord (specSource src) ctx q.pos.val .kwFunction := rfl
+  have eq : Full.importWord src.spec (ctx.enter .expression) q.pos.val .kwFunction =
+      Full.importWord src.spec ctx q.pos.val .kwFunction := rfl
   rw [eq]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]
   apply WP.spec_bind (import_token.take_spec src s q.pos .KwFunction (.Word q.context) ctx hm h hc)
