@@ -2898,6 +2898,12 @@ and propagates a parser error before either append.
 from the first successful pair, keeps the selected rule throughout,
 and returns both lists and the final token position.
 
+`linked/PatternMapping.antt` compares `mapping_node` for arbitrary
+lists of optional keys and value patterns. It removes absent keys,
+stores the remaining keys before the values, and preserves the
+optional rest name in `MatchMapping`. Either list allocation can
+return an error before the final node is built.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

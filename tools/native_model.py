@@ -4841,6 +4841,32 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_mapping(target):
+    header = """fn mapping_node(
+    state: &mut Parser,
+    pos: usize,
+    end: usize,
+    items: &(Vec<Option<NodeId>>, Vec<NodeId>),
+    rest: Option<TextRange>,
+) -> Step<NodeId>"""
+    cases = {}
+    for branch in ("-in_err-keys", "-in_err-patterns", ""):
+        term = "(refl, known.end-state)" if branch else "known.finish.ensures.model"
+        for field, borrow, deref in (("patterns", "-2", "-3"), ("keys", "", "-2")):
+            if branch == "-in_err-keys" and field == "patterns":
+                continue
+            status = "err" if branch == f"-in_err-{field}" else "ok"
+            path = f"known.in_{status}-{field}"
+            term = f"""(known.borrow-add_list{borrow}.new, {status.title()} {path}.field-0,
+        grind only (known.deref{deref}.ensures.value, {path}.is, known.add_list-{field}.ensures.model),
+        {term})"""
+        cases[branch] = f"""known.present_nodes-keys.result
+        (grind only (known.deref.ensures.value, known.present_nodes-keys.ensures.model)) {term}"""
+    paths(target, "parser/pattern", "mapping_node", header, "PatternMapping", "Mapping", "mapping_node_model",
+          ("-in_err-keys", "-in_err-patterns"), ("state.old", "state.new", "pos", "end", "items.now", "rest"),
+          evidence=cases)
+
+
 def pattern_gather(target):
     def signature(name):
         return pattern_signature(name).replace("Step<NodeId>", "Step<(Vec<Option<NodeId>>, Vec<NodeId>)>")
@@ -6720,7 +6746,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather", "RadixDigits", "NumberGroups", "NumberWords",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather", "PatternMapping", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6911,6 +6937,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_pairs(target)
     pattern_loop(target)
     pattern_gather(target)
+    pattern_mapping(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

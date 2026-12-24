@@ -3728,6 +3728,22 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_mapping_node_filters_keys_before_writing_either_list(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.pattern_mapping(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-keys", "-in_err-patterns", ""):
+            key = f"mapping_node-returns{suffix}-clause-model known ="
+            term = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertLess(term.index("present_nodes-keys.ensures.model"), term.index("add_list-keys.ensures.model"))
+            self.assertEqual("add_list-patterns.ensures.model" in term, suffix != "-in_err-keys")
+            self.assertEqual("known.finish.ensures.model" in term, not suffix)
+
     def test_pair_gather_seeds_both_lists_and_keeps_the_chosen_pair_rule(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()
