@@ -115,6 +115,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   cases r with
   | Ok x =>
     obtain ⟨ext, v, stop, tr, hit, ⟨p, rfl, rel⟩, seen⟩ := hp
+    unfold body at hit
     rw [after_plain, hit]
     apply WP.spec_bind (full.signal_node (k := .import_type_body) (src := src.spec) ext seen rfl hit rel
       .imported "plain" q.pos.val)

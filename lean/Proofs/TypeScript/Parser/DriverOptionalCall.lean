@@ -91,7 +91,7 @@ theorem call_spec (x : Types p t u) (go : p.Handles x.callAnswer post) :
     split at go <;>
       simp only [Initial.cutReply, Full.optionalMap, Initial.markReply, Initial.prependReply,
         Initial.choiceReply] at go <;>
-      exact go.hit grow access (by simp [seen, x.tokens, x.start.same]) rfl
+      exact go.hit grow access (by simp [seen, x.tokens, x.start.same, Initial.Derivation.append]) rfl
 
 theorem required_spec (x : Types p t u) (site : p.site = .first)
     (go : p.Handles x.requiredAnswer post) :

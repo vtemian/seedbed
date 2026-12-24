@@ -51,7 +51,7 @@ private theorem first_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
     have step := advance_spec src s t head ctx q.depth.val q.pos.val [] item v marks
       (src.spec.bytes.length - item.stop.val + 1) h wide ih hm hc rfl rfl ext valid
       (by intro a eq; cases eq) ⟨rfl, parsed.node_rel, parsed.lo, parsed.gap, parsed.bound⟩
-      progress.1 seen (Nat.lt_succ_self _)
+      progress.1 (by rw [seen]; unfold marks; cases level <;> rfl) (Nat.lt_succ_self _)
     have accepted : accept src t head .First item = advance src t head item := by
       unfold accept
       split <;> rfl
@@ -104,7 +104,9 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (le
       (Nat.le_refl _) bound
     let marks := level.spec.marked "leading" q.pos.val item.stop.val (some (specToken op)) tr
     have history : trace.view u.log.entries = trace.view s.log.entries ++ marks.observed := by
-      simp [tokens, pushed, marks, Full.TypeSeries.marked]
+      have quiet : level.spec.owner ≠ .left_hand_side ∧
+          level.spec.owner ≠ .import_type := by cases level <;> decide
+      simp [tokens, pushed, marks, Full.TypeSeries.marked, quiet.1, quiet.2]
     exact advance_spec src s u head ctx q.depth.val q.pos.val [] item v marks
       (src.spec.bytes.length - item.stop.val + 1) h wide ih hm hc rfl rfl (ext.trans grow) ok
       (fun a eq => by cases eq; exact left.trans lo) (node.weaken progress.1.le)

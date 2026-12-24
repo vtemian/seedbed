@@ -57,7 +57,7 @@ theorem Setup.mode (ready : Setup src s q ctx head post) (ext : full.Extends s t
 theorem recorded_append {rest : Initial.Derivation} (first : recorded s t tr)
     (next : recorded t u rest) : recorded s u (tr.append rest) := by
   simp [recorded] at *
-  rw [next, first, List.append_assoc]
+  rw [next, first, trace.View.assoc]
 
 theorem finish_chunk (ready : Setup src s q ctx head post) (ext : full.Extends s t)
     (ht : recorded s t tr) (chunk : Chunk src.spec t a q.pos.val xs)
