@@ -103,6 +103,10 @@ decorator/decorator_check__1.ts	ts	decorator.at	decorator_check.placement	12:13
 decorator/decorator_check__2.ts	ts	decorator.at	decorator_check.placement	pass
 decorator/decorator_check__3.tsx	tsx	decorator.at	decorator_check.placement	12:13
 decorator/decorator_check__4.tsx	tsx	decorator.at	decorator_check.placement	pass
+decorator/decorator_check__5.ts	ts	decorator.at	decorator_check.overload	10:11
+decorator/decorator_check__6.ts	ts	decorator.at	decorator_check.overload	pass
+decorator/decorator_check__7.tsx	tsx	decorator.at	decorator_check.overload	10:11
+decorator/decorator_check__8.tsx	tsx	decorator.at	decorator_check.overload	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
