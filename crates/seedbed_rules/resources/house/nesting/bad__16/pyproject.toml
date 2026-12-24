@@ -4,4 +4,4 @@ tests = ["**/test_*.py"]
 
 [tool.seedbed.allow.nesting]
 "apps/gone.py" = "the file was deleted"
-"apps/views.py" = ""
+"apps/views.py::handle" = ""

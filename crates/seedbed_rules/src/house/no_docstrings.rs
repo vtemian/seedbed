@@ -38,7 +38,8 @@ fn lone_string(file: &FileContext<'_>, statement: NodeId) -> Option<NodeId> {
 fn report(file: &FileContext<'_>, statement: NodeId, string: NodeId, found: &mut Diagnostics) {
     let owner = file.ast.parent(statement);
     let documented = owner.and_then(|owner| documented(file.ast.kind(owner)));
-    let Some((name, _)) = documented.filter(|(_, body)| is_first(file, *body, statement)) else {
+    let first = documented.filter(|(_, body)| is_first(file, *body, statement));
+    let Some((name, _)) = first else {
         found.push(file, string, ATTRIBUTE.to_owned());
         return;
     };
@@ -46,8 +47,9 @@ fn report(file: &FileContext<'_>, statement: NodeId, string: NodeId, found: &mut
         found.push(file, string, "module docstring".to_owned());
         return;
     };
-    let name = file.ast.text(name);
-    found.push_named(file, string, name, format!("docstring on {name}"));
+    let message = format!("docstring on {}", file.ast.text(name));
+    let subject = owner.and_then(|owner| file.ast.dotted_name(owner));
+    found.push_named(file, string, &subject.unwrap_or_default(), message);
 }
 
 fn documented(kind: &NodeKind) -> Option<(Option<TextRange>, NodeList)> {

@@ -32,7 +32,8 @@ fn check_function(file: &FileContext<'_>, function: NodeId, found: &mut Diagnost
             let level = level_of(file, parent, child, depth);
             if level > depth && level > MAX_DEPTH {
                 let message = format!("control flow nested deeper than {MAX_DEPTH} in {name}");
-                found.push(file, child, message);
+                let subject = file.ast.dotted_name(function).unwrap_or_default();
+                found.push_named(file, child, &subject, message);
             }
             waiting.push((child, level));
         }

@@ -40,7 +40,8 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
             let name = file.ast.function_name(function).unwrap_or_default();
             let message =
                 format!("{name} has a cognitive complexity of {score} (at most {MAX_SCORE})");
-            found.push_named(file, function, name, message);
+            let subject = file.ast.dotted_name(function).unwrap_or_default();
+            found.push_named(file, function, &subject, message);
         }
     }
 }
