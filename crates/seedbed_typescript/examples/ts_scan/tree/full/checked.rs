@@ -13,11 +13,43 @@ use seedbed_typescript::full::checked::{
 };
 use seedbed_typescript::{Mode, Span};
 
-const CHECKS: [(&str, usize); 25] = [
+const CHECKS: [(&str, usize); 57] = [
     ("operator_check.coalescing", OPERATOR_COALESCING),
     ("operator_check.optional_tag", OPERATOR_OPTIONAL_TAG),
     ("operator_check.delete_operand", OPERATOR_DELETE_OPERAND),
     ("operator_check.delete_private", OPERATOR_DELETE_PRIVATE),
+    ("parameter_check.rest_last", 70),
+    ("parameter_check.rest_comma", 71),
+    ("parameter_check.rest_optional", 72),
+    ("parameter_check.rest_initializer", 73),
+    ("parameter_check.optional_initializer", 74),
+    ("parameter_check.required_after_optional", 75),
+    ("parameter_check.binding_optional", 76),
+    ("parameter_check.bodyless_default", 77),
+    ("receiver_check.placement", 78),
+    ("receiver_check.constructor", 79),
+    ("receiver_check.arrow", 80),
+    ("receiver_check.accessor", 81),
+    ("accessor_check.type_parameters", 92),
+    ("accessor_check.getter_arity", 93),
+    ("accessor_check.setter_arity", 94),
+    ("accessor_check.setter_return", 95),
+    ("accessor_check.setter_rest", 96),
+    ("accessor_check.setter_optional", 97),
+    ("accessor_check.setter_default", 98),
+    ("accessor_check.missing_body", 99),
+    ("accessor_check.abstract_body", 100),
+    ("accessor_check.constructor_name", 101),
+    ("constructor_check.type_parameters", 102),
+    ("constructor_check.return_type", 103),
+    ("method_check.object_modifiers", 104),
+    ("method_check.optional", 105),
+    ("method_check.definite", 106),
+    ("method_check.missing_body", 107),
+    ("method_check.abstract_body", 108),
+    ("method_check.generator_name", 109),
+    ("generator_check.ambient", 110),
+    ("generator_check.missing_body", 111),
     ("tuple_check.required", TUPLE_REQUIRED),
     ("tuple_check.repeated_rest", TUPLE_REPEATED_REST),
     ("tuple_check.optional_after_rest", TUPLE_OPTIONAL_AFTER_REST),
@@ -98,6 +130,18 @@ impl Log {
             (OPERATOR_OPTIONAL_TAG, op.optional_tag),
             (OPERATOR_DELETE_OPERAND, op.delete_operand),
             (OPERATOR_DELETE_PRIVATE, op.delete_private),
+        ] {
+            if let Some(span) = span {
+                self.hits.push(Issue { priority, span });
+            }
+        }
+        self.hits.extend(values.parameters);
+        self.hits.extend(values.receiver);
+        self.hits.extend(values.accessor);
+        self.hits.extend(values.ctor);
+        self.hits.extend(values.method);
+        self.hits.extend(values.generator);
+        for (priority, span) in [
             (TUPLE_REQUIRED, tuple.required),
             (TUPLE_REPEATED_REST, tuple.repeated),
             (TUPLE_OPTIONAL_AFTER_REST, tuple.after_rest),

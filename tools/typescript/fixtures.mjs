@@ -150,6 +150,102 @@ export function treeFixtures(only) {
 }
 
 export const checks = new Map([
+  ['parameter_check.rest_last', {
+    id: 'parameter_check.rest_last', mark: 'function_declaration.ordinary', code: 1014,
+  }],
+  ['parameter_check.rest_comma', {
+    id: 'parameter_check.rest_comma', mark: 'function_declaration.ordinary', code: 1013,
+  }],
+  ['parameter_check.rest_optional', {
+    id: 'parameter_check.rest_optional', mark: 'function_declaration.ordinary', code: 1047,
+  }],
+  ['parameter_check.rest_initializer', {
+    id: 'parameter_check.rest_initializer', mark: 'function_declaration.ordinary', code: 1048,
+  }],
+  ['parameter_check.optional_initializer', {
+    id: 'parameter_check.optional_initializer', mark: 'function_declaration.ordinary', code: 1015,
+  }],
+  ['parameter_check.required_after_optional', {
+    id: 'parameter_check.required_after_optional', mark: 'function_declaration.ordinary', code: 1016,
+  }],
+  ['parameter_check.binding_optional', {
+    id: 'parameter_check.binding_optional', mark: 'function_declaration.ordinary', code: 2463,
+  }],
+  ['parameter_check.bodyless_default', {
+    id: 'parameter_check.bodyless_default', mark: 'function_declaration.ordinary', code: 2371,
+  }],
+  ['receiver_check.placement', {
+    id: 'receiver_check.placement', mark: 'parameter_list.parameters', code: 2680,
+  }],
+  ['receiver_check.constructor', {
+    id: 'receiver_check.constructor', mark: 'parameter_list.parameters', code: 2681,
+  }],
+  ['receiver_check.arrow', {
+    id: 'receiver_check.arrow', mark: 'parameter_list.parameters', code: 2730,
+  }],
+  ['receiver_check.accessor', {
+    id: 'receiver_check.accessor', mark: 'parameter_list.parameters', code: 2784,
+  }],
+  ['accessor_check.type_parameters', {
+    id: 'accessor_check.type_parameters', mark: 'get_accessor.getter', code: 1094,
+  }],
+  ['accessor_check.getter_arity', {
+    id: 'accessor_check.getter_arity', mark: 'get_accessor.getter', code: 1054,
+  }],
+  ['accessor_check.setter_arity', {
+    id: 'accessor_check.setter_arity', mark: 'set_accessor.setter', code: 1049,
+  }],
+  ['accessor_check.setter_return', {
+    id: 'accessor_check.setter_return', mark: 'set_accessor.setter', code: 1095,
+  }],
+  ['accessor_check.setter_rest', {
+    id: 'accessor_check.setter_rest', mark: 'set_accessor.setter', code: 1053,
+  }],
+  ['accessor_check.setter_optional', {
+    id: 'accessor_check.setter_optional', mark: 'set_accessor.setter', code: 1051,
+  }],
+  ['accessor_check.setter_default', {
+    id: 'accessor_check.setter_default', mark: 'set_accessor.setter', code: 1052,
+  }],
+  ['accessor_check.missing_body', {
+    id: 'accessor_check.missing_body', mark: 'get_accessor.getter', code: 1005,
+  }],
+  ['accessor_check.abstract_body', {
+    id: 'accessor_check.abstract_body', mark: 'get_accessor.getter', code: 1318,
+  }],
+  ['accessor_check.constructor_name', {
+    id: 'accessor_check.constructor_name', mark: 'get_accessor.getter', code: 1341,
+  }],
+  ['constructor_check.type_parameters', {
+    id: 'constructor_check.type_parameters', mark: 'constructor_declaration.keyword', code: 1092,
+  }],
+  ['constructor_check.return_type', {
+    id: 'constructor_check.return_type', mark: 'constructor_declaration.keyword', code: 1093,
+  }],
+  ['method_check.object_modifiers', {
+    id: 'method_check.object_modifiers', mark: 'property.method', code: 1184,
+  }],
+  ['method_check.optional', {
+    id: 'method_check.optional', mark: 'property.method', code: 1162,
+  }],
+  ['method_check.definite', {
+    id: 'method_check.definite', mark: 'property.method', code: 1255,
+  }],
+  ['method_check.missing_body', {
+    id: 'method_check.missing_body', mark: 'property.method', code: 1005,
+  }],
+  ['method_check.abstract_body', {
+    id: 'method_check.abstract_body', mark: 'class_body.braces', code: 1245,
+  }],
+  ['method_check.generator_name', {
+    id: 'method_check.generator_name', mark: 'class_body.braces', code: 1368,
+  }],
+  ['generator_check.ambient', {
+    id: 'generator_check.ambient', mark: 'class_body.braces', code: 1221,
+  }],
+  ['generator_check.missing_body', {
+    id: 'generator_check.missing_body', mark: 'class_body.braces', code: 1222,
+  }],
   ['duplicateJsxAttribute', {
     id: 'duplicate_jsx_attribute.repeated_name', mark: 'jsx_attribute.expression', initial: true,
   }],

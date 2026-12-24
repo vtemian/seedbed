@@ -57,10 +57,16 @@ const sharedStart = 'delete (a||b??c);'
 const reversePriority = 'delete (a?.b`x`);'
 const regexOperand = 'delete (/a{3,2}/gg);'
 const tupleOverlap = 'type X=[...x?:T?];'
+const sharedSignature = 'class C{set x(...v?:T[]) {}}'
+const sharedReceiver = 'class C{get x(this:C){return 0}}'
+const suppressedGenerator = '({*f();})'
 const joined = tupleOverlap + ' type Y={[k,]:T}; ' + sharedStart + ' enum E { #x }'
 
 const pairs = [
   ...orderCases,
+  ['method_check.missing_body', 1005, suppressedGenerator, ';', '({*f(){}})'],
+  ['accessor_check.setter_rest', 1053, sharedSignature, '...', 'class C{set x(v:T[]) {}}'],
+  ['receiver_check.accessor', 2784, sharedReceiver, 'this:C', 'class C{get x(){return 0}}'],
   ['operator_check.coalescing', 5076, sharedStart, 'a||b', 'delete (((a||b)??c).x);'],
   ['operator_check.delete_operand', 2703, reversePriority, 'a?.b`x`', 'delete (a?.b);'],
   ['operator_check.delete_operand', 2703, regexOperand, '/a{3,2}/gg', 'delete (/a{2,3}/g.x);'],
@@ -173,6 +179,15 @@ function enumDiagnostics(file, later, suite, suppressed) {
 
 function compareGroups({ id, text, range }, { groups, active }) {
   const names = groups.map(([, , hits]) => hits.map(hit => hit[0]))
+  if (text === sharedSignature) {
+    assert.deepEqual(names, [['parameter_check.rest_optional', 'accessor_check.setter_rest']])
+    assert.deepEqual(active.first, active.all[1])
+  }
+  if (text === sharedReceiver) assert.deepEqual(names, [['receiver_check.accessor']])
+  if (text === suppressedGenerator) {
+    assert.deepEqual(names, [['method_check.missing_body']])
+    assert.deepEqual(active.all[0][1], [6, 7])
+  }
   if (text === sharedStart || text === reversePriority) {
     const first = text === sharedStart ? 'operator_check.coalescing' : 'operator_check.optional_tag'
     assert.deepEqual(names, [[first, 'operator_check.delete_operand']])
@@ -216,7 +231,8 @@ function compareSample(sample, file, result, reversed, enabled) {
     return
   }
   assert.deepEqual(spans, range && !suppressed ? expected : [])
-  if (enabled.includes(id) && /^(operator|tuple|index)_check\./.test(id)) {
+  if (enabled.includes(id) &&
+      /^(operator|tuple|index|parameter|receiver|accessor|constructor|method|generator)_check\./.test(id)) {
     compareGroups(sample, result)
   }
   if ([17000, 17001].includes(code) && enabled.includes(id)) {
