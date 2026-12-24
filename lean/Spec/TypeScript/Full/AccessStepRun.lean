@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadMeta
 import Spec.TypeScript.Full.MetaEval
 import Spec.TypeScript.Full.AccessFollowRun
 
@@ -51,7 +53,7 @@ def AccessSite.optional : AccessSite → Bool
   | .member => false
   | .left => true
 
-def accessInstantiation (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value)
+def accessInstantiation (src : Read.Input) (ctx : Context) (site : AccessSite) (call : Call Value)
     (pos : Nat) (args : Delimited) (q : Nat) (tr : Derivation) : Reply AccessGroup :=
   match instantiationCheck src ctx call site.optional q with
   | .ok _ => .fail (.syntaxError args.span.start)
@@ -60,16 +62,16 @@ def accessInstantiation (src : Source) (ctx : Context) (site : AccessSite) (call
       { tr with marks := ⟨site.rule, "instantiation", pos, q⟩ :: tr.marks }
   | .error why => .fail why
 
-def accessAngles (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
+def accessAngles (src : Read.Input) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
     Reply AccessGroup :=
   match call .type_arguments_in_expression ctx pos with
   | .fail .miss => accessPreview ctx site call pos
   | .fail why => .fail why
   | .hit args q tr => accessInstantiation src ctx site call pos args q tr
 
-def accessBang (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
+def accessBang (src : Read.Input) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
     Reply AccessGroup :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .bang ∧ t.precedingLineBreak = false then
@@ -77,31 +79,31 @@ def accessBang (src : Source) (ctx : Context) (site : AccessSite) (call : Call V
         ⟨[t], [⟨site.rule, "non_null", pos, t.span.stop⟩]⟩
     else accessAngles src ctx site call pos
 
-def accessTagged (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
+def accessTagged (src : Read.Input) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
     Reply AccessGroup :=
   choiceReply (accessChild site "tagged" pos .tagged (call .tagged_template ctx pos))
     (accessBang src ctx site call pos)
 
-def accessElement (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
+def accessElement (src : Read.Input) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
     Reply AccessGroup :=
   if ctx.flags.decorator then accessTagged src ctx site call pos
   else choiceReply (accessChild site "element" pos .element (call .element_access ctx pos))
     (accessTagged src ctx site call pos)
 
-def accessProperty (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value)
+def accessProperty (src : Read.Input) (ctx : Context) (site : AccessSite) (call : Call Value)
     (pos : Nat) (dot : Token) : Reply AccessGroup :=
   accessChild site "property" pos .property (prependReply {tokens := [dot]}
-    (requiredPropertyReply src ctx dot.span.stop (call .property_access ctx dot.span.stop)))
+    (Read.requiredPropertyReply src ctx dot.span.stop (call .property_access ctx dot.span.stop)))
 
-def accessMember (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
+def accessMember (src : Read.Input) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
     Reply AccessGroup :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .dot then accessProperty src ctx site call pos t
     else accessElement src ctx site call pos
 
-def accessStep (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
+def accessStep (src : Read.Input) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
     Reply AccessGroup :=
   match site with
   | .member => accessMember src ctx .member call pos
