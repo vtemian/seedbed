@@ -44,8 +44,8 @@ private def markedTrace (pos stop : Nat) (keyword : token.Token) (star : Option 
 
 private theorem finish_hit {v : Full.Node} {p : cursor.Read} {tr : Initial.Derivation}
     (h32 : U32.max < Usize.max) (grow : full.Extends s u)
-    (tokens : u.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (markedTrace pos p.stop.val keyword star tr).tokens)
+    (tokens : trace.view u.log.entries =
+      trace.view s.log.entries ++ (markedTrace pos p.stop.val keyword star tr).observed)
     (bounds : ∀ x, star = some x →
       x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)
     (lo : keyword.span.start.val ≤ p.node.span.stop.val)
@@ -70,7 +70,7 @@ private theorem finish_hit {v : Full.Node} {p : cursor.Read} {tr : Initial.Deriv
       exact tokens
 
 theorem finish_spec {start : Nat} (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ (keyword :: star.toList))
+    (ht : t.log.entries = s.log.entries ++ (keyword :: star.toList))
     (bounds : ∀ x, star = some x →
       x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)
     (lo : keyword.span.start.val ≤ start) (lower : pos ≤ start)
@@ -86,7 +86,7 @@ theorem finish_spec {start : Nat} (h : s.log.Valid) (h32 : U32.max < Usize.max) 
   | Err err =>
     cases err with
     | Pending d =>
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done

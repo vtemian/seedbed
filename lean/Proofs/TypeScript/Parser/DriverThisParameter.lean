@@ -14,8 +14,8 @@ private theorem published {src : reader.Input} {s u : full.Parser} {ctx : Initia
     (h32 : U32.max < Usize.max) (lo : kw.span.start.val ≤ stop.val)
     (hi : stop.val ≤ src.spec.bytes.length)
     (target : full.resolveOptional (full.decode src.spec u.nodes.val) i = some ty)
-    (trace : u.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ specToken kw :: tr.tokens) :
+    (trace : seedbed_typescript.trace.view u.log.entries =
+      seedbed_typescript.trace.view s.log.entries ++ Full.HintReport.atom (specToken kw) ++ tr.observed) :
     publish u ⟨⟨kw.span.start, stop⟩, full.project ctx, .ThisParameter kw.span.stop i⟩
       ⦃ next out => Delivers src d (nodePost src s
         (.hit (Full.Node.thisParameter ctx (specToken kw) ty stop.val) stop.val
@@ -37,7 +37,7 @@ private theorem published {src : reader.Input} {s u : full.Parser} {ctx : Initia
 private theorem after_annotation {src : reader.Input} {s t u : full.Parser} {ctx : Initial.Context}
     {pos d : Nat} {kw : token.Token} {r : Reply} (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [kw])
+    (ht : t.log.entries = s.log.entries ++ [trace.blank kw])
     (bounds : kw.span.start.val ≤ kw.span.stop.val ∧ kw.span.stop.val ≤ src.spec.bytes.length)
     (hp : dispatch.StagePost (dispatch.CursorValue src.spec kw.span.stop.val) t r u
       (Full.Read.run (Full.incremental Full.driverRules) src.spec d
@@ -108,7 +108,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
     step as ⟨saved, eq⟩
     subst saved
-    step with trace.Trace.trace_push_spec s.log kw h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log kw h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done

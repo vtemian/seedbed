@@ -72,8 +72,8 @@ private theorem publish_spread (src : reader.Input) (s t : full.Parser) (f : Spr
     (lo : dots.span.start.val ≤ item.node.span.stop.val)
     (unpack : cursor.unpack x = ok (some item))
     (valid : item.Valid src.spec pos t v item.stop.val)
-    (tokens : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (specToken dots :: tr.tokens)) :
+    (tokens : trace.view t.log.entries =
+      trace.view s.log.entries ++ (Full.HintReport.atom (specToken dots) ++ tr.observed)) :
     after_spread t ⟨f, s.log.live, dots.span, full.project ctx⟩ (.Ok x) ⦃ next out =>
       Delivers src depth (cursorPost src pos s
         (f.target.finish ctx pos (specToken dots) (.hit v item.stop.val tr))) next out ⦄ := by
@@ -106,7 +106,7 @@ private theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.
     (f : SpreadForm) (ctx : Initial.Context) (dots : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [dots])
+    (ht : t.log.entries = s.log.entries ++ [trace.blank dots])
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken dots)) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (f.target.finish ctx q.pos.val (specToken dots)
@@ -129,7 +129,7 @@ private theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.
     cases err with
     | Pending d =>
       simp only [resume, after_spread]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -180,7 +180,7 @@ theorem spread_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f
       rw [WP.spec_ok]
       exact result
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint, Std.bind_ok]
-    step with trace.Trace.trace_push_spec s.log dots h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log dots h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done

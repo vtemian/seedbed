@@ -35,7 +35,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (depth : Nat) (ctx : In
   saved : head.saved = s.log.live
   ext : full.Extends s t
   valid : head.Valid src.spec t items
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {depth : Nat} {ctx : Initial.Context}
   {head after : Head} {items done : Initial.Items Full.Node} {first more : Initial.Derivation}
@@ -43,14 +43,14 @@ variable {src : reader.Input} {s t u : full.Parser} {depth : Nat} {ctx : Initial
 theorem Ready.advance (ready : Ready src s t depth ctx head items first)
     (ext : full.Extends t u) {stop : Nat}
     (rel : list.CommaRel src.spec head u after done stop)
-    (ht : u.log.tokens.map specToken = t.log.tokens.map specToken ++ more.tokens) :
+    (ht : trace.view u.log.entries = trace.view t.log.entries ++ more.observed) :
     Ready src s u depth ctx after done (first.append more) :=
   ⟨ready.mode.trans (congrArg specMode ext.1.symm), rel.2.2.2.1.trans ready.context,
     (congrArg UScalar.val rel.2.2.1).trans ready.level, rel.1.trans ready.saved,
-    ready.ext.trans ext, rel.2.2.2.2.2.2, by simp [ht, ready.tokens, Initial.Derivation.append]⟩
+    ready.ext.trans ext, rel.2.2.2.2.2.2, by simp [ht, ready.tokens]⟩
 
 theorem Ready.grow (ready : Ready src s t depth ctx head items first)
-    (ext : full.Extends t u) (ht : u.log.tokens = t.log.tokens) :
+    (ext : full.Extends t u) (ht : u.log.entries = t.log.entries) :
     Ready src s u depth ctx head items first :=
   ⟨ready.mode.trans (congrArg specMode ext.1.symm), ready.context, ready.level, ready.saved,
     ready.ext.trans ext, ready.valid.grow ext, by rw [ht, ready.tokens]⟩
@@ -70,7 +70,7 @@ theorem rejected_miss {d : Nat} {a : Initial.Reply Full.Delimited}
         let k ← failed .Miss
         ok (k, { t with log })) ⦃ next u => Delivers src d
       (relatedPost (dispatch.DelimitedValue src.spec) s a) next u ⦄ := by
-  apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
   simp only [failed, Std.bind_ok, WP.spec_ok]
   exact Delivers.done ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, miss⟩

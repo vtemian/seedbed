@@ -17,7 +17,7 @@ private theorem if_bare {α : Type} (a b : Bool) (x y : α) :
 private theorem bare_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (keyword : token.Token) (hc : q.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [keyword])
+    (ht : t.log.entries = s.log.entries ++ [trace.blank keyword])
     (hk : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken keyword)) :
     publish t ⟨keyword.span, q.context, .YieldExpression none none⟩ ⦃ next u =>
       Delivers src (q.depth.val + 1) (fun r out =>
@@ -83,7 +83,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       simp only [ite_eq_left accept]
       step as ⟨saved, eq⟩
       subst saved
-      step with trace.Trace.trace_push_spec s.log keyword h as ⟨r, log, hp⟩
+      step with trace.Trace.push_entries s.log keyword h as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
@@ -106,7 +106,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
         exact call_operand src s t q ctx keyword none hm hc h h32 ih ext ht hk
           (by intro x hx; cases hx)
       simp only [ite_eq_left star]
-      step with trace.Trace.trace_push_spec log next hv as ⟨r, log', hp⟩
+      step with trace.Trace.push_entries log next hv as ⟨r, log', hp⟩
       rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv', _, ht'⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
