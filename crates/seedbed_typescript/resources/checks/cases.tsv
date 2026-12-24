@@ -43,6 +43,10 @@ receiver/receiver_check__9.ts	ts	parameter_list.parameters	receiver_check.arrow	
 receiver/receiver_check__10.ts	ts	parameter_list.parameters	receiver_check.arrow	pass
 receiver/receiver_check__11.tsx	tsx	parameter_list.parameters	receiver_check.arrow	11:18
 receiver/receiver_check__12.tsx	tsx	parameter_list.parameters	receiver_check.arrow	pass
+receiver/receiver_check__13.ts	ts	parameter_list.parameters	receiver_check.accessor	16:23
+receiver/receiver_check__14.ts	ts	parameter_list.parameters	receiver_check.accessor	pass
+receiver/receiver_check__15.tsx	tsx	parameter_list.parameters	receiver_check.accessor	16:23
+receiver/receiver_check__16.tsx	tsx	parameter_list.parameters	receiver_check.accessor	pass
 jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
 jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
 jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
