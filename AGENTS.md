@@ -147,9 +147,10 @@ separate. As Rust checks land, register each implementation and add matching
 fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
 per registered alternative and mode.
 
-The full Rust parser runs 25 checks in `Full.JoinedCheck.active`. Use
-`make ts-checks ONLY=enum`, `ONLY=operator`, `ONLY=tuple`, `ONLY=index`,
-`ONLY=angle` or `ONLY=jsx` to select fixtures. The initial and full parsers
+The full Rust parser runs 57 checks in `Full.MethodCheck.active`. Use
+`make ts-checks ONLY=parameter` to select the parameter fixtures. The other
+full groups are `receiver`, `accessor`, `constructor`, `method`, `generator`,
+`enum`, `operator`, `tuple`, `index`, `angle` and `jsx`. The initial and full parsers
 each need a separate pair for duplicate JSX attributes. The full parser also
 checks empty initializers, comma expressions and the two module angle restrictions.
 
@@ -158,7 +159,7 @@ checks and the subset enabled in Rust. Keep the original priorities when
 filtering. For example, `enum_member_check.private_name` has priority 328.
 Compare all candidates at each visit before choosing a winner. For
 `type X={[k,]:T}` the trailing comma has the lower priority number, but the
-untyped parameter wins because it starts earlier. These 25 checks are
+untyped parameter wins because it starts earlier. These 57 checks are
 independent of the current regex diagnostic. The probe repeats their results
 for each regex context when comparing with the complete Lean traversal.
 
@@ -469,7 +470,8 @@ and UTF-8 byte range. Success returns the same source file.
 
 Use the original source bytes with `full::checked::run` and `Suite::new`.
 The file stores spans into that input. The `read` entry keeps them together.
-`Suite::candidates` collects operator, tuple and index signature issues plus
+`Suite::candidates` collects operator, tuple and index signature issues,
+one possible issue for each of the six signature and method groups and
 at most one enum, JSX or angle issue at each node. `merge_local` compares
 them with the current minimum in registry order. The stack limit applies
 only to the traversal path. Looking for duplicate names in a long JSX
@@ -481,6 +483,18 @@ layout or the correspondence in `tools/typescript/check_layouts/variants.map`.
 The generator writes the Rust tags and ordinary field readers, the Lean role
 list, and the proofs for ordinary fields. Keep the custom readers and proofs
 for forwarded fields, absorbed type arguments and synthetic children in sync.
+
+`tools/typescript/check_choices/ChoiceCatalogue.lean` reads the priorities
+from `Full.syntaxChecks`. `make ts-generate` writes the Lean groups and
+registration proofs, Rust issue constructors and their witnesses. The
+constructor check also gets its Rust implementation from `ChoicePlan.ctorPlan`.
+The other five implementations and their `FullChoice*Body.lean` proofs are
+handwritten. `make ts-grammar` detects stale, missing and untracked outputs.
+
+An object method failure suppresses the generator diagnostic at that same
+node. A class method can report both issues. Keep both candidates even if
+the star wins by byte position. Likewise, a rest parameter in a setter can
+trigger both a parameter and an accessor diagnostic.
 
 For the initial grammar, `parse(src, mode)` returns a tree through EOF or a parser
 error. `parse_checked(src, mode)`
