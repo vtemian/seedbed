@@ -13,7 +13,7 @@ def clauseKeyword : Node → Option TokenKind
   | .mk _ .heritageClause (.token kw _ _) _ => some kw
   | _ => none
 
-def clauseIssue (env : CheckEnv) (v : Visit) :
+def heritageClauseIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .heritage_check × Span) := do
   let .mk span .heritageClause (.token kw _ (.many xs .nil)) _ := v.node | none
   let owner := (← v.path.head?).parent
@@ -39,7 +39,7 @@ def clauseIssue (env : CheckEnv) (v : Visit) :
 def heritageIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .heritage_check × Span) := do
   let n := v.node
-  if n.kind == .heritageClause then clauseIssue env v
+  if n.kind == .heritageClause then heritageClauseIssue env v
   else
     guard (n.kind == .expressionWithTypeArguments)
     let expr ← n.atRole "expression"

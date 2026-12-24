@@ -39,13 +39,13 @@ def finish (env : CheckEnv) (start : Nat) (xs : Initial.Items Node) (which : Sta
 
 theorem clause (env : CheckEnv) (path : List Ancestor) (s : Span) (flags : Flags) (k : TokenKind)
     (hk : k ∈ [TokenKind.kwExtends, .kwImplements]) (xs : Initial.Items Node) :
-    clauseIssue env ⟨.mk s .heritageClause (.token k hk (.many xs .nil)) flags, path⟩ =
+    heritageClauseIssue env ⟨.mk s .heritageClause (.token k hk (.many xs .nil)) flags, path⟩ =
       path.head?.bind fun a => finish env s.start xs (stage a.parent.kind (k == .kwExtends)
         (prior s.start (k == .kwExtends) empty (a.parent.childrenAt "heritageClauses"))) := by
   cases path with
   | nil => rfl
   | cons a rest =>
-    simp only [prior_eq _ _ hk, List.head?_cons, Option.bind_some, clauseIssue, stage]
+    simp only [prior_eq _ _ hk, List.head?_cons, Option.bind_some, heritageClauseIssue, stage]
     generalize (a.parent.childrenAt "heritageClauses").takeWhile (·.span.start < s.start) = prior
     cases k == .kwExtends with
     | false =>
@@ -91,7 +91,7 @@ private theorem keywords {a : Node} {k : TokenKind} (h : clauseKeyword a = some 
 
 theorem classifier (env : CheckEnv) (v : Visit) :
     heritageIssue env v =
-      if v.node.kind == .heritageClause then clauseIssue env v
+      if v.node.kind == .heritageClause then heritageClauseIssue env v
       else if v.node.kind == .expressionWithTypeArguments then
         (v.node.atRole "expression").bind (element env v)
       else none := by
