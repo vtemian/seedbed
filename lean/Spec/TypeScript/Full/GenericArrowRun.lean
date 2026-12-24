@@ -1,33 +1,35 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ArrowFollowingRun
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-theorem eval_genericArrowDecision {r : Rule} {src : Source} {call : Call Value} {ctx : Context}
+theorem eval_genericArrowDecision {r : Rule} {src : Read.Input} {call : Call Value} {ctx : Context}
     {pos : Nat} :
-    eval src call ctx pos (genericArrowDecision (r := r)) =
-      arrowProbeReply src ctx pos true (scan src pos .normal ctx.mode) := by
-  cases hs : scan src pos .normal ctx.mode with
-  | error => simp [genericArrowDecision, tok, eval, hs, arrowProbeReply]
+    Doc.eval src.entry src.bytes call ctx pos (genericArrowDecision (r := r)) =
+      arrowProbeReply src ctx pos true (Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal) := by
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
+  | error => simp [genericArrowDecision, tok, Doc.eval, hs, arrowProbeReply]
   | ok left =>
     by_cases hl : left.kind = .less
-    case neg => simp [genericArrowDecision, tok, eval, hs, hl, arrowProbeReply]
-    cases hf : scan src left.span.stop .normal ctx.mode with
+    case neg => simp [genericArrowDecision, tok, Doc.eval, hs, hl, arrowProbeReply]
+    cases hf : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes left.span.stop .normal with
     | error =>
-      simp [genericArrowDecision, tok, Form.mapWithContext, eval, hs, hl, hf,
+      simp [genericArrowDecision, tok, Form.mapWithContext, Doc.eval, hs, hl, hf,
         arrowProbeReply, genericArrowAt]
     | ok first =>
       have opened : left.kind = .less ∧ left.kind ≠ .eof := ⟨hl, by rw [hl]; decide⟩
       cases mode : (ctx.mode == .ts)
       case true =>
-        simp only [genericArrowDecision, tok, Form.mapWithContext, eval, hs, ite_eq_left opened,
+        simp only [genericArrowDecision, tok, Form.mapWithContext, Doc.eval, hs, ite_eq_left opened,
           hf, mode, arrowProbeReply, ↓reduceIte, ite_eq_left hl, genericArrowAt]
-      simp only [genericArrowDecision, tok, Form.mapWithContext, referenceToken, eval,
+      simp only [genericArrowDecision, tok, Form.mapWithContext, referenceToken, Doc.eval,
         hs, ite_eq_left opened, hf, mode, arrowProbeReply, Bool.false_eq_true, ↓reduceIte,
         ite_eq_left hl, genericArrowAt]
       by_cases constant : first.kind = .kwConst
-      · cases hn : scan src first.span.stop .normal ctx.mode with
+      · cases hn : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes first.span.stop .normal with
         | error => simp [constant, hn]
         | ok name =>
           by_cases word : NameRole.property.accepts name.kind = true

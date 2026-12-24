@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.ArrowDecisionRun
 import Spec.TypeScript.Full.Incremental
 import Spec.TypeScript.Full.TypeKeywordEval
@@ -9,24 +10,24 @@ open Initial
 def delimitedTarget (generic : Bool) : Rule :=
   if generic then .generic_arrow_head else .parenthesized_head
 
-def delimitedHeadIssue (src : Source) (ctx : Context) (pos d : Nat) (isAsync generic : Bool) : Failure :=
+def delimitedHeadIssue (src : Read.Input) (ctx : Context) (pos d : Nat) (isAsync generic : Bool) : Failure :=
   if d = 0 then .exhausted
   else if isAsync then
-    match scan src pos .normal ctx.mode with
+    match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
     | .error e => .lexical e
     | .ok kw =>
       if !ctx.flags.typeProbe && (kw.flags.fixed || kw.flags.braced) then .syntaxError kw.span.start
       else .pending (delimitedTarget generic)
   else .pending (delimitedTarget generic)
 
-def delimitedIssue (src : Source) (ctx : Context) (pos d : Nat) (isAsync generic : Bool) : Failure :=
+def delimitedIssue (src : Read.Input) (ctx : Context) (pos d : Nat) (isAsync generic : Bool) : Failure :=
   match arrowDecisionReply src ctx pos isAsync generic with
   | .fail why => why
   | .hit .declined _ _ => .miss
   | .hit .possible _ _ => (delimitedHeadIssue src ctx pos d isAsync generic).speculate
   | .hit .definite _ _ => delimitedHeadIssue src ctx pos d isAsync generic
 
-variable {src : Source} {ctx : Context} {pos d stop : Nat} {tr : Derivation}
+variable {src : Read.Input} {ctx : Context} {pos d stop : Nat} {tr : Derivation}
   {isAsync generic : Bool} {v : ArrowDecision}
 
 theorem delimitedHeadIssue_committed :
@@ -35,7 +36,7 @@ theorem delimitedHeadIssue_committed :
   split
   · intro h; cases h
   split
-  · cases scan src pos .normal ctx.mode with
+  · cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
     | error => intro h; cases h
     | ok kw =>
       dsimp only
@@ -55,16 +56,16 @@ theorem arrowProbe_opener {item : ScanResult}
 
 theorem asyncArrow_opener (hit : arrowDecisionReply src ctx pos true generic = .hit v stop tr) :
     ∃ kw left,
-      scan src pos .normal ctx.mode = .ok kw ∧ kw.kind = .kwAsync ∧
-      scan src kw.span.stop .normal ctx.mode = .ok left ∧ left.precedingLineBreak = false ∧
+      Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok kw ∧ kw.kind = .kwAsync ∧
+      Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes kw.span.stop .normal = .ok left ∧ left.precedingLineBreak = false ∧
       left.kind = (if generic then .less else .leftParen) := by
   simp only [arrowDecisionReply, ↓reduceIte] at hit
-  cases hs : scan src pos .normal ctx.mode with
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => simp [hs] at hit
   | ok kw =>
     by_cases hk : kw.kind = .kwAsync
     case neg => simp [hs, hk] at hit
-    cases hn : scan src kw.span.stop .normal ctx.mode with
+    cases hn : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes kw.span.stop .normal with
     | error => simp [hs, hk, hn] at hit
     | ok left =>
       cases hl : left.precedingLineBreak

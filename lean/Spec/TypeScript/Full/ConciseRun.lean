@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Combinators
 import Spec.TypeScript.EvalPeek
 import Spec.TypeScript.EvalScope
@@ -10,59 +13,59 @@ open Initial
 def conciseBlockContext (ctx : Context) : Context :=
   ctx.enter (.functionBody (if ctx.flags.awaitContext then .asyncFunction else .ordinary))
 
-def conciseReply (src : Source) (call : Call Value) (ctx : Context) (pos : Nat) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+def conciseReply (src : Read.Input) (call : Call Value) (ctx : Context) (pos : Nat) : Reply Node :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .leftBrace then
       markReply .concise_body "block" pos (call .block (conciseBlockContext ctx) pos)
     else markReply .concise_body "expression" pos (call .assignment_expression ctx pos)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {t : Token}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {t : Token}
   {extra : Rule → Bool}
 
-private theorem eval_block_committed (hs : scan src pos .normal ctx.mode = .ok t)
-    (brace : t.kind = .leftBrace) : eval src call ctx pos block ≠ .fail .miss := by
+private theorem eval_block_committed (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
+    (brace : t.kind = .leftBrace) : Doc.eval src.entry src.bytes call ctx pos block ≠ .fail .miss := by
   have ne : t.kind ≠ .eof := by rw [brace]; decide
   dsimp only [block]
-  rw [eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval,
-    Form.delimited, eval, eval, tok, eval, hs]
+  rw [Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext, Doc.eval,
+    Form.delimited, Doc.eval, Doc.eval, tok, Doc.eval, hs]
   simp only [ite_eq_left (And.intro brace ne)]
-  rw [eval, eval_cut]
-  cases eval (owner := .block) src call ctx t.span.stop
+  rw [Doc.eval, Doc.eval_cut]
+  cases Doc.eval (owner := .block) src.entry src.bytes call ctx t.span.stop
       (.seq (.peek .normal) (.ref .statement_list)) with
   | fail why => cases why <;> simp [cutReply, markReply]
   | hit _ q =>
     dsimp only [cutReply]
-    rw [eval_cut]
-    cases eval (owner := .block) src call ctx q (requiredRight .rightBrace) with
+    rw [Doc.eval_cut]
+    cases Doc.eval (owner := .block) src.entry src.bytes call ctx q (requiredRight .rightBrace) with
     | fail why => cases why <;> simp [cutReply, markReply]
     | hit _ stop =>
-      simp only [cutReply, eval]
-      cases scan src stop .normal ctx.mode with
+      simp only [cutReply, Doc.eval]
+      cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes stop .normal with
       | error => simp [markReply]
       | ok next =>
         by_cases eq : next.kind = .equal <;> simp [eq, markReply]
 
-theorem incremental_block_committed (d : Nat) (hs : scan src pos .normal ctx.mode = .ok t)
+theorem incremental_block_committed (d : Nat) (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
     (brace : t.kind = .leftBrace) :
-    run (incremental extra) src d .block ctx pos ≠ .fail .miss := by
+    Read.run (incremental extra) src d .block ctx pos ≠ .fail .miss := by
   cases d with
-  | zero => simp [run]
+  | zero => simp [Read.run]
   | succ d =>
     cases enabled : extra .block with
-    | false => rw [run, incremental_pending rfl enabled]; simp
+    | false => rw [Read.incremental_pending rfl enabled]; simp
     | true =>
-      rw [run, incremental_step (body := block) enabled rfl]
-      exact eval_block_committed hs brace
+      rw [Read.incremental_step (body := block) enabled rfl (by decide), Read.eval]
+      exact eval_block_committed (src := src) hs brace
 
 private theorem eval_arrowBlock (commit : ∀ kind, call .block
     (ctx.enter (.functionBody kind)) pos ≠ .fail .miss) :
-    eval src call ctx pos arrowBlock = call .block (conciseBlockContext ctx) pos := by
+    Doc.eval src.entry src.bytes call ctx pos arrowBlock = call .block (conciseBlockContext ctx) pos := by
   cases active : ctx.flags.awaitContext with
-  | false => simp [arrowBlock, conciseBlockContext, eval, active]
+  | false => simp [arrowBlock, conciseBlockContext, Doc.eval, active]
   | true =>
-    simp only [arrowBlock, conciseBlockContext, eval, active, ↓reduceIte]
+    simp only [arrowBlock, conciseBlockContext, Doc.eval, active, ↓reduceIte]
     cases h : call .block (ctx.enter (.functionBody .asyncFunction)) pos with
     | hit => rfl
     | fail why =>
@@ -71,20 +74,20 @@ private theorem eval_arrowBlock (commit : ∀ kind, call .block
       all_goals rfl
 
 theorem eval_conciseReply
-    (commit : ∀ token, scan src pos .normal ctx.mode = .ok token → token.kind = .leftBrace →
+    (commit : ∀ token, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok token → token.kind = .leftBrace →
       ∀ kind, call .block (ctx.enter (.functionBody kind)) pos ≠ .fail .miss) :
-    eval src call ctx pos conciseBody = conciseReply src call ctx pos := by
-  rw [conciseBody, eval_choice, eval_tag, ite_eq_left (by rfl), eval_tag,
-    ite_eq_left (by rfl), eval_ref, eval, eval, nextKind, conciseReply]
-  cases hs : scan src pos .normal ctx.mode with
-  | error => simp [eval, hs, markReply, choiceReply]
+    Doc.eval src.entry src.bytes call ctx pos conciseBody = conciseReply src call ctx pos := by
+  rw [conciseBody, Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_tag,
+    ite_eq_left (by rfl), Doc.eval_ref, Doc.eval, Doc.eval, nextKind, conciseReply]
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
+  | error => simp [Doc.eval, hs, markReply, choiceReply]
   | ok token =>
-    rw [peek_guard _ hs]
+    rw [Doc.peek_guard _ hs]
     by_cases brace : token.kind = .leftBrace
     case neg => simp [brace, markReply, choiceReply]
     have committed := commit token hs brace
     simp only [beq_iff_eq, ite_eq_left brace]
-    rw [eval_cut, eval_arrowBlock committed]
+    rw [Doc.eval_cut, eval_arrowBlock (src := src) committed]
     cases h : call .block (conciseBlockContext ctx) pos with
     | hit => rfl
     | fail why =>
@@ -94,11 +97,11 @@ theorem eval_conciseReply
       all_goals rfl
 
 theorem run_incremental_concise_body (d : Nat) (on : extra .concise_body = true) :
-    run (incremental extra) src (d + 1) .concise_body ctx pos =
-      conciseReply src (run (incremental extra) src d) ctx pos := by
-  rw [run, incremental_step (body := conciseBody) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos conciseBody = _
-  apply eval_conciseReply
+    Read.run (incremental extra) src (d + 1) .concise_body ctx pos =
+      conciseReply src (Read.run (incremental extra) src d) ctx pos := by
+  rw [Read.incremental_step (body := conciseBody) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos conciseBody = _
+  apply eval_conciseReply (src := src)
   intro token hs brace kind
   exact incremental_block_committed (ctx := ctx.enter (.functionBody kind)) d hs brace
 
