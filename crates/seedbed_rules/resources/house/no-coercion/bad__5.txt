@@ -1,0 +1,4 @@
+2:12: str(), int() or float() of a keyed read (`x["key"]`, `x.get("key")`) works out the type of a value nobody parsed; parse the value once where it enters (decision 0022) and take the typed result
+6:12: str(), int() or float() of a keyed read (`x["key"]`, `x.get("key")`) works out the type of a value nobody parsed; parse the value once where it enters (decision 0022) and take the typed result
+11:16: str(), int() or float() of a keyed read (`x["key"]`, `x.get("key")`) works out the type of a value nobody parsed; parse the value once where it enters (decision 0022) and take the typed result
+14:8: str(), int() or float() of a keyed read (`x["key"]`, `x.get("key")`) works out the type of a value nobody parsed; parse the value once where it enters (decision 0022) and take the typed result

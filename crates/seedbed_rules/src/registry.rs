@@ -5,8 +5,11 @@ use crate::house::cognitive_complexity::COGNITIVE_COMPLEXITY;
 use crate::house::file_size::FILE_SIZE;
 use crate::house::function_size::FUNCTION_SIZE;
 use crate::house::interpolated_docstring::INTERPOLATED_DOCSTRING;
+use crate::house::named_intermediates::NAMED_INTERMEDIATES;
 use crate::house::names::NAMES;
+use crate::house::nested_sequences::NESTED_SEQUENCES;
 use crate::house::nesting::NESTING;
+use crate::house::no_coercion::NO_COERCION;
 use crate::house::no_comments::NO_COMMENTS;
 use crate::house::no_docstrings::NO_DOCSTRINGS;
 use crate::house::no_suppressions::NO_SUPPRESSIONS;
@@ -24,8 +27,11 @@ pub fn all() -> &'static [&'static Rule] {
         &FILE_SIZE,
         &FUNCTION_SIZE,
         &INTERPOLATED_DOCSTRING,
+        &NAMED_INTERMEDIATES,
         &NAMES,
+        &NESTED_SEQUENCES,
         &NESTING,
+        &NO_COERCION,
         &NO_COMMENTS,
         &NO_DOCSTRINGS,
         &NO_SUPPRESSIONS,

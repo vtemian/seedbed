@@ -7,11 +7,8 @@ import-contracts
 import-time-config
 indirection
 log-arguments
-named-intermediates
-nested-sequences
 no-any
 no-cast
-no-coercion
 no-deps-bags
 one-liners
 owned-literals
