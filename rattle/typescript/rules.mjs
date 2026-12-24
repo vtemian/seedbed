@@ -297,6 +297,29 @@ export function entryPoints(load = read) {
   }
 }
 
+export function missingDependencies(graph, local) {
+  const callers = new Map([...graph.keys()].map(name => [name, new Set()]))
+  for (const name of local) {
+    if (!graph.has(name)) throw Error('Unreachable evidence ' + name)
+  }
+  for (const [caller, sites] of graph) {
+    for (const { target } of sites) {
+      if (!callers.has(target)) throw Error('Unknown dependency ' + target)
+      callers.get(target).add(caller)
+    }
+  }
+  const missing = new Map()
+  for (const name of [...graph.keys()].sort()) {
+    if (!local.has(name)) missing.set(name, [name])
+  }
+  for (const [callee, path] of missing) {
+    for (const caller of callers.get(callee)) {
+      if (!missing.has(caller)) missing.set(caller, [caller, ...path])
+    }
+  }
+  return missing
+}
+
 export function compilerInventory(names, text = read('compiler-rules.tsv')) {
   const local = new Set(read('rules.tsv').trimEnd().split('\n').slice(1)
     .map(row => row.split('\t')).filter(([, scope]) => scope !== 'pending').map(([name]) => name))

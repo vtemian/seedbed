@@ -4,7 +4,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
 import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
-import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
+import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -1103,6 +1103,42 @@ test('the compiler inventory follows callbacks and source file reparsing', () =>
   for (const name of ['parseIsolatedEntityName2', 'parseJsonText2', 'parseTokenNodeJSDoc']) {
     assert.ok(!rules.includes(name), name)
   }
+})
+
+test('dependency coverage propagates through cycles and reports a shortest gap', () => {
+  const graph = new Map([
+    ['root', [{ target: 'loop' }, { target: 'binding' }]],
+    ['loop', [{ target: 'loop' }, { target: 'nested' }]],
+    ['nested', [{ target: 'loop' }, { target: 'binding' }]],
+    ['binding', [{ target: 'annotation' }]],
+    ['annotation', []],
+    ['independent', [{ target: 'independent' }]]
+  ])
+  const local = new Set(graph.keys())
+  assert.equal(missingDependencies(graph, local).size, 0)
+  local.delete('annotation')
+  const gaps = missingDependencies(graph, local)
+  assert.deepEqual(gaps.get('root'), ['root', 'binding', 'annotation'])
+  assert.deepEqual(gaps.get('loop'), ['loop', 'nested', 'binding', 'annotation'])
+  assert.equal(gaps.has('independent'), false)
+  assert.equal(gaps.size, 5)
+  local.add('annotation')
+  local.delete('loop')
+  assert.deepEqual(missingDependencies(graph, local).get('nested'), ['nested', 'loop'])
+  assert.throws(() => missingDependencies(graph, new Set(['other'])), /Unreachable evidence/)
+  graph.delete('loop')
+  assert.throws(() => missingDependencies(graph, local), /Unknown dependency/)
+})
+
+test('variable declaration list depends transitively on the annotation via its callback', () => {
+  const graph = compilerGraph()
+  const local = new Set(graph.keys())
+  local.delete('parseTypeAnnotation')
+  const gaps = missingDependencies(graph, local)
+  assert.deepEqual(gaps.get('parseVariableDeclarationList'), [
+    'parseVariableDeclarationList', 'parseVariableDeclaration', 'parseTypeAnnotation'
+  ])
+  assert.ok(gaps.has('parseSourceFileWorker'))
 })
 
 test('all upstream rules link to known contracts or explain their status', () => {
