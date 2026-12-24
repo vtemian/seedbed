@@ -226,3 +226,7 @@ flow/switch__1.ts	ts	switch_statement.switch	switch.duplicate_default	18:33
 flow/switch__2.ts	ts	switch_statement.switch	switch.duplicate_default	pass
 flow/switch__1.tsx	tsx	switch_statement.switch	switch.duplicate_default	18:33
 flow/switch__2.tsx	tsx	switch_statement.switch	switch.duplicate_default	pass
+flow/throw__1.ts	ts	statement.throw	throw.line_break	5:5
+flow/throw__2.ts	ts	statement.throw	throw.line_break	pass
+flow/throw__1.tsx	tsx	statement.throw	throw.line_break	5:5
+flow/throw__2.tsx	tsx	statement.throw	throw.line_break	pass
