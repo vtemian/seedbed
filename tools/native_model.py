@@ -4841,6 +4841,20 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_end(target):
+    optional = "(λ v items. (known.optional-end.result, known.optional-end.ensures.model, "
+    finish = {
+        "-then-not-at": optional + "inr (grind default_tactic)))",
+        "": optional + """inl (grind default_tactic,
+            grind only (pos, items, known.mapping_node.ensures.model))))""",
+    }
+    calls = child_call("parse_items_pattern", finish)
+    name = "mapping_items_only"
+    paths(target, "parser/pattern", name, pattern_signature(name).removeprefix("pub(super) "),
+          "PatternEnd", "Only", "mapping_items_model", tuple(k for k in calls if k), MEMO_ARGS[:-1],
+          recursive=True, evidence={k: f"(λ p pos. (known.requires, {v}))" for k, v in calls.items()})
+
+
 def pattern_mapping(target):
     header = """fn mapping_node(
     state: &mut Parser,
@@ -6746,7 +6760,9 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather", "PatternMapping", "RadixDigits", "NumberGroups", "NumberWords",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
+               "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
+               "PatternMapping", "PatternEnd", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6938,6 +6954,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_loop(target)
     pattern_gather(target)
     pattern_mapping(target)
+    pattern_end(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

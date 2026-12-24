@@ -2904,6 +2904,11 @@ stores the remaining keys before the values, and preserves the
 optional rest name in `MatchMapping`. Either list allocation can
 return an error before the final node is built.
 
+`linked/PatternEnd.antt` compares the mapping alternative with items
+and no rest capture. It starts one token past the opening brace,
+accepts an optional comma and requires the closing brace before
+building the node. Its start position remains the opening brace.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

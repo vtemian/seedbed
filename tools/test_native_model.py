@@ -3728,6 +3728,23 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_mapping_items_only_uses_the_optional_comma_before_the_brace(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.pattern_end(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-found", "-else-found", "-then-not-at", ""):
+            key = f"mapping_items_only-returns{suffix}-clause-model known ="
+            term = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.requires", term)
+            self.assertIn("known.parse_items_pattern-found.ensures.model", term)
+            self.assertEqual("known.optional-end.ensures.model" in term, suffix in ("-then-not-at", ""))
+            self.assertEqual("known.mapping_node.ensures.model" in term, not suffix)
+
     def test_mapping_node_filters_keys_before_writing_either_list(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()
