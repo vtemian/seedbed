@@ -66,7 +66,7 @@ private def family : full.Kind → Family
     .ValueSetter .. | .MethodDeclaration .. |
     .FunctionDeclaration .. | .FunctionExpression .. |
     .ConstructorType .. | .Parameter .. | .ModifiedParameter .. | .TypeParameter .. |
-    .ThisParameter .. | .SingleParameter .. | .MethodSignature .. |
+    .ThisParameter .. | .JsDocParameter .. | .SingleParameter .. | .MethodSignature .. |
     .PropertySignature .. => .signature
   | .LoopDeclarations .. | .VariableStatement .. | .VariableDeclaration .. |
     .BindingElement .. | .ForStatement .. | .ForOfStatement .. | .SwitchStatement .. |
@@ -271,6 +271,14 @@ private theorem inspect_signature {src : Source} {t : Table} {table : full.Table
     case ThisParameter =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
       exact h.thisParameter span.start _ hf
+    case JsDocParameter =>
+      obtain ⟨_, «name», step⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, ty, rfl⟩ := Option.map_eq_some_iff.mp step
+      constructor
+      · erw [Full.Node.completeNames_mk]
+        simpa [Full.Fields.children] using! (h.optional «name»).combine (h.child ty)
+      · rw [Full.Node.parameterBody]
+        simpa [Full.Fields.children] using! (h.optional «name»).combine (h.child ty)
     case SingleParameter =>
       obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd
       constructor

@@ -815,6 +815,14 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolveOptional t dots).bind fun d => (resolve t label).bind fun id =>
         (resolveOptional t question).bind fun q => (resolve t ty).map fun child =>
           .mk span .namedTupleMember (.optional d (.child id (.optional q (.child child .nil)))) flags
+    | .JsDocParameter «name» ty =>
+      (resolveOptional t «name»).bind fun id => (resolve t ty).map fun child =>
+        .mk span .parameter (.optionalMany none (.optional none (.optional id
+          (.optional none (.optional (some child) (.optional none .nil)))))) flags
+    | .JsDocVariadicType i => (resolve t i).map fun child =>
+      .mk span .jSDocVariadicType (.child child .nil) flags
+    | .JsDocOptionalType i => (resolve t i).map fun child =>
+      .mk span .jSDocOptionalType (.child child .nil) flags
     | .JsDocNullableType i isPostfix => (resolve t i).map fun value =>
       .mk span .jSDocNullableType (.child value (.flag isPostfix .nil)) flags
     | .JsDocNonNullableType i isPostfix => (resolve t i).map fun value =>
