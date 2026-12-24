@@ -18,7 +18,7 @@ pub(super) enum Form {
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum Marker {
+pub(super) enum Tag {
     None,
     Attribute,
     Child(NodeId),
@@ -28,7 +28,7 @@ pub(super) struct Head {
     saved: usize,
     start: usize,
     q: Request,
-    marker: Marker,
+    marker: Tag,
 }
 
 fn accepts(src: &[u8], state: &Parser, pos: usize, form: Form, goal: Goal) -> bool {
@@ -66,12 +66,12 @@ fn marker(
     state: &mut Parser,
     q: Request,
     form: Form,
-) -> Result<(Marker, usize), ParseError> {
+) -> Result<(Tag, usize), ParseError> {
     match form {
-        Form::Container => Ok((Marker::None, q.pos)),
+        Form::Container => Ok((Tag::None, q.pos)),
         Form::Attribute => {
             let span = import_token::take(src, state, q.pos, TokenKind::Ellipsis, Mode::Required)?;
-            Ok((Marker::Attribute, span.stop))
+            Ok((Tag::Attribute, span.stop))
         }
         Form::Child => {
             let t = match scan(src, q.pos, Goal::Normal, state.mode) {
@@ -80,7 +80,7 @@ fn marker(
                 Err(e) => return Err(ParseError::Lexical(e)),
             };
             let item = record(state, q.context, t, Kind::DotDotDotToken)?;
-            Ok((Marker::Child(item.id), item.span.stop))
+            Ok((Tag::Child(item.id), item.span.stop))
         }
     }
 }
@@ -138,28 +138,28 @@ fn close(src: &[u8], state: &mut Parser, head: Head, pos: usize, kind: Kind) -> 
     )
 }
 
-pub(super) fn finish(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn finish(src: &[u8], s: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(item) => {
                 let value = item.node.id;
                 let kind = match head.marker {
-                    Marker::None => Kind::JsxExpression(None, Some(value)),
-                    Marker::Child(id) => Kind::JsxExpression(Some(id), Some(value)),
-                    Marker::Attribute => Kind::JsxSpreadAttribute(value),
+                    Tag::None => Kind::JsxExpression(None, Some(value)),
+                    Tag::Child(id) => Kind::JsxExpression(Some(id), Some(value)),
+                    Tag::Attribute => Kind::JsxSpreadAttribute(value),
                 };
-                close(src, state, head, item.stop, kind)
+                close(src, s, head, item.stop, kind)
             }
             None => Step::Done(Ok(x)),
         },
         Err(StageError::Parse(ParseError::Miss)) => {
             let pos = head.q.pos;
             match head.marker {
-                Marker::None => close(src, state, head, pos, Kind::JsxExpression(None, None)),
-                Marker::Attribute | Marker::Child(_) => missing_expression(src, state, pos),
+                Tag::None => close(src, s, head, pos, Kind::JsxExpression(None, None)),
+                Tag::Attribute | Tag::Child(_) => missing_expression(src, s, pos),
             }
         }
-        Err(StageError::Pending(target)) => pending(state, head.saved, target),
+        Err(StageError::Pending(target)) => pending(s, head.saved, target),
         Err(e) => Step::Done(Err(e)),
     }
 }
