@@ -1,13 +1,21 @@
 use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
-use crate::parser::keyword_head::{parse_identifier_or_keyword, required_property};
-use crate::parser::primary::{parse_identifier_reference, record};
-use crate::scanner::scan;
+use crate::parser::keyword_head::{read_identifier_or_keyword, read_required_property};
+use crate::parser::primary::{read_identifier_reference, record};
+use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, Token, TokenKind};
 
 pub(super) fn export_string(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_export_string(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_export_string(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -30,6 +38,14 @@ pub fn parse_module_export_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
+    read_module_export_name(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_module_export_name(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     if request.depth == 0 {
         return Err(ParseError::Exhausted);
     }
@@ -37,14 +53,22 @@ pub fn parse_module_export_name(
         depth: request.depth - 1,
         ..request
     };
-    match parse_identifier_or_keyword(src, state, inner) {
-        Err(ParseError::Miss) => export_string(src, state, request),
+    match read_identifier_or_keyword(src, state, inner) {
+        Err(ParseError::Miss) => read_export_string(src, state, request),
         result => result,
     }
 }
 
 pub fn parse_namespace_segment(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_namespace_segment(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_namespace_segment(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -62,7 +86,7 @@ pub fn parse_namespace_segment(
             ..request
         };
         state.log.push(dot)?;
-        required_property(src, state, inner)
+        read_required_property(src, state, inner)
     } else {
         Err(ParseError::Miss)
     }
@@ -73,6 +97,14 @@ pub fn parse_single_parameter(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
+    read_single_parameter(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_single_parameter(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     if request.depth == 0 {
         return Err(ParseError::Exhausted);
     }
@@ -80,7 +112,7 @@ pub fn parse_single_parameter(
         depth: request.depth - 1,
         ..request
     };
-    let name = parse_identifier_reference(src, state, inner)?;
+    let name = read_identifier_reference(src, state, inner)?;
     state.push(Node {
         span: name.span,
         context: request.context,
@@ -106,6 +138,14 @@ fn record_property(
 
 pub fn parse_property_access(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_property_access(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_property_access(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -276,5 +316,70 @@ mod tests {
         ));
         assert_eq!(hash.span.stop, 3);
         assert_eq!(state.log.checkpoint(), 2);
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn logical_property_lookahead_keeps_the_following_line_break() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let q = Request {
+                pos: 1,
+                ..request(2)
+            };
+            assert!(matches!(
+                super::read_property_access(active(b"x\n* #k next"), &mut state, q),
+                Err(ParseError::Miss)
+            ));
+            assert!(matches!(
+                super::read_property_access(active(b"x\n* #k/*"), &mut state, q),
+                Err(ParseError::Lexical(LexError::UnterminatedComment {
+                    offset: 8
+                }))
+            ));
+            assert_eq!(state.log.checkpoint(), 0);
+            let Ok(item) = super::read_property_access(active(b"x\n* #k\n* next"), &mut state, q)
+            else {
+                panic!("expected item")
+            };
+            assert_eq!((item.span.start, item.span.stop), (4, 6));
+            assert!(matches!(
+                state.node(item.id).unwrap().kind,
+                Kind::PrivateIdentifier
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(0).unwrap().preceding_line_break());
+        }
+    }
+
+    #[test]
+    fn logical_segments_and_parameters_use_the_active_reader_at_every_depth() {
+        let q = Request {
+            pos: 1,
+            ..request(3)
+        };
+        let mut state = Parser::empty(Mode::Ts);
+        let Ok(string) = super::read_module_export_name(active(b"x\n* 'p'"), &mut state, q) else {
+            panic!("expected string")
+        };
+        assert_eq!((string.span.start, string.span.stop), (4, 7));
+        let Ok(segment) =
+            super::read_namespace_segment(active(b"x\n* .\n* default"), &mut state, q)
+        else {
+            panic!("expected segment")
+        };
+        assert_eq!((segment.span.start, segment.span.stop), (8, 15));
+        let Ok(arg) = super::read_single_parameter(active(b"x\n* id"), &mut state, q) else {
+            panic!("expected arg")
+        };
+        assert_eq!((arg.span.start, arg.span.stop), (4, 6));
+        assert_eq!(state.log.checkpoint(), 4);
+        assert!(state.log.token(1).unwrap().kind == TokenKind::Dot);
     }
 }
