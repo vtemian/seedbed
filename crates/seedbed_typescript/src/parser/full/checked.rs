@@ -212,5 +212,5 @@ pub fn read(src: &[u8], kind: FileKind, depth: usize, limit: usize) -> Result<So
 }
 
 #[cfg(test)]
-#[path = "checked_tests.rs"]
+#[path = "../../../tests/unit/parser/full/checked_tests.rs"]
 mod tests;

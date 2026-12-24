@@ -224,4 +224,5 @@ pub fn source_hints(src: &[u8], pass: &FirstPass, depth: usize) -> Result<Hints,
 }
 
 #[cfg(test)]
+#[path = "../../../tests/unit/parser/full/file_hints/tests.rs"]
 mod tests;

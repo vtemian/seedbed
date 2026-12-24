@@ -1061,5 +1061,5 @@ pub(super) fn from_table(
 }
 
 #[cfg(test)]
-#[path = "file_module_tests.rs"]
+#[path = "../../../tests/unit/parser/full/file_module_tests.rs"]
 mod tests;

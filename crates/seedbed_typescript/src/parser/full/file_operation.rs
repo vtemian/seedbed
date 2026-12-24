@@ -50,5 +50,5 @@ pub fn read_choices(
 }
 
 #[cfg(test)]
-#[path = "file_operation_tests.rs"]
+#[path = "../../../tests/unit/parser/full/file_operation_tests.rs"]
 mod tests;
