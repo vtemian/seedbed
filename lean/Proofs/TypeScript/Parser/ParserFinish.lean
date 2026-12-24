@@ -2,6 +2,7 @@ import Proofs.TypeScript.Parser.ParserExpandTrace
 import Proofs.TypeScript.Parser.ParserInput
 import Proofs.TypeScript.Parser.Dispatch
 import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.JSDocHintReply
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.reader
@@ -17,6 +18,7 @@ variable {src : Input} {s t : full.Parser} {pos : Nat} {m : Mode} {a : Initial.R
   {x : dispatch.Value}
 
 theorem finish_spec (h : s.log.Valid) (hm : m = specMode t.mode)
+    (stable : Full.Read.StableReply src.spec.bytes m a)
     (post : dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (.Ok x) t a) :
     finish src t.mode t.log s.log.live ⦃ r log =>
       dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (finishReply x r)
@@ -28,7 +30,8 @@ theorem finish_spec (h : s.log.Valid) (hm : m = specMode t.mode)
   subst m
   obtain ⟨ext, value, stop, tr, rfl, relation, seen⟩ := post
   unfold finish
-  apply WP.spec_mono (expand_spec bytes t.mode s.log t.log h ext.2.1 ext.2.2.2 seen)
+  apply WP.spec_mono (expand_spec bytes t.mode s.log t.log h ext.2.1 ext.2.2.2
+    seen (stable value stop tr rfl))
   rintro ⟨r, log⟩ ⟨valid, more, done⟩
   have grow : full.Extends s { t with log } := ⟨ext.1, valid, ext.2.2.1, more⟩
   rcases done with ⟨rfl, size⟩ | ⟨rfl, physical⟩
@@ -57,12 +60,15 @@ theorem finish_error {e : dispatch.StageError}
     all_goals rw [fail]; rfl
 
 theorem finish_rollback (h : s.log.Valid) (hm : m = specMode t.mode)
+    (stable : Full.Read.StableReply src.spec.bytes m a)
     (post : dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (.Ok x) t a) :
     (do let (_, log) ← finish src t.mode t.log s.log.live
         trace.Trace.rewind log s.log.live) ⦃ out =>
       out.Valid ∧ out.live = s.log.live ∧ out.tokens = s.log.tokens ⦄ := by
-  apply WP.spec_bind (finish_spec (src := src) h hm post)
+  apply WP.spec_bind (finish_spec (src := src) h hm stable post)
   rintro ⟨r, log⟩ ⟨ext, _⟩
-  exact trace.Trace.rollback h ext.2.1 ext.2.2.2
+  apply WP.spec_mono (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
+  rintro log ⟨valid, same, entries⟩
+  exact ⟨valid, same, congrArg (List.map trace.Slot.token) entries⟩
 
 end seedbed_typescript.parser.reader

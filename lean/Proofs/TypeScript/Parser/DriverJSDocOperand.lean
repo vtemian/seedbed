@@ -71,7 +71,8 @@ private theorem operand_spec (a : Ready src s head ctx)
       (by rw [same]; exact pre.tokens tokens _)
 
 theorem Ready.call_operand (a : Ready src s head ctx) (ext : full.Extends s t)
-    (pre : Leading s t head dots) :
+    (pre : Leading s t head dots)
+    (stable : Full.Read.StableReply src.spec.bytes ctx.mode (operandResult src head ctx dots)) :
     returns src s head ctx (operandResult src head ctx dots)
       (.Doc (.Node .TypeOrPredicate) { head.q with pos := operandPos head dots }
         (.Types (.DocTyped head (dots.map (·.span)))) head.q.pos) t := by
@@ -87,6 +88,6 @@ theorem Ready.call_operand (a : Ready src s head ctx) (ext : full.Extends s t)
   apply WP.spec_bind (operand_spec a ext pre post)
   rintro ⟨k, out⟩ ⟨answer, rfl, done⟩
   simp only [a.saved]
-  exact leave_spec (src := src) a.valid (a.modeAt done.1) done
+  exact leave_spec (src := src) a.valid (a.modeAt done.1) stable done
 
 end seedbed_typescript.parser.driver.jsdoc_type
