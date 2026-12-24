@@ -24,6 +24,6 @@ pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use CaseError, InCla
 pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use control, Import, Export, Declaration, Statement, Invalid
 pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use ImportFollower, Restricted, Misplaced, misplaced, BodyError
 pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use ListError, Start, Lead, Produces, NonEnum, Variables, Outcome
-pub from Rattle.seedbed_typescript.specs.JumpRules 256 use jump, JumpKind, JumpTail, HasOperand, Payload, Jump, operand-error
+pub from Rattle.seedbed_typescript.specs.JumpRules 256 use jump, JumpKind, JumpTail, HasOperand, Payload, Jump, operand-error, unfinished, standalone
 pub from Rattle.seedbed_typescript.specs.JumpRules 256 use separator-error, jumped, child, Jumps, VariableStatement
 pub from Rattle.seedbed_typescript.specs.Grammar use last, Span, Root, enter

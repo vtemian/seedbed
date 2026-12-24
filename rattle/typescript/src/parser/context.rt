@@ -1,9 +1,10 @@
 use super::*;
-use crate::ascii::byte_at;
+use crate::ascii::{byte_at, is_part};
 use crate::lexer::{marker, wide_space};
 use crate::name::{allowed, decode, escaped};
 
 ghost { use Rattle.seedbed_typescript.specs.JsxOpeningError as opening };
+ghost { use Rattle.seedbed_typescript.specs.ClosingTag as closing_tag };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
@@ -346,7 +347,7 @@ fn attributes(p: &mut Parser) -> Step
             if p.eat(EQUALS) {
                 if p.at(OPEN_BRACE) {
                     jsx_expression(p, true, false)?;
-                } else if p.at(LESS_THAN) {
+                } else if p.at(LESS_THAN) && !closing_slash(p) {
                     let start = p.token.start;
                     let jsx = p.tsx;
                     parse_jsx(p)?;
@@ -413,10 +414,26 @@ fn text_end(s: &[u8], start: usize) -> (usize, Option<Diagnostic>)
 }
 
 #[total]
+fn closes(s: &[u8], start: usize) -> bool
+    ensures { (result ≡ true) ↔ closing_tag.Remaining s.now start }
+{
+    let mut i = start;
+    while i < s.len() {
+        if s[i] == b'<' && byte_at(s, i + 1) == b'/' {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+#[total]
 fn child_error(p: &Parser, missing: Diagnostic, error: Diagnostic) -> Diagnostic
     ensures choice { jsx.ChildError p.now missing error result }
 {
-    if error.code != 2321 && matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
+    if error.code != 2321 && (matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA)
+        || !closes(p.source, error.offset))
+    {
         return missing;
     }
     error
@@ -565,13 +582,96 @@ fn jsx_type_error(p: &Parser, name: usize, error: Diagnostic) -> Diagnostic
 }
 
 #[total]
-fn jsx_attribute_error(p: &Parser, name: usize, error: Diagnostic) -> Diagnostic
-    ensures choice { opening.Diagnosis name p.now error result }
+fn declared(p: &Parser, first: usize) -> bool
+    ensures { (result ≡ true) ↔ opening.Declared first p.now }
 {
-    if error.code != 1003 || error.offset != p.token.start || !closing_slash(p) {
+    if first == 0 || first > p.nodes.len() || p.nodes[first - 1].kind != IDENTIFIER {
+        return false;
+    }
+    let mut i = p.nodes[first - 1].start;
+    while i > 0 && matches!(byte_at(p.source, i - 1), 9..=13 | 32) {
+        i -= 1;
+    }
+    i > 0 && is_part(byte_at(p.source, i - 1))
+}
+
+#[total]
+fn nth_is(p: &Parser, n: usize, kind: usize) -> bool
+    ensures { (result ≡ true) ↔ opening.Peek p.now n kind }
+{
+    p.nth(n) == kind
+}
+
+#[total]
+fn nth_operand(p: &Parser) -> bool
+    ensures { (result ≡ true) ↔ opening.Operand p.now }
+{
+    let next = p.nth(1);
+    is_name(next) || next == NUMERIC_LITERAL
+}
+
+#[total]
+fn spread_angle(p: &Parser) -> bool
+    ensures { (result ≡ true) ↔ opening.Ahead p.now }
+{
+    p.at(DOT_DOT_DOT) && nth_is(p, 1, LESS_THAN) && !nth_is(p, 2, SLASH)
+}
+
+#[total]
+fn adjacent_jsx(p: &Parser, first: usize, depth: usize, error: Diagnostic) -> bool
+    requires { depth ≤ 256 }
+    ensures { (result ≡ true) ↔ opening.Adjacent first depth p.now error }
+{
+    if depth > 4 || error.offset != p.token.start {
+        return false;
+    }
+    if error.code == 1003 {
+        return p.depth == depth && p.at(LESS_THAN) && !closing_slash(p);
+    }
+    error.code == 1109 && p.depth == depth + 2 && spread_angle(p) && declared(p, first)
+}
+
+#[total]
+fn jsx_follow(p: &Parser) -> bool
+    ensures { (result ≡ true) ↔ opening.Follow p.now }
+{
+    nth_is(p, 1, LESS_THAN) || (nth_operand(p) && nth_is(p, 2, LESS_THAN))
+}
+
+#[total]
+fn jsx_resume(p: &Parser, depth: usize, error: Diagnostic) -> usize
+    requires { depth ≤ 256 }
+    ensures { opening.Found depth p.now error result }
+{
+    if closing_slash(p) {
+        if matches!(error.code, 1003 | 1145) || (depth <= 4
+            && ((error.code == 1005 && p.depth == depth) || (error.code == 1109 && p.depth < depth + 4))) {
+            return p.token.end + 1;
+        }
+        return p.source.len();
+    }
+    if depth > 4 || !p.at(GREATER_THAN) || error.code != 1109 || p.depth >= depth + 4 || !jsx_follow(p) {
+        return p.source.len();
+    }
+    let next = attribute_end(p.source, p.token.end, b'<');
+    if next < p.source.len() && byte_at(p.source, next + 1) == b'/' { next + 2 } else { p.source.len() }
+}
+
+#[total]
+fn jsx_attribute_error(p: &Parser, name: usize, top: Mark, depth: usize, error: Diagnostic) -> Diagnostic
+    requires { depth ≤ 256 }
+    ensures choice { opening.Diagnosis name top depth p.now error result }
+{
+    if adjacent_jsx(p, top.first, depth, error) {
+        return Diagnostic { code: 2657, offset: top.start };
+    }
+    if error.offset != p.token.start {
         return error;
     }
-    let start = p.token.end + 1;
+    let start = jsx_resume(p, depth, error);
+    if start >= p.source.len() {
+        return error;
+    }
     let close = attribute_end(p.source, start, b'>');
     let slash = attribute_end(p.source, start, b'/');
     let next = attribute_end(p.source, start, b'<');
@@ -591,6 +691,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.enter()?;
+    let depth = p.depth;
     let mark = p.mark();
     let full_start = p.end;
     p.expect(LESS_THAN)?;
@@ -601,14 +702,14 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
     if !fragment {
         tag_name(p, true)?;
         last = p.nodes.len();
-        if p.at(LESS_THAN) {
+        if p.at(LESS_THAN) && !closing_slash(p) {
             if let Err(error) = parse_type_arguments(p) {
                 return Err(jsx_type_error(p, name, error));
             }
         }
         prove! { links.JsxNamed args.p.old first last name p.old };
         if let Err(error) = attributes(p) {
-            return Err(jsx_attribute_error(p, name, error));
+            return Err(jsx_attribute_error(p, name, mark, depth, error));
         }
         if p.eat(SLASH) {
             p.expect(GREATER_THAN)?;
@@ -646,7 +747,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
 
 #[cfg(test)]
 mod tests {
-    use super::{Diagnostic, Parser, jsx_attribute_error, parse, significant};
+    use super::{Diagnostic, Mark, Parser, jsx_attribute_error, parse, significant};
 
     #[test]
     fn generic_opening_needs_its_own_angle() {
@@ -676,9 +777,9 @@ mod tests {
                 schedule: &[], left: 0, reparsing: false,
                 doc: false, doc_token: false,
             };
-            let answer = jsx_attribute_error(&p, 0, Diagnostic { code, offset: 1 });
+            let answer = jsx_attribute_error(&p, 0, Mark { first: 0, start: 0 }, p.depth, Diagnostic { code, offset: 1 });
             assert_eq!(answer.code, expected);
-            assert_eq!(answer.offset, if expected == 17008 { 0 } else { 1 });
+            assert_eq!(answer.offset, if expected == code { 1 } else { 0 });
         }
         check(b"A</A>", 1003, 17008);
         check(b"A</>", 1003, 17008);
@@ -687,6 +788,6 @@ mod tests {
         check(b"A</A", 1003, 1003);
         check(b"A</A/>", 1003, 1003);
         check(b"A</A></A>", 1003, 1003);
-        check(b"A< /A>", 1003, 1003);
+        check(b"A< /A>", 1003, 2657);
     }
 }

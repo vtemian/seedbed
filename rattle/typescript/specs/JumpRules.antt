@@ -1,6 +1,8 @@
 from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod JumpRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.StatementForms use nameError
+from Rattle.seedbed_typescript.specs.TagError use Unfinished, thrown
 from RattleGenerated.Prelude use length, inl, inr
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Semicolon, close, enter, mark
 from Rattle.seedbed_typescript.specs.VariableRules cap use Variables as Declarations
@@ -38,10 +40,17 @@ abbrev pub resume : Parser → Parser → Parser
 resume a p = record p { no_in = a.no_in }
 
 pub data Jump (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    operand-error : {q b : Parser} {e : Diagnostic} → Skip (allow-in a) q →
-        Payload (jump a.token.kind) q b (Err e) → Jump m a b (Err e)
-    separator-error : {q u b : Parser} {e : Diagnostic} → Skip (allow-in a) q →
-        Payload (jump a.token.kind) q u (Ok tt) → Semicolon u b (Err e) → Jump m a b (Err e)
+    operand-error : {q b : Parser} {d e : Diagnostic} → Skip (allow-in a) q →
+        Payload (jump a.token.kind) q b (Err d) → e ≡ thrown (jump a.token.kind) q b d → Jump m a b (Err e)
+    unfinished : {q b : Parser} {e : Diagnostic} → Skip (allow-in a) q →
+        Payload (jump a.token.kind) q b (Ok tt) → Unfinished (jump a.token.kind) q b →
+        ¬ (q.token.kind ≡ 138) → e ≡ nameError q.token.kind q.token.start b → Jump m a b (Err e)
+    standalone : {q u b : Parser} → Skip (allow-in a) q → Payload (jump a.token.kind) q u (Ok tt) →
+        Unfinished (jump a.token.kind) q u → q.token.kind ≡ 138 →
+        b ≡ close m (jump a.token.kind) (resume a u) → Jump m a b (Ok tt)
+    separator-error : {q u b : Parser} {d e : Diagnostic} → Skip (allow-in a) q →
+        Payload (jump a.token.kind) q u (Ok tt) → ¬ (Unfinished (jump a.token.kind) q u) →
+        Semicolon u b (Err d) → e ≡ thrown (jump a.token.kind) q b d → Jump m a b (Err e)
     jumped : {q u v b : Parser} → Skip (allow-in a) q → Payload (jump a.token.kind) q u (Ok tt) →
         Semicolon u v (Ok tt) → b ≡ close m (jump a.token.kind) (resume a v) → Jump m a b (Ok tt)
 
@@ -66,8 +75,10 @@ abbrev pub PayloadChild : ℕ → Parser → Parser → Step → Goal → Type 0
 PayloadChild k a b r g = HasOperand k a × g ≡ seq true a b r
 
 abbrev pub JumpChild : {m : Mark} {a b : Parser} {r : Step} → Jump m a b r → Goal → Type 0
-JumpChild {a = a} (operand-error {q} {b} {e} _ _) = PayloadChild (jump a.token.kind) q b (Err e)
-JumpChild {a = a} (separator-error {q} {u} _ _ _) = PayloadChild (jump a.token.kind) q u (Ok tt)
+JumpChild {a = a} (operand-error {q} {b} {d} _ _ _) = PayloadChild (jump a.token.kind) q b (Err d)
+JumpChild {a = a} (unfinished {q} {b} _ _ _ _ _) = PayloadChild (jump a.token.kind) q b (Ok tt)
+JumpChild {a = a} (standalone {q} {u} _ _ _ _ _) = PayloadChild (jump a.token.kind) q u (Ok tt)
+JumpChild {a = a} (separator-error {q} {u} _ _ _ _ _) = PayloadChild (jump a.token.kind) q u (Ok tt)
 JumpChild {a = a} (jumped {q} {u} _ _ _ _) = PayloadChild (jump a.token.kind) q u (Ok tt)
 
 abbrev pub VariableList : {a b : Parser} → (r : Step) → VariableStatement a b r → Goal

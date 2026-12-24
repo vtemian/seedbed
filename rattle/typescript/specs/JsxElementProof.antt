@@ -1,5 +1,6 @@
-from RattleGenerated.Prelude use Bool, cond, true, false, ℕ, length, Ok, Err, inl, inr, refl, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+from RattleGenerated.Prelude use Bool, cond, true, false, ℕ, length, ◌+◌, Ok, Err, inl, inr, refl, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
 mod JsxElementProof (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Prediction use Angle, angled
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, enter, depth-limit, mark, close
 from Rattle.seedbed_typescript.specs.JsxTokens use ArgumentError, TagName, Finish, leave, unclosed
@@ -55,8 +56,8 @@ Answer _ _ (Ok _) r = r ≡ Ok tt
 Answer loc x (Err err) r = (e : Diagnostic) × ArgumentError loc x err e × r ≡ Err e
 
 abbrev Args : ℕ → Clause
-Args loc mode y x r = (¬ (y.token.kind ≡ 30) × x ≡ y × r ≡ Ok tt) ⊎
-    (y.token.kind ≡ 30 × (u : Step) × Evidence mode (type-arguments y x u) × Answer loc x u r)
+Args loc mode y x r = (¬ (Angle y) × x ≡ y × r ≡ Ok tt) ⊎
+    (Angle y × (u : Step) × Evidence mode (type-arguments y x u) × Answer loc x u r)
 
 answer : (loc : ℕ) (x : Parser) (u r s : Step) → Answer loc x u r → Answer loc x u s → r ≡ s
 answer _ _ (Ok _) _ _ l u = grind only (l, u)
@@ -70,29 +71,32 @@ args loc _ b c r s (inr l) (inr u) =
     let eq = l.2 c u.1 u.2 in
     (eq.0, answer loc b l.1 r s l.3 (rw (eq.0, eq.1) u.3))
 
-abbrev Diagnosis : ℕ → Parser → Step → Step → Type 0
-Diagnosis _ _ (Ok _) r = r ≡ Ok tt
-Diagnosis loc b (Err err) r = (e : Diagnostic) × repair.Diagnosis loc b err e × r ≡ Err e
+abbrev Diagnosis : Parser → ℕ → Parser → Step → Step → Type 0
+Diagnosis _ _ _ (Ok _) r = r ≡ Ok tt
+Diagnosis a loc b (Err err) r =
+    (e : Diagnostic) × repair.Diagnosis loc (mark a) (a.depth + 1) b err e × r ≡ Err e
 
-diagnosis : (loc : ℕ) (b : Parser) (u r s : Step) → Diagnosis loc b u r → Diagnosis loc b u s → r ≡ s
-diagnosis _ _ (Ok _) _ _ l u = grind only (l, u)
-diagnosis _ b (Err _) _ _ l u = grind only (repair.unique {p = b} l.1 u.1, l.2, u.2)
+diagnosis : (a : Parser) (loc : ℕ) (b : Parser) (u r s : Step) →
+    Diagnosis a loc b u r → Diagnosis a loc b u s → r ≡ s
+diagnosis _ _ _ (Ok _) _ _ l u = grind only (l, u)
+diagnosis a _ b (Err _) _ _ l u =
+    grind only (repair.unique {depth = a.depth + 1} {top = mark a} {p = b} l.1 u.1, l.2, u.2)
 
-abbrev Attributes : ℕ → Clause
-Attributes loc mode a b r = (u : Step) × attrs.Plan mode a b u × Diagnosis loc b u r
+abbrev Attributes : Parser → ℕ → Clause
+Attributes o loc mode a b r = (u : Step) × attrs.Plan mode a b u × Diagnosis o loc b u r
 
-attributes : (loc : ℕ) → Agrees (Attributes loc)
-attributes loc a b c r s l u =
+attributes : (o : Parser) (loc : ℕ) → Agrees (Attributes o loc)
+attributes o loc a b c r s l u =
     let eq = attrs.agree a b c l.0 u.0 l.1 u.1 in
-    (eq.0, diagnosis loc b l.0 r s l.2 (rw (eq.0, eq.1) u.2))
+    (eq.0, diagnosis o loc b l.0 r s l.2 (rw (eq.0, eq.1) u.2))
 
 abbrev Tail : Parser → Parser → Clause
-Tail a p mode y = Then (Args p.token.start) (Then (Attributes p.token.start) (Closing a p y)) mode y
+Tail a p mode y = Then (Args p.token.start) (Then (Attributes a p.token.start) (Closing a p y)) mode y
 
 tail : (a p : Parser) → Agrees (Tail a p)
 tail a p y =
-    bind {f = Args p.token.start} {g = Then (Attributes p.token.start) (Closing a p y)} (args p.token.start)
-        (bind {f = Attributes p.token.start} {g = Closing a p y} (attributes p.token.start) (closing a p y)) y
+    bind {f = Args p.token.start} {g = Then (Attributes a p.token.start) (Closing a p y)} (args p.token.start)
+        (bind {f = Attributes a p.token.start} {g = Closing a p y} (attributes a p.token.start) (closing a p y)) y
 
 abbrev Name : Clause
 Name _ = TagName true
@@ -125,7 +129,7 @@ agree a b c r s (inr l) (inr u) =
 generic : (mode : Bool) {a x : Parser} {i j loc : ℕ} → (d : Named a i j loc x) →
     ((g : Goal) → Need (TagArguments d.1 x) g → Evidence mode g) → Args d.0.token.start mode d.1 x (Ok tt)
 generic _ d sub =
-    let cases : (d.1.token.kind ≡ 30) ⊎ ¬ (d.1.token.kind ≡ 30) = grind in
+    let cases : Angle d.1 ⊎ ¬ (Angle d.1) = angled d.1 in
     elim cases [
       | inl h ↦ inr (h, Ok tt, sub _ (h, refl), refl)
       | inr n ↦ inl (n, d.9 n, refl)
@@ -133,7 +137,7 @@ generic _ d sub =
 
 named : (mode : Bool) {a x b : Parser} {i j loc : ℕ} {r : Step} → (d : Named a i j loc x) →
     ((g : Goal) → Need (TagArguments d.1 x) g → Evidence mode g) →
-    Then (Attributes d.0.token.start) (Closing a d.0 d.1) mode x b r → Plan mode a b r
+    Then (Attributes a d.0.token.start) (Closing a d.0 d.1) mode x b r → Plan mode a b r
 named mode {a} d sub rest =
     inr (d.2.0, next d.2.1 (inr (d.3, next d.6 (next (generic mode {a = a} d sub) rest))))
 

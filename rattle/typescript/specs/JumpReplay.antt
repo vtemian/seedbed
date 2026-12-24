@@ -1,8 +1,10 @@
 from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, Ok, Err, inl, inr
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.JumpRules use Payload, Jump, operand-error, separator-error, jumped,
+from Rattle.seedbed_typescript.specs.JumpRules use Payload, Jump, operand-error, unfinished, standalone, separator-error, jumped,
     JumpChild, VariableStatement, VariableList
+from Rattle.seedbed_typescript.specs.TagError use limit
+from Rattle.seedbed_typescript.specs.JumpRules 256 use jump as kind
 from Rattle.seedbed_typescript.specs.Goals use jump, variable-statement
 from Rattle.seedbed_typescript.specs.Replay use Lift, identical
 from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
@@ -16,10 +18,15 @@ pub transfer : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → lo ≤ hi 
     Lift (jump m a b r)
         (λ (d : Jump lo m a b r). JumpChild lo d)
         (λ (d : Jump hi m a b r). JumpChild hi d)
-transfer h (operand-error skip d) clear =
-    (operand-error skip (payload h d), identical λ _ req. rw req.1 clear)
-transfer h (separator-error skip d err) _ =
-    (separator-error skip (payload h d) err, identical λ _ req. rw req.1 tt)
+transfer {m = _} {a = a} h (operand-error {q} {b} {d} skip run end) clear =
+    (operand-error skip (payload h run) end,
+        identical λ _ req. rw req.1 (λ bad. clear (grind only (end, (limit (kind a.token.kind) q b d).1 bad))))
+transfer h (unfinished skip d bad other end) _ =
+    (unfinished skip (payload h d) bad other end, identical λ _ req. rw req.1 tt)
+transfer h (standalone skip d bad head end) _ =
+    (standalone skip (payload h d) bad head end, identical λ _ req. rw req.1 tt)
+transfer h (separator-error skip d good err end) _ =
+    (separator-error skip (payload h d) good err end, identical λ _ req. rw req.1 tt)
 transfer h (jumped skip d semi end) _ =
     (jumped skip (payload h d) semi end, identical λ _ req. rw req.1 tt)
 

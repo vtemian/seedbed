@@ -3236,20 +3236,41 @@ as does the duplicated export above.
 Nested ambiguous conditionals can reparse the same suffix repeatedly.
 The termination proof gives no polynomial time bound.
 
-A separate probe uses the same malformed substitutions in standalone
-tagged-template statements. Run
-`node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `d76267a98` matched 10 of 18, outside the table above.
-TypeScript can recover to a missing semicolon after the tag and report 1443 at
-the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
-it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
+After a tagged template that starts a statement, TypeScript can recover to a
+missing semicolon and report 1443 at the opening backtick. On the bytes of
+<code>tag&#96;${T @</code> it does so at byte 3. The build at `d76267a98`
+stopped at 1005 at byte 8 and matched 10 of the 18 cases in
+`template-recovery`. [TagError](specs/TagError.antt) defines the replacement
+for expression statements and `throw`. It looks for a completed tagged
+template that covers the statement, or for an open template with a single
+operand before it. Depth exhaustion keeps its code in both directions.
+In `throw x y;` the parser now reports 1434 at the name. `throw declare y;`
+is accepted as in TypeScript. The builds before this change rejected it.
+With 164 further cases the group has 182.
 
-For malformed JSX containers, run
-`node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `d76267a98` matched 23 of 30, including all
-14 unfinished child expressions. In attributes TypeScript can report
-17008 at the opening tag after a missing brace, while this parser
-stops at the expression error.
+For malformed JSX, TypeScript often reports 17008 at a tag it could not
+close, before the error inside it. The build at `d76267a98` matched 23 of the
+30 cases in `jsx-recovery`. Three rules in
+[JsxOpeningError](specs/JsxOpeningError.antt) and
+[ClosingTag](specs/ClosingTag.antt) now cover more of them. An error in a
+child yields 17008 (17014 in a fragment) when no `</` occurs at or after it.
+In attributes, recovery that resumes at a `</` or at an angle with a later
+`</` gives 17008, and a second element there gives 2657 at the first one.
+A `</` directly after a tag name or an attribute's equals sign no longer
+starts type arguments or an element. The group has 52 cases with these.
+
+Both groups now run in the main suite. The verified binary with these
+changes (tree SHA-256 `789999e95c0b…`) matched 22,036 of 22,036 fixtures,
+706 of 706 corpus inputs and 330 of 330 deletions, for tokens and trees.
+Twelve mutations of the new code were rejected. Recovery elsewhere is still partial.
+In `const x = <A><B>{a b}</B>;` TypeScript reports 17008 at byte 11. This
+parser reports 1005 at byte 19, because a closing tag follows the error.
+In a local fuzz run of 3,501 mostly malformed nested JSX inputs the unverified
+smoke build matched 1,931 answers, up from 1,572 before the child rule.
+In TSX, `A<//c` followed by a newline is accepted here and rejected by
+TypeScript, which reads `</` as one token. An unterminated comment directly
+after `${` gets 1010 here and 1109 at the end of the brace there.
+
 For the TSX input `const x = <A>\n=======\nx</A>` with actual newlines,
 the compiler accepts the file and reports a JSX text start of 27 and
 end of 23. The structural check excludes inverted spans.
@@ -3662,7 +3683,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 324 functions marked total, each with a
+The current library has 339 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every

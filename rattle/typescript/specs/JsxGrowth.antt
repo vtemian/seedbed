@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, length, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌+◌
 mod JsxGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Prediction use Angle, angled
 from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, take, revised, restart
 from Rattle.seedbed_typescript.specs.JsxTextProof use forward
 from Rattle.seedbed_typescript.specs.SuffixProof use bounds
@@ -102,7 +103,7 @@ name : {cap : ℕ} {a x : Parser} {i j loc : ℕ} → (d : jsx.Named cap a i j l
     All (jsx.TagArguments cap d.1 x) → Grows a x
 name {a = a} {x} d next =
     let pre = compose (skip (enter a) d.0 d.2.1.1) (tag d.6) in
-    let cases : (d.1.token.kind ≡ 30) ⊎ ¬ (d.1.token.kind ≡ 30) = grind in
+    let cases : Angle d.1 ⊎ ¬ (Angle d.1) = angled d.1 in
     elim cases [
       | inl h ↦ compose pre (next (type-arguments d.1 x (Ok tt)) (h, refl))
       | inr n ↦ rw (d.9 n) pre

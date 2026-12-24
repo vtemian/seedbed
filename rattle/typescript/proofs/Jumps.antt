@@ -6,10 +6,95 @@ use Rattle.seedbed_typescript.specs.Functional as functional
 use Rattle.seedbed_typescript.specs.Statements as rules
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
+pub parser-statement-parse_jump-returns-in-Err-clause-run :
+    needs.parser-statement-parse_jump-returns-in-Err-clause-run-goal
+parser-statement-parse_jump-returns-in-Err-clause-run known =
+    links.checked-jump (rules.operand-error {d = known.in-Err.field-0}
+        known.bump.ensures.transition (grind) (grind))
+        (λ g h. rw h.1 (grind))
+
+pub parser-statement-parse_jump-returns-in-Err-clause-derivation :
+    needs.parser-statement-parse_jump-returns-in-Err-clause-derivation-goal
+parser-statement-parse_jump-returns-in-Err-clause-derivation known =
+    links.project (parser-statement-parse_jump-returns-in-Err-clause-run known)
+
+pub parser-statement-parse_jump-returns-in-Err-clause-agreement :
+    needs.parser-statement-parse_jump-returns-in-Err-clause-agreement-goal
+parser-statement-parse_jump-returns-in-Err-clause-agreement known =
+    functional.jump-agrees (parser-statement-parse_jump-returns-in-Err-clause-run known)
+
+pub parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-run :
+    needs.parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-run-goal
+parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-run known =
+    links.checked-jump (rules.unfinished known.bump.ensures.transition (grind) (grind with_elements) (grind) (grind))
+        (λ g h. rw h.1 (grind))
+
+pub parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-derivation :
+    needs.parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-derivation-goal
+parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-derivation known =
+    links.project (parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-run known)
+
+pub parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-agreement :
+    needs.parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-agreement-goal
+parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-agreement known =
+    functional.jump-agrees (parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-run known)
+
+pub parser-statement-parse_jump-returns-in-Err-2-clause-run :
+    needs.parser-statement-parse_jump-returns-in-Err-2-clause-run-goal
+parser-statement-parse_jump-returns-in-Err-2-clause-run known =
+    links.checked-jump (rules.separator-error {u = known.borrow-parse_sequence.new} {d = known.in-Err-semi.field-0}
+        known.bump.ensures.transition (grind with_elements) (grind with_elements) (grind) (grind))
+        (λ g h. rw h.1 (grind))
+
+pub parser-statement-parse_jump-returns-in-Err-2-clause-derivation :
+    needs.parser-statement-parse_jump-returns-in-Err-2-clause-derivation-goal
+parser-statement-parse_jump-returns-in-Err-2-clause-derivation known =
+    links.project (parser-statement-parse_jump-returns-in-Err-2-clause-run known)
+
+pub parser-statement-parse_jump-returns-in-Err-2-clause-agreement :
+    needs.parser-statement-parse_jump-returns-in-Err-2-clause-agreement-goal
+parser-statement-parse_jump-returns-in-Err-2-clause-agreement known =
+    functional.jump-agrees (parser-statement-parse_jump-returns-in-Err-2-clause-run known)
+
+pub parser-statement-parse_jump-returns-then-head-eq138-clause-run :
+    needs.parser-statement-parse_jump-returns-then-head-eq138-clause-run-goal
+parser-statement-parse_jump-returns-then-head-eq138-clause-run known =
+    links.checked-jump (rules.standalone {u = known.borrow-parse_sequence.new}
+        known.bump.ensures.transition (grind) (grind with_elements) (grind) (grind))
+        (λ g h. rw h.1 (grind))
+
+pub parser-statement-parse_jump-returns-then-head-eq138-clause-derivation :
+    needs.parser-statement-parse_jump-returns-then-head-eq138-clause-derivation-goal
+parser-statement-parse_jump-returns-then-head-eq138-clause-derivation known =
+    links.project (parser-statement-parse_jump-returns-then-head-eq138-clause-run known)
+
+pub parser-statement-parse_jump-returns-then-head-eq138-clause-agreement :
+    needs.parser-statement-parse_jump-returns-then-head-eq138-clause-agreement-goal
+parser-statement-parse_jump-returns-then-head-eq138-clause-agreement known =
+    functional.jump-agrees (parser-statement-parse_jump-returns-then-head-eq138-clause-run known)
+
+pub parser-statement-parse_jump-returns-then-kind-eq258-clause-run :
+    needs.parser-statement-parse_jump-returns-then-kind-eq258-clause-run-goal
+parser-statement-parse_jump-returns-then-kind-eq258-clause-run known =
+    links.checked-jump (rules.jumped {u = known.borrow-parse_sequence.new} {v = known.borrow-semi.new}
+        known.bump.ensures.transition (grind with_elements) (grind) (grind))
+        (λ g h. rw h.1 (grind))
+
+pub parser-statement-parse_jump-returns-then-kind-eq258-clause-derivation :
+    needs.parser-statement-parse_jump-returns-then-kind-eq258-clause-derivation-goal
+parser-statement-parse_jump-returns-then-kind-eq258-clause-derivation known =
+    links.project (parser-statement-parse_jump-returns-then-kind-eq258-clause-run known)
+
+pub parser-statement-parse_jump-returns-then-kind-eq258-clause-agreement :
+    needs.parser-statement-parse_jump-returns-then-kind-eq258-clause-agreement-goal
+parser-statement-parse_jump-returns-then-kind-eq258-clause-agreement known =
+    functional.jump-agrees (parser-statement-parse_jump-returns-then-kind-eq258-clause-run known)
+
 pub parser-statement-parse_jump-returns-in_err-parse_sequence-clause-run :
     needs.parser-statement-parse_jump-returns-in_err-parse_sequence-clause-run-goal
 parser-statement-parse_jump-returns-in_err-parse_sequence-clause-run known =
-    links.checked-jump (rules.operand-error known.bump.ensures.transition (grind))
+    links.checked-jump (rules.operand-error {d = known.in_err-parse_sequence.field-0}
+        known.bump.ensures.transition (grind) (grind))
         (λ g h. rw h.1 (grind))
 
 pub parser-statement-parse_jump-returns-in_err-parse_sequence-clause-derivation :
@@ -17,21 +102,16 @@ pub parser-statement-parse_jump-returns-in_err-parse_sequence-clause-derivation 
 parser-statement-parse_jump-returns-in_err-parse_sequence-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-in_err-parse_sequence-clause-run known)
 
-pub parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-run :
-    needs.parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-run-goal
-parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-run known =
-    links.checked-jump (rules.operand-error known.bump.ensures.transition (grind))
-        (λ g h. rw h.1 (grind))
-
-pub parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-derivation :
-    needs.parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-derivation-goal
-parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-derivation known =
-    links.project (parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-run known)
+pub parser-statement-parse_jump-returns-in_err-parse_sequence-clause-agreement :
+    needs.parser-statement-parse_jump-returns-in_err-parse_sequence-clause-agreement-goal
+parser-statement-parse_jump-returns-in_err-parse_sequence-clause-agreement known =
+    functional.jump-agrees (parser-statement-parse_jump-returns-in_err-parse_sequence-clause-run known)
 
 pub parser-statement-parse_jump-returns-in_err-context_identifier-clause-run :
     needs.parser-statement-parse_jump-returns-in_err-context_identifier-clause-run-goal
 parser-statement-parse_jump-returns-in_err-context_identifier-clause-run known =
-    links.checked-jump (rules.operand-error known.bump.ensures.transition (grind))
+    links.checked-jump (rules.operand-error {d = known.in_err-context_identifier.field-0}
+        known.bump.ensures.transition (grind) (grind))
         (λ g h. rw h.1 (grind))
 
 pub parser-statement-parse_jump-returns-in_err-context_identifier-clause-derivation :
@@ -39,11 +119,16 @@ pub parser-statement-parse_jump-returns-in_err-context_identifier-clause-derivat
 parser-statement-parse_jump-returns-in_err-context_identifier-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-in_err-context_identifier-clause-run known)
 
+pub parser-statement-parse_jump-returns-in_err-context_identifier-clause-agreement :
+    needs.parser-statement-parse_jump-returns-in_err-context_identifier-clause-agreement-goal
+parser-statement-parse_jump-returns-in_err-context_identifier-clause-agreement known =
+    functional.jump-agrees (parser-statement-parse_jump-returns-in_err-context_identifier-clause-run known)
+
 pub parser-statement-parse_jump-returns-in_err-semi-clause-run :
     needs.parser-statement-parse_jump-returns-in_err-semi-clause-run-goal
 parser-statement-parse_jump-returns-in_err-semi-clause-run known =
-    links.checked-jump (rules.separator-error {u = known.after-if-kind-eq258.p}
-        known.bump.ensures.transition (grind with_elements) (grind))
+    links.checked-jump (rules.separator-error {u = known.after-if-kind-eq258.p} {d = known.in_err-semi.field-0}
+        known.bump.ensures.transition (grind with_elements) (grind with_elements) (grind) (grind))
         (λ g h. rw h.1 (grind))
 
 pub parser-statement-parse_jump-returns-in_err-semi-clause-derivation :
@@ -51,10 +136,15 @@ pub parser-statement-parse_jump-returns-in_err-semi-clause-derivation :
 parser-statement-parse_jump-returns-in_err-semi-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-in_err-semi-clause-run known)
 
+pub parser-statement-parse_jump-returns-in_err-semi-clause-agreement :
+    needs.parser-statement-parse_jump-returns-in_err-semi-clause-agreement-goal
+parser-statement-parse_jump-returns-in_err-semi-clause-agreement known =
+    functional.jump-agrees (parser-statement-parse_jump-returns-in_err-semi-clause-run known)
+
 pub parser-statement-parse_jump-returns-clause-run :
     needs.parser-statement-parse_jump-returns-clause-run-goal
 parser-statement-parse_jump-returns-clause-run known =
-    links.checked-jump (rules.jumped {u = known.after-if-kind-eq258.p} {v = known.borrow-semi.new}
+    links.checked-jump (rules.jumped {u = known.after-if-kind-eq258.p} {v = known.borrow-semi-2.new}
         known.bump.ensures.transition (grind with_elements) (grind) (grind))
         (λ g h. rw h.1 (grind))
 
@@ -62,26 +152,6 @@ pub parser-statement-parse_jump-returns-clause-derivation :
     needs.parser-statement-parse_jump-returns-clause-derivation-goal
 parser-statement-parse_jump-returns-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-clause-run known)
-
-pub parser-statement-parse_jump-returns-in_err-parse_sequence-clause-agreement :
-    needs.parser-statement-parse_jump-returns-in_err-parse_sequence-clause-agreement-goal
-parser-statement-parse_jump-returns-in_err-parse_sequence-clause-agreement known =
-    functional.jump-agrees (parser-statement-parse_jump-returns-in_err-parse_sequence-clause-run known)
-
-pub parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-agreement :
-    needs.parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-agreement-goal
-parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-agreement known =
-    functional.jump-agrees (parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-run known)
-
-pub parser-statement-parse_jump-returns-in_err-context_identifier-clause-agreement :
-    needs.parser-statement-parse_jump-returns-in_err-context_identifier-clause-agreement-goal
-parser-statement-parse_jump-returns-in_err-context_identifier-clause-agreement known =
-    functional.jump-agrees (parser-statement-parse_jump-returns-in_err-context_identifier-clause-run known)
-
-pub parser-statement-parse_jump-returns-in_err-semi-clause-agreement :
-    needs.parser-statement-parse_jump-returns-in_err-semi-clause-agreement-goal
-parser-statement-parse_jump-returns-in_err-semi-clause-agreement known =
-    functional.jump-agrees (parser-statement-parse_jump-returns-in_err-semi-clause-run known)
 
 pub parser-statement-parse_jump-returns-clause-agreement :
     needs.parser-statement-parse_jump-returns-clause-agreement-goal

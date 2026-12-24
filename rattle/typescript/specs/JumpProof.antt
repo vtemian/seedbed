@@ -42,17 +42,21 @@ separator {r = Err _} cur term fail = absurd (grind only (look.unique cur.5 term
 jump : {s : List ℕ} {f i j : ℕ} {xs : List Node} {t : Token} {m : Mark} {a b : Parser} {r : Step} →
     Cursor s f i xs a → At s i t → Bare t.kind → Terminator s t.end j → m ≡ mark a →
     forms.Jump m a b r → r ≡ Ok tt × Cursor s f j (xs ++ [ node (root t.kind) t.start j xs ]) b
-jump {f} {xs} {a} cur x k term _ (forms.operand-error {q} skip d) =
+jump {f} {xs} {a} cur x k term _ (forms.operand-error {q} skip d _) =
     let same = (look.unique cur.5 x.1).0 in
     let after = advance {a = allow-in a} {b = q} cur x (grind only (k)) skip in
     let hit = payload {k = a.token.kind} {q = q} (grind only (same, k)) (end {p = q} after.5 term) d in
     absurd (grind only (hit.0))
-jump {f} {xs} {a} cur x k term _ (forms.separator-error {q} {u} {b} {e} skip d fail) =
+jump {f} {xs} {a} cur x k term _ (forms.separator-error {q} {u} {b} {d = e} skip d _ fail _) =
     let same = (look.unique cur.5 x.1).0 in
     let after = advance {a = allow-in a} {b = q} cur x (grind only (k)) skip in
     let hit = payload {k = a.token.kind} {q = q} (grind only (same, k)) (end {p = q} after.5 term) d in
     let bad = separator {f = f} {xs = xs} {a = u} {b = b} {r = Err e} (rw hit.1 after) term fail in
     absurd (grind only (bad.0))
+jump {a} cur x k _ _ (forms.unfinished _ _ bad _ _) =
+    absurd (grind only ((look.unique cur.5 x.1).0, k, bad.0))
+jump {a} cur x k _ _ (forms.standalone _ _ bad _ _) =
+    absurd (grind only ((look.unique cur.5 x.1).0, k, bad.0))
 jump {f} {xs} {a} cur x k term start (forms.jumped {q} {u} {v} skip d semi eq) =
     let same = (look.unique cur.5 x.1).0 in
     let after = advance {a = allow-in a} {b = q} cur x (grind only (k)) skip in

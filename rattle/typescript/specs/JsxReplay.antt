@@ -1,6 +1,6 @@
-from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌, ◌≡◌
+from RattleGenerated.Prelude use ◌+◌, ℕ, Bool, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
 from Rattle.seedbed_typescript.specs.Goals use Need, jsx-element
 from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
 use Rattle.seedbed_typescript.specs.JsxOpeningError as opening
@@ -33,8 +33,8 @@ value : {lo hi : ℕ} {a b : Parser} {r : Step} →
 value h clear (braces test d) = let moved = container h clear d in (braces test moved.0, moved.1)
 value {a = a} {b} h clear (element test d root) =
     (element test (body {a = a} {b = b} h d) root, same clear)
-value {a = a} {b} h _ (adjacent test d root) =
-    (adjacent test (body {a = a} {b = b} h d) root, same tt)
+value {a = a} {b} h _ (adjacent tag test d root) =
+    (adjacent tag test (body {a = a} {b = b} h d) root, same tt)
 value _ _ (text test d) = (text test d, none)
 value _ _ (bad-value x y z err end) = (bad-value x y z err end, none)
 
@@ -132,7 +132,7 @@ transport h clear (bad-types {err = err} intro test tag lt d answer) =
         let eq = answer.0 (λ probe. absurd (grind only (probe, limit))) in clear (grind only (eq, limit)) in
     (bad-types (grind only (h, intro.0), intro.1) test tag lt (arguments h d ok).0 answer, same ok)
 transport {a = a} h clear (bad-attributes {b = b} d attrs answer) =
-    let moved = attributes h (λ limit. clear ((opening.depth {p = b} answer).1 limit)) attrs in
+    let moved = attributes h (λ limit. clear ((opening.depth {deep = a.depth + 1} {top = mark a} {p = b} answer).1 limit)) attrs in
     (bad-attributes (name {a = a} h d) moved.0 answer, join (guard (λ _. same tt)) moved.1)
 transport {a = a} h _ (self-closing d attrs slash right end) =
     let moved = attributes h tt attrs in

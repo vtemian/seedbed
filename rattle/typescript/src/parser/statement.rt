@@ -5,6 +5,7 @@ ghost { use Rattle.seedbed_typescript.specs.VariableResult as variable_result };
 ghost { use Rattle.seedbed_typescript.specs.InvalidNameAgreement as name_test };
 ghost { use Rattle.seedbed_typescript.specs.VariableAgreement as var_schema };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.TagError as tags };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
@@ -132,9 +133,12 @@ fn expression_statement(p: &mut Parser) -> Step
 {
     let mark = p.mark();
     let head = p.kind();
+    let depth = p.depth;
     let outer = p.no_in;
     p.no_in = false;
-    parse_sequence(p)?;
+    if let Err(error) = parse_sequence(p) {
+        return Err(tag_error(p, mark.first, depth, error));
+    }
     p.no_in = outer;
     let name = p.nodes[p.nodes.len() - 1].kind == IDENTIFIER;
     if name && p.at(COLON) {
@@ -149,10 +153,118 @@ fn expression_statement(p: &mut Parser) -> Step
             }
             return Err(name_error(p, head, mark.start));
         }
-        p.semi()?;
+        if let Err(error) = p.semi() {
+            return Err(tag_error(p, mark.first, depth, error));
+        }
         p.finish(mark, EXPRESSION_STATEMENT);
     }
     Ok(())
+}
+
+#[total]
+fn tag_template(nodes: &[Node], first: usize) -> Option<usize>
+    requires { first ≤ length nodes.now }
+    ensures { result ≡ tags.tagged nodes.now first }
+{
+    let count = nodes.len();
+    if count - first < 2 {
+        return None;
+    }
+    let last = nodes[count - 1];
+    if last.kind == TAGGED_TEMPLATE_EXPRESSION && last.first == first {
+        return Some(nodes[count - 2].start);
+    }
+    None
+}
+
+#[total]
+fn below(nodes: &[Node], i: usize) -> usize
+    requires { 0 < i × i ≤ length nodes.now }
+    ensures { result ≡ tags.below nodes.now i }
+{
+    let first = nodes[i - 1].first;
+    if first < i { first } else { i - 1 }
+}
+
+#[total]
+fn template_head(nodes: &[Node], first: usize) -> usize
+    ensures { result ≡ tags.head nodes.now first }
+    ensures bound { result ≤ length nodes.now }
+{
+    let mut i = nodes.len();
+    if i > first && !matches!(nodes[i - 1].kind, TEMPLATE_HEAD | TEMPLATE_SPAN) {
+        i = below(nodes, i);
+    }
+    while i > first && nodes[i - 1].kind == TEMPLATE_SPAN {
+        i = below(nodes, i);
+    }
+    i
+}
+
+#[total]
+fn single_operand(nodes: &[Node], first: usize, end: usize) -> bool
+    requires { end ≤ length nodes.now }
+    ensures { result ≡ tags.single nodes.now first end end }
+{
+    let mut i = end;
+    while i > first {
+        let n = nodes[i - 1];
+        if n.kind == COMMA || n.first >= i {
+            return false;
+        }
+        i = n.first;
+    }
+    true
+}
+
+#[total]
+fn open_template(nodes: &[Node], first: usize, empty: bool) -> Option<usize>
+    requires { first ≤ length nodes.now }
+    ensures { result ≡ tags.opened nodes.now first empty }
+{
+    let count = nodes.len();
+    let i = template_head(nodes, first);
+    if i <= first || i - first < 2 || nodes[i - 1].kind != TEMPLATE_HEAD || !single_operand(nodes, first, i - 1) {
+        return None;
+    }
+    if empty != matches!(nodes[count - 1].kind, TEMPLATE_HEAD | TEMPLATE_SPAN) {
+        return None;
+    }
+    Some(nodes[i - 1].start)
+}
+
+#[total]
+fn resumes(kind: usize) -> bool
+    ensures { result ≡ tags.resumes kind }
+{
+    matches!(kind, DOT | QUESTION_DOT | OPEN_BRACKET | OPEN_PAREN | TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL
+        | EXCLAMATION | PLUS_PLUS | MINUS_MINUS | QUESTION | COMMA | EQUALS..=CARET_EQUALS) || precedence(kind) > 0
+}
+
+#[total]
+fn tag_error(p: &Parser, first: usize, depth: usize, error: Diagnostic) -> Diagnostic
+    requires { first ≤ length p.now.nodes }
+    ensures { result ≡ tags.report p.now first depth error }
+{
+    if error.code == 2321 || p.line
+        || matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
+        return error;
+    }
+    let found = if p.depth == depth {
+        tag_template(&p.nodes, first)
+    } else if resumes(p.kind()) || p.depth < depth {
+        None
+    } else if p.depth - depth == 2 {
+        open_template(&p.nodes, first, false)
+    } else if p.depth - depth == 4 && (error.code == 1109 || p.token.code != 0) {
+        open_template(&p.nodes, first, true)
+    } else {
+        None
+    };
+    match found {
+        Some(offset) => Diagnostic { code: 1443, offset },
+        None => error,
+    }
 }
 
 #[total]
@@ -665,7 +777,28 @@ fn parse_jump(p: &mut Parser, mark: Mark) -> Step
         };
         p.finish(empty, IDENTIFIER);
     } else if kind == THROW_STATEMENT {
-        parse_sequence(p)?;
+        let first = p.nodes.len();
+        let head = p.kind();
+        let start = p.token.start;
+        let depth = p.depth;
+        if let Err(error) = parse_sequence(p) {
+            return Err(tag_error(p, first, depth, error));
+        }
+        let name = p.nodes[p.nodes.len() - 1].kind == IDENTIFIER;
+        if name && !p.at(SEMICOLON) && !insert_semicolon(p.kind(), p.line) {
+            if head == DECLARE_KW {
+                p.no_in = outer;
+                p.finish(mark, kind);
+                return Ok(());
+            }
+            return Err(name_error(p, head, start));
+        }
+        if let Err(error) = p.semi() {
+            return Err(tag_error(p, first, depth, error));
+        }
+        p.no_in = outer;
+        p.finish(mark, kind);
+        return Ok(());
     } else if !p.line && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE) {
         if kind == RETURN_STATEMENT {
             parse_sequence(p)?;

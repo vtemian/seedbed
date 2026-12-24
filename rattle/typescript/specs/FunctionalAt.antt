@@ -3,8 +3,10 @@ mod FunctionalAt (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Semicolon, close
 from Rattle.seedbed_typescript.specs.JumpRules cap use
-    Jump, allow-in, resume, Payload, HasOperand, JumpTail, operand-error, separator-error, jumped
+    Jump, allow-in, resume, Payload, HasOperand, JumpTail, operand-error, unfinished, standalone, separator-error, jumped
 use Rattle.seedbed_typescript.specs.JumpRules cap as forms
+from Rattle.seedbed_typescript.specs.StatementForms use nameError
+from Rattle.seedbed_typescript.specs.TagError use Unfinished, thrown
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Local, Needs, Run, node, seq, jump, JumpChild
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.Movement as move
@@ -26,29 +28,43 @@ pub fold : (P : Goal → Type 0) →
     {g : Goal} → Run g → P g
 fold P step (node {g} d children) = step g d (λ child h. fold P step (children child h))
 
-abbrev Finish : Mark → ℕ → Parser → Parser → Step → Parser → Step → Type 0
-Finish m k a u t b r =
+abbrev settle : ℕ → Parser → Parser → Step → Step
+settle k q v s = elim s [ | Ok _ ↦ Ok tt | Err e ↦ Err (thrown k q v e) ]
+
+abbrev Finish : Mark → ℕ → Parser → Parser → Parser → Step → Parser → Step → Type 0
+Finish m k a q u t b r =
     elim t [
-      | Err e ↦ b ≡ u × r ≡ Err e
-      | Ok _ ↦ (v : Parser) × Semicolon u v r × b ≡ elim r [ | Ok _ ↦ close m k (resume a v) | Err _ ↦ v ]
+      | Err e ↦ b ≡ u × r ≡ Err (thrown k q u e)
+      | Ok _ ↦
+          (Unfinished k q u ×
+              ((q.token.kind ≡ 138 × b ≡ close m k (resume a u) × r ≡ Ok tt) ⊎
+                  (¬ (q.token.kind ≡ 138) × b ≡ u × r ≡ Err (nameError q.token.kind q.token.start u)))) ⊎
+          (¬ (Unfinished k q u) × (v : Parser) × (s : Step) × Semicolon u v s × r ≡ settle k q v s ×
+              b ≡ elim s [ | Ok _ ↦ close m k (resume a v) | Err _ ↦ v ])
     ]
 
 abbrev Plan : Property → Mark → Parser → Parser → Step → Type 0
 Plan child m a b r =
     let k = forms.jump a.token.kind in
-    (q u : Parser) × (t : Step) × Skip (allow-in a) q × Payload k q u t × (HasOperand k q → child q u t) × Finish m k a u t b r
+    (q u : Parser) × (t : Step) × Skip (allow-in a) q × Payload k q u t × (HasOperand k q → child q u t) × Finish m k a q u t b r
 
 abbrev Children : Property → {m : Mark} {a b : Parser} {r : Step} → Jump m a b r → Type 0
 Children child d = (p x : Parser) (t : Step) → JumpChild d (seq true p x t) → child p x t
 
 plan : (child : Property) → {m : Mark} {a b : Parser} {r : Step} →
     (d : Jump m a b r) → Children child d → Plan child m a b r
-plan _ (operand-error {q} {b} {e} step payload) next =
-    (q, b, Err e, step, payload, λ h. next q b (Err e) (h, refl), (refl, refl))
-plan _ (separator-error {q} {u} {b} step payload fail) next =
-    (q, u, Ok tt, step, payload, λ h. next q u (Ok tt) (h, refl), (b, fail, refl))
+plan _ (operand-error {q} {b} {d} step payload end) next =
+    (q, b, Err d, step, payload, λ h. next q b (Err d) (h, refl), (refl, grind only (end)))
+plan _ (unfinished {q} {b} step payload bad other end) next =
+    (q, b, Ok tt, step, payload, λ h. next q b (Ok tt) (h, refl), inl (bad, inr (other, refl, grind only (end))))
+plan _ (standalone {q} {u} step payload bad head end) next =
+    (q, u, Ok tt, step, payload, λ h. next q u (Ok tt) (h, refl), inl (bad, inl (head, end, refl)))
+plan _ (separator-error {q} {u} {b} {d} step payload good fail end) next =
+    (q, u, Ok tt, step, payload, λ h. next q u (Ok tt) (h, refl),
+        inr (good, b, Err d, fail, grind only (end), refl))
 plan _ (jumped {q} {u} {v} step payload semi eq) next =
-    (q, u, Ok tt, step, payload, λ h. next q u (Ok tt) (h, refl), (v, semi, eq))
+    (q, u, Ok tt, step, payload, λ h. next q u (Ok tt) (h, refl),
+        inr (λ bad. grind only (bad, semi), v, Ok tt, semi, refl, eq))
 
 linked : {m : Mark} {a b : Parser} {r : Step} → Linked (jump m) a b r → Plan (Linked (seq true)) m a b r
 linked (node d children) = plan (Linked (seq true)) d (λ p x t h. children (seq true p x t) h)
@@ -63,10 +79,14 @@ no-expression {k} {a} {b} {c} {r} {s} no-expr x y =
       | inr h ↦ grind only (x.2, y.2, x.3 no-expr h, y.3 no-expr h)
     ]
 
-finish : {m : Mark} {k : ℕ} {a u b c : Parser} {t r s : Step} →
-    Finish m k a u t b r → Finish m k a u t c s → b ≡ c × r ≡ s
+finish : {m : Mark} {k : ℕ} {a q u b c : Parser} {t r s : Step} →
+    Finish m k a q u t b r → Finish m k a q u t c s → b ≡ c × r ≡ s
 finish {t = Err _} x y = grind only (x, y)
-finish {u = u} {t = Ok _} {r} {s} x y = grind only (terminal.semi u x.0 y.0 r s x.1 y.1, x.2, y.2)
+finish {t = Ok _} (inl x) (inl y) = grind only (x.1, y.1)
+finish {t = Ok _} (inl x) (inr y) = absurd (y.0 x.0)
+finish {t = Ok _} (inr x) (inl y) = absurd (x.0 y.0)
+finish {u = u} {t = Ok _} (inr x) (inr y) =
+    grind only (terminal.semi u x.1 y.1 x.2 y.2 x.3 y.3, x.4, x.5, y.4, y.5)
 
 decide : (k : ℕ) (q : Parser) → HasOperand k q ⊎ ¬ (HasOperand k q)
 decide _ _ = grind
@@ -82,7 +102,7 @@ fixed-jump {m} {a} {b} {r} x c s other =
           | inl h ↦ x.5 h y.1 y.2 (rw same (y.5 (rw (← same) h)))
           | inr h ↦ no-expression {k = k} {a = x.0} {b = x.1} {c = y.1} {r = x.2} {s = y.2} h x.4 (rw same y.4)
         ] in
-    finish {m = m} {k = k} {a = a} {u = x.1} {b = b} {c = c} {t = x.2} {r = r} {s = s} x.6 (rw (inner.0, inner.1) y.6)
+    finish {m = m} {k = k} {a = a} {q = x.0} {u = x.1} {b = b} {c = c} {t = x.2} {r = r} {s = s} x.6 (rw (same, inner.0, inner.1) y.6)
 
 pub jump-step : {m : Mark} {a b : Parser} {r : Step} → (d : Jump m a b r) →
     Children (Fixed (seq true)) d → Fixed (jump m) a b r
@@ -92,7 +112,7 @@ abbrev pub JumpAgreement : Mark → Property
 JumpAgreement m a b r =
     let k = forms.jump a.token.kind in
     (q u : Parser) × (t : Step) × Skip (allow-in a) q × Payload k q u t ×
-    (HasOperand k q → Linked (seq true) q u t) × Finish m k a u t b r ×
+    (HasOperand k q → Linked (seq true) q u t) × Finish m k a q u t b r ×
     ((HasOperand k q → Fixed (seq true) q u t) → Fixed (jump m) a b r) ×
     (¬ (HasOperand k q) → Fixed (jump m) a b r)
 
@@ -122,6 +142,6 @@ jump-conflict {m} {a} {b} {c} {r} {s} left right diff =
       | inr absent ↦ absurd (diff (x.8 absent c s right))
     ] in
     let conflict : ¬ (x.1 ≡ y.1 × x.2 ≡ y.2) = λ eq.
-        diff (finish {m = m} {k = k} {a = a} {u = x.1} {b = b} {c = c} {t = x.2} {r = r} {s = s}
-            x.6 (rw (eq.0, eq.1) y.6)) in
+        diff (finish {m = m} {k = k} {a = a} {q = x.0} {u = x.1} {b = b} {c = c} {t = x.2} {r = r} {s = s}
+            x.6 (rw (same, eq.0, eq.1) y.6)) in
     (x.0, x.3, must, (x.1, y.1, x.2, y.2, x.5 must, rw same (y.5 (rw (← same) must)), conflict))
