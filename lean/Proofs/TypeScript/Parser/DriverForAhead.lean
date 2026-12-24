@@ -11,11 +11,11 @@ open Spec.TypeScript
 private theorem bool_eq (a b : TokenKind) : decide (a = b) = (a == b) :=
   Bool.eq_iff_iff.mpr (decide_eq_true_iff.trans beq_iff_eq.symm)
 
-private theorem bound_of_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
+private theorem bound_of_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
-    bound_of src mode pos ⦃ b => b = Full.forOfBinding (specSource src) ctx pos.val ⦄ := by
+    bound_of src mode pos ⦃ b => b = Full.forOfBinding src.spec ctx pos.val ⦄ := by
   rw [bound_of, Full.forOfBinding]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -30,11 +30,11 @@ private theorem bound_of_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       simp only [↓reduceIte, Bool.false_eq_true, Bool.true_or, Bool.false_or,
         WP.spec_ok]
 
-private theorem resource_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
+private theorem resource_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
-    resource src mode pos ⦃ b => b = Full.forResource (specSource src) ctx pos.val ⦄ := by
+    resource src mode pos ⦃ b => b = Full.forResource src.spec ctx pos.val ⦄ := by
   rw [resource, Full.forResource]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -52,11 +52,11 @@ private theorem resource_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
         simp only [↓reduceIte, Bool.not_false, Bool.not_true, Bool.false_eq_true,
           Bool.true_and, Bool.false_and, Bool.true_or, Bool.false_or, WP.spec_ok]
 
-theorem lead_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
+theorem lead_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
-    lead src mode pos ⦃ b => b = Full.forAhead (specSource src) ctx pos.val ⦄ := by
+    lead src mode pos ⦃ b => b = Full.forAhead src.spec ctx pos.val ⦄ := by
   rw [lead, Full.forAhead]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]

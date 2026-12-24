@@ -25,16 +25,16 @@ private theorem decode_list {src : Source} {t : full.Parser} {q : full.Request}
   simp only [resolved, hc]
   rfl
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .for_binding ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_for_binding _ rfl, Full.forBindingReply, start]
   apply WP.spec_bind (lead_spec src s.mode q.pos ctx hm)
   rintro _ rfl
-  cases Full.forAhead (specSource src) ctx q.pos.val with
+  cases Full.forAhead src.spec ctx q.pos.val with
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
@@ -48,8 +48,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.call (Nat.lt_succ_self _)
       (ih s child (.Node .DeclarationList) (ctx.enter .disallowIn) rfl hm context h)
     intro r t answer
-    change dispatch.StagePost (NodeValue (specSource src)) s r t
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+    change dispatch.StagePost (NodeValue src.spec) s r t
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         q.depth.val .declaration_list (ctx.enter .disallowIn) q.pos.val) at answer
     obtain ⟨ext, post⟩ := answer
     simp only [resume, resume_statement]
@@ -74,11 +74,11 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       exact Delivers.done ⟨ext.trans more, _, _, _, rfl, ⟨item, rfl, rel⟩,
         by simp [log, seen, Initial.Derivation.append]⟩
 
-theorem initial_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem initial_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     initial q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .for_init ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_for_init _ rfl, initial, WP.spec_ok]
   apply Delivers.choice (ih.cursorNode (q := q) .ForBinding rfl hm hc h)

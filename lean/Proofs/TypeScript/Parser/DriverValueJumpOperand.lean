@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.jump_value
 
 open Spec.TypeScript
 
-structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead)
+structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead)
     (ctx : Initial.Context) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : lead.q.context = full.project ctx
@@ -18,18 +18,18 @@ structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead)
   ext : full.Extends s t
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
   lo : lead.start.val ≤ lead.q.pos.val
-  hi : lead.q.pos.val ≤ (specSource src).length
+  hi : lead.q.pos.val ≤ src.spec.bytes.length
 
-variable {src : Slice U8} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {first : Initial.Derivation}
 
 theorem Ready.implicit_spec (h : Ready src s t lead ctx first) :
     «implicit» src t lead ⦃ next out => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.statementFinish (specSource src) ctx
+      (nodePost src s (Initial.prependReply first (Full.statementFinish src.spec ctx
         lead.q.pos.val lead.q.depth.val
         (Full.throwNode ctx lead.start.val (Full.implicitThrowNode ctx lead.q.pos.val))))) next out ⦄ := by
   let n : full.Node := ⟨⟨lead.q.pos, lead.q.pos⟩, lead.q.context, .Identifier⟩
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val) n =
+  have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val) n =
       some (Full.implicitThrowNode ctx lead.q.pos.val) := by
     rw [full.decodeNode, ite_eq_left ⟨Nat.le_refl _, h.hi⟩]
     simp only [n, h.context]
@@ -51,10 +51,10 @@ theorem Ready.implicit_spec (h : Ready src s t lead ctx first) :
 
 theorem Ready.operand_spec (h : Ready src s t lead ctx first) :
     operand lead ⦃ next => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.statementValue (specSource src) ctx
+      (nodePost src s (Initial.prependReply first (Full.statementValue src.spec ctx
         lead.q.depth.val (Full.jumpOperandNode ctx lead.start.val lead.throwing)
-        (Full.statementRead (specSource src) ctx lead.q.pos.val
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val))))) next t ⦄ := by
+        (Full.statementRead src.spec ctx lead.q.pos.val
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val))))) next t ⦄ := by
   let child := {lead.q with context := {lead.q.context with allow_in := true}}
   have hc : child.context = full.project (ctx.enter .allowIn) := by
     simp only [child, h.context]
@@ -63,8 +63,8 @@ theorem Ready.operand_spec (h : Ready src s t lead ctx first) :
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t child (.Node .Expression) (ctx.enter .allowIn) rfl h.mode hc h.ext.2.1)
   intro r u answer
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) lead.q.pos.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec lead.q.pos.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
       .expression (ctx.enter .allowIn) lead.q.pos.val) at answer
   obtain ⟨more, post⟩ := answer
   have grow := h.ext.trans more
@@ -81,8 +81,8 @@ theorem Ready.operand_spec (h : Ready src s t lead ctx first) :
       case Miss =>
         rw [post.2, Full.recoverExpression_miss, Full.statementValue_missing]
         have forget : Initial.prependReply first
-            (Full.missingExpressionReply (specSource src) ctx lead.q.pos.val) =
-            Full.missingExpressionReply (specSource src) ctx lead.q.pos.val := by
+            (Full.missingExpressionReply src.spec ctx lead.q.pos.val) =
+            Full.missingExpressionReply src.spec ctx lead.q.pos.val := by
           unfold Full.missingExpressionReply
           split <;> rfl
         rw [forget]
@@ -100,7 +100,7 @@ theorem Ready.operand_spec (h : Ready src s t lead ctx first) :
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, rel, seen⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     simp only [hit, valid.end_eq, Full.recoverExpression, Initial.choiceReply, Full.statementValue,
       Full.import_bind_hit, Full.prependReply_append]
     simp only [resume, unpacked, Std.bind_ok]
@@ -122,9 +122,9 @@ theorem Ready.operand_spec (h : Ready src s t lead ctx first) :
 
 theorem Ready.route_spec (h : Ready src s t lead ctx first) (x : token.Token) :
     route src t lead x ⦃ next out => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.valueJumpRoute (specSource src) ctx
+      (nodePost src s (Initial.prependReply first (Full.valueJumpRoute src.spec ctx
         lead.start.val lead.q.pos.val lead.q.depth.val lead.throwing (specToken x)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val)))) next out ⦄ := by
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val)))) next out ⦄ := by
   rw [route, Full.valueJumpRoute]
   cases he : lead.throwing with
   | false =>

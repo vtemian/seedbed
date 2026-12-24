@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.for_loop
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {stmt value : Full.Node} {stmtId valueId : full.NodeId}
 
 
@@ -14,7 +14,7 @@ variable {kw : Token} {aw : Option Full.Node} {mod : Option text.Span}
 private theorem opening_spec (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) (awaited : full.loopAwait (.ofContext ctx) mod = aw) :
     opening src t lead mod ⦃ next out => ForGoal src s lead ctx pos first
-      (Full.forOpening (specSource src) ctx (read src lead) kw aw lead.q.pos.val) next out ⦄ := by
+      (Full.forOpening src.spec ctx (read src lead) kw aw lead.q.pos.val) next out ⦄ := by
   rw [opening, Full.forOpening]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .LeftParen .Required ctx
     h.mode h.ext.2.1 trivial)
@@ -41,8 +41,8 @@ private theorem opening_spec (pos : Nat) (h : Ready src s t lead ctx first)
 private theorem modifier_spec (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) :
     modifier src t lead ⦃ next out => ForGoal src s lead ctx pos first
-      (Initial.bindReply (Full.forModifier (specSource src) ctx lead.q.pos.val)
-        (Full.forOpening (specSource src) ctx (read src lead) kw)) next out ⦄ := by
+      (Initial.bindReply (Full.forModifier src.spec ctx lead.q.pos.val)
+        (Full.forOpening src.spec ctx (read src lead) kw)) next out ⦄ := by
   rw [modifier, Full.forModifier]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .KwAwait (.Word lead.q.context)
     ctx h.mode h.ext.2.1 h.context)
@@ -55,7 +55,7 @@ private theorem modifier_spec (pos : Nat) (h : Ready src s t lead ctx first)
       rw [post.2]
       change opening src u lead none ⦃ next out => ForGoal src s lead ctx pos first
         (Initial.bindReply (.hit none lead.q.pos.val {})
-          (Full.forOpening (specSource src) ctx (read src lead) kw)) next out ⦄
+          (Full.forOpening src.spec ctx (read src lead) kw)) next out ⦄
       rw [Initial.bindReply_pure]
       exact opening_spec pos (stay h more post.1) start rfl
     all_goals
@@ -68,7 +68,7 @@ private theorem modifier_spec (pos : Nat) (h : Ready src s t lead ctx first)
   | Ok span =>
     obtain ⟨word, _, tr, hit, ⟨eq, rfl, _, low, high⟩, seen⟩ := post
     have ready := h.move span.stop more low high (tr := tr) seen
-    have atWord : Full.forModifier (specSource src) ctx lead.q.pos.val =
+    have atWord : Full.forModifier src.spec ctx lead.q.pos.val =
         .hit (full.loopAwait (Full.Flags.ofContext ctx) (some span)) span.stop.val tr := by
       rw [Full.forModifier, hit]
       simp [eq, Initial.bindReply, Initial.optReply, Initial.Derivation.append, full.loopAwait]
@@ -78,11 +78,11 @@ private theorem modifier_spec (pos : Nat) (h : Ready src s t lead ctx first)
       advance_eq, Std.bind_ok]
     exact opening_spec pos ready start rfl
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .for_statement ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_for_statement _ rfl, Full.forHeadReply]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]

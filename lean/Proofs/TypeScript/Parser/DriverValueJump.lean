@@ -5,13 +5,13 @@ namespace seedbed_typescript.parser.driver.jump_value
 
 open Spec.TypeScript
 
-private theorem begin_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem begin_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (throwing : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
     start src s q throwing ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Full.valueJumpReply (specSource src) ctx q.pos.val q.depth.val throwing
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val))) next t ⦄ := by
+      (Full.valueJumpReply src.spec ctx q.pos.val q.depth.val throwing
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val))) next t ⦄ := by
   let k : token.TokenKind := if throwing then .KwThrow else .KwReturn
   have hk : specTokenKind k = if throwing then .kwThrow else .kwReturn := by
     cases throwing <;> rfl
@@ -35,7 +35,7 @@ private theorem begin_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     obtain ⟨kw, _, tr, hit, ⟨hs, rfl, low, _, high⟩, seen⟩ := post
     have mode := hm.trans (congrArg specMode ext.1.symm)
     rw [hit, Full.import_bind_hit, hs]
-    apply WP.spec_bind (scanner.scan_correct src span.stop .Normal t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src span.stop .Normal t.mode)
     intro item hi
     simp only [specGoal, ← mode] at hi
     rw [← hi]
@@ -50,24 +50,24 @@ private theorem begin_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         ⟨mode, hc, h, h32, ih, rfl, ext, seen, low, high⟩
       exact ready.route_spec x
 
-theorem return_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem return_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
     start src s q false ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .return_statement ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_return_statement _ rfl, Full.markedJumpReply]
   apply WP.spec_mono (begin_spec src s q ctx false hm hc h h32 ih)
   rintro ⟨next, t⟩ result
   exact result.tagged _ _ _
 
-theorem throw_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem throw_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
     start src s q true ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .throw_statement ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_throw_statement _ rfl, Full.markedJumpReply]
   apply WP.spec_mono (begin_spec src s q ctx true hm hc h h32 ih)

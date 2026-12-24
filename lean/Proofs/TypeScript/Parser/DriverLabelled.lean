@@ -6,22 +6,22 @@ namespace seedbed_typescript.parser.driver.«scoped»
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {head : Full.Node} {headId : full.NodeId}
 
-theorem label_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem label_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     label s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .labelled_statement ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_labelled_statement _ rfl, Full.labelledReply]
   simp only [label, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
   apply Delivers.tagged
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .LabelIdentifier) ctx rfl hm hc h)
   intro r t answer
-  change dispatch.StagePost (dispatch.NodeValue (specSource src)) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.NodeValue src.spec) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .label_identifier ctx q.pos.val) at answer
   obtain ⟨ext, post⟩ := answer
   simp only [driver.resume, resume_statement, after_label]

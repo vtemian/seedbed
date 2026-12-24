@@ -5,15 +5,15 @@ namespace seedbed_typescript.parser.driver.loops
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {stmt value : Full.Node} {stmtId valueId : full.NodeId}
 
 
 private theorem keyword_spec (h : Ready src s t lead ctx first)
-    (resolved : full.Means (specSource src) t stmtId stmt) :
+    (resolved : full.Means src.spec t stmtId stmt) :
     keyword src t lead stmtId ⦃ next out => Goal src s lead (Initial.prependReply first
-      (Initial.bindReply (Full.exportKeywordReply (specSource src) ctx lead.q.pos.val .kwWhile true)
-        fun _ p => Full.loopCondition (specSource src) ctx (read src lead) lead.q.depth.val
+      (Initial.bindReply (Full.Read.exportKeywordReply src.spec ctx lead.q.pos.val .kwWhile true)
+        fun _ p => Full.loopCondition src.spec ctx (read src lead) lead.q.depth.val
           lead.start.val p (some stmt))) next out ⦄ := by
   rw [keyword]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .KwWhile (.RequiredWord lead.q.context) ctx
@@ -37,13 +37,13 @@ private theorem keyword_spec (h : Ready src s t lead ctx first)
 
 private theorem doBody_spec (h : Ready src s t lead ctx first) :
     body lead none ⦃ next => Goal src s lead (Initial.prependReply first
-      (Full.doBody (specSource src) ctx (read src lead) lead.q.depth.val
+      (Full.doBody src.spec ctx (read src lead) lead.q.depth.val
         lead.start.val lead.q.pos.val)) next t ⦄ := by
   rw [body, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t lead.q (.Node .Statement) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.NodeValue src.spec) t r u
     (read src lead .statement ctx lead.q.pos.val) at post
   simp only [driver.resume, resume_statement, Full.doBody, Full.branchBody]
   cases r with
@@ -59,16 +59,16 @@ private theorem doBody_spec (h : Ready src s t lead ctx first) :
     obtain ⟨more, v, _, tr, hit, ⟨item, rfl, rfl, span, valid⟩, seen⟩ := post
     have bounds := valid.bounds
     rw [span] at bounds
-    have ready := h.move item.span.stop more (Initial.run_hit_le hit) bounds.2 (tr := tr) seen
+    have ready := h.move item.span.stop more (Full.Read.run_hit_le hit) bounds.2 (tr := tr) seen
     simp only [resume, cursor.unpack, advance_eq, Std.bind_ok, hit, Full.recoverExpression,
       Initial.choiceReply, Full.import_bind_hit, Full.prependReply_append]
     exact keyword_spec ready valid
 
-theorem while_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem while_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q false ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .while_statement ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_while_statement _ rfl]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
@@ -95,11 +95,11 @@ theorem while_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rintro ⟨next, out⟩ delivered
     exact delivered.tagged _ _ _
 
-theorem do_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem do_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q true ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .do_statement ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_do_statement _ rfl]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok, ↓reduceIte]

@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.loops
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {stmt value : Full.Node} {stmtId valueId : full.NodeId}
 
 
@@ -15,17 +15,17 @@ inductive Prior (src : Source) (t : full.Parser) : Option full.NodeId → Option
 
 variable {prior : Option full.NodeId} {node : Option Full.Node}
 
-theorem Prior.grow (priorRel : Prior (specSource src) t prior node) (more : full.Extends t u) :
-    Prior (specSource src) u prior node := by
+theorem Prior.grow (priorRel : Prior src.spec t prior node) (more : full.Extends t u) :
+    Prior src.spec u prior node := by
   cases priorRel with
   | none => exact .none
   | some rel => exact .some (rel.grow more.2.2.1)
 
-theorem close_spec (h : Ready src s t lead ctx first) (priorRel : Prior (specSource src) t prior node)
-    (testRel : full.Means (specSource src) t valueId value) :
+theorem close_spec (h : Ready src s t lead ctx first) (priorRel : Prior src.spec t prior node)
+    (testRel : full.Means src.spec t valueId value) :
     close src t lead prior valueId ⦃ next out => Goal src s lead (Initial.prependReply first
-      (Initial.bindReply (Full.typeCloseRequired (specSource src) ctx lead.q.pos.val .rightParen)
-        (fun _ stop => Full.loopEnd (specSource src) ctx (read src lead) lead.q.depth.val
+      (Initial.bindReply (Full.typeCloseRequired src.spec ctx lead.q.pos.val .rightParen)
+        (fun _ stop => Full.loopEnd src.spec ctx (read src lead) lead.q.depth.val
           lead.start.val stop node value))) next out ⦄ := by
   rw [close]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .RightParen .Required ctx
@@ -54,12 +54,12 @@ theorem close_spec (h : Ready src s t lead ctx first) (priorRel : Prior (specSou
       exact delivered
     | some rel => exact terminate_spec ready (rel.grow more.2.2.1) later
 
-theorem test_spec (h : Ready src s t lead ctx first) (priorRel : Prior (specSource src) t prior node) :
+theorem test_spec (h : Ready src s t lead ctx first) (priorRel : Prior src.spec t prior node) :
     test lead prior ⦃ next => Goal src s lead (Initial.prependReply first
-      (Initial.bindReply (Full.statementRead (specSource src) ctx lead.q.pos.val (read src lead))
+      (Initial.bindReply (Full.statementRead src.spec ctx lead.q.pos.val (read src lead))
         (fun v q =>
-          Initial.bindReply (Full.typeCloseRequired (specSource src) ctx q .rightParen)
-            (fun _ stop => Full.loopEnd (specSource src) ctx (read src lead) lead.q.depth.val
+          Initial.bindReply (Full.typeCloseRequired src.spec ctx q .rightParen)
+            (fun _ stop => Full.loopEnd src.spec ctx (read src lead) lead.q.depth.val
               lead.start.val stop node v)))) next t ⦄ := by
   let request := {lead.q with context := {lead.q.context with allow_in := true}}
   have hc : request.context = full.project (ctx.enter .allowIn) := by
@@ -69,7 +69,7 @@ theorem test_spec (h : Ready src s t lead ctx first) (priorRel : Prior (specSour
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t request (.Node .Expression) (ctx.enter .allowIn) rfl h.mode hc h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) lead.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec lead.q.pos.val) t r u
     (read src lead .expression (ctx.enter .allowIn) lead.q.pos.val) at post
   simp only [driver.resume, resume_statement, Full.statementRead]
   cases r with
@@ -83,16 +83,16 @@ theorem test_spec (h : Ready src s t lead ctx first) (priorRel : Prior (specSour
     split <;> rfl
   | Ok x =>
     obtain ⟨more, v, _, tr, hit, rel, seen⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     have ready := h.move item.stop more (valid.lo.trans valid.gap) valid.bound (tr := tr) seen
     simp only [resume, unpacked, advance_eq, Std.bind_ok, hit, valid.end_eq, Full.recoverExpression,
       Initial.choiceReply, Full.import_bind_hit, Full.prependReply_append]
     exact close_spec ready (priorRel.grow more) valid.node_rel.2.2
 
 theorem opening_spec (h : Ready src s t lead ctx first)
-    (priorRel : Prior (specSource src) t prior node) :
+    (priorRel : Prior src.spec t prior node) :
     opening src t lead prior ⦃ next out => Goal src s lead (Initial.prependReply first
-      (Full.loopCondition (specSource src) ctx (read src lead) lead.q.depth.val
+      (Full.loopCondition src.spec ctx (read src lead) lead.q.depth.val
         lead.start.val lead.q.pos.val node)) next out ⦄ := by
   rw [opening, Full.loopCondition]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .LeftParen .Required ctx
