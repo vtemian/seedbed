@@ -55,8 +55,7 @@ theorem eval_keywordUnary (label : Alternative .unary_expression) (op : TokenKin
 
 private theorem choiceReply_miss (x : Reply Node) : choiceReply (.fail .miss) x = x := rfl
 
-theorem eval_unaryReply (active : extra .type_assertion = true)
-    (off : extra .jsx_fragment = false) :
+theorem eval_unaryReply (active : extra .type_assertion = true) :
     eval src (run (incremental extra) src d) ctx pos unaryExpression =
       unaryReply src ctx pos (run (incremental extra) src d) := by
   delta unaryExpression unaryPrefixes
@@ -79,7 +78,7 @@ theorem eval_unaryReply (active : extra .type_assertion = true)
   cases hs : scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
-    rw [eval_unaryRest hs active off]
+    rw [eval_unaryRest hs active]
     simp only [unaryOperand, eval_within, eval_ref, unaryDispatch]
     by_cases hk : t.kind = .plus
     · simp only [ite_eq_left hk]
@@ -111,10 +110,10 @@ theorem eval_unaryReply (active : extra .type_assertion = true)
     simp only [ite_eq_right hk, choiceReply_miss]
 
 theorem run_incremental_unary_expression (d : Nat) (on : extra .unary_expression = true)
-    (active : extra .type_assertion = true) (off : extra .jsx_fragment = false) :
+    (active : extra .type_assertion = true) :
     run (incremental extra) src (d + 1) .unary_expression ctx pos =
       unaryReply src ctx pos (run (incremental extra) src d) := by
   rw [run, incremental_step (body := unaryExpression) on rfl]
-  exact eval_unaryReply (d := d) active off
+  exact eval_unaryReply (d := d) active
 
 end Spec.TypeScript.Full

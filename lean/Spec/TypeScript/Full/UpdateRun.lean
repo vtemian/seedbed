@@ -1,6 +1,6 @@
 import Spec.TypeScript.Full.Incremental
 import Spec.TypeScript.Full.JsxAheadEval
-import Spec.TypeScript.Full.JsxDispatchEval
+import Spec.TypeScript.Full.JsxRootRun
 import Spec.TypeScript.Full.UpdateOperandRun
 
 namespace Spec.TypeScript.Full
@@ -24,18 +24,10 @@ def updateReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) :
     | some op => updatePrefix ctx pos op t (call .left_hand_side ctx t.span.stop)
     | none =>
       if ctx.mode = .tsx ∧ t.kind = .less ∧ updateJsxAhead src ctx t.span.stop = true then
-        call .jsx_fragment (ctx.enter (.jsx .expression)) pos
+        jsxRootUpdate src ctx pos call
       else updateFinish src ctx pos (call .left_hand_side ctx pos)
 
-def jsxPending (d : Nat) : Failure :=
-  if d = 0 then .exhausted else .pending .jsx_fragment
-
 variable {src : Source} {ctx : Context} {pos d : Nat} {t : Token} {extra : Rule → Bool}
-
-theorem jsxPending_run (off : extra .jsx_fragment = false) :
-    run (incremental extra) src d .jsx_fragment ctx pos = .fail (jsxPending d) := by
-  rw [run, incremental_pending rfl off]
-  cases d <;> rfl
 
 theorem updateJsxAhead_iff (hs : scan src pos .normal ctx.mode = .ok t) :
     (ctx.mode = .tsx ∧ t.kind = .less ∧ updateJsxAhead src ctx t.span.stop = true) ↔
@@ -44,26 +36,25 @@ theorem updateJsxAhead_iff (hs : scan src pos .normal ctx.mode = .ok t) :
   intro _ _
   rfl
 
-private theorem eval_updateStart (hs : scan src pos .normal ctx.mode = .ok t)
-    (off : extra .jsx_fragment = false) :
+private theorem eval_updateStart (hs : scan src pos .normal ctx.mode = .ok t) :
     eval src (run (incremental extra) src d) ctx pos (.choice jsxUpdate updateOperand) =
       if ctx.mode = .tsx ∧ t.kind = .less ∧ updateJsxAhead src ctx t.span.stop = true then
-        run (incremental extra) src d .jsx_fragment (ctx.enter (.jsx .expression)) pos
+        jsxRootUpdate src ctx pos (run (incremental extra) src d)
       else updateFinish src ctx pos (run (incremental extra) src d .left_hand_side ctx pos) := by
   have test := updateJsxAhead_iff hs
-  rw [eval_choice, eval_updateOperand, jsxUpdate, eval_tag]
+  rw [eval_choice, eval_updateOperand]
   by_cases active : enabled .update_expression ⟨"jsx", by decide⟩ ctx = true
-  · rw [ite_eq_left active, eval, eval, eval, jsxAhead_result]
-    by_cases ahead : jsxAheadTokens src ctx pos = true
-    · simp only [ite_eq_left ahead, ite_eq_left (test.mpr ⟨active, ahead⟩)]
-      rw [eval, eval_cut, jsxRoot_result, jsxPending_run off]
-      cases d <;> rfl
-    · rw [ite_eq_right ahead, ite_eq_right (fun yes => ahead (test.mp yes).2)]
+  · by_cases ahead : jsxAheadTokens src ctx pos = true
+    · have good := test.mpr ⟨active, ahead⟩
+      rw [ite_eq_left good, jsxRootUpdate_eval good.1 (by rw [jsxAhead_result, ite_eq_left ahead])]
+      exact jsxRootUpdate_first _
+    · rw [ite_eq_right (fun yes => ahead (test.mp yes).2), jsxUpdate, eval_tag, ite_eq_left active,
+        eval, eval, eval, jsxAhead_result, ite_eq_right ahead]
       rfl
-  · rw [ite_eq_right active, ite_eq_right (fun yes => active (test.mp yes).1)]
+  · rw [ite_eq_right (fun yes => active (test.mp yes).1), jsxUpdate, eval_tag, ite_eq_right active]
     rfl
 
-theorem eval_incremental_updateExpression (off : extra .jsx_fragment = false) :
+theorem eval_incremental_updateExpression :
     eval src (run (incremental extra) src d) ctx pos updateExpression =
       updateReply src ctx pos (run (incremental extra) src d) := by
   rw [updateExpression, eval_choice, eval_choice,
@@ -83,13 +74,12 @@ theorem eval_incremental_updateExpression (off : extra .jsx_fragment = false) :
       · simp only [ite_eq_left dec]
         exact prefixResult_choice _ _
       · simp only [ite_eq_right dec]
-        exact eval_updateStart hs off
+        exact eval_updateStart hs
 
-theorem run_incremental_update_expression (d : Nat) (on : extra .update_expression = true)
-    (off : extra .jsx_fragment = false) :
+theorem run_incremental_update_expression (d : Nat) (on : extra .update_expression = true) :
     run (incremental extra) src (d + 1) .update_expression ctx pos =
       updateReply src ctx pos (run (incremental extra) src d) := by
   rw [run, incremental_step (body := updateExpression) on rfl]
-  exact eval_incremental_updateExpression (d := d) off
+  exact eval_incremental_updateExpression (d := d)
 
 end Spec.TypeScript.Full
