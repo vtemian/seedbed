@@ -30,6 +30,14 @@ theorem contexts_spec {env : Full.CheckEnv} {v : Full.Visit} {hits : Candidates}
     (by unfold SUPER_BASE; exact Full.ContextCheck.base_index) superUse.base
   intro best answer prior
   rw [contexts]
-  exact (a.append (b.append (c.append (d.append (e.append (f.append g)))))) prior
+  have combined := (a.append (b.append (c.append (d.append (e.append (f.append g)))))) prior
+  rw [show META_WRONG.val = 36 by unfold META_WRONG; rfl,
+    show META_DEFER.val = 37 by unfold META_DEFER; rfl,
+    show META_NEW_TARGET.val = 38 by unfold META_NEW_TARGET; rfl,
+    show SUPER_COMPUTED.val = 42 by unfold SUPER_COMPUTED; rfl,
+    show SUPER_CALL.val = 43 by unfold SUPER_CALL; rfl,
+    show SUPER_MEMBER.val = 44 by unfold SUPER_MEMBER; rfl,
+    show SUPER_BASE.val = 45 by unfold SUPER_BASE; rfl] at combined
+  exact combined
 
 end seedbed_typescript.parser.full.checked
