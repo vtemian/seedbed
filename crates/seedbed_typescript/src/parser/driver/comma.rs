@@ -228,7 +228,7 @@ pub(super) fn after_item(
 mod tests {
     use core::mem::discriminant;
 
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{
         DelimitedRule, Goal, ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind,
@@ -571,7 +571,7 @@ mod tests {
             let mut q = generator(64);
             q.pos = 1;
             let Err(StageError::Pending(Rule::Node(target))) =
-                probe_incremental(src, &mut state, q, rule)
+                suspend_declaration(src, &mut state, q, rule)
             else {
                 panic!("expected a pending child")
             };

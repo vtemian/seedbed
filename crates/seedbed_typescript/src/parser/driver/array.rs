@@ -261,7 +261,7 @@ pub(super) fn after_elements(src: &[u8], state: &mut Parser, head: Literal, repl
 mod tests {
     use alloc::vec::Vec;
 
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Items, Kind, Parser, Request, StageError, Value};
     use crate::{ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, Span, TokenKind};
 
@@ -421,7 +421,7 @@ mod tests {
             let mut q = request(32);
             q.pos = 1;
             assert!(matches!(
-                probe_incremental(src, &mut state, q, rule),
+                suspend_declaration(src, &mut state, q, rule),
                 Err(StageError::Pending(Rule::Node(
                     NodeRule::ExportedDeclaration
                 )))

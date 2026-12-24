@@ -152,7 +152,7 @@ pub(super) fn after_element(
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use super::{NodeRule, Rule};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, ParseError, TokenKind};
@@ -198,7 +198,7 @@ mod tests {
                 ..request(32)
             };
             assert!(matches!(
-                probe_incremental(src, &mut state, q, ARRAY),
+                suspend_declaration(src, &mut state, q, ARRAY),
                 Err(StageError::Pending(Rule::Node(
                     NodeRule::ExportedDeclaration
                 )))

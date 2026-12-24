@@ -96,7 +96,7 @@ pub(super) fn after_property(src: &[u8], state: &mut Parser, head: Head, reply: 
 
 #[cfg(test)]
 mod tests {
-    use super::super::{probe_incremental, resume};
+    use super::super::{probe_incremental, resume, suspend_declaration};
     use super::{NodeRule, Rule, Step, start};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, ParseError};
@@ -213,7 +213,7 @@ mod tests {
         let Step::Call(target, child, frame) = with_shorthand(src, &mut state, 1) else {
             panic!("expected a property after the comma")
         };
-        let reply = probe_incremental(src, &mut state, child, target);
+        let reply = suspend_declaration(src, &mut state, child, target);
         let Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::ExportedDeclaration)))) =
             resume(src, &mut state, frame, reply)
         else {
