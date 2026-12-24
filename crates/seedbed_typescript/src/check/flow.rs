@@ -1,3 +1,4 @@
+use crate::check::jump;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Stack};
 use crate::parser::full::check_view::{Tag, child, header};
@@ -89,7 +90,7 @@ pub(crate) fn check_throw(file: &SourceFile, node: Handle) -> Option<Span> {
     None
 }
 
-fn is_boundary(tag: Tag) -> bool {
+pub(super) fn is_boundary(tag: Tag) -> bool {
     matches!(
         tag,
         Tag::FunctionDeclaration
@@ -103,7 +104,7 @@ fn is_boundary(tag: Tag) -> bool {
     )
 }
 
-fn boundary(file: &SourceFile, path: &Stack) -> Option<Tag> {
+pub(super) fn boundary(file: &SourceFile, path: &Stack) -> Option<Tag> {
     let mut i = 0;
     while i < path.depth() {
         if let Some(frame) = path.ancestor(i)
@@ -145,12 +146,7 @@ fn classify(scope: Option<Tag>, value: bool, range: Option<Span>) -> Returns {
     }
 }
 
-pub(crate) fn check_control_flow(
-    src: &[u8],
-    file: &SourceFile,
-    node: Handle,
-    path: &Stack,
-) -> Returns {
+fn returns(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Returns {
     if let Some(info) = header(file, node)
         && returning(info.tag)
         && !info.flags.ambient
@@ -164,6 +160,43 @@ pub(crate) fn check_control_flow(
         outside: None,
         in_static: None,
         setter: None,
+    }
+}
+
+pub struct Control {
+    pub jumps: jump::Slots,
+    pub returns: Returns,
+}
+
+pub struct Labels {
+    pub duplicate: Option<Span>,
+    pub break_target: Option<Span>,
+    pub continue_target: Option<Span>,
+}
+
+pub(crate) fn check_control_flow(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    path: &Stack,
+) -> Control {
+    let jumps = jump::collect(src, file, node, path);
+    let returns = returns(src, file, node, path);
+    Control { jumps, returns }
+}
+
+pub(crate) fn check_labels(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    path: &Stack,
+    control: &Control,
+) -> Labels {
+    let duplicate = jump::duplicate(src, file, node, path);
+    Labels {
+        duplicate,
+        break_target: control.jumps.break_target,
+        continue_target: control.jumps.continue_target,
     }
 }
 

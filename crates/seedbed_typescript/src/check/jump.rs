@@ -210,3 +210,7 @@ pub(super) fn collect(src: &[u8], file: &SourceFile, node: Handle, path: &Stack)
     }
     slots(None, Span { start: 0, stop: 0 })
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/check/jump_tests.rs"]
+mod tests;

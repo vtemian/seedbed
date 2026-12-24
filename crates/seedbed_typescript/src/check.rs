@@ -5,6 +5,7 @@ pub(crate) mod dialect;
 pub(crate) mod flow;
 pub(crate) mod generator_check;
 pub(crate) mod index;
+pub(crate) mod jump;
 pub(crate) mod method_check;
 pub(crate) mod observe;
 pub(crate) mod operand;
