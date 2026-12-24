@@ -405,6 +405,8 @@ test('non-array alternatives require the compiler guards, lookahead and child ar
   assert.throws(() => change(main, '!scanner2', 'scanner2'), /non-array/)
   assert.throws(() => change(main, 'parseThisTypePredicate(thisKeyword)', 'parseThisTypePredicate()'), /non-array/)
   assert.throws(() => change('parseKeywordAndNoDot', '===', '!=='), /parseKeywordAndNoDot/)
+  assert.throws(() => change('parseTokenNode', 'factoryCreateToken(kind)', 'factoryCreateToken(token())'),
+    /parseTokenNode/)
   assert.throws(() => change('isStartOfTypeOfImportType', 'nextToken();', ''), /isStartOfTypeOfImportType/)
   assert.throws(() => change('isStartOfMappedType', 'return nextToken()', 'return token()'), /isStartOfMappedType/)
   assert.throws(() => change('nextTokenIsIdentifierOrKeywordOnSameLine', '!scanner2', 'scanner2'), /SameLine/)
@@ -1344,7 +1346,7 @@ test('typed production evidence requires the exact linked implementation clauses
     'parseTypeOperatorOrHigher', 'parseTypeOperator', 'parsePostfixTypeOrHigher', 'parseInferType',
     'parseTypeParameterOfInferType', 'parseNonArrayType', 'parseLiteralTypeNode', 'parseParenthesizedType',
     'parseJSDocAllType', 'parseJSDocUnknownOrNullableType', 'parseJSDocNonNullableType',
-    'parseAssertsTypePredicate', 'parseThisTypeNode', 'parseThisTypePredicate'
+    'parseAssertsTypePredicate', 'parseThisTypeNode', 'parseThisTypePredicate', 'parseKeywordAndNoDot'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1391,6 +1393,7 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.throws(change('assertion_result.Result 256 mark p.old', 'assertion_result.Result 256 mark p.new'),
     /parse_assertion choice/)
   assert.throws(change('abbrev pub reservedError :', ''), /Missing compiler predicate for parseAssertsTypePredicate/)
+  assert.throws(change('pub parseKeywordAndNoDot :', ''), /Missing typed evidence parseKeywordAndNoDot/)
   assert.throws(change('pub parseLiteralTypeNode :', ''), /Missing typed evidence parseLiteralTypeNode/)
   assert.throws(change('parseJSDocUnknownOrNullableType\tmapped\tparse_base',
     'parseJSDocUnknownOrNullableType\tmapped\tparse_operand'), /Unmapped evidence parseJSDocUnknownOrNullableType/)

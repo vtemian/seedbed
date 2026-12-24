@@ -344,6 +344,17 @@ function evidencePredicates(productions) {
   const proofs = []
   for (const [name, { grammar, contract, goal, projection, flag, kind, fixed = [] }] of productions) {
     modules.add(grammar)
+    if (grammar === 'NamedSite') {
+      modules.add('BaseProduction')
+      modules.add('BaseResult')
+      proofs.push('',
+        'pub parseKeywordAndNoDot : {cap : ℕ} {a b : Parser} {r : Step} →',
+        '    NamedSite.Keyword cap a →',
+        '    (BaseProduction.Execution cap a b r ↔ NamedSite.Decision cap a b r) ×',
+        '    (BaseResult.Result cap a b r → NamedSite.Decision cap a b r)',
+        'parseKeywordAndNoDot {cap} h = (NamedSite.decision cap h, NamedSite.observed cap h)')
+      continue
+    }
     if (grammar === 'AssertionProduction') {
       modules.add('AssertionResult')
       proofs.push('',

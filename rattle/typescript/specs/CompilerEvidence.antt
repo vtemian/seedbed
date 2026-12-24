@@ -49,6 +49,7 @@ use Rattle.seedbed_typescript.specs.AssertionResult as AssertionResult
 use Rattle.seedbed_typescript.specs.ReceiverSite as ReceiverSite
 use Rattle.seedbed_typescript.specs.CompilerAtoms as CompilerAtoms
 use Rattle.seedbed_typescript.specs.LiteralProduction as LiteralProduction
+use Rattle.seedbed_typescript.specs.NamedSite as NamedSite
 
 pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
@@ -246,3 +247,9 @@ pub parseThisTypePredicate : {cap : ℕ} {a p b : Parser} {r : Step} →
     (BaseProduction.Execution cap a b r ↔ ReceiverSite.Narrow cap a p b r) ×
     (BaseResult.Result cap a b r → ReceiverSite.Narrow cap a p b r)
 parseThisTypePredicate {cap} = ReceiverSite.guarded cap
+
+pub parseKeywordAndNoDot : {cap : ℕ} {a b : Parser} {r : Step} →
+    NamedSite.Keyword cap a →
+    (BaseProduction.Execution cap a b r ↔ NamedSite.Decision cap a b r) ×
+    (BaseResult.Result cap a b r → NamedSite.Decision cap a b r)
+parseKeywordAndNoDot {cap} h = (NamedSite.decision cap h, NamedSite.observed cap h)

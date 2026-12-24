@@ -1041,6 +1041,11 @@ export function nonArraySyntax(parser) {
   const cases = nonArrayCases(parser.get('parseNonArrayType'))
   declarationNames(parser)
   const check = (name, body) => checkProduction(parser, name, '', body)
+  check('parseTokenNode', `
+    const pos = getNodePos();
+    const kind = token();
+    nextToken();
+    return finishNode(factoryCreateToken(kind), pos);`)
   check('parseKeywordAndNoDot', `
     const node = parseTokenNode();
     return token() === ${k.DotToken} ? void 0 : node;`)
@@ -2150,6 +2155,9 @@ export function productionEvidence(parser) {
     ['parseThisTypePredicate', {
       grammar: 'ReceiverSite', entries: [base], predicateModule: 'CompilerAtoms',
       predicates: ['subjectNode', 'receiver', 'Receiver', 'predicateNode']
+    }],
+    ['parseKeywordAndNoDot', {
+      grammar: 'NamedSite', entries: [base], predicateModule: 'CompilerAtoms', predicates: ['Keyword', 'Primitive']
     }]
   ])
 }
