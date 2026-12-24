@@ -336,6 +336,7 @@ pub fn header(file: &SourceFile, h: Handle) -> Option<Header> {
     }
 }
 
+#[derive(Clone, Copy)]
 pub enum Value<'a> {
     One(Option<Handle>),
     Many(Option<&'a Items>),

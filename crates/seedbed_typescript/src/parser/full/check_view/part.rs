@@ -156,7 +156,6 @@ pub(super) fn arena_header(state: &Parser, id: NodeId, ambient: bool) -> Option<
 }
 
 #[expect(clippy::ref_option, reason = "Aeneas does not model Option::as_ref")]
-#[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
 fn borrowed(items: &Option<Items>) -> Option<&Items> {
     let Some(xs) = items else { return None };
     Some(xs)

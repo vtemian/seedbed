@@ -84,12 +84,13 @@ pub fn earlier(best: Option<Issue>, hit: Option<Issue>) -> Option<Issue> {
         (l, None) => l,
         (Some(l), Some(r)) => {
             if l.span.start == r.span.start {
-                if l.priority <= r.priority {
+                return if l.priority <= r.priority {
                     Some(l)
                 } else {
                     Some(r)
-                }
-            } else if l.span.start < r.span.start {
+                };
+            }
+            if l.span.start < r.span.start {
                 Some(l)
             } else {
                 Some(r)
