@@ -47,7 +47,7 @@ theorem read_this_type_spec (src : reader.Input) (s : full.Parser) (q : full.Req
           exact ⟨.refl h, rfl⟩
         · simp only [ite_eq_right he]
           refine primary.record_spec h h32 ?_ rfl
-          rw [full.decodeNode, ite_eq_left hb]; rfl
+          erw [full.decodeNode, ite_eq_left hb]; rfl
       · simp only [ite_eq_right hk, WP.spec_ok]
         exact ⟨.refl h, rfl, rfl⟩
 
@@ -105,7 +105,7 @@ theorem read_async_arrow_head_spec (src : reader.Input) (s : full.Parser) (q : f
           cases (specToken y).precedingLineBreak
           · simp
             refine primary.record_spec h h32 ?_ rfl
-            rw [full.decodeNode, ite_eq_left hb]; rfl
+            erw [full.decodeNode, ite_eq_left hb]; rfl
           · simp
             exact ⟨.refl h, rfl, rfl⟩
       · simp only [ite_eq_right hk, WP.spec_ok]

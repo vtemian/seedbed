@@ -47,7 +47,6 @@ private theorem logical_spec (p : Packet) (h : p.logical.leading.length ≤ Usiz
   have deref : (alloc.vec.Vec.deref t.leading).val = t.leading.val := by simp [alloc.vec.Vec.deref]
   step with join_spec pre.leading (alloc.vec.Vec.deref t.leading) (by rw [deref]; exact room) as ⟨leading, eq⟩
   rw [deref] at eq
-  rw [WP.spec_ok]
   simp [Packet.logical, Packet.spec, Initial.Doc.Packet.logical, Initial.withAsterisk,
     specToken, eq]
 
@@ -67,7 +66,6 @@ theorem scan_spec (src : Input) (pos : Usize) (goal : token.Goal) (mode : token.
   | Ok p =>
     have bound := Initial.Doc.Reader.leading_bound (x := p.spec) h.symm
     step with logical_spec p (bound.trans src.length_bound) as ⟨t, ht⟩
-    rw [WP.spec_ok]
     exact congrArg ScanResult.ok ht
 
 theorem scan_plain_spec (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode) :

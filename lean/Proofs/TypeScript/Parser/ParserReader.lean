@@ -73,6 +73,7 @@ theorem Reader.read_spec (d : Reader) (src : Slice U8) (pos : Usize) (goal : tok
   obtain ⟨raw, eq, hit⟩ := file.result_of_spec (scanner.scan_correct src cursor goal d.mode)
   have shifted : Initial.Doc.shifted pos.val (star.map specToken) = cursor.val := by
     cases star <;> rfl
+  dsimp only
   rw [shifted, show d.spec.mode = specMode d.mode by rfl, ← hit]
   cases star <;> cases raw <;> dsimp only [cursor] at eq <;>
     simp [eq, core.result.Result.Insts.CoreOpsTry.branch,
