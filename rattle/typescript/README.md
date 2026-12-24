@@ -3238,7 +3238,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 312 functions marked total, each with a
+The current library has 314 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every

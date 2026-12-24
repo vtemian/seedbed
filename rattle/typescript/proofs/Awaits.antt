@@ -8,6 +8,7 @@ use Rattle.seedbed_typescript.specs.FileDriver as driver
 use Rattle.seedbed_typescript.specs.AwaitCursor as cursor
 use Rattle.seedbed_typescript.specs.AwaitScan as marks
 use Rattle.seedbed_typescript.specs.ScheduleScan as entries
+use Rattle.seedbed_typescript.specs.AwaitBoundary as boundary
 
 use Rattle.seedbed_typescript.specs.DeclarationFile as ambient
 
@@ -108,6 +109,11 @@ parser-awaits-await_flags-loop-i-preserved known =
     let flags = marks.push known.loop-i.invariant.2 known.loop-i.invariant.1
         known.element-nodes.is known.node_flag-b.ensures.own in
     (grind, grind with_elements, rw known.push.ensures.value flags)
+
+pub parser-awaits-boundary_token-returns-clause-token :
+    needs.parser-awaits-boundary_token-returns-clause-token-goal
+parser-awaits-boundary_token-returns-clause-token known =
+    boundary.scanned known.significant.ensures.trace
 
 pub parser-awaits-schedule-loop-pos-init :
     needs.parser-awaits-schedule-loop-pos-init-goal

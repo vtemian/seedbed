@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.AwaitBoundary as boundary };
 ghost { use Rattle.seedbed_typescript.specs.AwaitSource as flag };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRole as role };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRows as rows };
@@ -144,6 +145,41 @@ fn await_flags(s: &[u8], probe: bool, nodes: &[Node], hi: usize) -> Vec<bool>
 }
 
 #[total]
+fn boundary_token(s: &[u8], pos: usize) -> (Token, bool)
+    ensures token { result ≡ boundary.read s.now pos }
+{
+    significant(s, pos)
+}
+
+#[total]
+fn split_statement(s: &[u8], probe: bool, n: Node, marked: bool) -> usize
+    ensures original { result ≡ boundary.cut s.now probe n.kind n.start n.end marked }
+{
+    if !probe || !marked || n.kind != EXPRESSION_STATEMENT {
+        return 0;
+    }
+    let head = boundary_token(s, n.start).0;
+    if head.kind != AWAIT_KW {
+        return 0;
+    }
+    let (op, line) = boundary_token(s, head.end);
+    if !matches!(op.kind, EXCLAMATION | PLUS_PLUS | MINUS_MINUS | TILDE) {
+        return 0;
+    }
+    let value = boundary_token(s, op.end).0;
+    if !matches!(value.kind, IDENTIFIER | NUMERIC_LITERAL..=STRING_LITERAL | FALSE_KW | TRUE_KW | THIS_KW | NULL_KW) {
+        return 0;
+    }
+    if value.end != n.end {
+        let tail = boundary_token(s, value.end).0;
+        if tail.kind != SEMICOLON || tail.end != n.end {
+            return 0;
+        }
+    }
+    if line || op.kind == TILDE { head.end } else { op.end }
+}
+
+#[total]
 fn schedule(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], hi: usize) -> Vec<(usize, bool)>
     requires { hi ≤ length nodes.now × hi ≤ length flags.now × marks.Table (s.now, probe) nodes.now flags.now }
     ensures starts { entries.Answer (s.now, probe) nodes.now hi result }
@@ -233,7 +269,7 @@ pub(super) fn activate(p: &mut Parser)
 mod tests {
     use super::{
         Node, Parser, activate, active, await_flags, await_name, child_role, marked_child, mode, node_flag, pass,
-        passes, plan, preview, previous, schedule, significant,
+        passes, plan, preview, previous, schedule, significant, split_statement,
     };
 
     #[test]
@@ -273,6 +309,29 @@ mod tests {
         assert_eq!(mode(&entries, 7, false, 0), (0, false));
         assert_eq!(mode(&[], 0, true, 3), (0, true));
         assert_eq!(mode(&[], 0, false, 0), (0, false));
+    }
+
+    #[test]
+    fn script_boundary() {
+        fn check(s: &[u8], expected: usize) {
+            let n = Node { kind: 245, start: 0, end: s.len(), first: 0 };
+            assert_eq!(split_statement(s, true, n, true), expected);
+            assert_eq!(split_statement(s, false, n, true), 0);
+            assert_eq!(split_statement(s, true, n, false), 0);
+        }
+        check(b"await!x;", 6);
+        check(b"await /*c*/ ! x", 13);
+        check(b"await! /*c*/ x;", 6);
+        check(b"await\n!x;", 5);
+        check(b"await++x;", 7);
+        check(b"await--1;", 7);
+        check(b"await ~true;", 5);
+        check(b"await!await(x);", 0);
+        check(b"await /x/;", 0);
+        check(b"await!(x);", 0);
+        check(b"await![x];", 0);
+        check(b"await!x.y;", 0);
+        check(b"other!x;", 0);
     }
 
     #[test]
