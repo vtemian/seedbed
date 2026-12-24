@@ -2,12 +2,12 @@ use alloc::vec::Vec;
 
 use crate::error::ParseError;
 use crate::parser::full::{Context, Items, Kind, Node, Parsed, Parser, Request};
-use crate::parser::specifier::{parse_export_specifier, parse_import_specifier};
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
+use crate::parser::specifier::{read_export_specifier, read_import_specifier};
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
-fn from_string(src: &[u8], pos: usize, mode: Mode) -> bool {
+fn from_string(src: Input<'_>, pos: usize, mode: Mode) -> bool {
     let Ok(first) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -21,7 +21,7 @@ fn from_string(src: &[u8], pos: usize, mode: Mode) -> bool {
 }
 
 fn named_entry(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     importing: bool,
@@ -30,13 +30,21 @@ fn named_entry(
         return Err(ParseError::Miss);
     }
     if importing {
-        parse_import_specifier(src, state, request)
+        read_import_specifier(src, state, request)
     } else {
-        parse_export_specifier(src, state, request)
+        read_export_specifier(src, state, request)
     }
 }
 
 pub(super) fn named_comma(src: &[u8], state: &mut Parser, pos: usize) -> Result<usize, ParseError> {
+    read_named_comma(Input { src, entry: None }, state, pos)
+}
+
+pub(super) fn read_named_comma(
+    src: Input<'_>,
+    state: &mut Parser,
+    pos: usize,
+) -> Result<usize, ParseError> {
     let comma = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -50,14 +58,14 @@ pub(super) fn named_comma(src: &[u8], state: &mut Parser, pos: usize) -> Result<
 }
 
 fn named_rest(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     importing: bool,
     mut items: Items,
 ) -> Result<Items, ParseError> {
     loop {
-        let pos = match named_comma(src, state, items.span.stop) {
+        let pos = match read_named_comma(src, state, items.span.stop) {
             Ok(pos) => pos,
             Err(ParseError::Miss) => return Ok(items),
             Err(e) => return Err(e),
@@ -77,7 +85,7 @@ fn named_rest(
 }
 
 fn named_items(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     importing: bool,
@@ -101,7 +109,7 @@ fn named_items(
 }
 
 fn finish_list(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     context: Context,
     importing: bool,
@@ -132,7 +140,7 @@ fn finish_list(
 }
 
 fn named_list(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     importing: bool,
@@ -158,12 +166,28 @@ fn named_list(
     finish_list(src, state, request.context, importing, (start, items))
 }
 
+pub(super) fn read_named_imports(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    named_list(src, state, request, true)
+}
+
+pub(super) fn read_named_exports(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    named_list(src, state, request, false)
+}
+
 pub fn parse_named_imports(
     src: &[u8],
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    named_list(src, state, request, true)
+    read_named_imports(Input { src, entry: None }, state, request)
 }
 
 pub fn parse_named_exports(
@@ -171,7 +195,7 @@ pub fn parse_named_exports(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    named_list(src, state, request, false)
+    read_named_exports(Input { src, entry: None }, state, request)
 }
 
 #[cfg(test)]
@@ -293,5 +317,72 @@ mod tests {
             Err(ParseError::SyntaxError { offset: 4 })
         ));
         assert!(exports(b"{x, await}", &mut state, q).is_ok());
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn active_named_lists_keep_only_committed_commas_and_closing_braces() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request(5);
+            q.pos = 1;
+            let src = b"X\n* {\n* 'a' as b\n* ,\n* type C,\n* }!";
+            let Ok(parsed) = super::read_named_imports(active(src), &mut state, q) else {
+                panic!("expected named imports")
+            };
+            let Kind::NamedImports(items) = &state.node(parsed.id).unwrap().kind else {
+                panic!("expected import items")
+            };
+            assert_eq!((parsed.span.start, parsed.span.stop), (4, src.len() - 1));
+            assert_eq!((items.span.start, items.span.stop), (5, 30));
+            assert!(items.trailing_comma);
+            assert_eq!(items.values.len(), 2);
+            assert_eq!(state.log.checkpoint(), 9);
+            let comma = state.log.token(4).unwrap();
+            assert!(comma.kind == TokenKind::Comma);
+            assert!(comma.preceding_line_break());
+            assert!(state.log.token(8).unwrap().preceding_line_break());
+            let Ok(empty) = super::read_named_exports(active(b"X\n* {\n* }"), &mut state, q) else {
+                panic!("expected empty exports")
+            };
+            let Kind::NamedExports(items) = &state.node(empty.id).unwrap().kind else {
+                panic!("expected export items")
+            };
+            assert_eq!((items.span.start, items.span.stop), (5, 5));
+            assert!(items.values.is_empty());
+            assert!(!items.trailing_comma);
+            assert_eq!(state.log.checkpoint(), 11);
+        }
+    }
+
+    #[test]
+    fn active_from_string_rejection_precedes_specifier_depth() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request(1);
+            q.pos = 1;
+            assert!(matches!(
+                super::read_named_imports(active(b"X\n* {\n* from\n* 'pkg' }"), &mut state, q),
+                Err(ParseError::SyntaxError { offset: 8 })
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(matches!(
+                super::read_named_exports(active(b"X\n* {\n* from as x }"), &mut state, q),
+                Err(ParseError::Exhausted)
+            ));
+            assert_eq!(state.log.checkpoint(), 2);
+            q.depth = 5;
+            let bad = b"X\n* { x,\n* /*";
+            assert!(matches!(
+                super::read_named_exports(active(bad), &mut state, q),
+                Err(ParseError::Lexical(LexError::UnterminatedComment { offset })) if offset == bad.len()
+            ));
+        }
     }
 }
