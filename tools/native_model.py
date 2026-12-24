@@ -5361,40 +5361,57 @@ def collect_parts(target):
     state: &mut Parser,
     parts: &[NodeId],
 ) -> Result<Vec<Item>, ParseError>"""
+    joined = """fn joined_values(
+    source: &[u8],
+    state: &mut Parser,
+    nodes: &[NodeId],
+    raw: bool,
+) -> Result<Vec<NodeId>, ParseError>"""
     for name, header, child, model in (
         ("template_items", template, "template_part_items", "Templates"),
         ("flatten_parts", flatten, "part_items", "Flat"),
+        ("joined_values", joined, "node_values", "Joined"),
     ):
-        flat = name == "flatten_parts"
-        track = "TrackFlat now.args.source.now" if flat else "Track collectparts.template"
+        values = name == "joined_values"
+        sourced = name != "template_items"
+        seq, acc = ("nodes", "values") if values else ("parts", "items")
+        raw = " now.args.raw" if values else ""
+        if values:
+            track = "TrackValues now.args.source.now"
+            program = "collectparts.nodes (collectparts.joined src known.args.raw)"
+        elif sourced:
+            track = "TrackFlat now.args.source.now"
+            program = "collectparts.items (collectparts.flat src)"
+        else:
+            track = "Track collectparts.items collectparts.template"
+            program = "collectparts.items collectparts.template"
         old = f"""parser-string-{name} = record {{
   loop-index = λ now. Preserves now.args.state.old now.state.old;"""
         new = old[:-1] + f""" ×
-      collectparts.{track} now.args.state.old now.args.parts.now now.state.old now.items now.index;"""
+      collectparts.{track} now.args.state.old now.args.{seq}.now{raw} now.state.old now.{acc} now.index;"""
         invariants = link.replace_once(invariants, old, new)
-        args = ("state.old", "parts.now", "state.new")
-        if flat:
+        args = ("state.old", "nodes.now", "raw", "state.new") if values else ("state.old", "parts.now", "state.new")
+        if sourced:
             args = ("source.now", *args)
         ensure_model(target, "parser/string", header, "CollectParts", model, args)
-        program = "(collectparts.flat src)" if flat else "collectparts.template"
-        binder = "λ src input. " if flat else ""
-        start = f"{program} known.args.state.old known.args.parts.now"
-        invariant = "(known.loop-index.invariant.1 src input)" if flat else "known.loop-index.invariant.1"
-        current = f"known.loop-index.state known.loop-index.items known.loop-index.index {invariant}"
-        entry = f"known.{child}-items.ensures.model"
-        if flat:
+        binder = "λ src input. " if sourced else ""
+        start = f"{program} known.args.state.old known.args.{seq}.now"
+        invariant = "(known.loop-index.invariant.1 src input)" if sourced else "known.loop-index.invariant.1"
+        current = f"known.loop-index.state known.loop-index.{acc} known.loop-index.index {invariant}"
+        entry = f"known.{child}-{acc}.ensures.model"
+        if sourced:
             entry = f"(λ s v x. {entry} src s v x input)"
-        part = f"""{current} known.element-parts.value
-    known.borrow-{child}.new known.{child}-items.result
-    (grind default_tactic) known.element-parts.is {entry}"""
+        part = f"""{current} known.element-{seq}.value
+    known.borrow-{child}.new known.{child}-{acc}.result
+    (grind default_tactic) known.element-{seq}.is {entry}"""
         for ending, proof in (
             ("loop-index-init", f"""(grind default_tactic,
-    {binder}grind only (known.new-items.ensures.value, collectparts.begin_parts {start}))"""),
-            ("loop-index-preserved", f"""(grind only (known.loop-index.invariant.0, known.{child}-items.ensures.frame),
+    {binder}grind only (known.new-{acc}.ensures.value, collectparts.begin_parts {start}))"""),
+            ("loop-index-preserved", f"""(grind only (known.loop-index.invariant.0, known.{child}-{acc}.ensures.frame),
     {binder}collectparts.keep_part {start} {part}
-    known.in_ok-items.field-0 known.index.result known.in_ok-items.is (grind default_tactic))"""),
-            ("returns-in_err-items-clause-model", f"""{binder}collectparts.fail_part {start} known.args.state.new _
-    {part} known.in_err-items.field-0 known.in_err-items.is refl known.end-state"""),
+    known.in_ok-{acc}.field-0 known.index.result known.in_ok-{acc}.is (grind default_tactic))"""),
+            (f"returns-in_err-{acc}-clause-model", f"""{binder}collectparts.fail_part {start} known.args.state.new _
+    {part} known.in_err-{acc}.field-0 known.in_err-{acc}.is refl known.end-state"""),
             ("returns-clause-model", f"""{binder}collectparts.end_parts {start} known.args.state.new _
     {current} (grind default_tactic) refl known.end-state"""),
         ):

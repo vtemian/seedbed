@@ -3888,7 +3888,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.room_for.ensures.model"), 2)
         self.assertEqual(proof.count("known.nodes_items.ensures.model"), 1)
 
-    def test_both_collection_loops_thread_the_selected_part_and_stop_at_the_first_error(self):
+    def test_collection_loops_thread_the_selected_part_and_stop_at_the_first_error(self):
         path = "src/parser/string.rt"
         original = (native_model.link.RATTLE / path).read_text()
         (self.root / path).write_text(original)
@@ -3897,16 +3897,21 @@ class ImplementationLinks(unittest.TestCase):
         native_model.collect_parts(self.root)
         linked = (self.root / path).read_text()
         self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
-        self.assertIn("collectparts.Track collectparts.template now.args.state.old now.args.parts.now", inv.read_text())
+        self.assertIn("collectparts.Track collectparts.items collectparts.template now.args.state.old now.args.parts.now", inv.read_text())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known.element-parts.is known.template_part_items-items.ensures.model"), 2)
         self.assertIn("known.template_part_items-items.ensures.frame", proof)
         self.assertIn("collectparts.TrackFlat now.args.source.now now.args.state.old now.args.parts.now", inv.read_text())
         self.assertEqual(proof.count("known.part_items-items.ensures.model src s v x input"), 2)
         self.assertIn("known.part_items-items.ensures.frame", proof)
+        self.assertIn("collectparts.TrackValues now.args.source.now now.args.state.old now.args.nodes.now now.args.raw",
+                      inv.read_text())
+        self.assertEqual(proof.count("known.node_values-values.ensures.model src s v x input"), 2)
+        self.assertIn("known.node_values-values.ensures.frame", proof)
         for step in ("begin_parts", "keep_part", "fail_part", "end_parts"):
-            self.assertIn(f"collectparts.{step} collectparts.template", proof)
-            self.assertIn(f"collectparts.{step} (collectparts.flat src)", proof)
+            self.assertIn(f"collectparts.{step} collectparts.items collectparts.template", proof)
+            self.assertIn(f"collectparts.{step} collectparts.items (collectparts.flat src)", proof)
+            self.assertIn(f"collectparts.{step} collectparts.nodes (collectparts.joined src known.args.raw)", proof)
 
     def test_template_join_links_each_fallible_call_and_finishes_only_after_storage(self):
         path = "src/parser/string.rt"

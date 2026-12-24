@@ -2926,10 +2926,11 @@ failure or the explicit `TooLarge` return.
 singleton node. It compares both vector lengths at the capacity
 check and passes the resulting state to `nodes_items` on success.
 
-`linked/CollectParts.antt` compares both `flatten_parts` and
-`template_items` on arbitrary slices, starting with an empty vector.
-It records the index and accumulated items after each successful
-part. An error stops the loop before the index advances.
+`linked/CollectParts.antt` compares `flatten_parts`, `template_items`
+and `joined_values` on arbitrary slices. One loop proof tracks the
+index, parser state and vector of items or node IDs. `joined_values`
+passes the same raw flag to every node. The first error stops the
+loop before the index advances and retains the failing call’s state.
 
 `linked/ItemJoin.antt` compares `concatenate_tstrings` from the
 slice of parts to the finished `TemplateStr` node. It connects the

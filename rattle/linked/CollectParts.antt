@@ -1,26 +1,26 @@
 from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌+◌
-from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-new
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
-from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded, Aeneas-Std-Result-ok as returned
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
 from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
 from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use Bool
+from ml.Base.Iter use Coded
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt, ite
 from ml.SeedbedPython.FunsPart001 use template-items-loop, template-part-items, part-items, flatten_parts_loop,
-    closed-4008483fc0ee as first,
-    closed-07836c1086ad as one
+    node-values, joined-values-loop, closed-4008483fc0ee as first, closed-07836c1086ad as one
 from ml.SeedbedPython.FunsPart023 use template-items-loop-eq_def
-from ml.SeedbedPython.FunsPart024 use flatten_parts_loop-eq_def
-from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code,
-    closed-0f56d503366a as empty
+from ml.SeedbedPython.FunsPart024 use flatten_parts_loop-eq_def, joined-values-loop-eq_def
+from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
 from Rattle.seedbed_python.specs.Actions use state_code
-from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Arena use word_code, vector
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.Early use code as result_code
 from Rattle.seedbed_python.specs.Items use item, increment, slice, slice_size
@@ -29,117 +29,153 @@ from Rattle.seedbed_python.specs.Setup use to_lt, from_lt, nil
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, with_value, attempt, chain
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
-from Rattle.seedbed_python.specs.StringItems use Entries, view, vec
-from Rattle.seedbed_python.specs.TemplatePart use Out, give
-from RattleGenerated.Prelude use List, Ok, Err, length, [], Some
+from RattleGenerated.Prelude use List, Result, Ok, Err, length, [], Some
 from native.List use get_elem?
 from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
 
-abbrev Part : Type 0
-Part = model.Parser → Vec Item → Word → Run vec
+abbrev pub Elements : Type 1
+Elements = (A : Type 0) × (B : Type 0) × Coded A × (A → B)
 
-abbrev Loop : Type 0
-Loop = model.Parser → Slice Word → Vec Item → Count → Run vec
+abbrev pub items : Elements
+items = (Item, rt.parser-string-Item, code, project.parser-string-Item)
 
-abbrev words : Slice Word → Nodes
-words = slice word_code project.tree-NodeId
+abbrev pub nodes : Elements
+nodes = (Word, rt.tree-NodeId, word_code, project.tree-NodeId)
 
-abbrev bump : Loop → Slice Word → Count → Vec Item → model.Parser → Run vec
-bump go v p w s = bind ⦃cα = index_code⦄ ⦃cβ = state_code (result_code vec)⦄
-    (UScalar-add {ty = UScalarTy-Usize-con} p one) (go s v w)
+mod _ (bag : Elements) where
+  abbrev Entries : Type 0
+  Entries = List bag.1
 
-abbrev take : Part → Loop → Loop
-take f go s v w p = bind ⦃cα = word_code⦄ ⦃cβ = state_code (result_code vec)⦄
-    (Slice-index_usize ⦃cα = word_code⦄ v p) (λ x. attempt vec vec (bump go v p) (f s w x))
+  abbrev pub Out : Type 0
+  Out = Result Entries rt.error-ParseError
 
-abbrev step : Part → Loop → Loop
-step f go s v w p =
-    let size = count (Slice-len ⦃cα = word_code⦄ v) in
-    ite (Nat-Ltᵖ (count p) size) ⦃h = Nat-dec_lt (count p) size⦄ (take f go s v w p) (give s w)
+  abbrev vec : Coded (Vec bag.0)
+  vec = Vec-coded ⦃cα = bag.2⦄
 
-abbrev pub Program : Type 0
-Program = (f : Part) × (go : Loop) × (go ≡ step f go)
+  abbrev view : Vec bag.0 → Entries
+  view = vector bag.2 bag.3
 
-abbrev pub template : Program
+  abbrev empty : Vec bag.0
+  empty = Vec-new bag.0 ⦃cα = bag.2⦄
+
+  abbrev give : model.Parser → Vec bag.0 → Run vec
+  give s w = returned ⦃cα = state_code (result_code vec)⦄ (success w, s)
+
+  abbrev Part : Type 0
+  Part = model.Parser → Vec bag.0 → Word → Run vec
+
+  abbrev Loop : Type 0
+  Loop = model.Parser → Slice Word → Vec bag.0 → Count → Run vec
+
+  abbrev words : Slice Word → Nodes
+  words = slice word_code project.tree-NodeId
+
+  abbrev bump : Loop → Slice Word → Count → Vec bag.0 → model.Parser → Run vec
+  bump go v p w s = bind ⦃cα = index_code⦄ ⦃cβ = state_code (result_code vec)⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} p one) (go s v w)
+
+  abbrev take : Part → Loop → Loop
+  take f go s v w p = bind ⦃cα = word_code⦄ ⦃cβ = state_code (result_code vec)⦄
+      (Slice-index_usize ⦃cα = word_code⦄ v p) (λ x. attempt vec vec (bump go v p) (f s w x))
+
+  abbrev step : Part → Loop → Loop
+  step f go s v w p =
+      let size = count (Slice-len ⦃cα = word_code⦄ v) in
+      ite (Nat-Ltᵖ (count p) size) ⦃h = Nat-dec_lt (count p) size⦄ (take f go s v w p) (give s w)
+
+  abbrev pub Program : Type 0
+  Program = (f : Part) × (go : Loop) × (go ≡ step f go)
+
+  mod _ (k : Program) where
+    abbrev pub Entry : Parser → Parser → Entries → rt.tree-NodeId → Out → Type 0
+    Entry old new ys id out = (s : model.Parser) (w : Vec bag.0) (x : Word) → old ≡ project.parser-Parser s →
+        ys ≡ view w → id ≡ project.tree-NodeId x → Agrees vec view (k.0 s w x) out new
+
+    abbrev Compare : Nodes → Parser → ℕ → Parser → Out → Entries → Type 0
+    Compare xs mid i new r ys = (s : model.Parser) (v : Slice Word) (w : Vec bag.0) (p : Count) →
+        mid ≡ project.parser-Parser s → xs ≡ words v → ys ≡ view w → i ≡ count p → Agrees vec view (k.1 s v w p) r new
+
+    iteration : (xs : Nodes) (mid : Parser) (ys : Entries) (i : ℕ) (id : rt.tree-NodeId) (after : Parser) (out : Out) →
+        i < length xs → get_elem? xs i ≡ Some id → Entry mid after ys id out → (new : Parser) (r : Out) →
+        Passed (Compare xs after (i + 1) new r) r new after out → Compare xs mid i new r ys
+    iteration xs mid ys i id after out inside at part new r pass s v w p same list seed pos =
+        let f = project.tree-NodeId in
+        let n = count (Slice-len ⦃cα = word_code⦄ v) in
+        let size = ap length list ∙ slice_size word_code f v in
+        let room : count p < length (words v) = grind only (list, pos, inside) in
+        let a = item word_code f v p room in
+        let inc = increment word_code f v p room in
+        let z = with_value word_code f vec view (Slice-index_usize ⦃cα = word_code⦄ v p)
+            (λ x. attempt vec vec (bump k.1 v p) (k.0 s w x)) id r new (a.0, a.1, grind only (at, a.2, pos, list))
+            (λ x key. chain vec vec (bump k.1 v p) view view after new r (Compare xs after (i + 1) new r)
+                (k.0 s w x) out (part s w x same seed key) pass (λ q b state rest.
+                  with_value index_code count vec view (UScalar-add {ty = UScalarTy-Usize-con} p one) (k.1 b v q)
+                      (count p + 1) r new inc (λ j eq. rest b v q j state list refl ((λ u. pos u + 1) ∙ eq)))) in
+        (z.0, (λ u. k.2 u s v w p) ∙
+            ite-eq_left (Nat-Ltᵖ (count p) n) (Nat-dec_lt (count p) n)
+                (to_lt (count p) n (grind only (pos, size, inside))) (Run vec)
+                (Aeneas-Std-Result-coded ⦃cα = state_code (result_code vec)⦄)
+                (take k.0 k.1 s v w p) (give s w) ∙ z.1, z.2)
+
+    mod _ (old : Parser) (xs : Nodes) where
+      abbrev pub Collected : Parser → Out → Type 0
+      Collected new r = (s : model.Parser) (v : Slice Word) → old ≡ project.parser-Parser s → xs ≡ words v →
+          Agrees vec view (k.1 s v empty first) r new
+
+      abbrev pub Track : Parser → Entries → ℕ → Type 0
+      Track mid ys i = (new : Parser) (r : Out) → Compare xs mid i new r ys → Collected new r
+
+      pub begin_parts : Track old [] 0
+      begin_parts new r loop s v same list = loop s v empty first same list (nil bag.2 bag.3) refl
+
+      pub keep_part : (mid : Parser) (ys : Entries) (i : ℕ) → Track mid ys i → (id : rt.tree-NodeId) →
+          (after : Parser) (out : Out) → i < length xs → get_elem? xs i ≡ Some id → Entry mid after ys id out →
+          (zs : Entries) (j : ℕ) → out ≡ Ok zs → j ≡ i + 1 → Track after zs j
+      keep_part mid ys i h id after out inside at part zs j eq move new r loop =
+          h new r (iteration xs mid ys i id after (Ok zs) inside at (subst (Entry mid after ys id) eq part) new r
+              (subst (λ n. Compare xs after n new r zs) move loop))
+
+      pub fail_part : (new : Parser) (r : Out) (mid : Parser) (ys : Entries) (i : ℕ) → Track mid ys i →
+          (id : rt.tree-NodeId) (after : Parser) (out : Out) → i < length xs → get_elem? xs i ≡ Some id →
+          Entry mid after ys id out → (e : rt.error-ParseError) → out ≡ Err e → r ≡ Err e → new ≡ after → Collected new r
+      fail_part new r mid ys i h id after out inside at part e eq result state =
+          h new r (iteration xs mid ys i id after (Err e) inside at
+              (subst (Entry mid after ys id) eq part) new r (result, state))
+
+      pub end_parts : (new : Parser) (r : Out) (mid : Parser) (ys : Entries) (i : ℕ) → Track mid ys i →
+          length xs ≤ i → r ≡ Ok ys → new ≡ mid → Collected new r
+      end_parts new r mid ys i h stop result state =
+          h new r (λ s v w p same list seed pos.
+            let n = count (Slice-len ⦃cα = word_code⦄ v) in
+            let eq = ap length list ∙ slice_size word_code project.tree-NodeId v in
+            ((success w, s), (λ u. k.2 u s v w p) ∙
+              ite-eq_right (Nat-Ltᵖ (count p) n) (Nat-dec_lt (count p) n)
+                  (λ lt. absurd (grind only (pos, eq, stop, from_lt (count p) n lt))) (Run vec)
+                  (Aeneas-Std-Result-coded ⦃cα = state_code (result_code vec)⦄) (take k.0 k.1 s v w p) (give s w),
+              λ u. ((result ∙ ap Ok seed) u, (state ∙ same) u)))
+
+abbrev pub template : Program items
 template = (template-part-items, template-items-loop, λ u s v w p. template-items-loop-eq_def s v w p u)
 
-mod _ (k : Program) where
-  abbrev pub Entry : Parser → Parser → Entries → rt.tree-NodeId → Out → Type 0
-  Entry old new ys id out = (s : model.Parser) (w : Vec Item) (x : Word) → old ≡ project.parser-Parser s →
-      ys ≡ view w → id ≡ project.tree-NodeId x → Agrees vec view (k.0 s w x) out new
+abbrev pub Templates : Parser → Nodes → Parser → Out items → Type 0
+Templates = Collected items template
 
-  abbrev Compare : Nodes → Parser → ℕ → Parser → Out → Entries → Type 0
-  Compare xs mid i new r ys = (s : model.Parser) (v : Slice Word) (w : Vec Item) (p : Count) →
-      mid ≡ project.parser-Parser s → xs ≡ words v → ys ≡ view w → i ≡ count p → Agrees vec view (k.1 s v w p) r new
-
-  iteration : (xs : Nodes) (mid : Parser) (ys : Entries) (i : ℕ) (id : rt.tree-NodeId) (after : Parser) (out : Out) →
-      i < length xs → get_elem? xs i ≡ Some id → Entry mid after ys id out → (new : Parser) (r : Out) →
-      Passed (Compare xs after (i + 1) new r) r new after out → Compare xs mid i new r ys
-  iteration xs mid ys i id after out inside at part new r pass s v w p same list seed pos =
-      let f = project.tree-NodeId in
-      let n = count (Slice-len ⦃cα = word_code⦄ v) in
-      let size = ap length list ∙ slice_size word_code f v in
-      let room : count p < length (words v) = grind only (list, pos, inside) in
-      let a = item word_code f v p room in
-      let inc = increment word_code f v p room in
-      let z = with_value word_code f vec view (Slice-index_usize ⦃cα = word_code⦄ v p)
-          (λ x. attempt vec vec (bump k.1 v p) (k.0 s w x)) id r new (a.0, a.1, grind only (at, a.2, pos, list))
-          (λ x key. chain vec vec (bump k.1 v p) view view after new r (Compare xs after (i + 1) new r)
-              (k.0 s w x) out (part s w x same seed key) pass (λ q b state rest.
-                with_value index_code count vec view (UScalar-add {ty = UScalarTy-Usize-con} p one) (k.1 b v q)
-                    (count p + 1) r new inc (λ j eq. rest b v q j state list refl ((λ u. pos u + 1) ∙ eq)))) in
-      (z.0, (λ u. k.2 u s v w p) ∙
-          ite-eq_left (Nat-Ltᵖ (count p) n) (Nat-dec_lt (count p) n)
-              (to_lt (count p) n (grind only (pos, size, inside))) (Run vec)
-              (Aeneas-Std-Result-coded ⦃cα = state_code (result_code vec)⦄)
-              (take k.0 k.1 s v w p) (give s w) ∙ z.1, z.2)
-
-  mod _ (old : Parser) (xs : Nodes) where
-    abbrev pub Collected : Parser → Out → Type 0
-    Collected new r = (s : model.Parser) (v : Slice Word) → old ≡ project.parser-Parser s → xs ≡ words v →
-        Agrees vec view (k.1 s v empty first) r new
-
-    abbrev pub Track : Parser → Entries → ℕ → Type 0
-    Track mid ys i = (new : Parser) (r : Out) → Compare xs mid i new r ys → Collected new r
-
-    pub begin_parts : Track old [] 0
-    begin_parts new r loop s v same list = loop s v empty first same list (nil code project.parser-string-Item) refl
-
-    pub keep_part : (mid : Parser) (ys : Entries) (i : ℕ) → Track mid ys i → (id : rt.tree-NodeId) →
-        (after : Parser) (out : Out) → i < length xs → get_elem? xs i ≡ Some id → Entry mid after ys id out →
-        (zs : Entries) (j : ℕ) → out ≡ Ok zs → j ≡ i + 1 → Track after zs j
-    keep_part mid ys i h id after out inside at part zs j eq move new r loop =
-        h new r (iteration xs mid ys i id after (Ok zs) inside at (subst (Entry mid after ys id) eq part) new r
-            (subst (λ n. Compare xs after n new r zs) move loop))
-
-    pub fail_part : (new : Parser) (r : Out) (mid : Parser) (ys : Entries) (i : ℕ) → Track mid ys i →
-        (id : rt.tree-NodeId) (after : Parser) (out : Out) → i < length xs → get_elem? xs i ≡ Some id →
-        Entry mid after ys id out → (e : rt.error-ParseError) → out ≡ Err e → r ≡ Err e → new ≡ after → Collected new r
-    fail_part new r mid ys i h id after out inside at part e eq result state =
-        h new r (iteration xs mid ys i id after (Err e) inside at
-            (subst (Entry mid after ys id) eq part) new r (result, state))
-
-    pub end_parts : (new : Parser) (r : Out) (mid : Parser) (ys : Entries) (i : ℕ) → Track mid ys i →
-        length xs ≤ i → r ≡ Ok ys → new ≡ mid → Collected new r
-    end_parts new r mid ys i h stop result state =
-        h new r (λ s v w p same list seed pos.
-          let n = count (Slice-len ⦃cα = word_code⦄ v) in
-          let eq = ap length list ∙ slice_size word_code project.tree-NodeId v in
-          ((success w, s), (λ u. k.2 u s v w p) ∙
-            ite-eq_right (Nat-Ltᵖ (count p) n) (Nat-dec_lt (count p) n)
-                (λ lt. absurd (grind only (pos, eq, stop, from_lt (count p) n lt))) (Run vec)
-                (Aeneas-Std-Result-coded ⦃cα = state_code (result_code vec)⦄) (take k.0 k.1 s v w p) (give s w),
-            λ u. ((result ∙ ap Ok seed) u, (state ∙ same) u)))
-
-abbrev pub Templates : Parser → Nodes → Parser → Out → Type 0
-Templates = Collected template
-
-abbrev pub flat : Bytes → Program
+abbrev pub flat : Bytes → Program items
 flat src = (part-items src, flatten_parts_loop src, λ u s v w p. flatten_parts_loop-eq_def src s v w p u)
 
-mod _ (bytes : List ℕ) (old : Parser) (xs : Nodes) where
-  abbrev pub TrackFlat : Parser → Entries → ℕ → Type 0
-  TrackFlat mid ys i = (src : Bytes) → bytes ≡ source src → Track (flat src) old xs mid ys i
+abbrev pub joined : Bytes → Bool → Program nodes
+joined src raw = (λ s w x. node-values src s w x raw, λ s v. joined-values-loop src s v raw,
+    λ u s v w p. joined-values-loop-eq_def src s v raw w p u)
 
-  abbrev pub Flat : Parser → Out → Type 0
-  Flat new r = (src : Bytes) → bytes ≡ source src → Collected (flat src) old xs new r
+mod _ (bytes : List ℕ) (old : Parser) (xs : Nodes) where
+  abbrev pub TrackFlat : Parser → List rt.parser-string-Item → ℕ → Type 0
+  TrackFlat mid ys i = (src : Bytes) → bytes ≡ source src → Track items (flat src) old xs mid ys i
+
+  abbrev pub Flat : Parser → Out items → Type 0
+  Flat new r = (src : Bytes) → bytes ≡ source src → Collected items (flat src) old xs new r
+
+  abbrev pub TrackValues : Bool → Parser → Nodes → ℕ → Type 0
+  TrackValues raw mid ys i = (src : Bytes) → bytes ≡ source src → Track nodes (joined src raw) old xs mid ys i
+
+  abbrev pub Joined : Bool → Parser → Out nodes → Type 0
+  Joined raw new r = (src : Bytes) → bytes ≡ source src → Collected nodes (joined src raw) old xs new r
