@@ -1,0 +1,139 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-push
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use false
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-some-con as some, Option-none-con as none, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use node_item, shape_of, nodes-items, nodes-items-loop,
+    closed-4008483fc0ee as first, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use nodes-items-loop-eq_def
+from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use word_code, vector, vector_size, append_room, max64
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use item, increment, slice, slice_size
+from Rattle.seedbed_python.specs.NodeShape use Classify
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Some, None, length, [], ◌∷◌, ◌++◌
+from native.List use get_elem?
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev pub Entries : Type 0
+Entries = List rt.parser-string-Item
+
+abbrev pub vec : Coded (Vec Item)
+vec = Vec-coded ⦃cα = code⦄
+
+abbrev pub view : Vec Item → Entries
+view = vector code project.parser-string-Item
+
+abbrev select : Word → model.Shape → Run code
+select x k =
+    let plain : Item = record { node = x; literal = none; unicode = none; empty = false } in
+    elim k [
+      | model.Shape-Constant-con v u ↦ returned ⦃cα = code⦄
+          (record { node = x; literal = some v; unicode = u; empty = false })
+      | model.Shape-joined-con _ ↦ returned ⦃cα = code⦄ plain
+      | model.Shape-other-con ↦ returned ⦃cα = code⦄ plain
+    ]
+
+abbrev pick : rt.tree-NodeId → rt.parser-action-Shape → rt.parser-string-Item
+pick id (rt.parser-action-Shape.Constant v u) = record { node = id; literal = Some v; unicode = u; empty = false }
+pick id _ = record { node = id; literal = None; unicode = None; empty = false }
+
+inspect : (x : Word) (k : model.Shape) → Returns code project.parser-string-Item (select x k)
+    (pick (project.tree-NodeId x) (project.parser-action-Shape k))
+inspect x (model.Shape-Constant-con v u) = (record { node = x; literal = some v; unicode = u; empty = false }, refl, refl)
+inspect x (model.Shape-joined-con _) = (record { node = x; literal = none; unicode = none; empty = false }, refl, refl)
+inspect x model.Shape-other-con = (record { node = x; literal = none; unicode = none; empty = false }, refl, refl)
+
+abbrev pub Entry : Parser → rt.tree-NodeId → rt.parser-string-Item → Type 0
+Entry old id r = (s : model.Parser) (x : Word) → old ≡ project.parser-Parser s → id ≡ project.tree-NodeId x →
+    Returns code project.parser-string-Item (node_item s x) r
+
+pub node_item_model : (old : Parser) (id : rt.tree-NodeId) (r : rt.parser-string-Item) (k : rt.parser-action-Shape) →
+    Classify old id k → r ≡ pick id k → Entry old id r
+node_item_model old id r k h eq s x same key =
+    let a = h.0 s x same key in
+    let z = inspect x a.0 in
+    (z.0, follow model.Shape-coded code (shape_of s x) a.0 (select x) z.0 a.1 z.1,
+     eq ∙ (λ j. pick (key j) (a.2 j)) ∙ z.2)
+
+abbrev Op : Type 0
+Op = Run vec
+
+mod _ (s : model.Parser) (v : Slice Word) (ys : Vec Item) (p : Count) where
+  abbrev step : Vec Item → Op
+  step zs = bind ⦃cα = index_code⦄ ⦃cβ = vec⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+      (nodes-items-loop s v zs)
+
+  abbrev push : Item → Op
+  push x = bind ⦃cα = vec⦄ ⦃cβ = vec⦄ (Vec-push ⦃cα = code⦄ ys x) step
+
+  abbrev add : Word → Op
+  add id = bind ⦃cα = code⦄ ⦃cβ = vec⦄ (node_item s id) push
+
+  abbrev read : Op
+  read = bind ⦃cα = word_code⦄ ⦃cβ = vec⦄ (Slice-index_usize ⦃cα = word_code⦄ v p) add
+
+mod _ (old : Parser) (seed : Entries) (xs : Nodes) where
+  abbrev pub Track : Entries → ℕ → Type 0
+  Track current i = (s : model.Parser) (start : Vec Item) (v : Slice Word) → old ≡ project.parser-Parser s →
+      seed ≡ view start → xs ≡ slice word_code project.tree-NodeId v →
+      (ys : Vec Item) × (p : Count) × (current ≡ view ys) × (i ≡ count p) ×
+      (nodes-items s start v ≡ nodes-items-loop s v ys p)
+
+  pub begin_items : Track seed 0
+  begin_items s start v same initial parts = (start, first, initial, refl, refl)
+
+  pub keep_items : (current : Entries) (i : ℕ) → Track current i → (id : rt.tree-NodeId) →
+      i < length xs → get_elem? xs i ≡ Some id → (x : rt.parser-string-Item) → Entry old id x →
+      (after : Entries) (j : ℕ) → after ≡ current ++ [ x ] → j ≡ i + 1 → length current < 18446744073709551615 →
+      Track after j
+  keep_items current i h id room at x entry after j pushed moved small s start v same initial parts =
+      let a = h s start v same initial parts in
+      let ys = a.0 in
+      let p = a.1 in
+      let f = project.tree-NodeId in
+      let n = count (Slice-len ⦃cα = word_code⦄ v) in
+      let size = ap length parts ∙ slice_size word_code f v in
+      let b = item word_code f v p (grind only (parts, room, a.3)) in
+      let c = entry s b.0 same (grind only (a.3, at, parts, b.2)) in
+      let d = append_room code project.parser-string-Item ys c.0
+          (grind only (small, max64, a.2, vector_size code project.parser-string-Item ys)) in
+      let e = increment word_code f v p (grind only (parts, room, a.3)) in
+      let inside = to_lt (count p) n (grind only (a.3, size, room)) in
+      (d.0, e.0, pushed ∙ (λ u. a.2 u ++ [ c.2 u ]) ∙ d.2, moved ∙ (λ u. a.3 u + 1) ∙ e.2,
+       a.4 ∙ nodes-items-loop-eq_def s v ys p ∙
+           ite-eq_left (Nat-Ltᵖ (count p) n) (Nat-dec_lt (count p) n) inside Op
+               (Aeneas-Std-Result-coded ⦃cα = vec⦄) (read s v ys p) (returned ⦃cα = vec⦄ ys) ∙
+           advance word_code vec _ b.0 (add s v ys p) b.1 ∙ advance code vec _ c.0 (push s v ys p) c.1 ∙
+           advance vec vec _ d.0 (step s v ys p) d.1 ∙ advance index_code vec _ e.0 (nodes-items-loop s v d.0) e.1)
+
+  abbrev pub Items : Entries → Type 0
+  Items r = (s : model.Parser) (start : Vec Item) (v : Slice Word) → old ≡ project.parser-Parser s →
+      seed ≡ view start → xs ≡ slice word_code project.tree-NodeId v → Returns vec view (nodes-items s start v) r
+
+  pub nodes_items_model : (r : Entries) (current : Entries) (i : ℕ) → Track current i →
+      r ≡ current → length xs ≤ i → Items r
+  nodes_items_model r current i h eq end s start v same initial parts =
+      let a = h s start v same initial parts in
+      let n = count (Slice-len ⦃cα = word_code⦄ v) in
+      let size = ap length parts ∙ slice_size word_code project.tree-NodeId v in
+      let j = count a.1 in
+      (a.0, a.4 ∙ nodes-items-loop-eq_def s v a.0 a.1 ∙
+          ite-eq_right (Nat-Ltᵖ j n) (Nat-dec_lt j n)
+              (λ lt. absurd (grind only (from_lt j n lt, size, end, a.3))) Op (Aeneas-Std-Result-coded ⦃cα = vec⦄)
+              (read s v a.0 a.1) (returned ⦃cα = vec⦄ a.0), eq ∙ a.2)

@@ -5074,6 +5074,50 @@ def piece_runs(target):
         repeat_nodes(target, "parser/string", name, child, "PieceRuns", rule, variant=variant)
 
 
+def string_items(target):
+    header = "fn node_item(state: &Parser, node: NodeId) -> Item"
+    shape = """(elim known.match-shape_of.branch [
+      | inl way ↦ grind default_tactic
+      | inr way ↦ elim way.in-Joined.is [
+          | inl joined ↦ grind default_tactic
+          | inr other ↦ grind default_tactic
+        ]
+    ])"""
+    paths(target, "parser/string", "node_item", header, "StringItems", "Entry", "node_item_model",
+          (), ("state.now", "node"), witnesses=("shape_of.result", "shape_of.ensures.model"), evidence=shape)
+    module = "Rattle.seedbed_python.specs.StringItems"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-string-nodes_items = record {
+  loop-index = λ _. Unit {0};"""
+    new = """parser-string-nodes_items = record {
+  loop-index = λ now. TrackItems now.args.state.now now.args.items now.args.nodes.now now.items now.index;"""
+    file.write_text(f"from {module} use Track as TrackItems\n" + link.replace_once(file.read_text(), old, new))
+    header = "fn nodes_items(state: &Parser, items: Vec<Item>, nodes: &[NodeId]) -> Vec<Item>"
+    args = ("state.now", "items", "nodes.now")
+    paths(target, "parser/string", "nodes_items", header, "StringItems", "Items", "nodes_items_model", (), args,
+          witnesses=("loop-index.items", "loop-index.index", "loop-index.invariant"), evidence="refl (grind default_tactic)")
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"use {module} as stringitems\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    for ending, proof in (
+        ("init", f"stringitems.begin_items {inputs}"),
+        ("preserved", f"""stringitems.keep_items {inputs}
+    known.loop-index.items known.loop-index.index known.loop-index.invariant
+    known.element-nodes.value (grind default_tactic) known.element-nodes.is
+    known.node_item.result known.node_item.ensures.model known.borrow-push.new known.index.result
+    known.push.ensures.value (grind default_tactic)
+    (grind only (known.ranges-loop-index.items-facts.0, known.wide_words.address_space))"""),
+    ):
+        goal = f"parser-string-nodes_items-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7571,7 +7615,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
-               "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns",
+               "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7757,6 +7801,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     joined_parts(target)
     string_pieces(target)
     piece_runs(target)
+    string_items(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

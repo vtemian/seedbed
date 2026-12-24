@@ -3763,6 +3763,24 @@ class ImplementationLinks(unittest.TestCase):
                     body = proof.split(f"{key}-{label} known =", 1)[1].split("\n\n", 1)[0]
                     self.assertIn(f"known.parse_{child}-found.ensures.model", body)
 
+    def test_string_items_append_the_shape_of_each_node_to_the_supplied_vector(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.string_items(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("TrackItems now.args.state.now now.args.items now.args.nodes.now now.items now.index", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("known.shape_of.ensures.model", proof)
+        self.assertIn("stringitems.begin_items known.args.state.now known.args.items known.args.nodes.now", proof)
+        self.assertIn("known.element-nodes.is", proof)
+        self.assertIn("known.node_item.ensures.model known.borrow-push.new", proof)
+        self.assertIn("known.push.ensures.value", proof)
+        self.assertEqual(proof.count("known.loop-index.items known.loop-index.index known.loop-index.invariant"), 2)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
