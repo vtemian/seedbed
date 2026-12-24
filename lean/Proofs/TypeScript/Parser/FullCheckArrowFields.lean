@@ -18,7 +18,8 @@ theorem singleton_slot {a : Option NodeId} {ns : Option Full.Node}
   cases a with
   | none =>
     cases value
-    exact (WP.spec_ok _).mpr (.cell hr .absent)
+    simp [part.function.arrow_list, many]
+    exact .cell hr .absent
   | some id =>
     cases value with
     | some rep =>
@@ -28,15 +29,15 @@ theorem singleton_slot {a : Option NodeId} {ns : Option Full.Node}
         unfold part.function.arrow_list
         step with Parser.node_spec x.parser id as ⟨found, hf⟩
         rw [hf, look]
-        exact (WP.spec_ok _).mpr (.cell hr (.singleton (.arena good)
-          (congrArg (·.stop) (decodeNode_span hd))))
+        simp [part.function.singleton]
+        exact .cell hr (.singleton (.arena good) (congrArg (·.stop) (decodeNode_span hd)))
 
 theorem simple_arrow (d : Decoded src x i raw v) {pos start : Usize}
     {modifier : Option NodeId} {param marker body : NodeId}
     (form : raw.kind = .SimpleArrow pos modifier start param marker body) :
     Inline src x i raw v := by
   have result := d.result
-  simp only [decodeNode, d.bounds, form, ↓reduceIte] at result
+  simp only [decodeNode, d.bounds, form, and_self, ↓reduceIte] at result
   obtain ⟨fs, read, rfl⟩ := Option.map_eq_some_iff.mp result
   unfold resolveSimpleArrow at read
   obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
@@ -44,21 +45,23 @@ theorem simple_arrow (d : Decoded src x i raw v) {pos start : Usize}
   obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
   obtain ⟨e, he, finish⟩ := Option.bind_eq_some_iff.mp rc
   cases finish
-  have ct := prior x src i
+  have ct : CoversIds src x (decode src (x.parser.nodes.val.take i.val)) := prior x src i
   constructor
-  · simp only [part.direct_header, form]
-    exact (WP.spec_ok _).mpr ⟨_, rfl, rfl, rfl, rfl⟩
+  · simp [part.direct_header, form, part.info, check_view.context]
+    exact ⟨rfl, rfl, rfl⟩
   intro k
   simp only [part.inline_field, form, part.function.read]
   generalize k.val = j
   match j with
   | 0 => exact singleton_slot 2#usize "modifiers" pos rfl (ct.optional ha)
-  | 1 => exact (WP.spec_ok _).mpr (.cell rfl .absent)
-  | 2 => exact singleton_slot (a := some param) 20#usize "parameters" start rfl (.some (.arena (ct hb)))
-  | 3 => exact (WP.spec_ok _).mpr (.cell rfl (.one .none))
-  | 4 => exact (WP.spec_ok _).mpr (.cell rfl (.one (.some (.arena (ct hc)))))
-  | 5 => exact (WP.spec_ok _).mpr (.cell rfl (.one (.some (.arena (ct he)))))
-  | 6 => exact (WP.spec_ok _).mpr (.cell rfl (.derived .absent))
+  | 1 => simp [many]; exact .cell rfl .absent
+  | 2 =>
+    exact singleton_slot (a := some param) (ns := some b) (src := src) (x := x)
+      20#usize "parameters" start rfl (.some (.arena (ct hb)))
+  | 3 => simp [one]; exact .cell rfl (.one .none)
+  | 4 => simp [one]; exact .cell rfl (.one (.some (.arena (ct hc))))
+  | 5 => simp [one]; exact .cell rfl (.one (.some (.arena (ct he))))
+  | 6 => simp [part.derived]; exact .cell rfl (.derived .absent)
   | _ + 7 => exact (WP.spec_ok _).mpr .endOfSlots
 
 theorem paren_arrow (d : Decoded src x i raw v) {pos : Usize}
@@ -66,7 +69,7 @@ theorem paren_arrow (d : Decoded src x i raw v) {pos : Usize}
     (form : raw.kind = .ParenArrow pos modifier types params result marker body) :
     Inline src x i raw v := by
   have hit := d.result
-  simp only [decodeNode, d.bounds, form, ↓reduceIte] at hit
+  simp only [decodeNode, d.bounds, form, and_self, ↓reduceIte] at hit
   obtain ⟨fs, read, rfl⟩ := Option.map_eq_some_iff.mp hit
   unfold resolveParenArrow at read
   obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
@@ -76,21 +79,21 @@ theorem paren_arrow (d : Decoded src x i raw v) {pos : Usize}
   obtain ⟨f, hf, rf⟩ := Option.bind_eq_some_iff.mp re
   obtain ⟨g, hg, finish⟩ := Option.bind_eq_some_iff.mp rf
   cases finish
-  have ct := prior x src i
+  have ct : CoversIds src x (decode src (x.parser.nodes.val.take i.val)) := prior x src i
   constructor
-  · simp only [part.direct_header, form]
-    exact (WP.spec_ok _).mpr ⟨_, rfl, rfl, rfl, rfl⟩
+  · simp [part.direct_header, form, part.info, check_view.context]
+    exact ⟨rfl, rfl, rfl⟩
   intro k
   simp only [part.inline_field, form, part.function.read, borrowed_eq, handle_eq, Std.bind_ok]
   generalize k.val = j
   match j with
   | 0 => exact singleton_slot 2#usize "modifiers" pos rfl (ct.optional ha)
-  | 1 => exact (WP.spec_ok _).mpr (.cell rfl (ct.optMany hb))
-  | 2 => exact (WP.spec_ok _).mpr (.cell rfl (.many (ct.many hc)))
-  | 3 => exact (WP.spec_ok _).mpr (.cell rfl (.one (ct.optional he)))
-  | 4 => exact (WP.spec_ok _).mpr (.cell rfl (.one (.some (.arena (ct hf)))))
-  | 5 => exact (WP.spec_ok _).mpr (.cell rfl (.one (.some (.arena (ct hg)))))
-  | 6 => exact (WP.spec_ok _).mpr (.cell rfl (.derived .absent))
+  | 1 => simp [many]; exact .cell rfl (ct.optMany hb)
+  | 2 => simp [many]; exact .cell rfl (.many (ct.many hc))
+  | 3 => simp [one]; exact .cell rfl (.one (ct.optional he))
+  | 4 => simp [one]; exact .cell rfl (.one (.some (.arena (ct hf))))
+  | 5 => simp [one]; exact .cell rfl (.one (.some (.arena (ct hg))))
+  | 6 => simp [part.derived]; exact .cell rfl (.derived .absent)
   | _ + 7 => exact (WP.spec_ok _).mpr .endOfSlots
 
 theorem constructor_type (d : Decoded src x i raw v) {pos : Usize}
@@ -98,7 +101,7 @@ theorem constructor_type (d : Decoded src x i raw v) {pos : Usize}
     (form : raw.kind = .ConstructorType pos modifier types params result) :
     Inline src x i raw v := by
   have hit := d.result
-  simp only [decodeNode, d.bounds, form, ↓reduceIte] at hit
+  simp only [decodeNode, d.bounds, form, and_self, ↓reduceIte] at hit
   obtain ⟨fs, read, rfl⟩ := Option.map_eq_some_iff.mp hit
   unfold resolveConstructorType at read
   obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
@@ -106,19 +109,19 @@ theorem constructor_type (d : Decoded src x i raw v) {pos : Usize}
   obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
   obtain ⟨e, he, finish⟩ := Option.bind_eq_some_iff.mp rc
   cases finish
-  have ct := prior x src i
+  have ct : CoversIds src x (decode src (x.parser.nodes.val.take i.val)) := prior x src i
   constructor
-  · simp only [part.direct_header, form]
-    exact (WP.spec_ok _).mpr ⟨_, rfl, rfl, rfl, rfl⟩
+  · simp [part.direct_header, form, part.info, check_view.context]
+    exact ⟨rfl, rfl, rfl⟩
   intro k
   simp only [part.inline_field, form, part.function.read, borrowed_eq, Std.bind_ok]
   generalize k.val = j
   match j with
   | 0 => exact singleton_slot 2#usize "modifiers" pos rfl (ct.optional ha)
-  | 1 => exact (WP.spec_ok _).mpr (.cell rfl (ct.optMany hb))
-  | 2 => exact (WP.spec_ok _).mpr (.cell rfl (.many (ct.many hc)))
-  | 3 => exact (WP.spec_ok _).mpr (.cell rfl (.one (.some (.arena (ct he)))))
-  | 4 => exact (WP.spec_ok _).mpr (.cell rfl (.derived .absent))
+  | 1 => simp [many]; exact .cell rfl (ct.optMany hb)
+  | 2 => simp [many]; exact .cell rfl (.many (ct.many hc))
+  | 3 => simp [one]; exact .cell rfl (.one (.some (.arena (ct he))))
+  | 4 => simp [part.derived]; exact .cell rfl (.derived .absent)
   | _ + 5 => exact (WP.spec_ok _).mpr .endOfSlots
 
 end seedbed_typescript.parser.full.check_view
