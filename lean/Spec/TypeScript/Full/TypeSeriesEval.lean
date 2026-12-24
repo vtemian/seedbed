@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.CallEval
 
 namespace Spec.TypeScript.Full
@@ -36,43 +38,43 @@ theorem TypeSeries.build_singleton (s : TypeSeries) :
   · rintro ⟨rfl, rfl⟩
     rfl
 
-theorem missingConstituent_strict (strict : ctx.flags.typeProbe = false) :
-    eval src call ctx pos (missingConstituent (r := r) s) = .fail .miss := by
-  simp [missingConstituent, missingTypeAt, eval, strict]
+theorem missingConstituent_strict {src : Read.Input} (strict : ctx.flags.typeProbe = false) :
+    Doc.eval src.entry src.bytes call ctx pos (missingConstituent (r := r) s) = .fail .miss := by
+  simp [missingConstituent, missingTypeAt, Doc.eval, strict]
 
-theorem ungroupedCallable_result :
-    eval src call ctx pos (ungroupedCallable (r := r)) =
+theorem ungroupedCallable_result {src : Read.Input} :
+    Doc.eval src.entry src.bytes call ctx pos (ungroupedCallable (r := r)) =
       match choiceReply (call .function_type ctx pos) (call .constructor_type ctx pos) with
       | .fail reason => .fail reason
       | .hit n q inner => if ctx.flags.typeProbe then .hit n q inner else .fail (.syntaxError pos) := by
-  rw [ungroupedCallable, eval, eval, eval, eval_here]
-  simp only [eval_choice, eval_ref]
+  rw [ungroupedCallable, Doc.eval, Doc.eval, Doc.eval, Doc.eval_here]
+  simp only [Doc.eval_choice, Doc.eval_ref]
   cases choiceReply (call .function_type ctx pos) (call .constructor_type ctx pos) <;>
     cases ctx.flags.typeProbe <;> rfl
 
-theorem TypeSeries.next_ungrouped (hs : scan src pos .normal ctx.mode = .ok t)
+theorem TypeSeries.next_ungrouped {src : Read.Input} (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
     (hk : t.kind = s.token) (hit : choiceReply (call .function_type ctx t.span.stop)
       (call .constructor_type ctx t.span.stop) = .hit value stop tr) :
-    eval src call ctx pos (s.next member) =
+    Doc.eval src.entry src.bytes call ctx pos (s.next member) =
       if ctx.flags.typeProbe then .hit (t, value) stop { tr with tokens := t :: tr.tokens }
       else .fail (.syntaxError t.span.stop) := by
-  have ht : eval src call ctx pos (tok (r := r) s.token) =
+  have ht : Doc.eval src.entry src.bytes call ctx pos (tok (r := r) s.token) =
       .hit t t.span.stop { tokens := [t] } := by
-    cases s <;> simp [tok, eval, hs, hk, TypeSeries.token]
-  rw [TypeSeries.next, eval, ht]
-  simp only [eval_cut, eval_choice, ungroupedCallable_result, hit]
+    cases s <;> simp [tok, Doc.eval, hs, hk, TypeSeries.token]
+  rw [TypeSeries.next, Doc.eval, ht]
+  simp only [Doc.eval_cut, Doc.eval_choice, ungroupedCallable_result, hit]
   cases ctx.flags.typeProbe <;> rfl
 
-theorem TypeSeries.next_hit (strict : ctx.flags.typeProbe = false)
-    (hit : eval src call ctx pos (s.next member) = .hit (t, value) stop tr) :
-    scan src pos .normal ctx.mode = .ok t ∧ t.kind = s.token ∧
+theorem TypeSeries.next_hit {src : Read.Input} (strict : ctx.flags.typeProbe = false)
+    (hit : Doc.eval src.entry src.bytes call ctx pos (s.next member) = .hit (t, value) stop tr) :
+    Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧ t.kind = s.token ∧
       call .function_type ctx t.span.stop = .fail .miss ∧
       call .constructor_type ctx t.span.stop = .fail .miss ∧
-      ∃ inner, eval src call ctx t.span.stop member = .hit value stop inner ∧
+      ∃ inner, Doc.eval src.entry src.bytes call ctx t.span.stop member = .hit value stop inner ∧
         tr = { inner with tokens := t :: inner.tokens } := by
-  obtain ⟨_, _, inner, ht, hm, rfl⟩ := eval_seq_hit.mp hit
-  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit ht
-  rw [eval_cut_hit, eval_choice, ungroupedCallable_result, eval_choice,
+  obtain ⟨_, _, inner, ht, hm, rfl⟩ := Doc.eval_seq_hit.mp hit
+  obtain ⟨hs, hk, rfl, rfl⟩ := Read.normalToken_hit ht
+  rw [Doc.eval_cut_hit, Doc.eval_choice, ungroupedCallable_result, Doc.eval_choice,
     missingConstituent_strict strict] at hm
   cases hf : call .function_type ctx t.span.stop with
   | hit => simp [hf, choiceReply, strict] at hm

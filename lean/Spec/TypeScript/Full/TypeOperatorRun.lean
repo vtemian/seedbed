@@ -1,3 +1,7 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
+import Spec.TypeScript.Full.ReadWords
 import Spec.TypeScript.Full.CallableRun
 import Spec.TypeScript.Full.ConstituentRun
 import Spec.TypeScript.Full.TypeKeywordEval
@@ -15,7 +19,7 @@ def typeOperatorFinish (ctx : Context) (pos : Nat) (op : TypePrefixOp) (t : Toke
     .hit (op.node ⟨t.span.start, value.span.stop⟩ (Flags.ofContext ctx) value) stop
       ⟨t :: tr.tokens, ⟨.type_operator, op.label.val, pos, stop⟩ :: tr.marks⟩
 
-def typePrefixReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value)
+def typePrefixReply (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value)
     (op : TypePrefixOp) (t : Token) : Reply Node :=
   if !ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced) then
     .fail (.syntaxError t.span.start)
@@ -26,15 +30,15 @@ def typeOperatorBase (ctx : Context) (pos : Nat) (call : Call Value) : Reply Nod
   choiceReply (markReply .type_operator "infer" pos (call .infer_type ctx pos))
     (markReply .type_operator "postfix" pos (call .postfix_type (ctx.enter .conditionalArm) pos))
 
-def typeOperatorReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+def typeOperatorReply (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value) : Reply Node :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     match typePrefixOp t.kind with
     | some op => typePrefixReply src ctx pos call op t
     | none => typeOperatorBase ctx pos call
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat}
   {extra : Rule → Bool} {op : TypePrefixOp} {t : Token}
 
 theorem typePrefixReply_committed : typePrefixReply src ctx pos call op t ≠ .fail .miss := by
@@ -50,15 +54,15 @@ private def TypePrefixOp.form (op : TypePrefixOp) : Body .type_operator Node :=
   typePrefix op.label op.token op.valid
 
 private theorem eval_prefixForm (op : TypePrefixOp) :
-    eval src call ctx pos op.form =
-      match scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos op.form =
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok t => if t.kind = op.token then typePrefixReply src ctx pos call op t else .fail .miss := by
   have active : enabled .type_operator op.label ctx = true := by cases op <;> rfl
   have ne : op.token ≠ .eof := by cases op <;> decide
-  rw [TypePrefixOp.form, typePrefix, eval_tag, ite_eq_left active, eval_mapWithContext, eval,
-    eval_typeKeyword op.token ne]
-  cases scan src pos .normal ctx.mode with
+  rw [TypePrefixOp.form, typePrefix, Doc.eval_tag, ite_eq_left active, Doc.eval_mapWithContext, Doc.eval,
+    Read.eval_typeKeyword (src := src) op.token ne]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = op.token
@@ -67,7 +71,7 @@ private theorem eval_prefixForm (op : TypePrefixOp) :
     by_cases escaped : (!ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced)) = true
     · simp only [ite_eq_left escaped, markReply]
     simp only [ite_eq_right escaped]
-    rw [eval_cut, eval_constituentReply, eval_ref, typeOperatorFinish]
+    rw [Doc.eval_cut, eval_constituentReply (src := src), Doc.eval_ref, typeOperatorFinish]
     cases cutReply t.span.stop (constituentReply src ctx t.span.stop .intersection
       (call .type_operator ctx t.span.stop)) <;> rfl
 
@@ -75,9 +79,9 @@ private def operand : Body .type_operator Node :=
   .choice (.tag ⟨"infer", by decide⟩ (.ref .infer_type))
     (.tag ⟨"postfix", by decide⟩ (.within .conditionalArm (.ref .postfix_type)))
 
-private theorem eval_operand : eval src call ctx pos operand = typeOperatorBase ctx pos call := by
-  rw [operand, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref, eval_tag,
-    ite_eq_left (by rfl), eval_within, eval_ref]
+private theorem eval_operand : Doc.eval src.entry src.bytes call ctx pos operand = typeOperatorBase ctx pos call := by
+  rw [operand, Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref, Doc.eval_tag,
+    ite_eq_left (by rfl), Doc.eval_within, Doc.eval_ref]
   rfl
 
 private theorem prefixes : typeOperator =
@@ -87,10 +91,10 @@ private theorem prefixes : typeOperator =
 private theorem prefixMiss (other : Reply Node) : choiceReply (.fail .miss) other = other := rfl
 
 theorem eval_typeOperator :
-    eval src call ctx pos typeOperator = typeOperatorReply src ctx pos call := by
-  rw [prefixes, eval_choice, eval_prefixForm, eval_choice, eval_prefixForm, eval_choice,
-    eval_prefixForm, eval_operand, typeOperatorReply]
-  cases scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos typeOperator = typeOperatorReply src ctx pos call := by
+  rw [prefixes, Doc.eval_choice, eval_prefixForm (src := src), Doc.eval_choice, eval_prefixForm (src := src), Doc.eval_choice,
+    eval_prefixForm (src := src), eval_operand (src := src), typeOperatorReply]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     simp only [TypePrefixOp.token, typePrefixOp]
@@ -111,9 +115,9 @@ theorem eval_typeOperator :
     simp only [prefixMiss]
 
 theorem run_incremental_type_operator (d : Nat) (on : extra .type_operator = true) :
-    run (incremental extra) src (d + 1) .type_operator ctx pos =
-      typeOperatorReply src ctx pos (run (incremental extra) src d) := by
-  rw [run, incremental_step (body := typeOperator) on rfl]
-  exact eval_typeOperator (call := run (incremental extra) src d)
+    Read.run (incremental extra) src (d + 1) .type_operator ctx pos =
+      typeOperatorReply src ctx pos (Read.run (incremental extra) src d) := by
+  rw [Read.incremental_step (body := typeOperator) on rfl (by decide), Read.eval]
+  exact eval_typeOperator (src := src) (call := Read.run (incremental extra) src d)
 
 end Spec.TypeScript.Full
