@@ -2931,6 +2931,12 @@ positional patterns before reading keyword ranges, then stores the
 identifiers and keyword patterns. Each failure returns with the arena
 left by the failing write. Only three successful writes reach `finish`.
 
+`linked/ClassPatterns.antt` follows the class head through empty,
+positional, keyword and mixed arguments. The mixed form needs a comma
+before the first keyword. All three nonempty forms accept a trailing
+comma before `)`. `parse_class_pattern` descends once and retries each
+form only when the previous one misses.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

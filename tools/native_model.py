@@ -4841,6 +4841,59 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def class_patterns(target):
+    def child(rule, label, index, tail):
+        suffix = "" if index == 1 else f"-{index}"
+        hit = ("in-Some", "in-Some-found", "in-Some-found-2")[index - 1]
+        cases = {}
+        for path, outcome in hit_outcomes(tail, hit=hit).items():
+            if path == "-in_err-found":
+                outcome = outcome.replace("known.in_err-found.", f"known.in_err-found{suffix}.")
+                path += suffix
+            elif path == "-else-found":
+                path += suffix
+            cases[path] = f"""(known.borrow-{rule}.new, known.{rule}-found.result,
+            known.{rule}-found.ensures.{label}, {outcome})"""
+        return cases
+
+    def close(names, saved, suffix=""):
+        start = f"(λ {names}. (known.optional-end.result, known.optional-end.ensures.model, "
+        return {"-then-not-at" + suffix: start + "inr (grind default_tactic)))",
+                "": start + f"inl (grind default_tactic, {saved})))"}
+
+    def head(name, result, tail):
+        cases = child("class_head", "edge", 1, {k: f"(λ x cls. {v})" for k, v in tail.items()})
+        signature = pattern_signature(name).removeprefix("pub(super) ") if name in (
+            "class_without_arguments", "class_positional_keywords") else native_atoms.signature(name)
+        paths(target, "parser/pattern", name, signature, "ClassPatterns", result, name + "_model",
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True,
+              evidence={k: f"(λ p pos. {v})" for k, v in cases.items()})
+
+    rules = ("class_without_arguments", "class_positional", "class_keywords", "class_positional_keywords")
+    head(rules[0], "Without", {
+        "-then-not-at": "inr (grind default_tactic)",
+        "": """inl (grind default_tactic, (known.no_arguments.result, known.no_arguments.ensures.model,
+            grind only (pos, cls, known.class_node.ensures.model)))""",
+    })
+    plain = close("v pats", """(known.empty_pairs.result, known.empty_pairs.ensures.model,
+            grind only (pos, cls, pats, known.class_node.ensures.model))""")
+    head(rules[1], "Plain", child("parse_positional_patterns", "gather", 2, plain))
+    named = close("w keys", """grind only (pos, cls, keys, known.new.ensures.value, no_class_patterns,
+            known.class_node.ensures.model)""")
+    head(rules[2], "Keywords", child("parse_keyword_patterns", "model", 2, named))
+    last = close("w keys", "grind only (pos, cls, pats, keys, known.class_node.ensures.model)", "-2")
+    mixed = {k: f"(λ v pats. inl (grind default_tactic, {v}))"
+             for k, v in child("parse_keyword_patterns", "model", 3, last).items()}
+    mixed["-then-not-at"] = "(λ v pats. inr (grind default_tactic))"
+    head(rules[3], "Mixed", child("parse_positional_patterns", "gather", 2, mixed))
+    name = "parse_class_pattern"
+    cases = native_choices.evidence(rules, choice_evidence)
+    paths(target, "parser/pattern", name, pattern_signature(name), "ClassPatterns", "Choice", "class_choice_model",
+          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("from Rattle.seedbed_python.specs.FileTail use empty_eq as no_class_patterns\n" + lib.read_text())
+
+
 def pattern_class(target):
     header = """fn class_node(
     state: &mut Parser,
@@ -6887,7 +6940,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
-               "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
+               "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass", "ClassPatterns",
                "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
@@ -7085,6 +7138,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     mapping_choice(target)
     keyword_ranges(target)
     pattern_class(target)
+    class_patterns(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

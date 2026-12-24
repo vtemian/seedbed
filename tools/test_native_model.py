@@ -3728,6 +3728,35 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_class_patterns_distinguish_the_separator_from_the_trailing_comma(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.class_patterns(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(name, suffix=""):
+            key = f"{name}-returns{suffix}-clause-model known ="
+            return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+        rules = ("class_without_arguments", "class_positional", "class_keywords", "class_positional_keywords")
+        for index, name in enumerate(rules):
+            term = clause(name)
+            self.assertIn("known.class_head-found.ensures.edge", term)
+            self.assertIn("known.class_node.ensures.model", term)
+            self.assertEqual("known.optional-end.ensures.model" in term, index != 0)
+            self.assertEqual("known.parse_positional_patterns-found.ensures.gather" in term, index in (1, 3))
+            self.assertEqual("known.parse_keyword_patterns-found.ensures.model" in term, index >= 2)
+        self.assertNotIn("parse_keyword_patterns", clause(rules[-1], "-then-not-at"))
+        self.assertIn("parse_keyword_patterns", clause(rules[-1], "-then-not-at-2"))
+        self.assertNotIn("known.class_node", clause(rules[-1], "-in_err-found-3"))
+        final = clause("parse_class_pattern")
+        order = [final.index(f"known.{rule}") for rule in rules]
+        self.assertEqual(order, sorted(order))
+
     def test_class_node_keeps_the_arena_at_each_of_three_fallible_writes(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()
