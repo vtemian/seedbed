@@ -1,23 +1,77 @@
 import Lean.Data.Json
-import Spec.TypeScript.Full.CheckStack
+import Spec.TypeScript.Full.CheckIndexed
+import Spec.TypeScript.Lexical.Projection
 
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Full
 
+private def role : Slot → String
+  | .child _ => "child"
+  | .optional _ => "optional"
+  | .many _ => "many"
+  | .optionalMany _ => "optionalMany"
+  | .token .. => "token"
+  | .optionalToken .. => "optionalToken"
+  | .derived _ .attributesAlias => "attributesAlias"
+  | .flag _ => "flag"
+  | .derived _ .identifier => "identifier"
+  | .derived _ .spelling => "spelling"
+  | .derived _ .number => "number"
+  | .derived _ .numericFlags => "numericFlags"
+  | .derived _ .bigint => "bigint"
+  | .derived _ .string => "string"
+  | .derived _ .templateText => "templateText"
+  | .derived _ .templateRaw => "templateRaw"
+  | .derived _ .templateFlags => "templateFlags"
+  | .derived _ .templateExtended => "templateExtended"
+  | .derived _ .absent => "absent"
+
+private def schema := kinds.map fun k => (k.name, k.fieldKeys, k.layout.map fun s => (s.name, role s))
+
+private def issueKey (r : Rule) (a : String) : String := r.name ++ "." ++ a
+
 private def issueJson (i : SyntaxIssue) : Json :=
-  .arr #[.str (i.rule.name ++ "." ++ i.alternative.val), toJson (i.span.start, i.span.stop)]
+  .arr #[.str (issueKey i.rule i.alternative.val), toJson (i.span.start, i.span.stop), toJson i.priority]
 
-private def result (src : Source) (kind : FileKind) : Json :=
-  match parseFile src kind with
-  | .error _ => .str "parse error"
-  | .ok file =>
-    let found := candidates syntaxChecks file.env file.tree
-    .mkObj [("first", toJson ((firstIssue found).map issueJson)),
-      ("stack", toJson (file.stackCheck.map issueJson)), ("all", toJson (found.map issueJson))]
+private def markJson (m : Initial.Mark) : Json :=
+  .arr #[.str (issueKey m.rule m.label), toJson m.start, toJson m.stop]
 
-def main : IO Unit := do
+private def answers (found : List SyntaxIssue) (winner : Best) : Json :=
+  .mkObj [("first", toJson ((firstIssue found).map issueJson)),
+    ("stack", toJson (winner.map issueJson)), ("all", toJson (found.map issueJson))]
+
+private def spanJson (n : Node) : Json := toJson (n.span.start, n.span.stop)
+
+private def visitJson (v : Visit) : Json :=
+  let edge : Json := match v.path with
+    | [] => Json.null
+    | p :: _ =>
+      let slot := p.parent.kind.layout.findIdx fun s => s.name == p.role
+      .arr #[spanJson p.parent, toJson slot]
+  .arr #[spanJson v.node, toJson v.path.length, edge]
+
+private def result (active : CheckMask) (fixture : Bool) (src : Source) (kind : FileKind) : IO Json := do
+  let .ok file := parseFile src kind | return .str "parse error"
+  let all := candidates syntaxChecks file.env file.tree
+  let enabled := indexedIssues (rankedChecks active) file.env file.tree
+  let trace := file.trace.tokens.map fun t => (t.goal.name, t.row)
+  let details := if fixture then
+      [("marks", toJson (file.trace.marks.map markJson)),
+       ("nodes", toJson (file.tree.preorder.map fun n => (n.kind.name, (n.span.start, n.span.stop))))]
+    else []
+  return .mkObj ([("suite", answers all file.stackCheck),
+    ("active", answers enabled (checkActive active file.env file.tree)),
+    ("visits", toJson ((file.tree.visits []).map visitJson)),
+    ("reparsed", toJson (needsReparse file.first)), ("trace", toJson trace)] ++ details)
+
+def main (ids : List String) : IO Unit := do
+  let order := checkAlternatives.map fun (r, a) => issueKey r a
+  let active : CheckMask := fun r a => ids.contains (issueKey r a)
+  let header := Json.mkObj [("order", toJson order), ("schema", toJson schema)]
+  IO.println header.compress
   for line in ← (← IO.getStdin).lines do
-    let name :: fields := line.splitOn " " | throw (IO.userError "Missing file name")
+    let stage :: name :: fields := line.splitOn " " | throw (IO.userError "Missing check request")
+    unless stage == "fixture" || stage == "syntax" do throw (IO.userError stage)
     let some kind := FileKind.ofName name | throw (IO.userError name)
     let some src := fields.mapM String.toNat? | throw (IO.userError "Expected decimal bytes")
-    IO.println (result src kind).compress
+    IO.println (← result active (stage == "fixture") src kind).compress
