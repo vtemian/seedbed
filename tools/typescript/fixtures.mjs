@@ -149,18 +149,30 @@ export function treeFixtures(only) {
   return { files, alternatives }
 }
 
-const checks = new Map([
-  ['duplicateJsxAttribute', { id: 'duplicate_jsx_attribute.repeated_name', mark: 'jsx_attribute.expression' }],
+export const checks = new Map([
+  ['duplicateJsxAttribute', {
+    id: 'duplicate_jsx_attribute.repeated_name', mark: 'jsx_attribute.expression', initial: true,
+  }],
+  ['enum_member_check.private_name', {
+    id: 'enum_member_check.private_name', mark: 'enum_member.named', code: 18024,
+  }],
 ])
+
+export function activeChecks(registered) {
+  const initial = new Set([...checks.values()].filter(x => x.initial).map(x => x.id))
+  return [...registered.keys()].filter(id => !initial.has(id))
+}
 
 export function implementedChecks(modes, ledger) {
   const lines = ledger.trimEnd().split('\n')
   assert.equal(lines.shift(), 'id\tfunction')
   const active = new Map()
   for (const row of lines) {
-    const [id, fn] = row.split('\t')
+    const [id, fn, ...tail] = row.split('\t')
     if (!modes.has(id)) continue
+    assert.equal(tail.length, 0, row)
     assert.match(fn, /^seedbed_typescript\.check\./, id)
+    assert.equal(fn.split('.').at(-1), 'check_' + id.split('.')[0], id)
     assert.ok(!active.has(id), `Duplicate check in registry: ${id}`)
     active.set(id, modes.get(id))
   }
@@ -190,7 +202,9 @@ export function checkCases(table, sources, alternatives, only, checkModes) {
     if (expected !== 'pass') {
       const bounds = expected.split(':')
       assert.equal(bounds.length, 2, line)
-      assert.ok(offset(bounds[0], bytes) < offset(bounds[1], bytes), line)
+      const start = offset(bounds[0], bytes)
+      const stop = offset(bounds[1], bytes)
+      assert.ok(start < stop || (entry.zeroWidth && start === stop), line)
     }
     outcomes.add(`${entry.id}:${mode}:${expected === 'pass' ? 'pass' : 'fail'}`)
     if (include) files.push({ path, mode, alternative, check, expected, bytes })
@@ -216,11 +230,12 @@ export function suiteCases(suite, stage = 'initial') {
 }
 
 export function checkFixtures(only) {
-  const { table, sources, alternatives } = suiteCases('checks')
+  const { table, sources } = suiteCases('checks')
+  const alternatives = inventory('initial', 'full')
   const ledger = readFileSync(join(root, 'grammar/implementations.tsv'), 'utf8')
   const modes = implementedChecks(inventory('check'), ledger)
   const files = checkCases(table, sources, alternatives, only, modes)
-  return { files, alternatives }
+  return { files, alternatives, enabled: activeChecks(modes) }
 }
 
 export function limitCases(table, sources, alternatives, only = '') {

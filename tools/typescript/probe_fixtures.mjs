@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { fullCases } from './full_fixtures.mjs'
-import { alternativesFor, checkCases, checkNesting, implementedChecks, limitCases, scanCases, treeCases } from './fixtures.mjs'
+import { activeChecks, alternativesFor, checkCases, checkNesting, implementedChecks, limitCases, scanCases, treeCases } from './fixtures.mjs'
 import { scannerDiagnostics } from './scanner.mjs'
 
 {
@@ -147,6 +147,9 @@ assert.deepEqual(implementedChecks(listed, ledger), checkModes)
 assert.throws(() => implementedChecks(listed, ledger.replace('.check.', '.parser.')))
 assert.throws(() => implementedChecks(listed, ledger + ledger.split('\n')[2] + '\n'))
 const registered = ledger + 'enum_member_check.private_name\tseedbed_typescript.check.check_enum_member_check\n'
+assert.deepEqual(activeChecks(checkModes), [])
+assert.deepEqual(activeChecks(implementedChecks(listed, registered)), ['enum_member_check.private_name'])
+assert.throws(() => implementedChecks(listed, registered.replace('check_enum_member_check', 'check_enum')))
 assert.throws(() => checkCases(checks, examples, active, '', implementedChecks(listed, registered)), /Missing pair/)
 const cases = (text, only, modes = checkModes) => checkCases(text, examples, active, only, modes)
 assert.deepEqual(cases(checks, 'jsx').map(x => x.path), checkPaths)
@@ -172,6 +175,25 @@ for (const [from, to] of [
 ]) {
   assert.throws(() => cases(checks.replace(from, to), `${key}__1`))
 }
+
+const combined = new Map(active).set('enum_member.named', ['ts', 'tsx'])
+const mixed = new Map(examples)
+let complete = checks
+for (const mode of ['ts', 'tsx']) {
+  for (const [index, location, name] of [[1, '9:11', '#x'], [2, 'pass', 'x']]) {
+    const path = 'enum/enum_member_check__' + index + '.' + mode
+    mixed.set(path, Buffer.from('enum E { ' + name + ' }'))
+    complete += [path, mode, 'enum_member.named', 'enum_member_check.private_name', location].join('\t') + '\n'
+  }
+}
+assert.equal(checkCases(complete, mixed, combined, '', listed).length, 6)
+assert.equal(checkCases(complete, mixed, combined, 'enum', listed).length, 4)
+assert.deepEqual(checkCases(complete, mixed, combined, key, listed).map(x => x.path), checkPaths)
+assert.equal(checkCases(complete, mixed, combined, 'enum/enum_member_check__2', listed).length, 2)
+assert.throws(() => checkCases(complete, mixed, combined, 'jsx', checkModes))
+assert.throws(() => checkCases(complete.replace('9:11', 'pass'), mixed, combined, 'jsx', listed), /Missing pair/)
+assert.throws(() => checkCases(complete.replace('enum_member.named', 'jsx_attribute.expression'),
+  mixed, combined, 'enum', listed))
 
 const group = 'primary_expression.group'
 const grouped = new Map(alternatives).set(group, ['ts', 'tsx'])
