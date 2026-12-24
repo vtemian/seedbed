@@ -139,6 +139,10 @@ generic/generic_parameter__21.ts	ts	type_parameters.list	generic_parameter.varia
 generic/generic_parameter__22.ts	ts	type_parameters.list	generic_parameter.variance	pass
 generic/generic_parameter__23.tsx	tsx	type_parameters.list	generic_parameter.variance	11:14
 generic/generic_parameter__24.tsx	tsx	type_parameters.list	generic_parameter.variance	pass
+generic/generic_parameter__25.ts	ts	type_parameters.list	generic_parameter.constant	7:12
+generic/generic_parameter__26.ts	ts	type_parameters.list	generic_parameter.constant	pass
+generic/generic_parameter__27.tsx	tsx	type_parameters.list	generic_parameter.constant	7:12
+generic/generic_parameter__28.tsx	tsx	type_parameters.list	generic_parameter.constant	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
