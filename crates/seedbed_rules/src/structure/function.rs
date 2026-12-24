@@ -1,6 +1,9 @@
+use std::collections::HashSet;
+
 use seedbed_project::{Definition, DefinitionKind};
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, Constant};
+use seedbed_python_semantic::{Binding, BindingKind, Symbol};
 
 use crate::run::{FileContext, ProjectContext};
 
@@ -37,6 +40,10 @@ impl Function<'_> {
         Owner::Module
     }
 
+    pub(super) fn shares_its_name(&self, shared: &[HashSet<u32>]) -> bool {
+        shared[self.definition.file.at()].contains(&self.definition.node.0)
+    }
+
     pub(super) fn report_subject(&self) -> String {
         let name = self.file.ast.dotted_name(self.definition.node);
         name.unwrap_or_default()
@@ -63,6 +70,64 @@ pub(super) fn functions<'run>(
             body: file.ast.list(*body),
         })
     })
+}
+
+pub(super) fn shared_definitions(project: &ProjectContext<'_>) -> Vec<HashSet<u32>> {
+    project.files.iter().map(shared_in).collect()
+}
+
+fn shared_in(file: &FileContext<'_>) -> HashSet<u32> {
+    let mut found = HashSet::new();
+    for (_, symbol) in file.semantic.symbols() {
+        found.extend(shared_by(file, symbol));
+    }
+    found
+}
+
+fn shared_by(file: &FileContext<'_>, symbol: &Symbol) -> Vec<u32> {
+    let bindings = symbol.bindings.iter();
+    let values: Vec<&Binding> = bindings
+        .map(|id| file.semantic.binding(*id))
+        .filter(|binding| binding.kind.holds_a_value())
+        .collect();
+    if values.len() < 2
+        || !values
+            .iter()
+            .any(|binding| is_conditional(file.ast, binding))
+    {
+        return Vec::new();
+    }
+    let definitions = values
+        .iter()
+        .filter(|binding| binding.kind == BindingKind::Function && binding.place.quoted.is_none());
+    definitions.map(|binding| binding.place.node.0).collect()
+}
+
+fn is_conditional(ast: &Ast, binding: &Binding) -> bool {
+    if binding.scope != binding.written_in {
+        return true;
+    }
+    let mut next = binding.place.quoted.is_none().then_some(binding.place.node);
+    while let Some(node) = next {
+        let kind = ast.kind(node);
+        if opens_definition(kind) && node.0 != binding.place.node.0 {
+            return false;
+        }
+        if is_compound(kind) && !opens_definition(kind) {
+            return true;
+        }
+        next = ast.parent(node);
+    }
+    false
+}
+
+fn opens_definition(kind: &NodeKind) -> bool {
+    matches!(
+        kind,
+        NodeKind::Stmt(
+            Stmt::FunctionDef { .. } | Stmt::AsyncFunctionDef { .. } | Stmt::ClassDef { .. }
+        )
+    )
 }
 
 pub(super) fn is_compound(kind: &NodeKind) -> bool {

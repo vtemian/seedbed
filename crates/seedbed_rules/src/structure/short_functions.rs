@@ -6,7 +6,7 @@ use crate::diagnostic::ProjectDiagnostics;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::ProjectContext;
 use crate::structure::function::{
-    Function, Owner, constant_of, functions, is_compound, is_placeholder,
+    Function, Owner, constant_of, functions, is_compound, is_placeholder, shared_definitions,
 };
 
 const MIN_STATEMENTS: usize = 3;
@@ -33,7 +33,9 @@ pub(crate) const SHORT_FUNCTIONS: Rule = Rule {
 };
 
 fn check(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
-    for function in functions(project).filter(is_short) {
+    let shared = shared_definitions(project);
+    let candidates = functions(project).filter(is_short);
+    for function in candidates.filter(|function| !function.shares_its_name(&shared)) {
         let Some(site) = only_call(project.index, &function) else {
             continue;
         };

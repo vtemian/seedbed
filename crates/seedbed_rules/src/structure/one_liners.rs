@@ -4,7 +4,7 @@ use crate::diagnostic::ProjectDiagnostics;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::ProjectContext;
 use crate::structure::function::{
-    Function, Owner, constant_of, functions, is_compound, is_placeholder,
+    Function, Owner, constant_of, functions, is_compound, is_placeholder, shared_definitions,
 };
 
 pub(crate) const ONE_LINERS: Rule = Rule {
@@ -17,8 +17,9 @@ pub(crate) const ONE_LINERS: Rule = Rule {
 };
 
 fn check(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
+    let shared = shared_definitions(project);
     for function in functions(project).filter(is_one_statement) {
-        if is_passed_by_name(project.index, &function) {
+        if function.shares_its_name(&shared) || is_passed_by_name(project.index, &function) {
             continue;
         }
         let message = format!("'{}' is one statement", function.name);

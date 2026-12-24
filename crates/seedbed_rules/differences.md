@@ -105,6 +105,13 @@ The reference takes `raise NotImplementedError` for a stub only when the excepti
 definition names the statement, called or not.
 `def read(self): raise NotImplementedError`.
 
+### bound-another-way
+
+The reference reports a definition whose name is also bound in another way in the same scope, under a
+block: a fallback for an optional import, or one definition per branch. No use of the name can be
+replaced by the body, so the rule leaves every such definition alone.
+`try: from speedups import _fast` then `except ImportError:` and `def _fast(): return None`.
+
 ### definition-as-the-statement
 
 The reference does not count `def` and `class` among the compound statements. Python does, and a body
@@ -136,6 +143,13 @@ function again. The rule resolves it to the definition.
 `from .signals import register` in `pkg/runner.py` and `old = pkg.runner.register` elsewhere.
 
 ## short-functions
+
+### bound-another-way
+
+The reference reports a definition whose name is also bound in another way in the same scope, under a
+block: a fallback for an optional import, or one definition per branch. No use of the name can be
+replaced by the body, so the rule leaves every such definition alone.
+`if WINDOWS:` `def getproxies(): return registry()` and an `else:` with a second definition.
 
 ### compound-statement-in-the-body
 

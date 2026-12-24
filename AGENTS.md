@@ -1024,6 +1024,11 @@ Project rules are skipped when a file is refused, so `diff_house.py` surveys suc
 without the refused files. `one-liners` and `short-functions` name modules from the import root of
 the tree, not from the reference's own checkout (`ROOTED` in `tools/rules/reference.py`).
 
+Neither rule reports a definition whose name is bound in another way in the same scope when the
+definition or the other binding is under a block or set through `global` or `nonlocal`, such as the
+fallback of an optional import: its uses cannot be replaced by the body. `short-functions` also
+leaves alone a function whose only call is inside itself.
+
 A difference is a bug to fix, or it is meant. A meant one has a predicate in
 `tools/rules/expected.py` and an entry of the same name in `crates/seedbed_rules/differences.md`,
 which describes the format. A predicate that explains nothing in any tree fails the run, also with

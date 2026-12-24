@@ -230,6 +230,7 @@ ONE_STATEMENT = re.compile(r"'(\S+)' is one statement")
 TOO_SHORT = re.compile(r"(private|nested) '(\S+)' has \d+ statement.*")
 COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 SCOPES = (*FUNCTIONS, ast.ClassDef, ast.Lambda, *COMPREHENSIONS)
+BLOCKS = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.TryStar, ast.With, ast.AsyncWith, ast.Match)
 
 
 @dataclass(frozen=True)
@@ -309,41 +310,108 @@ def tree_of(difference: Difference) -> Path:
     return Path(str(difference.source).removesuffix(difference.path))
 
 
+def dotted_imports(file: Scoped, source: Path, tree: Path) -> dict[str, set[str]]:
+    package = source.relative_to(tree).parts[:-1]
+    found: dict[str, set[str]] = {}
+    for node in file.parents:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                first = alias.name.partition(".")[0]
+                found.setdefault(alias.asname or first, set()).add(alias.name if alias.asname else first)
+        if isinstance(node, ast.ImportFrom):
+            above = package[: max(len(package) - node.level + 1, 0)] if node.level else ()
+            base = [*above, *filter(None, [node.module])]
+            for alias in node.names:
+                found.setdefault(alias.asname or alias.name, set()).add(".".join([*base, alias.name]))
+    return found
+
+
 @cache
-def outside_attributes(tree: Path) -> set[str]:
-    names: set[str] = set()
+def outside_attributes(tree: Path) -> dict[str, set[str]]:
+    names: dict[str, set[str]] = {}
     for source in tree.rglob("*.py"):
         try:
             file = scoped(source)
         except (SyntaxError, ValueError, RecursionError):
             continue
+        imports = dotted_imports(file, source, tree)
         callees = {node.func for node in file.parents if isinstance(node, ast.Call)}
         classes = {node.name for node in file.parents if isinstance(node, ast.ClassDef)}
         for node in file.parents:
             if not isinstance(node, ast.Attribute) or node in callees or not isinstance(node.ctx, ast.Load):
                 continue
             root = node.value
+            middle: list[str] = []
             while isinstance(root, ast.Attribute):
+                middle.insert(0, root.attr)
                 root = root.value
             if not isinstance(root, ast.Name) or root.id in file.imported | classes or hasattr(builtins, root.id):
-                names.add(node.attr)
+                targets = imports.get(root.id, set()) if isinstance(root, ast.Name) else set()
+                owners = {".".join([target, *middle]) for target in targets} or {""}
+                names.setdefault(node.attr, set()).update(owners)
     return names
 
 
 @cache
-def shadowed_imports(tree: Path) -> set[str]:
-    names: set[str] = set()
+def shadowed_imports(tree: Path) -> dict[str, set[str]]:
+    names: dict[str, set[str]] = {}
     for source in tree.rglob("*.py"):
         try:
             file = scoped(source)
         except (SyntaxError, ValueError, RecursionError):
             continue
-        names |= {
-            load.name
-            for load in file.loads
-            if load.name in file.imported and not load.called and not isinstance(load.scope, ast.Module)
-        }
+        imports = dotted_imports(file, source, tree)
+        for load in file.loads:
+            if load.name in file.imported and not load.called and not isinstance(load.scope, ast.Module):
+                imported_here = any(
+                    isinstance(node, ast.alias) and load.name in bound_by(node) and file.scope(node) is load.scope
+                    for node in file.parents
+                )
+                targets = imports.get(load.name, set()) if imported_here else set()
+                owners = {target.rpartition(".")[0] for target in targets}
+                names.setdefault(load.name, set()).update(owners or {""})
     return names
+
+
+def is_the_module(difference: Difference, dotted: str) -> bool:
+    parts = [part for part in Path(difference.path).with_suffix("").parts if part != "__init__"]
+    wanted = dotted.split(".")
+    return parts[-len(wanted) :] == wanted
+
+
+def read_elsewhere(difference: Difference, file: Scoped, found: ast.AST, name: str) -> bool:
+    tree = tree_of(difference)
+    owners = outside_attributes(tree).get(name, set()) | shadowed_imports(tree).get(name, set())
+    at_module_level = isinstance(file.scope(found), ast.Module)
+    return any(not (at_module_level and is_the_module(difference, owner)) for owner in owners)
+
+
+def is_under_a_block(file: Scoped, node: ast.AST) -> bool:
+    above = file.parents[node]
+    while not isinstance(above, (*DEFINITIONS, ast.Module)):
+        if isinstance(above, BLOCKS):
+            return True
+        above = file.parents[above]
+    return False
+
+
+def set_from_a_function(file: Scoped, name: str) -> bool:
+    return any(isinstance(node, ast.Global) and name in node.names for node in file.parents)
+
+
+def has_an_alternative(file: Scoped, found: ast.AST, name: str) -> bool:
+    home = file.scope(found)
+    if isinstance(home, ast.Module) and set_from_a_function(file, name):
+        return True
+    others = [
+        node
+        for node in file.parents
+        if node is not found
+        and name in bound_by(node)
+        and not (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del))
+        and file.scope(node) is home
+    ]
+    return bool(others) and any(is_under_a_block(file, node) for node in [found, *others])
 
 
 def loads_of(file: Scoped, found: ast.AST, name: str) -> tuple[list[Load], list[Load]]:
@@ -372,14 +440,15 @@ def read_of_another_binding(difference: Difference) -> bool:
         return False
     name = message[1]
     file, found = definition(difference, name)
+    if has_an_alternative(file, found, name):
+        return False
     own, others = loads_of(file, found, name)
     reads = [load for load in own if not load.called]
     if any(of_the_definition(file, found, name, load) for load in reads):
         return False
     if reads or any(not load.called for load in others):
         return True
-    tree = tree_of(difference)
-    return name in outside_attributes(tree) or name in shadowed_imports(tree)
+    return read_elsewhere(difference, file, found, name)
 
 
 def use_of_another_binding(difference: Difference) -> bool:
@@ -388,6 +457,8 @@ def use_of_another_binding(difference: Difference) -> bool:
         return False
     name = message[2]
     file, found = definition(difference, name)
+    if has_an_alternative(file, found, name):
+        return False
     own, others = loads_of(file, found, name)
     current = [load for load in own if of_the_definition(file, found, name, load)]
     if len(current) != 1 or not current[0].called:
@@ -396,6 +467,15 @@ def use_of_another_binding(difference: Difference) -> bool:
         return True
     attributes = any(isinstance(node, ast.Attribute) and node.attr == name for node in file.parents)
     return attributes or name in outside_attributes(tree_of(difference))
+
+
+def bound_another_way(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message) or TOO_SHORT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    name = message[message.lastindex or 1]
+    file, found = definition(difference, name)
+    return has_an_alternative(file, found, name)
 
 
 def defines_in_its_body(difference: Difference) -> bool:
@@ -507,6 +587,7 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
     "no-comments": {"suppression-comment": suppression_comment},
     "one-liners": {
         "bare-not-implemented": bare_not_implemented,
+        "bound-another-way": bound_another_way,
         "definition-as-the-statement": defines_in_its_body,
         "method-under-a-block": method_under_a_block,
         "passed-in-the-class-body": passed_in_the_class_body,
@@ -514,6 +595,7 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
         "read-through-a-re-export": read_through_a_re_export,
     },
     "short-functions": {
+        "bound-another-way": bound_another_way,
         "compound-statement-in-the-body": defines_in_its_body,
         "imported-by-a-star": star_imported,
         "nested-under-a-block": nested_under_a_block,
