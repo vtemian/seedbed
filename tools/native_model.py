@@ -2107,6 +2107,7 @@ def comma_loops(target):
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     use = ("use Rattle.seedbed_python.specs.CommaLoop as commas\n"
+           "use Rattle.seedbed_python.specs.CommaLists as namedlists\n"
            "use Rattle.seedbed_python.specs.TargetLoop as targets\n")
     inv = use + invariants.read_text()
     layers = "use Rattle.seedbed_python.specs.PatternEntry as patternentry\n"
@@ -2133,6 +2134,10 @@ def comma_loops(target):
         item = target_item(rule, repeat=True) if indexed else f"known.{child}-found.ensures.{label}"
         contract = f"Repeat {model.lower()}.{spec}"
         invariant = f"{alias}.Track {alias}.{spec} {initial} now.state.old now.sequence"
+        if module == "expression":
+            model, contract = "CommaLists", "Names"
+            instance = "namedlists.named"
+            invariant = f"commas.Track {instance} {initial} now.state.old now.sequence"
         if module == "pattern":
             bind = "λ level. "
             instance = f"(commas.{spec}_at (patternentry.layer level))"

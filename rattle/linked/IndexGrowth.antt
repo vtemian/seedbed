@@ -40,14 +40,14 @@ mod _ (n : ℕ) (xs : List ℕ) where
       (a.0, λ mid miss. named n xs mid i m (a.1 mid miss))
 
   more : (fuel : ℕ) (s : Parser) (i d : ℕ) →
-      nested.More (roll n) fuel xs s i d → commas.Tail commas.named fuel xs s i d
+      nested.More (roll n) fuel xs s i d → commas.Tail lists.named fuel xs s i d
   more zero s i d h = h
   more (suc fuel) s i d h =
       (λ seen. star s (i + 1) d (h.0 seen),
         λ mid z done advance. more fuel mid z.end d (h.1 mid z done advance))
 
   names : (s : Parser) (i d : ℕ) → nested.Names (roll n) xs s i d →
-      (lists.plan commas.named true).1 xs s i d
+      (lists.plan lists.named true).1 xs s i d
   names s i d h m eq =
       let a = h m eq in
       (star s i m a.0, λ mid z done fuel. more fuel mid z.end m (a.1 mid z done fuel))

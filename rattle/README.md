@@ -1170,7 +1170,10 @@ or a nonadvancing hit stops the loop. Comprehension filters test
 respective child conditions for deletion targets, starred targets,
 starred named expressions and the two pattern forms.
 `linked/CommaLists.antt` connects each first item to its loop.
-A miss returns no list and a hit seeds the sequence with one item.
+It supplies the starred expression condition to the generic loop,
+so comprehension filters can use the loop without importing the
+expression entry point. A miss returns no list and a hit seeds the
+sequence with one item.
 Four rules consume an optional trailing comma. Positional patterns
 leave it for the enclosing class pattern.
 

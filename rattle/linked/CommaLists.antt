@@ -19,12 +19,13 @@ from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, Nati
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
-from Rattle.seedbed_python.specs.CommaLoop use Spec, Rest, program, named, maybe_at, positional_at
+from Rattle.seedbed_python.specs.CommaLoop use Spec, Repeat, Rest, program, named_at, maybe_at, positional_at
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.FileTail use values, hit
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, alt, leaf, prove
 from Rattle.seedbed_python.specs.ImportNames use Out, view, give, returned_list
 from Rattle.seedbed_python.specs.Lookahead use Optional
+from Rattle.seedbed_python.specs.NamedExpr use star
 from Rattle.seedbed_python.specs.Repeat use Compare
 from Rattle.seedbed_python.specs.RepeatStep use Program
 from Rattle.seedbed_python.specs.Singletons use First
@@ -158,6 +159,13 @@ abbrev pub tuple_sequence : Spec → Plan (Vec-coded ⦃cα = word_code⦄) valu
 tuple_sequence g = depth (Vec-coded ⦃cα = word_code⦄) values
     (alt (Vec-coded ⦃cα = word_code⦄) values star_targets_several (raw g true true).1
       (leaf (Vec-coded ⦃cα = word_code⦄) values star_targets_one_comma g.1))
+
+abbrev pub named : Spec
+named = named_at star.1
+
+abbrev pub Names : List ℕ → Parser → ℕ → rt.parser-Sequence → Parser →
+    Result rt.parser-Sequence rt.error-ParseError → Type 0
+Names = Repeat named
 
 abbrev pub star_named_expressions : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
 star_named_expressions = Claim (Vec-coded ⦃cα = word_code⦄) values parse-star-named-expressions (plan named true).1

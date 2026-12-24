@@ -48,8 +48,8 @@ use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.SequenceFront as front
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.CommaLists use plan, tuple_sequence
-from Rattle.seedbed_python.specs.CommaLoop use named, maybe_at, deleting, target, using
+from Rattle.seedbed_python.specs.CommaLists use plan, tuple_sequence, named
+from Rattle.seedbed_python.specs.CommaLoop use maybe_at, deleting, target, using
 from Rattle.seedbed_python.specs.Display use display
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, depth, Claim, prove
 from Rattle.seedbed_python.specs.Ordered use Evidence

@@ -18,7 +18,6 @@ use ml.Proofs.Parser.TotalB as TotalB
 use ml.Proofs.Parser.LiteralPatternTotal as LiteralPatternTotal
 from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.Disjunction use Enabled as Test
-from Rattle.seedbed_python.specs.NamedExpr use star
 from Rattle.seedbed_python.specs.PatternAs use Input as Single, Maybe
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -151,8 +150,8 @@ target = (late.parse-star-target, (λ xs old i d. Ready old i d model.Memoized-s
     late.repeat-star-target-loop, (λ j src s b q. StarTargetTotal.repeat-star-target-eq_def src s b q j), comma,
     λ j src s b q. late.repeat-star-target-loop-eq_def src s b q j)
 
-abbrev pub named : Spec
-named = (early.parse-star-named-expression, star.1, later.repeat-star-named-expression,
+abbrev pub named_at : Domain → Spec
+named_at F = (early.parse-star-named-expression, F, later.repeat-star-named-expression,
     later.repeat-star-named-expression-loop, (λ j src s b q. TotalA.repeat-star-named-expression-eq_def src s b q j), comma,
     λ j src s b q. later.repeat-star-named-expression-loop-eq_def src s b q j)
 

@@ -16,8 +16,8 @@ from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, Nati
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
-from Rattle.seedbed_python.specs.CommaLists use plan
-from Rattle.seedbed_python.specs.CommaLoop use Spec, named, maybe_at
+from Rattle.seedbed_python.specs.CommaLists use plan, named
+from Rattle.seedbed_python.specs.CommaLoop use Spec, maybe_at
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.Extend use Front, code as vector
 from Rattle.seedbed_python.specs.FileTail use values, hit, deref

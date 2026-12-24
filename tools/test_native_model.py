@@ -1645,6 +1645,10 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"targets.Track targets.{spec} ", inv.read_text())
                 self.assertEqual(proof.count(f"λ f. commas.end_comma (targets.{spec} f) "), 3)
                 self.assertEqual(proof.count(f"known.{child}-found.ensures.targets f"), 3)
+            elif module == "expression":
+                self.assertIn("commas.Track namedlists.named ", inv.read_text())
+                self.assertEqual(proof.count("commas.end_comma namedlists.named "), 3)
+                self.assertIn("commalists.Names ", (self.root / "src/parser/expression.rt").read_text())
             elif module == "pattern":
                 instance = f"(commas.{spec}_at (patternentry.layer level))"
                 self.assertIn(f"((level : ℕ) → commas.Track {instance}", inv.read_text())
