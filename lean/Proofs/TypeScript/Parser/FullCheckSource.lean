@@ -67,6 +67,7 @@ theorem complete_spec (unroll : Unroll ops limit loop)
     start loop ⦃ r => CheckedPost limit.val f (Full.parseChecked src kind) r ⦄ := by
   rw [← Full.parseCheckedActive_all]
   apply active_spec unroll _ parsed root
-  simpa [Full.rankedChecks] using sound
+  rw [Full.rankedChecks_all]
+  exact sound
 
 end seedbed_typescript.parser.full.check_stack

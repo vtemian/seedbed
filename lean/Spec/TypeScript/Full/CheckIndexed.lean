@@ -100,10 +100,18 @@ theorem checkActive_minimum {active : CheckMask} {env : CheckEnv} {root : Node} 
     subst i
     exact ⟨v, hv, e, he, c, hp, h, rfl⟩
 
+private theorem retainAll {α : Type} (xs : List α) : xs.filter (fun _ => true) = xs := by
+  induction xs with
+  | nil => rfl
+  | cons _ _ ih => rw [List.filter_cons, ih]; rfl
+
+theorem rankedChecks_all : rankedChecks (fun _ _ => true) = syntaxChecks.zipIdx :=
+  retainAll _
+
 theorem checkActive_all {src : Source} {kind : FileKind} (f : SourceFile src kind) :
     checkActive (fun _ _ => true) f.env f.tree = f.check := by
   rw [checkActive_eq]
   change firstIssue ((candidates syntaxChecks f.env f.tree).filter (fun _ => true)) = _
-  simp [SourceFile.check, SourceFile.checkWith]
+  exact congrArg firstIssue (retainAll _)
 
 end Spec.TypeScript.Full
