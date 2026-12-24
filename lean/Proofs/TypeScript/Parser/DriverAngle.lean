@@ -41,7 +41,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (si
       simp only [ite_eq_right hl, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left hl, Bool.false_eq_true, ↓reduceIte, list.begin_eq, Std.bind_ok]
-    step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log left h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
@@ -57,6 +57,6 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (si
       (src.spec.bytes.length - left.span.stop.val + 1) t head _ _ ready (Nat.lt_succ_self _)
     apply WP.spec_mono tail
     rintro ⟨k, out⟩ started
-    exact Delivers.tagged site.site.owner "list" q.pos.val started
+    exact Delivers.tagged site.site.owner "list" q.pos.val started (by cases site <;> decide)
 
 end seedbed_typescript.parser.driver.angle
