@@ -2,7 +2,7 @@ from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as No
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Semicolon, mark, enter
 from Rattle.seedbed_typescript.specs.StatementGrammar use At, Bare, Terminator, Leaf, root, leaf-span
 from Rattle.seedbed_typescript.specs.BlockGrammar use node
-from Rattle.seedbed_typescript.specs.BlockProof use Cursor, Attempt, Verified, plain
+from Rattle.seedbed_typescript.specs.BlockProof use Cursor, Attempt, Verified, standard
 from Rattle.seedbed_typescript.specs.Lexeme use Look, found
 use Rattle.seedbed_typescript.specs.LookProof as look
 use Rattle.seedbed_typescript.specs.Statements as forms
@@ -17,8 +17,8 @@ pub advance : {s : List ℕ} {f i : ℕ} {t : Token} {xs : List Node} {a b : Par
     Cursor s f i xs a → At s i t → ¬ (t.kind ≡ 41) → Skip a b → Cursor s f t.end xs b
 advance cur token kind step =
     let same = (look.unique cur.5 token.1).0 in
-    let next = plain (grind only (kind, same)) step.0.1 in
-    grind only (cur.0, cur.1, cur.3, cur.4, same, token.2, token.3, step.1, next)
+    let next = standard (grind only (kind, same)) step.0.1 (grind only (cur.6)) in
+    grind only (cur.0, cur.1, cur.3, cur.4, cur.6, same, token.2, token.3, step.1, next)
 
 end : {s : List ℕ} {i j : ℕ} {p : Parser} →
     Look s i p.token p.line → Terminator s i j → ¬ (forms.JumpTail p)
@@ -66,7 +66,7 @@ step : {s : List ℕ} {f i j : ℕ} {xs : List Node} {t : Token} {a b : Parser} 
 step x (inl semi) cur run =
     let same = (look.unique cur.5 x.1).0 in
     let hit = run.0 (grind only (cur.1)) (grind only (same, semi.0)) in
-    let next = plain (grind only (same, semi.0)) hit.1.0.1 in
+    let next = standard (grind only (same, semi.0)) hit.1.0.1 (grind only (cur.6)) in
     (hit.0, grind only (cur, same, semi, x.2, next, hit.1.1))
 step {f} {xs} {a} {b} {r} x (inr h) cur run =
     let same = (look.unique cur.5 x.1).0 in

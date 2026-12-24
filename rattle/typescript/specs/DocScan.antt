@@ -200,3 +200,9 @@ pub ahead : (p : Parser) (i : ℕ) →
 ahead p i =
     let d = total p.source.now i (mode p i) in
     (d.0, d.1, d.3.4, λ _ _ other. agree d.3.4 other)
+
+abbrev pub Script : Parser → Type 0
+Script p = p.doc ≡ false × p.doc_token ≡ false
+
+pub script : {p : Parser} {i : ℕ} → Script p → mode p i ≡ false
+script d = grind only (d)

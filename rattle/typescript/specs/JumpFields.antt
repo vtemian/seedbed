@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.JumpRules cap use
 from Rattle.seedbed_typescript.specs.Roots use Expression
 from Rattle.seedbed_typescript.specs.ItemActions use sequence
 from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
-from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.DocScan use Read
 from Rattle.seedbed_typescript.specs.BlockProof use plain
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
@@ -43,7 +43,7 @@ pub data Child (s : List ℕ) (k end : ℕ) (t : Token) (line : Bool) : View →
 abbrev pub Shape : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Shape s i start k children =
     (kw end : ℕ) × (t : Token) × (line : Bool) × Observed s i start end kw × Keyword kw k ×
-    Look s end t line × Child s k end t line children
+    ((mode : Bool) × Read s end mode t line) × Child s k end t line children
 
 payload : (k : ℕ) (q u : Parser) → JumpNode k → Payload k q u (Ok tt) →
     (HasOperand k q → Run (seq true q u (Ok tt))) → Ready q →
@@ -82,5 +82,5 @@ derive a b kw (node (jumped {q} {u} {v} token d semi end) next) cur =
     let seen = ordinary cur.0 (grind only (kw)) in
     let look = plain (grind only (kw)) token.0.1 in
     let position : q.end ≡ a.token.end = grind only (token.1) in
-    (body.0, (a.token.kind, a.token.end, q.token, q.line, seen, grind only (kw), look, grind only (position, token.1, body.1)),
+    (body.0, (a.token.kind, a.token.end, q.token, q.line, seen, grind only (kw), (false, look), grind only (position, token.1, body.1)),
         finish a (resume a v) b k rows end)

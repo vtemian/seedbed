@@ -41,21 +41,25 @@ right h = visible (grind) (λ t raw.
         (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) in
     grind only (raw.0, sym, h.1))
 
-pub plain : {s : List ℕ} {t u : Token} {line : Bool} →
-    ¬ (t.kind ≡ 41) → Following s t false u line → scan.Look s t.end u line
-plain _ (scanned look _) = doc.raw-read.0 look
+pub plain : {s : List ℕ} {t u : Token} {mode line : Bool} →
+    ¬ (t.kind ≡ 41) → Following s t mode u line → doc.Read s t.end mode u line
+plain _ (scanned look _) = look
 plain not-minus (octal _ kind _ _ _) = absurd (not-minus kind)
+
+pub standard : {s : List ℕ} {t u : Token} {mode line : Bool} →
+    ¬ (t.kind ≡ 41) → Following s t mode u line → mode ≡ false → scan.Look s t.end u line
+standard k d off = doc.raw-read.0 (rw off at (plain k d))
 
 abbrev pub Cursor : List ℕ → ℕ → ℕ → List Node → Parser → Type 0
 Cursor s f i xs a =
     a.source.now ≡ s × a.depth + f ≤ 256 × a.end ≡ i × a.error ≡ None ×
-    a.nodes ≡ xs × scan.Look s i a.token a.line
+    a.nodes ≡ xs × scan.Look s i a.token a.line × doc.Script a
 
 advance : {s : List ℕ} {f i k start stop : ℕ} {xs : List Node} {a b : Parser} →
     Cursor s f i xs a → TokenSpan k start stop a.token → k < 41 → Skip a b → Cursor s f stop xs b
 advance cur token kind step =
-    let look = plain (grind only (kind, token.0)) step.0.1 in
-    grind only (cur.0, cur.1, cur.3, cur.4, token, kind, step.1, look)
+    let look = standard (grind only (kind, token.0)) step.0.1 (grind only (cur.6)) in
+    grind only (cur.0, cur.1, cur.3, cur.4, cur.6, token, kind, step.1, look)
 
 abbrev pub Attempt : Parser → Parser → Step → Type 0
 Attempt a b r =
@@ -79,7 +83,7 @@ verify-semi byte =
      λ a b r cur run.
         let token = semicolon byte cur.5 in
         let hit = run.0 (grind only (cur.1)) token.0 in
-        let look = plain (grind only (token.0)) hit.1.0.1 in
+        let look = standard (grind only (token.0)) hit.1.0.1 (grind only (cur.6)) in
         (hit.0, grind only (hit.1.0.0.0, token), grind only (cur, token, hit.1.1, look)))
 
 pub data Plan (s : List ℕ) (f : ℕ) : ℕ → List Node → ℕ → List Node → Type 0 where
@@ -254,7 +258,7 @@ Agrees s result = (f : ℕ) (ys : List Node) → f ≤ 256 → spec.File s f ys 
 pub raw : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Parse s tsx result → Agrees s result
 raw (a, b, status, init, steps, report) f ys room d =
     let hit = complete {a = a} {b = b} {r = status}
-        (init.0, grind only (room, init.5), init.4, init.7, init.6, init.3) d steps in
+        (init.0, grind only (room, init.5), init.4, init.7, init.6, init.3, (init.11.1, init.11.2)) d steps in
     (grind only (hit, report), spec.stable d)
 
 pub checked : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Checked s tsx result → Agrees s result

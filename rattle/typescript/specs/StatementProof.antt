@@ -37,7 +37,7 @@ raw {s} (a, b, status, init, steps, report) f first ys room d =
     let end : Match s d.2 1 (length s) (length s) = λ t line h.
         grind only (look.unique d.6.1 h, d.6.2, d.7, d.8, d.9) in
     let hit = execute {a = a} {b = b} {r = status}
-        (init.0, grind only (room, init.5), init.4, init.7, init.6, init.3)
+        (init.0, grind only (room, init.5), init.4, init.7, init.6, init.3, (init.11.1, init.11.2))
         start (compile d.5) end steps in
     (grind only (hit, report), stable d)
 
