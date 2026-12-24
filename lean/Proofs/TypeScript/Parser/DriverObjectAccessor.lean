@@ -120,7 +120,7 @@ theorem accessor_spec (h : Ready src s t q ctx first)
         simp only [ite_eq_right escaped]
         apply WP.spec_bind low
         rintro k ⟨startEq, lo⟩
-        step with trace.Trace.trace_push_spec t.log kw h.ext.2.1 as ⟨r, log, push⟩
+        step with trace.Trace.push_entries t.log kw h.ext.2.1 as ⟨r, log, push⟩
         rcases push with ⟨rfl, rfl, top⟩ | ⟨rfl, valid, _, tokens⟩
         · simp only [failed, Std.bind_ok, WP.spec_ok]
           exact Delivers.done ⟨h.ext, Or.inr (top ▸ (show t.log.live.val ≤ t.log.slots.val.length

@@ -69,7 +69,7 @@ theorem method_spec (h : Ready src s t q ctx first)
       simp only [ite_eq_right hk, Nodes, marked]
       exact call_method h groups.resolve low (Full.methodAsync ctx mods) none
     simp only [ite_eq_left hk, Nodes, marked]
-    step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, push⟩
+    step with trace.Trace.push_entries t.log x h.ext.2.1 as ⟨r, log, push⟩
     rcases push with ⟨rfl, rfl, top⟩ | ⟨rfl, valid, _, tokens⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨h.ext, Or.inr (top ▸ (show t.log.live.val ≤ t.log.slots.val.length

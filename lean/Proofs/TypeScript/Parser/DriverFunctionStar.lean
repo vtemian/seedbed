@@ -50,7 +50,7 @@ theorem star_spec (h : Ready src s t l ctx pos first) :
       rw [WP.spec_ok]
       exact done
     simp only [ite_eq_left hit, Full.prependReply_append]
-    step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log x h.ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, top⟩ | ⟨rfl, hv, _, seen⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨h.ext,
@@ -59,7 +59,7 @@ theorem star_spec (h : Ready src s t l ctx pos first) :
     have ready : Ready src s {t with log} l ctx x.span.stop
         (first.append {tokens := [specToken x]}) :=
       ⟨h.mode, h.context, h.log, h.width, h.children, h.saved, h.ext.trans more,
-        h.lo.trans bounds.1, by simp [seen, h.tokens, Initial.Derivation.append],
+        h.lo.trans bounds.1, by simp [seen, h.tokens],
         by simp [Initial.Derivation.append, h.unmarked]⟩
     apply WP.spec_bind (tagged_name (n := ⟨l, some x.span, x.span.stop⟩) ready)
     intro k done

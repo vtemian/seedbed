@@ -11,7 +11,7 @@ open function_signature
 theorem asynchronous_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (same : t.log.tokens = s.log.tokens) :
+    (ext : full.Extends s t) (same : t.log.entries = s.log.entries) :
     asynchronous src t q s.log.live ⦃ next u => delivers src s q
       (Full.functionRoute src.spec ctx q.pos.val q.depth.val (calls src q) true true
         (Full.functionAsyncStart src.spec (ctx.enter .expression) q.pos.val)) next u ⦄ := by
@@ -68,7 +68,7 @@ theorem asynchronous_spec (src : reader.Input) (s t : full.Parser) (q : full.Req
         let lead : Lead := ⟨q, s.log.live, kw.start, true, some kw⟩
         have ready : Ready src s v lead ctx function.stop (first.append tr) :=
           ⟨hm.trans (congrArg specMode (more.trans last).1.symm), hc, h, h32, ih, rfl, total,
-            lo.trans le, by simp [tokens, seen, same, Initial.Derivation.append],
+            lo.trans le, by simp [tokens, seen, same],
             by simp [Initial.Derivation.append, word_unmarked hit, word_unmarked hit2]⟩
         simp only [Full.functionAsyncMods, span]
         exact star_spec ready

@@ -20,7 +20,7 @@ private theorem signature_spec (label : String)
       (Full.constructorTail src.spec ctx q.pos.val q.depth.val (call src q)
         label (specToken kw)) next u ⦄ := by
   simp only [signature, trace.Trace.checkpoint, Std.bind_ok, Full.constructorTail]
-  step with trace.Trace.trace_push_spec s.log kw h.valid as ⟨r, log, push⟩
+  step with trace.Trace.push_entries s.log kw h.valid as ⟨r, log, push⟩
   rcases push with ⟨rfl, rfl, top⟩ | ⟨rfl, valid, _, tokens⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h.valid, Or.inr (top ▸ (show s.log.live.val ≤ s.log.slots.val.length

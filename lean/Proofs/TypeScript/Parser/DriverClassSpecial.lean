@@ -14,7 +14,7 @@ abbrev inside (ctx : Initial.Context) (q : full.Request) (kw : token.Token) : fu
 
 private theorem static_call (h : Ready src s s q ctx {})
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken kw))
-    (ext : full.Extends s t) (seen : t.log.tokens = s.log.tokens ++ [kw]) :
+    (ext : full.Extends s t) (seen : t.log.entries = s.log.entries ++ [trace.blank kw]) :
     Nodes src s q (Initial.prependReply {tokens := [specToken kw]}
       (Full.staticBodyReply ctx (specToken kw) (call src q)))
       (.Call (.Node .Block) (inside ctx q kw) (.Classes (.Static ⟨q, s.log.live, kw.span⟩))) t := by
@@ -62,7 +62,7 @@ private theorem static_call (h : Ready src s s q ctx {})
       ⟨n, rfl, rel⟩, ?_⟩
     · simp only [hit, Initial.cutReply, Full.import_bind_hit, span]
       rfl
-    · simp [same, tokens, seen, Initial.Derivation.append]
+    · simp [same, tokens, seen]
 
 theorem block_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
@@ -114,7 +114,7 @@ theorem block_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨.refl h, rfl⟩
       simp only [ite_eq_right escaped]
-      step with trace.Trace.trace_push_spec s.log kw h as ⟨r, log, push⟩
+      step with trace.Trace.push_entries s.log kw h as ⟨r, log, push⟩
       rcases push with ⟨rfl, rfl, top⟩ | ⟨rfl, valid, _, tokens⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨.refl h, Or.inr (top ▸ (show s.log.live.val ≤ s.log.slots.val.length
