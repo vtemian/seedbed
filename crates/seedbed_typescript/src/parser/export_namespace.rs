@@ -1,15 +1,15 @@
 use crate::error::ParseError;
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
-use crate::parser::jump::checked_stop;
-use crate::parser::namespace_word::namespace_name;
+use crate::parser::jump::read_checked_stop;
+use crate::parser::namespace_word::read_namespace_name;
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 use crate::trace::Trace;
 
 fn export_keyword(
-    src: &[u8],
+    src: Input<'_>,
     mode: Mode,
     request: Request,
     kind: TokenKind,
@@ -47,13 +47,13 @@ fn push_head(
 }
 
 fn export_namespace_tail(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     start: usize,
 ) -> Result<Parsed, ParseError> {
-    let name = namespace_name(src, state, request, false)?;
-    let stop = checked_stop(
+    let name = read_namespace_name(src, state, request, false)?;
+    let stop = read_checked_stop(
         src,
         state,
         Request {
@@ -70,6 +70,14 @@ fn export_namespace_tail(
 
 pub fn parse_namespace_export_declaration(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_namespace_export_declaration(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_namespace_export_declaration(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -249,5 +257,62 @@ mod tests {
             };
             assert_eq!(item.span.stop, if expected == 22 { 21 } else { src.len() });
         }
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn logical_namespace_exports_keep_explicit_and_implicit_terminators_separate() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let q = Request {
+                pos: 1,
+                ..request(2)
+            };
+            let src = b"x\n* export\n* as\n* namespace\n* N\n* ;";
+            let Ok(item) = super::read_namespace_export_declaration(active(src), &mut state, q)
+            else {
+                panic!("expected a namespace declaration")
+            };
+            assert_eq!((item.span.start, item.span.stop), (4, src.len()));
+            assert_eq!(state.log.checkpoint(), 5);
+            let last = state.log.token(4).unwrap();
+            assert!(last.kind == TokenKind::Semicolon);
+            assert!(last.preceding_line_break());
+            let next = active(b"x\n* export as namespace N\n* next");
+            let q = Request { depth: 3, ..q };
+            let Ok(implicit) = super::read_namespace_export_declaration(next, &mut state, q) else {
+                panic!("expected an automatic stop")
+            };
+            assert_eq!(implicit.span.stop, 25);
+            assert_eq!(state.log.checkpoint(), 9);
+        }
+    }
+
+    #[test]
+    fn logical_export_commits_after_as_and_reports_physical_offsets() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let q = request(1);
+        let read = super::read_namespace_export_declaration;
+        assert!(matches!(
+            read(active(b"export\n* *"), &mut state, q),
+            Err(ParseError::Miss)
+        ));
+        assert!(matches!(
+            read(active(b"export as\n* next"), &mut state, q),
+            Err(ParseError::SyntaxError { offset: 12 })
+        ));
+        assert!(matches!(
+            read(active(b"export as\n* /*"), &mut state, q),
+            Err(ParseError::Lexical(LexError::UnterminatedComment {
+                offset: 14
+            }))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
     }
 }
