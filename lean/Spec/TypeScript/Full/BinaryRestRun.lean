@@ -1,47 +1,50 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
+import Spec.TypeScript.Full.ReadValidity
 import Spec.TypeScript.Full.BinaryStepRun
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-def binaryRest {r : Rule} (src : Source) (ctx : Context) (ops : List (Infix r))
+def binaryRest {r : Rule} (src : Read.Input) (ctx : Context) (ops : List (Infix r))
     (child : Nat → Reply Node) (left : Node) (pos fuel : Nat) : Reply Node :=
   bindReply (gather (binaryStep src ctx ops child) pos fuel) (fun xs stop =>
     .hit (xs.foldl (fun value build => build value) left) stop {})
 
-def binaryLevelReply {r : Rule} (src : Source) (ctx : Context) (pos : Nat)
+def binaryLevelReply {r : Rule} (src : Read.Input) (ctx : Context) (pos : Nat)
     (label : Alternative r) (ops : List (Infix r)) (child : Nat → Reply Node) : Reply Node :=
   bindReply (markReply r label.val pos (child pos)) (fun left q =>
-    binaryRest src ctx ops child left q (src.length - q + 1))
+    binaryRest src ctx ops child left q (src.bytes.length - q + 1))
 
-variable {r : Rule} {src : Source} {call : Call Value} {ctx : Context} {pos stop fuel : Nat}
+variable {r : Rule} {src : Read.Input} {call : Call Value} {ctx : Context} {pos stop fuel : Nat}
   {child : Nat → Reply Node} {ops : List (Infix r)} {op : Infix r} {t : Token} {mode : Mode}
   {left value : Node} {tr : Derivation} {label : Alternative r}
 
 theorem binaryOperator_progress (progress : ArrayProgress src child)
-    (hs : scan src pos .normal mode = .ok t)
+    (hs : Doc.Reader.scan ⟨mode, src.entry⟩ src.bytes pos .normal = .ok t)
     (selected : ops.find? (fun x => t.kind == x.op.token) = some op)
     (hit : child t.span.stop = .hit value stop tr) :
-    pos < stop ∧ stop ≤ src.length := by
+    pos < stop ∧ stop ≤ src.bytes.length := by
   have picked := List.find?_some selected
   have hk : t.kind = op.op.token := eq_of_beq picked
-  have token := scan_progress hs (by rw [hk]; exact op.op.token_ne_eof)
+  have token := Read.scan_progress (src := src) hs (by rw [hk]; exact op.op.token_ne_eof)
   have right := progress token.2 hit
   exact ⟨Nat.lt_trans token.1 right.1, right.2⟩
 
 theorem binaryOperator_remaining (progress : ArrayProgress src child)
-    (bound : src.length - pos < fuel + 1)
-    (hs : scan src pos .normal mode = .ok t)
+    (bound : src.bytes.length - pos < fuel + 1)
+    (hs : Doc.Reader.scan ⟨mode, src.entry⟩ src.bytes pos .normal = .ok t)
     (selected : ops.find? (fun x => t.kind == x.op.token) = some op)
     (hit : child t.span.stop = .hit value stop tr) :
-    src.length - stop < fuel := by
+    src.bytes.length - stop < fuel := by
   obtain ⟨lt, le⟩ := binaryOperator_progress progress hs selected hit
   exact Nat.lt_of_lt_of_le (Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le lt le) lt)
     (Nat.le_of_lt_succ bound)
 
 private theorem binaryStep_progress {build : Node → Node} (progress : ArrayProgress src child)
     (hit : binaryStep src ctx ops child pos = .hit build stop tr) :
-    pos < stop ∧ stop ≤ src.length := by
+    pos < stop ∧ stop ≤ src.bytes.length := by
   unfold binaryStep at hit
   split at hit
   · contradiction
@@ -82,7 +85,7 @@ private theorem binaryRest_step (progress : ArrayProgress src child) (fuel : Nat
 
 theorem binaryRest_succ (progress : ArrayProgress src child) (fuel : Nat) :
     binaryRest src ctx ops child left pos (fuel + 1) =
-      match scan src pos .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error d => .fail (.lexical d)
       | .ok t =>
         match ops.find? (fun x => t.kind == x.op.token) with
@@ -94,7 +97,7 @@ theorem binaryRest_succ (progress : ArrayProgress src child) (fuel : Nat) :
             prependReply ⟨t :: first.tokens, ⟨r, op.label.val, pos, q⟩ :: first.marks⟩
               (binaryRest src ctx ops child (Node.binary ctx left op.op t.span v) q fuel) := by
   rw [binaryRest_step progress fuel, binaryStep]
-  cases scan src pos .normal ctx.mode with
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     dsimp only
@@ -109,9 +112,9 @@ theorem binaryRest_succ (progress : ArrayProgress src child) (fuel : Nat) :
 theorem binaryLevelReply_hit (hit : child pos = .hit left stop tr) :
     binaryLevelReply src ctx pos label ops child =
       prependReply { tr with marks := ⟨r, label.val, pos, stop⟩ :: tr.marks }
-        (binaryRest src ctx ops child left stop (src.length - stop + 1)) := by
+        (binaryRest src ctx ops child left stop (src.bytes.length - stop + 1)) := by
   simp only [binaryLevelReply, hit, markReply, bindReply]
-  cases binaryRest src ctx ops child left stop (src.length - stop + 1) <;> rfl
+  cases binaryRest src ctx ops child left stop (src.bytes.length - stop + 1) <;> rfl
 
 theorem binaryLevelReply_fail {why : Failure} (miss : child pos = .fail why) :
     binaryLevelReply src ctx pos label ops child = .fail why := by
@@ -121,9 +124,9 @@ theorem binaryLevelReply_fail {why : Failure} (miss : child pos = .fail why) :
 theorem eval_binaryLevel {operand : Body r Node} {first : Infix r} {rest : List (Infix r)}
     (head : enabled r label ctx = true)
     (active : (first :: rest).all (fun op => op.plain ctx) = true) :
-    eval src call ctx pos (binaryLevel label operand first rest) =
-      binaryLevelReply src ctx pos label (first :: rest) (fun p => eval src call ctx p operand) := by
-  rw [binaryLevel, eval_foldLeft, eval_tag, ite_eq_left head]
-  simp only [eval_many, eval_binaryTails operand first rest active, binaryLevelReply, binaryRest]
+    Doc.eval src.entry src.bytes call ctx pos (binaryLevel label operand first rest) =
+      binaryLevelReply src ctx pos label (first :: rest) (fun p => Doc.eval src.entry src.bytes call ctx p operand) := by
+  rw [binaryLevel, Doc.eval_foldLeft, Doc.eval_tag, ite_eq_left head]
+  simp only [Doc.eval_many, eval_binaryTails (src := src) operand first rest active, binaryLevelReply, binaryRest]
 
 end Spec.TypeScript.Full

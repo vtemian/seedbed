@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.BinaryRestRun
 import Spec.TypeScript.Full.InitializerRun
 
@@ -42,9 +44,9 @@ def afterTypeSelect (kind : TokenKind) : Option (AfterLevel × Infix .relational
     | some op => some (.sums, op)
     | none => (AfterLevel.shifts.find kind).map (fun op => (.shifts, op))
 
-def afterTypeStep (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) :
+def afterTypeStep (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat) :
     Reply (Node → Node) :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     match afterTypeSelect t.kind with
@@ -52,7 +54,7 @@ def afterTypeStep (src : Source) (ctx : Context) (call : Call Value) (pos : Nat)
     | some (level, op) => binaryRight ctx pos op t
         (recoverExpression src ctx t.span.stop (level.child call ctx t.span.stop))
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat}
   {level : AfterLevel} {op : Infix .relational} {kind : TokenKind}
 
 theorem afterTypeSelect_token (selected : afterTypeSelect kind = some (level, op)) :
@@ -86,16 +88,16 @@ theorem afterTypeSelect_token (selected : afterTypeSelect kind = some (level, op
         exact eq_of_beq picked
 
 private theorem eval_afterOperand (level : AfterLevel) :
-    eval src call ctx pos level.operand =
+    Doc.eval src.entry src.bytes call ctx pos level.operand =
       recoverExpression src ctx pos (level.child call ctx pos) := by
-  cases level <;> rw [AfterLevel.operand, eval_choice, eval_ref, missingExpression_result] <;> rfl
+  cases level <;> rw [AfterLevel.operand, Doc.eval_choice, Doc.eval_ref, missingExpression_result] <;> rfl
 
 private theorem eval_afterLevel (level : AfterLevel) :
-    eval src call ctx pos (binaryTails level.operand level.first level.rest) =
+    Doc.eval src.entry src.bytes call ctx pos (binaryTails level.operand level.first level.rest) =
       binaryStep src ctx (level.first :: level.rest)
         (fun p => recoverExpression src ctx p (level.child call ctx p)) pos := by
-  rw [eval_binaryTails (ctx := ctx) level.operand level.first level.rest (by cases level <;> rfl)]
-  simp only [eval_afterOperand]
+  rw [eval_binaryTails (src := src) (ctx := ctx) level.operand level.first level.rest (by cases level <;> rfl)]
+  simp only [eval_afterOperand (src := src)]
 
 private theorem committed (t : Token) (a : Reply Node) (b : Reply (Node → Node)) :
     choiceReply (binaryRight ctx pos op t a) b = binaryRight ctx pos op t a := by
@@ -109,10 +111,10 @@ private theorem afterType_eq : afterType =
         (binaryTails AfterLevel.shifts.operand AfterLevel.shifts.first AfterLevel.shifts.rest)) := rfl
 
 theorem eval_afterType :
-    eval src call ctx pos afterType = afterTypeStep src ctx call pos := by
-  rw [afterType_eq, eval_choice, eval_choice, eval_afterLevel, eval_afterLevel, eval_afterLevel]
+    Doc.eval src.entry src.bytes call ctx pos afterType = afterTypeStep src ctx call pos := by
+  rw [afterType_eq, Doc.eval_choice, Doc.eval_choice, eval_afterLevel (src := src), eval_afterLevel (src := src), eval_afterLevel (src := src)]
   simp only [binaryStep, afterTypeStep, afterTypeSelect, AfterLevel.find]
-  cases scan src pos .normal ctx.mode with
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     dsimp only
