@@ -95,6 +95,10 @@ constructor/constructor_check__5.ts	ts	constructor_declaration.keyword	construct
 constructor/constructor_check__6.ts	ts	constructor_declaration.keyword	constructor_check.return_type	pass
 constructor/constructor_check__7.tsx	tsx	constructor_declaration.keyword	constructor_check.return_type	25:39
 constructor/constructor_check__8.tsx	tsx	constructor_declaration.keyword	constructor_check.return_type	pass
+method/method_check__1.ts	ts	property.method	method_check.object_modifiers	2:8
+method/method_check__2.ts	ts	property.method	method_check.object_modifiers	pass
+method/method_check__3.tsx	tsx	property.method	method_check.object_modifiers	2:8
+method/method_check__4.tsx	tsx	property.method	method_check.object_modifiers	pass
 jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
 jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
 jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
