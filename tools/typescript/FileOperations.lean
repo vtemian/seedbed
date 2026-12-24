@@ -37,7 +37,14 @@ private def sample (body : FileBody) (choice : Alternative body.rule) (text suff
     toJson x.mark.possible, toJson x.mark.active]
   let selected := file.selected.items.map fun e =>
     Json.arr #[toJson e.start, toJson e.stop, toJson (e.pass == .reparse)]
+  let operations := Json.mkObj [
+    ("pragma", toJson ((pragmaBody.run kind src).map (·.val))),
+    ("reference_directive", toJson ((referenceBody.run kind src).map (·.val))),
+    ("amd_directive", toJson ((amdBody.run kind src).map (·.val))),
+    ("external_module_indicator", toJson ((indicatorBody.run kind src).map (·.val))),
+    ("reparse_module", toJson ((reparseBody.run kind src).map (·.val)))]
   return .mkObj [("id", .str id), ("suffix", .str suffix), ("text", .str text),
+    ("operations", operations),
     ("pragmas", toJson (ps.map pragmaJson)), ("noDefaultLib", toJson noDefault),
     ("files", refs fields.files), ("types", refs fields.types), ("libs", refs fields.libs),
     ("moduleName", toJson (fields.moduleName.map raw)), ("dependencies", toJson deps),

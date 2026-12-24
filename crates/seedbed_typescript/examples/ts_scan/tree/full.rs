@@ -3217,6 +3217,65 @@ fn file_kind(ext: &str) -> io::Result<FileKind> {
     })
 }
 
+fn module_choices(src: &[u8], kind: FileKind) -> io::Result<(&'static str, &'static str)> {
+    use full::file_module::Indicator;
+    use full::file_operation::{Failure, Reparse, read_choices};
+
+    let (marker, decision) = match read_choices(src, kind, 256) {
+        Ok(labels) => labels,
+        Err(Failure::Pragma(_)) => return Ok(("null", "null")),
+        Err(Failure::Parse(_)) => return Err(io::Error::other("file operation failed")),
+    };
+    let indicator = match marker {
+        Indicator::Script => r#""script""#,
+        Indicator::Explicit => r#""explicit""#,
+        Indicator::ImportMeta => r#""import_meta""#,
+    };
+    let reparse = match decision {
+        None => "null",
+        Some(Reparse::Retain) => r#""retain""#,
+        Some(Reparse::Replace) => r#""replace""#,
+    };
+    Ok((indicator, reparse))
+}
+
+fn pragma_choices(src: &[u8]) -> (&'static str, &'static str, &'static str) {
+    use full::pragma::entry::{
+        Amd, Pragma, Reference, parse_amd_directive, parse_pragma, parse_reference_directive,
+    };
+
+    let item = parse_pragma(src);
+    let pragma = match item {
+        None => "null",
+        Some(Pragma::Reference(..)) => r#""reference""#,
+        Some(Pragma::Amd(_, Amd::Module(_))) => r#""amd_module""#,
+        Some(Pragma::Amd(_, Amd::Dependency(..))) => r#""amd_dependency""#,
+    };
+    let reference = match parse_reference_directive(item) {
+        None => "null",
+        Some(Reference::NoDefaultLib) => r#""no_default_lib""#,
+        Some(Reference::Types(..)) => r#""types""#,
+        Some(Reference::Lib(..)) => r#""lib""#,
+        Some(Reference::Path(..)) => r#""path""#,
+        Some(Reference::Invalid) => r#""invalid""#,
+    };
+    let amd = match parse_amd_directive(item) {
+        None => "null",
+        Some(Amd::Module(_)) => r#""module""#,
+        Some(Amd::Dependency(..)) => r#""dependency""#,
+    };
+    (pragma, reference, amd)
+}
+
+fn file_operations_row(src: &[u8], kind: FileKind) -> io::Result<String> {
+    let (indicator, reparse) = module_choices(src, kind)?;
+    let (pragma, reference, amd) = pragma_choices(src);
+    Ok(format!(
+        "{{\"pragma\":{pragma},\"reference_directive\":{reference},\"amd_directive\":{amd},\
+         \"external_module_indicator\":{indicator},\"reparse_module\":{reparse}}}"
+    ))
+}
+
 fn selected_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
     let kind = file_kind(ext)?;
     let selected = match full::file_reparse::read_selected(src, kind, 256) {
@@ -3232,7 +3291,8 @@ fn selected_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
     }
     let reparsed = selected.reparsed();
     let items = &selected.statements;
-    let indicator = file_indicator(state, full::file_module::indicator(src, state, items))?;
+    let (_, id) = full::file_module::parse_external_module_indicator(src, &selected);
+    let indicator = file_indicator(state, id)?;
     let statements = items_json(src, state, items)?;
     let Span { start, stop } = selected.eof;
     let mut row = format!(
@@ -3301,6 +3361,9 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
     }
     if name == "selected" && pos == 0 {
         return selected_row(src, mode, scope);
+    }
+    if name == "file_operations" && pos == 0 {
+        return file_operations_row(src, file_kind(scope)?);
     }
     let (rule, depth) = probe_rule(name)?;
     let request = full::Request {

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { inventory } from './fixtures.mjs'
 import { parse, ts } from './oracle.mjs'
+import { compareRows } from './rules.mjs'
 import { sourceView } from './source.mjs'
 
 const rows = JSON.parse(execFileSync('env', [
@@ -9,7 +11,12 @@ const rows = JSON.parse(execFileSync('env', [
   'lake', 'env', 'lean', '--run', '../tools/typescript/FileOperations.lean',
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' }))
 
-const expected = new Set([...inventory('file')].flatMap(([id, modes]) => modes.map(m => id + ':' + m)))
+const files = inventory('file')
+const expected = new Set([...files].flatMap(([id, modes]) => modes.map(m => id + ':' + m)))
+const ledger = new URL('../../crates/seedbed_typescript/grammar/implementations.tsv', import.meta.url)
+const registered = new Set(readFileSync(ledger, 'utf8').trimEnd().split('\n').slice(1)
+  .map(line => line.split('\t')[0]).filter(id => files.has(id)))
+const rust = []
 const possible = n => Boolean(n.transformFlags & ts.TransformFlags.ContainsPossibleTopLevelAwait)
 const active = n => Boolean(n.flags & ts.NodeFlags.AwaitContext)
 
@@ -41,7 +48,8 @@ for (const row of rows) {
   const reparsed = Boolean(ts.isFileProbablyExternalModule(original) && !original.isDeclarationFile && possible(original))
   const first = original.statements.map(n => [...span(n), possible(n), active(n)])
   const selected = file.statements.map(n => [...span(n), active(n)])
-  assert.deepEqual(row, {
+  const { operations: published, ...source } = row
+  assert.deepEqual(source, {
     id, suffix, text, pragmas, noDefaultLib, diagnostics, reparsed, first, selected,
     files: file.referencedFiles.map(span), types: file.typeReferenceDirectives.map(span),
     libs: file.libReferenceDirectives.map(span), moduleName: file.moduleName ?? null,
@@ -60,6 +68,21 @@ for (const row of rows) {
     source_file: reparsed ? 'reparsed' : 'single',
   }
   assert.equal(choices[rule], label, key)
+  const single = pragmas.length === 1 ? choices.pragma : null
+  const operations = {
+    pragma: single,
+    reference_directive: single === 'reference' ? choices.reference_directive : null,
+    amd_directive: single === 'amd_module' || single === 'amd_dependency' ? choices.amd_directive : null,
+    external_module_indicator: diagnostics.length ? null : choices.external_module_indicator,
+    reparse_module: diagnostics.length ? null : choices.reparse_module || null,
+  }
+  assert.deepEqual(published, operations, key)
+  assert.equal(Object.hasOwn(operations, rule), registered.has(id), key)
+  if (registered.has(id)) assert.equal(published[rule], label, key)
+  const input = [suffix, 'full/file_operations/' + suffix, 0, ...Buffer.from(text)].join(' ')
+  rust.push({ label: key, input, tree: published, trace: [] })
 }
 assert.deepEqual([...expected], [], 'Missing file operations')
+compareRows(rust)
+console.log('Matched ' + registered.size + ' registered file alternatives across Rust, Lean and TypeScript')
 console.log(`Matched ${rows.length} file operations across both TypeScript dialects`)
