@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use super::super::file::{FileKind, FirstPass, first_pass, request};
 use super::{Batch, StageError, candidates, import_dot, probe, source_hints};
 use crate::ParseError;
@@ -102,5 +104,73 @@ fn type_argument_hits_require_committed_import_type_marks() {
             ),
             Err(StageError::Parse(ParseError::Exhausted))
         ));
+    }
+}
+
+#[test]
+fn intermediate_stops_survive_even_when_a_call_wraps_an_instantiation() {
+    let src = "x.y<T>() < import.meta;";
+    let pass = read(src, FileKind::Ts);
+    let log = &pass.state.log;
+    let stops: Vec<_> = (0..pass.entries[0].tokens.stop)
+        .filter_map(|i| log.slot(i))
+        .filter(|s| s.left)
+        .map(|s| s.token.span.stop)
+        .collect();
+    assert_eq!(stops, [1, 3, 6, 8, 22]);
+    assert!(matches!(
+        source_hints(src.as_bytes(), &pass, 0),
+        Err(StageError::Parse(ParseError::Exhausted))
+    ));
+}
+
+#[test]
+fn candidate_guards_skip_unneeded_probes_even_at_depth_zero() {
+    for kind in [FileKind::Ts, FileKind::Tsx] {
+        for (src, bits) in [
+            ("x<T>();", (false, false)),
+            ("x > import.meta;", (false, true)),
+            ("x<import('m')>();", (true, false)),
+            ("x++ < import.meta;", (false, true)),
+        ] {
+            let pass = read(src, kind);
+            let Ok(found) = source_hints(src.as_bytes(), &pass, 0) else {
+                panic!("unexpected type argument probe on {src}");
+            };
+            assert_eq!((found.dynamic, found.import_meta), bits, "{src}");
+        }
+    }
+}
+
+#[test]
+fn recovering_a_failed_await_item_preserves_sibling_boundaries() {
+    let src = "x\ny.z<T>()\nawait /x/;\nx < import.meta;";
+    for kind in [FileKind::Ts, FileKind::Tsx] {
+        let pass = read(src, kind);
+        let [first, _, retry, last] = pass.entries.as_slice() else {
+            panic!("expected four statements");
+        };
+        assert!(retry.diagnostic.is_some());
+        assert!(last.diagnostic.is_none());
+        let log = &pass.state.log;
+        for row in &pass.entries {
+            let range = row.tokens;
+            assert!(range.start < range.stop);
+            for i in range.start..range.stop {
+                let slot = log.slot(i).unwrap();
+                assert_eq!(slot.boundary, i + 1 == range.stop);
+            }
+        }
+        let end = log.slot(first.tokens.stop - 1).unwrap();
+        assert!(end.left && end.boundary);
+        assert!(!log.slot(log.checkpoint() - 1).unwrap().boundary);
+        assert!(matches!(
+            source_hints(src.as_bytes(), &pass, 0),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+        let Ok(found) = source_hints(src.as_bytes(), &pass, 160) else {
+            panic!("expected completed type argument probe");
+        };
+        assert!(found.dynamic && found.import_meta);
     }
 }
