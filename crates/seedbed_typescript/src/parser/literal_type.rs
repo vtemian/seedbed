@@ -1,9 +1,10 @@
 use crate::error::ParseError;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
 use crate::parser::primary::{ordinary_literal, record};
+use crate::parser::reader::{Input, probe, scan};
 use crate::parser::type_word::invalid_escape;
+use crate::scanner::number_lead;
 use crate::scanner::trivia::scan_leading;
-use crate::scanner::{number_lead, scan};
 use crate::source::read_byte;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenFlags, TokenKind};
@@ -16,6 +17,10 @@ pub(super) fn number_ahead(src: &[u8], pos: usize) -> bool {
         Some(first) => number_lead(src, &first),
         None => false,
     }
+}
+
+pub(super) fn read_number_ahead(src: Input<'_>, pos: usize, mode: crate::Mode) -> bool {
+    number_ahead(src.src, probe(src, pos, mode))
 }
 
 fn invalid_keyword(context: Context, kind: TokenKind, flags: TokenFlags) -> bool {
@@ -48,12 +53,12 @@ fn unsigned_literal(
 }
 
 fn negative_literal(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     context: Context,
     minus: Token,
 ) -> Result<Parsed, ParseError> {
-    if !number_ahead(src, minus.span.stop) {
+    if !read_number_ahead(src, minus.span.stop, state.mode) {
         return Err(ParseError::Miss);
     }
     let item = match scan(src, minus.span.stop, Goal::Normal, state.mode) {
@@ -86,6 +91,14 @@ fn negative_literal(
 
 pub fn parse_literal_type(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_literal_type(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_literal_type(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -207,5 +220,44 @@ mod tests {
             assert!(matches!(state.log.token(at).unwrap().goal, Goal::Normal));
         }
         assert_eq!(state.log.checkpoint(), 5);
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn active_numeric_probe_uses_the_same_cursor_as_the_operand() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request();
+            q.pos = 1;
+            for text in ["X\n* -\n* /*", "X\n* -\n* .x"] {
+                assert!(matches!(
+                    super::read_literal_type(active(text.as_bytes()), &mut state, q),
+                    Err(ParseError::Miss)
+                ));
+            }
+            assert!(matches!(
+                super::read_literal_type(active(b"X\n* -\n* 0x >"), &mut state, q),
+                Err(ParseError::Lexical(LexError::HexDigitExpected {
+                    offset: 10
+                }))
+            ));
+            assert_eq!(state.log.checkpoint(), 0);
+            let src = b"X\n* -\n* 12n";
+            let Ok(root) = super::read_literal_type(active(src), &mut state, q) else {
+                panic!("expected active literal type")
+            };
+            assert_eq!((root.span.start, root.span.stop), (4, src.len()));
+            assert_eq!(state.log.checkpoint(), 2);
+            let operand = state.log.token(1).unwrap();
+            assert!(operand.kind == TokenKind::BigIntLiteral);
+            assert_eq!(operand.span.start, 8);
+            assert!(operand.preceding_line_break());
+        }
     }
 }

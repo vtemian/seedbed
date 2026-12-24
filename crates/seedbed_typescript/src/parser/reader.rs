@@ -66,6 +66,17 @@ fn logical(packet: Packet) -> Token {
     raw
 }
 
+pub(super) fn probe(input: Input<'_>, pos: usize, mode: Mode) -> usize {
+    let reader = Reader {
+        mode,
+        entry: input.entry,
+    };
+    match reader.star(input.src, pos) {
+        Some(star) => star.span.stop,
+        None => pos,
+    }
+}
+
 pub(super) fn scan(
     input: Input<'_>,
     pos: usize,
