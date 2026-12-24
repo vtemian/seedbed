@@ -1,5 +1,6 @@
 import Spec.TypeScript.Full.ReadRun
 import Spec.TypeScript.EvalScope
+import Spec.TypeScript.Lookahead
 
 namespace Spec.TypeScript.Initial.Doc
 
@@ -38,5 +39,27 @@ theorem eval_cut (a : Form Out r α) :
 theorem eval_many (a : Form Out r α) :
     eval entry src call ctx pos (.many a) =
       gather (fun q => eval entry src call ctx q a) pos (src.length - pos + 1) := by rw [eval]
+
+theorem eval_opt (a : Form Out r α) :
+    eval entry src call ctx pos (opt a) = optReply pos (eval entry src call ctx pos a) := by
+  unfold opt
+  rw [eval, eval]
+  cases eval entry src call ctx pos a with
+  | hit => rfl
+  | fail reason => cases reason <;> rfl
+
+theorem eval_here : eval (owner := r) entry src call ctx pos .here = .hit pos pos {} := by rw [eval]
+
+theorem eval_look (a : Form Out r α) :
+    eval entry src call ctx pos (.look a) = lookReply pos (eval entry src call ctx pos a) := by
+  rw [eval]
+  cases eval entry src call ctx pos a <;> rfl
+
+theorem eval_negative (a : Form Out r α) :
+    eval entry src call ctx pos (.negative a) = negativeReply pos (eval entry src call ctx pos a) := by
+  rw [Form.negative, eval, eval, eval_opt, eval_look]
+  cases eval entry src call ctx pos a with
+  | hit => rfl
+  | fail reason => cases reason <;> rfl
 
 end Spec.TypeScript.Initial.Doc
