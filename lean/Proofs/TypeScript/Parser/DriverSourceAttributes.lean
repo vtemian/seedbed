@@ -8,7 +8,7 @@ open Spec.TypeScript
 
 open module_statement
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {source : module_source.Source} {v : Full.Node}
   {owner : Full.SourceOwner}
 
@@ -24,13 +24,13 @@ private theorem allowed_eq (exported : Bool) (x : token.Token) :
     by_cases hw : specTokenKind x.kind = .kwWith <;> simp [hw]
 
 private theorem after_attrs_spec (h : Ready src s t source.head.lead ctx source.pos first)
-    (valid : Owner.Valid (specSource src) t source.head.owner owner)
-    (hs : full.Means (specSource src) t source.node v) (r : Reply)
-    (post : dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
+    (valid : Owner.Valid src.spec t source.head.owner owner)
+    (hs : full.Means src.spec t source.node v) (r : Reply)
+    (post : dispatch.StagePost (dispatch.NodeValue src.spec) t r u
       (calls src source.head.lead.q .module_attributes
         (Full.moduleScope ctx owner.exported) source.pos.val)) :
     after_attrs src u source r ⦃ next out => delivers src s source.head.lead.q
-      (Initial.prependReply first (Full.sourceAttributes (specSource src) ctx
+      (Initial.prependReply first (Full.sourceAttributes src.spec ctx
         source.head.lead.start.val source.pos.val source.head.lead.q.depth.val owner v
         (calls src source.head.lead.q .module_attributes
           (Full.moduleScope ctx owner.exported) source.pos.val))) next out ⦄ := by
@@ -59,24 +59,24 @@ private theorem after_attrs_spec (h : Ready src s t source.head.lead ctx source.
     obtain ⟨attrs, _, tr, hit, ⟨a, rfl, relation⟩, seen⟩ := result
     have limits := relation.2.2.bounds
     rw [relation.2.1] at limits
-    have ready := h.push (tr := tr) more ((Initial.run_hit_le hit).trans relation.1.le)
+    have ready := h.push (tr := tr) more ((Full.Read.run_hit_le hit).trans relation.1.le)
       limits.2 seen
-    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    have resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some a.id) = some (some attrs) := Option.map_eq_some_iff.mpr ⟨_, relation.2.2, rfl⟩
     rw [hit, relation.1, Initial.optReply, Full.import_bind_hit, Full.prependReply_append]
     exact complete_spec (source := source) ready (valid.grow more) (hs.grow more.2.2.1) resolved
 
 theorem attached_spec (h : Ready src s t source.head.lead ctx source.pos first)
-    (valid : Owner.Valid (specSource src) t source.head.owner owner)
-    (hs : full.Means (specSource src) t source.node v) :
+    (valid : Owner.Valid src.spec t source.head.owner owner)
+    (hs : full.Means src.spec t source.node v) :
     attached src t source ⦃ next u => delivers src s source.head.lead.q
-      (Initial.prependReply first (Full.sourceAttached (specSource src) ctx
+      (Initial.prependReply first (Full.sourceAttached src.spec ctx
         source.head.lead.start.val source.pos.val source.head.lead.q.depth.val owner v
         (calls src source.head.lead.q))) next u ⦄ := by
   let c := Full.moduleScope ctx owner.exported
   have mode : c.mode = specMode t.mode := (scope_mode _ _).trans h.mode
   rw [attached, Full.sourceAttached]
-  apply WP.spec_bind (scanner.scan_correct src source.pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src source.pos .Normal t.mode)
   intro item hi
   simp only [specGoal, ← mode] at hi
   rw [← hi]

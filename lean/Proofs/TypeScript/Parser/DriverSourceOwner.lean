@@ -9,7 +9,7 @@ open Spec.TypeScript
 
 open module_statement
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {source : module_source.Source} {v : Full.Node}
   {owner : Full.SourceOwner}
 
@@ -33,9 +33,9 @@ theorem Owner.Valid.exported_eq {r : Spec.TypeScript.Source} {o : Owner}
   cases valid <;> rfl
 
 theorem local_spec (h : Ready src s t head.lead ctx pos first)
-    (valid : Owner.Valid (specSource src) t head.owner owner) :
+    (valid : Owner.Valid src.spec t head.owner owner) :
     «local» src t head pos ⦃ next u => delivers src s head.lead.q (Initial.prependReply first
-      (Full.moduleLocal (specSource src) ctx head.lead.start.val pos.val head.lead.q.depth.val
+      (Full.moduleLocal src.spec ctx head.lead.start.val pos.val head.lead.q.depth.val
         owner)) next u ⦄ := by
   rw [«local»]
   cases head with
@@ -57,10 +57,10 @@ theorem local_spec (h : Ready src s t head.lead ctx pos first)
 
 private theorem complete_import (start : Usize)
     {id : full.NodeId} {attrs clause : Option Full.Node} {key names : Option full.NodeId}
-    (hc : full.resolveOptional (full.decode (specSource src) t.nodes.val) names = some clause)
-    (hs : full.Means (specSource src) t id v)
-    (ha : full.resolveOptional (full.decode (specSource src) t.nodes.val) key = some attrs) :
-    Projects (specSource src) t ctx start (.ImportDeclaration names id key)
+    (hc : full.resolveOptional (full.decode src.spec t.nodes.val) names = some clause)
+    (hs : full.Means src.spec t id v)
+    (ha : full.resolveOptional (full.decode src.spec t.nodes.val) key = some attrs) :
+    Projects src.spec t ctx start (.ImportDeclaration names id key)
       (Full.SourceOwner.build ctx start.val (.importing clause) v attrs) := by
   intro u stop ext lo hi
   have child := hs.grow ext.2.2.1
@@ -72,12 +72,12 @@ private theorem complete_import (start : Usize)
   rfl
 
 theorem complete_spec (h : Ready src s t source.head.lead ctx pos first)
-    (valid : Owner.Valid (specSource src) t source.head.owner owner)
-    (hs : full.Means (specSource src) t source.node v)
+    (valid : Owner.Valid src.spec t source.head.owner owner)
+    (hs : full.Means src.spec t source.node v)
     {attrs : Option Full.Node} {key : Option full.NodeId}
-    (ha : full.resolveOptional (full.decode (specSource src) t.nodes.val) key = some attrs) :
+    (ha : full.resolveOptional (full.decode src.spec t.nodes.val) key = some attrs) :
     complete src t source key pos ⦃ next u => delivers src s source.head.lead.q
-      (Initial.prependReply first (Full.moduleFinish (specSource src)
+      (Initial.prependReply first (Full.moduleFinish src.spec
         (Full.moduleScope ctx owner.exported) pos.val source.head.lead.q.depth.val
         (Full.SourceOwner.build ctx source.head.lead.start.val owner v attrs))) next u ⦄ := by
   rw [complete]
@@ -99,7 +99,7 @@ theorem complete_spec (h : Ready src s t source.head.lead ctx pos first)
       (build := Full.SourceOwner.build ctx lead.start.val
       (.exporting typed clause) v attrs)
     intro u stop ext lo hi
-    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    have resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some id) = some (some v) := Option.map_eq_some_iff.mpr ⟨_, hs.grow ext.2.2.1, rfl⟩
     refine ⟨?_, rfl⟩
     rw [full.decodeNode, ite_eq_left ⟨lo, hi⟩]

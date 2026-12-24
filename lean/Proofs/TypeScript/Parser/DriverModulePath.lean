@@ -8,14 +8,14 @@ open Spec.TypeScript
 
 
 
-theorem rest_loop_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem rest_loop_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (head : full.Parsed) (node : Full.Node) (fuel : Nat)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (rel : full.NodeRel (specSource src) s head node head.span.stop.val)
-    (bound : (specSource src).length - head.span.stop.val < fuel) :
-    rest_loop src s q head ⦃ r out => full.AtPost (specSource src) s r out
-      (Full.modulePathRest (specSource src) ctx head.span.stop.val q.depth.val node fuel) ⦄ := by
+    (rel : full.NodeRel src.spec s head node head.span.stop.val)
+    (bound : src.spec.bytes.length - head.span.stop.val < fuel) :
+    rest_loop src.src src.entry s q head ⦃ r out => full.AtPost src.spec s r out
+      (Full.modulePathRest src.spec ctx head.span.stop.val q.depth.val node fuel) ⦄ := by
   induction fuel generalizing s head node with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel ih =>
@@ -65,13 +65,13 @@ theorem rest_loop_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         rw [← cursor] at rest
         exact full.Post.prepend (first := first) grow trace Full.modulePathRest_committed rest
 
-theorem path_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem path_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    path src s q ⦃ r out => full.AtPost (specSource src) s r out
-      (Full.modulePathReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
+    path src s q ⦃ r out => full.AtPost src.spec s r out
+      (Full.modulePathReply src.spec ctx q.pos.val q.depth.val) ⦄ := by
   rw [path, Full.modulePathReply, Full.moduleNameReply]
-  step with namespace_word.namespace_name_spec src s q false ctx hm hc h h32 as ⟨r, t, hp⟩
+  step with namespace_word.read_namespace_name_spec src s q false ctx hm hc h h32 as ⟨r, t, hp⟩
   simp only [Bool.false_eq_true, ↓reduceIte] at hp
   obtain ⟨ext, post⟩ := hp
   cases r with

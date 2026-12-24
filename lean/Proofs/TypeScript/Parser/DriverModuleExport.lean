@@ -7,15 +7,15 @@ open Spec.TypeScript
 
 open module_statement
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
 private theorem route_spec (h : Ready src s t lead ctx pos first) (typed : Bool) :
     route src t lead pos typed ⦃ next u => delivers src s lead.q
-      (Full.reExportRoute (specSource src) ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
+      (Full.reExportRoute src.spec ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
         lead.start.val pos.val typed first) next u ⦄ := by
   rw [route, Full.reExportRoute, Initial.Context.enter_mode]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
@@ -39,11 +39,11 @@ private theorem route_spec (h : Ready src s t lead ctx pos first) (typed : Bool)
 
 private theorem phase_spec (h : Ready src s t lead ctx pos first) :
     phase src t lead pos ⦃ next u => delivers src s lead.q
-      (Full.reExportPhase (specSource src) ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
+      (Full.reExportPhase src.spec ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
         lead.start.val pos.val first) next u ⦄ := by
   rw [phase, Full.reExportPhase]
-  have same : Full.importWord (specSource src) (ctx.enter .exportBody) pos.val .kwType =
-      Full.importWord (specSource src) ctx pos.val .kwType := rfl
+  have same : Full.importWord src.spec (ctx.enter .exportBody) pos.val .kwType =
+      Full.importWord src.spec ctx pos.val .kwType := rfl
   rw [same]
   apply WP.spec_bind (import_token.take_spec src t pos .KwType (.Word lead.q.context)
     ctx h.mode h.ext.2.1 h.context)
@@ -67,11 +67,11 @@ private theorem phase_spec (h : Ready src s t lead ctx pos first) :
     rw [hit]
     exact route_spec (h.push (tr := tr) more le hi seen) true
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .export_declaration ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_export_declaration _ rfl, Full.reExportReply]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]

@@ -18,13 +18,13 @@ theorem scope_mode (ctx : Initial.Context) (exported : Bool) :
     (Full.moduleScope ctx exported).mode = ctx.mode := by
   cases exported <;> rfl
 
-abbrev calls (src : Slice U8) (q : full.Request) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+abbrev calls (src : reader.Input) (q : full.Request) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
 
-abbrev delivers (src : Slice U8) (s : full.Parser) (q : full.Request)
+abbrev delivers (src : reader.Input) (s : full.Parser) (q : full.Request)
     (a : Initial.Reply Full.Node) := Delivers src (q.depth.val + 1) (nodePost src s a)
 
-structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (pos : Usize) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : lead.q.context = full.project ctx
@@ -34,14 +34,14 @@ structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initia
   saved : lead.saved = s.log.live
   ext : full.Extends s t
   lo : lead.start.val ≤ pos.val
-  hi : pos.val ≤ (specSource src).length
+  hi : pos.val ≤ src.spec.bytes.length
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos stop : Usize} {first tr : Initial.Derivation}
 
 theorem Ready.push (h : Ready src s t lead ctx pos first) (more : full.Extends t u)
-    (advance : pos.val ≤ stop.val) (bound : stop.val ≤ (specSource src).length)
+    (advance : pos.val ≤ stop.val) (bound : stop.val ≤ src.spec.bytes.length)
     (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     Ready src s u lead ctx stop (first.append tr) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
@@ -71,31 +71,31 @@ def Projects (src : Source) (t : full.Parser) (ctx : Initial.Context) (start : U
 
 theorem finish_spec (h : Ready src s t lead ctx pos first) (exported : Bool)
     {kind : full.Kind} {build : Nat → Full.Node}
-    (valid : Projects (specSource src) t ctx lead.start kind build) :
+    (valid : Projects src.spec t ctx lead.start kind build) :
     finish src t (lead, exported) kind pos ⦃ next u => delivers src s lead.q
-      (Initial.prependReply first (Full.moduleFinish (specSource src) (Full.moduleScope ctx exported)
+      (Initial.prependReply first (Full.moduleFinish src.spec (Full.moduleScope ctx exported)
         pos.val lead.q.depth.val build)) next u ⦄ := by
   let c := Full.moduleScope ctx exported
   let q : full.Request := ⟨pos, lead.q.depth, full.project c⟩
   change (do
     let context ← scope lead.q.context exported
-    let (r, u) ← jump.checked_stop src t ⟨pos, lead.q.depth, context⟩
+    let (r, u) ← jump.read_checked_stop src t ⟨pos, lead.q.depth, context⟩
     match r with
     | .Ok stop => publish u ⟨⟨lead.start, stop⟩, lead.q.context, kind⟩
     | .Err e => do
       let failure ← failed e
       ok (failure, u)) ⦃ next u => delivers src s lead.q
-        (Initial.prependReply first (Full.moduleFinish (specSource src) (Full.moduleScope ctx exported)
+        (Initial.prependReply first (Full.moduleFinish src.spec (Full.moduleScope ctx exported)
           pos.val lead.q.depth.val build)) next u ⦄
   rw [h.context, scope_eq, Std.bind_ok, Full.moduleFinish]
-  apply WP.spec_bind (jump.checked_stop_spec src t q c
+  apply WP.spec_bind (jump.read_checked_stop_spec src t q c
     ((scope_mode ctx exported).trans h.mode) rfl h.ext.2.1 h.hi)
   rintro ⟨r, u⟩ ⟨more, post⟩
   have grow := h.ext.trans more
   cases r with
   | Err e =>
     cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok] <;> apply Delivers.done
-    case Miss => exact False.elim (Full.checkedStopReply_committed post.2)
+    case Miss => exact False.elim (Full.Read.checkedStopReply_committed post.2)
     case TooLarge => exact ⟨grow, post⟩
     all_goals
       refine ⟨grow, ?_⟩
