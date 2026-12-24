@@ -1,0 +1,178 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, PUnit, PUnit-coded, Unit-unit, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use source as raw
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use Tokens, code, flow, Residual
+from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.Items use slice_size, item, increment
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Result, Ok, Err, Some, length
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev pub unit : Coded (PUnit {0})
+unit = PUnit-coded {0}
+
+abbrev pub Check : Type 0
+Check = Run (code unit)
+
+abbrev pub Verdict : Type 0
+Verdict = Result (Unit {0}) rt.error-ParseError
+
+abbrev pub clean : PUnit {0} → Unit {0}
+clean _ = tt
+
+abbrev pub verdict : Returned (PUnit {0}) model.ParseError → Verdict
+verdict = result clean project.error-ParseError
+
+abbrev pub rejected : Residual → Check
+rejected = Result-from_residual (PUnit {0}) ⦃cT = unit⦄ ⦃cF = model.ParseError-coded⦄ model.closed-8cfc50d0bc15
+
+pub refusal : (e : model.ParseError) → rejected (failure e) ≡ returned ⦃cα = code unit⦄ (failure e)
+refusal e = bind_tc_ok model.ParseError model.ParseError-coded (Returned (PUnit {0}) model.ParseError) (code unit) e
+    (λ v. returned ⦃cα = code unit⦄ (failure v))
+
+mod _ {S V : Type 0} (state : Coded S) (show : S → V) where
+  abbrev pub shown : Returned S model.ParseError → Result V rt.error-ParseError
+  shown = result show project.error-ParseError
+
+  abbrev value : V → Result V rt.error-ParseError → V
+  value _ (Ok a) = a
+  value v (Err _) = v
+
+  abbrev problem : rt.error-ParseError → Result V rt.error-ParseError → rt.error-ParseError
+  problem e (Ok _) = e
+  problem _ (Err e) = e
+
+  abbrev Accepted : Result V rt.error-ParseError → Type 0
+  Accepted (Ok _) = Unit {0}
+  Accepted (Err _) = ⊥
+
+  pub accepted : (x : Returned S model.ParseError) (w : V) → Ok w ≡ shown x →
+      (s : S) × (x ≡ success s) × (w ≡ show s)
+  accepted (success s) w eq = (s, refl, ap (value w) eq)
+  accepted (failure e) w eq = absurd (coe 0 1 (i. Accepted (eq i)) tt)
+
+  pub denied : (x : Returned S model.ParseError) (e : rt.error-ParseError) → Err e ≡ shown x →
+      (z : model.ParseError) × (x ≡ failure z) × (e ≡ project.error-ParseError z)
+  denied (success s) e eq = absurd (coe 1 0 (i. Accepted (eq i)) tt)
+  denied (failure z) e eq = (z, refl, ap (problem e) eq)
+
+  mod _ (step : Bytes → model.Token → S → Run (code state))
+      (loop : Bytes → Tokens → S → Count → Check) (final : Bytes → S → Check) (start : S) where
+    abbrev next : Bytes → Tokens → Count → S → Check
+    next src ts j s = bind ⦃cα = index_code⦄ ⦃cβ = code unit⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop src ts s)
+
+    abbrev resolve : Bytes → Tokens → Count → ControlFlow Residual S → Check
+    resolve src ts j cf = elim cf [
+      | ControlFlow-continue-con s ↦ next src ts j s
+      | ControlFlow-break-con e ↦ rejected e
+    ]
+
+    abbrev proceed : Bytes → Tokens → Count → Returned S model.ParseError → Check
+    proceed src ts j r = bind ⦃cα = flow state⦄ ⦃cβ = code unit⦄
+        (Result-branch ⦃cT = state⦄ ⦃cE = model.ParseError-coded⦄ r) (resolve src ts j)
+
+    abbrev apply : Bytes → Tokens → S → Count → model.Token → Check
+    apply src ts s j t = bind ⦃cα = code state⦄ ⦃cβ = code unit⦄ (step src t s) (proceed src ts j)
+
+    abbrev inspect : Bytes → Tokens → S → Count → Check
+    inspect src ts s j = bind ⦃cα = model.Token-coded⦄ ⦃cβ = code unit⦄
+        (Slice-index_usize ⦃cα = model.Token-coded⦄ ts j) (apply src ts s j)
+
+    abbrev limit : Tokens → ℕ
+    limit ts = count (Slice-len ⦃cα = model.Token-coded⦄ ts)
+
+    abbrev pub Unrolled : Type 0
+    Unrolled = (src : Bytes) (ts : Tokens) (s : S) (j : Count) → loop src ts s j ≡
+        ite (Nat-Ltᵖ (count j) (limit ts)) ⦃h = Nat-dec_lt (count j) (limit ts)⦄ (inspect src ts s j) (final src s)
+
+    abbrev pub Law : List ℕ → rt.token-Token → V → Result V rt.error-ParseError → Type 0
+    Law xs tok v out = (src : Bytes) (t : model.Token) (s : S) → xs ≡ raw src → tok ≡ project.token-Token t →
+        v ≡ show s → Returns (code state) shown (step src t s) out
+
+    abbrev pub Walk : List ℕ → Stream → ℕ → V → Type 0
+    Walk xs ts i v = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
+        (s : S) × (j : Count) × (i ≡ count j) × (v ≡ show s) × (loop src input start first ≡ loop src input s j)
+
+    abbrev pub Read : List ℕ → Stream → ℕ → V → Result V rt.error-ParseError → Type 0
+    Read xs ts i v out = (tok : rt.token-Token) × (i < length ts) × (get_elem? ts i ≡ Some tok) × Law xs tok v out
+
+    abbrev pub Finished : List ℕ → Stream → Verdict → Type 0
+    Finished xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
+        Returns (code unit) verdict (loop src input start first) out
+
+    pub begin : (xs : List ℕ) (ts : Stream) (v : V) → v ≡ show start → Walk xs ts 0 v
+    begin xs ts v eq src input text same = (start, first, refl, eq, refl)
+
+    mod _ (unroll : Unrolled) where
+      enter : (xs : List ℕ) (ts : Stream) (i : ℕ) (v : V) (out : Result V rt.error-ParseError)
+          (src : Bytes) (input : Tokens) (s : S) (j : Count) → xs ≡ raw src → ts ≡ view (source input) →
+          i ≡ count j → v ≡ show s → Read xs ts i v out →
+          (x : Returned S model.ParseError) × (out ≡ shown x) × (loop src input s j ≡ proceed src input j x)
+      enter xs ts i v out src input s j text same pos now h =
+          let len = ap length same in
+          let size = slice_size model.Token-coded project.token-Token input in
+          let t = item model.Token-coded project.token-Token input j (grind only (h.1, pos, len)) in
+          let tok : h.0 ≡ project.token-Token t.0 = grind only (h.2, t.2, same, pos) in
+          let r = h.3 src t.0 s text tok now in
+          (r.0, r.2, unroll src input s j ∙ ite-eq_left (Nat-Ltᵖ (count j) (limit input)) (Nat-dec_lt (count j) (limit input))
+              (to_lt (count j) (limit input) (grind only (h.1, pos, len, size))) Check
+              (Aeneas-Std-Result-coded ⦃cα = code unit⦄) (inspect src input s j) (final src s) ∙
+            advance model.Token-coded (code unit) _ t.0 (apply src input s j) t.1 ∙
+            advance (code state) (code unit) (step src t.0 s) r.0 (proceed src input j) r.1)
+
+      pub more : (xs : List ℕ) (ts : Stream) (i : ℕ) (v : V) (k : ℕ) (w : V) → Walk xs ts i v →
+          Read xs ts i v (Ok w) → k ≡ i + 1 → Walk xs ts k w
+      more xs ts i v k w h read at src input text same =
+          let a = h src input text same in
+          let e = enter xs ts i v (Ok w) src input a.0 a.1 text same a.2 a.3 read in
+          let b = accepted e.0 w e.1 in
+          let n = increment model.Token-coded project.token-Token input a.1 (grind only (read.1, a.2, ap length same)) in
+          (b.0, n.0, at ∙ ap (λ m. m + 1) a.2 ∙ n.2, b.2, a.4 ∙ e.2 ∙ ap (proceed src input a.1) b.1 ∙
+              advance (flow state) (code unit) _ (ControlFlow-continue-con b.0) (resolve src input a.1) refl ∙
+              advance index_code (code unit) _ n.0 (loop src input b.0) n.1)
+
+      pub stop : (xs : List ℕ) (ts : Stream) (i : ℕ) (v : V) (e : rt.error-ParseError) → Walk xs ts i v →
+          Read xs ts i v (Err e) → Finished xs ts (Err e)
+      stop xs ts i v err h read src input text same =
+          let a = h src input text same in
+          let e = enter xs ts i v (Err err) src input a.0 a.1 text same a.2 a.3 read in
+          let b = denied e.0 err e.1 in
+          (failure b.0, a.4 ∙ e.2 ∙ ap (proceed src input a.1) b.1 ∙
+              advance (flow state) (code unit) _ (ControlFlow-break-con (failure b.0)) (resolve src input a.1) refl ∙
+              refusal b.0, ap Err b.2)
+
+      pub finish : (xs : List ℕ) (ts : Stream) (i : ℕ) (v : V) (out : Verdict) → Walk xs ts i v → ¬ i < length ts →
+          ((src : Bytes) (s : S) → xs ≡ raw src → v ≡ show s → Returns (code unit) verdict (final src s) out) →
+          Finished xs ts out
+      finish xs ts i v out h over last src input text same =
+          let a = h src input text same in
+          let len = ap length same in
+          let size = slice_size model.Token-coded project.token-Token input in
+          let z = last src a.0 text a.3 in
+          (z.0, a.4 ∙ unroll src input a.0 a.1 ∙ ite-eq_right (Nat-Ltᵖ (count a.1) (limit input))
+              (Nat-dec_lt (count a.1) (limit input))
+              (λ p. over (grind only (from_lt (count a.1) (limit input) p, a.2, len, size))) Check
+              (Aeneas-Std-Result-coded ⦃cα = code unit⦄) (inspect src input a.0 a.1) (final src a.0) ∙ z.1, z.2)

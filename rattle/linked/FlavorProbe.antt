@@ -80,7 +80,7 @@ abbrev pub position : ℕ → Kind → ℕ
 position i rt.parser-compound-Flavor.Plain = i + 1
 position i rt.parser-compound-Flavor.Async = i + 2
 
-advance : (p n : Count) → count p + count n < 18446744073709551616 →
+pub advance : (p n : Count) → count p + count n < 18446744073709551616 →
     Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} p n) (count p + count n)
 advance p n fits =
     let m = Nat-add (count p) (count n) in

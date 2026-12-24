@@ -611,6 +611,25 @@ class ImplementationLinks(unittest.TestCase):
         for path in ("src/parser.rt", "src/check.rt"):
             self.assertIn("ensures whole { wholefile.", (self.root / path).read_text())
 
+    def test_token_checks_carry_the_extracted_loop_in_their_invariants(self):
+        for path in ("src/check.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.native_check.string_flags(self.root, native_model.paths)
+        native_model.native_check.token_loops(self.root, native_model.paths)
+        source = (self.root / "src/check.rt").read_text()
+        invariants = (self.root / "proofs/Invariants.antt").read_text()
+        proof = self.lib.read_text()
+        self.assertIn("ensures model { prefixflags.Flags source.now start end result }", source)
+        for name, module, walk, state in (
+            ("check_mixed_bytes", "mixedloop", "WalkMixed", "run"),
+            ("check_conversions", "conversionloop", "WalkConversion", "bang"),
+        ):
+            self.assertIn(f"ensures model {{ {module}.Finished source.now tokens.now result }}", source)
+            body = invariants.split(f"check-{name} = record {{", 1)[1].split("\n}", 1)[0]
+            self.assertIn(f"loop-index = λ now. {walk} now.source.now now.tokens.now now.index now.{state};", body)
+            for goal in ("loop-index-init", "loop-index-preserved", f"returns-in_err-{state}-clause-model"):
+                self.assertEqual(1, proof.count(f"\ncheck-{name}-{goal} known ="))
+
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
         path = "src/parser/lambda.rt"
         original = (native_model.link.RATTLE / path).read_text()

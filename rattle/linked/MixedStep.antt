@@ -1,0 +1,234 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Init.Core use bne
+from ml.Init.Prelude use inst_b_eq_of_decidable_eq, inst_decidable_eq_bool
+from ml.Proofs.CheckBase use seedbed_python-checkpass-is_string-start-eq as start_eq,
+    seedbed_python-checkpass-is_string-end-eq as end_eq
+from ml.SeedbedPython.FunsPart001 use TokenKind-core_cmp_partial_eq_token_kind-eq
+from ml.SeedbedPython.FunsPart023 use is_bytes-literal, is_significant, mixed_step, refuse, string_prefix,
+    seedbed_python-check-is_string-end as closing, seedbed_python-check-is_string-start as opening
+use ml.SeedbedPython.Types as model
+from ml.Spec.Checks use Spec-is_string_start, Spec-is_string_end
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Computation use advance, complete
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.ParserInput use significant
+from Rattle.seedbed_python.specs.PrefixFlags use Flags, flag, when
+from Rattle.seedbed_python.specs.Results use Returns, Agrees, transport, result, significant_model
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Result, Ok, Err, cond, ◌&&◌, ◌⊎◌, inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Kind : Type 0
+Kind = rt.token-TokenKind
+
+abbrev pub literal : Kind → Bool
+literal rt.token-TokenKind.String = true
+literal _ = false
+
+abbrev pub opens : Kind → Bool
+opens rt.token-TokenKind.String = true
+opens rt.token-TokenKind.FstringStart = true
+opens rt.token-TokenKind.TstringStart = true
+opens _ = false
+
+abbrev pub closes : Kind → Bool
+closes rt.token-TokenKind.String = true
+closes rt.token-TokenKind.FstringEnd = true
+closes rt.token-TokenKind.TstringEnd = true
+closes _ = false
+
+abbrev same : model.TokenKind → model.TokenKind → Run Bool-coded
+same = TokenKind-core_cmp_partial_eq_token_kind-eq
+
+table_literal : (k : model.TokenKind) → same k model.TokenKind-String-con ≡ flag (literal (project.token-TokenKind k))
+unfolding ml.Init.Prelude.get_num_bits
+table_literal model.TokenKind-String-con = refl
+table_literal _ = refl
+
+table_opens : (k : model.TokenKind) → opens (project.token-TokenKind k) ≡ Spec-is_string_start k
+table_opens model.TokenKind-String-con = refl
+table_opens model.TokenKind-fstring_start-con = refl
+table_opens model.TokenKind-tstring_start-con = refl
+table_opens _ = refl
+
+table_closes : (k : model.TokenKind) → closes (project.token-TokenKind k) ≡ Spec-is_string_end k
+table_closes model.TokenKind-String-con = refl
+table_closes model.TokenKind-fstring_end-con = refl
+table_closes model.TokenKind-tstring_end-con = refl
+table_closes _ = refl
+
+opens_run : (k : model.TokenKind) → opening k ≡ flag (opens (project.token-TokenKind k))
+opens_run k =
+    let b = Spec-is_string_start k in
+    let r = complete Bool-coded (opening k) (λ v. Eqᵖ Bool v b) (start_eq k) in
+    r.1 ∙ ap flag (≡ᵖ_elim Bool Bool-coded r.0 b r.2 ∙ sym (table_opens k))
+
+closes_run : (k : model.TokenKind) → closing k ≡ flag (closes (project.token-TokenKind k))
+closes_run k =
+    let b = Spec-is_string_end k in
+    let r = complete Bool-coded (closing k) (λ v. Eqᵖ Bool v b) (end_eq k) in
+    r.1 ∙ ap flag (≡ᵖ_elim Bool Bool-coded r.0 b r.2 ∙ sym (table_closes k))
+
+abbrev pub Opens : Kind → Bool → Type 0
+Opens k b = (b ≡ opens k) × Agrees Bool-coded project.token-TokenKind (λ b. b) opening k b
+
+pub opens_model : (k : Kind) (b : Bool) → b ≡ opens k → Opens k b
+opens_model k b eq = (eq, transport Bool-coded project.token-TokenKind (λ b. b) opening opens
+    (λ k. (opens (project.token-TokenKind k), opens_run k, refl)) k b eq)
+
+abbrev pub Closes : Kind → Bool → Type 0
+Closes k b = (b ≡ closes k) × Agrees Bool-coded project.token-TokenKind (λ b. b) closing k b
+
+pub closes_model : (k : Kind) (b : Bool) → b ≡ closes k → Closes k b
+closes_model k b eq = (eq, transport Bool-coded project.token-TokenKind (λ b. b) closing closes
+    (λ k. (closes (project.token-TokenKind k), closes_run k, refl)) k b eq)
+
+abbrev pub Literal : List ℕ → rt.token-Token → Bool → Type 0
+Literal xs tok out = (src : Bytes) (t : model.Token) → xs ≡ source src → tok ≡ project.token-Token t →
+    is_bytes-literal src t ≡ flag out
+
+abbrev prefix : Bytes → model.Token → Run Bool-coded
+prefix src t = bind ⦃cα = model.seedbed_python-check-Prefix-coded⦄ ⦃cβ = Bool-coded⦄
+    (string_prefix src t.range.start t.range.end) (λ p. flag p.bytes)
+
+pub literal_model : (xs : List ℕ) (tok : rt.token-Token) (out : Bool) →
+    (((literal tok.kind ≡ false) × (out ≡ false)) ⊎
+        ((literal tok.kind ≡ true) × (p : rt.check-Prefix) × Flags xs tok.range.start tok.range.end p × (out ≡ p.bytes))) →
+    Literal xs tok out
+literal_model xs tok out h src t text token =
+    let k = t.kind in
+    let start = λ (b : Bool) (eq : literal tok.kind ≡ b).
+        advance Bool-coded Bool-coded (same k model.TokenKind-String-con) b
+            (λ b. when Bool-coded b (prefix src t) (flag false))
+            (table_literal k ∙ ap flag ((λ i. literal (sym token i).kind) ∙ eq)) in
+    elim h [
+      | inl a ↦ start false a.0 ∙ ap flag (sym a.1)
+      | inr c ↦
+          let p = c.2 src t.range.start t.range.end text (λ i. (token i).range.start) (λ i. (token i).range.end) in
+          start true c.0 ∙ advance model.seedbed_python-check-Prefix-coded Bool-coded _ p.0 (λ v. flag v.bytes) p.1 ∙
+              ap flag (sym (c.3 ∙ (λ i. (p.2 i).bytes)))
+    ]
+
+abbrev State : Type 0
+State = model.seedbed_python-check-Run
+
+abbrev pub Native : Type 0
+Native = Result rt.check-Run rt.error-ParseError
+
+abbrev pub differ : Bool → Bool → Bool
+differ true false = true
+differ false true = true
+differ _ _ = false
+
+abbrev pub mix : rt.token-Token → rt.check-Run → Bool → Native
+mix tok run b = cond (run.«open» && opens tok.kind && differ run.bytes b)
+    (Err (rt.error-ParseError.InvalidSyntax tok.range.start)) (Ok record { «open» = closes tok.kind; bytes = b })
+
+abbrev pub state : Coded State
+state = model.seedbed_python-check-Run-coded
+
+abbrev pub view : Returned State model.ParseError → Native
+view = result project.check-Run project.error-ParseError
+
+abbrev Op : Type 0
+Op = Run (code state)
+
+abbrev done : Returned State model.ParseError → Op
+done = returned ⦃cα = code state⦄
+
+abbrev unequal : Bool → Bool → Bool
+unequal = bne ⦃i1 = inst_b_eq_of_decidable_eq ⦃i1 = inst_decidable_eq_bool⦄⦄
+
+same_test : (y b : Bool) → unequal y b ≡ differ y b
+same_test true true = refl
+same_test true false = refl
+same_test false true = refl
+same_test false false = refl
+
+mod _ (t : model.Token) (b : Bool) where
+  abbrev next : Bool → Returned State model.ParseError
+  next c = success record { open' = c; bytes = b }
+
+  abbrev keep : Op
+  keep = bind ⦃cα = Bool-coded⦄ ⦃cβ = code state⦄ (closing t.kind) (λ c. done (next c))
+
+  abbrev bad : Op
+  bad = bind ⦃cα = model.ParseError-coded⦄ ⦃cβ = code state⦄ (refuse t.range.start) (λ e. done (failure e))
+
+  abbrev decide : Bool → Bool → Op
+  decide y w = when (code state) w (when (code state) (unequal y b) bad keep) keep
+
+  abbrev choose : Bool → Bool → Op
+  choose o y = when (code state) o
+      (bind ⦃cα = Bool-coded⦄ ⦃cβ = code state⦄ (opening t.kind) (decide y)) keep
+
+  abbrev Same : Op → Native → Type 0
+  Same op out = (v : Returned State model.ParseError) × (op ≡ done v) × (out ≡ view v)
+
+  abbrev kind : Kind
+  kind = project.token-TokenKind t.kind
+
+  abbrev start : ℕ
+  start = (project.token-Token t).range.start
+
+  abbrev answer : Bool → Native
+  answer wrong = cond wrong (Err (rt.error-ParseError.InvalidSyntax start)) (Ok record { «open» = closes kind; bytes = b })
+
+  kept : Same keep (answer false)
+  kept = (next (closes kind), advance Bool-coded (code state) (closing t.kind) (closes kind) (λ c. done (next c))
+      (closes_run t.kind), refl)
+
+  refused : Same bad (answer true)
+  refused = (failure (model.ParseError-invalid_syntax-con t.range.start),
+      advance model.ParseError-coded (code state) (refuse t.range.start) _ (λ e. done (failure e)) refl, refl)
+
+  tested : (d : Bool) → Same (when (code state) d bad keep) (answer d)
+  tested true = refused
+  tested false = kept
+
+  decided : (y w : Bool) → Same (decide y w) (answer (w && differ y b))
+  decided y true = subst (λ d. Same (when (code state) (unequal y b) bad keep) (answer d)) (same_test y b)
+      (tested (unequal y b))
+  decided y false = kept
+
+  chosen : (o y : Bool) → Same (choose o y) (answer (o && opens kind && differ y b))
+  chosen true y =
+      let q = decided y (opens kind) in
+      (q.0, advance Bool-coded (code state) (opening t.kind) (opens kind) (decide y) (opens_run t.kind) ∙ q.1, q.2)
+  chosen false y = kept
+
+abbrev pub Mixed : List ℕ → rt.token-Token → rt.check-Run → Native → Type 0
+Mixed xs tok run out = (src : Bytes) (t : model.Token) (r : State) → xs ≡ source src → tok ≡ project.token-Token t →
+    run ≡ project.check-Run r → Returns (code state) view (mixed_step src t r) out
+
+abbrev inner : Bytes → model.Token → State → Op
+inner src t r = bind ⦃cα = Bool-coded⦄ ⦃cβ = code state⦄ (is_bytes-literal src t) (λ b. choose t b r.open' r.bytes)
+
+abbrev outer : Bytes → model.Token → State → Bool → Op
+outer src t r s = when (code state) s (inner src t r) (done (success r))
+
+pub mixed_model : (xs : List ℕ) (tok : rt.token-Token) (run : rt.check-Run) (out : Native) →
+    (((significant tok.kind ≡ false) × (out ≡ Ok run)) ⊎
+        ((significant tok.kind ≡ true) × (b : Bool) × Literal xs tok b × (out ≡ mix tok run b))) → Mixed xs tok run out
+mixed_model xs tok run out h src t r text token old =
+    let enter = λ (b : Bool) (eq : significant tok.kind ≡ b).
+        let s = significant_model tok.kind b (sym eq) t.kind (λ i. (token i).kind) in
+        advance Bool-coded (code state) (is_significant t.kind) b (outer src t r) (s.1 ∙ ap flag (sym s.2)) in
+    elim h [
+      | inl a ↦ (success r, enter false a.0, a.1 ∙ ap Ok old)
+      | inr c ↦
+          let b = c.1 in
+          let q = chosen t b r.open' r.bytes in
+          (q.0, enter true c.0 ∙ advance Bool-coded (code state) (is_bytes-literal src t) b
+              (λ b. choose t b r.open' r.bytes) (c.2 src t text token) ∙ q.1,
+            c.3 ∙ (λ i. mix (token i) (old i) b) ∙ q.2)
+    ]
