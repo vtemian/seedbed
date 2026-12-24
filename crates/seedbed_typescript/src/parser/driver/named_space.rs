@@ -2,7 +2,7 @@ use super::type_declaration::{self, Lead};
 use super::{Frame, ModuleFrame, Reply, Step, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
@@ -84,17 +84,23 @@ pub(super) fn segment(src: &[u8], state: &mut Parser, mut head: Head, reply: Rep
     }
 }
 
-fn node(head: &Head, start: usize, ident: NodeId, body: Parsed, nested: bool) -> Node {
+fn node(
+    (context, ns): (Context, bool),
+    start: usize,
+    ident: NodeId,
+    body: Parsed,
+    nested: bool,
+) -> Node {
     Node {
         span: Span {
             start,
             stop: body.span.stop,
         },
-        context: head.lead.q.context,
+        context,
         kind: Kind::ModuleDeclaration {
             name: ident,
             body: Some(body.id),
-            namespace_keyword: head.ns,
+            namespace_keyword: ns,
             nested_namespace: nested,
             global_augmentation: false,
         },
@@ -105,12 +111,24 @@ fn finish(state: &mut Parser, head: &Head, mut child: Parsed) -> Step {
     let mut i = head.names.len();
     loop {
         if i == 0 {
-            let outer = node(head, head.lead.start, head.lead.ident, child, false);
+            let outer = node(
+                (head.lead.q.context, head.ns),
+                head.lead.start,
+                head.lead.ident,
+                child,
+                false,
+            );
             return publish(state, outer);
         }
         i -= 1;
         let part = head.names[i];
-        let inner = node(head, part.span.start, part.id, child, true);
+        let inner = node(
+            (head.lead.q.context, head.ns),
+            part.span.start,
+            part.id,
+            child,
+            true,
+        );
         child = match state.push(inner) {
             Ok(id) => id,
             Err(e) => return failed(e),
