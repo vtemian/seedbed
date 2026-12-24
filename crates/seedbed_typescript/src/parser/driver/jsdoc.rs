@@ -300,6 +300,13 @@ mod tests {
         }
     }
 
+    fn assert_named_parameter(s: &Parser, item: &crate::full::Node, start: usize) {
+        let Kind::JsDocParameter(Some(id), _) = item.kind else {
+            panic!("expected a named parameter")
+        };
+        assert_eq!(s.node(id).unwrap().span.start, start);
+    }
+
     #[test]
     fn signatures_keep_parameter_names_and_optional_markers() {
         for mode in [Mode::Ts, Mode::Tsx] {
@@ -319,15 +326,10 @@ mod tests {
             };
             assert_eq!(list.values.len(), 3);
             assert!(list.trailing_comma);
-            for (i, start) in [11, 19].into_iter().enumerate() {
-                let item = s.node(list.values[i]).unwrap();
-                let Kind::JsDocParameter(Some(id), _) = item.kind else {
-                    panic!("expected a named parameter")
-                };
-                assert_eq!(s.node(id).unwrap().span.start, start);
-            }
-            let last = s.node(list.values[2]).unwrap();
-            let Kind::JsDocParameter(None, id) = last.kind else {
+            assert_named_parameter(&s, s.node(list.values[0]).unwrap(), 11);
+            assert_named_parameter(&s, s.node(list.values[1]).unwrap(), 19);
+            let rest = s.node(list.values[2]).unwrap();
+            let Kind::JsDocParameter(None, id) = rest.kind else {
                 panic!("expected an unnamed parameter")
             };
             assert!(matches!(
