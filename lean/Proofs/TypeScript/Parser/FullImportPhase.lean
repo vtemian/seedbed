@@ -101,14 +101,4 @@ theorem read_import_phase_eq (src : reader.Input) (mode : token.Mode) (ctx : Ini
       simp [hd, full.projectPhase]
   · simp [hd, full.projectPhase]
 
-theorem import_phase_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
-    (first : token.Token) (hm : ctx.mode = specMode mode) :
-    import_phase src mode (full.project ctx) first =
-      ok (full.projectPhase (Full.selectImportPhase (specSource src) ctx (specToken first))) := by
-  rw [import_phase, read_import_phase_eq ⟨src, none⟩ mode ctx first hm]
-  simp only [Full.Read.selectImportPhase, Full.Read.typePhaseAhead, Full.Read.deferPhaseAhead,
-    reader.Input.spec, Option.map_none, Initial.Doc.scan_plain, Full.selectImportPhase,
-    Full.typePhaseAhead, Full.deferPhaseAhead]
-  rfl
-
 end seedbed_typescript.parser.clause

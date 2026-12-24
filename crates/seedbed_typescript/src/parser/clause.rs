@@ -72,10 +72,6 @@ fn defer_ahead(src: Input<'_>, pos: usize, mode: Mode) -> bool {
     next.kind != TokenKind::Comma && next.kind != TokenKind::Equal
 }
 
-pub(super) fn import_phase(src: &[u8], mode: Mode, context: Context, first: &Token) -> ImportPhase {
-    read_import_phase(Input { src, entry: None }, mode, context, first)
-}
-
 pub(super) fn read_import_phase(
     src: Input<'_>,
     mode: Mode,
