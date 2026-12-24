@@ -18,7 +18,7 @@ variable {src : Source} {x : SourceFile} {h : Handle} {n : Full.Node}
 private theorem order_loop_spec (all : Complete src x) (node : At src x h n)
     {c : Cursor} {xs : Full.CheckCursor.Edges}
     (suffix : (projection src x).suffix h c xs) (o r : Bool) :
-    order_loop x h c o r ⦃ got =>
+    order_loop c x h o r ⦃ got =>
       got.map Problem.view = Full.tupleOrder o r (xs.map Prod.snd) ⦄ := by
   induction xs generalizing c o r with
   | nil =>

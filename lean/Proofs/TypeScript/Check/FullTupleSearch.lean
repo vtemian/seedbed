@@ -19,7 +19,7 @@ private theorem release_eq (todo : Work) : release todo = ok () := by
   rw [release, release_loop_eq]
 
 private def Finds (x : SourceFile) (todo : Work) (b : Bool) : Prop :=
-  search_loop x todo ⦃ r => r = b ⦄
+  search_loop todo x ⦃ r => r = b ⦄
 
 private theorem children_spec (all : Complete src x) (node : At src x h n)
     (ih : ∀ {i m}, m ∈ n.children → At src x i m → ∀ {tail b},
