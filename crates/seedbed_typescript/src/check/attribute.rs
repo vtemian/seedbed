@@ -24,7 +24,7 @@ fn attributes(tag: Tag) -> bool {
     matches!(tag, Tag::JsxAttributes)
 }
 
-fn spelling(file: &SourceFile, node: Handle, name: Header) -> Key {
+fn spelling(file: &SourceFile, node: Handle, name: &Header) -> Key {
     if namespaced(name.tag)
         && let Some(ns) = child(file, node, 0, 0)
         && let Some(left) = header(file, ns)
@@ -66,7 +66,7 @@ fn read(file: &SourceFile, node: Handle) -> Option<Entry> {
         && let Some(name) = header(file, id)
     {
         let span = name.span;
-        let spelling = spelling(file, id, name);
+        let spelling = spelling(file, id, &name);
         let value = child(file, node, 1, 0);
         return Some(Entry {
             spelling,

@@ -44,19 +44,19 @@ fn take(src: &[u8], key: Key) -> Option<(u8, Key)> {
 
 fn stream(src: &[u8], mut left: Key, mut right: Key) -> bool {
     loop {
-        let a = take(src, left);
-        let b = take(src, right);
-        let Some((x, l)) = a else {
-            return b.is_none();
+        let first = take(src, left);
+        let second = take(src, right);
+        let Some((x, next_left)) = first else {
+            return second.is_none();
         };
-        let Some((y, r)) = b else {
+        let Some((y, next_right)) = second else {
             return false;
         };
         if x != y {
             return false;
         }
-        left = l;
-        right = r;
+        left = next_left;
+        right = next_right;
     }
 }
 
