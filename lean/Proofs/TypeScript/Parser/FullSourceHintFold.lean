@@ -81,8 +81,12 @@ private theorem fold_steps (one : ItemSpec) (src : Slice U8) (batch : Batch)
       apply WP.spec_bind (one src batch _ t d (s := s) h32 seen log hv)
       intro result hit
       cases result with
-      | Err => exact (WP.spec_ok _).mpr hit
+      | Err =>
+        simp [core.result.Result.Insts.CoreOpsTry.branch,
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+        exact hit
       | Ok found =>
+        simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
         change found.view = e.item.hints at hit
         rw [merge_eq, Std.bind_ok]
         step as ⟨j, hj⟩
