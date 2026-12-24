@@ -9,6 +9,7 @@ use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
 use Rattle.seedbed_typescript.specs.ChainFields 256 as chain-fields
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as signatures
 use Rattle.seedbed_typescript.specs.HeritageFields 256 as bases
 use Rattle.seedbed_typescript.specs.Methods as method
@@ -332,6 +333,11 @@ parser-expression-parse_chain-returns-clause-derivation known =
     links.done {opt = known.take-optional.result} {q = known.borrow-take.new} {x = known.borrow-parse_tail.new}
         known.loop-constructor.invariant.3 (grind) (grind) (grind)
 
+pub parser-expression-items-prove :
+    needs.parser-expression-items-prove-goal
+parser-expression-items-prove known =
+    decisions.items-at known.loop-p.invariant.2.0
+
 pub parser-expression-items-loop-p-init :
     needs.parser-expression-items-loop-p-init-goal
 parser-expression-items-loop-p-init known =
@@ -366,9 +372,9 @@ parser-expression-items-returns-in_err-parse_expr-2-clause-derivation known =
         (rule.value (grind) (grind) (grind) (grind) (grind with_elements)),
      (known.loop-p.invariant.2.1, grind))
 
-pub parser-expression-items-prove :
-    needs.parser-expression-items-prove-goal
-parser-expression-items-prove known =
+pub parser-expression-items-prove-then-not-at :
+    needs.parser-expression-items-prove-then-not-at-goal
+parser-expression-items-prove-then-not-at known =
     links.added known.loop-p.invariant.2 (grind)
      (elim known.if-close-eq20-then-not-at.branch [
        | inl prop ↦ (rule.object (grind) (grind) (grind with_elements), grind)
@@ -385,12 +391,12 @@ parser-expression-items-prove known =
 pub parser-expression-items-returns-in_err-progress-clause-derivation :
     needs.parser-expression-items-returns-in_err-progress-clause-derivation-goal
 parser-expression-items-returns-in_err-progress-clause-derivation known =
-    (rule.stalled-item known.prove.0.1 known.prove.0.3 (grind) (grind) (grind), known.prove.1)
+    (rule.stalled-item known.prove-then-not-at.0.1 known.prove-then-not-at.0.3 (grind) (grind) (grind), known.prove-then-not-at.1)
 
 pub parser-expression-items-loop-p-preserved :
     needs.parser-expression-items-loop-p-preserved-goal
 parser-expression-items-loop-p-preserved known =
-    (grind, grind with_elements, (rule.next-item known.prove.0.1 known.prove.0.3 (grind) (grind), known.prove.1))
+    (grind, grind with_elements, (rule.next-item known.prove-then-not-at.0.1 known.prove-then-not-at.0.3 (grind) (grind), known.prove-then-not-at.1))
 
 pub parser-expression-items-returns-clause-derivation :
     needs.parser-expression-items-returns-clause-derivation-goal
@@ -398,7 +404,7 @@ parser-expression-items-returns-clause-derivation known =
     elim known.after-loop-p.branch [
       | inl semi ↦ (rule.ended known.loop-p.invariant.2.0 (grind) (grind), known.loop-p.invariant.2.1)
       | inr rest ↦ elim rest [
-          | inl last ↦ (rule.final-item last.prove.0.1 last.prove.0.3 (grind) (grind), last.prove.1)
+          | inl last ↦ (rule.final-item last.prove-then-not-at.0.1 last.prove-then-not-at.0.3 (grind) (grind), last.prove-then-not-at.1)
           | inr end ↦ (rule.ended known.loop-p.invariant.2.0 (grind) (grind), known.loop-p.invariant.2.1)
         ]
     ]

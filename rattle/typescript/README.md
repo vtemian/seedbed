@@ -3319,6 +3319,22 @@ implications are one-way. The block, switch, class, type body and tuple
 constructions use the corresponding equivalences. The inventory leaves
 element parsing and error recovery to their own rules.
 
+[ListDecision](specs/ListDecision.antt) relates nine more item tests
+from `isListElement2` to fresh parses without cached nodes. The binding,
+object member and type parameter loops each check the decision at the
+actual cursor using the prefix established by that loop. A comma starts
+an omitted array binding. A single dot starts an object member for error
+reporting. For type parameters, `implements` is the only token satisfying
+both the item and stop tests. A delimited list tries the item first.
+Replacing it with `extends`, conflating object and array bindings, or
+using enum member starts for object literals each broke a proof.
+
+Enum members and heritage keywords have unconditional start equivalences.
+The import attribute name result succeeds exactly on its start set.
+Successful JSX attributes imply the start test. A valid start need not
+supply the rest of the attribute. The rest-property comparison covers
+the predicate alone because the compiler has no direct list call for it.
+
 The variable list uses compiler-derived entry, omission and stop tests.
 [VariableDecision](specs/VariableDecision.antt) proves that a list starts
 an item before considering a stop. A contextual `of` can satisfy both.

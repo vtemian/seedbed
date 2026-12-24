@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.ObjectAgreement as checked_properties };
 ghost { use Rattle.seedbed_typescript.specs.ConstraintAgreement as constraint_schema };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
@@ -893,6 +894,7 @@ fn items(p: &mut Parser, close: usize) -> Step
         if close == CLOSE_PAREN && p.at(SEMICOLON) {
             break;
         }
+        prove! { decisions.Object 256 close p.old };
         if !item_start(p, close) {
             let code = if close == CLOSE_PAREN {
                 1135

@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.BindingTree 256 as binding-tree
 use Rattle.seedbed_typescript.specs.Signatures as rule
 use Rattle.seedbed_typescript.specs.BindingFields 256 as names
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr
 
@@ -27,6 +28,11 @@ pub parser-declaration-parse_binding-returns-in_err-enter-clause-derivation :
     needs.parser-declaration-parse_binding-returns-in_err-enter-clause-derivation-goal
 parser-declaration-parse_binding-returns-in_err-enter-clause-derivation known =
     links.checked-binding (rule.depth-error (grind) (grind) (grind)) tt
+
+pub parser-declaration-parse_binding-prove :
+    needs.parser-declaration-parse_binding-prove-goal
+parser-declaration-parse_binding-prove known =
+    decisions.pattern known.loop-p.invariant.3.0
 
 pub parser-declaration-parse_binding-loop-p-init :
     needs.parser-declaration-parse_binding-loop-p-init-goal

@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.AnnotationProduction as typed_annotation };
 ghost { use Rattle.seedbed_typescript.specs.ConstituentAgreement as constituent_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesAgreement as series_test };
@@ -257,6 +258,7 @@ pub(super) fn parse_type_parameters(p: &mut Parser, conditional: bool) -> Step
     while !p.at(GREATER_THAN) {
         let before = p.token.start;
         let mark = p.mark();
+        prove! { decisions.Generics 256 p.old };
         type_parameter_head(p)?;
         type_parameter_tail(p, conditional)?;
         p.finish(mark, TYPE_PARAMETER);

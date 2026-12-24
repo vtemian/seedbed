@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.InitializerProduction as assigned_value };
 ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
 ghost { use Rattle.seedbed_typescript.specs.EnumAgreement as enum_fields };
@@ -507,6 +508,7 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step
     let close = if array { CLOSE_BRACKET } else { CLOSE_BRACE };
     while !p.at(close) && !p.at(END_OF_FILE) {
         let before = p.token.start;
+        prove! { decisions.Pattern 256 args.p.old p.old };
         binding_element(p, array)?;
         if !p.eat(COMMA) {
             break;

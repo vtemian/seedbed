@@ -28,6 +28,7 @@ use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Methods as method
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions
 use Rattle.seedbed_typescript.specs.ObjectFields 256 as object-fields
 use Rattle.seedbed_typescript.specs.InitialFields 256 as initial
 use Rattle.seedbed_typescript.specs.PropertyFields 256 as properties
@@ -467,6 +468,11 @@ pub parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation :
     needs.parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation-goal
 parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation known =
     links.checked-generic-list (rule.no-angles (grind) (grind)) tt
+
+pub parser-types-parse_type_parameters-prove :
+    needs.parser-types-parse_type_parameters-prove-goal
+parser-types-parse_type_parameters-prove known =
+    decisions.generics known.loop-p.invariant.2.0
 
 pub parser-types-parse_type_parameters-loop-p-init :
     needs.parser-types-parse_type_parameters-loop-p-init-goal
