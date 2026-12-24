@@ -1,9 +1,13 @@
+extern crate std;
+
 use crate::check::accessor_check::marks as accessor;
 use crate::check::parameter_check::marks as param;
 use crate::check::receiver_check::marks as receiver;
-use crate::full::FileKind;
-use crate::full::check_stack::Issue;
-use crate::full::checked::{Error, read};
+use crate::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
+use crate::full::checked::{Error, Suite, merge_local, read};
+use crate::full::{FileKind, parse_source_file};
+use alloc::vec::Vec;
+use std::sync::Mutex;
 
 use crate::text::Span;
 
@@ -138,4 +142,49 @@ fn accessors_have_local_priority_and_precise_anchors() {
     accept("({get constructor(){return 1}})");
     accept("interface I{get x():T;set x(v:T);}");
     accept("abstract class C{abstract get x():T;}");
+}
+
+struct Recording<'a> {
+    suite: Suite<'a>,
+    seen: Mutex<Vec<(Issue, Issue)>>,
+}
+
+impl View for Recording<'_> {
+    fn next(&self, parent: Handle, cursor: Cursor) -> Option<Edge> {
+        self.suite.next(parent, cursor)
+    }
+
+    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
+        let hits = self.suite.candidates(node, path);
+        if let (Some(p), Some(a)) = (hits.parameters, hits.accessor) {
+            self.seen.lock().unwrap().push((p, a));
+        }
+        merge_local(&hits, best)
+    }
+}
+
+#[test]
+fn signature_and_setter_keep_both_candidates_in_check_order() {
+    let source = "class C{set x(...v?:T[]) {}}";
+    let bytes = source.as_bytes();
+    let Ok(file) = parse_source_file(bytes, FileKind::Ts, 256) else {
+        panic!("raw parse failed");
+    };
+    let log = Recording {
+        suite: Suite::new(bytes, &file),
+        seen: Mutex::new(Vec::new()),
+    };
+    let Ok(Some(best)) = walk(&log, 64) else {
+        panic!("missing double report");
+    };
+    let reports = log.seen.into_inner().unwrap();
+    let [(p, a)] = reports.as_slice() else {
+        panic!("wrong number of overlapping reports");
+    };
+    assert_eq!(p.priority, param::emit_rest_optional(p.span).priority);
+    assert_eq!(a.priority, accessor::emit_setter_rest(a.span).priority);
+    assert_eq!(&source[p.span.start..p.span.stop], "?");
+    assert_eq!(&source[a.span.start..a.span.stop], "...");
+    assert!(p.priority < a.priority);
+    assert_eq!(best.priority, a.priority);
 }

@@ -1,8 +1,13 @@
+extern crate std;
+
+use alloc::vec::Vec;
+use std::sync::Mutex;
+
 use super::marks as method;
 use crate::check::generator_check::marks as generator;
-use crate::full::FileKind;
-use crate::full::check_stack::Issue;
-use crate::full::checked::{Error, read};
+use crate::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
+use crate::full::checked::{Error, Suite, merge_local, read};
+use crate::full::{FileKind, parse_source_file};
 use crate::text::Span;
 
 fn rejection(text: &str, part: &str, emit: fn(Span) -> Issue) {
@@ -69,4 +74,54 @@ fn class_and_object_owners_differ() {
             );
         }
     }
+}
+
+struct Recording<'a> {
+    suite: Suite<'a>,
+    groups: Mutex<Vec<(Option<Issue>, Option<Issue>)>>,
+}
+
+impl View for Recording<'_> {
+    fn next(&self, parent: Handle, cursor: Cursor) -> Option<Edge> {
+        self.suite.next(parent, cursor)
+    }
+
+    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
+        let hits = self.suite.candidates(node, path);
+        if hits.method.is_some() || hits.generator.is_some() {
+            self.groups
+                .lock()
+                .unwrap()
+                .push((hits.method, hits.generator));
+        }
+        merge_local(&hits, best)
+    }
+}
+
+#[test]
+fn generator_suppression_is_confined_to_the_same_object_method() {
+    let src = "class C{*constructor();} ({*f();}); function* g();";
+    let Ok(file) = parse_source_file(src.as_bytes(), FileKind::Ts, 256) else {
+        panic!("raw parse failed");
+    };
+    let log = Recording {
+        suite: Suite::new(src.as_bytes(), &file),
+        groups: Mutex::new(Vec::new()),
+    };
+    let Ok(Some(best)) = walk(&log, 64) else {
+        panic!("missing diagnostics");
+    };
+    let groups = log.groups.into_inner().unwrap();
+    let [(Some(m), Some(g)), (Some(object), None), (None, Some(last))] = groups.as_slice() else {
+        panic!("unexpected local method and generator candidates");
+    };
+    assert_eq!(m.priority, method::emit_generator_name(m.span).priority);
+    assert_eq!(g.priority, generator::emit_missing_body(g.span).priority);
+    assert_eq!(
+        object.priority,
+        method::emit_missing_body(object.span).priority
+    );
+    assert_eq!(last.priority, g.priority);
+    assert!(m.priority < g.priority && g.span.start < m.span.start);
+    assert_eq!((best.priority, best.span.start), (g.priority, g.span.start));
 }
