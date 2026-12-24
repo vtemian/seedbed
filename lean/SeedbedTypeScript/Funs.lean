@@ -9457,7 +9457,7 @@ def parser.primary.permits_reference
   ok (¬ b)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 568:4-579:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 572:4-583:5
     Visibility: public -/
 def parser.full.Parser.push
   (self : parser.full.Parser) (node : parser.full.Node) :
@@ -20097,7 +20097,7 @@ def parser.driver.array.Spread.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Request}::fresh_assignment]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 132:4-136:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 136:4-140:5 -/
 def parser.full.Request.fresh_assignment
   (self : parser.full.Request) (pos : Std.Usize) :
   Result parser.full.Request
@@ -20618,7 +20618,7 @@ def parser.driver.array_binding.append
   | parser.driver.array_binding.Owner.Elements => parser.driver.array.next next
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 582:4-588:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 586:4-592:5
     Visibility: public -/
 def parser.full.Parser.node
   (self : parser.full.Parser) (id : parser.full.NodeId) :
@@ -46831,7 +46831,7 @@ def parser.driver.jsx_key.spelling
   else ok false
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::NodeId}::before]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 143:4-145:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 147:4-149:5 -/
 def parser.full.NodeId.before
   (self : parser.full.NodeId) (other : parser.full.NodeId) : Result Bool := do
   ok (self < other)
@@ -67604,7 +67604,7 @@ def parser.full.file.FirstElement.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Context}::root]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 100:4-120:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 104:4-124:5
     Visibility: public -/
 def parser.full.Context.root : Result parser.full.Context := do
   ok
@@ -67908,7 +67908,7 @@ def parser.full.file.gather
     state (alloc.vec.Vec.new parser.full.file.FirstElement)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 560:4-566:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 564:4-570:5
     Visibility: public -/
 def parser.full.Parser.empty
   (mode : token.Mode) : Result parser.full.Parser := do
@@ -67941,6 +67941,5678 @@ def parser.full.file.first_pass
   | core.result.Result.Err e =>
     ok (core.result.Result.Err (parser.dispatch.StageError.Parse
       (error.ParseError.Lexical e)))
+
+/-- [seedbed_typescript::parser::full::file_cursor::{impl core::clone::Clone for seedbed_typescript::parser::full::file_cursor::Cursor}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 3:9-3:14
+    Visibility: public -/
+def parser.full.file_cursor.Cursor.Insts.CoreCloneClone.clone
+  (self : parser.full.file_cursor.Cursor) :
+  Result parser.full.file_cursor.Cursor
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_cursor::{impl core::clone::Clone for seedbed_typescript::parser::full::file_cursor::Cursor}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 3:9-3:14 -/
+@[reducible]
+def parser.full.file_cursor.Cursor.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.file_cursor.Cursor := {
+  clone := parser.full.file_cursor.Cursor.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_cursor::{impl core::marker::Copy for seedbed_typescript::parser::full::file_cursor::Cursor}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 3:16-3:20 -/
+@[reducible]
+def parser.full.file_cursor.Cursor.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.file_cursor.Cursor := {
+  cloneInst := parser.full.file_cursor.Cursor.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::file_cursor::targets]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 11:4-18:1 -/
+@[rust_loop]
+def parser.full.file_cursor.targets_loop
+  (candidates : Slice Bool) (i : Std.Usize) : Result Std.Usize := do
+  let i1 := Slice.len candidates
+  if i < i1
+  then
+    let b ← Slice.index_usize candidates i
+    if b
+    then
+      let i2 ← i + 1#usize
+      parser.full.file_cursor.targets_loop candidates i2
+    else ok i
+  else ok i
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_cursor::targets]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 10:0-18:1 -/
+@[reducible]
+def parser.full.file_cursor.targets
+  (candidates : Slice Bool) (i : Std.Usize) : Result Std.Usize := do
+  parser.full.file_cursor.targets_loop candidates i
+
+/-- [seedbed_typescript::parser::full::file_cursor::begin]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 20:0-28:1 -/
+def parser.full.file_cursor.begin
+  (candidates : Slice Bool) (i : Std.Usize) :
+  Result parser.full.file_cursor.Cursor
+  := do
+  let i1 := Slice.len candidates
+  if i = i1
+  then ok parser.full.file_cursor.Cursor.Done
+  else
+    let b ← Slice.index_usize candidates i
+    if b
+    then
+      let i2 ← i + 1#usize
+      let i3 ← parser.full.file_cursor.targets candidates i2
+      ok (parser.full.file_cursor.Cursor.Reparse i3)
+    else ok (parser.full.file_cursor.Cursor.Retain i)
+
+/-- [seedbed_typescript::parser::full::file_cursor::advance]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 30:0-53:1 -/
+def parser.full.file_cursor.advance
+  (entries : Slice parser.full.file.FirstElement) (candidates : Slice Bool)
+  (cursor : parser.full.file_cursor.Cursor) (stop : Std.Usize) :
+  Result parser.full.file_cursor.Cursor
+  := do
+  match cursor with
+  | parser.full.file_cursor.Cursor.Done =>
+    ok parser.full.file_cursor.Cursor.Done
+  | parser.full.file_cursor.Cursor.Retain i =>
+    let i1 ← i + 1#usize
+    parser.full.file_cursor.begin candidates i1
+  | parser.full.file_cursor.Cursor.Reparse i =>
+    let i1 := Slice.len entries
+    if i = i1
+    then ok cursor
+    else
+      let fe ← Slice.index_usize entries i
+      if fe.start = stop
+      then ok (parser.full.file_cursor.Cursor.Retain i)
+      else
+        if stop > fe.start
+        then
+          let i2 ← i + 1#usize
+          let i3 ← parser.full.file_cursor.targets candidates i2
+          ok (parser.full.file_cursor.Cursor.Reparse i3)
+        else ok cursor
+
+/-- [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Tag}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 9:9-9:14
+    Visibility: public -/
+def parser.full.file_module.Tag.Insts.CoreCloneClone.clone
+  (self : parser.full.file_module.Tag) :
+  Result parser.full.file_module.Tag
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Tag}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 9:9-9:14 -/
+@[reducible]
+def parser.full.file_module.Tag.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.file_module.Tag := {
+  clone := parser.full.file_module.Tag.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::marker::Copy for seedbed_typescript::parser::full::file_module::Tag}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 9:16-9:20 -/
+@[reducible]
+def parser.full.file_module.Tag.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.file_module.Tag := {
+  cloneInst := parser.full.file_module.Tag.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Flow}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 22:9-22:14
+    Visibility: public -/
+def parser.full.file_module.Flow.Insts.CoreCloneClone.clone
+  (self : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Flow
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Flow}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 22:9-22:14 -/
+@[reducible]
+def parser.full.file_module.Flow.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.file_module.Flow := {
+  clone := parser.full.file_module.Flow.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::marker::Copy for seedbed_typescript::parser::full::file_module::Flow}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 22:16-22:20 -/
+@[reducible]
+def parser.full.file_module.Flow.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.file_module.Flow := {
+  cloneInst := parser.full.file_module.Flow.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Row}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 28:9-28:14
+    Visibility: public -/
+def parser.full.file_module.Row.Insts.CoreCloneClone.clone
+  (self : parser.full.file_module.Row) :
+  Result parser.full.file_module.Row
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Row}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 28:9-28:14 -/
+@[reducible]
+def parser.full.file_module.Row.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.file_module.Row := {
+  clone := parser.full.file_module.Row.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::marker::Copy for seedbed_typescript::parser::full::file_module::Row}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 28:16-28:20 -/
+@[reducible]
+def parser.full.file_module.Row.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.file_module.Row := {
+  cloneInst := parser.full.file_module.Row.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::file_module::empty]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 43:0-48:1 -/
+def parser.full.file_module.empty : Result parser.full.file_module.Flow := do
+  ok { «meta» := none, possible := false }
+
+/-- [seedbed_typescript::parser::full::file_module::first]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 50:0-55:1 -/
+def parser.full.file_module.first
+  (a : Option parser.full.NodeId) (b : Option parser.full.NodeId) :
+  Result (Option parser.full.NodeId)
+  := do
+  match a with
+  | none => ok b
+  | some _ => ok a
+
+/-- [seedbed_typescript::parser::full::file_module::join]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 57:0-62:1 -/
+def parser.full.file_module.join
+  (a : parser.full.file_module.Flow) (b : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Flow
+  := do
+  let o ← parser.full.file_module.first a.meta b.meta
+  if a.possible
+  then ok { «meta» := o, possible := true }
+  else ok { b with «meta» := o }
+
+/-- [seedbed_typescript::parser::full::file_module::ordinary]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 64:0-74:1 -/
+def parser.full.file_module.ordinary
+  (active : Bool) (tree : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Row
+  := do
+  let f ← parser.full.file_module.empty
+  ok
+    {
+      tree,
+      tail := f,
+      tag := parser.full.file_module.Tag.Plain,
+      active,
+      passes := true,
+      accepts := true,
+      explicit := false
+    }
+
+/-- [seedbed_typescript::parser::full::file_module::blocked]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 76:0-82:1 -/
+def parser.full.file_module.blocked
+  (active : Bool) (tree : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Row
+  := do
+  let r ←
+    parser.full.file_module.ordinary active { tree with possible := false }
+  ok { r with accepts := false }
+
+/-- [seedbed_typescript::parser::full::file_module::declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 84:0-89:1 -/
+def parser.full.file_module.declaration
+  (active : Bool) (tree : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Row
+  := do
+  let r ← parser.full.file_module.blocked active tree
+  ok { r with tag := parser.full.file_module.Tag.Exportable }
+
+/-- [seedbed_typescript::parser::full::file_module::direct]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 91:0-96:1 -/
+def parser.full.file_module.direct
+  (active : Bool) (tree : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Row
+  := do
+  let r ← parser.full.file_module.blocked active tree
+  ok { r with explicit := true }
+
+/-- [seedbed_typescript::parser::full::file_module::declared]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 98:0-103:1 -/
+def parser.full.file_module.declared
+  (active : Bool) (tree : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Row
+  := do
+  let r ← parser.full.file_module.ordinary active tree
+  ok { r with tag := parser.full.file_module.Tag.Ambient }
+
+/-- [seedbed_typescript::parser::full::file_module::method]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 105:0-110:1 -/
+def parser.full.file_module.method
+  (active : Bool) (tree : parser.full.file_module.Flow)
+  (body : Option parser.full.NodeId) :
+  Result parser.full.file_module.Row
+  := do
+  match body with
+  | none => parser.full.file_module.blocked active tree
+  | some _ => parser.full.file_module.ordinary active tree
+
+/-- [seedbed_typescript::parser::full::file_module::parameter]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 112:0-120:1 -/
+def parser.full.file_module.parameter
+  (active : Bool) (mods : parser.full.file_module.Flow)
+  (tail : parser.full.file_module.Flow) (accepts : Bool) :
+  Result parser.full.file_module.Row
+  := do
+  let tree ← parser.full.file_module.join mods tail
+  let (tree1, b) ←
+    if accepts
+    then ok (tree, tree.possible)
+    else ok (tree, false)
+  let r ←
+    parser.full.file_module.ordinary active { tree1 with possible := b }
+  ok { r with tail, accepts }
+
+/-- [seedbed_typescript::parser::full::file_module::token]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 122:0-134:1 -/
+def parser.full.file_module.token
+  (active : Bool) (k : token.TokenKind) :
+  Result parser.full.file_module.Row
+  := do
+  let b ←
+    match k with
+    | token.TokenKind.Identifier => ok false
+    | token.TokenKind.PrivateIdentifier => ok false
+    | token.TokenKind.NumericLiteral => ok false
+    | token.TokenKind.BigIntLiteral => ok false
+    | token.TokenKind.StringLiteral => ok false
+    | token.TokenKind.Regex => ok false
+    | token.TokenKind.KwBreak => ok false
+    | token.TokenKind.KwCase => ok false
+    | token.TokenKind.KwCatch => ok false
+    | token.TokenKind.KwClass => ok false
+    | token.TokenKind.KwConst => ok false
+    | token.TokenKind.KwContinue => ok false
+    | token.TokenKind.KwDebugger => ok false
+    | token.TokenKind.KwDefault => ok false
+    | token.TokenKind.KwDelete => ok false
+    | token.TokenKind.KwDo => ok false
+    | token.TokenKind.KwElse => ok false
+    | token.TokenKind.KwEnum => ok false
+    | token.TokenKind.KwExport => ok true
+    | token.TokenKind.KwExtends => ok false
+    | token.TokenKind.KwFalse => ok false
+    | token.TokenKind.KwFinally => ok false
+    | token.TokenKind.KwFor => ok false
+    | token.TokenKind.KwFunction => ok false
+    | token.TokenKind.KwIf => ok false
+    | token.TokenKind.KwImport => ok false
+    | token.TokenKind.KwIn => ok false
+    | token.TokenKind.KwInstanceof => ok false
+    | token.TokenKind.KwNew => ok false
+    | token.TokenKind.KwNull => ok false
+    | token.TokenKind.KwReturn => ok false
+    | token.TokenKind.KwSuper => ok false
+    | token.TokenKind.KwSwitch => ok false
+    | token.TokenKind.KwThis => ok false
+    | token.TokenKind.KwThrow => ok false
+    | token.TokenKind.KwTrue => ok false
+    | token.TokenKind.KwTry => ok false
+    | token.TokenKind.KwTypeof => ok false
+    | token.TokenKind.KwVar => ok false
+    | token.TokenKind.KwVoid => ok false
+    | token.TokenKind.KwWhile => ok false
+    | token.TokenKind.KwWith => ok false
+    | token.TokenKind.KwImplements => ok false
+    | token.TokenKind.KwInterface => ok false
+    | token.TokenKind.KwLet => ok false
+    | token.TokenKind.KwPackage => ok false
+    | token.TokenKind.KwPrivate => ok false
+    | token.TokenKind.KwProtected => ok false
+    | token.TokenKind.KwPublic => ok false
+    | token.TokenKind.KwStatic => ok false
+    | token.TokenKind.KwYield => ok false
+    | token.TokenKind.KwAbstract => ok false
+    | token.TokenKind.KwAccessor => ok false
+    | token.TokenKind.KwAs => ok false
+    | token.TokenKind.KwAsserts => ok false
+    | token.TokenKind.KwAssert => ok false
+    | token.TokenKind.KwAny => ok false
+    | token.TokenKind.KwAsync => ok false
+    | token.TokenKind.KwAwait => ok false
+    | token.TokenKind.KwBoolean => ok false
+    | token.TokenKind.KwConstructor => ok false
+    | token.TokenKind.KwDeclare => ok false
+    | token.TokenKind.KwGet => ok false
+    | token.TokenKind.KwInfer => ok false
+    | token.TokenKind.KwIntrinsic => ok false
+    | token.TokenKind.KwIs => ok false
+    | token.TokenKind.KwKeyof => ok false
+    | token.TokenKind.KwModule => ok false
+    | token.TokenKind.KwNamespace => ok false
+    | token.TokenKind.KwNever => ok false
+    | token.TokenKind.KwOut => ok false
+    | token.TokenKind.KwReadonly => ok false
+    | token.TokenKind.KwRequire => ok false
+    | token.TokenKind.KwNumber => ok false
+    | token.TokenKind.KwObject => ok false
+    | token.TokenKind.KwSatisfies => ok false
+    | token.TokenKind.KwSet => ok false
+    | token.TokenKind.KwString => ok false
+    | token.TokenKind.KwSymbol => ok false
+    | token.TokenKind.KwType => ok false
+    | token.TokenKind.KwUndefined => ok false
+    | token.TokenKind.KwUnique => ok false
+    | token.TokenKind.KwUnknown => ok false
+    | token.TokenKind.KwUsing => ok false
+    | token.TokenKind.KwFrom => ok false
+    | token.TokenKind.KwGlobal => ok false
+    | token.TokenKind.KwBigint => ok false
+    | token.TokenKind.KwOverride => ok false
+    | token.TokenKind.KwOf => ok false
+    | token.TokenKind.KwDefer => ok false
+    | token.TokenKind.LeftParen => ok false
+    | token.TokenKind.RightParen => ok false
+    | token.TokenKind.LeftBrace => ok false
+    | token.TokenKind.RightBrace => ok false
+    | token.TokenKind.LeftBracket => ok false
+    | token.TokenKind.RightBracket => ok false
+    | token.TokenKind.Comma => ok false
+    | token.TokenKind.Colon => ok false
+    | token.TokenKind.Semicolon => ok false
+    | token.TokenKind.Dot => ok false
+    | token.TokenKind.Ellipsis => ok false
+    | token.TokenKind.Question => ok false
+    | token.TokenKind.QuestionDot => ok false
+    | token.TokenKind.At => ok false
+    | token.TokenKind.Backtick => ok false
+    | token.TokenKind.Hash => ok false
+    | token.TokenKind.Less => ok false
+    | token.TokenKind.LessSlash => ok false
+    | token.TokenKind.Greater => ok false
+    | token.TokenKind.LessEqual => ok false
+    | token.TokenKind.GreaterEqual => ok false
+    | token.TokenKind.EqualEqual => ok false
+    | token.TokenKind.NotEqual => ok false
+    | token.TokenKind.StrictEqual => ok false
+    | token.TokenKind.StrictNotEqual => ok false
+    | token.TokenKind.Arrow => ok false
+    | token.TokenKind.Plus => ok false
+    | token.TokenKind.Minus => ok false
+    | token.TokenKind.Star => ok false
+    | token.TokenKind.Power => ok false
+    | token.TokenKind.Slash => ok false
+    | token.TokenKind.Percent => ok false
+    | token.TokenKind.Increment => ok false
+    | token.TokenKind.Decrement => ok false
+    | token.TokenKind.LeftShift => ok false
+    | token.TokenKind.RightShift => ok false
+    | token.TokenKind.UnsignedRightShift => ok false
+    | token.TokenKind.Ampersand => ok false
+    | token.TokenKind.Bar => ok false
+    | token.TokenKind.Caret => ok false
+    | token.TokenKind.Bang => ok false
+    | token.TokenKind.Tilde => ok false
+    | token.TokenKind.LogicalAnd => ok false
+    | token.TokenKind.LogicalOr => ok false
+    | token.TokenKind.Nullish => ok false
+    | token.TokenKind.Equal => ok false
+    | token.TokenKind.PlusAssign => ok false
+    | token.TokenKind.MinusAssign => ok false
+    | token.TokenKind.StarAssign => ok false
+    | token.TokenKind.PowerAssign => ok false
+    | token.TokenKind.SlashAssign => ok false
+    | token.TokenKind.PercentAssign => ok false
+    | token.TokenKind.LeftShiftAssign => ok false
+    | token.TokenKind.RightShiftAssign => ok false
+    | token.TokenKind.UnsignedRightShiftAssign => ok false
+    | token.TokenKind.AmpersandAssign => ok false
+    | token.TokenKind.BarAssign => ok false
+    | token.TokenKind.CaretAssign => ok false
+    | token.TokenKind.LogicalAndAssign => ok false
+    | token.TokenKind.LogicalOrAssign => ok false
+    | token.TokenKind.NullishAssign => ok false
+    | token.TokenKind.NoSubstitutionTemplateLiteral => ok false
+    | token.TokenKind.TemplateHead => ok false
+    | token.TokenKind.TemplateMiddle => ok false
+    | token.TokenKind.TemplateTail => ok false
+    | token.TokenKind.JsxText => ok false
+    | token.TokenKind.JsxTextAllWhiteSpaces => ok false
+    | token.TokenKind.JsdocNamepath => ok false
+    | token.TokenKind.Eof => ok false
+  let tag ←
+    if b
+    then ok parser.full.file_module.Tag.ExportWord
+    else
+      do
+      let b1 ←
+        match k with
+        | token.TokenKind.Identifier => ok false
+        | token.TokenKind.PrivateIdentifier => ok false
+        | token.TokenKind.NumericLiteral => ok false
+        | token.TokenKind.BigIntLiteral => ok false
+        | token.TokenKind.StringLiteral => ok false
+        | token.TokenKind.Regex => ok false
+        | token.TokenKind.KwBreak => ok false
+        | token.TokenKind.KwCase => ok false
+        | token.TokenKind.KwCatch => ok false
+        | token.TokenKind.KwClass => ok false
+        | token.TokenKind.KwConst => ok false
+        | token.TokenKind.KwContinue => ok false
+        | token.TokenKind.KwDebugger => ok false
+        | token.TokenKind.KwDefault => ok false
+        | token.TokenKind.KwDelete => ok false
+        | token.TokenKind.KwDo => ok false
+        | token.TokenKind.KwElse => ok false
+        | token.TokenKind.KwEnum => ok false
+        | token.TokenKind.KwExport => ok false
+        | token.TokenKind.KwExtends => ok false
+        | token.TokenKind.KwFalse => ok false
+        | token.TokenKind.KwFinally => ok false
+        | token.TokenKind.KwFor => ok false
+        | token.TokenKind.KwFunction => ok false
+        | token.TokenKind.KwIf => ok false
+        | token.TokenKind.KwImport => ok false
+        | token.TokenKind.KwIn => ok false
+        | token.TokenKind.KwInstanceof => ok false
+        | token.TokenKind.KwNew => ok false
+        | token.TokenKind.KwNull => ok false
+        | token.TokenKind.KwReturn => ok false
+        | token.TokenKind.KwSuper => ok false
+        | token.TokenKind.KwSwitch => ok false
+        | token.TokenKind.KwThis => ok false
+        | token.TokenKind.KwThrow => ok false
+        | token.TokenKind.KwTrue => ok false
+        | token.TokenKind.KwTry => ok false
+        | token.TokenKind.KwTypeof => ok false
+        | token.TokenKind.KwVar => ok false
+        | token.TokenKind.KwVoid => ok false
+        | token.TokenKind.KwWhile => ok false
+        | token.TokenKind.KwWith => ok false
+        | token.TokenKind.KwImplements => ok false
+        | token.TokenKind.KwInterface => ok false
+        | token.TokenKind.KwLet => ok false
+        | token.TokenKind.KwPackage => ok false
+        | token.TokenKind.KwPrivate => ok false
+        | token.TokenKind.KwProtected => ok false
+        | token.TokenKind.KwPublic => ok false
+        | token.TokenKind.KwStatic => ok false
+        | token.TokenKind.KwYield => ok false
+        | token.TokenKind.KwAbstract => ok false
+        | token.TokenKind.KwAccessor => ok false
+        | token.TokenKind.KwAs => ok false
+        | token.TokenKind.KwAsserts => ok false
+        | token.TokenKind.KwAssert => ok false
+        | token.TokenKind.KwAny => ok false
+        | token.TokenKind.KwAsync => ok false
+        | token.TokenKind.KwAwait => ok false
+        | token.TokenKind.KwBoolean => ok false
+        | token.TokenKind.KwConstructor => ok false
+        | token.TokenKind.KwDeclare => ok true
+        | token.TokenKind.KwGet => ok false
+        | token.TokenKind.KwInfer => ok false
+        | token.TokenKind.KwIntrinsic => ok false
+        | token.TokenKind.KwIs => ok false
+        | token.TokenKind.KwKeyof => ok false
+        | token.TokenKind.KwModule => ok false
+        | token.TokenKind.KwNamespace => ok false
+        | token.TokenKind.KwNever => ok false
+        | token.TokenKind.KwOut => ok false
+        | token.TokenKind.KwReadonly => ok false
+        | token.TokenKind.KwRequire => ok false
+        | token.TokenKind.KwNumber => ok false
+        | token.TokenKind.KwObject => ok false
+        | token.TokenKind.KwSatisfies => ok false
+        | token.TokenKind.KwSet => ok false
+        | token.TokenKind.KwString => ok false
+        | token.TokenKind.KwSymbol => ok false
+        | token.TokenKind.KwType => ok false
+        | token.TokenKind.KwUndefined => ok false
+        | token.TokenKind.KwUnique => ok false
+        | token.TokenKind.KwUnknown => ok false
+        | token.TokenKind.KwUsing => ok false
+        | token.TokenKind.KwFrom => ok false
+        | token.TokenKind.KwGlobal => ok false
+        | token.TokenKind.KwBigint => ok false
+        | token.TokenKind.KwOverride => ok false
+        | token.TokenKind.KwOf => ok false
+        | token.TokenKind.KwDefer => ok false
+        | token.TokenKind.LeftParen => ok false
+        | token.TokenKind.RightParen => ok false
+        | token.TokenKind.LeftBrace => ok false
+        | token.TokenKind.RightBrace => ok false
+        | token.TokenKind.LeftBracket => ok false
+        | token.TokenKind.RightBracket => ok false
+        | token.TokenKind.Comma => ok false
+        | token.TokenKind.Colon => ok false
+        | token.TokenKind.Semicolon => ok false
+        | token.TokenKind.Dot => ok false
+        | token.TokenKind.Ellipsis => ok false
+        | token.TokenKind.Question => ok false
+        | token.TokenKind.QuestionDot => ok false
+        | token.TokenKind.At => ok false
+        | token.TokenKind.Backtick => ok false
+        | token.TokenKind.Hash => ok false
+        | token.TokenKind.Less => ok false
+        | token.TokenKind.LessSlash => ok false
+        | token.TokenKind.Greater => ok false
+        | token.TokenKind.LessEqual => ok false
+        | token.TokenKind.GreaterEqual => ok false
+        | token.TokenKind.EqualEqual => ok false
+        | token.TokenKind.NotEqual => ok false
+        | token.TokenKind.StrictEqual => ok false
+        | token.TokenKind.StrictNotEqual => ok false
+        | token.TokenKind.Arrow => ok false
+        | token.TokenKind.Plus => ok false
+        | token.TokenKind.Minus => ok false
+        | token.TokenKind.Star => ok false
+        | token.TokenKind.Power => ok false
+        | token.TokenKind.Slash => ok false
+        | token.TokenKind.Percent => ok false
+        | token.TokenKind.Increment => ok false
+        | token.TokenKind.Decrement => ok false
+        | token.TokenKind.LeftShift => ok false
+        | token.TokenKind.RightShift => ok false
+        | token.TokenKind.UnsignedRightShift => ok false
+        | token.TokenKind.Ampersand => ok false
+        | token.TokenKind.Bar => ok false
+        | token.TokenKind.Caret => ok false
+        | token.TokenKind.Bang => ok false
+        | token.TokenKind.Tilde => ok false
+        | token.TokenKind.LogicalAnd => ok false
+        | token.TokenKind.LogicalOr => ok false
+        | token.TokenKind.Nullish => ok false
+        | token.TokenKind.Equal => ok false
+        | token.TokenKind.PlusAssign => ok false
+        | token.TokenKind.MinusAssign => ok false
+        | token.TokenKind.StarAssign => ok false
+        | token.TokenKind.PowerAssign => ok false
+        | token.TokenKind.SlashAssign => ok false
+        | token.TokenKind.PercentAssign => ok false
+        | token.TokenKind.LeftShiftAssign => ok false
+        | token.TokenKind.RightShiftAssign => ok false
+        | token.TokenKind.UnsignedRightShiftAssign => ok false
+        | token.TokenKind.AmpersandAssign => ok false
+        | token.TokenKind.BarAssign => ok false
+        | token.TokenKind.CaretAssign => ok false
+        | token.TokenKind.LogicalAndAssign => ok false
+        | token.TokenKind.LogicalOrAssign => ok false
+        | token.TokenKind.NullishAssign => ok false
+        | token.TokenKind.NoSubstitutionTemplateLiteral => ok false
+        | token.TokenKind.TemplateHead => ok false
+        | token.TokenKind.TemplateMiddle => ok false
+        | token.TokenKind.TemplateTail => ok false
+        | token.TokenKind.JsxText => ok false
+        | token.TokenKind.JsxTextAllWhiteSpaces => ok false
+        | token.TokenKind.JsdocNamepath => ok false
+        | token.TokenKind.Eof => ok false
+      if b1
+      then ok parser.full.file_module.Tag.DeclareWord
+      else ok parser.full.file_module.Tag.Plain
+  let f ← parser.full.file_module.empty
+  let r ← parser.full.file_module.ordinary active f
+  ok { r with tag }
+
+/-- [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Word}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 136:9-136:14
+    Visibility: public -/
+def parser.full.file_module.Word.Insts.CoreCloneClone.clone
+  (self : parser.full.file_module.Word) :
+  Result parser.full.file_module.Word
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Word}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 136:9-136:14 -/
+@[reducible]
+def parser.full.file_module.Word.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.file_module.Word := {
+  clone := parser.full.file_module.Word.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::marker::Copy for seedbed_typescript::parser::full::file_module::Word}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 136:16-136:20 -/
+@[reducible]
+def parser.full.file_module.Word.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.file_module.Word := {
+  cloneInst := parser.full.file_module.Word.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::file_module::width]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 143:0-148:1 -/
+def parser.full.file_module.width
+  (word : parser.full.file_module.Word) : Result Std.Usize := do
+  match word with
+  | parser.full.file_module.Word.Await => ok 5#usize
+  | parser.full.file_module.Word.Meta => ok 4#usize
+  | parser.full.file_module.Word.This => ok 4#usize
+
+/-- [seedbed_typescript::parser::full::file_module::letter]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 150:0-167:1 -/
+def parser.full.file_module.letter
+  (word : parser.full.file_module.Word) (i : Std.Usize) : Result Std.U32 := do
+  match word with
+  | parser.full.file_module.Word.Await =>
+    match i.val with
+    | 0 => ok 97#u32
+    | 1 => ok 119#u32
+    | 2 => ok 97#u32
+    | 3 => ok 105#u32
+    | 4 => ok 116#u32
+    | _ => ok 0#u32
+  | parser.full.file_module.Word.Meta =>
+    match i.val with
+    | 0 => ok 109#u32
+    | 1 => ok 101#u32
+    | 2 => ok 116#u32
+    | 3 => ok 97#u32
+    | _ => ok 0#u32
+  | parser.full.file_module.Word.This =>
+    match i.val with
+    | 0 => ok 116#u32
+    | 1 => ok 104#u32
+    | 2 => ok 105#u32
+    | 3 => ok 115#u32
+    | _ => ok 0#u32
+
+/-- [seedbed_typescript::scanner::escape::scan_unicode_escape]:
+    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 96:0-101:1
+    Visibility: public -/
+def scanner.escape.scan_unicode_escape
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option scanner.escape.UnicodeEscape)
+  := do
+  let o ← scanner.escape.escape_head bytes pos
+  match o with
+  | none => ok none
+  | some p =>
+    let (form, digits) := p
+    scanner.escape.finish_escape bytes form digits
+
+/-- [seedbed_typescript::scanner::name::decode_name_unit]:
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 100:0-119:1 -/
+def scanner.name.decode_name_unit
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option scanner.identifier.IdentifierUnit)
+  := do
+  let r ← scanner.utf8.scan_source_character bytes pos
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok none
+    | some step =>
+      if step.value = 92#u32
+      then
+        let o1 ← scanner.escape.scan_unicode_escape bytes pos
+        match o1 with
+        | none => ok none
+        | some e =>
+          ok (some
+            { value := e.value, next := e.next, escape := (some e.form) })
+      else ok (some { value := step.value, next := step.next, escape := none })
+  | core.result.Result.Err _ => ok none
+
+/-- [seedbed_typescript::scanner::name::replay_unit]:
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 123:0-131:1
+    Visibility: public -/
+def scanner.name.replay_unit
+  (bytes : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
+  Result (Option scanner.identifier.IdentifierUnit)
+  := do
+  if pos >= stop
+  then ok none
+  else
+    let o ← scanner.name.decode_name_unit bytes pos
+    match o with
+    | none => ok none
+    | some unit => if unit.next <= stop
+                   then ok o
+                   else ok none
+
+/-- [seedbed_typescript::parser::full::file_module::spells]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 172:4-186:1 -/
+@[rust_loop]
+def parser.full.file_module.spells_loop
+  (src : Slice Std.U8) (i : Std.Usize) (word : parser.full.file_module.Word)
+  (pos : Std.Usize) (i1 : Std.Usize) :
+  Result Bool
+  := do
+  let i2 ← parser.full.file_module.width word
+  if i1 < i2
+  then
+    let o ← scanner.name.replay_unit src pos i
+    match o with
+    | none => ok false
+    | some unit =>
+      if unit.next <= pos
+      then ok false
+      else
+        let i3 ← parser.full.file_module.letter word i1
+        if unit.value != i3
+        then ok false
+        else
+          let i4 ← i1 + 1#usize
+          parser.full.file_module.spells_loop src i word unit.next i4
+  else ok (pos = i)
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_module::spells]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 169:0-186:1 -/
+@[reducible]
+def parser.full.file_module.spells
+  (src : Slice Std.U8) (span : text.Span) (word : parser.full.file_module.Word)
+  :
+  Result Bool
+  := do
+  parser.full.file_module.spells_loop src span.stop word span.start 0#usize
+
+/-- [seedbed_typescript::parser::full::file_module::identifier]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 188:0-204:1 -/
+def parser.full.file_module.identifier
+  (src : Slice Std.U8) (span : text.Span) (active : Bool) :
+  Result parser.full.file_module.Row
+  := do
+  let b ←
+    parser.full.file_module.spells src span parser.full.file_module.Word.This
+  let tag ←
+    if b
+    then ok parser.full.file_module.Tag.ThisName
+    else
+      do
+      let b1 ←
+        parser.full.file_module.spells src span
+          parser.full.file_module.Word.Meta
+      if b1
+      then ok parser.full.file_module.Tag.MetaName
+      else ok parser.full.file_module.Tag.Identifier
+  let b1 ←
+    parser.full.file_module.spells src span parser.full.file_module.Word.Await
+  let r ←
+    parser.full.file_module.ordinary active
+      { «meta» := none, possible := b1 }
+  ok { r with tag }
+
+/-- [seedbed_typescript::parser::full::file_module::child]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 206:0-211:1 -/
+def parser.full.file_module.child
+  (row : parser.full.file_module.Row) :
+  Result parser.full.file_module.Flow
+  := do
+  if row.passes
+  then ok row.tree
+  else ok { row.tree with possible := false }
+
+/-- [seedbed_typescript::parser::full::file_module::masked]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 213:0-219:1 -/
+def parser.full.file_module.masked
+  (row : parser.full.file_module.Row) :
+  Result parser.full.file_module.Flow
+  := do
+  let is_name ←
+    match row.tag with
+    | parser.full.file_module.Tag.Plain => ok false
+    | parser.full.file_module.Tag.Identifier => ok true
+    | parser.full.file_module.Tag.ThisName => ok true
+    | parser.full.file_module.Tag.MetaName => ok true
+    | parser.full.file_module.Tag.External => ok false
+    | parser.full.file_module.Tag.Exportable => ok false
+    | parser.full.file_module.Tag.Ambient => ok false
+    | parser.full.file_module.Tag.DeclareWord => ok false
+    | parser.full.file_module.Tag.ExportWord => ok false
+  if row.passes
+  then if is_name
+       then ok { row.tree with possible := false }
+       else ok row.tree
+  else ok { row.tree with possible := false }
+
+/-- [seedbed_typescript::parser::full::file_module::hidden]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 221:0-226:1 -/
+def parser.full.file_module.hidden
+  (row : parser.full.file_module.Row) :
+  Result parser.full.file_module.Flow
+  := do
+  ok { row.tree with possible := false }
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::get]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 233:4-239:5 -/
+def parser.full.file_module.Table.get
+  (self : parser.full.file_module.Table) (id : parser.full.NodeId) :
+  Result parser.full.file_module.Row
+  := do
+  let i := alloc.vec.Vec.len self.entries
+  if id < i
+  then
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      parser.full.file_module.Row) self.entries id
+  else
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary false f
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::child]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 241:4-243:5 -/
+def parser.full.file_module.Table.child
+  (self : parser.full.file_module.Table) (id : parser.full.NodeId) :
+  Result parser.full.file_module.Flow
+  := do
+  let r ← parser.full.file_module.Table.get self id
+  parser.full.file_module.child r
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::name]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 245:4-247:5 -/
+def parser.full.file_module.Table.name
+  (self : parser.full.file_module.Table) (id : parser.full.NodeId) :
+  Result parser.full.file_module.Flow
+  := do
+  let r ← parser.full.file_module.Table.get self id
+  parser.full.file_module.masked r
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::body]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 249:4-251:5 -/
+def parser.full.file_module.Table.body
+  (self : parser.full.file_module.Table) (id : parser.full.NodeId) :
+  Result parser.full.file_module.Flow
+  := do
+  let r ← parser.full.file_module.Table.get self id
+  parser.full.file_module.hidden r
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::optional]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 253:4-258:5 -/
+def parser.full.file_module.Table.optional
+  (self : parser.full.file_module.Table) (id : Option parser.full.NodeId) :
+  Result parser.full.file_module.Flow
+  := do
+  match id with
+  | none => parser.full.file_module.empty
+  | some i => parser.full.file_module.Table.child self i
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::optional_name]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 260:4-265:5 -/
+def parser.full.file_module.Table.optional_name
+  (self : parser.full.file_module.Table) (id : Option parser.full.NodeId) :
+  Result parser.full.file_module.Flow
+  := do
+  match id with
+  | none => parser.full.file_module.empty
+  | some i => parser.full.file_module.Table.name self i
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::optional_body]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 267:4-272:5 -/
+def parser.full.file_module.Table.optional_body
+  (self : parser.full.file_module.Table) (id : Option parser.full.NodeId) :
+  Result parser.full.file_module.Flow
+  := do
+  match id with
+  | none => parser.full.file_module.empty
+  | some i => parser.full.file_module.Table.body self i
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::items]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 277:8-280:9 -/
+@[rust_loop]
+def parser.full.file_module.Table.items_loop
+  (self : parser.full.file_module.Table) (xs : parser.full.Items)
+  (i : Std.Usize) (acc : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Flow
+  := do
+  let i1 := alloc.vec.Vec.len xs.values
+  if i < i1
+  then
+    let ni ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.full.NodeId) xs.values i
+    let f ← parser.full.file_module.Table.child self ni
+    let acc1 ← parser.full.file_module.join acc f
+    let i2 ← i + 1#usize
+    parser.full.file_module.Table.items_loop self xs i2 acc1
+  else ok acc
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::items]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 274:4-282:5 -/
+def parser.full.file_module.Table.items
+  (self : parser.full.file_module.Table) (xs : parser.full.Items) :
+  Result parser.full.file_module.Flow
+  := do
+  let acc ← parser.full.file_module.empty
+  parser.full.file_module.Table.items_loop self xs 0#usize acc
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::optional_items]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 285:4-290:5 -/
+def parser.full.file_module.Table.optional_items
+  (self : parser.full.file_module.Table) (xs : Option parser.full.Items) :
+  Result parser.full.file_module.Flow
+  := do
+  match xs with
+  | none => parser.full.file_module.empty
+  | some items => parser.full.file_module.Table.items self items
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::has]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 294:8-307:5 -/
+@[rust_loop]
+def parser.full.file_module.Table.has_loop
+  (self : parser.full.file_module.Table) (xs : parser.full.Items)
+  (declare : Bool) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := alloc.vec.Vec.len xs.values
+  if i < i1
+  then
+    let ni ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.full.NodeId) xs.values i
+    let r ← parser.full.file_module.Table.get self ni
+    let hit ←
+      if declare
+      then
+        match r.tag with
+        | parser.full.file_module.Tag.Plain => ok false
+        | parser.full.file_module.Tag.Identifier => ok false
+        | parser.full.file_module.Tag.ThisName => ok false
+        | parser.full.file_module.Tag.MetaName => ok false
+        | parser.full.file_module.Tag.External => ok false
+        | parser.full.file_module.Tag.Exportable => ok false
+        | parser.full.file_module.Tag.Ambient => ok false
+        | parser.full.file_module.Tag.DeclareWord => ok true
+        | parser.full.file_module.Tag.ExportWord => ok false
+      else
+        match r.tag with
+        | parser.full.file_module.Tag.Plain => ok false
+        | parser.full.file_module.Tag.Identifier => ok false
+        | parser.full.file_module.Tag.ThisName => ok false
+        | parser.full.file_module.Tag.MetaName => ok false
+        | parser.full.file_module.Tag.External => ok false
+        | parser.full.file_module.Tag.Exportable => ok false
+        | parser.full.file_module.Tag.Ambient => ok false
+        | parser.full.file_module.Tag.DeclareWord => ok false
+        | parser.full.file_module.Tag.ExportWord => ok true
+    if hit
+    then ok true
+    else
+      let i2 ← i + 1#usize
+      parser.full.file_module.Table.has_loop self xs declare i2
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::has]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 292:4-307:5 -/
+@[reducible]
+def parser.full.file_module.Table.has
+  (self : parser.full.file_module.Table) (xs : parser.full.Items)
+  (declare : Bool) :
+  Result Bool
+  := do
+  parser.full.file_module.Table.has_loop self xs declare 0#usize
+
+/-- [seedbed_typescript::parser::full::file_module::member]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 310:0-314:1 -/
+def parser.full.file_module.member
+  (mods : parser.full.file_module.Flow) (inner : parser.full.file_module.Row) :
+  Result parser.full.file_module.Row
+  := do
+  let o ← parser.full.file_module.first mods.meta inner.tree.meta
+  if inner.accepts
+  then
+    if mods.possible
+    then ok { inner with tree := { «meta» := o, possible := true } }
+    else ok { inner with tree := { inner.tree with «meta» := o } }
+  else ok { inner with tree := { inner.tree with «meta» := o } }
+
+/-- [seedbed_typescript::parser::full::file_module::modified]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 316:0-327:1 -/
+def parser.full.file_module.modified
+  (t : parser.full.file_module.Table) (mods : parser.full.Items)
+  (inner : parser.full.file_module.Row) :
+  Result parser.full.file_module.Row
+  := do
+  let f ← parser.full.file_module.Table.items t mods
+  let row ← parser.full.file_module.member f inner
+  let (t1, value) ←
+    match inner.tag with
+    | parser.full.file_module.Tag.Plain =>
+      ok (parser.full.file_module.Tag.Plain, false)
+    | parser.full.file_module.Tag.Identifier =>
+      ok (parser.full.file_module.Tag.Identifier, false)
+    | parser.full.file_module.Tag.ThisName =>
+      ok (parser.full.file_module.Tag.ThisName, false)
+    | parser.full.file_module.Tag.MetaName =>
+      ok (parser.full.file_module.Tag.MetaName, false)
+    | parser.full.file_module.Tag.External =>
+      ok (parser.full.file_module.Tag.External, false)
+    | parser.full.file_module.Tag.Exportable =>
+      ok (parser.full.file_module.Tag.Exportable, false)
+    | parser.full.file_module.Tag.Ambient =>
+      ok (parser.full.file_module.Tag.Ambient, true)
+    | parser.full.file_module.Tag.DeclareWord =>
+      ok (parser.full.file_module.Tag.DeclareWord, false)
+    | parser.full.file_module.Tag.ExportWord =>
+      ok (parser.full.file_module.Tag.ExportWord, false)
+  let row1 ←
+    if value
+    then
+      do
+      let b ← parser.full.file_module.Table.has t mods true
+      if b
+      then
+        ok
+          {
+            row
+              with
+              tree := { row.tree with possible := false }, accepts := false
+          }
+      else ok row
+    else ok row
+  if value
+  then
+    if row1.explicit
+    then ok row1
+    else
+      let b ← parser.full.file_module.Table.has t mods false
+      ok { row1 with explicit := b }
+  else
+    let b ←
+      match t1 with
+      | parser.full.file_module.Tag.Plain => ok false
+      | parser.full.file_module.Tag.Identifier => ok false
+      | parser.full.file_module.Tag.ThisName => ok false
+      | parser.full.file_module.Tag.MetaName => ok false
+      | parser.full.file_module.Tag.External => ok false
+      | parser.full.file_module.Tag.Exportable => ok true
+      | parser.full.file_module.Tag.Ambient => ok false
+      | parser.full.file_module.Tag.DeclareWord => ok false
+      | parser.full.file_module.Tag.ExportWord => ok false
+    if b
+    then
+      if row1.explicit
+      then ok row1
+      else
+        let b1 ← parser.full.file_module.Table.has t mods false
+        ok { row1 with explicit := b1 }
+    else ok row1
+
+/-- [seedbed_typescript::parser::full::file_module::access]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 329:0-338:1 -/
+def parser.full.file_module.access
+  (t : parser.full.file_module.Table) (q : Option parser.full.NodeId)
+  (part : parser.full.Access) :
+  Result parser.full.file_module.Flow
+  := do
+  match part with
+  | parser.full.Access.Call types args =>
+    let f ← parser.full.file_module.Table.optional_items t types
+    let f1 ← parser.full.file_module.Table.items t args
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional t q
+    parser.full.file_module.join f2 tail
+  | parser.full.Access.Tagged types tag =>
+    let f ← parser.full.file_module.Table.optional_items t types
+    let f1 ← parser.full.file_module.Table.child t tag
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional t q
+    parser.full.file_module.join f2 tail
+  | parser.full.Access.Property «name» =>
+    let tail ← parser.full.file_module.Table.name t «name»
+    let f ← parser.full.file_module.Table.optional t q
+    parser.full.file_module.join f tail
+  | parser.full.Access.Element index =>
+    let tail ← parser.full.file_module.Table.child t index
+    let f ← parser.full.file_module.Table.optional t q
+    parser.full.file_module.join f tail
+  | parser.full.Access.NonNull => parser.full.file_module.empty
+
+/-- [seedbed_typescript::parser::full::file_module::method_tail]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 340:0-346:1 -/
+def parser.full.file_module.method_tail
+  (t : parser.full.file_module.Table) (body : parser.full.ObjectBody) :
+  Result parser.full.file_module.Flow
+  := do
+  let f ← parser.full.file_module.Table.optional t body.result
+  let f1 ← parser.full.file_module.Table.optional_body t body.body
+  let result ← parser.full.file_module.join f f1
+  let f2 ← parser.full.file_module.Table.optional_items t body.types
+  let f3 ← parser.full.file_module.Table.items t body.parameters
+  let f4 ← parser.full.file_module.join f3 result
+  parser.full.file_module.join f2 f4
+
+/-- [seedbed_typescript::parser::full::file_module::function_tail]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 348:0-355:1 -/
+def parser.full.file_module.function_tail
+  (t : parser.full.file_module.Table) (fields : parser.full.FunctionFields)
+  (body : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Flow
+  := do
+  let f ← parser.full.file_module.Table.optional t fields.result
+  let result ← parser.full.file_module.join f body
+  let f1 ← parser.full.file_module.Table.items t fields.parameters
+  let params ← parser.full.file_module.join f1 result
+  let f2 ← parser.full.file_module.Table.optional_name t fields.name
+  let f3 ← parser.full.file_module.Table.optional_items t fields.types
+  let f4 ← parser.full.file_module.join f3 params
+  parser.full.file_module.join f2 f4
+
+/-- [seedbed_typescript::parser::full::file_module::meta_property]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 357:0-363:1 -/
+def parser.full.file_module.meta_property
+  (active : Bool) (id : parser.full.NodeId) (keyword : token.TokenKind)
+  («name» : parser.full.file_module.Row) :
+  Result parser.full.file_module.Row
+  := do
+  let tree ← parser.full.file_module.child «name»
+  let b ←
+    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq keyword
+      token.TokenKind.KwImport
+  let tree1 ←
+    if b
+    then
+      do
+      let b1 ←
+        match «name».tag with
+        | parser.full.file_module.Tag.Plain => ok false
+        | parser.full.file_module.Tag.Identifier => ok false
+        | parser.full.file_module.Tag.ThisName => ok false
+        | parser.full.file_module.Tag.MetaName => ok true
+        | parser.full.file_module.Tag.External => ok false
+        | parser.full.file_module.Tag.Exportable => ok false
+        | parser.full.file_module.Tag.Ambient => ok false
+        | parser.full.file_module.Tag.DeclareWord => ok false
+        | parser.full.file_module.Tag.ExportWord => ok false
+      if b1
+      then ok { tree with «meta» := (some id) }
+      else ok tree
+    else ok tree
+  parser.full.file_module.ordinary active tree1
+
+/-- [seedbed_typescript::parser::full::file_module::binding]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 365:0-425:1 -/
+def parser.full.file_module.binding
+  (t : parser.full.file_module.Table) (src : Slice Std.U8)
+  (n : parser.full.Node) :
+  Result parser.full.file_module.Row
+  := do
+  match n.kind with
+  | parser.full.Kind.Identifier =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PrivateIdentifier =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ThisKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.IntrinsicKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ThisType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.AssertsKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportAttribute _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportAttributes _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportType _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypeOfImport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.MappedType _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypePredicate _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.MissingTypeReference =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocFunctionReference =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocFunctionType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocParameter «name» ty =>
+    let accepts ←
+      match «name» with
+      | none => ok true
+      | some id =>
+        do
+        let r ← parser.full.file_module.Table.get t id
+        let b ←
+          match r.tag with
+          | parser.full.file_module.Tag.Plain => ok false
+          | parser.full.file_module.Tag.Identifier => ok false
+          | parser.full.file_module.Tag.ThisName => ok true
+          | parser.full.file_module.Tag.MetaName => ok false
+          | parser.full.file_module.Tag.External => ok false
+          | parser.full.file_module.Tag.Exportable => ok false
+          | parser.full.file_module.Tag.Ambient => ok false
+          | parser.full.file_module.Tag.DeclareWord => ok false
+          | parser.full.file_module.Tag.ExportWord => ok false
+        ok (¬ b)
+    let f ← parser.full.file_module.empty
+    let f1 ← parser.full.file_module.Table.optional_name t «name»
+    let f2 ← parser.full.file_module.Table.child t ty
+    let f3 ← parser.full.file_module.join f1 f2
+    parser.full.file_module.parameter n.context.await_context f f3 accepts
+  | parser.full.Kind.JsDocVariadicType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocOptionalType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ModuleDeclaration _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ModuleBlock _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.EnumDeclaration _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.EnumMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypeReference _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypeQuery _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.AsyncKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.KeywordType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypeOperator _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.Modifier _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SuperKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NullKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TrueKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.FalseKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NoSubstitutionTemplateLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateHead =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateMiddle =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateTail =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateSpan _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateLiteralType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateLiteralTypeSpan _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.LiteralType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ArrayType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.IndexedAccessType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocNullableType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.OptionalType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.RestType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NamedTupleMember _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocNonNullableType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.InferType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypeAssertionExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PrefixUnaryExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PostfixUnaryExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.AwaitExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.DeleteExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypeOfExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.VoidExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NumericLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.BigIntLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.StringLiteral _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.RegularExpressionLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.EmptyStatement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ReturnStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ThrowStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ExpressionStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.IfStatement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.WithStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.LabeledStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.WhileStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.DoStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ForStatement _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ForInStatement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ForOfStatement _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SwitchStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.CaseBlock _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.CaseClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.DefaultClause _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TryStatement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.CatchClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.BreakStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ContinueStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.DebuggerStatement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.YieldExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.BinaryExpression _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.AsExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SatisfiesExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ConditionalExpression _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ConditionalType _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SimpleArrow _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ParenArrow _ _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.EqualsGreaterThanToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.IndexSignature _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.CallSignature _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ConstructSignature _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.GetAccessor _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SetAccessor _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypeAliasDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.FunctionDeclaration _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.FunctionExpression _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.FunctionType _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ConstructorType _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SemicolonClassElement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.OmittedExpression =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SpreadElement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SpreadAssignment _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PropertyAssignment _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ShorthandPropertyAssignment _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ValueGetter _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ValueSetter _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.MethodDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.Block _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ArrayLiteralExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ObjectLiteralExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TupleType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.IntersectionType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.UnionType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypeLiteral _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.MethodSignature _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PropertySignature _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ArrayBindingPattern _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ObjectBindingPattern _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ComputedPropertyName _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ParenthesizedExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ParenthesizedType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.VariableStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.LoopDeclarations _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.VariableDeclarationList _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.VariableDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.BindingElement _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.DotDotDotToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ExclamationToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.QuestionToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ColonToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ReadonlyKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PlusToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.MinusToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocAllType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocUnknownType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocNamepathType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.Operator _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.MetaProperty _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.QualifiedName _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxOpeningElement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxSelfClosingElement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxElement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxFragment _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxAttributes _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxAttribute _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxSpreadAttribute _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxText _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxOpeningFragment =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxClosingFragment =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxNamespacedName _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PropertyAccessExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ElementAccessExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.QuestionDotToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.Optional _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NonNullExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ClassDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ClassExpression _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.InterfaceDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.HeritageClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.HeritageBase _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ExpressionWithTypeArguments _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.CallExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TaggedTemplateExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NewExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxClosingElement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportSpecifier _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ExportSpecifier _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NamedImports _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NamedExports _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportClause _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NamespaceImport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NamespaceExport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ExportAssignment _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ExternalModuleReference _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportEqualsDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ExportDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NamespaceExportDeclaration _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SingleParameter i =>
+    let «name» ← parser.full.file_module.Table.get t i
+    let f ← parser.full.file_module.empty
+    let f1 ← parser.full.file_module.masked «name»
+    let b ←
+      match «name».tag with
+      | parser.full.file_module.Tag.Plain => ok false
+      | parser.full.file_module.Tag.Identifier => ok false
+      | parser.full.file_module.Tag.ThisName => ok true
+      | parser.full.file_module.Tag.MetaName => ok false
+      | parser.full.file_module.Tag.External => ok false
+      | parser.full.file_module.Tag.Exportable => ok false
+      | parser.full.file_module.Tag.Ambient => ok false
+      | parser.full.file_module.Tag.DeclareWord => ok false
+      | parser.full.file_module.Tag.ExportWord => ok false
+    parser.full.file_module.parameter n.context.await_context f f1 (¬ b)
+  | parser.full.Kind.Decorator _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ThisParameter name_stop ty =>
+    let f ← parser.full.file_module.empty
+    let f1 ← parser.full.file_module.Table.optional t ty
+    let b ←
+      parser.full.file_module.spells src { n.span with stop := name_stop }
+        parser.full.file_module.Word.This
+    parser.full.file_module.parameter n.context.await_context f f1 (¬ b)
+  | parser.full.Kind.Parameter modifiers dots «name» question ty init =>
+    let f ← parser.full.file_module.Table.optional t ty
+    let f1 ← parser.full.file_module.Table.optional t init
+    let value ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional t question
+    let suffix ← parser.full.file_module.join f2 value
+    let name1 ← parser.full.file_module.Table.get t «name»
+    let f3 ← parser.full.file_module.Table.optional t dots
+    let f4 ← parser.full.file_module.masked name1
+    let f5 ← parser.full.file_module.join f4 suffix
+    let tail ← parser.full.file_module.join f3 f5
+    let f6 ← parser.full.file_module.Table.optional_items t modifiers
+    let b ←
+      match name1.tag with
+      | parser.full.file_module.Tag.Plain => ok false
+      | parser.full.file_module.Tag.Identifier => ok false
+      | parser.full.file_module.Tag.ThisName => ok true
+      | parser.full.file_module.Tag.MetaName => ok false
+      | parser.full.file_module.Tag.External => ok false
+      | parser.full.file_module.Tag.Exportable => ok false
+      | parser.full.file_module.Tag.Ambient => ok false
+      | parser.full.file_module.Tag.DeclareWord => ok false
+      | parser.full.file_module.Tag.ExportWord => ok false
+    parser.full.file_module.parameter n.context.await_context f6 tail (¬ b)
+  | parser.full.Kind.ModifiedClassMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ClassStaticBlockDeclaration _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.Constructor _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PropertyDeclaration _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ModifiedDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ModifiedTypeMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ModifiedParameter modifiers value =>
+    let inner ← parser.full.file_module.Table.get t value
+    let f ← parser.full.file_module.Table.items t modifiers
+    parser.full.file_module.parameter n.context.await_context f inner.tail
+      inner.accepts
+  | parser.full.Kind.TypeParameter _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+
+/-- [seedbed_typescript::parser::full::file_module::boundary]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 427:0-432:1 -/
+def parser.full.file_module.boundary
+  (active : Bool) (tree : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Row
+  := do
+  let r ← parser.full.file_module.ordinary active tree
+  ok { r with passes := false }
+
+/-- [seedbed_typescript::parser::full::file_module::signature]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 434:0-477:1 -/
+def parser.full.file_module.signature
+  (t : parser.full.file_module.Table) (kind : parser.full.Kind) :
+  Result parser.full.file_module.Flow
+  := do
+  match kind with
+  | parser.full.Kind.Identifier => parser.full.file_module.empty
+  | parser.full.Kind.PrivateIdentifier => parser.full.file_module.empty
+  | parser.full.Kind.ThisKeyword => parser.full.file_module.empty
+  | parser.full.Kind.IntrinsicKeyword => parser.full.file_module.empty
+  | parser.full.Kind.ThisType => parser.full.file_module.empty
+  | parser.full.Kind.AssertsKeyword => parser.full.file_module.empty
+  | parser.full.Kind.ImportAttribute _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ImportAttributes _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ImportType _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.TypeOfImport _ => parser.full.file_module.empty
+  | parser.full.Kind.MappedType _ _ _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.TypePredicate _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.MissingTypeReference => parser.full.file_module.empty
+  | parser.full.Kind.JsDocFunctionReference => parser.full.file_module.empty
+  | parser.full.Kind.JsDocFunctionType items result =>
+    let f ← parser.full.file_module.Table.items t items
+    let f1 ← parser.full.file_module.Table.optional t result
+    parser.full.file_module.join f f1
+  | parser.full.Kind.JsDocParameter _ _ => parser.full.file_module.empty
+  | parser.full.Kind.JsDocVariadicType _ => parser.full.file_module.empty
+  | parser.full.Kind.JsDocOptionalType _ => parser.full.file_module.empty
+  | parser.full.Kind.ModuleDeclaration _ _ _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.ModuleBlock _ => parser.full.file_module.empty
+  | parser.full.Kind.EnumDeclaration _ _ => parser.full.file_module.empty
+  | parser.full.Kind.EnumMember _ _ => parser.full.file_module.empty
+  | parser.full.Kind.TypeReference _ _ => parser.full.file_module.empty
+  | parser.full.Kind.TypeQuery _ _ => parser.full.file_module.empty
+  | parser.full.Kind.AsyncKeyword => parser.full.file_module.empty
+  | parser.full.Kind.KeywordType _ => parser.full.file_module.empty
+  | parser.full.Kind.TypeOperator _ _ => parser.full.file_module.empty
+  | parser.full.Kind.Modifier _ => parser.full.file_module.empty
+  | parser.full.Kind.SuperKeyword => parser.full.file_module.empty
+  | parser.full.Kind.NullKeyword => parser.full.file_module.empty
+  | parser.full.Kind.TrueKeyword => parser.full.file_module.empty
+  | parser.full.Kind.FalseKeyword => parser.full.file_module.empty
+  | parser.full.Kind.NoSubstitutionTemplateLiteral =>
+    parser.full.file_module.empty
+  | parser.full.Kind.TemplateHead => parser.full.file_module.empty
+  | parser.full.Kind.TemplateMiddle => parser.full.file_module.empty
+  | parser.full.Kind.TemplateTail => parser.full.file_module.empty
+  | parser.full.Kind.TemplateExpression _ _ => parser.full.file_module.empty
+  | parser.full.Kind.TemplateSpan _ _ => parser.full.file_module.empty
+  | parser.full.Kind.TemplateLiteralType _ _ => parser.full.file_module.empty
+  | parser.full.Kind.TemplateLiteralTypeSpan _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.LiteralType _ => parser.full.file_module.empty
+  | parser.full.Kind.ArrayType _ => parser.full.file_module.empty
+  | parser.full.Kind.IndexedAccessType _ _ => parser.full.file_module.empty
+  | parser.full.Kind.JsDocNullableType _ _ => parser.full.file_module.empty
+  | parser.full.Kind.OptionalType _ => parser.full.file_module.empty
+  | parser.full.Kind.RestType _ => parser.full.file_module.empty
+  | parser.full.Kind.NamedTupleMember _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.JsDocNonNullableType _ _ => parser.full.file_module.empty
+  | parser.full.Kind.InferType _ => parser.full.file_module.empty
+  | parser.full.Kind.TypeAssertionExpression _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.PrefixUnaryExpression _ _ => parser.full.file_module.empty
+  | parser.full.Kind.PostfixUnaryExpression _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.AwaitExpression _ => parser.full.file_module.empty
+  | parser.full.Kind.DeleteExpression _ => parser.full.file_module.empty
+  | parser.full.Kind.TypeOfExpression _ => parser.full.file_module.empty
+  | parser.full.Kind.VoidExpression _ => parser.full.file_module.empty
+  | parser.full.Kind.NumericLiteral => parser.full.file_module.empty
+  | parser.full.Kind.BigIntLiteral => parser.full.file_module.empty
+  | parser.full.Kind.StringLiteral _ => parser.full.file_module.empty
+  | parser.full.Kind.RegularExpressionLiteral => parser.full.file_module.empty
+  | parser.full.Kind.EmptyStatement => parser.full.file_module.empty
+  | parser.full.Kind.ReturnStatement _ => parser.full.file_module.empty
+  | parser.full.Kind.ThrowStatement _ => parser.full.file_module.empty
+  | parser.full.Kind.ExpressionStatement _ => parser.full.file_module.empty
+  | parser.full.Kind.IfStatement _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.WithStatement _ _ => parser.full.file_module.empty
+  | parser.full.Kind.LabeledStatement _ _ => parser.full.file_module.empty
+  | parser.full.Kind.WhileStatement _ _ => parser.full.file_module.empty
+  | parser.full.Kind.DoStatement _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ForStatement _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ForInStatement _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ForOfStatement _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.SwitchStatement _ _ => parser.full.file_module.empty
+  | parser.full.Kind.CaseBlock _ => parser.full.file_module.empty
+  | parser.full.Kind.CaseClause _ _ => parser.full.file_module.empty
+  | parser.full.Kind.DefaultClause _ => parser.full.file_module.empty
+  | parser.full.Kind.TryStatement _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.CatchClause _ _ => parser.full.file_module.empty
+  | parser.full.Kind.BreakStatement _ => parser.full.file_module.empty
+  | parser.full.Kind.ContinueStatement _ => parser.full.file_module.empty
+  | parser.full.Kind.DebuggerStatement => parser.full.file_module.empty
+  | parser.full.Kind.YieldExpression _ _ => parser.full.file_module.empty
+  | parser.full.Kind.BinaryExpression _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.AsExpression _ _ => parser.full.file_module.empty
+  | parser.full.Kind.SatisfiesExpression _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ConditionalExpression _ _ _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.ConditionalType _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.SimpleArrow _ _ _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ParenArrow _ _ _ _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.EqualsGreaterThanToken => parser.full.file_module.empty
+  | parser.full.Kind.IndexSignature items result =>
+    let f ← parser.full.file_module.Table.items t items
+    let f1 ← parser.full.file_module.Table.optional t result
+    parser.full.file_module.join f f1
+  | parser.full.Kind.CallSignature types ps result =>
+    let f ← parser.full.file_module.Table.items t ps
+    let f1 ← parser.full.file_module.Table.optional t result
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_items t types
+    parser.full.file_module.join f2 tail
+  | parser.full.Kind.ConstructSignature types ps result =>
+    let f ← parser.full.file_module.Table.items t ps
+    let f1 ← parser.full.file_module.Table.optional t result
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_items t types
+    parser.full.file_module.join f2 tail
+  | parser.full.Kind.GetAccessor _ _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.SetAccessor _ _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.TypeAliasDeclaration _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.FunctionDeclaration _ _ => parser.full.file_module.empty
+  | parser.full.Kind.FunctionExpression _ _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.FunctionType type_parameters parameters result =>
+    let f ← parser.full.file_module.Table.items t parameters
+    let f1 ← parser.full.file_module.Table.child t result
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_items t type_parameters
+    parser.full.file_module.join f2 tail
+  | parser.full.Kind.ConstructorType _ modifier type_parameters parameters
+    result =>
+    let f ← parser.full.file_module.Table.items t parameters
+    let f1 ← parser.full.file_module.Table.child t result
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional t modifier
+    let f3 ← parser.full.file_module.Table.optional_items t type_parameters
+    let f4 ← parser.full.file_module.join f3 tail
+    parser.full.file_module.join f2 f4
+  | parser.full.Kind.SemicolonClassElement => parser.full.file_module.empty
+  | parser.full.Kind.OmittedExpression => parser.full.file_module.empty
+  | parser.full.Kind.SpreadElement _ => parser.full.file_module.empty
+  | parser.full.Kind.SpreadAssignment _ => parser.full.file_module.empty
+  | parser.full.Kind.PropertyAssignment _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ShorthandPropertyAssignment _ _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.ValueGetter _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ValueSetter _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.MethodDeclaration _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.Block _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ArrayLiteralExpression _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.ObjectLiteralExpression _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.TupleType _ => parser.full.file_module.empty
+  | parser.full.Kind.IntersectionType _ => parser.full.file_module.empty
+  | parser.full.Kind.UnionType _ => parser.full.file_module.empty
+  | parser.full.Kind.TypeLiteral _ => parser.full.file_module.empty
+  | parser.full.Kind.MethodSignature key question types ps result =>
+    let f ← parser.full.file_module.Table.optional_items t types
+    let f1 ← parser.full.file_module.Table.items t ps
+    let f2 ← parser.full.file_module.Table.optional t result
+    let f3 ← parser.full.file_module.join f1 f2
+    let tail ← parser.full.file_module.join f f3
+    let f4 ← parser.full.file_module.Table.child t key
+    let f5 ← parser.full.file_module.Table.optional t question
+    let f6 ← parser.full.file_module.join f5 tail
+    parser.full.file_module.join f4 f6
+  | parser.full.Kind.PropertySignature key question ty init =>
+    let f ← parser.full.file_module.Table.optional t ty
+    let f1 ← parser.full.file_module.Table.optional t init
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.child t key
+    let f3 ← parser.full.file_module.Table.optional t question
+    let f4 ← parser.full.file_module.join f3 tail
+    parser.full.file_module.join f2 f4
+  | parser.full.Kind.ArrayBindingPattern _ => parser.full.file_module.empty
+  | parser.full.Kind.ObjectBindingPattern _ => parser.full.file_module.empty
+  | parser.full.Kind.ComputedPropertyName _ => parser.full.file_module.empty
+  | parser.full.Kind.ParenthesizedExpression _ => parser.full.file_module.empty
+  | parser.full.Kind.ParenthesizedType _ => parser.full.file_module.empty
+  | parser.full.Kind.VariableStatement _ => parser.full.file_module.empty
+  | parser.full.Kind.LoopDeclarations _ => parser.full.file_module.empty
+  | parser.full.Kind.VariableDeclarationList _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.VariableDeclaration _ _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.BindingElement _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.DotDotDotToken => parser.full.file_module.empty
+  | parser.full.Kind.ExclamationToken => parser.full.file_module.empty
+  | parser.full.Kind.QuestionToken => parser.full.file_module.empty
+  | parser.full.Kind.ColonToken => parser.full.file_module.empty
+  | parser.full.Kind.ReadonlyKeyword => parser.full.file_module.empty
+  | parser.full.Kind.PlusToken => parser.full.file_module.empty
+  | parser.full.Kind.MinusToken => parser.full.file_module.empty
+  | parser.full.Kind.JsDocAllType => parser.full.file_module.empty
+  | parser.full.Kind.JsDocUnknownType => parser.full.file_module.empty
+  | parser.full.Kind.JsDocNamepathType => parser.full.file_module.empty
+  | parser.full.Kind.Operator _ => parser.full.file_module.empty
+  | parser.full.Kind.ImportKeyword => parser.full.file_module.empty
+  | parser.full.Kind.MetaProperty _ _ => parser.full.file_module.empty
+  | parser.full.Kind.QualifiedName _ _ => parser.full.file_module.empty
+  | parser.full.Kind.JsxOpeningElement _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.JsxSelfClosingElement _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.JsxElement _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.JsxFragment _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.JsxExpression _ _ => parser.full.file_module.empty
+  | parser.full.Kind.JsxAttributes _ => parser.full.file_module.empty
+  | parser.full.Kind.JsxAttribute _ _ => parser.full.file_module.empty
+  | parser.full.Kind.JsxSpreadAttribute _ => parser.full.file_module.empty
+  | parser.full.Kind.JsxText _ => parser.full.file_module.empty
+  | parser.full.Kind.JsxOpeningFragment => parser.full.file_module.empty
+  | parser.full.Kind.JsxClosingFragment => parser.full.file_module.empty
+  | parser.full.Kind.JsxNamespacedName _ _ => parser.full.file_module.empty
+  | parser.full.Kind.PropertyAccessExpression _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.ElementAccessExpression _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.QuestionDotToken => parser.full.file_module.empty
+  | parser.full.Kind.Optional _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.NonNullExpression _ => parser.full.file_module.empty
+  | parser.full.Kind.ClassDeclaration _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ClassExpression _ _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.InterfaceDeclaration _ _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.HeritageClause _ _ => parser.full.file_module.empty
+  | parser.full.Kind.HeritageBase _ => parser.full.file_module.empty
+  | parser.full.Kind.ExpressionWithTypeArguments _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.CallExpression _ _ => parser.full.file_module.empty
+  | parser.full.Kind.TaggedTemplateExpression _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.NewExpression _ _ => parser.full.file_module.empty
+  | parser.full.Kind.JsxClosingElement _ => parser.full.file_module.empty
+  | parser.full.Kind.ImportSpecifier _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ExportSpecifier _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.NamedImports _ => parser.full.file_module.empty
+  | parser.full.Kind.NamedExports _ => parser.full.file_module.empty
+  | parser.full.Kind.ImportClause _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.NamespaceImport _ => parser.full.file_module.empty
+  | parser.full.Kind.NamespaceExport _ => parser.full.file_module.empty
+  | parser.full.Kind.ExportAssignment _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ExternalModuleReference _ => parser.full.file_module.empty
+  | parser.full.Kind.ImportEqualsDeclaration _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.ImportDeclaration _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ExportDeclaration _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.NamespaceExportDeclaration _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.SingleParameter _ => parser.full.file_module.empty
+  | parser.full.Kind.Decorator _ => parser.full.file_module.empty
+  | parser.full.Kind.ThisParameter _ _ => parser.full.file_module.empty
+  | parser.full.Kind.Parameter _ _ _ _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ModifiedClassMember _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ClassStaticBlockDeclaration _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.Constructor _ => parser.full.file_module.empty
+  | parser.full.Kind.PropertyDeclaration _ _ _ _ _ =>
+    parser.full.file_module.empty
+  | parser.full.Kind.ModifiedDeclaration _ _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ModifiedTypeMember _ _ => parser.full.file_module.empty
+  | parser.full.Kind.ModifiedParameter _ _ => parser.full.file_module.empty
+  | parser.full.Kind.TypeParameter _ _ _ _ _ => parser.full.file_module.empty
+
+/-- [seedbed_typescript::parser::full::file_module::typed_children]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 479:0-571:1 -/
+def parser.full.file_module.typed_children
+  (t : parser.full.file_module.Table) (kind : parser.full.Kind) :
+  Result parser.full.file_module.Flow
+  := do
+  match kind with
+  | parser.full.Kind.Identifier =>
+    parser.full.file_module.signature t parser.full.Kind.Identifier
+  | parser.full.Kind.PrivateIdentifier =>
+    parser.full.file_module.signature t parser.full.Kind.PrivateIdentifier
+  | parser.full.Kind.ThisKeyword =>
+    parser.full.file_module.signature t parser.full.Kind.ThisKeyword
+  | parser.full.Kind.IntrinsicKeyword =>
+    parser.full.file_module.signature t parser.full.Kind.IntrinsicKeyword
+  | parser.full.Kind.ThisType =>
+    parser.full.file_module.signature t parser.full.Kind.ThisType
+  | parser.full.Kind.AssertsKeyword =>
+    parser.full.file_module.signature t parser.full.Kind.AssertsKeyword
+  | parser.full.Kind.ImportAttribute _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ImportAttributes _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ImportType argument attributes qualifier arguments =>
+    let f ← parser.full.file_module.Table.optional t qualifier
+    let f1 ← parser.full.file_module.Table.optional_items t arguments
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.child t argument
+    let f3 ← parser.full.file_module.Table.optional t attributes
+    let f4 ← parser.full.file_module.join f3 tail
+    parser.full.file_module.join f2 f4
+  | parser.full.Kind.TypeOfImport _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.MappedType readonly parameter «name» question ty members
+    =>
+    let f ← parser.full.file_module.Table.optional t ty
+    let f1 ← parser.full.file_module.Table.items t members
+    let value ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional t «name»
+    let f3 ← parser.full.file_module.Table.optional t question
+    let f4 ← parser.full.file_module.join f3 value
+    let tail ← parser.full.file_module.join f2 f4
+    let f5 ← parser.full.file_module.Table.optional t readonly
+    let f6 ← parser.full.file_module.Table.child t parameter
+    let f7 ← parser.full.file_module.join f6 tail
+    parser.full.file_module.join f5 f7
+  | parser.full.Kind.TypePredicate modifier subject ty =>
+    let f ← parser.full.file_module.Table.optional t modifier
+    let f1 ← parser.full.file_module.Table.child t subject
+    let f2 ← parser.full.file_module.Table.optional t ty
+    let f3 ← parser.full.file_module.join f1 f2
+    parser.full.file_module.join f f3
+  | parser.full.Kind.MissingTypeReference =>
+    parser.full.file_module.signature t parser.full.Kind.MissingTypeReference
+  | parser.full.Kind.JsDocFunctionReference =>
+    parser.full.file_module.signature t parser.full.Kind.JsDocFunctionReference
+  | parser.full.Kind.JsDocFunctionType _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsDocParameter _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsDocVariadicType _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsDocOptionalType _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ModuleDeclaration _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ModuleBlock _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.EnumDeclaration _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.EnumMember _ _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.TypeReference id args =>
+    let f ← parser.full.file_module.Table.child t id
+    let f1 ← parser.full.file_module.Table.optional_items t args
+    parser.full.file_module.join f f1
+  | parser.full.Kind.TypeQuery id args =>
+    let f ← parser.full.file_module.Table.child t id
+    let f1 ← parser.full.file_module.Table.optional_items t args
+    parser.full.file_module.join f f1
+  | parser.full.Kind.AsyncKeyword =>
+    parser.full.file_module.signature t parser.full.Kind.AsyncKeyword
+  | parser.full.Kind.KeywordType _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.TypeOperator _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.Modifier _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.SuperKeyword =>
+    parser.full.file_module.signature t parser.full.Kind.SuperKeyword
+  | parser.full.Kind.NullKeyword =>
+    parser.full.file_module.signature t parser.full.Kind.NullKeyword
+  | parser.full.Kind.TrueKeyword =>
+    parser.full.file_module.signature t parser.full.Kind.TrueKeyword
+  | parser.full.Kind.FalseKeyword =>
+    parser.full.file_module.signature t parser.full.Kind.FalseKeyword
+  | parser.full.Kind.NoSubstitutionTemplateLiteral =>
+    parser.full.file_module.signature t
+      parser.full.Kind.NoSubstitutionTemplateLiteral
+  | parser.full.Kind.TemplateHead =>
+    parser.full.file_module.signature t parser.full.Kind.TemplateHead
+  | parser.full.Kind.TemplateMiddle =>
+    parser.full.file_module.signature t parser.full.Kind.TemplateMiddle
+  | parser.full.Kind.TemplateTail =>
+    parser.full.file_module.signature t parser.full.Kind.TemplateTail
+  | parser.full.Kind.TemplateExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.TemplateSpan _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.TemplateLiteralType head spans =>
+    let f ← parser.full.file_module.Table.child t head
+    let f1 ← parser.full.file_module.Table.items t spans
+    parser.full.file_module.join f f1
+  | parser.full.Kind.TemplateLiteralTypeSpan a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    parser.full.file_module.join f f1
+  | parser.full.Kind.LiteralType _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.ArrayType _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.IndexedAccessType a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    parser.full.file_module.join f f1
+  | parser.full.Kind.JsDocNullableType _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.OptionalType _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.RestType _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.NamedTupleMember dots «name» question ty =>
+    let f ← parser.full.file_module.Table.optional t question
+    let f1 ← parser.full.file_module.Table.child t ty
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional t dots
+    let f3 ← parser.full.file_module.Table.child t «name»
+    let f4 ← parser.full.file_module.join f3 tail
+    parser.full.file_module.join f2 f4
+  | parser.full.Kind.JsDocNonNullableType _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.InferType _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.TypeAssertionExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.PrefixUnaryExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.PostfixUnaryExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.AwaitExpression _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.DeleteExpression _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.TypeOfExpression _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.VoidExpression _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.NumericLiteral =>
+    parser.full.file_module.signature t parser.full.Kind.NumericLiteral
+  | parser.full.Kind.BigIntLiteral =>
+    parser.full.file_module.signature t parser.full.Kind.BigIntLiteral
+  | parser.full.Kind.StringLiteral _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.RegularExpressionLiteral =>
+    parser.full.file_module.signature t
+      parser.full.Kind.RegularExpressionLiteral
+  | parser.full.Kind.EmptyStatement =>
+    parser.full.file_module.signature t parser.full.Kind.EmptyStatement
+  | parser.full.Kind.ReturnStatement _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ThrowStatement _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ExpressionStatement _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.IfStatement _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.WithStatement _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.LabeledStatement _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.WhileStatement _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.DoStatement _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ForStatement _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ForInStatement _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ForOfStatement _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.SwitchStatement _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.CaseBlock _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.CaseClause _ _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.DefaultClause _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.TryStatement _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.CatchClause _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.BreakStatement _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ContinueStatement _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.DebuggerStatement =>
+    parser.full.file_module.signature t parser.full.Kind.DebuggerStatement
+  | parser.full.Kind.YieldExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.BinaryExpression _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.AsExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.SatisfiesExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ConditionalExpression _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ConditionalType test bound yes no =>
+    let f ← parser.full.file_module.Table.child t yes
+    let f1 ← parser.full.file_module.Table.child t no
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.child t test
+    let f3 ← parser.full.file_module.Table.child t bound
+    let f4 ← parser.full.file_module.join f3 tail
+    parser.full.file_module.join f2 f4
+  | parser.full.Kind.SimpleArrow _ _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ParenArrow _ _ _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.EqualsGreaterThanToken =>
+    parser.full.file_module.signature t parser.full.Kind.EqualsGreaterThanToken
+  | parser.full.Kind.IndexSignature _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.CallSignature _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ConstructSignature _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.GetAccessor _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.SetAccessor _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.TypeAliasDeclaration _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.FunctionDeclaration _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.FunctionExpression _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.FunctionType _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ConstructorType _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.SemicolonClassElement =>
+    parser.full.file_module.signature t parser.full.Kind.SemicolonClassElement
+  | parser.full.Kind.OmittedExpression =>
+    parser.full.file_module.signature t parser.full.Kind.OmittedExpression
+  | parser.full.Kind.SpreadElement _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.SpreadAssignment _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.PropertyAssignment _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ShorthandPropertyAssignment _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ValueGetter _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ValueSetter _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.MethodDeclaration _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.Block _ _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.ArrayLiteralExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ObjectLiteralExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.TupleType _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.IntersectionType _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.UnionType _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.TypeLiteral _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.MethodSignature _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.PropertySignature _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ArrayBindingPattern _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ObjectBindingPattern _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ComputedPropertyName _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ParenthesizedExpression _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ParenthesizedType _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.VariableStatement _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.LoopDeclarations _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.VariableDeclarationList _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.VariableDeclaration _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.BindingElement _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.DotDotDotToken =>
+    parser.full.file_module.signature t parser.full.Kind.DotDotDotToken
+  | parser.full.Kind.ExclamationToken =>
+    parser.full.file_module.signature t parser.full.Kind.ExclamationToken
+  | parser.full.Kind.QuestionToken =>
+    parser.full.file_module.signature t parser.full.Kind.QuestionToken
+  | parser.full.Kind.ColonToken =>
+    parser.full.file_module.signature t parser.full.Kind.ColonToken
+  | parser.full.Kind.ReadonlyKeyword =>
+    parser.full.file_module.signature t parser.full.Kind.ReadonlyKeyword
+  | parser.full.Kind.PlusToken =>
+    parser.full.file_module.signature t parser.full.Kind.PlusToken
+  | parser.full.Kind.MinusToken =>
+    parser.full.file_module.signature t parser.full.Kind.MinusToken
+  | parser.full.Kind.JsDocAllType =>
+    parser.full.file_module.signature t parser.full.Kind.JsDocAllType
+  | parser.full.Kind.JsDocUnknownType =>
+    parser.full.file_module.signature t parser.full.Kind.JsDocUnknownType
+  | parser.full.Kind.JsDocNamepathType =>
+    parser.full.file_module.signature t parser.full.Kind.JsDocNamepathType
+  | parser.full.Kind.Operator _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.ImportKeyword =>
+    parser.full.file_module.signature t parser.full.Kind.ImportKeyword
+  | parser.full.Kind.MetaProperty _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.QualifiedName _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxOpeningElement _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxSelfClosingElement _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxElement _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxFragment _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxAttributes _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxAttribute _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxSpreadAttribute _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxText _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxOpeningFragment =>
+    parser.full.file_module.signature t parser.full.Kind.JsxOpeningFragment
+  | parser.full.Kind.JsxClosingFragment =>
+    parser.full.file_module.signature t parser.full.Kind.JsxClosingFragment
+  | parser.full.Kind.JsxNamespacedName _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.PropertyAccessExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ElementAccessExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.QuestionDotToken =>
+    parser.full.file_module.signature t parser.full.Kind.QuestionDotToken
+  | parser.full.Kind.Optional _ _ _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.NonNullExpression _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ClassDeclaration _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ClassExpression _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.InterfaceDeclaration _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.HeritageClause _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.HeritageBase _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.ExpressionWithTypeArguments _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.CallExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.TaggedTemplateExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.NewExpression _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.JsxClosingElement _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ImportSpecifier _ property_name «name» =>
+    let f ← parser.full.file_module.Table.optional t property_name
+    let f1 ← parser.full.file_module.Table.child t «name»
+    parser.full.file_module.join f f1
+  | parser.full.Kind.ExportSpecifier _ property_name «name» =>
+    let f ← parser.full.file_module.Table.optional t property_name
+    let f1 ← parser.full.file_module.Table.child t «name»
+    parser.full.file_module.join f f1
+  | parser.full.Kind.NamedImports _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.NamedExports _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.ImportClause _ «name» named_bindings =>
+    let f ← parser.full.file_module.Table.optional t «name»
+    let f1 ← parser.full.file_module.Table.optional t named_bindings
+    parser.full.file_module.join f f1
+  | parser.full.Kind.NamespaceImport _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.NamespaceExport _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ExportAssignment _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ExternalModuleReference _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ImportEqualsDeclaration _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ImportDeclaration _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ExportDeclaration _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.NamespaceExportDeclaration _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.SingleParameter _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.Decorator _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.ThisParameter _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.Parameter _ _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ModifiedClassMember _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ClassStaticBlockDeclaration _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.Constructor _ => parser.full.file_module.signature t kind
+  | parser.full.Kind.PropertyDeclaration _ _ _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ModifiedDeclaration _ _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ModifiedTypeMember _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.ModifiedParameter _ _ =>
+    parser.full.file_module.signature t kind
+  | parser.full.Kind.TypeParameter modifiers «name» constraint default_type
+    expression =>
+    let f ← parser.full.file_module.Table.optional t default_type
+    let f1 ← parser.full.file_module.Table.optional t expression
+    let last ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.child t «name»
+    let f3 ← parser.full.file_module.Table.optional t constraint
+    let f4 ← parser.full.file_module.join f3 last
+    let tail ← parser.full.file_module.join f2 f4
+    let f5 ← parser.full.file_module.Table.optional_items t modifiers
+    parser.full.file_module.join f5 tail
+
+/-- [seedbed_typescript::parser::full::file_module::module_row]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 573:0-627:1 -/
+def parser.full.file_module.module_row
+  (t : parser.full.file_module.Table) (kind : parser.full.Kind) (active : Bool)
+  :
+  Result parser.full.file_module.Row
+  := do
+  match kind with
+  | parser.full.Kind.Identifier =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PrivateIdentifier =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThisKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IntrinsicKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThisType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AssertsKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportAttribute _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportAttributes _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportType _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeOfImport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MappedType _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypePredicate _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MissingTypeReference =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocFunctionReference =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocFunctionType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocParameter _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocVariadicType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocOptionalType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModuleDeclaration «name» body _ _ _ =>
+    let f ← parser.full.file_module.Table.child t «name»
+    let f1 ← parser.full.file_module.Table.optional t body
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.declaration active f2
+  | parser.full.Kind.ModuleBlock _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.EnumDeclaration id members =>
+    let f ← parser.full.file_module.Table.child t id
+    let f1 ← parser.full.file_module.Table.items t members
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.declaration active f2
+  | parser.full.Kind.EnumMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeReference _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeQuery _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AsyncKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.KeywordType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeOperator _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Modifier _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SuperKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NullKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TrueKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.FalseKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NoSubstitutionTemplateLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateHead =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateMiddle =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateTail =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateSpan _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateLiteralType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateLiteralTypeSpan _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.LiteralType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ArrayType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IndexedAccessType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocNullableType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.OptionalType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.RestType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamedTupleMember _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocNonNullableType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.InferType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeAssertionExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PrefixUnaryExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PostfixUnaryExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AwaitExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DeleteExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeOfExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VoidExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NumericLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BigIntLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.StringLiteral _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.RegularExpressionLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.EmptyStatement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ReturnStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThrowStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExpressionStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IfStatement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.WithStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.LabeledStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.WhileStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DoStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ForStatement _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ForInStatement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ForOfStatement _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SwitchStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CaseBlock _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CaseClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DefaultClause _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TryStatement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CatchClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BreakStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ContinueStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DebuggerStatement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.YieldExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BinaryExpression _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AsExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SatisfiesExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConditionalExpression _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConditionalType _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SimpleArrow _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ParenArrow _ _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.EqualsGreaterThanToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IndexSignature _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CallSignature _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConstructSignature _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.GetAccessor _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SetAccessor _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeAliasDeclaration id types ty =>
+    let f ← parser.full.file_module.Table.optional_items t types
+    let f1 ← parser.full.file_module.Table.child t ty
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.child t id
+    let f3 ← parser.full.file_module.join f2 tail
+    parser.full.file_module.declaration active f3
+  | parser.full.Kind.FunctionDeclaration _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.FunctionExpression _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.FunctionType _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConstructorType _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SemicolonClassElement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.OmittedExpression =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SpreadElement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SpreadAssignment _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertyAssignment _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ShorthandPropertyAssignment _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ValueGetter _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ValueSetter _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MethodDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Block _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ArrayLiteralExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ObjectLiteralExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TupleType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IntersectionType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.UnionType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeLiteral _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MethodSignature _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertySignature _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ArrayBindingPattern _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ObjectBindingPattern _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ComputedPropertyName _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ParenthesizedExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ParenthesizedType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VariableStatement list =>
+    let f ← parser.full.file_module.Table.child t list
+    parser.full.file_module.declared active f
+  | parser.full.Kind.LoopDeclarations _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VariableDeclarationList _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VariableDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BindingElement _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DotDotDotToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExclamationToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.QuestionToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ColonToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ReadonlyKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PlusToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MinusToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocAllType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocUnknownType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocNamepathType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Operator _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MetaProperty _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.QualifiedName _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxOpeningElement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxSelfClosingElement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxElement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxFragment _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxAttributes _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxAttribute _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxSpreadAttribute _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxText _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxOpeningFragment =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxClosingFragment =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxNamespacedName _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertyAccessExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ElementAccessExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.QuestionDotToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Optional _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NonNullExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ClassDeclaration id ts cs ms =>
+    let f ← parser.full.file_module.Table.optional_items t cs
+    let f1 ← parser.full.file_module.Table.items t ms
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_name t id
+    let f3 ← parser.full.file_module.Table.optional_items t ts
+    let f4 ← parser.full.file_module.join f3 tail
+    let f5 ← parser.full.file_module.join f2 f4
+    parser.full.file_module.declared active f5
+  | parser.full.Kind.ClassExpression _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.InterfaceDeclaration id ts cs ms =>
+    let f ← parser.full.file_module.Table.optional_items t cs
+    let f1 ← parser.full.file_module.Table.items t ms
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.child t id
+    let f3 ← parser.full.file_module.Table.optional_items t ts
+    let f4 ← parser.full.file_module.join f3 tail
+    let f5 ← parser.full.file_module.join f2 f4
+    parser.full.file_module.declaration active f5
+  | parser.full.Kind.HeritageClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.HeritageBase _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExpressionWithTypeArguments _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CallExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TaggedTemplateExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NewExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxClosingElement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportSpecifier _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExportSpecifier _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamedImports _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamedExports _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportClause _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamespaceImport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamespaceExport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExportAssignment _ value =>
+    let f ← parser.full.file_module.Table.child t value
+    parser.full.file_module.direct active f
+  | parser.full.Kind.ExternalModuleReference i =>
+    let f ← parser.full.file_module.Table.child t i
+    let r ← parser.full.file_module.blocked active f
+    ok { r with tag := parser.full.file_module.Tag.External }
+  | parser.full.Kind.ImportEqualsDeclaration i _ target =>
+    let dest ← parser.full.file_module.Table.get t target
+    let f ← parser.full.file_module.Table.child t i
+    let f1 ← parser.full.file_module.child dest
+    let both ← parser.full.file_module.join f f1
+    let b ←
+      match dest.tag with
+      | parser.full.file_module.Tag.Plain => ok false
+      | parser.full.file_module.Tag.Identifier => ok false
+      | parser.full.file_module.Tag.ThisName => ok false
+      | parser.full.file_module.Tag.MetaName => ok false
+      | parser.full.file_module.Tag.External => ok true
+      | parser.full.file_module.Tag.Exportable => ok false
+      | parser.full.file_module.Tag.Ambient => ok false
+      | parser.full.file_module.Tag.DeclareWord => ok false
+      | parser.full.file_module.Tag.ExportWord => ok false
+    let r ← parser.full.file_module.declaration active both
+    ok { r with explicit := b }
+  | parser.full.Kind.ImportDeclaration clause source attrs =>
+    let f ← parser.full.file_module.Table.child t source
+    let f1 ← parser.full.file_module.Table.optional t attrs
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional t clause
+    let f3 ← parser.full.file_module.join f2 tail
+    parser.full.file_module.direct active f3
+  | parser.full.Kind.ExportDeclaration _ clause source attrs =>
+    let f ← parser.full.file_module.Table.optional t source
+    let f1 ← parser.full.file_module.Table.optional t attrs
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional t clause
+    let f3 ← parser.full.file_module.join f2 tail
+    parser.full.file_module.direct active f3
+  | parser.full.Kind.NamespaceExportDeclaration _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SingleParameter _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Decorator _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThisParameter _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Parameter _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModifiedClassMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ClassStaticBlockDeclaration _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Constructor _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertyDeclaration _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModifiedDeclaration ms i _ =>
+    let r ← parser.full.file_module.Table.get t i
+    parser.full.file_module.modified t ms r
+  | parser.full.Kind.ModifiedTypeMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModifiedParameter _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeParameter _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+
+/-- [seedbed_typescript::parser::full::file_module::parts]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 629:0-710:1 -/
+def parser.full.file_module.parts
+  (t : parser.full.file_module.Table) (kind : parser.full.Kind) (active : Bool)
+  :
+  Result parser.full.file_module.Row
+  := do
+  match kind with
+  | parser.full.Kind.Identifier =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PrivateIdentifier =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThisKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IntrinsicKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThisType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AssertsKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportAttribute _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportAttributes _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportType _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeOfImport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MappedType _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypePredicate _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MissingTypeReference =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocFunctionReference =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocFunctionType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocParameter _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocVariadicType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocOptionalType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModuleDeclaration _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModuleBlock _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.EnumDeclaration _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.EnumMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeReference _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeQuery _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AsyncKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.KeywordType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeOperator _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Modifier _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SuperKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NullKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TrueKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.FalseKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NoSubstitutionTemplateLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateHead =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateMiddle =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateTail =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateSpan _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateLiteralType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateLiteralTypeSpan _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.LiteralType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ArrayType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IndexedAccessType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocNullableType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.OptionalType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.RestType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamedTupleMember _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocNonNullableType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.InferType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeAssertionExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PrefixUnaryExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PostfixUnaryExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AwaitExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DeleteExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeOfExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VoidExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NumericLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BigIntLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.StringLiteral _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.RegularExpressionLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.EmptyStatement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ReturnStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThrowStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExpressionStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IfStatement test yes no =>
+    let f ← parser.full.file_module.Table.child t test
+    let f1 ← parser.full.file_module.Table.child t yes
+    let f2 ← parser.full.file_module.Table.optional t no
+    let f3 ← parser.full.file_module.join f1 f2
+    let f4 ← parser.full.file_module.join f f3
+    parser.full.file_module.ordinary active f4
+  | parser.full.Kind.WithStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.LabeledStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.WhileStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DoStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ForStatement init test step body =>
+    let f ← parser.full.file_module.Table.optional t step
+    let f1 ← parser.full.file_module.Table.child t body
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional t init
+    let f3 ← parser.full.file_module.Table.optional t test
+    let f4 ← parser.full.file_module.join f3 tail
+    let f5 ← parser.full.file_module.join f2 f4
+    parser.full.file_module.ordinary active f5
+  | parser.full.Kind.ForInStatement a b c =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.Table.child t c
+    let f3 ← parser.full.file_module.join f1 f2
+    let f4 ← parser.full.file_module.join f f3
+    parser.full.file_module.ordinary active f4
+  | parser.full.Kind.ForOfStatement _ a b c =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.Table.child t c
+    let f3 ← parser.full.file_module.join f1 f2
+    let f4 ← parser.full.file_module.join f f3
+    parser.full.file_module.ordinary active f4
+  | parser.full.Kind.SwitchStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CaseBlock _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CaseClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DefaultClause _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TryStatement body caught last =>
+    let f ← parser.full.file_module.Table.child t body
+    let f1 ← parser.full.file_module.Table.optional t caught
+    let f2 ← parser.full.file_module.Table.optional t last
+    let f3 ← parser.full.file_module.join f1 f2
+    let f4 ← parser.full.file_module.join f f3
+    parser.full.file_module.ordinary active f4
+  | parser.full.Kind.CatchClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BreakStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ContinueStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DebuggerStatement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.YieldExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BinaryExpression a b c =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.Table.child t c
+    let f3 ← parser.full.file_module.join f1 f2
+    let f4 ← parser.full.file_module.join f f3
+    parser.full.file_module.ordinary active f4
+  | parser.full.Kind.AsExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SatisfiesExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConditionalExpression test question yes colon no =>
+    let f ← parser.full.file_module.Table.child t yes
+    let f1 ← parser.full.file_module.Table.child t colon
+    let f2 ← parser.full.file_module.Table.child t no
+    let f3 ← parser.full.file_module.join f1 f2
+    let tail ← parser.full.file_module.join f f3
+    let f4 ← parser.full.file_module.Table.child t test
+    let f5 ← parser.full.file_module.Table.child t question
+    let f6 ← parser.full.file_module.join f5 tail
+    let f7 ← parser.full.file_module.join f4 f6
+    parser.full.file_module.ordinary active f7
+  | parser.full.Kind.ConditionalType _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SimpleArrow _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ParenArrow _ _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.EqualsGreaterThanToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IndexSignature _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CallSignature _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConstructSignature _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.GetAccessor _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SetAccessor _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeAliasDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.FunctionDeclaration _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.FunctionExpression _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.FunctionType _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConstructorType _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SemicolonClassElement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.OmittedExpression =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SpreadElement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SpreadAssignment _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertyAssignment _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ShorthandPropertyAssignment _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ValueGetter _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ValueSetter _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MethodDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Block _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ArrayLiteralExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ObjectLiteralExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TupleType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IntersectionType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.UnionType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeLiteral _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MethodSignature _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertySignature _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ArrayBindingPattern _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ObjectBindingPattern _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ComputedPropertyName _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ParenthesizedExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ParenthesizedType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VariableStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.LoopDeclarations _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VariableDeclarationList _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VariableDeclaration «name» bang ty init =>
+    let f ← parser.full.file_module.Table.optional t ty
+    let f1 ← parser.full.file_module.Table.optional t init
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.name t «name»
+    let f3 ← parser.full.file_module.Table.optional t bang
+    let f4 ← parser.full.file_module.join f3 tail
+    let f5 ← parser.full.file_module.join f2 f4
+    parser.full.file_module.ordinary active f5
+  | parser.full.Kind.BindingElement dot_dot_dot_token property_name «name»
+    initializer =>
+    let f ← parser.full.file_module.Table.name t «name»
+    let f1 ← parser.full.file_module.Table.optional t initializer
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_name t property_name
+    let named ← parser.full.file_module.join f2 tail
+    let f3 ← parser.full.file_module.Table.optional t dot_dot_dot_token
+    let f4 ← parser.full.file_module.join f3 named
+    parser.full.file_module.ordinary active f4
+  | parser.full.Kind.DotDotDotToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExclamationToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.QuestionToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ColonToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ReadonlyKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PlusToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MinusToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocAllType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocUnknownType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocNamepathType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Operator _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MetaProperty _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.QualifiedName _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxOpeningElement tag types attrs =>
+    let f ← parser.full.file_module.Table.optional_items t types
+    let f1 ← parser.full.file_module.Table.child t attrs
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.child t tag
+    let f3 ← parser.full.file_module.join f2 tail
+    parser.full.file_module.ordinary active f3
+  | parser.full.Kind.JsxSelfClosingElement tag types attrs =>
+    let f ← parser.full.file_module.Table.optional_items t types
+    let f1 ← parser.full.file_module.Table.child t attrs
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.child t tag
+    let f3 ← parser.full.file_module.join f2 tail
+    parser.full.file_module.ordinary active f3
+  | parser.full.Kind.JsxElement «open» children close =>
+    let f ← parser.full.file_module.Table.child t «open»
+    let f1 ← parser.full.file_module.Table.items t children
+    let f2 ← parser.full.file_module.Table.child t close
+    let f3 ← parser.full.file_module.join f1 f2
+    let f4 ← parser.full.file_module.join f f3
+    parser.full.file_module.ordinary active f4
+  | parser.full.Kind.JsxFragment «open» children close =>
+    let f ← parser.full.file_module.Table.child t «open»
+    let f1 ← parser.full.file_module.Table.items t children
+    let f2 ← parser.full.file_module.Table.child t close
+    let f3 ← parser.full.file_module.join f1 f2
+    let f4 ← parser.full.file_module.join f f3
+    parser.full.file_module.ordinary active f4
+  | parser.full.Kind.JsxExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxAttributes _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxAttribute _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxSpreadAttribute _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxText _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxOpeningFragment =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxClosingFragment =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxNamespacedName _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertyAccessExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ElementAccessExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.QuestionDotToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Optional _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NonNullExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ClassDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ClassExpression mods id ts cs ms =>
+    let f ← parser.full.file_module.Table.optional_items t ts
+    let f1 ← parser.full.file_module.Table.optional_items t cs
+    let f2 ← parser.full.file_module.Table.items t ms
+    let f3 ← parser.full.file_module.join f1 f2
+    let tail ← parser.full.file_module.join f f3
+    let f4 ← parser.full.file_module.Table.optional_items t mods
+    let f5 ← parser.full.file_module.Table.optional_name t id
+    let f6 ← parser.full.file_module.join f5 tail
+    let f7 ← parser.full.file_module.join f4 f6
+    parser.full.file_module.ordinary active f7
+  | parser.full.Kind.InterfaceDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.HeritageClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.HeritageBase _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExpressionWithTypeArguments _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CallExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TaggedTemplateExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NewExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxClosingElement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportSpecifier _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExportSpecifier _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamedImports _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamedExports _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportClause _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamespaceImport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamespaceExport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExportAssignment _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExternalModuleReference _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportEqualsDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExportDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamespaceExportDeclaration _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SingleParameter _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Decorator _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThisParameter _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Parameter _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModifiedClassMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ClassStaticBlockDeclaration _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Constructor _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertyDeclaration «name» _ bang ty init =>
+    let f ← parser.full.file_module.Table.optional t ty
+    let f1 ← parser.full.file_module.Table.optional t init
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.name t «name»
+    let f3 ← parser.full.file_module.Table.optional t bang
+    let f4 ← parser.full.file_module.join f3 tail
+    let f5 ← parser.full.file_module.join f2 f4
+    parser.full.file_module.ordinary active f5
+  | parser.full.Kind.ModifiedDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModifiedTypeMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModifiedParameter _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeParameter _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+
+/-- [seedbed_typescript::parser::full::file_module::function_row]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 712:0-780:1 -/
+def parser.full.file_module.function_row
+  (t : parser.full.file_module.Table) (kind : parser.full.Kind) (active : Bool)
+  :
+  Result parser.full.file_module.Row
+  := do
+  match kind with
+  | parser.full.Kind.Identifier =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PrivateIdentifier =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThisKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IntrinsicKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThisType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AssertsKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportAttribute _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportAttributes _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportType _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeOfImport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MappedType _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypePredicate _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MissingTypeReference =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocFunctionReference =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocFunctionType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocParameter _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocVariadicType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocOptionalType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModuleDeclaration _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModuleBlock _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.EnumDeclaration _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.EnumMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeReference _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeQuery _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AsyncKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.KeywordType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeOperator _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Modifier _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SuperKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NullKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TrueKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.FalseKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NoSubstitutionTemplateLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateHead =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateMiddle =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateTail =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateSpan _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateLiteralType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TemplateLiteralTypeSpan _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.LiteralType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ArrayType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IndexedAccessType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocNullableType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.OptionalType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.RestType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamedTupleMember _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocNonNullableType _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.InferType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeAssertionExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PrefixUnaryExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PostfixUnaryExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AwaitExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DeleteExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeOfExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VoidExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NumericLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BigIntLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.StringLiteral _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.RegularExpressionLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.EmptyStatement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ReturnStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThrowStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExpressionStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IfStatement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.WithStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.LabeledStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.WhileStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DoStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ForStatement _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ForInStatement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ForOfStatement _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SwitchStatement _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CaseBlock _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CaseClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DefaultClause _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TryStatement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CatchClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BreakStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ContinueStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DebuggerStatement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.YieldExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BinaryExpression _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.AsExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SatisfiesExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConditionalExpression _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConditionalType _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SimpleArrow _ modifier _ parameter marker body =>
+    let f ← parser.full.file_module.Table.child t parameter
+    let f1 ← parser.full.file_module.Table.child t marker
+    let f2 ← parser.full.file_module.Table.body t body
+    let f3 ← parser.full.file_module.join f1 f2
+    let tail ← parser.full.file_module.join f f3
+    let f4 ← parser.full.file_module.Table.optional t modifier
+    let f5 ← parser.full.file_module.join f4 tail
+    parser.full.file_module.boundary active f5
+  | parser.full.Kind.ParenArrow _ modifier type_parameters parameters result
+    marker body =>
+    let f ← parser.full.file_module.Table.optional t result
+    let f1 ← parser.full.file_module.Table.child t marker
+    let f2 ← parser.full.file_module.Table.body t body
+    let f3 ← parser.full.file_module.join f1 f2
+    let tail ← parser.full.file_module.join f f3
+    let f4 ← parser.full.file_module.Table.optional_items t type_parameters
+    let f5 ← parser.full.file_module.Table.items t parameters
+    let f6 ← parser.full.file_module.join f5 tail
+    let head ← parser.full.file_module.join f4 f6
+    let f7 ← parser.full.file_module.Table.optional t modifier
+    let f8 ← parser.full.file_module.join f7 head
+    parser.full.file_module.boundary active f8
+  | parser.full.Kind.EqualsGreaterThanToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IndexSignature _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CallSignature _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConstructSignature _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.GetAccessor key ts ps ret body =>
+    let f ← parser.full.file_module.Table.optional t ret
+    let f1 ← parser.full.file_module.Table.optional_body t body
+    let result ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_items t ts
+    let f3 ← parser.full.file_module.Table.items t ps
+    let f4 ← parser.full.file_module.join f3 result
+    let tail ← parser.full.file_module.join f2 f4
+    let f5 ← parser.full.file_module.Table.name t key
+    let f6 ← parser.full.file_module.join f5 tail
+    parser.full.file_module.method active f6 body
+  | parser.full.Kind.SetAccessor key ts ps ret body =>
+    let f ← parser.full.file_module.Table.optional t ret
+    let f1 ← parser.full.file_module.Table.optional_body t body
+    let result ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_items t ts
+    let f3 ← parser.full.file_module.Table.items t ps
+    let f4 ← parser.full.file_module.join f3 result
+    let tail ← parser.full.file_module.join f2 f4
+    let f5 ← parser.full.file_module.Table.name t key
+    let f6 ← parser.full.file_module.join f5 tail
+    parser.full.file_module.method active f6 body
+  | parser.full.Kind.TypeAliasDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.FunctionDeclaration fields body =>
+    let f ← parser.full.file_module.Table.optional_body t body
+    let tree ← parser.full.file_module.function_tail t fields f
+    let r ← parser.full.file_module.method active tree body
+    ok { r with tag := parser.full.file_module.Tag.Ambient, passes := false }
+  | parser.full.Kind.FunctionExpression _ _ fields body =>
+    let f ← parser.full.file_module.Table.body t body
+    let f1 ← parser.full.file_module.function_tail t fields f
+    parser.full.file_module.boundary active f1
+  | parser.full.Kind.FunctionType _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ConstructorType _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SemicolonClassElement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.OmittedExpression =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SpreadElement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SpreadAssignment _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertyAssignment ms key value =>
+    let f ← parser.full.file_module.Table.name t key.name
+    let f1 ← parser.full.file_module.Table.child t value
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_items t ms
+    let f3 ← parser.full.file_module.join f2 tail
+    parser.full.file_module.ordinary active f3
+  | parser.full.Kind.ShorthandPropertyAssignment ms key _ value =>
+    let f ← parser.full.file_module.Table.name t key.name
+    let f1 ← parser.full.file_module.Table.optional t value
+    let tail ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_items t ms
+    let f3 ← parser.full.file_module.join f2 tail
+    parser.full.file_module.ordinary active f3
+  | parser.full.Kind.ValueGetter ms key body =>
+    let f ← parser.full.file_module.Table.name t key
+    let f1 ← parser.full.file_module.method_tail t body
+    let fields ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_items t ms
+    let f3 ← parser.full.file_module.join f2 fields
+    parser.full.file_module.method active f3 body.body
+  | parser.full.Kind.ValueSetter ms key body =>
+    let f ← parser.full.file_module.Table.name t key
+    let f1 ← parser.full.file_module.method_tail t body
+    let fields ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_items t ms
+    let f3 ← parser.full.file_module.join f2 fields
+    parser.full.file_module.method active f3 body.body
+  | parser.full.Kind.MethodDeclaration ms _ key body =>
+    let f ← parser.full.file_module.Table.name t key.name
+    let f1 ← parser.full.file_module.method_tail t body
+    let fields ← parser.full.file_module.join f f1
+    let f2 ← parser.full.file_module.Table.optional_items t ms
+    let f3 ← parser.full.file_module.join f2 fields
+    parser.full.file_module.method active f3 body.body
+  | parser.full.Kind.Block _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ArrayLiteralExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ObjectLiteralExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TupleType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.IntersectionType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.UnionType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeLiteral _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MethodSignature _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertySignature _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ArrayBindingPattern _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ObjectBindingPattern _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ComputedPropertyName _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ParenthesizedExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ParenthesizedType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VariableStatement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.LoopDeclarations _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VariableDeclarationList _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.VariableDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.BindingElement _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.DotDotDotToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExclamationToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.QuestionToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ColonToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ReadonlyKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PlusToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MinusToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocAllType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocUnknownType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsDocNamepathType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Operator _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.MetaProperty _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.QualifiedName _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxOpeningElement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxSelfClosingElement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxElement _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxFragment _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxAttributes _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxAttribute _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxSpreadAttribute _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxText _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxOpeningFragment =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxClosingFragment =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxNamespacedName _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.PropertyAccessExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ElementAccessExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.QuestionDotToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Optional _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NonNullExpression _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ClassDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ClassExpression _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.InterfaceDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.HeritageClause _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.HeritageBase _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExpressionWithTypeArguments _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.CallExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TaggedTemplateExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NewExpression _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.JsxClosingElement _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportSpecifier _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExportSpecifier _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamedImports _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamedExports _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportClause _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamespaceImport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamespaceExport _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExportAssignment _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExternalModuleReference _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportEqualsDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ImportDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ExportDeclaration _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.NamespaceExportDeclaration _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.SingleParameter _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Decorator _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ThisParameter _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Parameter _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModifiedClassMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ClassStaticBlockDeclaration _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.Constructor body =>
+    let f ← parser.full.file_module.method_tail t body
+    let r ← parser.full.file_module.method active f body.body
+    ok { r with passes := false }
+  | parser.full.Kind.PropertyDeclaration _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModifiedDeclaration _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModifiedTypeMember _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.ModifiedParameter _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+  | parser.full.Kind.TypeParameter _ _ _ _ _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary active f
+
+/-- [seedbed_typescript::parser::full::file_module::inspect]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 783:0-875:1 -/
+def parser.full.file_module.inspect
+  (src : Slice Std.U8) (t : parser.full.file_module.Table)
+  (id : parser.full.NodeId) (n : parser.full.Node) :
+  Result parser.full.file_module.Row
+  := do
+  match n.kind with
+  | parser.full.Kind.Identifier =>
+    parser.full.file_module.identifier src n.span n.context.await_context
+  | parser.full.Kind.PrivateIdentifier =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ThisKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.IntrinsicKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ThisType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.AssertsKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportAttribute a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.ImportAttributes _ a _ =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportType _ _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.TypeOfImport a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.MappedType _ _ _ _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.TypePredicate _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.MissingTypeReference =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.JsDocFunctionReference =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.JsDocFunctionType _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.JsDocParameter _ _ =>
+    parser.full.file_module.binding t src n
+  | parser.full.Kind.JsDocVariadicType a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.JsDocOptionalType a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.ModuleDeclaration _ _ _ _ _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.ModuleBlock a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.EnumDeclaration _ _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.EnumMember a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.optional t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.TypeReference _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.TypeQuery _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.AsyncKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.KeywordType _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypeOperator _ a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.Modifier key =>
+    parser.full.file_module.token n.context.await_context key
+  | parser.full.Kind.SuperKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NullKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TrueKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.FalseKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NoSubstitutionTemplateLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateHead =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateMiddle =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateTail =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TemplateExpression a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.items t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.TemplateSpan a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.TemplateLiteralType _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.TemplateLiteralTypeSpan _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.LiteralType a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.ArrayType a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.IndexedAccessType _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.JsDocNullableType a _ =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.OptionalType a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.RestType a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.NamedTupleMember _ _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.JsDocNonNullableType a _ =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.InferType a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.TypeAssertionExpression a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.PrefixUnaryExpression _ a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PostfixUnaryExpression _ a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.AwaitExpression a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.DeleteExpression a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TypeOfExpression a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.VoidExpression a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.NumericLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.BigIntLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.StringLiteral _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.RegularExpressionLiteral =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.EmptyStatement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ReturnStatement a =>
+    let f ← parser.full.file_module.Table.optional t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ThrowStatement a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ExpressionStatement a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.IfStatement _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.WithStatement a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.LabeledStatement a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.WhileStatement a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.DoStatement a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.ForStatement _ _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.ForInStatement _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.ForOfStatement _ _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.SwitchStatement a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.CaseBlock a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.CaseClause a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.items t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.DefaultClause a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TryStatement _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.CatchClause a b =>
+    let f ← parser.full.file_module.Table.optional t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.BreakStatement a =>
+    let f ← parser.full.file_module.Table.optional t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ContinueStatement a =>
+    let f ← parser.full.file_module.Table.optional t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.DebuggerStatement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.YieldExpression a b =>
+    let f ← parser.full.file_module.Table.optional t a
+    let f1 ← parser.full.file_module.Table.optional t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.BinaryExpression _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.AsExpression a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.SatisfiesExpression a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.ConditionalExpression _ _ _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.ConditionalType _ _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.SimpleArrow _ _ _ _ _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.ParenArrow _ _ _ _ _ _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.EqualsGreaterThanToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.IndexSignature _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.CallSignature _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.ConstructSignature _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.GetAccessor _ _ _ _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.SetAccessor _ _ _ _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.TypeAliasDeclaration _ _ _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.FunctionDeclaration _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.FunctionExpression _ _ _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.FunctionType _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.ConstructorType _ _ _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.SemicolonClassElement =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.OmittedExpression =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SpreadElement a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.SpreadAssignment a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PropertyAssignment _ _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.ShorthandPropertyAssignment _ _ _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.ValueGetter _ _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.ValueSetter _ _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.MethodDeclaration _ _ _ _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.Block a _ =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ArrayLiteralExpression a _ =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ObjectLiteralExpression a _ =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.TupleType a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.IntersectionType a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.UnionType a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.TypeLiteral a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.MethodSignature _ _ _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.PropertySignature _ _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.ArrayBindingPattern a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ObjectBindingPattern a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ComputedPropertyName a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ParenthesizedExpression a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ParenthesizedType a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.VariableStatement _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.LoopDeclarations a =>
+    parser.full.file_module.Table.get t a
+  | parser.full.Kind.VariableDeclarationList _ a _ =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.VariableDeclaration _ _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.BindingElement _ _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.DotDotDotToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ExclamationToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.QuestionToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ColonToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ReadonlyKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.PlusToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.MinusToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocAllType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocUnknownType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsDocNamepathType =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.Operator _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportKeyword =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.MetaProperty keyword «name» =>
+    let r ← parser.full.file_module.Table.get t «name»
+    parser.full.file_module.meta_property n.context.await_context id keyword r
+  | parser.full.Kind.QualifiedName a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.name t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.JsxOpeningElement _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.JsxSelfClosingElement _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.JsxElement _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.JsxFragment _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.JsxExpression a b =>
+    let f ← parser.full.file_module.Table.optional t a
+    let f1 ← parser.full.file_module.Table.optional t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.JsxAttributes a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxAttribute a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.optional t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.JsxSpreadAttribute a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxText _ =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxOpeningFragment =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxClosingFragment =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.JsxNamespacedName a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.PropertyAccessExpression a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.name t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.ElementAccessExpression a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.QuestionDotToken =>
+    let f ← parser.full.file_module.empty
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.Optional a q part =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.access t q part
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.NonNullExpression a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ClassDeclaration _ _ _ _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.ClassExpression _ _ _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.InterfaceDeclaration _ _ _ _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.HeritageClause _ a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.HeritageBase a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ExpressionWithTypeArguments a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.items t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.CallExpression a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.items t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.TaggedTemplateExpression a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.child t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.NewExpression a b =>
+    let f ← parser.full.file_module.Table.child t a
+    let f1 ← parser.full.file_module.Table.optional_items t b
+    let f2 ← parser.full.file_module.join f f1
+    parser.full.file_module.ordinary n.context.await_context f2
+  | parser.full.Kind.JsxClosingElement a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ImportSpecifier _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.ExportSpecifier _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.NamedImports a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.NamedExports a =>
+    let f ← parser.full.file_module.Table.items t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.ImportClause _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.NamespaceImport a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.NamespaceExport a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.ExportAssignment _ _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.ExternalModuleReference _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.ImportEqualsDeclaration _ _ _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.ImportDeclaration _ _ _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.ExportDeclaration _ _ _ _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.NamespaceExportDeclaration a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.blocked n.context.await_context f
+  | parser.full.Kind.SingleParameter _ =>
+    parser.full.file_module.binding t src n
+  | parser.full.Kind.Decorator a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.ThisParameter _ _ =>
+    parser.full.file_module.binding t src n
+  | parser.full.Kind.Parameter _ _ _ _ _ _ =>
+    parser.full.file_module.binding t src n
+  | parser.full.Kind.ModifiedClassMember ms i =>
+    let f ← parser.full.file_module.Table.items t ms
+    let r ← parser.full.file_module.Table.get t i
+    parser.full.file_module.member f r
+  | parser.full.Kind.ClassStaticBlockDeclaration a =>
+    let f ← parser.full.file_module.Table.child t a
+    parser.full.file_module.ordinary n.context.await_context f
+  | parser.full.Kind.Constructor _ =>
+    parser.full.file_module.function_row t n.kind n.context.await_context
+  | parser.full.Kind.PropertyDeclaration _ _ _ _ _ =>
+    parser.full.file_module.parts t n.kind n.context.await_context
+  | parser.full.Kind.ModifiedDeclaration _ _ _ =>
+    parser.full.file_module.module_row t n.kind n.context.await_context
+  | parser.full.Kind.ModifiedTypeMember ms i =>
+    let f ← parser.full.file_module.Table.items t ms
+    let r ← parser.full.file_module.Table.get t i
+    parser.full.file_module.member f r
+  | parser.full.Kind.ModifiedParameter _ _ =>
+    parser.full.file_module.binding t src n
+  | parser.full.Kind.TypeParameter _ _ _ _ _ =>
+    let f ← parser.full.file_module.typed_children t n.kind
+    parser.full.file_module.blocked n.context.await_context f
+
+/-- [seedbed_typescript::parser::full::file_module::scan]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 882:4-886:5 -/
+@[rust_loop]
+def parser.full.file_module.scan_loop
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (v : alloc.vec.Vec parser.full.file_module.Row) (i : Std.Usize) :
+  Result (alloc.vec.Vec parser.full.file_module.Row)
+  := do
+  let i1 := alloc.vec.Vec.len state.nodes
+  if i < i1
+  then
+    let n ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.full.Node) state.nodes i
+    let row ← parser.full.file_module.inspect src { entries := v } i n
+    let v1 ← alloc.vec.Vec.push v row
+    let i2 ← i + 1#usize
+    parser.full.file_module.scan_loop src state v1 i2
+  else ok v
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_module::scan]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 877:0-888:1 -/
+def parser.full.file_module.scan
+  (src : Slice Std.U8) (state : parser.full.Parser) :
+  Result parser.full.file_module.Table
+  := do
+  let v ←
+    parser.full.file_module.scan_loop src state (alloc.vec.Vec.new
+      parser.full.file_module.Row) 0#usize
+  ok { entries := v }
+
+/-- [seedbed_typescript::parser::full::file_module::append]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 903:0-917:1 -/
+def parser.full.file_module.append
+  (a : parser.full.file_module.Accumulator) (t : parser.full.file_module.Table)
+  (entry : parser.full.file.FirstElement) :
+  Result parser.full.file_module.Accumulator
+  := do
+  let row ← parser.full.file_module.Table.get t entry.item.id
+  let direct ← if row.explicit
+                 then ok (some entry.item.id)
+                 else ok none
+  let o ← parser.full.file_module.first a.direct direct
+  let o1 ← parser.full.file_module.first a.meta row.tree.meta
+  let retry := core.option.Option.is_some entry.diagnostic
+  let b ←
+    if a.possible
+    then ok true
+    else
+      if retry
+      then ok true
+      else if row.passes
+           then ok row.tree.possible
+           else ok false
+  if retry
+  then
+    let v ← alloc.vec.Vec.push a.candidates true
+    ok { direct := o, «meta» := o1, possible := b, candidates := v }
+  else
+    if row.tree.possible
+    then
+      let v ← alloc.vec.Vec.push a.candidates (¬ row.active)
+      ok { direct := o, «meta» := o1, possible := b, candidates := v }
+    else
+      let v ← alloc.vec.Vec.push a.candidates false
+      ok { direct := o, «meta» := o1, possible := b, candidates := v }
+
+/-- [seedbed_typescript::parser::full::file_module::choose]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 927:4-930:5 -/
+@[rust_loop]
+def parser.full.file_module.choose_loop
+  (t : parser.full.file_module.Table)
+  (items : Slice parser.full.file.FirstElement)
+  (a : parser.full.file_module.Accumulator) (i : Std.Usize) :
+  Result parser.full.file_module.Accumulator
+  := do
+  let i1 := Slice.len items
+  if i < i1
+  then
+    let fe ← Slice.index_usize items i
+    let a1 ← parser.full.file_module.append a t fe
+    let i2 ← i + 1#usize
+    parser.full.file_module.choose_loop t items a1 i2
+  else ok a
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_module::choose]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 919:0-932:1 -/
+@[reducible]
+def parser.full.file_module.choose
+  (t : parser.full.file_module.Table)
+  (items : Slice parser.full.file.FirstElement) :
+  Result parser.full.file_module.Accumulator
+  := do
+  parser.full.file_module.choose_loop t items
+    {
+      direct := none,
+      «meta» := none,
+      possible := false,
+      candidates := (alloc.vec.Vec.new Bool)
+    } 0#usize
+
+/-- [seedbed_typescript::parser::full::file_module::select]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 935:0-943:1
+    Visibility: public -/
+def parser.full.file_module.select
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (items : Slice parser.full.file.FirstElement) :
+  Result parser.full.file_module.Selection
+  := do
+  let t ← parser.full.file_module.scan src state
+  let a ← parser.full.file_module.choose t items
+  let o ← parser.full.file_module.first a.direct a.meta
+  ok { indicator := o, possible := a.possible, candidates := a.candidates }
+
+/-- [seedbed_typescript::parser::full::file_module::roots]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 948:4-958:1 -/
+@[rust_loop]
+def parser.full.file_module.roots_loop
+  (t : parser.full.file_module.Table) (statements : parser.full.Items)
+  (i : Std.Usize) (prior : Option parser.full.NodeId) :
+  Result (Option parser.full.NodeId)
+  := do
+  let i1 := alloc.vec.Vec.len statements.values
+  if i < i1
+  then
+    let id ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.full.NodeId) statements.values i
+    let row ← parser.full.file_module.Table.get t id
+    if row.explicit
+    then ok (some id)
+    else
+      let prior1 ← parser.full.file_module.first prior row.tree.meta
+      let i2 ← i + 1#usize
+      parser.full.file_module.roots_loop t statements i2 prior1
+  else ok prior
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_module::roots]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 945:0-958:1 -/
+@[reducible]
+def parser.full.file_module.roots
+  (t : parser.full.file_module.Table) (statements : parser.full.Items) :
+  Result (Option parser.full.NodeId)
+  := do
+  parser.full.file_module.roots_loop t statements 0#usize none
+
+/-- [seedbed_typescript::parser::full::file_module::indicator]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 961:0-964:1
+    Visibility: public -/
+def parser.full.file_module.indicator
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (statements : parser.full.Items) :
+  Result (Option parser.full.NodeId)
+  := do
+  let t ← parser.full.file_module.scan src state
+  parser.full.file_module.roots t statements
+
+/-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Selected}::reparsed]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 23:4-25:5
+    Visibility: public -/
+def parser.full.file_reparse.Selected.reparsed
+  (self : parser.full.file_reparse.Selected) : Result Bool := do
+  ok (core.option.Option.is_some self.prior)
+
+/-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Selected}::first_replaced]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 28:4-33:5
+    Visibility: public -/
+def parser.full.file_reparse.Selected.first_replaced
+  (self : parser.full.file_reparse.Selected) : Result (Option Bool) := do
+  match self.prior with
+  | none => ok none
+  | some p => let (_, first) := p
+              ok first
+
+/-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Selected}::first_trace]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 36:4-41:5
+    Visibility: public -/
+def parser.full.file_reparse.Selected.first_trace
+  (self : parser.full.file_reparse.Selected) : Result trace.Trace := do
+  match self.prior with
+  | none => ok self.state.log
+  | some p => let (log, _) := p
+              ok log
+
+/-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Plan}::first_candidate]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 53:4-59:5 -/
+def parser.full.file_reparse.Plan.first_candidate
+  (self : parser.full.file_reparse.Plan) : Result (Option Bool) := do
+  let b ← alloc.vec.Vec.is_empty self.candidates
+  if b
+  then ok none
+  else
+    let b1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Bool)
+        self.candidates 0#usize
+    ok (some b1)
+
+/-- [seedbed_typescript::parser::full::file_reparse::{impl core::clone::Clone for seedbed_typescript::parser::full::file_reparse::Point}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 62:9-62:14
+    Visibility: public -/
+def parser.full.file_reparse.Point.Insts.CoreCloneClone.clone
+  (self : parser.full.file_reparse.Point) :
+  Result parser.full.file_reparse.Point
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_reparse::{impl core::clone::Clone for seedbed_typescript::parser::full::file_reparse::Point}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 62:9-62:14 -/
+@[reducible]
+def parser.full.file_reparse.Point.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.file_reparse.Point := {
+  clone := parser.full.file_reparse.Point.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_reparse::{impl core::marker::Copy for seedbed_typescript::parser::full::file_reparse::Point}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 62:16-62:20 -/
+@[reducible]
+def parser.full.file_reparse.Point.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.file_reparse.Point := {
+  cloneInst := parser.full.file_reparse.Point.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::file_trace::duplicate]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_trace.rs', lines 9:0-17:1 -/
+def parser.full.file_trace.duplicate
+  (item : token.Token) : Result token.Token := do
+  let s := alloc.vec.Vec.deref item.leading
+  let v ← parser.reader.join (alloc.vec.Vec.new token.Trivia) s
+  ok { item with leading := v }
+
+/-- [seedbed_typescript::parser::full::file_trace::append]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_trace.rs', lines 21:4-29:1 -/
+@[rust_loop]
+def parser.full.file_trace.append_loop
+  (prior : trace.Trace) (out : trace.Trace) (i : Std.Usize) (i1 : Std.Usize) :
+  Result ((core.result.Result Unit error.ParseError) × trace.Trace)
+  := do
+  if i1 < i
+  then
+    let o ← trace.Trace.token prior i1
+    match o with
+    | none => ok (core.result.Result.Err error.ParseError.Miss, out)
+    | some item =>
+      let t ← parser.full.file_trace.duplicate item
+      let (r, out1) ← trace.Trace.push out t
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        let i2 ← i1 + 1#usize
+        parser.full.file_trace.append_loop prior out1 i i2
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Unit (core.convert.FromSame error.ParseError) residual
+        ok (r1, out1)
+  else ok (core.result.Result.Ok (), out)
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_trace::append]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_trace.rs', lines 19:0-29:1 -/
+@[reducible]
+def parser.full.file_trace.append
+  (prior : trace.Trace) (out : trace.Trace) (tokens : text.Span) :
+  Result ((core.result.Result Unit error.ParseError) × trace.Trace)
+  := do
+  parser.full.file_trace.append_loop prior out tokens.stop tokens.start
+
+/-- [seedbed_typescript::parser::full::file_reparse::keep]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 73:0-82:1 -/
+def parser.full.file_reparse.keep
+  (plan : parser.full.file_reparse.Plan) (state : parser.full.Parser)
+  (i : Std.Usize) (offset : Std.Usize) :
+  Result ((core.result.Result parser.full.Parsed parser.dispatch.StageError) ×
+    parser.full.Parser)
+  := do
+  let entry ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      parser.full.file.FirstElement) plan.entries i
+  match entry.diagnostic with
+  | none =>
+    let (r, t) ←
+      parser.full.file_trace.append plan.original state.log entry.tokens
+    match r with
+    | core.result.Result.Ok _ =>
+      ok (core.result.Result.Ok entry.item, { state with log := t })
+    | core.result.Result.Err e =>
+      ok (core.result.Result.Err (parser.dispatch.StageError.Parse e),
+        { state with log := t })
+  | some why =>
+    let pe ← parser.full.file.at_token why offset
+    ok (core.result.Result.Err (parser.dispatch.StageError.Parse pe), state)
+
+/-- [seedbed_typescript::parser::full::file_reparse::pick]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 84:0-103:1 -/
+def parser.full.file_reparse.pick
+  (src : Slice Std.U8) (plan : parser.full.file_reparse.Plan)
+  (state : parser.full.Parser) (point : parser.full.file_reparse.Point)
+  (offset : Std.Usize) :
+  Result ((core.result.Result parser.full.Parsed parser.dispatch.StageError) ×
+    parser.full.Parser)
+  := do
+  match point.cursor with
+  | parser.full.file_cursor.Cursor.Done =>
+    ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+      (error.ParseError.SyntaxError offset)), state)
+  | parser.full.file_cursor.Cursor.Retain i =>
+    parser.full.file_reparse.keep plan state i offset
+  | parser.full.file_cursor.Cursor.Reparse _ =>
+    let q ← parser.full.file.request plan.kind point.pos plan.depth true
+    let (r, state1) ← parser.full.file.element src state q
+    match r with
+    | core.result.Result.Ok _ => ok (r, state1)
+    | core.result.Result.Err se =>
+      match se with
+      | parser.dispatch.StageError.Parse why =>
+        let pe ← parser.full.file.at_token why offset
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse pe),
+          state1)
+      | parser.dispatch.StageError.Pending _ => ok (r, state1)
+
+/-- [seedbed_typescript::parser::full::file_reparse::advance]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 105:0-121:1 -/
+def parser.full.file_reparse.advance
+  (src : Slice Std.U8) (plan : parser.full.file_reparse.Plan)
+  (state : parser.full.Parser) (point : parser.full.file_reparse.Point) :
+  Result ((core.result.Result parser.full.file_reparse.Step
+    parser.dispatch.StageError) × parser.full.Parser)
+  := do
+  let r ← scanner.scan src point.pos token.Goal.Normal state.mode
+  match r with
+  | core.result.Result.Ok item =>
+    let b ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq item.kind
+        token.TokenKind.Eof
+    if b
+    then
+      let (r1, t) ← trace.Trace.push state.log item
+      match r1 with
+      | core.result.Result.Ok _ =>
+        ok (core.result.Result.Ok (parser.full.file_reparse.Step.Eof
+          item.span), { state with log := t })
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse e),
+          { state with log := t })
+    else
+      let (r1, state1) ←
+        parser.full.file_reparse.pick src plan state point item.span.start
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let s := alloc.vec.Vec.deref plan.entries
+        let s1 := alloc.vec.Vec.deref plan.candidates
+        let cursor ←
+          parser.full.file_cursor.advance s s1 point.cursor val.span.stop
+        ok (core.result.Result.Ok
+          (parser.full.file_reparse.Step.SelectedStatement val.id
+          { pos := val.span.stop, cursor }), state1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            parser.full.file_reparse.Step (core.convert.FromSame
+            parser.dispatch.StageError) residual
+        ok (r2, state1)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+      (error.ParseError.Lexical e)), state)
+
+/-- [seedbed_typescript::parser::full::file_reparse::statements]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 123:0-129:1 -/
+def parser.full.file_reparse.statements
+  (values : alloc.vec.Vec parser.full.NodeId) (stop : Std.Usize) :
+  Result parser.full.Items
+  := do
+  ok { span := { start := 0#usize, stop }, values, trailing_comma := false }
+
+/-- [seedbed_typescript::parser::full::file_reparse::replay]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 139:4-148:5 -/
+@[rust_loop]
+def parser.full.file_reparse.replay_loop
+  (point : parser.full.file_reparse.Point) (source_bytes : Slice Std.U8)
+  (fk : parser.full.file.FileKind) (i : Std.Usize)
+  (v : alloc.vec.Vec parser.full.file.FirstElement) (v1 : alloc.vec.Vec Bool)
+  (t : trace.Trace) (state : parser.full.Parser)
+  (values : alloc.vec.Vec parser.full.NodeId) :
+  Result ((core.result.Result (parser.full.Items × text.Span)
+    parser.dispatch.StageError) × parser.full.Parser)
+  := do
+  let (r, state1) ←
+    parser.full.file_reparse.advance source_bytes
+      { kind := fk, depth := i, entries := v, candidates := v1, original := t }
+      state point
+  match r with
+  | core.result.Result.Ok s =>
+    match s with
+    | parser.full.file_reparse.Step.SelectedStatement id next =>
+      let values1 ← alloc.vec.Vec.push values id
+      parser.full.file_reparse.replay_loop next source_bytes fk i v v1 t state1
+        values1
+    | parser.full.file_reparse.Step.Eof eof =>
+      let i1 ← parser.full.file_reparse.statements values point.pos
+      ok (core.result.Result.Ok (i1, eof), state1)
+  | core.result.Result.Err why => ok (core.result.Result.Err why, state1)
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_reparse::replay]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 131:0-149:1 -/
+def parser.full.file_reparse.replay
+  (source_bytes : Slice Std.U8) (plan : parser.full.file_reparse.Plan)
+  (state : parser.full.Parser) :
+  Result ((core.result.Result (parser.full.Items × text.Span)
+    parser.dispatch.StageError) × parser.full.Parser)
+  := do
+  let s := alloc.vec.Vec.deref plan.candidates
+  let cursor ← parser.full.file_cursor.begin s 0#usize
+  parser.full.file_reparse.replay_loop { pos := 0#usize, cursor } source_bytes
+    plan.kind plan.depth plan.entries plan.candidates plan.original state
+    (alloc.vec.Vec.new parser.full.NodeId)
+
+/-- [seedbed_typescript::parser::full::file_reparse::rebuild]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 151:0-162:1 -/
+def parser.full.file_reparse.rebuild
+  (src : Slice Std.U8) (plan : parser.full.file_reparse.Plan)
+  (state : parser.full.Parser) :
+  Result (core.result.Result parser.full.file_reparse.Selected
+    parser.dispatch.StageError)
+  := do
+  let (r, state1) ← parser.full.file_reparse.replay src plan state
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (statements, eof) := val
+    let replaced ← parser.full.file_reparse.Plan.first_candidate plan
+    ok (core.result.Result.Ok
+      {
+        kind := plan.kind,
+        state := state1,
+        statements,
+        eof,
+        first := plan.entries,
+        prior := (some (plan.original, replaced))
+      })
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      parser.full.file_reparse.Selected (core.convert.FromSame
+      parser.dispatch.StageError) residual
+
+/-- [seedbed_typescript::parser::full::file_reparse::original_items]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 167:4-181:5 -/
+@[rust_loop]
+def parser.full.file_reparse.original_items_loop
+  (src : Slice Std.U8) (first : parser.full.file.FirstPass)
+  (values : alloc.vec.Vec parser.full.NodeId) (i : Std.Usize) :
+  Result (core.result.Result parser.full.Items parser.dispatch.StageError)
+  := do
+  let i1 := alloc.vec.Vec.len first.entries
+  if i = i1
+  then
+    let i2 ← parser.full.file_reparse.statements values first.stop
+    ok (core.result.Result.Ok i2)
+  else
+    let entry ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.full.file.FirstElement) first.entries i
+    match entry.diagnostic with
+    | none =>
+      let values1 ← alloc.vec.Vec.push values entry.item.id
+      let i2 ← i + 1#usize
+      parser.full.file_reparse.original_items_loop src first values1 i2
+    | some reason =>
+      let r ← scanner.scan src entry.start token.Goal.Normal first.state.mode
+      match r with
+      | core.result.Result.Ok t =>
+        let failure ← parser.full.file.at_token reason t.span.start
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse failure))
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.Lexical e)))
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_reparse::original_items]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 164:0-182:1 -/
+@[reducible]
+def parser.full.file_reparse.original_items
+  (src : Slice Std.U8) (first : parser.full.file.FirstPass) :
+  Result (core.result.Result parser.full.Items parser.dispatch.StageError)
+  := do
+  parser.full.file_reparse.original_items_loop src first (alloc.vec.Vec.new
+    parser.full.NodeId) 0#usize
+
+/-- [seedbed_typescript::parser::full::file_reparse::retain]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 184:0-194:1 -/
+def parser.full.file_reparse.retain
+  (src : Slice Std.U8) (first : parser.full.file.FirstPass) :
+  Result (core.result.Result parser.full.file_reparse.Selected
+    parser.dispatch.StageError)
+  := do
+  let r ← parser.full.file_reparse.original_items src first
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    ok (core.result.Result.Ok
+      {
+        kind := first.kind,
+        state := first.state,
+        statements := val,
+        eof := first.eof,
+        first := first.entries,
+        prior := none
+      })
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      parser.full.file_reparse.Selected (core.convert.FromSame
+      parser.dispatch.StageError) residual
+
+/-- [seedbed_typescript::parser::full::file_reparse::needs_reparse]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 196:0-198:1 -/
+def parser.full.file_reparse.needs_reparse
+  (kind : parser.full.file.FileKind) (indicator : Option parser.full.NodeId)
+  (possible : Bool) :
+  Result Bool
+  := do
+  let b ← parser.full.file.FileKind.ambient kind
+  if b
+  then ok false
+  else
+    let b1 := core.option.Option.is_some indicator
+    if b1
+    then ok possible
+    else ok false
+
+/-- [seedbed_typescript::parser::full::file_reparse::select]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 200:0-213:1 -/
+def parser.full.file_reparse.select
+  (src : Slice Std.U8) (first : parser.full.file.FirstPass) (depth : Std.Usize)
+  :
+  Result (core.result.Result parser.full.file_reparse.Selected
+    parser.dispatch.StageError)
+  := do
+  let s := alloc.vec.Vec.deref first.entries
+  let decision ← parser.full.file_module.select src first.state s
+  let b ←
+    parser.full.file_reparse.needs_reparse first.kind decision.indicator
+      decision.possible
+  if b
+  then
+    let t ← trace.Trace.empty
+    let (t1, t2) := core.mem.replace first.state.log t
+    parser.full.file_reparse.rebuild src
+      {
+        kind := first.kind,
+        depth,
+        entries := first.entries,
+        candidates := decision.candidates,
+        original := t1
+      } { first.state with log := t2 }
+  else parser.full.file_reparse.retain src first
+
+/-- [seedbed_typescript::parser::full::file_reparse::read_selected]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 215:0-220:1
+    Visibility: public -/
+def parser.full.file_reparse.read_selected
+  (src : Slice Std.U8) (kind : parser.full.file.FileKind) (depth : Std.Usize) :
+  Result (core.result.Result parser.full.file_reparse.Selected
+    parser.dispatch.StageError)
+  := do
+  let r ← parser.full.file.first_pass src kind depth
+  match r with
+  | core.result.Result.Ok first =>
+    parser.full.file_reparse.select src first depth
+  | core.result.Result.Err why => ok (core.result.Result.Err why)
 
 /-- [seedbed_typescript::parser::full::names::{impl core::clone::Clone for seedbed_typescript::parser::full::names::Status}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 4:9-4:14
@@ -67989,7 +73661,7 @@ def parser.full.names.Summary.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 57:9-57:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 61:9-61:14
     Visibility: public -/
 def parser.full.ClassMemberFlags.Insts.CoreCloneClone.clone
   (self : parser.full.ClassMemberFlags) :
@@ -67998,7 +73670,7 @@ def parser.full.ClassMemberFlags.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 57:9-57:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 61:9-61:14 -/
 @[reducible]
 def parser.full.ClassMemberFlags.Insts.CoreCloneClone : core.clone.Clone
   parser.full.ClassMemberFlags := {
@@ -68006,7 +73678,7 @@ def parser.full.ClassMemberFlags.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::ClassMemberFlags}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 57:16-57:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 61:16-61:20 -/
 @[reducible]
 def parser.full.ClassMemberFlags.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.ClassMemberFlags := {
@@ -68014,14 +73686,14 @@ def parser.full.ClassMemberFlags.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::JsxEntry}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 64:9-64:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 68:9-68:14
     Visibility: public -/
 def parser.full.JsxEntry.Insts.CoreCloneClone.clone
   (self : parser.full.JsxEntry) : Result parser.full.JsxEntry := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::JsxEntry}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 64:9-64:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 68:9-68:14 -/
 @[reducible]
 def parser.full.JsxEntry.Insts.CoreCloneClone : core.clone.Clone
   parser.full.JsxEntry := {
@@ -68029,7 +73701,7 @@ def parser.full.JsxEntry.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::JsxEntry}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 64:16-64:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 68:16-68:20 -/
 @[reducible]
 def parser.full.JsxEntry.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.JsxEntry := {
@@ -68037,14 +73709,14 @@ def parser.full.JsxEntry.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 73:9-73:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 77:9-77:14
     Visibility: public -/
 def parser.full.Context.Insts.CoreCloneClone.clone
   (self : parser.full.Context) : Result parser.full.Context := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 73:9-73:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 77:9-77:14 -/
 @[reducible]
 def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Context := {
@@ -68052,7 +73724,7 @@ def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 73:16-73:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 77:16-77:20 -/
 @[reducible]
 def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Context := {
@@ -68060,14 +73732,14 @@ def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 123:9-123:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 127:9-127:14
     Visibility: public -/
 def parser.full.Request.Insts.CoreCloneClone.clone
   (self : parser.full.Request) : Result parser.full.Request := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 123:9-123:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 127:9-127:14 -/
 @[reducible]
 def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Request := {
@@ -68075,7 +73747,7 @@ def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 123:16-123:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 127:16-127:20 -/
 @[reducible]
 def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Request := {
@@ -68083,14 +73755,14 @@ def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 139:9-139:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 143:9-143:14
     Visibility: public -/
 def parser.full.NodeId.Insts.CoreCloneClone.clone
   (self : parser.full.NodeId) : Result parser.full.NodeId := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 139:9-139:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 143:9-143:14 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
   parser.full.NodeId := {
@@ -68098,7 +73770,7 @@ def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 139:16-139:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 143:16-143:20 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.NodeId := {
@@ -68106,14 +73778,14 @@ def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ImportPhase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 154:9-154:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 158:9-158:14
     Visibility: public -/
 def parser.full.ImportPhase.Insts.CoreCloneClone.clone
   (self : parser.full.ImportPhase) : Result parser.full.ImportPhase := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ImportPhase}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 154:9-154:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 158:9-158:14 -/
 @[reducible]
 def parser.full.ImportPhase.Insts.CoreCloneClone : core.clone.Clone
   parser.full.ImportPhase := {
@@ -68121,7 +73793,7 @@ def parser.full.ImportPhase.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::ImportPhase}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 154:16-154:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 158:16-158:20 -/
 @[reducible]
 def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.ImportPhase := {
@@ -68129,14 +73801,14 @@ def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::TypeOperator}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 161:9-161:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 165:9-165:14
     Visibility: public -/
 def parser.full.TypeOperator.Insts.CoreCloneClone.clone
   (self : parser.full.TypeOperator) : Result parser.full.TypeOperator := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::TypeOperator}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 161:9-161:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 165:9-165:14 -/
 @[reducible]
 def parser.full.TypeOperator.Insts.CoreCloneClone : core.clone.Clone
   parser.full.TypeOperator := {
@@ -68144,7 +73816,7 @@ def parser.full.TypeOperator.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::TypeOperator}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 161:16-161:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 165:16-165:20 -/
 @[reducible]
 def parser.full.TypeOperator.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.TypeOperator := {
@@ -68152,7 +73824,7 @@ def parser.full.TypeOperator.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::DeclarationKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 188:9-188:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 192:9-192:14
     Visibility: public -/
 def parser.full.DeclarationKind.Insts.CoreCloneClone.clone
   (self : parser.full.DeclarationKind) :
@@ -68161,7 +73833,7 @@ def parser.full.DeclarationKind.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::DeclarationKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 188:9-188:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 192:9-192:14 -/
 @[reducible]
 def parser.full.DeclarationKind.Insts.CoreCloneClone : core.clone.Clone
   parser.full.DeclarationKind := {
@@ -68169,7 +73841,7 @@ def parser.full.DeclarationKind.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::DeclarationKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 188:16-188:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 192:16-192:20 -/
 @[reducible]
 def parser.full.DeclarationKind.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.DeclarationKind := {
@@ -68177,14 +73849,14 @@ def parser.full.DeclarationKind.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 546:9-546:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 550:9-550:14
     Visibility: public -/
 def parser.full.Parsed.Insts.CoreCloneClone.clone
   (self : parser.full.Parsed) : Result parser.full.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 546:9-546:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 550:9-550:14 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Parsed := {
@@ -68192,7 +73864,7 @@ def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 546:16-546:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 550:16-550:20 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Parsed := {
@@ -71269,20 +76941,6 @@ def scanner.escape.EscapeForm.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := scanner.escape.EscapeForm.Insts.CoreCloneClone
 }
 
-/-- [seedbed_typescript::scanner::escape::scan_unicode_escape]:
-    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 96:0-101:1
-    Visibility: public -/
-def scanner.escape.scan_unicode_escape
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (Option scanner.escape.UnicodeEscape)
-  := do
-  let o ← scanner.escape.escape_head bytes pos
-  match o with
-  | none => ok none
-  | some p =>
-    let (form, digits) := p
-    scanner.escape.finish_escape bytes form digits
-
 /-- [seedbed_typescript::scanner::identifier::{impl core::clone::Clone for seedbed_typescript::scanner::identifier::Place}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 49:9-49:14
     Visibility: public -/
@@ -71439,46 +77097,6 @@ def scanner.name.scan_private_identifier
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         (Option scanner.name.IdentifierName) (core.convert.FromSame
         error.LexError) residual
-
-/-- [seedbed_typescript::scanner::name::decode_name_unit]:
-    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 100:0-119:1 -/
-def scanner.name.decode_name_unit
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (Option scanner.identifier.IdentifierUnit)
-  := do
-  let r ← scanner.utf8.scan_source_character bytes pos
-  match r with
-  | core.result.Result.Ok o =>
-    match o with
-    | none => ok none
-    | some step =>
-      if step.value = 92#u32
-      then
-        let o1 ← scanner.escape.scan_unicode_escape bytes pos
-        match o1 with
-        | none => ok none
-        | some e =>
-          ok (some
-            { value := e.value, next := e.next, escape := (some e.form) })
-      else ok (some { value := step.value, next := step.next, escape := none })
-  | core.result.Result.Err _ => ok none
-
-/-- [seedbed_typescript::scanner::name::replay_unit]:
-    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 123:0-131:1
-    Visibility: public -/
-def scanner.name.replay_unit
-  (bytes : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize) :
-  Result (Option scanner.identifier.IdentifierUnit)
-  := do
-  if pos >= stop
-  then ok none
-  else
-    let o ← scanner.name.decode_name_unit bytes pos
-    match o with
-    | none => ok none
-    | some unit => if unit.next <= stop
-                   then ok o
-                   else ok none
 
 /-- [seedbed_typescript::scanner::number::scan_binary_integer]:
     Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 50:0-55:1
