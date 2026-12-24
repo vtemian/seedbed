@@ -5,20 +5,20 @@ namespace seedbed_typescript.parser.driver.type_parameter
 
 open Spec.TypeScript
 
-private theorem bound_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+private theorem bound_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (front : Full.TypeParamLead) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : head.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)
     (ext : full.Extends s t) (saved : head.saved = s.log.live)
-    (valid : type_parameter_name.Valid (specSource src) t head.lead front head.lead.stop.val)
+    (valid : type_parameter_name.Valid src.spec t head.lead front head.lead.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     bound src t head ⦃ next u => Delivers src (head.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.typeParamBound (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.typeParamBound src.spec
         ctx front head.lead.stop.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val))))
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val))))
       next u ⦄ := by
   unfold bound Full.typeParamBound
-  step as ⟨r, hs⟩
+  step with reader.scan_doc_spec src head.lead.stop .Normal t.mode as ⟨r, hs⟩
   simp only [specGoal, ← hm] at hs
   rw [← hs]
   cases r with
@@ -41,11 +41,11 @@ private theorem bind_front (x : Full.TypeParamLead) (p : Nat) (trace : Initial.D
     Initial.bindReply (.hit x p trace) next = Initial.prependReply trace (next x p) := by
   cases eq : next x p <;> simp [Initial.bindReply, eq, Initial.prependReply]
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .type_parameter ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_type_parameter _ rfl]
   unfold start

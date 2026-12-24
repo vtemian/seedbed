@@ -7,20 +7,20 @@ namespace seedbed_typescript.parser.driver.type_parameter
 
 open Spec.TypeScript
 
-private theorem accept_constraint (src : Slice U8) (s t : full.Parser) (head : Head)
+private theorem accept_constraint (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (front : Full.TypeParamLead) (p : cursor.Read) (v : Full.Node)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (ext : full.Extends s t) (saved : head.saved = s.log.live)
-    (valid : type_parameter_name.Valid (specSource src) t head.lead front head.lead.stop.val)
-    (means : full.Means (specSource src) t p.node.id v)
-    (lo : head.lead.start.val ≤ p.stop.val) (hi : p.stop.val ≤ (specSource src).length)
+    (valid : type_parameter_name.Valid src.spec t head.lead front head.lead.stop.val)
+    (means : full.Means src.spec t p.node.id v)
+    (lo : head.lead.start.val ≤ p.stop.val) (hi : p.stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     accept src t head .Constraint p ⦃ next u => Delivers src (head.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.typeParamAfterBound (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.typeParamAfterBound src.spec
         ctx front (readType src head ctx) (some (.inl v)) p.stop.val))) next u ⦄ := by
   simp only [accept, Full.typeParamAfterBound]
-  apply WP.spec_bind (scanner.scan_correct src p.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src p.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -29,23 +29,23 @@ private theorem accept_constraint (src : Slice U8) (s t : full.Parser) (head : H
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨ext, rfl⟩
   | Ok next =>
-    have resolved : full.resolveOptional (full.decode (specSource src) t.nodes.val) (some p.node.id) =
+    have resolved : full.resolveOptional (full.decode src.spec t.nodes.val) (some p.node.id) =
         some (some v) := Option.map_eq_some_iff.mpr ⟨v, means, rfl⟩
     exact complete_spec src s t head ctx front (some p.node.id) none (some (.inl v)) p.stop
       next first hm hc h h32 ih ext saved valid resolved rfl lo hi ht hs.symm
 
-theorem constraint_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+theorem constraint_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (front : Full.TypeParamLead) (first : Initial.Derivation)
     (keyword : token.Token) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (ext : full.Extends s t) (saved : head.saved = s.log.live)
-    (valid : type_parameter_name.Valid (specSource src) t head.lead front head.lead.stop.val)
+    (valid : type_parameter_name.Valid src.spec t head.lead front head.lead.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (hs : Initial.scan (specSource src) head.lead.stop.val .normal ctx.mode = .ok (specToken keyword)) :
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.lead.stop.val .normal = .ok (specToken keyword)) :
     constraint src t head keyword ⦃ next u => Delivers src (head.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.typeParamConstraint (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.typeParamConstraint src.spec
         ctx front head.lead.stop.val (specToken keyword)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val))))
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val))))
       next u ⦄ := by
   simp only [constraint, Full.typeParamConstraint, hc, type_word.invalid_escape_eq, Std.bind_ok,
     show (specToken keyword).span.stop = keyword.span.stop.val by rfl]
@@ -55,7 +55,7 @@ theorem constraint_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     exact Delivers.done ⟨ext, rfl⟩
   simp only [ite_eq_right escaped]
   apply WP.spec_bind (type_ahead.constraint_route_spec src t.mode ctx keyword.span.stop hm
-    (Initial.scan_valid hs).1.1.bounds.2)
+    (reader.scan_valid hs).1.1.bounds.2)
   intro route select
   rw [← select]
   cases route with
@@ -67,15 +67,15 @@ theorem constraint_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     | none =>
       simp only [specLex, Option.map]
       apply typed_spec src s t head ctx .Constraint "constrained" head.lead.stop.val keyword first
-        (fun n => Full.typeParamAfterBound (specSource src) ctx front (readType src head ctx)
+        (fun n => Full.typeParamAfterBound src.spec ctx front (readType src head ctx)
           (some (.inl n))) hm hc h ih ext saved ht hs
       intro u p v trace more means start upper tokens
       have mode := hm.trans (congrArg specMode more.1.symm)
-      have lo := valid.bounds.1.trans ((Initial.scan_valid hs).1.1.bounds.1.trans start)
+      have lo := valid.bounds.1.trans ((reader.scan_valid hs).1.1.bounds.1.trans start)
       exact accept_constraint src s u head ctx front p v trace mode hc h h32 ih (ext.trans more)
         saved (valid.grow more.2.2.1) means lo upper tokens
     | some look =>
-      have pick : Full.constraintRoute (specSource src) ctx keyword.span.stop.val =
+      have pick : Full.constraintRoute src.spec ctx keyword.span.stop.val =
           .ok (some (specToken look)) := select.symm
       have seen := (Full.constraintRoute_some pick).1
       simp only [specLex, Option.map]

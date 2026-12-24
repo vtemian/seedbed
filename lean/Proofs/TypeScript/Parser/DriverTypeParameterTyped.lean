@@ -9,20 +9,20 @@ namespace seedbed_typescript.parser.driver.type_parameter
 
 open Spec.TypeScript
 
-abbrev readType (src : Slice U8) (head : Head) (ctx : Initial.Context) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val .type ctx
+abbrev readType (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val .type ctx
 
-theorem typed_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem typed_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (phase : Phase) (label : String) (pos : Nat) (marker : token.Token)
     (first : Initial.Derivation) (next : Full.Node → Nat → Initial.Reply Full.Node)
     (hm : ctx.mode = specMode t.mode) (hc : head.q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src head.q.depth.val)
     (ext : full.Extends s t) (saved : head.saved = s.log.live)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (hs : Initial.scan (specSource src) pos .normal ctx.mode = .ok (specToken marker))
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos .normal = .ok (specToken marker))
     (accepted : ∀ (u : full.Parser) (p : cursor.Read) (v : Full.Node) (trace : Initial.Derivation),
-      full.Extends t u → full.Means (specSource src) u p.node.id v →
-      marker.span.stop.val ≤ p.stop.val → p.stop.val ≤ (specSource src).length →
+      full.Extends t u → full.Means src.spec u p.node.id v →
+      marker.span.stop.val ≤ p.stop.val → p.stop.val ≤ src.spec.bytes.length →
       u.log.tokens.map specToken = s.log.tokens.map specToken ++ trace.tokens →
       accept src u head phase p ⦃ k out => Delivers src (head.q.depth.val + 1)
         (nodePost src s (Initial.prependReply trace (next v p.stop.val))) k out ⦄) :
@@ -41,7 +41,7 @@ theorem typed_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Ini
   have written : full.Extends t w := full.Extends.append_log hv pushed
   apply Delivers.call (Nat.lt_succ_self _) (ih.cursorNode (s := w) (q := child) .«Type» rfl hm hc hv)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) marker.span.stop.val) w r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec marker.span.stop.val) w r u
     (readType src head ctx marker.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := written.trans more
@@ -63,8 +63,8 @@ theorem typed_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Ini
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, _, last, hit, value, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .type) rfl
-      (show marker.span.stop.val ≤ (specSource src).length from (Initial.scan_valid hs).1.1.bounds.2)
+    have progress := Full.Read.incremental_progress (r := .type) rfl
+      (show marker.span.stop.val ≤ src.spec.bytes.length from (reader.scan_valid hs).1.1.bounds.2)
       hit
     obtain ⟨p, read, rel⟩ := cursor.unpack_spec value progress.1.le
     rw [rel.end_eq] at hit progress

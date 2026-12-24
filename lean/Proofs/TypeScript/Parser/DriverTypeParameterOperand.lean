@@ -9,24 +9,24 @@ namespace seedbed_typescript.parser.driver.type_parameter
 
 open Spec.TypeScript
 
-private theorem finish_hit (src : Slice U8) (s t : full.Parser) (head : Head)
+private theorem finish_hit (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (front : Full.TypeParamLead) (first : Initial.Derivation)
     (keyword look : token.Token) (p : full.Parsed) (v : Full.Node) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : head.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)
     (ext : full.Extends s t) (saved : head.saved = s.log.live)
-    (valid : type_parameter_name.Valid (specSource src) t head.lead front head.lead.stop.val)
-    (means : full.Means (specSource src) t p.id v)
-    (lo : head.lead.start.val ≤ p.span.stop.val) (hi : p.span.stop.val ≤ (specSource src).length)
+    (valid : type_parameter_name.Valid src.spec t head.lead front head.lead.stop.val)
+    (means : full.Means src.spec t p.id v)
+    (lo : head.lead.start.val ≤ p.span.stop.val) (hi : p.span.stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (first.tokens ++ specToken keyword :: tr.tokens)) :
     finish src t ⟨head, keyword.span.stop, look.span.start, look.kind⟩ (.Ok (.Node p)) ⦃ next u =>
       Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
-        (Full.typeParamOperand (specSource src) ctx front head.lead.stop.val
+        (Full.typeParamOperand src.spec ctx front head.lead.stop.val
           (specToken keyword) (specToken look) (readType src head ctx)
           (.hit v p.span.stop.val tr)))) next u ⦄ := by
   simp only [finish, Full.typeParamOperand]
-  apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src p.span.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -37,7 +37,7 @@ private theorem finish_hit (src : Slice U8) (s t : full.Parser) (head : Head)
   | Ok next =>
     let marks := Full.typeParamTrace "expression" head.lead.stop.val (specToken keyword)
       p.span.stop.val tr
-    have expr : full.resolveOptional (full.decode (specSource src) t.nodes.val) (some p.id) =
+    have expr : full.resolveOptional (full.decode src.spec t.nodes.val) (some p.id) =
         some (some v) := by
       unfold full.Means at means
       rw [full.resolveOptional, means]
@@ -60,28 +60,28 @@ private theorem finish_hit (src : Slice U8) (s t : full.Parser) (head : Head)
       simp [op, failed]
       exact Delivers.done ⟨ext, rfl⟩
 
-theorem call_operand (src : Slice U8) (s t : full.Parser) (head : Head)
+theorem call_operand (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (front : Full.TypeParamLead) (first : Initial.Derivation)
     (keyword look : token.Token) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (ext : full.Extends s t) (saved : head.saved = s.log.live)
-    (valid : type_parameter_name.Valid (specSource src) t head.lead front head.lead.stop.val)
+    (valid : type_parameter_name.Valid src.spec t head.lead front head.lead.stop.val)
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (first.tokens ++ [specToken keyword]))
-    (hs : Initial.scan (specSource src) head.lead.stop.val .normal ctx.mode = .ok (specToken keyword))
-    (seen : Initial.scan (specSource src) keyword.span.stop.val .normal ctx.mode = .ok (specToken look)) :
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.lead.stop.val .normal = .ok (specToken keyword))
+    (seen : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes keyword.span.stop.val .normal = .ok (specToken look)) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
-      (Full.typeParamOperand (specSource src) ctx front head.lead.stop.val
+      (Full.typeParamOperand src.spec ctx front head.lead.stop.val
         (specToken keyword) (specToken look) (readType src head ctx)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val
           .unary_expression ctx keyword.span.stop.val))))
       (.Call (.Node .UnaryExpression) { head.q with pos := keyword.span.stop }
         (.Types (.TypeBound ⟨head, keyword.span.stop, look.span.start, look.kind⟩))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t { head.q with pos := keyword.span.stop } (.Node .UnaryExpression) ctx rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
+  change dispatch.StagePost (NodeValue src.spec) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val
       .unary_expression ctx keyword.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -110,8 +110,8 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (head : Head)
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, _, means⟩, tokens⟩ := reply
     have bounds : head.lead.stop.val ≤ keyword.span.stop.val ∧
-        keyword.span.stop.val ≤ (specSource src).length := (Initial.scan_valid hs).1.1.bounds
-    have progress := Full.incremental_progress (r := .unary_expression) rfl bounds.2 hit
+        keyword.span.stop.val ≤ src.spec.bytes.length := (reader.scan_valid hs).1.1.bounds
+    have progress := Full.Read.incremental_progress (r := .unary_expression) rfl bounds.2 hit
     rw [hit]
     simp only [resume, resume_type]
     exact finish_hit src s u head ctx front first keyword look p v tr mode hc h h32 ih grow saved

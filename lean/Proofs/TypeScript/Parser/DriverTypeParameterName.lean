@@ -28,19 +28,19 @@ theorem Valid.grow {lead : Lead} {front : Full.TypeParamLead}
   ⟨full.resolveOptionalItems_grow valid.mods hp, valid.ident.grow hp, valid.first,
     valid.cursor, valid.bounds⟩
 
-private theorem ident_committed
+private theorem ident_committed {src : Full.Read.Input}
     (hit : Full.typeModifiersReply src ctx pos d = .hit (some mods) q tr) :
-    Initial.run Full.grammar src d .identifier_reference ctx q ≠ .fail .miss := by
+    Full.Read.run Full.grammar src d .identifier_reference ctx q ≠ .fail .miss := by
   obtain ⟨item, hs, key⟩ := (Full.typeModifiersReply_some hit).2
   cases d with
   | zero => intro bad; cases bad
   | succ d =>
     unfold Full.typeParameterName at key
-    rw [Full.run_identifier_reference, hs, Full.nameReply, ite_eq_left key]
+    rw [Full.Read.run_identifier_reference, hs, Full.nameReply, ite_eq_left key]
     intro bad
     cases bad
 
-private theorem empty_trace (ext : full.Extends s t)
+private theorem empty_trace {src : Full.Read.Input} (ext : full.Extends s t)
     (hit : Full.typeModifiersReply src ctx pos d = .hit none q tr)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     t.log.tokens = s.log.tokens := by
@@ -51,11 +51,11 @@ private theorem empty_trace (ext : full.Extends s t)
   have gone : suffix = [] := by simpa using empty
   rw [← eq, gone, List.append_nil]
 
-private theorem start_spec {items : full.Items} {p : full.Parsed} {ident : Full.Node}
+private theorem start_spec {src : Full.Read.Input} {items : full.Items} {p : full.Parsed} {ident : Full.Node}
     {last : Initial.Derivation}
     (hit : Full.typeModifiersReply src ctx pos d = .hit (some mods) q tr)
     (resolved : full.ItemsRel src t items mods q)
-    (named : Initial.run Full.grammar src d .identifier_reference ctx q =
+    (named : Full.Read.run Full.grammar src d .identifier_reference ctx q =
       .hit ident p.span.stop.val last)
     (rel : full.NodeRel src t p ident p.span.stop.val) :
     parameter.start_byte t items ⦃ k =>
@@ -63,7 +63,7 @@ private theorem start_spec {items : full.Items} {p : full.Parsed} {ident : Full.
   obtain ⟨_, entry⟩ := (Full.typeModifiersReply_some hit).1
   rw [← Full.incremental_modifier_list (extra := fun _ => false)] at entry
   obtain ⟨_, _, _, _, hi, first, head, _, lt⟩ := Full.incremental_modifier_list_bounds entry
-  have progress := Initial.Ranks.run_progress Full.grammar_checked (r := .identifier_reference)
+  have progress := Full.Read.run_progress Full.grammar_checked (r := .identifier_reference)
     rfl hi named
   have ready : full.ItemsRel src t items mods items.span.stop.val := ⟨rfl, resolved.2⟩
   have hm : full.resolveOptionalItems src (full.decode src t.nodes.val) (some items) =
@@ -81,11 +81,11 @@ private theorem start_spec {items : full.Items} {p : full.Parsed} {ident : Full.
     rw [hk]
     exact lt.le.trans progress.1.le
 
-theorem read_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem read_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    read src s q ⦃ r t => full.Post (Valid (specSource src)) s r t
-      (Full.typeParamLead (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
+    read src s q ⦃ r t => full.Post (Valid src.spec) s r t
+      (Full.typeParamLead src.spec ctx q.pos.val q.depth.val) ⦄ := by
   unfold read Full.typeParamLead
   step with type_parameter_modifiers.read_spec src s q ctx hm hc h h32 as ⟨r, t, answer⟩
   obtain ⟨ext, post⟩ := answer
@@ -103,10 +103,10 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : I
     obtain ⟨values, _, tr, first, ⟨rfl, parts⟩, tokens⟩ := post
     have mode := hm.trans (congrArg specMode ext.1.symm)
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, first, Initial.bindReply]
-    step with primary.parse_identifier_reference_spec src t { q with pos }
+    step with primary.read_identifier_reference_spec src t { q with pos }
       ctx mode hc ext.2.1 h32 as ⟨r, u, answer⟩
-    change full.NodePost (specSource src) t r u
-      (Initial.run Full.grammar (specSource src) q.depth.val .identifier_reference ctx pos.val) at answer
+    change full.NodePost src.spec t r u
+      (Full.Read.run Full.grammar src.spec q.depth.val .identifier_reference ctx pos.val) at answer
     obtain ⟨more, result⟩ := answer
     have grow := ext.trans more
     cases r with
@@ -123,7 +123,7 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : I
       all_goals rw [result]; rfl
     | Ok p =>
       obtain ⟨ident, _, last, named, ⟨rfl, span, means⟩, trace⟩ := result
-      have rel : full.NodeRel (specSource src) u p ident p.span.stop.val := ⟨rfl, span, means⟩
+      have rel : full.NodeRel src.spec u p ident p.span.stop.val := ⟨rfl, span, means⟩
       simp only [Std.bind_ok, named, Initial.markReply]
       cases modifiers <;> cases values
       · erw [WP.spec_ok]

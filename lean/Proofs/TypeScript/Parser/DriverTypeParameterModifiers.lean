@@ -27,13 +27,13 @@ private theorem lead_eq (ctx : Initial.Context) (x : token.Token) :
   by_cases i : specTokenKind x.kind = .kwIn <;>
     by_cases c : specTokenKind x.kind = .kwConst <;> simp [i, c]
 
-theorem read_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem read_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    read src s q ⦃ r out => full.Post (Rel (specSource src) q.pos.val) s r out
-      (Full.typeModifiersReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
+    read src s q ⦃ r out => full.Post (Rel src.spec q.pos.val) s r out
+      (Full.typeModifiersReply src.spec ctx q.pos.val q.depth.val) ⦄ := by
   unfold read Full.typeModifiersReply
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro first hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -47,7 +47,7 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : I
     · erw [WP.spec_ok]
       exact ⟨.refl h, none, q.pos.val, {}, rfl, ⟨rfl, rfl⟩, by simp⟩
     let child := { q with context := full.project (ctx.enter .typeParameterModifiers) }
-    apply WP.spec_bind (modifier_list.parse_modifier_list_spec src s child
+    apply WP.spec_bind (modifier_list.read_modifier_list_spec src s child
       (ctx.enter .typeParameterModifiers) hm rfl h h32)
     rintro ⟨r, t⟩ ⟨ext, reply⟩
     dsimp only [child] at reply
@@ -62,7 +62,7 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : I
     | Ok items =>
       obtain ⟨mods, _, tr, hit, ⟨rfl, resolves⟩, tokens⟩ := reply
       simp only [hit]
-      apply WP.spec_bind (scanner.scan_correct src items.span.stop .Normal t.mode)
+      apply WP.spec_bind (reader.scan_doc_spec src items.span.stop .Normal t.mode)
       intro next hn
       simp only [specGoal, ext.1, ← hm] at hn
       rw [← hn]
