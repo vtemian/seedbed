@@ -90,8 +90,6 @@ theorem Ready.emit_spec (h : Ready src s t head ctx keyword ident first)
   · exact Delivers.done ⟨((h.ext.trans more).trans grow).trans ext, Or.inl size⟩
   apply Delivers.done
   refine ⟨((h.ext.trans more).trans grow).trans ext, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
-  change trace.view out.log.entries =
-    trace.view s.log.entries ++ (Full.HintReport.atom keyword ++ (first.observed ++ last.observed))
   simp [log, same, tokens, h.tokens]
 
 theorem Ready.bare_spec (h : Ready src s t head ctx keyword ident first) :

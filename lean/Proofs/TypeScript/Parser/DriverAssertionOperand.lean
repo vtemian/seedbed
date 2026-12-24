@@ -55,7 +55,7 @@ private theorem publish_assertion (src : reader.Input) (s u : full.Parser) (ctx 
   apply Delivers.done
   refine ⟨ext.trans grow, _, _, _, rfl, ⟨result, rfl, built⟩, ?_⟩
   rw [same]
-  exact tokens
+  simpa using tokens
 
 theorem call_asserted_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left right : token.Token) (id : full.NodeId) (ty : Full.Node)

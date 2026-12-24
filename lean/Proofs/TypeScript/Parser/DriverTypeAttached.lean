@@ -116,7 +116,8 @@ theorem Ready.call_spec (h : Ready src s t head ctx subjectNode first) :
     let last := { tr with marks :=
       ⟨owner, "arguments", head.inner.pos.val, span.stop.val⟩ :: tr.marks }
     refine h.finish_spec u span.stop (some items) (some v) last more
-      ⟨h.bounds.1.trans progress.1.le, rel.bound⟩ ?_ tokens
+      ⟨h.bounds.1.trans progress.1.le, rel.bound⟩ ?_
+        (by unfold last owner; cases head.query <;> simpa using tokens)
     rw [full.resolveOptionalItems, rel.inner.2]
     rfl
 
