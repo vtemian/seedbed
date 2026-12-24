@@ -61,6 +61,7 @@ theorem parameters_spec (all : Complete src file) (incoming : At src file h n)
     intro comma correct
     exact (WP.spec_ok _).mpr ⟨.some rfl owner, correct⟩
   | some present =>
+    simp only [Std.bind_assoc, Std.bind_ok]
     have inspect := parameter_spec all incoming on present list.count
     rw [count] at inspect
     apply WP.spec_bind inspect

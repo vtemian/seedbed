@@ -26,7 +26,9 @@ private theorem class_like_eq (k : Tag) : class_like k = ok k.view.classLike := 
 private theorem rejected_kind (k : Tag) (p : Policy) : rejected k p = ok (match p with
     | .Owner cls => k.view != .readonlyKeyword && !(cls && k.view == .staticKeyword)
     | .Parameter => k.view != .decorator) := by
-  rcases p with ⟨_ | _⟩ | _ <;> cases k <;> rfl
+  cases p with
+  | Owner cls => cases cls <;> cases k <;> rfl
+  | Parameter => rw [rejected, decorator_eq]; rfl
 
 private theorem rejected_eq {info : Header} (read : HeaderRel info n) (p : Policy) :
     rejected info.tag p = ok (p.view.reject n) := by
@@ -54,7 +56,7 @@ theorem in_class_spec (all : Complete src file)
 private theorem scan_modifiers_steps (all : Complete src file) (incoming : At src file h n)
     {slot : Usize} (pos : (n.kind.layout.map Full.Slot.name)[slot.val]? = some "modifiers")
     (policy : Policy) (i : Usize) :
-    scan_modifiers_loop file h slot policy i ⦃ r =>
+    scan_modifiers_loop i file h slot policy ⦃ r =>
       roles.Viewed r (((n.childrenAt "modifiers").drop i.val).find? policy.view.reject) ⦄ := by
   rw [scan_modifiers_loop]
   apply WP.spec_bind (roles.child_room_spec all incoming pos i)
