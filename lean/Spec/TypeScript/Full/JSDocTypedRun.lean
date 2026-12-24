@@ -80,13 +80,13 @@ theorem eval_jsdocTypedParameter :
   | fail => rfl
   | hit v q tr =>
     have on : enabled .jsdoc_parameter_type ⟨"optional", by decide⟩ ctx = true := rfl
-    simp only [Doc.eval_opt, Doc.eval_tag, on, ↓reduceIte, tok, Doc.eval, bindReply, jsdocEqual]
+    simp only [Doc.eval_opt, on, ↓reduceIte, tok, Doc.eval, bindReply, jsdocEqual]
     cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal with
     | error => rfl
     | ok eq =>
       by_cases yes : eq.kind = .equal
-      · simp [yes, markReply, optReply]
-      · simp [yes, markReply, optReply, Node.jsdocOptional, Derivation.append]
+      · simp [yes, optReply]
+      · simp [yes, optReply, Node.jsdocOptional, Derivation.append]
 
 theorem eval_jsdocParameterType :
     Doc.eval src.entry src.bytes call ctx pos jsdocParameterType = jsdocTypedReply src ctx pos call := by

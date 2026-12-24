@@ -1,4 +1,4 @@
-import Spec.TypeScript.Full.JSDocParameterRun
+import Spec.TypeScript.Full.TypeCloseRun
 import Spec.TypeScript.Full.JSDocItemRun
 
 namespace Spec.TypeScript.Full
@@ -38,8 +38,9 @@ theorem jsdocCollect_step (progress : ArrayProgress src read) :
           bindReply (commaAfterReply src ctx items v after) fun next _ =>
             if next.trailingComma then jsdocCollect src ctx start read next
             else jsdocListClose src ctx start next) := by
-  rw [jsdocCollect, commaCollect_step
-    (jsdocElement_progress (ctx := ctx.enter .type) progress).comma, jsdocElement]
+  have step : ArrayProgress src (jsdocElement src (ctx.enter .type) read) :=
+    jsdocElement_progress progress
+  rw [jsdocCollect, commaCollect_step step.comma, jsdocElement]
   cases read items.span.stop with
   | fail why => cases why <;> rfl
   | hit v q first =>

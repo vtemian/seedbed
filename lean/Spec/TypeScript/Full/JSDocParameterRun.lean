@@ -104,6 +104,7 @@ theorem eval_jsdocParameter :
       tok, Doc.eval, hs]
     rfl
   | ok t =>
+    dsimp only
     by_cases ht : t.kind = .kwThis
     · have chosen : t.kind = .kwThis ∨ t.kind = .kwNew := Or.inl ht
       rw [ite_eq_left chosen, ite_eq_left ht]
@@ -115,9 +116,9 @@ theorem eval_jsdocParameter :
       exact named (src := src) ⟨"new", by decide⟩ .kwNew rfl hs hn (by decide) _
     rw [named_miss (src := src) ⟨"new", by decide⟩ .kwNew rfl hs hn, Doc.eval_tag,
       ite_eq_left (by rfl), Doc.eval_mapWithContext, Doc.eval, eval_jsdocParameterStart (src := src) hs]
-    cases h : jsdocLead src ctx t <;>
+    cases jsdocLead src ctx t <;>
       cases hc : call .jsdoc_parameter_type ctx pos <;>
-      simp [h, hc, ht, hn, Doc.eval_ref, choiceReply, markReply, jsdocParameterFinish, Derivation.append]
+      simp [hc, ht, hn, Doc.eval_ref, choiceReply, markReply, jsdocParameterFinish, Derivation.append]
 
 theorem run_incremental_jsdoc_parameter (d : Nat) (on : extra .jsdoc_parameter = true) :
     Read.run (incremental extra) src (d + 1) .jsdoc_parameter ctx pos =
