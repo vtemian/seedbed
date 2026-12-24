@@ -334,7 +334,11 @@ flow/super_check__1.ts	ts	class_declaration.class	super_check.computed	11:16
 flow/super_check__2.ts	ts	class_declaration.class	super_check.computed	pass
 flow/super_check__3.ts	ts	super_keyword.token	super_check.call	26:31
 flow/super_check__4.ts	ts	super_keyword.token	super_check.call	pass
+flow/super_check__5.ts	ts	super_keyword.token	super_check.member	22:27
+flow/super_check__6.ts	ts	super_keyword.token	super_check.member	pass
 flow/super_check__1.tsx	tsx	class_declaration.class	super_check.computed	11:16
 flow/super_check__2.tsx	tsx	class_declaration.class	super_check.computed	pass
 flow/super_check__3.tsx	tsx	super_keyword.token	super_check.call	26:31
 flow/super_check__4.tsx	tsx	super_keyword.token	super_check.call	pass
+flow/super_check__5.tsx	tsx	super_keyword.token	super_check.member	22:27
+flow/super_check__6.tsx	tsx	super_keyword.token	super_check.member	pass
