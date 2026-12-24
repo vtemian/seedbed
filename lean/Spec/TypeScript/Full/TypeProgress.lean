@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadGrowth
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadValidity
 import Spec.TypeScript.Full.ConditionalTypeRun
 import Spec.TypeScript.Full.FunctionTypeRun
 import Spec.TypeScript.Full.ParameterListRun
@@ -7,13 +10,13 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-theorem type_progress {src : Source} {d pos stop : Nat} {ctx : Context} {v : Node}
+theorem type_progress {src : Read.Input} {d pos stop : Nat} {ctx : Context} {v : Node}
     {extra : Rule → Bool} {tr : Derivation}
     (onType : extra .type = true) (onFunction : extra .function_type = true)
     (onParameters : extra .type_parameters = true)
-    (hit : run (incremental extra) src d .type ctx pos = .hit v stop tr) :
-    pos < stop ∧ stop ≤ src.length := by
-  have le : pos ≤ src.length := by
+    (hit : Read.run (incremental extra) src d .type ctx pos = .hit v stop tr) :
+    pos < stop ∧ stop ≤ src.bytes.length := by
+  have le : pos ≤ src.bytes.length := by
     cases d with
     | zero => cases hit
     | succ d =>
@@ -27,11 +30,11 @@ theorem type_progress {src : Source} {d pos stop : Nat} {ctx : Context} {v : Nod
         | succ d =>
           rw [run_incremental_type_parameters d onParameters, typeParameterListReply,
             enclosedReply] at hit
-          cases hs : scan src pos .normal (ctx.enter .type).mode with
+          cases hs : Doc.Reader.scan ⟨(ctx.enter .type).mode, src.entry⟩ src.bytes pos .normal with
           | error => rw [hs] at hit; cases hit
           | ok =>
-            have bounds := (scan_valid hs).1.1.bounds
+            have bounds := (Read.scan_valid (src := src) hs).1.1.bounds
             exact Nat.le_trans bounds.1 bounds.2
-  exact incremental_progress (r := .type) rfl le hit
+  exact Read.incremental_progress (r := .type) rfl le hit
 
 end Spec.TypeScript.Full
