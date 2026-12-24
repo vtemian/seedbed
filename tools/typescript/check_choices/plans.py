@@ -48,7 +48,6 @@ def contextual_read(group):
 
 
 def contract(group, contextual=False):
-    ns = group.rust_ns.removeprefix("seedbed_typescript.")
     if contextual:
         return f"""∀ {{src : Slice U8}} {{file : source_file.SourceFile}}
     {{kind : parser.full.file.FileKind}} {{f : Full.SourceFile (specSource src) kind.spec}}
@@ -59,6 +58,7 @@ def contract(group, contextual=False):
     {contextual_read(group)} ⦃ r => check_stack.AllHits r
       (Full.{group.scope}.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄"""
+    ns = group.rust_ns.removeprefix("seedbed_typescript.") + ".plan"
     return f"""∀ {{src : Source}} {{file : source_file.SourceFile}}
     {{kind : parser.full.file.FileKind}} {{f : Full.SourceFile src kind.spec}}
     (_ : file.Valid src kind f) {{h : check_stack.Handle}} {{n : Full.Node}}
@@ -68,7 +68,7 @@ def contract(group, contextual=False):
 
 
 def bridge(group, plan):
-    ns = group.rust_ns
+    ns = group.rust_ns + ".plan"
     fun = group.fun
     scope = "Full." + group.scope
     ranks = dict(group.rows)

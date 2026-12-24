@@ -34,6 +34,8 @@ class CatalogueTests(unittest.TestCase):
         self.assertLess(spec.index('"first"'), spec.index('"second"'))
         self.assertIn("syntaxChecks.drop 1", spec)
         proof = files[generate.PROOF / "FullChoiceExampleCheck.lean"]
+        self.assertIn("namespace seedbed_typescript.check.example_check.plan", proof)
+        self.assertIn("check.example_check.plan.check_example_check file h", proof)
         self.assertIn("← plan_exact", proof)
         self.assertIn("priority := 2#usize", proof)
 
