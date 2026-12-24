@@ -1,0 +1,10 @@
+3:5: log argument 'message' is raw external text
+5:5: log argument 'joined' is raw external text
+7:5: log argument 'items[0]' is raw external text
+9:5: log argument 'copy' is raw external text
+11:5: log argument 'chosen' is raw external text
+13:5: log argument 'fallback' is raw external text
+15:5: log argument 'second' is raw external text
+18:5: log argument 'total' is raw external text
+20:9: log argument 'walrus' is raw external text
+21:5: log argument '(*joined,)' is raw external text

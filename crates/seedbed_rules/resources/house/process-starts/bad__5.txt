@@ -1,0 +1,3 @@
+app/other.py:1:1: subprocess starts a process outside the modules in owners.processes
+pyproject.toml:0:0: owners.processes names `app/*/media.py`, which covers nothing; delete the entry
+pyproject.toml:0:0: owners.processes names `app/gone.py`, which covers nothing; delete the entry

@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["app"]
+
+[tool.seedbed.owners]
+sql = ["app/db.py", "app/*/queries"]

@@ -2,3 +2,14 @@
 source = ["src/backend"]
 tests = ["tests"]
 scripts = ["scripts", "tools", "vendor"]
+settings = "backend.kernel.settings.settings"
+
+[tool.seedbed.owners]
+processes = [
+    "src/backend/kernel/tools/ffmpeg.py",
+    "src/backend/pipeline/steps/enhance/media.py",
+    "src/backend/pipeline/steps/probe/media.py",
+    "src/backend/pipeline/steps/stills/media.py",
+    "src/backend/pipeline/steps/transcribe/media.py",
+    "src/backend/runtime/hyperframes.py",
+]

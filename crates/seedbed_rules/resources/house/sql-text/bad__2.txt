@@ -1,0 +1,9 @@
+2:5: SQL text 'SELECT * FROM ￼'
+3:5: SQL text 'SELECT ￼ WHERE id = 1'
+4:5: SQL text 'UPDATE ￼ SET a = 1'
+5:5: SQL text 'DELETE FROM t'
+6:5: SQL text 'SELECT aaaaaaaaaa, bbbbbbbbbb, ccccccccc'
+7:5: SQL text "DELETE FROM t WHERE name = 'é\t'"
+8:5: SQL text 'SELECT * FROM ￼'
+9:5: SQL text 'SELECT ￼'
+10:5: SQL text 'select ￼ from ￼'

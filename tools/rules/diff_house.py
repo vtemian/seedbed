@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from corpus import CORPUS, HERE, ROOT, STDLIB, Library, export, pinned, projects, standard_library, tracked
-from expected import EXPECTED, REWORDED, Difference
+from expected import EXPECTED, RENAMED, REWORDED, Difference
 
 SEEDBED = ROOT / "target" / "debug" / "seedbed"
 LISTING = ROOT / "target" / "debug" / "examples" / "corpus"
@@ -70,6 +70,21 @@ def output(command: list[str], folder: Path) -> str:
     return done.stdout
 
 
+def survey(root: Path) -> list[dict]:
+    return [json.loads(line) for line in output([str(SEEDBED), "survey", "--format", "json"], root).splitlines()]
+
+
+def survey_without(root: Path, refused: set[str]) -> list[dict]:
+    config = root / "pyproject.toml"
+    written = config.read_text()
+    excluded = json.dumps(sorted(f"/{path}" for path in refused))
+    config.write_text(written.replace("[tool.seedbed]\n", f"[tool.seedbed]\nexclude = {excluded}\n", 1))
+    try:
+        return survey(root)
+    finally:
+        config.write_text(written)
+
+
 def load(name: str, root: Path, wanted: list[str]) -> Tree:
     roles: dict[str, str] = {}
     exempt: dict[str, frozenset[str]] = {}
@@ -79,11 +94,14 @@ def load(name: str, root: Path, wanted: list[str]) -> Tree:
             roles[subject] = detail
         else:
             exempt[subject] = frozenset(detail.split(",")) - {""}
-    found: dict[str, list[Row]] = {rule: [] for rule in exempt}
-    for line in output([str(SEEDBED), "survey", "--format", "json"], root).splitlines():
-        row = json.loads(line)
+    rows = survey(root)
+    refused = [(row["path"], row["line"], row["message"]) for row in rows if row["rule"] == SYNTAX_ERROR]
+    if refused:
+        rows = survey_without(root, {path for path, _, _ in refused})
+    found: dict[str, list[Row]] = {rule: [] for rule in exempt if rule != SYNTAX_ERROR}
+    for row in rows:
         found[row["rule"]].append((row["path"], row["line"], row["message"]))
-    return Tree(name, root, roles, exempt, found, found.pop(SYNTAX_ERROR), wanted)
+    return Tree(name, root, roles, exempt, found, refused, wanted)
 
 
 def trees(library: Library) -> list[Tree]:
@@ -194,7 +212,12 @@ def compare(rule: str, reference: Reference, tree: Tree) -> Result:
     answered, unread = ask(reference, tree, files)
     skipped = tree.exempt[rule]
     prefix = REWORDED.get(rule, "")
-    theirs = [(path, line, prefix + text) for path, line, text in answered if tree.roles.get(path) not in skipped]
+    old, new = RENAMED.get(rule, ("", ""))
+    theirs = [
+        (path, line, prefix + text.replace(old, new))
+        for path, line, text in answered
+        if tree.roles.get(path) not in skipped
+    ]
     ours = [row for row in tree.found[rule] if row[0] not in unread and tree.roles.get(row[0]) not in skipped]
     sides = {"seedbed": Counter(ours) - Counter(theirs), "reference": Counter(theirs) - Counter(ours)}
     explained: Counter[str] = Counter()

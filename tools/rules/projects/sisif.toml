@@ -8,3 +8,7 @@ tests = [
     "**/test_*.py",
 ]
 scripts = ["assets/studio/tools", "docs", "scripts"]
+settings = "django.conf.settings"
+
+[tool.seedbed.owners]
+processes = ["execution/commands.py"]

@@ -67,6 +67,16 @@ def outer():
     def inner(): a = b = c = d = e = f = g = h = i = 0
 ```
 
+## log-arguments
+
+### wider-reference-names
+
+The reference also treats `reply`, `message`, `exc`, `err`, `exception`, `detail`, `reason`,
+`command`, `line` and `data` as external text. The definition names six words: `output`, `text`,
+`error`, `body`, `stdout` and `stderr`. A name outside them is raw only when it is assigned from a
+raw value.
+`logger.info("%s", reason)`
+
 ## names
 
 ### name-as-written
@@ -92,3 +102,23 @@ The reference reports a suppression comment here and again in `check_noqa.py`. T
 to `no-suppressions`, so that one comment is one finding.
 
 `import os  # noqa: F401`
+
+## sql-text
+
+### f-string-piece
+
+The reference walks into an f-string and reports a literal piece of it beside the f-string, or
+after a hole. The rule reads an f-string as one text, so SQL that starts after a hole is not SQL
+text and one f-string is one finding.
+`f'INSERT INTO "t" VALUES({name})'`
+
+### later-string-on-the-line
+
+The reference reports each different SQL text of a line. The definition asks for one finding per
+line, and the rule reports the first.
+`expected = ["CREATE TABLE t(t)", "INSERT INTO t VALUES(1)"]`
+
+### listen-statement
+
+The reference has no shape for `LISTEN`, which the definition lists.
+`await connection.execute(f"LISTEN {channel}")`

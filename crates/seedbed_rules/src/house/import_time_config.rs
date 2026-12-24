@@ -1,0 +1,96 @@
+use seedbed_project::Role;
+use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, NodeList, Stmt};
+use seedbed_python_ast::Constant;
+use seedbed_python_semantic::Place;
+
+use crate::diagnostic::Diagnostics;
+use crate::house::written::{report, written};
+use crate::rule::{Check, Origin, Rule};
+use crate::run::FileContext;
+
+const EXEMPT: &str = "AUTH_USER_MODEL";
+const READ: &str = "settings read at import time; read it inside the function that needs it";
+const CALLED: &str = "settings() called at import time; call it inside a function body";
+
+pub(crate) const IMPORT_TIME_CONFIG: Rule = Rule {
+    name: "import-time-config",
+    summary: "project settings read while a module is imported",
+    advice: "read the setting inside the function that needs it",
+    origin: Origin::House,
+    exempt_roles: &[Role::Test, Role::Script, Role::Migration],
+    check: Check::File(check),
+};
+
+fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
+    let Some(accessor) = &file.config.settings else {
+        return;
+    };
+    for node in file.ast.nodes() {
+        let Some(message) = read(file, accessor, node) else {
+            continue;
+        };
+        if file.semantic.runs_on_import(Place::file(node)) {
+            let shown = written(file.ast, node);
+            report(found, file, node, format!("{shown}: {message}"));
+        }
+    }
+}
+
+fn read(file: &FileContext<'_>, accessor: &str, node: NodeId) -> Option<&'static str> {
+    match file.ast.kind(node) {
+        NodeKind::Expr(Expr::Attribute { value, attr, ctx }) => {
+            let read = is_read(file, node, *ctx)
+                && file.ast.identifier(*attr) != EXEMPT
+                && is_named(file, *value, accessor);
+            read.then_some(READ)
+        }
+        NodeKind::Expr(Expr::Call { func, args, .. }) => {
+            if is_named(file, *func, accessor) {
+                return Some(CALLED);
+            }
+            reads_by_getattr(file, accessor, *func, *args).then_some(READ)
+        }
+        NodeKind::Mod(_)
+        | NodeKind::Stmt(_)
+        | NodeKind::Expr(_)
+        | NodeKind::ExceptHandler(_)
+        | NodeKind::Pattern(_)
+        | NodeKind::TypeIgnore(_)
+        | NodeKind::TypeParam(_)
+        | NodeKind::Comprehension(_)
+        | NodeKind::Arguments(_)
+        | NodeKind::Arg(_)
+        | NodeKind::Keyword(_)
+        | NodeKind::Alias(_)
+        | NodeKind::WithItem(_)
+        | NodeKind::MatchCase(_) => None,
+    }
+}
+
+fn is_read(file: &FileContext<'_>, node: NodeId, context: ExprContext) -> bool {
+    let augmented = || {
+        file.ast.parent(node).is_some_and(|parent| {
+            matches!(
+                file.ast.kind(parent),
+                NodeKind::Stmt(Stmt::AugAssign { .. })
+            )
+        })
+    };
+    matches!(context, ExprContext::Load) || augmented()
+}
+
+fn is_named(file: &FileContext<'_>, node: NodeId, path: &str) -> bool {
+    file.semantic
+        .qualified_name(file.ast, Place::file(node))
+        .is_some_and(|name| name.is(path))
+}
+
+fn reads_by_getattr(file: &FileContext<'_>, accessor: &str, func: NodeId, args: NodeList) -> bool {
+    let [target, rest @ ..] = file.ast.list(args) else {
+        return false;
+    };
+    let exempt = rest.first().is_some_and(
+        |name| matches!(file.ast.constant(*name), Some(Constant::Text(text)) if text == EXEMPT),
+    );
+    !exempt && is_named(file, func, "builtins.getattr") && is_named(file, *target, accessor)
+}

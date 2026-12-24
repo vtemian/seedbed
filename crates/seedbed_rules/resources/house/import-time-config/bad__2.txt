@@ -1,0 +1,7 @@
+app/views.py:6:5: settings(): settings() called at import time; call it inside a function body
+app/views.py:7:5: module.settings(): settings() called at import time; call it inside a function body
+app/views.py:8:5: backend.kernel.settings.settings(): settings() called at import time; call it inside a function body
+app/views.py:9:5: read(): settings() called at import time; call it inside a function body
+app/views.py:10:17: settings(): settings() called at import time; call it inside a function body
+app/views.py:13:9: settings(): settings() called at import time; call it inside a function body
+app/views.py:17:14: settings(): settings() called at import time; call it inside a function body

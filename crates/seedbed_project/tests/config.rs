@@ -53,6 +53,36 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_settings_accessor() {
+        let text = seedbed("settings = \"django.conf.settings\"\n");
+        let config = Config::parse(&text).expect("the config is valid");
+        assert_eq!(config.settings.as_deref(), Some("django.conf.settings"));
+        let without = Config::parse(&seedbed("")).expect("the config is valid");
+        assert_eq!(without.settings, None);
+    }
+
+    #[test]
+    fn refuses_a_settings_accessor_that_is_not_a_dotted_name() {
+        for value in [
+            "",
+            "django..settings",
+            ".settings",
+            "settings()",
+            "a b",
+            "1x",
+        ] {
+            let text = seedbed(&format!("settings = \"{value}\"\n"));
+            assert_eq!(
+                refusal(&text),
+                format!(
+                    "pyproject.toml:3: `{value}` for `settings` in [tool.seedbed] \
+                     is not a dotted name"
+                )
+            );
+        }
+    }
+
+    #[test]
     fn reads_the_three_kinds_of_import_contract() {
         let config = Config::load(&resources().join("backend_layout")).expect("valid");
         let [layers, independence, forbidden] = config.contracts.as_slice() else {
@@ -114,8 +144,8 @@ mod tests {
             "pyproject.toml:4: unknown key `roots` in [tool.seedbed.imports]"
         );
         assert_eq!(
-            refusal(&seedbed("settings = \"apps/settings.py\"\n")),
-            "pyproject.toml:3: unknown key `settings` in [tool.seedbed]"
+            refusal(&seedbed("threshold = 4\n")),
+            "pyproject.toml:3: unknown key `threshold` in [tool.seedbed]"
         );
     }
 

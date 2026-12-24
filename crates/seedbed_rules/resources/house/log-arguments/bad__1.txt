@@ -1,0 +1,12 @@
+7:5: log argument 'command_output' is raw external text
+8:5: log argument 'stdout' is raw external text
+9:5: log argument 'result.stderr' is raw external text
+10:5: log argument 'result.body' is raw external text
+11:5: log argument '[last_error]' is raw external text
+12:5: log argument 'reply_text' is raw external text
+13:5: log argument 'f"got {page_body}"' is raw external text
+14:5: log argument 'probe_stderr' is raw external text
+15:5: log argument 'output' is raw external text
+16:5: log argument '"%s" % text' is raw external text
+19:1: log argument 'module_output' is raw external text
+20:26: log argument 'page_text' is raw external text

@@ -54,6 +54,7 @@ pub struct Config {
     pub scripts: Vec<PathPattern>,
     pub exclude: Vec<String>,
     pub owners: Owners,
+    pub settings: Option<String>,
     pub contracts: Vec<Contract>,
     pub allow: BTreeMap<String, BTreeMap<String, String>>,
     pub target: Option<PythonVersion>,
@@ -92,7 +93,7 @@ impl Config {
             return Err(ProjectError::MissingTable);
         };
         seedbed.allow_only(&[
-            "source", "tests", "scripts", "exclude", "owners", "imports", "allow",
+            "source", "tests", "scripts", "exclude", "settings", "owners", "imports", "allow",
         ])?;
         let config = Self {
             source: paths(&seedbed, "source")?,
@@ -100,6 +101,7 @@ impl Config {
             scripts: paths(&seedbed, "scripts")?,
             exclude: exclude(&seedbed)?,
             owners: owners(&seedbed)?,
+            settings: settings(&seedbed)?,
             contracts: contracts(&seedbed)?,
             allow: allow(&seedbed)?,
             target: target(&document)?,
@@ -177,6 +179,24 @@ fn exclude_pattern(pattern: &str) -> Option<String> {
         format!("/{rest}")
     };
     excludes_something(&anchored).then_some(anchored)
+}
+
+fn settings(seedbed: &Table<'_>) -> Result<Option<String>, ProjectError> {
+    let Some(name) = seedbed.string("settings")? else {
+        return Ok(None);
+    };
+    if name.split('.').all(is_identifier) {
+        return Ok(Some(name));
+    }
+    Err(seedbed.invalid("settings", &name, "is not a dotted name"))
+}
+
+fn is_identifier(part: &str) -> bool {
+    let mut characters = part.chars();
+    let starts = characters
+        .next()
+        .is_some_and(|first| first.is_alphabetic() || first == '_');
+    starts && characters.all(|next| next.is_alphanumeric() || next == '_')
 }
 
 fn owners(seedbed: &Table<'_>) -> Result<Owners, ProjectError> {
