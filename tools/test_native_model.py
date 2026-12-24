@@ -1643,6 +1643,10 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"targets.Track targets.{spec} ", inv.read_text())
                 self.assertEqual(proof.count(f"λ f. commas.end_comma (targets.{spec} f) "), 3)
                 self.assertEqual(proof.count(f"known.{child}-found.ensures.targets f"), 3)
+            elif module == "pattern":
+                instance = f"(commas.{spec}_at (patternentry.layer level))"
+                self.assertIn(f"((level : ℕ) → commas.Track {instance}", inv.read_text())
+                self.assertEqual(proof.count(f"λ level. commas.end_comma {instance} "), 3)
             else:
                 self.assertIn(f"commas.Track commas.{spec} ", inv.read_text())
                 self.assertEqual(proof.count(f"commas.end_comma commas.{spec} "), 3)
@@ -1668,6 +1672,8 @@ class ImplementationLinks(unittest.TestCase):
             if module == "target":
                 self.assertEqual(proof.count(f"known.{child}-found.ensures.targets f"), 4)
                 self.assertEqual(proof.count(f"known.repeat_{rule}-sequence.ensures.comma f"), 2)
+            elif module == "pattern":
+                self.assertEqual(proof.count(f"known.repeat_{rule}-sequence.ensures.comma level"), 2)
             self.assertEqual(proof.count(f"known.{child}-found.ensures.{label}"), 4)
             self.assertEqual(proof.count(f"known.repeat_{rule}-sequence.ensures.comma"), 2)
         self.assertEqual(proof.count("known.optional-end.ensures.model"), 4)
@@ -1727,7 +1733,8 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known = tuple_front "), 5)
-        self.assertEqual(proof.count("known = pattern_front "), 6)
+        self.assertEqual(proof.count("known = λ level. pattern_front (patternentry.layer level) "), 6)
+        self.assertIn("known.parse_maybe_sequence_pattern-found.ensures.gather level", proof)
         for rule in ("tuple_items", "parse_open_sequence_pattern"):
             miss = proof.split(rule + "-returns-then-not-at-clause-gather known =", 1)[1].split("\n\n", 1)[0]
             self.assertNotIn("ensures.gather", miss)

@@ -17,7 +17,8 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
 from Rattle.seedbed_python.specs.CommaLists use plan
-from Rattle.seedbed_python.specs.CommaLoop use Spec, named, maybe
+from Rattle.seedbed_python.specs.CommaLoop use Spec, named, maybe_at
+from Rattle.seedbed_python.specs.PatternOr use Closed
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.Extend use Front, code as vector
 from Rattle.seedbed_python.specs.FileTail use values, hit, deref
@@ -142,8 +143,11 @@ mod _ (g : Spec) (tail : ListRule) where
 abbrev pub tuple : Plan vector values
 tuple = front named parse-star-named-expressions
 
+abbrev pub pattern_at : Domain → Plan vector values
+pattern_at C = depth vector values (front (maybe_at C) parse_maybe_sequence_pattern)
+
 abbrev pub pattern : Plan vector values
-pattern = depth vector values (front maybe parse_maybe_sequence_pattern)
+pattern = pattern_at Closed
 
 abbrev pub Items : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
 Items = Claim vector values tuple-items tuple.1
@@ -152,10 +156,11 @@ pub tuple_front : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
     tuple.2 xs old new i d r → Items xs old new i d r
 tuple_front = prove vector values tuple-items tuple (λ j src s p d. tuple-items-eq_def src s p d j)
 
-abbrev pub Open : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Open = Claim vector values parse-open_sequence_pattern pattern.1
+mod _ (C : Domain) where
+  abbrev pub Open : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  Open = Claim vector values parse-open_sequence_pattern (pattern_at C).1
 
-pub pattern_front : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    pattern.2 xs old new i d r → Open xs old new i d r
-pattern_front = prove vector values parse-open_sequence_pattern pattern
-    (λ j src s p d. parse-open_sequence_pattern-eq_def src s p d j)
+  pub pattern_front : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      (pattern_at C).2 xs old new i d r → Open xs old new i d r
+  pattern_front = prove vector values parse-open_sequence_pattern (pattern_at C)
+      (λ j src s p d. parse-open_sequence_pattern-eq_def src s p d j)

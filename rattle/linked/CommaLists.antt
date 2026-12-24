@@ -19,7 +19,7 @@ from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, Nati
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
-from Rattle.seedbed_python.specs.CommaLoop use Spec, Rest, program, named, maybe, positional
+from Rattle.seedbed_python.specs.CommaLoop use Spec, Rest, program, named, maybe_at, positional_at
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.FileTail use values, hit
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, alt, leaf, prove
@@ -167,18 +167,19 @@ pub star_named_expressions_model : (xs : List ℕ) (old new : Parser) (i d : ℕ
 star_named_expressions_model = prove (Vec-coded ⦃cα = word_code⦄) values parse-star-named-expressions
     (plan named true) (λ j src s p b. TotalB.parse-star-named-expressions-eq_def src s p b j)
 
-abbrev pub maybe_sequence_pattern : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-maybe_sequence_pattern = Claim (Vec-coded ⦃cα = word_code⦄) values parse_maybe_sequence_pattern (plan maybe true).1
+mod _ (C : Domain) where
+  abbrev pub maybe_sequence_pattern : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  maybe_sequence_pattern = Claim (Vec-coded ⦃cα = word_code⦄) values parse_maybe_sequence_pattern (plan (maybe_at C) true).1
 
-pub maybe_sequence_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    (plan maybe true).2 xs old new i d r → maybe_sequence_pattern xs old new i d r
-maybe_sequence_pattern_model = prove (Vec-coded ⦃cα = word_code⦄) values parse_maybe_sequence_pattern
-    (plan maybe true) (λ j src s p b. TotalB.parse_maybe_sequence_pattern-eq_def src s p b j)
+  pub maybe_sequence_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      (plan (maybe_at C) true).2 xs old new i d r → maybe_sequence_pattern xs old new i d r
+  maybe_sequence_pattern_model = prove (Vec-coded ⦃cα = word_code⦄) values parse_maybe_sequence_pattern
+      (plan (maybe_at C) true) (λ j src s p b. TotalB.parse_maybe_sequence_pattern-eq_def src s p b j)
 
-abbrev pub positional_patterns : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-positional_patterns = Claim (Vec-coded ⦃cα = word_code⦄) values parse_positional_patterns (plan positional false).1
+  abbrev pub positional_patterns : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  positional_patterns = Claim (Vec-coded ⦃cα = word_code⦄) values parse_positional_patterns (plan (positional_at C) false).1
 
-pub positional_patterns_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    (plan positional false).2 xs old new i d r → positional_patterns xs old new i d r
-positional_patterns_model = prove (Vec-coded ⦃cα = word_code⦄) values parse_positional_patterns
-    (plan positional false) (λ j src s p b. TotalB.parse_positional_patterns-eq_def src s p b j)
+  pub positional_patterns_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      (plan (positional_at C) false).2 xs old new i d r → positional_patterns xs old new i d r
+  positional_patterns_model = prove (Vec-coded ⦃cα = word_code⦄) values parse_positional_patterns
+      (plan (positional_at C) false) (λ j src s p b. TotalB.parse_positional_patterns-eq_def src s p b j)

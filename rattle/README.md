@@ -2963,6 +2963,11 @@ reuses it after every comma. Each loop step retains both columns
 and checks the next child in the state returned by the previous one.
 This applies to both mapping entries and class keywords.
 
+The comma loops for positional patterns and possibly starred patterns
+also retain the index across the first child and all advancing hits.
+The open sequence requires a comma after the first child. A miss in
+the tail produces a singleton, while an error propagates unchanged.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

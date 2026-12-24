@@ -155,12 +155,21 @@ named = (early.parse-star-named-expression, star.1, later.repeat-star-named-expr
     later.repeat-star-named-expression-loop, (λ j src s b q. TotalA.repeat-star-named-expression-eq_def src s b q j),
     λ j src s b q. later.repeat-star-named-expression-loop-eq_def src s b q j)
 
-abbrev pub maybe : Spec
-maybe = (later.parse_maybe_star-pattern, Maybe (Single Closed), later.repeat_maybe_star-pattern,
+abbrev pub maybe_at : Domain → Spec
+maybe_at C = (later.parse_maybe_star-pattern, Maybe (Single C), later.repeat_maybe_star-pattern,
     later.repeat_maybe_star-pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_maybe_star-pattern-eq_def src s b q j),
     λ j src s b q. later.repeat_maybe_star-pattern-loop-eq_def src s b q j)
 
-abbrev pub positional : Spec
-positional = (early.parse-pattern, Single Closed, later.repeat_positional_pattern,
+abbrev pub positional_at : Domain → Spec
+positional_at C = (early.parse-pattern, Single C, later.repeat_positional_pattern,
     later.repeat_positional_pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_positional_pattern-eq_def src s b q j),
     λ j src s b q. later.repeat_positional_pattern-loop-eq_def src s b q j)
+
+abbrev pub maybe : Spec
+maybe = maybe_at Closed
+
+abbrev pub positional : Spec
+positional = positional_at Closed
+
+abbrev pub PatternRepeat : (Domain → Spec) → Domain → List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+PatternRepeat g C = Repeat (g C)

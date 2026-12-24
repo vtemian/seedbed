@@ -2082,8 +2082,8 @@ COMMA_LOOPS = (
     ("target", "del_target", "parse_del_target", "lookup", "deleting"),
     ("target", "star_target", "parse_star_target", "lookup", "target"),
     ("expression", "star_named_expression", "parse_star_named_expression", "named", "named"),
-    ("pattern", "maybe_star_pattern", "parse_maybe_star_pattern", "model 0", "maybe"),
-    ("pattern", "positional_pattern", "parse_pattern", "model 0", "positional"),
+    ("pattern", "maybe_star_pattern", "parse_maybe_star_pattern", "model level", "maybe"),
+    ("pattern", "positional_pattern", "parse_pattern", "model level", "positional"),
 )
 
 
@@ -2106,6 +2106,11 @@ def comma_loops(target):
     use = ("use Rattle.seedbed_python.specs.CommaLoop as commas\n"
            "use Rattle.seedbed_python.specs.TargetLoop as targets\n")
     inv = use + invariants.read_text()
+    layers = "use Rattle.seedbed_python.specs.PatternEntry as patternentry\n"
+    if layers not in inv:
+        inv = layers + inv
+    if layers not in lib.read_text():
+        use += layers
     text = link.replace_once(lib.read_text(), needs, "from Prim.Native.Nat use ◌+◌\n" + use + needs)
     for module, rule, child, label, spec in COMMA_LOOPS:
         name = f"repeat_{rule}"
@@ -2123,11 +2128,19 @@ def comma_loops(target):
         bind = "λ f. " if indexed else ""
         track = "(known.loop-state.invariant.1 f)" if indexed else "known.loop-state.invariant.1"
         item = target_item(rule, repeat=True) if indexed else f"known.{child}-found.ensures.{label}"
-        ensure_model(target, f"parser/{module}", signature, model, f"Repeat {model.lower()}.{spec}",
-                     (*args, "state.new"), recursive=True, label="comma")
+        contract = f"Repeat {model.lower()}.{spec}"
+        invariant = f"{alias}.Track {alias}.{spec} {initial} now.state.old now.sequence"
+        if module == "pattern":
+            bind = "λ level. "
+            instance = f"(commas.{spec}_at (patternentry.layer level))"
+            track = "(known.loop-state.invariant.1 level)"
+            invariant = f"((level : ℕ) → commas.Track {instance} {initial} now.state.old now.sequence)"
+            contract = f"PatternRepeat commaloop.{spec}_at"
+        ensure_model(target, f"parser/{module}", signature, model, contract, (*args, "state.new"),
+                     recursive=True, label="comma", domain=native_edges.PATTERN_LEVEL if module == "pattern" else None)
         old = f"""{prefix} = record {{
   loop-state = λ now. Preserves now.args.state.old now.state.old;"""
-        stronger = old[:-1] + f" ×\n      {alias}.Track {alias}.{spec} {initial} now.state.old now.sequence;"
+        stronger = old[:-1] + f" ×\n      {invariant};"
         inv = link.replace_once(inv, old, stronger)
         current = """known.loop-state.state
     (record { items = known.loop-state.sequence-items; end = known.loop-state.sequence-end })"""
@@ -4925,7 +4938,7 @@ def class_patterns(target):
     })
     plain = close("v pats", """(known.empty_pairs.result, known.empty_pairs.ensures.model,
             grind only (pos, cls, pats, known.class_node.ensures.model))""")
-    head(rules[1], "Plain", child("parse_positional_patterns", "gather", 2, plain))
+    head(rules[1], "Plain", child("parse_positional_patterns", "gather 0", 2, plain))
     named = close("w keys", """grind only (pos, cls, keys, known.new.ensures.value, no_class_patterns,
             known.class_node.ensures.model)""")
     head(rules[2], "Keywords", child("parse_keyword_patterns", "model 0", 2, named))
@@ -4933,7 +4946,7 @@ def class_patterns(target):
     mixed = {k: f"(λ v pats. inl (grind default_tactic, {v}))"
              for k, v in child("parse_keyword_patterns", "model 0", 3, last).items()}
     mixed["-then-not-at"] = "(λ v pats. inr (grind default_tactic))"
-    head(rules[3], "Mixed", child("parse_positional_patterns", "gather", 2, mixed))
+    head(rules[3], "Mixed", child("parse_positional_patterns", "gather 0", 2, mixed))
     name = "parse_class_pattern"
     cases = native_choices.evidence(rules, choice_evidence)
     paths(target, "parser/pattern", name, pattern_signature(name), "ClassPatterns", "Choice", "class_choice_model",
@@ -5258,7 +5271,7 @@ def pattern_sequence(target):
              grind only (known.deref.ensures.value, known.in_{tag}-patterns.is,
                  known.add_list-patterns.ensures.model), {end})))"""
     child = "parse_open_sequence_pattern"
-    calls = child_call(child, finish, f"known.{child}-found.ensures.gather")
+    calls = child_call(child, finish, f"known.{child}-found.ensures.gather 0")
     sequence = {k: f"(λ p pos. {term})" for k, term in calls.items()}
     choices = native_choices.descending(choice_evidence("patterns_sequence", "known.parse_pattern.ensures.model 0"))
     for name, signature, result, proof, facts in (
@@ -5462,7 +5475,8 @@ def dotted_alias(target):
 def comma_lists(target):
     lists = ("del_targets", "star_targets_list_seq", "star_named_expressions", "maybe_sequence_pattern", "positional_patterns")
     for (module, rule, child, label, spec), name in zip(COMMA_LOOPS, lists, strict=True):
-        loop = f"known.repeat_{rule}-sequence.ensures.comma" + (" f" if module == "target" else "")
+        index = {"target": " f", "pattern": " level"}.get(module, "")
+        loop = f"known.repeat_{rule}-sequence.ensures.comma{index}"
         outcomes = {}
         for suffix, tag, branch in (("-in_err-sequence", "Err", "in_err-sequence"), ("", "Ok", "in_ok-sequence")):
             finish = "(grind default_tactic)"
@@ -5482,7 +5496,8 @@ def comma_lists(target):
         fn = "parse_" + name
         signature = pattern_signature(fn).replace("Step<NodeId>", "Step<Vec<NodeId>>")
         paths(target, f"parser/{module}", fn, signature, model, name, name + "_model",
-              tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence, label="gather")
+              tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence, label="gather",
+              domain=native_edges.PATTERN_LEVEL if module == "pattern" else None)
 
 
 def target_lists(target):
@@ -5961,7 +5976,7 @@ def target_atoms(target):
               evidence=expression_depth(cases))
 
 
-def front_calls(first, label, rest):
+def front_calls(first, label, rest, index=""):
     tail = {
         "-in_err-found-2": "inl (known.in_err-found-2.field-0, known.in_err-found-2.is, refl, refl)",
         "": """inr (elim known.match-found-2.branch [
@@ -5974,7 +5989,7 @@ def front_calls(first, label, rest):
     finish = {"-then-not-at": "inr (grind default_tactic)"}
     for path, end in tail.items():
         call = f"known.{rest}-found"
-        finish[path] = f"inl (grind default_tactic, ({call}.result, {call}.ensures.gather, {end}))"
+        finish[path] = f"inl (grind default_tactic, ({call}.result, {call}.ensures.gather{index}, {end}))"
     return child_call(first, finish, f"known.{first}-found.ensures.{label}")
 
 
@@ -6017,16 +6032,17 @@ def sequence_front(target):
     for module, name, first, label, rest, result, proof in (
         ("expression", "tuple_items", "parse_star_named_expression", "named",
          "parse_star_named_expressions", "Items", "tuple_front"),
-        ("pattern", "parse_open_sequence_pattern", "parse_maybe_star_pattern", "model 0",
+        ("pattern", "parse_open_sequence_pattern", "parse_maybe_star_pattern", "model level",
          "parse_maybe_sequence_pattern", "Open", "pattern_front"),
     ):
-        cases = front_calls(first, label, rest)
+        cases = front_calls(first, label, rest, " level" if module == "pattern" else "")
         signature = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Vec<NodeId>>"
         if module == "pattern":
             signature = pattern_signature(name).replace("Step<NodeId>", "Step<Vec<NodeId>>")
             cases = native_choices.descending(cases)
         paths(target, f"parser/{module}", name, signature, "SequenceFront", result, proof,
-              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, label="gather")
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, label="gather",
+              domain=native_edges.PATTERN_LEVEL if module == "pattern" else None)
 
 
 def import_names(target):

@@ -134,7 +134,7 @@ def evidence(module, child, node):
                 | inl way ↦ grind default_tactic
                 | inr way ↦ grind default_tactic
               ], {end}))"""
-    index = " f" if module == "target" else ""
+    index = {"target": " f", "pattern": " 0"}.get(module, "")
     facts = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
     for path, outcome in calls.items():
         facts[path] = f"""(λ ready. inl (grind default_tactic, (known.borrow-{child}.new, known.{child}-found.result,
