@@ -1,5 +1,7 @@
 import Proofs.TypeScript.Parser.FullRecord
-import Spec.TypeScript.Full.JsxFragmentRun
+import Proofs.TypeScript.Parser.ParserLogical
+import Spec.TypeScript.Full.ReadValidity
+import Spec.TypeScript.Full.ReadJsxDelimiter
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.jsx_delimiter
@@ -26,12 +28,12 @@ private theorem delimiter_expected (closing : Bool) :
       specTokenKind k = (if closing then .lessSlash else .less) := by
   cases closing <;> exact ⟨_, rfl, rfl⟩
 
-theorem delimiter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem delimiter_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (closing : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    delimiter src s q closing ⦃ r out => full.NodePost (specSource src) s r out
-      (if closing then Initial.run Full.grammar (specSource src) q.depth.val .jsx_closing_fragment ctx q.pos.val
-       else Initial.run Full.grammar (specSource src) q.depth.val .jsx_opening_fragment ctx q.pos.val) ⦄ := by
+    delimiter src s q closing ⦃ r out => full.NodePost (specSource src.src) s r out
+      (if closing then Full.Read.run Full.grammar src.spec q.depth.val .jsx_closing_fragment ctx q.pos.val
+       else Full.Read.run Full.grammar src.spec q.depth.val .jsx_opening_fragment ctx q.pos.val) ⦄ := by
   unfold delimiter
   split
   next =>
@@ -39,11 +41,11 @@ theorem delimiter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     cases closing <;> exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    have answer : (if closing then Full.jsxDelimiterReply (specSource src) ctx q.pos.val true
-        else Full.jsxDelimiterReply (specSource src) ctx q.pos.val false) =
-        Full.jsxDelimiterReply (specSource src) ctx q.pos.val closing := by cases closing <;> rfl
-    rw [hd, Full.run_jsx_closing_fragment, Full.run_jsx_opening_fragment, answer,
-      Full.jsxDelimiterReply, hm, hc]
+    have answer : (if closing then Full.Read.jsxDelimiterReply src.spec ctx q.pos.val true
+        else Full.Read.jsxDelimiterReply src.spec ctx q.pos.val false) =
+        Full.Read.jsxDelimiterReply src.spec ctx q.pos.val closing := by cases closing <;> rfl
+    rw [hd, Full.Read.run_jsx_closing_fragment, Full.Read.run_jsx_opening_fragment, answer,
+      Full.Read.jsxDelimiterReply, hm, hc]
     obtain ⟨m, log, nodes⟩ := s
     cases m
     · simp [specMode]
@@ -53,14 +55,14 @@ theorem delimiter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp [specMode, hg]
     step as ⟨first, hl⟩
     rw [hg'] at hl
-    simp only [specMode] at hl
+    simp only [specMode, Full.Read.scan] at hl
     rw [← hl]
     cases first with
     | Err e =>
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok left =>
-      have lo := (primary.scanned_bounds (x := left) hl.symm).1
+      have lo := (reader.scanned_bounds (src := specSource src.src) (x := left) hl.symm).1
       obtain ⟨expected, hk, hk'⟩ := delimiter_expected closing
       simp only [hk, kind_ne, Std.bind_ok, specScan, hk',
         show (specToken left).kind = specTokenKind left.kind by rfl]
@@ -70,16 +72,16 @@ theorem delimiter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         exact ⟨.refl h, rfl, rfl⟩
       simp only [ite_eq_left hl', Bool.false_eq_true, ↓reduceIte]
       step as ⟨second, hr⟩
-      simp only [specGoal, specMode] at hr
+      simp only [specGoal, specMode, Full.Read.scan] at hr
       rw [show (specToken left).span.stop = left.span.stop.val by rfl, ← hr]
       cases second with
       | Err e =>
         rw [WP.spec_ok]
         exact ⟨.refl h, rfl⟩
       | Ok right =>
-        have bounds := (Initial.scan_valid (t := specToken right) hr.symm).1.1.bounds
+        have bounds := (Full.Read.scan_valid (src := src.spec) (t := specToken right) hr.symm).1.1.bounds
         have cover : left.span.start.val ≤ right.span.stop.val ∧
-            right.span.stop.val ≤ (specSource src).length := ⟨Nat.le_trans lo bounds.1, bounds.2⟩
+            right.span.stop.val ≤ (specSource src.src).length := ⟨Nat.le_trans lo bounds.1, bounds.2⟩
         simp only [specScan, show specTokenKind .Greater = .greater by rfl,
           show (specToken right).kind = specTokenKind right.kind by rfl]
         by_cases hr' : specTokenKind right.kind = .greater
@@ -109,18 +111,36 @@ theorem delimiter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
           · rw [full.decodeNode, ite_eq_left cover]; rfl
           · simp [secondLog, firstLog]
 
+theorem read_jsx_opening_fragment_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_jsx_opening_fragment src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .jsx_opening_fragment ctx q.pos.val) ⦄ :=
+  delimiter_spec src s q false ctx hm hc h h32
+
+theorem read_jsx_closing_fragment_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_jsx_closing_fragment src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .jsx_closing_fragment ctx q.pos.val) ⦄ :=
+  delimiter_spec src s q true ctx hm hc h h32
+
 theorem parse_jsx_opening_fragment_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_jsx_opening_fragment src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .jsx_opening_fragment ctx q.pos.val) ⦄ :=
-  delimiter_spec src s q false ctx hm hc h h32
+      (Initial.run Full.grammar (specSource src) q.depth.val .jsx_opening_fragment ctx q.pos.val) ⦄ := by
+  rw [parse_jsx_opening_fragment]
+  simpa only [reader.Input.run_plain] using
+    read_jsx_opening_fragment_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 theorem parse_jsx_closing_fragment_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_jsx_closing_fragment src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .jsx_closing_fragment ctx q.pos.val) ⦄ :=
-  delimiter_spec src s q true ctx hm hc h h32
+      (Initial.run Full.grammar (specSource src) q.depth.val .jsx_closing_fragment ctx q.pos.val) ⦄ := by
+  rw [parse_jsx_closing_fragment]
+  simpa only [reader.Input.run_plain] using
+    read_jsx_closing_fragment_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jsx_delimiter
