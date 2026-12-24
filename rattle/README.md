@@ -3016,6 +3016,11 @@ The literal starts after the opening brace and ends one byte before
 the debug boundary, with subtraction stopping at zero. The literal
 comes first in the joined list. The outer range keeps both boundaries.
 
+`linked/BuildField.antt` compares `build_field` and `build_interpolation`.
+Both read the conversion, advance over the closing brace and allocate
+the value node. A debug field continues from the resulting parser state.
+The interpolation also preserves the original expression text range.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

@@ -4171,6 +4171,25 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual(f"known.{call}.ensures.model" in body, i < count)
 
 
+    def test_build_fields_only_add_debug_text_after_the_value_node_succeeds(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.build_fields(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        for name, node, debug in (("field", "formatted", "debug_end-stop"),
+                                  ("interpolation", "interpolation", "debug_pair")):
+            prefix = f"parser-string-build_{name}-returns"
+            for branch in (f"-in_err-{node}", "-then-not-debug", ""):
+                key = f"{prefix}{branch}-clause-model known = "
+                body = proof.split(key)[1].split("\n\n")[0]
+                self.assertIn("known.conversion_code-conversion.ensures.model", body)
+                self.assertIn(f"known.add_node-{node}.ensures.model", body)
+                self.assertEqual(f"known.{debug}.ensures.model" in body, not branch)
+
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

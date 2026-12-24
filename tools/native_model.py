@@ -6067,6 +6067,36 @@ def debug_pair(target):
           evidence=cases)
 
 
+def build_fields(target):
+    field = """fn build_field(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    close: usize,
+    field: &Field,
+) -> Step<NodeId>"""
+    template = "fn build_interpolation(source: &[u8], state: &mut Parser, template: &Template) -> Step<NodeId>"
+    for name, header, model, node, params, debug in (
+        ("build_field", field, "Formatted", "formatted", ("pos", "close", "field.now"), debug_evidence()),
+        ("build_interpolation", template, "Interpolation", "interpolation", ("template.now",),
+         {"": "known.debug_pair.ensures.model"}),
+    ):
+        def create(status, tag, tail):
+            value = f"known.in_{status}-{node}"
+            return f"""(grind default_tactic, known.conversion_code-conversion.result,
+        known.conversion_code-conversion.ensures.model, known.borrow-add_node.new, ({tag} {value}.field-0),
+        grind only (known.end.is, {value}.is, known.add_node-{node}.ensures.model), {tail})"""
+
+        cases = {
+            f"-in_err-{node}": create("err", "Err", "(refl, known.end-state)"),
+            "-then-not-debug": create("ok", "Ok", "inr (grind default_tactic)"),
+        }
+        for suffix, evidence in debug.items():
+            cases[suffix] = create("ok", "Ok", f"inl (grind default_tactic, {evidence})")
+        paths(target, "parser/string", name, header, "BuildField", model, name + "_model",
+              tuple(k for k in cases if k), ("source.now", "state.old", "state.new", *params), evidence=cases)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8569,6 +8599,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
                "PieceCount", "TextPieces", "NodeValues", "StringDisplay", "FullFormat", "FieldInfo", "DebugPair",
+               "BuildField",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8780,6 +8811,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     full_format(target)
     field_info(target)
     debug_pair(target)
+    build_fields(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)
