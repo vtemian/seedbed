@@ -626,7 +626,7 @@ const statements = statementCases(parser.get('parseStatement'))
 const declarations = declarationCases(parser.get('parseDeclarationWorker'))
 const primary = primaryCases(parser.get('parsePrimaryExpression'))
 const nonArray = nonArraySyntax(parser)
-function atomPredicates({ explicit, keyword, literal, star, question, stop, identifier }) {
+function atomPredicates({ explicit, keyword, literal, star, question, stop, identifier, assertion }) {
   const k = ts.SyntaxKind
   const groups = { Explicit: explicit, Keyword: keyword, Literal: literal, Star: star, Question: question, Stop: stop }
   return [
@@ -643,6 +643,14 @@ function atomPredicates({ explicit, keyword, literal, star, question, stop, iden
     `Receiver k line = k ≡ ${k.IsKeyword} × line ≡ false`, '',
     'abbrev pub Assertion : ℕ → Bool → Type 0',
     `Assertion k line = ${identifier} ≤ k × line ≡ false`, '',
+    'abbrev pub Subject : ℕ → Type 0',
+    `Subject k = (k ≡ ${k.ThisKeyword}) ⊎ Name false false k`, '',
+    'abbrev pub Reserved : ℕ → Type 0',
+    `Reserved k = ${k.FirstReservedWord} ≤ k × k ≤ ${k.LastReservedWord}`, '',
+    ...Object.entries({ ...assertion, privateToken: k.PrivateIdentifier, receiver: k.ThisKeyword,
+      assertsToken: k.AssertsKeyword, isToken: k.IsKeyword, identifier }).flatMap(([name, value]) => [
+      `abbrev pub ${name} : ℕ`, `${name} = ${value}`, ''
+    ]),
     'abbrev pub Function : ℕ → Type 0',
     `Function k = k ≡ ${k.OpenParenToken}`, '',
     'abbrev pub Key : Bool → Bool → ℕ → ℕ → ℕ → Type 0',

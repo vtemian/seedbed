@@ -419,6 +419,9 @@ test('atomic types distinguish literal and prefix children and the six question 
   assert.deepEqual(atoms.star, [42, 67])
   assert.deepEqual(atoms.question, [58, 61])
   assert.deepEqual(atoms.stop, [28, 20, 22, 32, 64, 52])
+  assert.deepEqual(atoms.assertion, {
+    subjectNode: 198, predicateNode: 183, privateError: 18016, reservedError: 1359, nameError: 1003
+  })
   function change(name, from, to) {
     const source = parser.get(name).getText().replace(from, to)
     assert.notEqual(source, parser.get(name).getText())
@@ -430,6 +433,9 @@ test('atomic types distinguish literal and prefix children and the six question 
   assert.throws(() => change('parseJSDocNonNullableType', 'parseNonArrayType', 'parseType'), /parseJSDocNonNullableType/)
   assert.throws(() => change('parseParenthesizedType', '22', '24'), /parseParenthesizedType/)
   assert.throws(() => change('parseLiteralTypeNode', '41', '40'), /parseLiteralTypeNode/)
+  assert.throws(() => change('inYieldContext', '16384', '65536'), /inYieldContext/)
+  assert.throws(() => change('parseIdentifier', 'isIdentifier2()', 'isBindingIdentifier()'), /parseIdentifier/)
+  assert.throws(() => change('createIdentifier', 'isReservedWord ?', '!isReservedWord ?'), /createIdentifier/)
 })
 
 test('primary tokens follow rescans, guarded branches and fallthrough', () => {

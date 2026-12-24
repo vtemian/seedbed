@@ -944,6 +944,53 @@ function typeRoots(token, action) {
   }
 }
 
+function assertionSyntax(parser) {
+  const k = ts.SyntaxKind
+  const flags = ts.NodeFlags
+  conditionalProduction(parser)
+  if (flags.TypeExcludesFlags !== (flags.YieldContext | flags.AwaitContext)) {
+    throw Error('Expected type entry to clear yield and await contexts')
+  }
+  for (const name of ['YieldContext', 'AwaitContext']) {
+    checkProduction(parser, 'in' + name, '', `return inContext(${flags[name]});`)
+  }
+  checkProduction(parser, 'parseIdentifier', 'diagnosticMessage privateIdentifierDiagnosticMessage',
+    'return createIdentifier(isIdentifier2(), diagnosticMessage, privateIdentifierDiagnosticMessage);')
+  checkProduction(parser, 'createIdentifier', 'isIdentifier3 diagnosticMessage privateIdentifierDiagnosticMessage', `
+    if (isIdentifier3) {
+      identifierCount++;
+      const pos = scanner2.hasPrecedingJSDocLeadingAsterisks() ? scanner2.getTokenStart() : getNodePos();
+      const originalKeywordKind = token();
+      const text = internIdentifier(scanner2.getTokenValue());
+      const hasExtendedUnicodeEscape = scanner2.hasExtendedUnicodeEscape();
+      nextTokenWithoutCheck();
+      return finishNode(factoryCreateIdentifier(text, originalKeywordKind, hasExtendedUnicodeEscape), pos);
+    }
+    if (token() === ${k.PrivateIdentifier}) {
+      parseErrorAtCurrentToken(privateIdentifierDiagnosticMessage ||
+        Diagnostics.Private_identifiers_are_not_allowed_outside_class_bodies);
+      return createIdentifier(true);
+    }
+    if (token() === ${k.Unknown} && scanner2.tryScan(() => scanner2.reScanInvalidIdentifier() === ${k.Identifier})) {
+      return createIdentifier(true);
+    }
+    identifierCount++;
+    const reportAtCurrentPosition = token() === ${k.EndOfFileToken};
+    const isReservedWord = scanner2.isReservedWord();
+    const msgArg = scanner2.getTokenText();
+    const defaultMessage = isReservedWord ?
+      Diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here : Diagnostics.Identifier_expected;
+    return createMissingNode(${k.Identifier}, reportAtCurrentPosition, diagnosticMessage || defaultMessage, msgArg);`)
+  const subject = ts.factory.createThisTypeNode()
+  const predicate = ts.factory.createTypePredicateNode(ts.factory.createToken(k.AssertsKeyword), subject, undefined)
+  return {
+    subjectNode: subject.kind, predicateNode: predicate.kind,
+    privateError: ts.Diagnostics.Private_identifiers_are_not_allowed_outside_class_bodies.code,
+    reservedError: ts.Diagnostics.Identifier_expected_0_is_a_reserved_word_that_cannot_be_used_here.code,
+    nameError: ts.Diagnostics.Identifier_expected.code
+  }
+}
+
 export function atomicTypes(parser, cases = nonArraySyntax(parser)) {
   const k = ts.SyntaxKind
   const stop = [k.CommaToken, k.CloseBraceToken, k.CloseParenToken, k.GreaterThanToken, k.EqualsToken, k.BarToken]
@@ -985,7 +1032,7 @@ export function atomicTypes(parser, cases = nonArraySyntax(parser)) {
     literal: select(([root], n) => root === k.LiteralType && n !== k.MinusToken),
     star: select(([root]) => root === k.JSDocAllType),
     question: select(([root]) => root === k.JSDocUnknownType),
-    stop, identifier: declarationNames(parser).identifier
+    stop, identifier: declarationNames(parser).identifier, assertion: assertionSyntax(parser)
   }
 }
 

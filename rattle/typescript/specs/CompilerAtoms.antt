@@ -31,6 +31,42 @@ Receiver k line = k ≡ 142 × line ≡ false
 abbrev pub Assertion : ℕ → Bool → Type 0
 Assertion k line = 80 ≤ k × line ≡ false
 
+abbrev pub Subject : ℕ → Type 0
+Subject k = (k ≡ 110) ⊎ Name false false k
+
+abbrev pub Reserved : ℕ → Type 0
+Reserved k = 83 ≤ k × k ≤ 118
+
+abbrev pub subjectNode : ℕ
+subjectNode = 198
+
+abbrev pub predicateNode : ℕ
+predicateNode = 183
+
+abbrev pub privateError : ℕ
+privateError = 18016
+
+abbrev pub reservedError : ℕ
+reservedError = 1359
+
+abbrev pub nameError : ℕ
+nameError = 1003
+
+abbrev pub privateToken : ℕ
+privateToken = 81
+
+abbrev pub receiver : ℕ
+receiver = 110
+
+abbrev pub assertsToken : ℕ
+assertsToken = 131
+
+abbrev pub isToken : ℕ
+isToken = 142
+
+abbrev pub identifier : ℕ
+identifier = 80
+
 abbrev pub Function : ℕ → Type 0
 Function k = k ≡ 21
 
