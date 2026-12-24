@@ -126,7 +126,14 @@ pub(super) fn row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
         .into_iter()
         .collect::<io::Result<Vec<_>>>()?
         .join(",");
-    let mut row = format!(r#"{{"first":{first},"all":[{all}],"visits":[{visits}]}}"#);
+    let indicator = super::file_indicator(parsed.state(), parsed.indicator())?;
+    let reparsed = parsed.reparsed();
+    let dynamic = parsed.possibly_contains_dynamic_import();
+    let meta = parsed.possibly_contains_import_meta();
+    let mut row = format!(
+        "{{\"first\":{first},\"all\":[{all}],\"visits\":[{visits}],\
+         \"reparsed\":{reparsed},\"indicator\":{indicator},\"hints\":[{dynamic},{meta}]}}"
+    );
     super::super::append_trace(&mut row, parsed.trace())?;
     Ok(row)
 }

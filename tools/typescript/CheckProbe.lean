@@ -56,6 +56,7 @@ private def result (active : CheckMask) (fixture : Bool) (src : Source) (kind : 
   let .ok file := parseFile src kind | return .str "parse error"
   let all := candidates syntaxChecks file.env file.tree
   let enabled := indexedIssues (rankedChecks active) file.env file.tree
+  let hints := sourceHints file.first
   let trace := file.trace.tokens.map fun t => (t.goal.name, t.row)
   let details := if fixture then
       [("marks", toJson (file.trace.marks.map markJson)),
@@ -64,6 +65,8 @@ private def result (active : CheckMask) (fixture : Bool) (src : Source) (kind : 
   return .mkObj ([("suite", answers all file.stackCheck),
     ("active", answers enabled (checkActive active file.env file.tree)),
     ("visits", toJson ((file.tree.visits []).map visitJson)),
+    ("indicator", toJson (file.indicator.map spanJson)),
+    ("hints", toJson (hints.dynamic, hints.importMeta)),
     ("reparsed", toJson (needsReparse file.first)), ("trace", toJson trace)] ++ details)
 
 def main (ids : List String) : IO Unit := do

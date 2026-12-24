@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { checks, offset } from './fixtures.mjs'
 import { projectFull } from './full_tree.mjs'
+import { ts } from './oracle.mjs'
 import { compareRows } from './rules.mjs'
 import { compareTrace } from './scanner.mjs'
 import { sourceView } from './source.mjs'
@@ -58,7 +59,7 @@ function rawRow(sample, file, layouts, result, input) {
   compareTrace(file, trace)
   const tree = projectFull(file, layouts)
   assert.deepEqual(preorder(tree), nodes, 'Lean and compiler tree kinds or ranges differ')
-  const indicator = file.externalModuleIndicator ? sourceView(file).span(file.externalModuleIndicator) : null
+  const { indicator } = result
   return { label: 'raw ' + path, input: input.replace('full/checks/', 'full/source_file/'),
     tree: { file: tree, indicator, reparsed }, trace }
 }
@@ -98,7 +99,13 @@ export function checkedRows(samples, modes, enabled) {
     if (fixture) rows.push(rawRow(samples[i], file, layouts, result, input))
     const label = name + ' ' + JSON.stringify(file.text)
     assert.ok(Array.isArray(result.visits) && result.visits.length >= 2, 'SourceFile and EOF must be visited')
-    const tree = { all, first: result.active.first, visits: result.visits }
+    const indicator = file.externalModuleIndicator ? sourceView(file).span(file.externalModuleIndicator) : null
+    const hints = [Boolean(file.flags & ts.NodeFlags.PossiblyContainsDynamicImport),
+      Boolean(file.flags & ts.NodeFlags.PossiblyContainsImportMeta)]
+    assert.deepEqual(result.indicator, indicator, label)
+    assert.deepEqual(result.hints, hints, label)
+    const tree = { all, first: result.active.first, visits: result.visits,
+      reparsed: result.reparsed, indicator, hints }
     rows.push({ label, input, tree, trace: result.trace })
     return result
   }

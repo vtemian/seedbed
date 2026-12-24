@@ -51,6 +51,8 @@ import { parseBytes, sourceView } from './source.mjs'
 const enumId = 'enum_member_check.private_name'
 const mixed = 'const missing; enum E { #x }'
 const afterAwait = 'await(x); f<T>+x; export enum E { #x }'
+const viaMeta = 'await(x); import("m"); import.meta; enum E { #x }'
+const cleanMeta = 'await(x); import("m"); import.meta; enum E { x }'
 
 const pairs = [
   ...orderCases,
@@ -97,6 +99,9 @@ const pairs = [
   [enumId, 18024, 'enum E { #x, #y }', [[9, 11], [13, 15]], 'enum E { x, y }'],
   [enumId, 18024, '/*🍐*/ enum E { #𝒙 = 1 }', '#𝒙', 'enum E { "#𝒙" = 1 }'],
   [enumId, 18024, afterAwait, '#x', 'await(x); f<T>+x; export enum E { x }'],
+  [enumId, 18024, viaMeta, '#x', cleanMeta],
+  [enumId, 18024, 'declare namespace N { enum E { #x } }', '#x',
+    'declare namespace N { enum E { x } }'],
   ['variable_binding.missing_initializer', 1155, mixed, 'missing',
     'const missing = 1; enum E { x }'],
   ['jsdoc_type_check.documentation_only', 8020, 'let x:*;', '*', 'let x:any;'],
@@ -172,6 +177,11 @@ function compareSample(sample, file, result, reversed, enabled) {
     assert.ok(suite.all[0][1][0] > suite.first[1][0], 'Expected later outer issue before inner issue')
   }
   if (text === afterAwait) assert.ok(result.reparsed, 'Expected the post-await tree')
+  if (text === viaMeta || text === cleanMeta) {
+    assert.ok(result.reparsed, 'Expected a module reparse through import.meta')
+    assert.deepEqual(result.hints, [true, true])
+    assert.deepEqual(result.indicator, view.span(file.statements[2].expression))
+  }
   if (text === mixed) {
     assert.equal(suite.first[0], id)
     if (!enabled.includes(id)) assert.equal(active.first[0], enumId)
