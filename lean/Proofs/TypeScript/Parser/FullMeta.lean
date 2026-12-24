@@ -39,7 +39,7 @@ private theorem meta_publish {s t : full.Parser} {src : Source} {ctx : Initial.C
   have hs := rel.1
   subst stop
   rw [Full.metaFinish]
-  refine full.push_node_spec grow h32 decode ?_ tokens
+  refine full.push_node_spec grow h32 decode ?_ (by simpa using tokens)
   rw [rel.2.1]
   rfl
 

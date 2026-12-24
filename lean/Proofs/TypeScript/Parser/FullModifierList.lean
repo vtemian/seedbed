@@ -18,7 +18,7 @@ theorem read_modifier_list_spec (src : reader.Input) (s : full.Parser) (q : full
   next =>
     step as ⟨d, hd⟩
     rw [show q.depth.val = d.val + 1 by scalar_tac, Full.Read.run_modifier_list, Full.Read.modifierListReply]
-    apply full.Post.tagged
+    refine full.Post.tagged ?_
     unfold Full.Read.modifierChunkReply
     let inner := { q with depth := d }
     step with modifier.read_modifier_spec src s inner ctx hm hc h h32 as ⟨r, t, hp⟩

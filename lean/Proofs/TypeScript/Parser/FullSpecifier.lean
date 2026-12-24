@@ -13,27 +13,31 @@ theorem specifier_parts_spec (src : reader.Input) (s : full.Parser) (q : full.Re
     specifier_parts src s q ⦃ r out => full.Post (PartRel (specSource src.src)) s r out
       (Full.Read.specifierPartsReply src.spec ctx q.pos.val q.depth.val importing) ⦄ := by
   unfold specifier_parts Full.Read.specifierPartsReply Full.Read.specifierBranches
-  apply full.Post.choice (full.Post.tagged (attempt_spec src s q true true ctx hm hc h h32))
+  apply full.Post.choice (full.Post.tagged (quiet := by cases importing <;> decide)
+    (attempt_spec src s q true true ctx hm hc h h32))
   · intro r t hn
     cases r with
     | Ok => rfl
     | Err e => cases e <;> first | contradiction | rfl
   intro t ht vt
   have mt : ctx.mode = specMode t.mode := by rw [ht, hm]
-  apply full.Post.choice (full.Post.tagged (attempt_spec src t q false true ctx mt hc vt h32))
+  apply full.Post.choice (full.Post.tagged (quiet := by cases importing <;> decide)
+    (attempt_spec src t q false true ctx mt hc vt h32))
   · intro r u hn
     cases r with
     | Ok => rfl
     | Err e => cases e <;> first | contradiction | rfl
   intro u hu vu
   have mu : ctx.mode = specMode u.mode := by rw [hu, mt]
-  apply full.Post.choice (full.Post.tagged (attempt_spec src u q true false ctx mu hc vu h32))
+  apply full.Post.choice (full.Post.tagged (quiet := by cases importing <;> decide)
+    (attempt_spec src u q true false ctx mu hc vu h32))
   · intro r v hn
     cases r with
     | Ok => rfl
     | Err e => cases e <;> first | contradiction | rfl
   intro v hv vv
-  exact full.Post.tagged (attempt_spec src v q false false ctx (by rw [hv, mu]) hc vv h32)
+  exact full.Post.tagged (quiet := by cases importing <;> decide)
+    (attempt_spec src v q false false ctx (by rw [hv, mu]) hc vv h32)
 
 theorem specifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (importing : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
