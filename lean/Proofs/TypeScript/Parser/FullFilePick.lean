@@ -70,6 +70,7 @@ theorem pick_spec (h : Ready src original plan s p c)
     cases aligned with
     | cons _ _ start _ =>
       have hi := entries.index
+      dsimp only
       rw [keep]
       step as ⟨entry, he⟩
       subst entry
@@ -92,7 +93,6 @@ theorem pick_spec (h : Ready src original plan s p c)
         erw [WP.spec_ok]
         refine ⟨x.item, .keep hx, start, ?_, copied, rfl, ok, by simp, by rw [Ready.rows, eq, hx]⟩
         exact ⟨valid.node.1, valid.node.2.1, valid.node.2.2.grow h.nodes⟩
-      all_goals contradiction
   | @reparse i xs entries =>
     simp only [file.request_eq, Std.bind_ok]
     let q : full.Request := ⟨pos, plan.depth, full.project (Full.FilePass.reparse.context plan.kind.spec)⟩
@@ -106,11 +106,26 @@ theorem pick_spec (h : Ready src original plan s p c)
         Full.selection_retry_hit h.regular scanned ne e start pass⟩
     | Err err =>
       rcases result.2 with limit | ⟨reason, why, rfl, syn, failed⟩
-      · rcases limit.resources with rfl | rfl <;>
-          simp only [file.at_token, Std.bind_ok, WP.spec_ok] <;> exact .inl limit
+      · have retained : ∀ (code : error.ParseError),
+            file.Limit (specSource src) plan.depth.val (.Parse code) →
+            file.at_token code t.span.start = ok code := by
+          intro code limited
+          rcases limited.resources with eq | eq <;> cases eq <;> rfl
+        cases err with
+        | Pending target => exact False.elim (limit.no_pending target rfl)
+        | Parse code =>
+          change (do
+            let actual ← file.at_token code t.span.start
+            ok (core.result.Result.Err (dispatch.StageError.Parse actual), out))
+            ⦃ r out => PickPost h r out ⦄
+          rw [retained code limit, Std.bind_ok, WP.spec_ok]
+          exact .inl limit
       obtain ⟨r, hr, found⟩ := file.at_token_eq (t := t) syn
-      simp only [hr, Std.bind_ok]
-      erw [WP.spec_ok]
+      change (do
+        let actual ← file.at_token reason t.span.start
+        ok (core.result.Result.Err (dispatch.StageError.Parse actual), out))
+        ⦃ r out => PickPost h r out ⦄
+      rw [hr, Std.bind_ok, WP.spec_ok]
       exact .inr ⟨r, _, rfl, found, Full.selection_retry_fail h.regular scanned ne failed⟩
 
 end seedbed_typescript.parser.full.file_reparse

@@ -87,8 +87,9 @@ private theorem loop_spec (src : Slice U8) (first : file.FirstPass) (d : Nat)
           erw [WP.spec_ok]
           exact .inr ⟨_, _, rfl, syn, by rw [tokenEq]⟩
       case none.none =>
-        step with alloc.vec.Vec.push_spec values first.entries.val[i.val].item.id
-          (by scalar_tac) as ⟨ids, added⟩
+        have room : values.val.length < Usize.max := by scalar_tac
+        apply WP.spec_bind (alloc.vec.Vec.push_spec values first.entries.val[i.val].item.id room)
+        intro ids added
         step as ⟨j, hj⟩
         have endPos := x.item.progress.2
         rw [next_stop] at stop
@@ -98,7 +99,6 @@ private theorem loop_spec (src : Slice U8) (first : file.FirstPass) (d : Nat)
           (by simp [trace]))
         intro answer post
         exact Answer.unshift post
-      all_goals contradiction
 
 private theorem original_items_spec {src : Slice U8} {first : file.FirstPass}
     {xs : Full.FirstRows (specSource src) first.kind.spec}

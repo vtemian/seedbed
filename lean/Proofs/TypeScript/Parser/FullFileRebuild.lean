@@ -14,7 +14,8 @@ private def rebuilt (plan : Plan) (s : full.Parser) :
   | .Ok (items, eof) => .Ok ⟨plan.kind, s, items, eof, plan.entries,
       some (plan.original, plan.candidates.val.head?)⟩
 
-private theorem loop_spec (h : Ready src original plan s p c)
+private theorem loop_spec {s : full.Parser} {p : Point}
+    {c : Full.FileCursor (specSource src) plan.kind.spec} (h : Ready src original plan s p c)
     (values : alloc.vec.Vec full.NodeId)
     (before : List (Full.FileElement (specSource src) plan.kind.spec))
     (nodes : full.Resolved (specSource src) s values.val (before.map Full.FileElement.node))
@@ -40,7 +41,7 @@ private theorem loop_spec (h : Ready src original plan s p c)
       · simp only [same]
         exact h.nodes
       · rw [List.append_nil]
-        exact represents_items h.bound (nodes.grow (by rw [same]; exact List.prefix_refl _))
+        exact represents_items h.bound (nodes.grow (by rw [same]))
       · simp [traceEq, trace]
     | SelectedStatement id next =>
       obtain ⟨item, e, taken, rfl, pos, ready⟩ := result
@@ -48,15 +49,20 @@ private theorem loop_spec (h : Ready src original plan s p c)
         rw [pos, ← taken.node.1, ← taken.start]
         exact e.progress.1
       step with alloc.vec.Vec.push_spec values item.id (by scalar_tac) as ⟨ids, pushed⟩
-      apply WP.spec_mono (loop_spec ready ids (before ++ [e]) ?_ ?_ ?_)
-      · rintro ⟨answer, dest⟩ valid
-        rw [taken.select]
-        exact Answer.unshift valid
-      · rw [pushed, List.map_append]
-        exact (nodes.grow taken.nodes).push taken.node.2.2
-      · simp [taken.trace, trace]
-      · rw [pushed, List.length_append, List.length_singleton]
-        exact Nat.succ_le_of_lt (Nat.lt_of_le_of_lt size progress)
+      rw [taken.select]
+      apply WP.spec_mono (loop_spec ready ids (before ++ [e])
+        (by rw [pushed, List.map_append]; exact (nodes.grow taken.nodes).push taken.node.2.2)
+        (by simp [taken.trace, trace])
+        (by rw [pushed, List.length_append, List.length_singleton]
+            exact Nat.succ_le_of_lt (Nat.lt_of_le_of_lt size progress)))
+      rintro ⟨answer, dest⟩ valid
+      have rows : ready.rows = Full.selectionRows true e.stop e.progress.2
+          (Full.nextCursor true c e.stop) := by
+        unfold Ready.rows
+        congr 1
+        rw [pos, taken.node.1]
+      rw [rows] at valid
+      exact Answer.unshift valid
 termination_by (specSource src).length - p.pos.val
 decreasing_by
   exact Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le progress ready.bound) progress
@@ -103,7 +109,7 @@ private theorem first_candidate_spec (plan : Plan) :
     have full : alloc.vec.Vec.is_empty plan.candidates = ok false := by
       simp [alloc.vec.Vec.is_empty, alloc.vec.Vec.length, h]
     have index : 0 < plan.candidates.val.length := by simp [h]
-    rw [full, Std.bind_ok]
+    simp only [full, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
     step as ⟨hit, eq⟩
     simp [eq, h]
 
