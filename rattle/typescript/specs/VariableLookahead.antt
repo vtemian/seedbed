@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, false, cond, eqb, inl, inr, refl, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Skip
 from Rattle.seedbed_typescript.specs.RawDriver use look, safe
@@ -24,7 +25,7 @@ Starts loop a =
 pub first : {a : Parser} {k : ℕ} → Nth a 1 k → (look a.source.now a.token.end).0.kind ≡ k
 first {a} d =
     let t = look a.source.now a.token.end in
-    nth {p = a} (t.0, next here t.2, refl) d
+    nth {p = a} (t.0, next here (doc.raw-read.1 t.2), refl) d
 
 following : {s : List ℕ} {a b : Token} {line : Bool} → Following s a b line →
     let t = look s a.end in

@@ -425,7 +425,8 @@ parser-impl-Parser-a-nth-loop-count-init known = (grind, grind, grind, predict.h
 pub parser-impl-Parser-a-nth-loop-count-preserved {𝓁} : parser-impl-Parser-a-nth-loop-count-preserved-goal {𝓁}
 parser-impl-Parser-a-nth-loop-count-preserved known =
     (grind, grind, grind with_elements,
-       rw known.count.is (predict.next known.loop-count.invariant.3 known.significant-token.ensures.trace.0))
+       rw known.count.is (predict.next known.loop-count.invariant.3
+           (known.significant_in-next.result.2, known.significant_in-next.ensures.scan.0)))
 
 pub parser-expression-contextual_operand-returns-clause-prediction {𝓁} :
     parser-expression-contextual_operand-returns-clause-prediction-goal {𝓁}

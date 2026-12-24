@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use List, ℕ, Bool, length, false, ◌↔◌, ◌⊎◌, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, inl, inr
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Tokens use Previous, Significant
 from Rattle.seedbed_typescript.specs.Lexeme use Look
@@ -34,14 +35,14 @@ skip x y = grind only (following x.0.1 y.0.1, x.1, y.1)
 pub emit : {a b c : Parser} {k : ℕ} → Emit k a b → Emit k a c → b ≡ c
 emit x y = grind only (following x.0.1 y.0.1, x.1, y.1)
 
-steps : {s : List ℕ} {p : Token} {n m : ℕ} {t u : Token} →
-    Steps s p n t → Steps s p m u → n ≡ m → t ≡ u
+steps : {s : List ℕ} {mode : ℕ → Bool} {p : Token} {n m : ℕ} {t u : Token} →
+    Steps s p mode n t → Steps s p mode m u → n ≡ m → t ≡ u
 steps here here _ = refl
 steps here (next _ _) eq = absurd (grind only (eq))
 steps (next _ _) here eq = absurd (grind only (eq))
 steps (next x h) (next {line = l} y k) eq =
     let same = steps x y (grind only (eq)) in
-    (look.unique {b = l} h (rw same k)).0
+    (doc.agree {b = l} h (rw same k)).0
 
 pub nth : {p : Parser} {n k l : ℕ} → Nth p n k → Nth p n l → k ≡ l
 nth x y = grind only (steps x.1 y.1 refl, x.2, y.2)
@@ -54,7 +55,7 @@ first-kind (octal {t = u} x _ _ _ eq) = (u, x, grind only (eq))
 pub predict : {p b : Parser} {k : ℕ} → Nth p 1 k → Next p b → k ≡ b.token.kind
 predict {p} x y =
     let step = first-kind y.1 in
-    nth {p = p} x (step.0, next here step.1, step.2)
+    nth {p = p} x (step.0, next here (doc.raw-read.1 step.1), step.2)
 
 abbrev pub Prediction : Parser → ℕ → ℕ → Type 0
 Prediction p n k =
@@ -107,19 +108,19 @@ pub emit-exact : {a b : Parser} {k : ℕ} →
     Emit k a b ↔ (Selected a b × b ≡ close (mark a) k (emitted k a b.token b.line))
 emit-exact = (λ d. (picked d.0, d.1), λ d. (recover d.0, d.1))
 
-pub data Distance (s : List ℕ) (first : Token) : ℕ → Token → Type 0 where
-    zero : Distance s first 0 first
+pub data Distance (s : List ℕ) (first : Token) (mode : ℕ → Bool) : ℕ → Token → Type 0 where
+    zero : Distance s first mode 0 first
     one : {n : ℕ} {a b : Token} {line : Bool} →
-        Distance s first n a → look.Inspected s a.end false b line → Distance s first (n + 1) b
+        Distance s first mode n a → doc.Inspected s a.end (mode a.end) b line → Distance s first mode (n + 1) b
 
-distance : {s : List ℕ} {p : Token} {n : ℕ} {t : Token} → Steps s p n t → Distance s p n t
+distance : {s : List ℕ} {mode : ℕ → Bool} {p : Token} {n : ℕ} {t : Token} → Steps s p mode n t → Distance s p mode n t
 distance here = zero
-distance (next pre d) = one (distance pre) (look.inspected.0 d)
+distance (next pre d) = one (distance pre) (doc.inspected.0 d)
 
-follow : {s : List ℕ} {p : Token} {n : ℕ} {t : Token} → Distance s p n t → Steps s p n t
+follow : {s : List ℕ} {mode : ℕ → Bool} {p : Token} {n : ℕ} {t : Token} → Distance s p mode n t → Steps s p mode n t
 follow zero = here
-follow (one pre d) = next (follow pre) (look.inspected.1 d)
+follow (one pre d) = next (follow pre) (doc.inspected.1 d)
 
 pub nth-exact : {p : Parser} {n k : ℕ} →
-    Nth p n k ↔ ((t : Token) × Distance p.source.now p.token n t × t.kind ≡ k)
+    Nth p n k ↔ ((t : Token) × Distance p.source.now p.token (λ _. false) n t × t.kind ≡ k)
 nth-exact = (λ d. (d.0, distance d.1, d.2), λ d. (d.0, follow d.1, d.2))

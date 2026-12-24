@@ -3,6 +3,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as
 from Rattle.seedbed_typescript.specs.Grammar use advance, Emit, mark, close, enter, frame-compose
 from Rattle.seedbed_typescript.specs.Derivations 256 use Run, probe, operand, seq, node
 from Rattle.seedbed_typescript.specs.StatementGrammar use At
+from Rattle.seedbed_typescript.specs.DocScan use raw-read
 from Rattle.seedbed_typescript.specs.AtomStart use Leaf
 from Rattle.seedbed_typescript.specs.FrameDriver use append, bump
 from Rattle.seedbed_typescript.specs.Budget 256 use Frame
@@ -79,7 +80,7 @@ lift : (a b : Parser) (t : Token) → At a.source.now a.token.end t →
 lift a b t at k next end depth bin keep builds same =
     let h : links.ArrowProbe (enter a) (enter a) (Ok None) = links.checked-arrow-probe
         (arrows.absent (grind only (k), λ _ _. refl, λ _ _.
-            (t.kind, (t, predict.next predict.here at.1, refl), grind only (next)))) tt in
+            (t.kind, (t, predict.next predict.here (raw-read.1 at.1), refl), grind only (next)))) tt in
     let one : Run (operand a b (Ok tt)) = links.assigned {allow = true}
         (assign.plain {p = enter b} (((grind only (k, depth)), choice.miss h.0), bin.0)
             (grind only (end)) (grind only (end)) refl) (h.1, bin.1) in

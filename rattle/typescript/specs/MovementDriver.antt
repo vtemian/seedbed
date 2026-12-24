@@ -1,5 +1,6 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, List, Bool, false, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Tokens use Continuation, Back, Previous, Significant
 from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Reset, Skip, Emit, advance, emitted, close, mark
@@ -56,16 +57,16 @@ reset p i =
     let r : Reset p i q = (d.2, refl) in
     (q, r, λ _ other. movement.reset {a = p} r other)
 
-steps : (s : List ℕ) (p : Token) (n : ℕ) → (t : Token) × Steps s p n t
-steps s p zero = (p, here)
-steps s p (suc n) =
-    let r = steps s p n in
-    let d = look s r.0.end in
+steps : (s : List ℕ) (p : Token) (mode : ℕ → Bool) (n : ℕ) → (t : Token) × Steps s p mode n t
+steps s p _ zero = (p, here)
+steps s p mode (suc n) =
+    let r = steps s p mode n in
+    let d = doc.total s r.0.end (mode r.0.end) in
     let eq : suc n ≡ n + 1 = grind in
-    (d.0, rw eq (next r.1 d.2))
+    (d.0, rw eq (next r.1 (d.2, d.3.0)))
 
 pub nth : (p : Parser) (n : ℕ) → (k : ℕ) × Nth p n k × movement.Prediction p n k
 nth p n =
-    let r = steps p.source.now p.token n in
+    let r = steps p.source.now p.token (λ _. false) n in
     let d : Nth p n r.0.kind = (r.0, r.1, refl) in
     (r.0.kind, d, movement.prediction {p = p} d)

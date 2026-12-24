@@ -320,7 +320,8 @@ impl<'a> Parser<'a> {
         let mut token = self.token;
         let mut count = 0;
         while count < n {
-            token = significant(self.source, token.end).0;
+            let next = significant_in(self.source, token.end, false);
+            token = next.0;
             count += 1;
         }
         token.kind

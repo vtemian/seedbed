@@ -278,7 +278,7 @@ parser-impl-Parser-a-nth = record {
   loop-count = λ now. now.count ≤ now.n × (now.count ≡ 0 → now.token ≡ now.args.self.now.token) ×
       (now.args.self.now.token.kind ≡ 1 → length now.args.self.now.source.now ≤ now.args.self.now.token.end →
        now.token.kind ≡ 1 × length now.args.self.now.source.now ≤ now.token.end) ×
-      Steps now.args.self.now.source.now now.args.self.now.token now.count now.token;
+      Steps now.args.self.now.source.now now.args.self.now.token (λ _. false) now.count now.token;
   loop-count-measure = λ now. now.n - now.count;
 }
 

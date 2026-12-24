@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, [], cond, eqb, inl, inr, refl, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Skip
 from Rattle.seedbed_typescript.specs.RawDriver use look, safe
@@ -40,7 +41,7 @@ second : {a : Parser} {k : ℕ} → Nth a 2 k →
 second {a} d =
     let t = look a.source.now a.token.end in
     let u = look a.source.now t.0.end in
-    nth {p = a} (u.0, next (next here t.2) u.2, refl) d
+    nth {p = a} (u.0, next (next here (doc.raw-read.1 t.2)) (doc.raw-read.1 u.2), refl) d
 
 pub step : {a : Parser} {n : ℕ} → DeclAction a n → Step a n
 step {a} {n} d =

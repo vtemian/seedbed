@@ -2,6 +2,7 @@ use Rattle.seedbed_typescript.specs.Budget as budget
 use Rattle.seedbed_typescript.specs.Goals as goals
 from RattleGenerated.Prelude use
     Bool, true, false, List, [], ℕ, cond, eqb, Ok, Err, length, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Grammar use Skip, Span, mark, last, Step, Emit, Reject
@@ -9,13 +10,13 @@ from Rattle.seedbed_typescript.specs.Operators use precedence
 from Rattle.seedbed_typescript.specs.Names use ModuleName
 from native.List use get_or
 
-pub data Steps (s : List ℕ) (first : Token) : ℕ → Token → Type 0 where
-    here : Steps s first 0 first
+pub data Steps (s : List ℕ) (first : Token) (mode : ℕ → Bool) : ℕ → Token → Type 0 where
+    here : Steps s first mode 0 first
     next : {n : ℕ} {a b : Token} {line : Bool} →
-        Steps s first n a → Look s a.end b line → Steps s first (n + 1) b
+        Steps s first mode n a → doc.Read s a.end (mode a.end) b line → Steps s first mode (n + 1) b
 
 abbrev pub Nth : Parser → ℕ → ℕ → Type 0
-Nth p n k = (t : Token) × Steps p.source.now p.token n t × t.kind ≡ k
+Nth p n k = (t : Token) × Steps p.source.now p.token (λ _. false) n t × t.kind ≡ k
 
 abbrev pub Name : ℕ → Type 0
 Name k = (k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)
