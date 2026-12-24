@@ -52,6 +52,7 @@ ghost { use Rattle.seedbed_typescript.specs.Methods as method };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
 ghost { use Rattle.seedbed_typescript.specs.SourceFields as sources };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceAgreement as references };
+ghost { use Rattle.seedbed_typescript.specs.TupleDecision as tuple_test };
 ghost { use Rattle.seedbed_typescript.specs.TupleAgreement as tuple_fields };
 ghost { use Rattle.seedbed_typescript.specs.EntityFields as entity_fields };
 ghost { use Rattle.seedbed_typescript.specs.Unions as joins };
@@ -1238,6 +1239,7 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn tuple_label(p: &Parser) -> bool
     ensures prediction { ty.TupleLabel p.now result }
+    ensures decision { tuple_test.Decision p.now result }
 {
     let i = if p.at(DOT_DOT_DOT) { 1 } else { 0 };
     if p.nth(i) < IDENTIFIER {
