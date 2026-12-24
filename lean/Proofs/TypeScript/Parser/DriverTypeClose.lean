@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverScan
 import Proofs.TypeScript.Parser.DriverPublish
 import Proofs.TypeScript.Parser.TokenEq
 import Spec.TypeScript.Full.TypeCloseRun

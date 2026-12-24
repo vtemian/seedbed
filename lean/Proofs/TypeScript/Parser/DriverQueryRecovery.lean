@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverScan
 import Proofs.TypeScript.Parser.DriverPublish
 import Proofs.TypeScript.Parser.FullEntity
 import Spec.TypeScript.Full.QueryRecovery

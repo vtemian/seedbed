@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverScan
 import Proofs.TypeScript.Parser.FullRecord
 import Proofs.TypeScript.Parser.NameRole
 import Proofs.TypeScript.Parser.TokenEq

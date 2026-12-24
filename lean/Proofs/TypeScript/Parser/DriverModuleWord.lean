@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverScan
 import Proofs.TypeScript.Parser.FullAccessName
 import Proofs.TypeScript.Parser.FullNamespaceName
 import Proofs.TypeScript.Parser.FullLeaves
