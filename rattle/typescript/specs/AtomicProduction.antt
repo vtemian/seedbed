@@ -1,0 +1,90 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌≤◌, ◌⊎◌
+mod AtomicProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue, Template
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Asserts
+from Rattle.seedbed_typescript.specs.AtomicProof cap use Raw
+from Rattle.seedbed_typescript.specs.AtomicRules cap use TypeTemplateCalls
+from Rattle.seedbed_typescript.specs.BaseDriver cap use collect
+from Rattle.seedbed_typescript.specs.NamedDriver cap use Shape
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.TypeContainerDriver cap use Object
+from Rattle.seedbed_typescript.specs.TupleRules cap use Tuple, TupleCalls
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use Mapped, MappedCalls
+from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeBody, TypeBodyCalls
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.AtomDecision use dispatch, same, assertion as predicate, peek
+use Rattle.seedbed_typescript.specs.ReferenceBranch cap as refs
+use Rattle.seedbed_typescript.specs.MappedDecision as select
+use Rattle.seedbed_typescript.specs.NamedProduction cap as names
+use Rattle.seedbed_typescript.specs.LiteralProduction as literal
+use Rattle.seedbed_typescript.specs.GroupedType cap as grouped
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub Execution : Parser → Parser → Step → Type 0
+Execution = Raw false
+
+abbrev pub Members : Parser → Parser → Step → Type 0
+Members a b r =
+    (select.Selected a × (d : Mapped (mark a) a b r) × Children (MappedCalls d)) ⊎
+    (¬ (select.Selected a) × (x : Parser) × (d : TypeBody a x r) × Children (TypeBodyCalls d) ×
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 188 x | Err _ ↦ x ])
+
+members : {a b : Parser} {r : Step} → Object a b r → Members a b r
+members {a} (inl d, sub, _) = inl ((select.forward {p = a} d.0).0 refl, d.1, sub)
+members {a} (inr d, sub, _) =
+    inr (λ h. absurd (grind only ((select.forward {p = a} d.0).1 h)), d.1, d.2, sub, d.3)
+
+object : {a b : Parser} {r : Step} → (r ≡ Ok tt → Shape a b) → Members a b r → Object a b r
+object {a} shape (inl d) =
+    (inl ((select.agreement {p = a} {answer = true}).1 (λ _. d.0, λ _. refl), d.1), d.2, shape)
+object {a} shape (inr d) =
+    (inr ((select.agreement {p = a} {answer = false}).1
+        (λ bad. absurd (grind only (bad)), λ h. absurd (d.0 h)), d.1, d.2, d.4), d.3, shape)
+
+abbrev pub Meaning : Parser → Parser → Step → Type 0
+Meaning a b r =
+    let k = a.token.kind in
+    Frame a b × (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) ×
+    names.Meaning (mark a) a b r × literal.Meaning a b r × literal.Wildcard a b r ×
+    (¬ ((k ≡ 1) ⊎ ts.Explicit k ⊎ (80 ≤ k)) → b ≡ a × r ≡ Err (issue a.token 1110)) ×
+    (k ≡ 19 → Members a b r) ×
+    (k ≡ 23 → (d : Tuple (mark a) a b r) × Children (TupleCalls d)) ×
+    (k ≡ 21 → grouped.Parentheses a b r) × (k ≡ 110 → grouped.Receiver a b r) ×
+    (ts.Question k → grouped.Prefix a b r) ×
+    (k ≡ 16 → (d : Template Entry 205 false 204 (mark a) a b r) × Children (TypeTemplateCalls d))
+
+pub forward : {a b : Parser} {r : Step} → Execution a b r → Meaning a b r
+forward {a} (d, sub) =
+    (d.0, λ ok. (((d.1 ok).0, (d.1 ok).1), (d.1 ok).2),
+     names.forward (d.3, λ g n. sub g (inl (inl n))), literal.forward d.7, literal.star.0 d.8.0,
+     λ n. d.9 (λ h. n (dispatch.0 h)),
+     λ k. members (d.4 k, λ g n. sub g (inr (inl (k, n))), λ ok. ((d.1 ok).0, (d.1 ok).1)),
+     λ k. (d.5 k, λ g n. sub g (inr (inr (inl (k, n))))),
+     λ k. grouped.group.0 (d.6.0 k, λ g n. sub g (inr (inr (inr (inl (k, n)))))),
+     λ k. grouped.this.0 (d.6.1 k, λ g n. sub g (inr (inr (inr (inr (k, n)))))),
+     λ k. grouped.question.0 (d.8.1 k, λ g n. sub g (inl (inr (inr (k, n))))),
+     λ k. (d.10 k, λ g n. sub g (inl (inr (inl (k, n))))))
+
+assertion : {a b : Parser} {r : Step} → names.Meaning (mark a) a b r → Asserts (mark a) a b r
+assertion {a} d h =
+    let text = (same {p = a} {k = peek a}).1 refl in
+    let test = predicate {p = a} text in
+    let direct : refs.select a ≡ 184 = grind only (h) in
+    (peek a, text, λ yes. ((d.3 h).0 (test.0 yes)).0,
+        λ no. (refs.actual direct ((d.3 h).1 (grind only (no, test)))).2)
+
+pub reverse : {a b : Parser} {r : Step} → Meaning a b r → Execution a b r
+reverse {a} {b} {r} d =
+    let shape : r ≡ Ok tt → Shape a b = λ ok. (d.1 ok).0 in
+    collect a b r d.0 d.1 (assertion d.2, names.reverse d.2) (literal.reverse d.3) (literal.star.1 d.4)
+        (λ n. d.5 (λ h. n (dispatch.1 h))) (λ k. object shape (d.6 k))
+        (λ k. ((d.7 k).0, (d.7 k).1, shape))
+        (λ k. let u = grouped.group.1 (d.8 k) in (u.0, u.1, shape))
+        (λ k. let u = grouped.this.1 (d.9 k) in (u.0, u.1, shape))
+        (λ k. let u = grouped.question.1 (d.10 k) in (u.0, u.1, shape))
+        (λ k. ((d.11 k).0, (d.11 k).1, shape))
+
+pub agreement : {a b : Parser} {r : Step} → (Execution a b r ↔ Meaning a b r)
+agreement = (forward, reverse)
