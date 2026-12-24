@@ -76,7 +76,7 @@ theorem named_list_spec (src : reader.Input) (s : full.Parser) (q : full.Request
         have lo := Nat.le_trans bounds.1 (Nat.le_trans start.le rel.bounds.1)
         simp only [Std.bind_ok, hc, show (specToken left).span.stop = left.span.stop.val by rfl]
         rw [hit]
-        apply full.Post.tagged
+        refine full.Post.tagged ?_ (by cases importing <;> decide)
         apply WP.spec_mono (finish_list_spec src u ctx importing left.span.start items
           (by rw [grow.1, hm]) grow.2.1 h32 ⟨rfl, rel.2⟩ lo)
         rintro ⟨_, _⟩ finish

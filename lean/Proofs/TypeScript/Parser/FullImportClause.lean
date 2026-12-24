@@ -78,7 +78,7 @@ theorem read_import_clause_spec (src : reader.Input) (s : full.Parser) (q : full
       simp only [specScan, hc, read_import_phase_eq src s.mode ctx first hm, Std.bind_ok]
       step as ⟨i, he⟩
       rw [show d = i.val by scalar_tac]
-      apply full.Post.tagged
+      refine full.Post.tagged ?_
       exact clause_body_spec src s { q with depth := i, context := full.project ctx }
         first _ ctx hm rfl h h32 hi.symm
 
