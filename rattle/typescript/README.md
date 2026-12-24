@@ -965,13 +965,22 @@ The 56 cases in `node oracle.mjs tree doc-optional ../bazel-bin/typescript/tree`
 cover a line-leading star before the optional parameter marker. In the
 Spark smoke comparison with TypeScript 5.9.3 the original parser matched
 14 cases. At `fdb71e492` all 42 accepted and 14 rejected cases matched.
-[DocCue](specs/DocRules.antt) requires one-token lookahead after the
-star. [DocValueAgreement](specs/DocValueAgreement.antt) proves that a
-skipped star leaves the inner type's rows intact and that the optional
-wrapper spans through the equals sign. Changing the lookahead to two
-tokens broke the implementation proof. The compiler also skips a star
-during nested scans, for example between the union bar and `B` in
-`type T = function(A |\n* B): void`. That case still needs scoped scanning.
+At `d76267a98` the scanner handles those stars throughout the parameter
+type. The Spark smoke executable still matched all 56 optional and
+96 spread cases. The following comparisons use unchanged TypeScript
+5.9.3 reference trees and first diagnostics in both dialects.
+
+| Run with `node oracle.mjs tree GROUP ../bazel-bin/typescript/tree` | Before | After |
+| --- | --- | --- |
+| `doc-path` | 10/44 at `774b75efc` | 44/44 at `e6d5f759e` |
+| `doc-value` | 6/50 at `e6d5f759e` | 50/50 at `d76267a98` |
+
+The first group covers the token after `module`, namepath boundaries
+and spaces. The second covers nested types, unions, predicates,
+delimiters and repeated stars. One nested span still differs in
+`type T = function(A |\n* B): void`. Both parsers accept it and place
+the identifier at byte 24. TypeScript starts the type reference at
+the star at byte 22. This parser starts it at byte 24.
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -2675,6 +2684,25 @@ returned triple agrees with a proposed triple if and only if `Select`
 derives it. Using the second token's start for display broke both
 directions. The inspected prefixes also characterize the returned
 token and line flag at offsets where no complete scan is available.
+
+[Cursor](specs/Cursor.antt) distinguishes the active mode from the mode
+that produced the current token. At the same byte offset a rescan uses
+the observed mode. A fresh scan uses the active mode. The progress proof
+requires that equal offsets preserve the observed mode, including across
+a sequence of parser steps. Reversing the equality test broke the
+`reset` transition proof. [AnnotationRules.unchanged](specs/AnnotationRules.antt)
+proves that same-line lookahead gives the same answer in either mode.
+
+[DocRules](specs/DocRules.antt) starts the scope after the first token
+of the parameter type is already available. Namepaths scan the token
+after `module` in that mode. Disabling it broke all three path exits.
+Other types parse an optional spread and the type or predicate with the
+mode enabled. The enclosing mode is restored before consuming an optional
+equals and on type failure. Restoring a constant false broke both exits.
+[ReturnProof](specs/ReturnProof.antt) proves uniqueness through restoration,
+[DocReplay](specs/DocReplay.antt) retains the child derivation at larger
+budgets and [DocValueAgreement](specs/DocValueAgreement.antt) proves
+the variadic and optional wrapper layouts.
 
 [Movement](specs/Movement.antt) proves uniqueness of the parser state
 after resetting the cursor, advancing or emitting a token. A minus before
