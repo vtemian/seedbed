@@ -1,8 +1,9 @@
 from RattleGenerated.Prelude use ℕ, ◌≤◌
 from Rattle.seedbed_typescript.specs.Goals use Goal
 use Rattle.seedbed_typescript.specs.Goals as goals
-from Rattle.seedbed_typescript.specs.Replay use Lift, Ordinary
-from Rattle.seedbed_typescript.specs.Derivations use Needs, Run, node
+from Rattle.seedbed_typescript.specs.Replay use Lift, Ordinary, Keep
+from Rattle.seedbed_typescript.specs.Derivations use Needs, Run, node, Local
+from Rattle.seedbed_typescript.specs.Induction use Visit, here, down
 from Rattle.seedbed_typescript.specs.ArgumentReplay use speculate as replay-probe
 from Rattle.seedbed_typescript.specs.DocReplay use value as replay-doc-value
 from Rattle.seedbed_typescript.specs.DocReplay use parameter as replay-doc-parameter
@@ -172,3 +173,22 @@ pub run : {lo hi : ℕ} → lo ≤ hi → {g : Goal} → Run lo g → Ordinary g
 run h (node {g} d next) ok =
     let moved = step h g d ok in
     node moved.0 (λ c req. let old = moved.1 c req in run h (next c old.0) old.1)
+
+abbrev pub Trace : {lo hi : ℕ} {g : Goal} → Run lo g → Run hi g → Type 0
+Trace {lo} {hi} {g} d u = (k : Goal) → Visit hi g u k → Visit lo g d k × Ordinary k
+
+trace-node : {lo hi : ℕ} {g : Goal} {d : Local lo g} {u : Local hi g}
+    {old : (c : Goal) → Needs lo g d c → Run lo c} {new : (c : Goal) → Needs hi g u c → Run hi c} →
+    Ordinary g → (keep : Keep (Needs lo g d) (Needs hi g u)) →
+    ((c : Goal) (h : Needs hi g u c) → Trace (old c (keep c h).0) (new c h)) →
+    Trace (node d old) (node u new)
+trace-node ok _ _ _ here = (here, ok)
+trace-node _ keep children k (down {child = c} h path) =
+    let sub = children c h k path in (down (keep c h).0 sub.0, sub.1)
+
+pub trace : {lo hi : ℕ} → (h : lo ≤ hi) → {g : Goal} → (d : Run lo g) → (ok : Ordinary g) →
+    Trace d (run h d ok)
+unfolding run
+trace h (node {g} d next) ok =
+    let moved = step h g d ok in
+    trace-node ok moved.1 (λ c req. let old = moved.1 c req in trace h (next c old.0) old.1)
