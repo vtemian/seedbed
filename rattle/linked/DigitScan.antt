@@ -1,0 +1,167 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U8-con, UScalarTy-Usize-con, inst_b_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right, bne
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.Proofs.Parser.StringContent use u8_bne
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first,
+    closed-42a00af5f58a as nought, closed-40dcbbb03657 as underscore
+from ml.SeedbedPython.FunsPart023 use byte_at, is_digit, scan_digits, scan_digits_loop as loop
+from ml.SeedbedPython.FunsPart023 use scan_digits_loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt, Digit, Matches
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.PrefixFlags use when, flag
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run model.Digits-coded
+
+abbrev give : model.Digits → Op
+give = returned ⦃cα = model.Digits-coded⦄
+
+abbrev pub unequal : Byte → Byte → Bool
+unequal = bne ⦃i1 = inst_b_eq_u_scalar_1 {ty = UScalarTy-U8-con}⦄
+
+settle : (b v : Bool) → (b ≡ true → v ≡ true) → (v ≡ true → b ≡ true) → b ≡ v
+settle true v f g = sym (f refl)
+settle false true f g = g refl
+settle false false f g = refl
+
+pub unequal_eq : (x k : Byte) (v : Bool) → (v ≡ true → ¬ (byte x ≡ byte k)) → (¬ (byte x ≡ byte k) → v ≡ true) →
+    unequal x k ≡ v
+unequal_eq x k v f g =
+    let h = u8_bne x k (byte k) refl in
+    settle (unequal x k) v (λ e. g (h.0 e)) (λ e. h.1 (f e))
+
+mod _ (src : Bytes) (q p c : Count) (z : Bool) where
+  abbrev move : Count → Bool → Op
+  move d y = bind ⦃cα = index_code⦄ ⦃cβ = model.Digits-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+      (λ j. loop src q j d y)
+
+  abbrev sign : Byte → Run Bool-coded
+  sign x = when Bool-coded z (flag true) (flag (unequal x nought))
+
+  abbrev digit : Byte → Op
+  digit x = bind ⦃cα = index_code⦄ ⦃cβ = model.Digits-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} c one)
+      (λ d. bind ⦃cα = Bool-coded⦄ ⦃cβ = model.Digits-coded⦄ (sign x) (move d))
+
+  abbrev other : Byte → Op
+  other x = when model.Digits-coded (unequal x underscore) (give model.Digits-not_decimal-con) (move c z)
+
+  abbrev test : Byte → Bool → Op
+  test x b = when model.Digits-coded b (digit x) (other x)
+
+  abbrev read : Byte → Op
+  read x = bind ⦃cα = Bool-coded⦄ ⦃cβ = model.Digits-coded⦄ (is_digit x) (test x)
+
+  abbrev inspect : Op
+  inspect = bind ⦃cα = byte_code⦄ ⦃cβ = model.Digits-coded⦄ (byte_at src p) read
+
+  abbrev last : Op
+  last = give (model.Digits-decimal-con c z)
+
+  enter : count p < count q → loop src q p c z ≡ inspect
+  enter lt = scan_digits_loop-eq_def src q p c z ∙ ite-eq_left (Nat-Ltᵖ (count p) (count q))
+      (Nat-dec_lt (count p) (count q)) (to_lt (count p) (count q) lt) Op
+      (Aeneas-Std-Result-coded ⦃cα = model.Digits-coded⦄) inspect last
+
+  leave : ¬ (count p < count q) → loop src q p c z ≡ last
+  leave ge = scan_digits_loop-eq_def src q p c z ∙ ite-eq_right (Nat-Ltᵖ (count p) (count q))
+      (Nat-dec_lt (count p) (count q)) (λ h. ge (from_lt (count p) (count q) h)) Op
+      (Aeneas-Std-Result-coded ⦃cα = model.Digits-coded⦄) inspect last
+
+abbrev Read : List ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+Read xs i e b v = i < e × ByteAt xs i b × Digit b v
+
+step : (xs : List ℕ) (i e b : ℕ) (v : Bool) (src : Bytes) (q p c : Count) (z : Bool) →
+    xs ≡ source src → e ≡ count q → i ≡ count p → Read xs i e b v →
+    (x : Byte) × (b ≡ byte x) × (loop src q p c z ≡ test src q p c z x v)
+unfolding ByteAt Matches
+step xs i e b v src q p c z same stop pos h =
+    let x = h.1 src p same pos in
+    let w = h.2 x.0 x.2 in
+    (x.0, x.2, enter src q p c z (grind only (h.0, stop, pos)) ∙
+        advance byte_code model.Digits-coded (byte_at src p) x.0 (read src q p c z) x.1 ∙
+        advance Bool-coded model.Digits-coded (is_digit x.0) v (test src q p c z x.0) (w.1 ∙ ap flag (sym w.2)))
+
+abbrev pub Walk : List ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+Walk xs start e i n z = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    (j : Count) × (c : Count) × (i ≡ count j) × (n ≡ count c) × (loop src q p first false ≡ loop src q j c z)
+
+pub digits_begin : (xs : List ℕ) (start e : ℕ) → Walk xs start e start 0 false
+digits_begin xs start e src p q same pos stop = (p, first, pos, refl, refl)
+
+abbrev Zero : ℕ → Bool → Bool → Type 0
+Zero b z y = ((z ≡ true) × (y ≡ true)) ⊎ ((z ≡ false) × (y ≡ true → ¬ (b ≡ 48)) × (¬ (b ≡ 48) → y ≡ true))
+
+abbrev Change : ℕ → ℕ → Bool → ℕ → Bool → Bool → Type 0
+Change b n z m y v = ((v ≡ true) × (m ≡ n + 1) × (n + 1 < 18446744073709551616) × Zero b z y) ⊎
+    ((v ≡ false) × (b ≡ 95) × (m ≡ n) × (y ≡ z))
+
+signed : (src : Bytes) (q p c : Count) (z : Bool) (x : Byte) (b : ℕ) (y : Bool) → b ≡ byte x → Zero b z y →
+    sign src q p c z x ≡ flag y
+signed src q p c z x b y eq (inl h) = ap (λ v. when Bool-coded v (flag true) (flag (unequal x nought))) h.0 ∙
+    ap flag (sym h.1)
+signed src q p c z x b y eq (inr h) = ap (λ v. when Bool-coded v (flag true) (flag (unequal x nought))) h.0 ∙
+    ap flag (unequal_eq x nought y (λ e same. h.1 e (eq ∙ same)) (λ f. h.2 (λ same. f (sym eq ∙ same))))
+
+moved : (src : Bytes) (q p c : Count) (z : Bool) (x : Byte) (b n m : ℕ) (y v : Bool) → b ≡ byte x →
+    n ≡ count c → Change b n z m y v → (d : Count) × (m ≡ count d) × (test src q p c z x v ≡ move src q p c z d y)
+moved src q p c z x b n m y v eq size (inl h) =
+    let d = shift c one (grind only (h.2, size)) in
+    (d.0, h.1 ∙ ap (λ k. k + 1) size ∙ d.2,
+        ap (test src q p c z x) h.0 ∙ advance index_code model.Digits-coded _ d.0
+            (λ d. bind ⦃cα = Bool-coded⦄ ⦃cβ = model.Digits-coded⦄ (sign src q p c z x) (move src q p c z d)) d.1 ∙
+        advance Bool-coded model.Digits-coded (sign src q p c z x) y (move src q p c z d.0)
+            (signed src q p c z x b y eq h.3))
+moved src q p c z x b n m y v eq size (inr h) =
+    (c, h.2 ∙ size, ap (test src q p c z x) h.0 ∙
+        ap (λ t. when model.Digits-coded t (give model.Digits-not_decimal-con) (move src q p c z c z))
+            (unequal_eq x underscore false (λ e. absurd (grind only e)) (λ f. absurd (f (sym eq ∙ h.1)))) ∙
+        ap (move src q p c z c) (sym h.3))
+
+pub digits_more : (xs : List ℕ) (start e i n : ℕ) (z : Bool) (j m : ℕ) (y : Bool) (b : ℕ) (v : Bool) →
+    Walk xs start e i n z → Read xs i e b v → Change b n z m y v → e < 18446744073709551616 → j ≡ i + 1 →
+    Walk xs start e j m y
+digits_more xs start e i n z j m y b v h read change small at src p q same pos stop =
+    let a = h src p q same pos stop in
+    let s = step xs i e b v src q a.0 a.1 z same stop a.2 read in
+    let d = moved src q a.0 a.1 z s.0 b n m y v s.1 a.3 change in
+    let k = shift a.0 one (grind only (read.0, small, a.2)) in
+    (k.0, d.0, at ∙ ap (λ k. k + 1) a.2 ∙ k.2, d.1, a.4 ∙ s.2 ∙ d.2 ∙
+        advance index_code model.Digits-coded _ k.0 (λ j. loop src q j d.0 y) k.1)
+
+abbrev pub Scanned : List ℕ → ℕ → ℕ → rt.check-Digits → Type 0
+Scanned xs start e out = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    Returns model.Digits-coded project.check-Digits (scan_digits src p q) out
+
+abbrev Ending : List ℕ → ℕ → ℕ → ℕ → Bool → rt.check-Digits → Type 0
+Ending xs e i n z out = ((¬ i < e) × (out ≡ rt.check-Digits.Decimal n z)) ⊎
+    ((b : ℕ) × Read xs i e b false × (¬ (b ≡ 95)) × (out ≡ rt.check-Digits.NotDecimal))
+
+pub digits_end : (xs : List ℕ) (start e : ℕ) (out : rt.check-Digits) (i n : ℕ) (z : Bool) →
+    Walk xs start e i n z → Ending xs e i n z out → Scanned xs start e out
+digits_end xs start e out i n z h ending src p q same pos stop =
+    let a = h src p q same pos stop in
+    elim ending [
+      | inl g ↦ (model.Digits-decimal-con a.1 z, a.4 ∙ leave src q a.0 a.1 z (λ lt. g.0 (grind only (lt, a.2, stop))),
+          g.1 ∙ ap (λ k. rt.check-Digits.Decimal k z) a.3)
+      | inr g ↦
+          let s = step xs i e g.0 false src q a.0 a.1 z same stop a.2 g.1 in
+          (model.Digits-not_decimal-con, a.4 ∙ s.2 ∙
+              ap (λ t. when model.Digits-coded t (give model.Digits-not_decimal-con) (move src q a.0 a.1 z a.1 z))
+                (unequal_eq s.0 underscore true (λ _ bad. g.2 (s.1 ∙ bad)) (λ _. refl)), g.3)
+    ]

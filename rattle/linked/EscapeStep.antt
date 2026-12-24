@@ -1,0 +1,318 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-U8-con, UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Ω, El, Eqᵖ
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Decidable, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two, closed-7e3e49fe0ab6 as four,
+    closed-1fdd275bbb83 as eight, closed-56cf3548daf9 as short_letter, number_kind-proof_4, escape-end-proof_1,
+    escape-end-proof_2
+from ml.SeedbedPython.FunsPart023 use byte_at, escape_step, fixed_escape, hex_run, is_future_feature-proof_19,
+    named-escape, named-escape-loop, unicode-range-ok, wide_escape
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt
+from Rattle.seedbed_python.specs.CheckTests use equal_byte, equal_count
+from Rattle.seedbed_python.specs.CloseLoop use Closed
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use at_most, below
+from Rattle.seedbed_python.specs.DigitScan use unequal, unequal_eq
+from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.HexLoop use HexRun
+from Rattle.seedbed_python.specs.Items use difference
+from Rattle.seedbed_python.specs.PrefixFlags use when, flag
+from Rattle.seedbed_python.specs.RangeTest use Ranged
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, cond
+from native.Decide use dec_le, dec_lt
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Escape : Type 0
+Escape = rt.check-Escape
+
+abbrev Op : Type 0
+Op = Run model.Escape-coded
+
+abbrev next : Count → Op
+next p = returned ⦃cα = model.Escape-coded⦄ (model.Escape-next-con p)
+
+abbrev bad : Op
+bad = returned ⦃cα = model.Escape-coded⦄ model.Escape-invalid-con
+
+abbrev Gives : Op → Escape → Type 0
+Gives = Returns model.Escape-coded project.check-Escape
+
+abbrev add : Count → Count → (Count → Op) → Op
+add p k f = bind ⦃cα = index_code⦄ ⦃cβ = model.Escape-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p k) f
+
+abbrev read : Bytes → Count → (Byte → Op) → Op
+read src p f = bind ⦃cα = byte_code⦄ ⦃cβ = model.Escape-coded⦄ (byte_at src p) f
+
+moved : {x y : Op} {out : Escape} → x ≡ y → Gives y out → Gives x out
+moved eq r = (r.0, eq ∙ r.1, r.2)
+
+mod _ (P : Ω) (d : Decidable P) {A : Type 0} (link : El P ↔ A) where
+  abbrev pick : Op → Op → Op
+  pick x y = ite P ⦃h = d⦄ x y
+
+  taken : (x y : Op) → A → pick x y ≡ x
+  taken x y a = ite-eq_left P d (link.1 a) Op (Aeneas-Std-Result-coded ⦃cα = model.Escape-coded⦄) x y
+
+  other : (x y : Op) → ¬ A → pick x y ≡ y
+  other x y f = ite-eq_right P d (λ p. f (link.0 p)) Op (Aeneas-Std-Result-coded ⦃cα = model.Escape-coded⦄) x y
+
+abbrev is : Byte → Byte → Op → Op → Op
+is x k = pick (Eqᵖ Byte x k) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x k) {A = byte x ≡ byte k} (equal_byte x k)
+
+hit : (x k : Byte) (u v : Op) → byte x ≡ byte k → is x k u v ≡ u
+hit x k = taken (Eqᵖ Byte x k) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x k) (equal_byte x k)
+
+miss : (x k : Byte) (u v : Op) → ¬ (byte x ≡ byte k) → is x k u v ≡ v
+miss x k = other (Eqᵖ Byte x k) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x k) (equal_byte x k)
+
+abbrev pub fixed : Bool → ℕ → ℕ → Escape
+fixed b i n = cond b (rt.check-Escape.Next (i + n)) rt.check-Escape.Invalid
+
+abbrev Fits : Bool → ℕ → ℕ → Type 0
+Fits b i n = b ≡ true → i + n < 18446744073709551616
+
+fixed_run : (b : Bool) (p n : Count) → Fits b (count p) (count n) → Gives (fixed_escape b p n) (fixed b (count p) (count n))
+fixed_run true p n fits =
+    let r = shift p n (fits refl) in
+    (model.Escape-next-con r.0, advance index_code model.Escape-coded _ r.0 next r.1, ap rt.check-Escape.Next r.2)
+fixed_run false p n fits = (model.Escape-invalid-con, refl, refl)
+
+abbrev Fixed : List ℕ → ℕ → ℕ → ℕ → Escape → Type 0
+Fixed xs i e n out = (b : Bool) × HexRun xs i e n b × Fits b i n × (out ≡ fixed b i n)
+
+hexed : (xs : List ℕ) (i e : ℕ) (out : Escape) (src : Bytes) (p q n : Count) → Fixed xs i e (count n) out →
+    xs ≡ source src → i ≡ count p → e ≡ count q →
+    Gives (bind ⦃cα = Bool-coded⦄ ⦃cβ = model.Escape-coded⦄ (hex_run src p q n) (λ b. fixed_escape b p n)) out
+hexed xs i e out src p q n h text pos stop =
+    let r = fixed_run h.0 p n (subst (λ k. Fits h.0 k (count n)) pos h.2) in
+    (r.0, advance Bool-coded model.Escape-coded _ h.0 (λ b. fixed_escape b p n) (h.1 src p q n text pos stop refl) ∙ r.1,
+        h.3 ∙ ap (λ k. fixed h.0 k (count n)) pos ∙ r.2)
+
+abbrev pub Wide : List ℕ → ℕ → ℕ → Escape → Type 0
+Wide xs i e out = (src : Bytes) (p q : Count) → xs ≡ source src → i ≡ count p → e ≡ count q →
+    Gives (wide_escape src p q) out
+
+abbrev Wided : List ℕ → ℕ → ℕ → Escape → Type 0
+Wided xs i e out = (b : Bool) × HexRun xs i e 8 b × (((b ≡ false) × (out ≡ rt.check-Escape.Invalid)) ⊎
+    ((b ≡ true) × (r : Bool) × Ranged xs i r × (i + 8 < 18446744073709551616) × (out ≡ fixed r i 8)))
+
+pub wide_escape_model : (xs : List ℕ) (i e : ℕ) (out : Escape) → Wided xs i e out → Wide xs i e out
+wide_escape_model xs i e out h src p q text pos stop =
+    let choose = λ (b : Bool). when Bool-coded b (unicode-range-ok src p) (flag false) in
+    let last = λ (b : Bool). fixed_escape b p eight in
+    let rest = λ (b : Bool). bind ⦃cα = Bool-coded⦄ ⦃cβ = model.Escape-coded⦄ (choose b) last in
+    moved (advance Bool-coded model.Escape-coded _ h.0 rest (h.1 src p q eight text pos stop refl)) (elim h.2 [
+      | inl a ↦ (model.Escape-invalid-con, ap rest a.0 ∙ advance Bool-coded model.Escape-coded _ false last refl, a.1)
+      | inr c ↦
+          let r = fixed_run c.1 p eight (λ _. subst (λ k. k + 8 < 18446744073709551616) pos c.3) in
+          (r.0, ap rest c.0 ∙ advance Bool-coded model.Escape-coded _ c.1 last (c.2 src p text pos) ∙ r.1,
+              c.4 ∙ ap (λ k. fixed c.1 k 8) pos ∙ r.2)
+    ])
+
+abbrev pub Named : List ℕ → ℕ → ℕ → Escape → Type 0
+Named xs i e out = (src : Bytes) (p q : Count) → xs ≡ source src → i ≡ count p → e ≡ count q →
+    Gives (named-escape src p q) out
+
+abbrev Ended : ℕ → ℕ → ℕ → Escape → Type 0
+Ended i e z out = ((z < e) × (i + 1 < z) × (out ≡ rt.check-Escape.Next (z + 1))) ⊎
+    ((¬ ((z < e) × (i + 1 < z))) × (out ≡ rt.check-Escape.Invalid))
+
+abbrev Opened : List ℕ → ℕ → ℕ → Escape → Type 0
+Opened xs i e out = ((e ≤ i) × (out ≡ rt.check-Escape.Invalid)) ⊎ ((i < e) × (b : ℕ) × ByteAt xs i b ×
+    (((¬ (b ≡ 123)) × (out ≡ rt.check-Escape.Invalid)) ⊎
+        ((b ≡ 123) × (z : ℕ) × Closed xs (i + 1) e z × Ended i e z out)))
+
+mod _ (p q : Count) where
+  abbrev finish : Count → Op
+  finish z = add z one next
+
+  abbrev compare : Count → Count → Op
+  compare z j = pick (Nat-Ltᵖ (count j) (count z)) (Nat-dec_lt (count j) (count z)) (below j z) (finish z) bad
+
+  abbrev shut : Count → Op
+  shut z = pick (Nat-Ltᵖ (count z) (count q)) (Nat-dec_lt (count z) (count q)) (below z q) (add p one (compare z)) bad
+
+  invalid : count q < 18446744073709551616 → count p < count q → (z : Count) (out : Escape) → ¬ ((count z < count q) × (count p + 1 < count z)) →
+      out ≡ rt.check-Escape.Invalid → Gives (shut z) out
+  invalid big small z out f eq = elim (dec_lt (count z) (count q)) [
+    | no g ↦ (model.Escape-invalid-con, other (Nat-Ltᵖ (count z) (count q)) (Nat-dec_lt (count z) (count q)) (below z q)
+        (add p one (compare z)) bad g, eq)
+    | yes g ↦
+        let j = shift p one (grind only (small, big)) in
+        (model.Escape-invalid-con, taken (Nat-Ltᵖ (count z) (count q)) (Nat-dec_lt (count z) (count q)) (below z q)
+            (add p one (compare z)) bad g ∙ advance index_code model.Escape-coded _ j.0 (compare z) j.1 ∙
+            other (Nat-Ltᵖ (count j.0) (count z)) (Nat-dec_lt (count j.0) (count z)) (below j.0 z) (finish z) bad
+                (λ t. f (g, grind only (t, j.2))), eq)
+  ]
+
+  valid : count q < 18446744073709551616 → count p < count q → (z : Count) (out : Escape) → count z < count q → count p + 1 < count z →
+      out ≡ rt.check-Escape.Next (count z + 1) → Gives (shut z) out
+  valid big small z out g t eq =
+      let j = shift p one (grind only (small, big)) in
+      let k = shift z one (grind only (g, big)) in
+      (model.Escape-next-con k.0, taken (Nat-Ltᵖ (count z) (count q)) (Nat-dec_lt (count z) (count q)) (below z q)
+          (add p one (compare z)) bad g ∙ advance index_code model.Escape-coded _ j.0 (compare z) j.1 ∙
+          taken (Nat-Ltᵖ (count j.0) (count z)) (Nat-dec_lt (count j.0) (count z)) (below j.0 z) (finish z) bad
+              (grind only (t, j.2)) ∙ advance index_code model.Escape-coded _ k.0 next k.1,
+          eq ∙ ap rt.check-Escape.Next k.2)
+
+  ended : count q < 18446744073709551616 → count p < count q → (z : Count) (out : Escape) → Ended (count p) (count q) (count z) out → Gives (shut z) out
+  ended big small z out (inl h) = valid big small z out h.0 h.1 h.2
+  ended big small z out (inr h) = invalid big small z out h.0 h.1
+
+pub named_escape_model : (xs : List ℕ) (i e : ℕ) (out : Escape) → e < 18446744073709551616 → Opened xs i e out → Named xs i e out
+unfolding ByteAt
+named_escape_model xs i e out big h src p q text pos stop =
+    let brace = U8-of_nat 123 escape-end-proof_1 in
+    let seek = λ (j : Count). bind ⦃cα = index_code⦄ ⦃cβ = model.Escape-coded⦄ (named-escape-loop src q j) (shut p q) in
+    let test = λ (x : Byte). when model.Escape-coded (unequal x brace) bad (add p one seek) in
+    let P = Nat-Leᵖ (count q) (count p) in
+    let d = Nat-dec_le (count q) (count p) in
+    elim h [
+      | inl a ↦ (model.Escape-invalid-con, taken P d (at_most (count q) (count p)) bad (read src p test)
+          (grind only (a.0, pos, stop)), a.1)
+      | inr c ↦
+          let x = c.2 src p text pos in
+          let small : count p < count q = grind only (c.0, pos, stop) in
+          let large : count q < 18446744073709551616 = grind only (big, stop) in
+          moved (other P d (at_most (count q) (count p)) bad (read src p test) (λ t. absurd (grind only (t, small))) ∙
+              advance byte_code model.Escape-coded _ x.0 test x.1) (elim c.3 [
+            | inl a ↦ (model.Escape-invalid-con, ap (λ b. when model.Escape-coded b bad (add p one seek))
+                (unequal_eq x.0 brace true (λ _ t. a.0 (x.2 ∙ t)) (λ _. refl)), a.1)
+            | inr a ↦
+                let j = shift p one (grind only (small, large)) in
+                let z = a.2 src j.0 q text (ap (λ k. k + 1) pos ∙ j.2) stop in
+                let r = ended p q large small z.0 out (subst (λ k. Ended (count p) (count q) k out) z.2
+                    (subst (λ k. Ended (count p) k a.1 out) stop (subst (λ k. Ended k e a.1 out) pos a.3))) in
+                (r.0, ap (λ b. when model.Escape-coded b bad (add p one seek))
+                    (unequal_eq x.0 brace false (λ t. absurd (grind only t)) (λ t. absurd (t (sym x.2 ∙ a.0)))) ∙
+                  advance index_code model.Escape-coded _ j.0 seek j.1 ∙
+                  advance index_code model.Escape-coded _ z.0 (shut p q) z.1 ∙ r.1, r.2)
+          ])
+    ]
+
+abbrev Plain : List ℕ → ℕ → ℕ → ℕ → Escape → Type 0
+Plain xs i e b out = ((b ≡ 117) × Fixed xs i e 4 out) ⊎ ((b ≡ 85) × Wide xs i e out) ⊎ ((b ≡ 78) × Named xs i e out) ⊎
+    ((¬ (b ≡ 117)) × (¬ (b ≡ 85)) × (¬ (b ≡ 78)) × (out ≡ rt.check-Escape.Next i))
+
+abbrev Letter : List ℕ → ℕ → ℕ → Bool → ℕ → Escape → Type 0
+Letter xs i e bytes b out = ((b ≡ 120) × Fixed xs i e 2 out) ⊎
+    ((¬ (b ≡ 120)) × (bytes ≡ true) × (out ≡ rt.check-Escape.Next i)) ⊎
+    ((¬ (b ≡ 120)) × (bytes ≡ false) × Plain xs i e b out)
+
+abbrev Escaped : List ℕ → ℕ → ℕ → Bool → Escape → Type 0
+Escaped xs i e bytes out = ((e ≤ i + 1) × (out ≡ rt.check-Escape.Next e)) ⊎
+    ((i + 1 < e) × (b : ℕ) × ByteAt xs (i + 1) b × (f : ℕ) × (f ≡ i + 2) ×
+        Letter xs f e bytes b out)
+
+abbrev pub Step : List ℕ → ℕ → ℕ → Bool → Escape → Type 0
+Step xs i e bytes out = (src : Bytes) (p q : Count) → xs ≡ source src → i ≡ count p → e ≡ count q →
+    Gives (escape_step src p q bytes) out
+
+mod _ (src : Bytes) (q f : Count) (x : Byte) where
+  abbrev hexes : Count → Op
+  hexes n = bind ⦃cα = Bool-coded⦄ ⦃cβ = model.Escape-coded⦄ (hex_run src f q n) (λ b. fixed_escape b f n)
+
+  abbrev wide_letter : Byte
+  wide_letter = U8-of_nat 85 is_future_feature-proof_19
+
+  abbrev name_letter : Byte
+  name_letter = U8-of_nat 78 escape-end-proof_2
+
+  abbrev hex_letter : Byte
+  hex_letter = U8-of_nat 120 number_kind-proof_4
+
+  abbrev third : Op
+  third = is x name_letter (named-escape src f q) (next f)
+
+  abbrev second : Op
+  second = is x wide_letter (wide_escape src f q) third
+
+  abbrev plain : Op
+  plain = is x short_letter (hexes four) second
+
+  abbrev letter : Bool → Op
+  letter b = is x hex_letter (hexes two) (when model.Escape-coded b (next f) plain)
+
+  plain_run : (xs : List ℕ) (i e : ℕ) (out : Escape) → xs ≡ source src → i ≡ count f → e ≡ count q →
+      Plain xs i e (byte x) out → Gives plain out
+  plain_run xs i e out text pos stop (inl h) = moved (hit x short_letter (hexes four) second h.0)
+      (hexed xs i e out src f q four h.1 text pos stop)
+  plain_run xs i e out text pos stop (inr (inl h)) = moved
+      (miss x short_letter (hexes four) second (λ t. absurd (grind only (t, h.0))) ∙
+          hit x wide_letter (wide_escape src f q) third h.0) (h.1 src f q text pos stop)
+  plain_run xs i e out text pos stop (inr (inr (inl h))) = moved
+      (miss x short_letter (hexes four) second (λ t. absurd (grind only (t, h.0))) ∙
+          miss x wide_letter (wide_escape src f q) third (λ t. absurd (grind only (t, h.0))) ∙
+          hit x name_letter (named-escape src f q) (next f) h.0) (h.1 src f q text pos stop)
+  plain_run xs i e out text pos stop (inr (inr (inr h))) = (model.Escape-next-con f,
+      miss x short_letter (hexes four) second h.0 ∙ miss x wide_letter (wide_escape src f q) third h.1 ∙
+          miss x name_letter (named-escape src f q) (next f) h.2, h.3 ∙ ap rt.check-Escape.Next pos)
+
+  letter_run : (xs : List ℕ) (i e : ℕ) (bytes : Bool) (out : Escape) → xs ≡ source src → i ≡ count f → e ≡ count q →
+      Letter xs i e bytes (byte x) out → Gives (letter bytes) out
+  letter_run xs i e bytes out text pos stop (inl h) = moved
+      (hit x hex_letter (hexes two) (when model.Escape-coded bytes (next f) plain) h.0)
+      (hexed xs i e out src f q two h.1 text pos stop)
+  letter_run xs i e bytes out text pos stop (inr (inl h)) = (model.Escape-next-con f,
+      miss x hex_letter (hexes two) (when model.Escape-coded bytes (next f) plain) h.0 ∙
+          ap (λ b. when model.Escape-coded b (next f) plain) h.1, h.2 ∙ ap rt.check-Escape.Next pos)
+  letter_run xs i e bytes out text pos stop (inr (inr h)) = moved
+      (miss x hex_letter (hexes two) (when model.Escape-coded bytes (next f) plain) h.0 ∙
+          ap (λ b. when model.Escape-coded b (next f) plain) h.1) (plain_run xs i e out text pos stop h.2)
+
+pub escape_step_model : (xs : List ℕ) (i e : ℕ) (bytes : Bool) (out : Escape) → e < 18446744073709551616 →
+    Escaped xs i e bytes out → Step xs i e bytes out
+unfolding ByteAt
+escape_step_model xs i e bytes out big h src p q text pos stop =
+    let P = Nat-Leᵖ (count q) (count p) in
+    let d = Nat-dec_le (count q) (count p) in
+    let E = λ (k : Count). Eqᵖ Count k one in
+    let g = λ (k : Count). inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con k one in
+    let from = λ (x : Byte) (f : Count). letter src q f x bytes in
+    let look = λ (x : Byte). add p two (from x) in
+    let ahead = λ (j : Count). read src j look in
+    let test = λ (k : Count). pick (E k) (g k) (equal_count k one) (next q) (add p one ahead) in
+    let size = bind ⦃cα = index_code⦄ ⦃cβ = model.Escape-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} q p) test in
+    let start = λ (f : ¬ (count q ≤ count p)). other P d (at_most (count q) (count p)) (next q) size f in
+    elim h [
+      | inl a ↦ (model.Escape-next-con q, elim (dec_le (count q) (count p)) [
+            | yes t ↦ taken P d (at_most (count q) (count p)) (next q) size t
+            | no t ↦
+                let k = difference q p (grind only t) in
+                start t ∙ advance index_code model.Escape-coded _ k.0 test k.1 ∙
+                    taken (E k.0) (g k.0) (equal_count k.0 one) (next q) (add p one ahead)
+                        (grind only (t, a.0, k.2, pos, stop))
+          ], a.1 ∙ ap rt.check-Escape.Next stop)
+      | inr c ↦
+          let room : count p + 1 < count q = grind only (c.0, pos, stop) in
+          let large : count q < 18446744073709551616 = grind only (big, stop) in
+          let k = difference q p (grind only room) in
+          let j = shift p one (grind only (room, large)) in
+          let f = shift p two (grind only (room, large)) in
+          let x = c.2 src j.0 text (ap (λ n. n + 1) pos ∙ j.2) in
+          let r = letter_run src q f.0 x.0 xs c.3 e bytes out text (c.4 ∙ ap (λ n. n + 2) pos ∙ f.2) stop
+              (subst (λ n. Letter xs c.3 e bytes n out) x.2 c.5) in
+          (r.0, start (λ t. absurd (grind only (t, room))) ∙
+              advance index_code model.Escape-coded _ k.0 test k.1 ∙
+              other (E k.0) (g k.0) (equal_count k.0 one) (next q) (add p one ahead)
+                  (λ t. absurd (grind only (t, k.2, room))) ∙
+              advance index_code model.Escape-coded _ j.0 ahead j.1 ∙
+              advance byte_code model.Escape-coded _ x.0 look x.1 ∙
+              advance index_code model.Escape-coded _ f.0 (from x.0) f.1 ∙ r.1, r.2)
+    ]

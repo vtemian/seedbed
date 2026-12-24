@@ -1,0 +1,146 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U8-con, UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-470f62735b19 as slash
+from ml.SeedbedPython.FunsPart023 use byte_at, escape_step, scan_escapes, scan_escapes_loop as loop
+from ml.SeedbedPython.FunsPart024 use scan_escapes_loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt
+from Rattle.seedbed_python.specs.CheckTests use equal_byte
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.EscapeStep use Step
+from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run model.seedbed_python-check-Scan-coded
+
+abbrev give : model.seedbed_python-check-Scan → Op
+give = returned ⦃cα = model.seedbed_python-check-Scan-coded⦄
+
+mod _ (src : Bytes) (q : Count) (y : Bool) (p : Count) where
+  abbrev handle : model.Escape → Op
+  handle e = elim e [
+    | model.Escape-next-con n ↦ loop src q y n
+    | model.Escape-invalid-con ↦ give (model.Scan-Bad-con p)
+  ]
+
+  abbrev escaped : Op
+  escaped = bind ⦃cα = model.Escape-coded⦄ ⦃cβ = model.seedbed_python-check-Scan-coded⦄ (escape_step src p q y) handle
+
+  abbrev plain : Op
+  plain = bind ⦃cα = index_code⦄ ⦃cβ = model.seedbed_python-check-Scan-coded⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} p one) (loop src q y)
+
+  abbrev test : Byte → Op
+  test x = ite (Eqᵖ Byte x slash) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x slash⦄ escaped plain
+
+  abbrev inspect : Op
+  inspect = bind ⦃cα = byte_code⦄ ⦃cβ = model.seedbed_python-check-Scan-coded⦄ (byte_at src p) test
+
+  past : ¬ (count p < count q) → loop src q y p ≡ give model.Scan-Clean-con
+  past f = scan_escapes_loop-eq_def src q y p ∙ ite-eq_right (Nat-Ltᵖ (count p) (count q)) (Nat-dec_lt (count p) (count q))
+      (λ h. f (from_lt (count p) (count q) h)) Op (Aeneas-Std-Result-coded ⦃cα = model.seedbed_python-check-Scan-coded⦄)
+      inspect (give model.Scan-Clean-con)
+
+  inside : (x : Byte) → count p < count q → byte_at src p ≡ returned ⦃cα = byte_code⦄ x → loop src q y p ≡ test x
+  inside x h eq = scan_escapes_loop-eq_def src q y p ∙ ite-eq_left (Nat-Ltᵖ (count p) (count q))
+      (Nat-dec_lt (count p) (count q)) (to_lt (count p) (count q) h) Op
+      (Aeneas-Std-Result-coded ⦃cα = model.seedbed_python-check-Scan-coded⦄) inspect (give model.Scan-Clean-con) ∙
+    advance byte_code model.seedbed_python-check-Scan-coded (byte_at src p) x test eq
+
+  at_slash : (x : Byte) (e : model.Escape) → byte x ≡ 92 →
+      escape_step src p q y ≡ returned ⦃cα = model.Escape-coded⦄ e → test x ≡ handle e
+  at_slash x e h eq = ite-eq_left (Eqᵖ Byte x slash) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x slash)
+      ((equal_byte x slash).1 h) Op (Aeneas-Std-Result-coded ⦃cα = model.seedbed_python-check-Scan-coded⦄) escaped plain ∙
+    advance model.Escape-coded model.seedbed_python-check-Scan-coded (escape_step src p q y) e handle eq
+
+  at_plain : (x : Byte) → ¬ (byte x ≡ 92) → test x ≡ plain
+  at_plain x f = ite-eq_right (Eqᵖ Byte x slash) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x slash)
+      (λ h. f ((equal_byte x slash).0 h)) Op (Aeneas-Std-Result-coded ⦃cα = model.seedbed_python-check-Scan-coded⦄)
+      escaped plain
+
+abbrev Moves : rt.check-Escape → Type 0
+Moves (rt.check-Escape.Next _) = Unit {0}
+Moves rt.check-Escape.Invalid = ⊥
+
+abbrev target : ℕ → rt.check-Escape → ℕ
+target _ (rt.check-Escape.Next n) = n
+target n rt.check-Escape.Invalid = n
+
+onward : (e : model.Escape) (j : ℕ) → rt.check-Escape.Next j ≡ project.check-Escape e →
+    (k : Count) × (e ≡ model.Escape-next-con k) × (j ≡ count k)
+onward (model.Escape-next-con k) j eq = (k, refl, ap (target j) eq)
+onward model.Escape-invalid-con j eq = absurd (coe 0 1 (i. Moves (eq i)) tt)
+
+refused : (e : model.Escape) → rt.check-Escape.Invalid ≡ project.check-Escape e → e ≡ model.Escape-invalid-con
+refused (model.Escape-next-con k) eq = absurd (coe 1 0 (i. Moves (eq i)) tt)
+refused model.Escape-invalid-con eq = refl
+
+abbrev pub Walk : List ℕ → ℕ → ℕ → Bool → ℕ → Type 0
+Walk xs start e y i = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    (j : Count) × (i ≡ count j) × (scan_escapes src p q y ≡ loop src q y j)
+
+pub slash_begin : (xs : List ℕ) (start e : ℕ) (y : Bool) → Walk xs start e y start
+slash_begin xs start e y src p q text at stop = (p, at, refl)
+
+abbrev Read : List ℕ → ℕ → ℕ → Bool → ℕ → Type 0
+Read xs i e y j = (b : ℕ) × ByteAt xs i b × (((b ≡ 92) × (v : rt.check-Escape) × Step xs i e y v × (v ≡ rt.check-Escape.Next j)) ⊎
+    ((¬ (b ≡ 92)) × (j ≡ i + 1)))
+
+pub slash_more : (xs : List ℕ) (start e : ℕ) (y : Bool) (i j : ℕ) → Walk xs start e y i → i < e →
+    e < 18446744073709551616 → Read xs i e y j → Walk xs start e y j
+unfolding ByteAt
+slash_more xs start e y i j h lt big read src p q text at stop =
+    let a = h src p q text at stop in
+    let x = read.1 src a.0 text a.1 in
+    let g : count a.0 < count q = grind only (lt, a.1, stop) in
+    let into = a.2 ∙ inside src q y a.0 x.0 g x.1 in
+    elim read.2 [
+      | inl z ↦
+          let r = z.2 src a.0 q text a.1 stop in
+          let k = onward r.0 j (sym z.3 ∙ r.2) in
+          (k.0, k.2, into ∙ at_slash src q y a.0 x.0 r.0 (sym x.2 ∙ z.0) r.1 ∙ ap (handle src q y a.0) k.1)
+      | inr z ↦
+          let k = shift a.0 one (grind only (g, big, stop)) in
+          (k.0, z.1 ∙ ap (λ n. n + 1) a.1 ∙ k.2, into ∙ at_plain src q y a.0 x.0 (λ t. z.0 (x.2 ∙ t)) ∙
+              advance index_code model.seedbed_python-check-Scan-coded _ k.0 (loop src q y) k.1)
+    ]
+
+abbrev pub Scanned : List ℕ → ℕ → ℕ → Bool → rt.check-Scan → Type 0
+Scanned xs start e y out = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    Returns model.seedbed_python-check-Scan-coded project.check-Scan (scan_escapes src p q y) out
+
+abbrev Ending : List ℕ → ℕ → ℕ → Bool → rt.check-Scan → Type 0
+Ending xs i e y out = ((¬ (i < e)) × (out ≡ rt.check-Scan.Clean)) ⊎ ((i < e) × (b : ℕ) × ByteAt xs i b × (b ≡ 92) ×
+    (v : rt.check-Escape) × Step xs i e y v × (v ≡ rt.check-Escape.Invalid) × (out ≡ rt.check-Scan.Bad i))
+
+pub slash_end : (xs : List ℕ) (start e : ℕ) (y : Bool) (out : rt.check-Scan) (i : ℕ) → Walk xs start e y i →
+    Ending xs i e y out → Scanned xs start e y out
+unfolding ByteAt
+slash_end xs start e y out i h ending src p q text at stop =
+    let a = h src p q text at stop in
+    elim ending [
+      | inl z ↦ (model.Scan-Clean-con, a.2 ∙ past src q y a.0 (λ t. z.0 (grind only (t, a.1, stop))), z.1)
+      | inr z ↦
+          let x = z.2 src a.0 text a.1 in
+          let r = z.5 src a.0 q text a.1 stop in
+          (model.Scan-Bad-con a.0, a.2 ∙ inside src q y a.0 x.0 (grind only (z.0, a.1, stop)) x.1 ∙
+              at_slash src q y a.0 x.0 r.0 (sym x.2 ∙ z.3) r.1 ∙ ap (handle src q y a.0) (refused r.0 (sym z.6 ∙ r.2)),
+              z.7 ∙ ap rt.check-Scan.Bad a.1)
+    ]

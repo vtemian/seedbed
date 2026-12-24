@@ -1,0 +1,166 @@
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, Usize-of_nat
+from ml.Init.Prelude use List as LeanList, List-cons-con as cons, List-nil-con as nil
+use ml.SeedbedPython.FunsPart001 as base
+use ml.SeedbedPython.FunsPart022 as statements
+use ml.SeedbedPython.FunsPart023 as checks
+from Rattle.seedbed_python.specs.ByteTests use Byte
+from Rattle.seedbed_python.specs.Storage use Count
+
+abbrev big_f : Byte
+big_f = U8-of_nat 70 checks.is_future_feature-proof_17
+
+abbrev big_l : Byte
+big_l = U8-of_nat 76 checks.is_future_feature-proof_18
+
+abbrev big_u : Byte
+big_u = U8-of_nat 85 checks.is_future_feature-proof_19
+
+abbrev under : Byte
+under = base.closed-40dcbbb03657
+
+abbrev letter_a : Byte
+letter_a = base.closed-d31b149748e2
+
+abbrev letter_b : Byte
+letter_b = U8-of_nat 98 base.string-kind-proof_1
+
+abbrev letter_c : Byte
+letter_c = statements.closed-9babe7272cc1
+
+abbrev letter_d : Byte
+letter_d = U8-of_nat 100 checks.is_future_feature-proof_2
+
+abbrev letter_e : Byte
+letter_e = base.closed-dcb83852d1a0
+
+abbrev letter_f : Byte
+letter_f = checks.closed-ff9884058558
+
+abbrev letter_g : Byte
+letter_g = U8-of_nat 103 checks.is_future_feature-proof_4
+
+abbrev letter_h : Byte
+letter_h = U8-of_nat 104 statements.parse-match_stmt-proof_3
+
+abbrev letter_i : Byte
+letter_i = checks.closed-d741245d9da3
+
+abbrev letter_l : Byte
+letter_l = checks.closed-5753987fbad5
+
+abbrev letter_m : Byte
+letter_m = statements.closed-3176a3ec72e0
+
+abbrev letter_n : Byte
+letter_n = checks.closed-a6807daca032
+
+abbrev letter_o : Byte
+letter_o = base.closed-e60bd9616aea
+
+abbrev letter_p : Byte
+letter_p = base.closed-681ff827106a
+
+abbrev letter_r : Byte
+letter_r = base.closed-114680827c17
+
+abbrev letter_s : Byte
+letter_s = statements.closed-dfc7520a96c3
+
+abbrev letter_t : Byte
+letter_t = base.closed-632dad7c1703
+
+abbrev letter_u : Byte
+letter_u = base.closed-56cf3548daf9
+
+abbrev letter_v : Byte
+letter_v = U8-of_nat 118 checks.is_future_feature-proof_7
+
+abbrev letter_w : Byte
+letter_w = U8-of_nat 119 checks.is_future_feature-proof_12
+
+abbrev letter_y : Byte
+letter_y = base.closed-f31aa421f489
+
+abbrev pub nested_scopes_size : Count
+nested_scopes_size = Usize-of_nat 13 base.memo-index-proof_11
+
+abbrev pub nested_scopes : LeanList Byte
+nested_scopes = cons letter_n (cons letter_e (cons letter_s (cons letter_t (cons letter_e (cons letter_d (cons under
+    (cons letter_s (cons letter_c (cons letter_o (cons letter_p (cons letter_e (cons letter_s
+    nil))))))))))))
+
+abbrev pub generators_size : Count
+generators_size = Usize-of_nat 10 base.memo-index-proof_9
+
+abbrev pub generators : LeanList Byte
+generators = cons letter_g (cons letter_e (cons letter_n (cons letter_e (cons letter_r (cons letter_a (cons
+    letter_t (cons letter_o (cons letter_r (cons letter_s nil)))))))))
+
+abbrev pub division_size : Count
+division_size = base.closed-1fdd275bbb83
+
+abbrev pub division : LeanList Byte
+division = cons letter_d (cons letter_i (cons letter_v (cons letter_i (cons letter_s (cons letter_i (cons
+    letter_o (cons letter_n nil)))))))
+
+abbrev pub absolute_import_size : Count
+absolute_import_size = Usize-of_nat 15 checks.is_future_feature-proof_9
+
+abbrev pub absolute_import : LeanList Byte
+absolute_import = cons letter_a (cons letter_b (cons letter_s (cons letter_o (cons letter_l (cons letter_u (cons
+    letter_t (cons letter_e (cons under (cons letter_i (cons letter_m (cons letter_p (cons letter_o
+    (cons letter_r (cons letter_t nil))))))))))))))
+
+abbrev pub with_statement_size : Count
+with_statement_size = Usize-of_nat 14 base.expression-raw-proof_1
+
+abbrev pub with_statement : LeanList Byte
+with_statement = cons letter_w (cons letter_i (cons letter_t (cons letter_h (cons under (cons letter_s (cons letter_t
+    (cons letter_a (cons letter_t (cons letter_e (cons letter_m (cons letter_e (cons letter_n (cons
+    letter_t nil)))))))))))))
+
+abbrev pub print_function_size : Count
+print_function_size = Usize-of_nat 14 base.expression-raw-proof_1
+
+abbrev pub print_function : LeanList Byte
+print_function = cons letter_p (cons letter_r (cons letter_i (cons letter_n (cons letter_t (cons under (cons letter_f
+    (cons letter_u (cons letter_n (cons letter_c (cons letter_t (cons letter_i (cons letter_o (cons
+    letter_n nil)))))))))))))
+
+abbrev pub unicode_literals_size : Count
+unicode_literals_size = Usize-of_nat 16 base.can_try_primary-proof_1
+
+abbrev pub unicode_literals : LeanList Byte
+unicode_literals = cons letter_u (cons letter_n (cons letter_i (cons letter_c (cons letter_o (cons letter_d (cons
+    letter_e (cons under (cons letter_l (cons letter_i (cons letter_t (cons letter_e (cons letter_r
+    (cons letter_a (cons letter_l (cons letter_s nil)))))))))))))))
+
+abbrev pub barry_as_flufl_size : Count
+barry_as_flufl_size = Usize-of_nat 14 base.expression-raw-proof_1
+
+abbrev pub barry_as_flufl : LeanList Byte
+barry_as_flufl = cons letter_b (cons letter_a (cons letter_r (cons letter_r (cons letter_y (cons under (cons letter_a
+    (cons letter_s (cons under (cons big_f (cons big_l (cons big_u (cons big_f (cons big_l
+    nil)))))))))))))
+
+abbrev pub generator_stop_size : Count
+generator_stop_size = Usize-of_nat 14 base.expression-raw-proof_1
+
+abbrev pub generator_stop : LeanList Byte
+generator_stop = cons letter_g (cons letter_e (cons letter_n (cons letter_e (cons letter_r (cons letter_a (cons
+    letter_t (cons letter_o (cons letter_r (cons under (cons letter_s (cons letter_t (cons letter_o
+    (cons letter_p nil)))))))))))))
+
+abbrev pub annotations_size : Count
+annotations_size = Usize-of_nat 11 base.memo-index-proof_10
+
+abbrev pub annotations : LeanList Byte
+annotations = cons letter_a (cons letter_n (cons letter_n (cons letter_o (cons letter_t (cons letter_a (cons
+    letter_t (cons letter_i (cons letter_o (cons letter_n (cons letter_s nil))))))))))
+
+abbrev pub future_size : Count
+future_size = Usize-of_nat 10 base.memo-index-proof_9
+
+abbrev pub future : LeanList Byte
+future = cons under (cons under (cons letter_f (cons letter_u (cons letter_t (cons letter_u (cons letter_r
+    (cons letter_e (cons under (cons under nil)))))))))

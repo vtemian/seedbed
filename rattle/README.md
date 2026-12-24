@@ -3851,11 +3851,19 @@ ordinary builds. It saves the axiom list as `implementation.verdict.axioms`.
 `whole` contract of `parse` covers every source and token stream.
 `parse_checked` returns the parser's error on every refused file. On
 success its contract still assumes that the tokens are `Quiet` and the
-tree is `Flat`. `check_mixed_bytes` and `check_conversions` match their
-extracted functions on every source and token stream, including the
-offset of a refusal. `linked/CheckLoop.antt` proves the token loop they
-share. The escape, digit, future import and complex part checks and
-the combined `check_stream` remain open for general input.
+tree is `Flat`. `check_mixed_bytes`, `check_conversions`, `check_escapes`
+and `check_int_digits` match their extracted functions on every source
+and token stream, including the offset of a refusal.
+`linked/CheckLoop.antt` proves the token loop they share. The combined
+`check_stream` and `check_tokens` match on every source and token
+stream too, including which of the four checks reports first.
+
+`check_future_imports` matches on every source and tree, including
+trees with list items or a root outside the arena. `linked/TreeViews.antt`
+states what each tree lookup reads, and `linked/TreeReads.antt` proves
+that the extracted lookups read the same. `linked/FutureScan.antt`
+follows the statements after the docstring up to the first one that is
+no future import. The complex part check remains open for general input.
 
 ## Comparing the two Rattle builds
 

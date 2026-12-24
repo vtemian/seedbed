@@ -1,0 +1,398 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-len, Vec-val
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Base.Data use Bool-coded
+from ml.Base.Iter use Coded
+from ml.Base.NatLaws use ble_of_le, le_of_ble
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
+    Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use kind_at, start_at, list_item, stmt_view, expr_view, is_string-kind, is_docstring,
+    module-body, future_prefix_start, alias_name, is_add_or_subtract, is_negation, seedbed_python-check-stmt_view_of,
+    expr_view_of
+from ml.SeedbedPython.Types use seedbed_python-tree-Node as Node, seedbed_python-tree-Node-coded as node_code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code, limit, max32, max64, vector_size
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use Tree
+from Rattle.seedbed_python.specs.Items use vector_item
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.PrefixFlags use flag, when
+from Rattle.seedbed_python.specs.QuietFuture use bound
+from Rattle.seedbed_python.specs.Results use Returns, Word, word, widen
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.TreeViews use node_at, stmt_of, kind_stmt, stmt_seen, negates, sums, textual, expr_of,
+    kind_expr, expr_seen, literal_text, doc_of, documents, body_seen, alias_seen, Item, skipped
+from RattleGenerated.Prelude use Bool, true, false, Option, Some, None, cond, length
+from native.Decide use dec_le, dec_lt
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev maybe : {A : Type 0} → Coded A → Coded (Maybe A)
+maybe a = Option-coded ⦃cα = a⦄
+
+abbrev shown : Tree → rt.tree-Tree
+shown = project.tree-Tree
+
+abbrev id_of : Word → rt.tree-NodeId
+id_of = project.tree-NodeId
+
+abbrev nodes_shown : Maybe Node → Option rt.tree-Node
+nodes_shown = project.optional project.tree-Node
+
+abbrev kind_of : Maybe Node → Maybe model.NodeKind
+kind_of (some n) = some n.kind
+kind_of none = none
+
+abbrev start_of : Maybe Node → Count
+start_of (some n) = n.range.start
+start_of none = first
+
+abbrev kinds : Coded (Maybe model.NodeKind)
+kinds = maybe model.NodeKind-coded
+
+pub node : (t : Tree) (id : Word) → (v : Maybe Node) ×
+    (kind_at t id ≡ returned ⦃cα = kinds⦄ (kind_of v)) ×
+    (start_at t id ≡ returned ⦃cα = index_code⦄ (start_of v)) ×
+    (node_at (shown t) (id_of id) ≡ nodes_shown v)
+node t id =
+    let n = widen (word id) _ refl id refl in
+    let j = count n.0 in
+    let k = count (Vec-len ⦃cα = node_code⦄ t.nodes) in
+    let size = vector_size node_code project.tree-Node t.nodes in
+    let xs = (shown t).nodes in
+    let codes = Aeneas-Std-Result-coded ⦃cα = kinds⦄ in
+    let starts = Aeneas-Std-Result-coded ⦃cα = index_code⦄ in
+    elim (dec_lt j k) [
+      | yes inside ↦
+          let x = vector_item node_code project.tree-Node t.nodes n.0 (grind only (size, inside)) in
+          (some x.0,
+            advance index_code kinds _ n.0 _ n.1 ∙
+              ite-eq_left (Nat-Ltᵖ j k) (Nat-dec_lt j k) (to_lt j k inside) (Run kinds) codes _ _ ∙
+              advance node_code kinds _ x.0 _ x.1,
+            advance index_code index_code _ n.0 _ n.1 ∙
+              ite-eq_left (Nat-Ltᵖ j k) (Nat-dec_lt j k) (to_lt j k inside) (Run index_code) starts _ _ ∙
+              advance node_code index_code _ x.0 _ x.1,
+            ap (get_elem? xs) n.2 ∙ x.2)
+      | no past ↦
+          (none,
+            advance index_code kinds _ n.0 _ n.1 ∙
+              ite-eq_right (Nat-Ltᵖ j k) (Nat-dec_lt j k) (λ v. past (from_lt j k v)) (Run kinds) codes _ _,
+            advance index_code index_code _ n.0 _ n.1 ∙
+              ite-eq_right (Nat-Ltᵖ j k) (Nat-dec_lt j k) (λ v. past (from_lt j k v)) (Run index_code) starts _ _,
+            get_elem?-eq-none xs {n = word id} (grind only (n.2, size, past)))
+    ]
+
+abbrev items : Coded (Maybe Word)
+items = maybe word_code
+
+abbrev ids_shown : Maybe Word → Option rt.tree-NodeId
+ids_shown = project.optional project.tree-NodeId
+
+abbrev pub Safe : Count → Maybe Word → Type 0
+Safe i none = Unit {0}
+Safe i (some _) = count i < 18446744073709551615
+
+pub item : (t : Tree) (b : model.NodeList) (i : Count) → (v : Maybe Word) ×
+    (list_item t b i ≡ returned ⦃cα = items⦄ v) × Safe i v ×
+    Item (shown t) (project.tree-NodeList b) (count i) (ids_shown v)
+item t b i =
+    let a = Aeneas-Std-Result-coded ⦃cα = items⦄ in
+    let empty = returned ⦃cα = items⦄ none in
+    let n = widen (word b.len) _ refl b.len refl in
+    let j = count i in
+    let k = count n.0 in
+    let xs = (shown t).lists in
+    elim (dec_le k j) [
+      | yes past ↦
+          (none, advance index_code items _ n.0 _ n.1 ∙ ite-eq_left (Nat-Leᵖ k j) (Nat-dec_le k j)
+              (Nat-le_of_ble-eq_true k j (ble_of_le past)).out (Run items) a empty _, tt,
+              (λ _. refl, λ lt. absurd (grind only (past, lt, n.2))))
+      | no inside ↦
+          let start = widen (word b.start) _ refl b.start refl in
+          let at = plus start.0 i (grind only (inside, n.2, start.2, bound b.len, bound b.start, max32)) in
+          let x = count at.0 in
+          let y = count (Vec-len ⦃cα = word_code⦄ t.lists) in
+          let size = vector_size word_code project.tree-NodeId t.lists in
+          let place : x ≡ word b.start + j = grind only (at.2, start.2) in
+          let into = advance index_code items _ n.0 _ n.1 ∙ ite-eq_right (Nat-Leᵖ k j) (Nat-dec_le k j)
+              (λ v. inside (le_of_ble k j (Nat-ble-eq_true_of_le k j (record { out = v })))) (Run items) a empty _ ∙
+              advance index_code items _ start.0 _ start.1 ∙ advance index_code items _ at.0 _ at.1 in
+          elim (dec_lt x y) [
+            | yes found ↦
+                let id = vector_item word_code project.tree-NodeId t.lists at.0 (grind only (size, found)) in
+                (some id.0, into ∙ ite-eq_left (Nat-Ltᵖ x y) (Nat-dec_lt x y) (to_lt x y found) (Run items) a _ empty ∙
+                    advance word_code items _ id.0 _ id.1,
+                    grind only (inside, n.2, bound b.len, max32, max64),
+                    (λ le. absurd (inside (grind only (le, n.2))), λ _. sym id.2 ∙ ap (get_elem? xs) place))
+            | no past ↦
+                (none, into ∙ ite-eq_right (Nat-Ltᵖ x y) (Nat-dec_lt x y) (λ v. past (from_lt x y v)) (Run items) a _ empty,
+                    tt, (λ _. refl, λ _. sym (get_elem?-eq-none xs {n = word b.start + j} (grind only (place, size, past)))))
+          ]
+    ]
+
+abbrev stmts : Coded model.StmtView
+stmts = model.StmtView-coded
+
+abbrev exprs : Coded model.ExprView
+exprs = model.ExprView-coded
+
+stmt_case : (s : model.seedbed_python-tree-Stmt) →
+    Returns stmts project.check-StmtView (seedbed_python-check-stmt_view_of s) (stmt_of (project.tree-Stmt s))
+stmt_case (model.Stmt-Expr-con x) = (model.StmtView-expression-con x, refl, refl)
+stmt_case (model.Stmt-import_from-con a b c) = (model.StmtView-from_import-con a b c, refl, refl)
+stmt_case _ = (model.StmtView-other-con, refl, refl)
+
+stmt_from : (t : Tree) (id : Word) (v : Maybe Node) → kind_at t id ≡ returned ⦃cα = kinds⦄ (kind_of v) →
+    Returns stmts project.check-StmtView (stmt_view t id) (stmt_seen (nodes_shown v))
+stmt_from t id none eq = (model.StmtView-other-con, advance kinds stmts _ _ _ eq, refl)
+stmt_from t id (some record { kind = model.NodeKind-Stmt-con s; range = _ }) eq =
+    let r = stmt_case s in (r.0, advance kinds stmts _ _ _ eq ∙ r.1, r.2)
+stmt_from t id (some record { kind = _; range = _ }) eq = (model.StmtView-other-con, advance kinds stmts _ _ _ eq, refl)
+
+pub stmt_read : (t : Tree) (id : Word) →
+    Returns stmts project.check-StmtView (stmt_view t id) (stmt_seen (node_at (shown t) (id_of id)))
+stmt_read t id =
+    let n = node t id in
+    let r = stmt_from t id n.0 n.1 in
+    (r.0, r.1, ap stmt_seen n.3 ∙ r.2)
+
+sum_flag : (op : model.Operator) → is_add_or_subtract op ≡ flag (sums (project.tree-Operator op))
+sum_flag model.Operator-Add-con = refl
+sum_flag model.Operator-Sub-con = refl
+sum_flag model.Operator-mult-con = refl
+sum_flag model.Operator-mat_mult-con = refl
+sum_flag model.Operator-Div-con = refl
+sum_flag model.Operator-Mod-con = refl
+sum_flag model.Operator-Pow-con = refl
+sum_flag model.Operator-l_shift-con = refl
+sum_flag model.Operator-r_shift-con = refl
+sum_flag model.Operator-bit_or-con = refl
+sum_flag model.Operator-bit_xor-con = refl
+sum_flag model.Operator-bit_and-con = refl
+sum_flag model.Operator-floor_div-con = refl
+
+minus_flag : (op : model.UnaryOperator) → is_negation op ≡ flag (negates (project.tree-UnaryOperator op))
+minus_flag model.UnaryOperator-invert-con = refl
+minus_flag model.UnaryOperator-Not-con = refl
+minus_flag model.UnaryOperator-u_add-con = refl
+minus_flag model.UnaryOperator-u_sub-con = refl
+
+text_flag : (k : model.LiteralKind) → is_string-kind k ≡ flag (textual (project.tree-LiteralKind k))
+text_flag model.LiteralKind-Int-con = refl
+text_flag model.LiteralKind-float-con = refl
+text_flag model.LiteralKind-Complex-con = refl
+text_flag model.LiteralKind-str-con = refl
+text_flag model.LiteralKind-bytes-con = refl
+text_flag model.LiteralKind-True-con = refl
+text_flag model.LiteralKind-False-con = refl
+text_flag model.LiteralKind-none-con = refl
+text_flag model.LiteralKind-ellipsis-con = refl
+
+pick : (b : Bool) (x : model.ExprView) → Returns exprs project.check-ExprView
+    (when exprs b (returned ⦃cα = exprs⦄ x) (returned ⦃cα = exprs⦄ model.ExprView-other-con))
+    (cond b (project.check-ExprView x) rt.check-ExprView.Other)
+pick true x = (x, refl, refl)
+pick false x = (model.ExprView-other-con, refl, refl)
+
+expr_case : (e : model.seedbed_python-tree-Expr) (start : Count) →
+    Returns exprs project.check-ExprView (expr_view_of e start) (expr_of (project.tree-Expr e) (count start))
+expr_case (model.Expr-Constant-con a b) start = (model.ExprView-Constant-con a, refl, refl)
+expr_case (model.Expr-unary_op-con op x) start =
+    let r = pick (negates (project.tree-UnaryOperator op)) (model.ExprView-negated-con x) in
+    (r.0, advance Bool-coded exprs _ _ _ (minus_flag op) ∙ r.1, r.2)
+expr_case (model.Expr-bin_op-con x op y) start =
+    let r = pick (sums (project.tree-Operator op)) (model.ExprView-sum-con x y start) in
+    (r.0, advance Bool-coded exprs _ _ _ (sum_flag op) ∙ r.1, r.2)
+expr_case _ start = (model.ExprView-other-con, refl, refl)
+
+expr_from : (t : Tree) (id : Word) (v : Maybe Node) → kind_at t id ≡ returned ⦃cα = kinds⦄ (kind_of v) →
+    start_at t id ≡ returned ⦃cα = index_code⦄ (start_of v) →
+    Returns exprs project.check-ExprView (expr_view t id) (expr_seen (nodes_shown v))
+expr_from t id none eq at = (model.ExprView-other-con, advance kinds exprs _ _ _ eq, refl)
+expr_from t id (some record { kind = model.NodeKind-Expr-con e; range = r }) eq at =
+    let x = expr_case e r.start in
+    (x.0, advance kinds exprs _ _ _ eq ∙ advance index_code exprs _ _ _ at ∙ x.1, x.2)
+expr_from t id (some record { kind = _; range = _ }) eq at = (model.ExprView-other-con, advance kinds exprs _ _ _ eq, refl)
+
+pub expr_read : (t : Tree) (id : Word) →
+    Returns exprs project.check-ExprView (expr_view t id) (expr_seen (node_at (shown t) (id_of id)))
+expr_read t id =
+    let n = node t id in
+    let r = expr_from t id n.0 n.1 n.2 in
+    (r.0, r.1, ap expr_seen n.3 ∙ r.2)
+
+expr_text : (t : Tree) (x : Word) (e : model.ExprView) → expr_view t x ≡ returned ⦃cα = exprs⦄ e →
+    (id : Word) → stmt_view t id ≡ returned ⦃cα = stmts⦄ (model.StmtView-expression-con x) →
+    is_docstring t id ≡ flag (literal_text (project.check-ExprView e))
+expr_text t x (model.ExprView-Constant-con lit) eq id view =
+    advance stmts Bool-coded _ _ _ view ∙ advance exprs Bool-coded _ _ _ eq ∙ text_flag lit.kind
+expr_text t x _ eq id view = advance stmts Bool-coded _ _ _ view ∙ advance exprs Bool-coded _ _ _ eq
+
+doc_from : (t : Tree) (id : Word) (s : model.StmtView) → stmt_view t id ≡ returned ⦃cα = stmts⦄ s →
+    is_docstring t id ≡ flag (doc_of (shown t) (project.check-StmtView s))
+doc_from t id (model.StmtView-expression-con x) eq =
+    let e = expr_read t x in
+    expr_text t x e.0 e.1 id eq ∙ ap (λ v. flag (literal_text v)) (sym e.2)
+doc_from t id _ eq = advance stmts Bool-coded _ _ _ eq
+
+pub doc_read : (t : Tree) (id : Word) → is_docstring t id ≡ flag (documents (shown t) (id_of id))
+doc_read t id =
+    let s = stmt_read t id in
+    doc_from t id s.0 s.1 ∙ ap (λ v. flag (doc_of (shown t) v)) (sym s.2)
+
+abbrev lists : Coded (Maybe model.NodeList)
+lists = maybe model.NodeList-coded
+
+abbrev pub list_shown : Maybe model.NodeList → Option rt.tree-NodeList
+list_shown = project.optional project.tree-NodeList
+
+body_from : (t : Tree) (v : Maybe Node) → kind_at t t.root ≡ returned ⦃cα = kinds⦄ (kind_of v) →
+    Returns lists list_shown (module-body t) (body_seen (nodes_shown v))
+body_from t none eq = (none, advance kinds lists _ _ _ eq, refl)
+body_from t (some record { kind = model.NodeKind-Mod-con (model.Mod-module-con b _); range = _ }) eq =
+    (some b, advance kinds lists _ _ _ eq, refl)
+body_from t (some record { kind = _; range = _ }) eq = (none, advance kinds lists _ _ _ eq, refl)
+
+pub body_read : (t : Tree) →
+    Returns lists list_shown (module-body t) (body_seen (node_at (shown t) (shown t).root))
+body_read t =
+    let n = node t t.root in
+    let r = body_from t n.0 n.1 in
+    (r.0, r.1, ap body_seen n.3 ∙ r.2)
+
+abbrev pub names : Coded (Maybe model.TextRange)
+names = maybe model.TextRange-coded
+
+abbrev pub name_shown : Maybe model.TextRange → Option rt.text-TextRange
+name_shown = project.optional project.text-TextRange
+
+alias_from : (t : Tree) (id : Word) (v : Maybe Node) → kind_at t id ≡ returned ⦃cα = kinds⦄ (kind_of v) →
+    Returns names name_shown (alias_name t id) (alias_seen (nodes_shown v))
+alias_from t id none eq = (none, advance kinds names _ _ _ eq, refl)
+alias_from t id (some record { kind = model.NodeKind-Alias-con a; range = _ }) eq =
+    (some a.name, advance kinds names _ _ _ eq, refl)
+alias_from t id (some record { kind = _; range = _ }) eq = (none, advance kinds names _ _ _ eq, refl)
+
+pub alias_read : (t : Tree) (id : Word) →
+    Returns names name_shown (alias_name t id) (alias_seen (node_at (shown t) (id_of id)))
+alias_read t id =
+    let n = node t id in
+    let r = alias_from t id n.0 n.1 in
+    (r.0, r.1, ap alias_seen n.3 ∙ r.2)
+
+prefix_flag : (t : Tree) (b : model.NodeList) (id : Word) → list_item t b first ≡ returned ⦃cα = items⦄ (some id) →
+    (x : Bool) → is_docstring t id ≡ flag x → Returns index_code count (future_prefix_start t b) (cond x 1 0)
+prefix_flag t b id eq true doc = (one, advance items index_code _ _ _ eq ∙ advance Bool-coded index_code _ true _ doc, refl)
+prefix_flag t b id eq false doc = (first, advance items index_code _ _ _ eq ∙ advance Bool-coded index_code _ false _ doc, refl)
+
+prefix_from : (t : Tree) (b : model.NodeList) (v : Maybe Word) → list_item t b first ≡ returned ⦃cα = items⦄ v →
+    Returns index_code count (future_prefix_start t b) (skipped (shown t) (ids_shown v))
+prefix_from t b none eq = (first, advance items index_code _ _ _ eq, refl)
+prefix_from t b (some id) eq = prefix_flag t b id eq (documents (shown t) (id_of id)) (doc_read t id)
+
+pub single : (arena : rt.tree-Tree) (list : rt.tree-NodeList) (i : ℕ) (x y : Option rt.tree-NodeId) →
+    Item arena list i x → Item arena list i y → x ≡ y
+single arena list i x y a b = elim (dec_le list.len i) [
+  | yes le ↦ a.0 le ∙ sym (b.0 le)
+  | no gt ↦ let lt : i < list.len = grind only gt in a.1 lt ∙ sym (b.1 lt)
+]
+
+abbrev pub StmtSeen : rt.tree-Tree → rt.tree-NodeId → rt.check-StmtView → Type 0
+StmtSeen arena id out = (out ≡ stmt_seen (node_at arena id)) × ((t : Tree) (i : Word) → arena ≡ shown t →
+    id ≡ id_of i → Returns stmts project.check-StmtView (stmt_view t i) out)
+
+pub stmt_seen_model : (arena : rt.tree-Tree) (id : rt.tree-NodeId) (out : rt.check-StmtView) →
+    out ≡ stmt_seen (node_at arena id) → StmtSeen arena id out
+stmt_seen_model arena id out eq = (eq, λ t i same at. let r = stmt_read t i in
+    (r.0, r.1, eq ∙ (λ k. stmt_seen (node_at (same k) (at k))) ∙ r.2))
+
+abbrev pub StmtOf : rt.tree-Stmt → rt.check-StmtView → Type 0
+StmtOf stmt out = (out ≡ stmt_of stmt) × ((s : model.seedbed_python-tree-Stmt) → stmt ≡ project.tree-Stmt s →
+    Returns stmts project.check-StmtView (seedbed_python-check-stmt_view_of s) out)
+
+pub stmt_of_model : (stmt : rt.tree-Stmt) (out : rt.check-StmtView) → out ≡ stmt_of stmt → StmtOf stmt out
+stmt_of_model stmt out eq = (eq, λ s same. let r = stmt_case s in (r.0, r.1, eq ∙ ap stmt_of same ∙ r.2))
+
+abbrev pub ExprSeen : rt.tree-Tree → rt.tree-NodeId → rt.check-ExprView → Type 0
+ExprSeen arena id out = (out ≡ expr_seen (node_at arena id)) × ((t : Tree) (i : Word) → arena ≡ shown t →
+    id ≡ id_of i → Returns exprs project.check-ExprView (expr_view t i) out)
+
+pub expr_seen_model : (arena : rt.tree-Tree) (id : rt.tree-NodeId) (out : rt.check-ExprView) →
+    out ≡ expr_seen (node_at arena id) → ExprSeen arena id out
+expr_seen_model arena id out eq = (eq, λ t i same at. let r = expr_read t i in
+    (r.0, r.1, eq ∙ (λ k. expr_seen (node_at (same k) (at k))) ∙ r.2))
+
+abbrev pub ExprOf : rt.tree-Expr → ℕ → rt.check-ExprView → Type 0
+ExprOf expr start out = (out ≡ expr_of expr start) × ((e : model.seedbed_python-tree-Expr) (i : Count) → expr ≡ project.tree-Expr e →
+    start ≡ count i → Returns exprs project.check-ExprView (expr_view_of e i) out)
+
+pub expr_of_model : (expr : rt.tree-Expr) (start : ℕ) (out : rt.check-ExprView) → out ≡ expr_of expr start →
+    ExprOf expr start out
+expr_of_model expr start out eq = (eq, λ e i same at. let r = expr_case e i in
+    (r.0, r.1, eq ∙ (λ k. expr_of (same k) (at k)) ∙ r.2))
+
+abbrev pub Adds : rt.tree-Operator → Bool → Type 0
+Adds op out = (out ≡ sums op) × ((o : model.Operator) → op ≡ project.tree-Operator o → is_add_or_subtract o ≡ flag out)
+
+pub adds_model : (op : rt.tree-Operator) (out : Bool) → out ≡ sums op → Adds op out
+adds_model op out eq = (eq, λ o same. sum_flag o ∙ ap flag (sym (eq ∙ ap sums same)))
+
+abbrev pub Negates : rt.tree-UnaryOperator → Bool → Type 0
+Negates op out = (out ≡ negates op) × ((o : model.UnaryOperator) → op ≡ project.tree-UnaryOperator o →
+    is_negation o ≡ flag out)
+
+pub negates_model : (op : rt.tree-UnaryOperator) (out : Bool) → out ≡ negates op → Negates op out
+negates_model op out eq = (eq, λ o same. minus_flag o ∙ ap flag (sym (eq ∙ ap negates same)))
+
+abbrev pub Textual : rt.tree-LiteralKind → Bool → Type 0
+Textual kind out = (out ≡ textual kind) × ((k : model.LiteralKind) → kind ≡ project.tree-LiteralKind k →
+    is_string-kind k ≡ flag out)
+
+pub textual_model : (kind : rt.tree-LiteralKind) (out : Bool) → out ≡ textual kind → Textual kind out
+textual_model kind out eq = (eq, λ k same. text_flag k ∙ ap flag (sym (eq ∙ ap textual same)))
+
+abbrev pub Documented : rt.tree-Tree → rt.tree-NodeId → Bool → Type 0
+Documented arena id out = (out ≡ documents arena id) × ((t : Tree) (i : Word) → arena ≡ shown t → id ≡ id_of i →
+    is_docstring t i ≡ flag out)
+
+pub documented_model : (arena : rt.tree-Tree) (id : rt.tree-NodeId) (out : Bool) → out ≡ documents arena id →
+    Documented arena id out
+documented_model arena id out eq = (eq, λ t i same at. doc_read t i ∙
+    ap flag (sym (eq ∙ (λ k. documents (same k) (at k)))))
+
+abbrev pub Body : rt.tree-Tree → Option rt.tree-NodeList → Type 0
+Body arena out = (out ≡ body_seen (node_at arena arena.root)) × ((t : Tree) → arena ≡ shown t →
+    Returns lists list_shown (module-body t) out)
+
+pub body_model : (arena : rt.tree-Tree) (out : Option rt.tree-NodeList) →
+    out ≡ body_seen (node_at arena arena.root) → Body arena out
+body_model arena out eq = (eq, λ t same. let r = body_read t in
+    (r.0, r.1, eq ∙ (λ k. body_seen (node_at (same k) (same k).root)) ∙ r.2))
+
+abbrev pub AliasSeen : rt.tree-Tree → rt.tree-NodeId → Option rt.text-TextRange → Type 0
+AliasSeen arena id out = (out ≡ alias_seen (node_at arena id)) × ((t : Tree) (i : Word) → arena ≡ shown t →
+    id ≡ id_of i → Returns names name_shown (alias_name t i) out)
+
+pub alias_seen_model : (arena : rt.tree-Tree) (id : rt.tree-NodeId) (out : Option rt.text-TextRange) →
+    out ≡ alias_seen (node_at arena id) → AliasSeen arena id out
+alias_seen_model arena id out eq = (eq, λ t i same at. let r = alias_read t i in
+    (r.0, r.1, eq ∙ (λ k. alias_seen (node_at (same k) (at k))) ∙ r.2))
+
+abbrev pub Prefixed : rt.tree-Tree → rt.tree-NodeList → ℕ → Type 0
+Prefixed arena body out = (t : Tree) (b : model.NodeList) → arena ≡ shown t → body ≡ project.tree-NodeList b →
+    Returns index_code count (future_prefix_start t b) out
+
+pub prefixed_model : (arena : rt.tree-Tree) (body : rt.tree-NodeList) (out : ℕ) →
+    (v : Option rt.tree-NodeId) × Item arena body 0 v × (out ≡ skipped arena v) → Prefixed arena body out
+prefixed_model arena body out h t b same list =
+    let v = item t b first in
+    let r = prefix_from t b v.0 v.1 in
+    let here : Item (shown t) (project.tree-NodeList b) 0 h.0 = subst (λ P. P) (λ k. Item (same k) (list k) 0 h.0) h.1 in
+    let eq = single (shown t) (project.tree-NodeList b) 0 h.0 (ids_shown v.0) here v.3 in
+    (r.0, r.1, h.2 ∙ (λ k. skipped (same k) (eq k)) ∙ r.2)

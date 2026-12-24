@@ -1,0 +1,394 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new
+from ml.Aeneas.Std.Core.Convert use Result-branch
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, PUnit, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use needs-check, mixed_step, conversion_step, escape_token, int_digits_step,
+    check_stream_loop, check_stream_loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.CheckLoop as walk
+from Rattle.seedbed_python.specs.ByteTests use source as raw
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, clean, verdict, rejected, refusal
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionLoop use final, answer, ended
+from Rattle.seedbed_python.specs.ConversionStep use Converted
+from Rattle.seedbed_python.specs.DigitStep use Stepped
+from Rattle.seedbed_python.specs.Early use Tokens, code, flow, Residual
+from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.Items use slice_size, item, increment
+from Rattle.seedbed_python.specs.MixedStep use Mixed
+from Rattle.seedbed_python.specs.NestSteps use Token, nest_code, pair
+from Rattle.seedbed_python.specs.PrefixFlags use flag, when
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, [], Ok, Err, Some, length, cond, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev Mode : Type 0
+Mode = model.seedbed_python-check-Run
+
+abbrev Bang : Type 0
+Bang = model.seedbed_python-check-Bang
+
+abbrev Nest : Type 0
+Nest = model.seedbed_python-check-Nest
+
+abbrev mode_code : Coded Mode
+mode_code = model.seedbed_python-check-Run-coded
+
+abbrev bang_code : Coded Bang
+bang_code = model.seedbed_python-check-Bang-coded
+
+abbrev pub special : rt.token-TokenKind → Bool
+special rt.token-TokenKind.String = true
+special rt.token-TokenKind.FstringStart = true
+special rt.token-TokenKind.FstringMiddle = true
+special rt.token-TokenKind.FstringEnd = true
+special rt.token-TokenKind.TstringStart = true
+special rt.token-TokenKind.TstringMiddle = true
+special rt.token-TokenKind.TstringEnd = true
+special rt.token-TokenKind.Number = true
+special rt.token-TokenKind.Exclamation = true
+special _ = false
+
+abbrev pub needed : rt.token-TokenKind → rt.check-Run → rt.check-Bang → Bool
+needed k r b = cond r.open true (cond r.bytes true (cond b.waiting true (special k)))
+
+abbrev pub Needs : rt.token-TokenKind → rt.check-Run → rt.check-Bang → Bool → Type 0
+Needs kind run bang out = (k : model.TokenKind) (r : Mode) (b : Bang) → kind ≡ project.token-TokenKind k →
+    run ≡ project.check-Run r → bang ≡ project.check-Bang b → needs-check k r b ≡ flag out
+
+kinds : (k : model.TokenKind) (stop : Count) → needs-check k record { open' = false; bytes = false }
+    record { waiting = false; stop = stop } ≡ flag (special (project.token-TokenKind k))
+kinds model.TokenKind-String-con stop = refl
+kinds model.TokenKind-number-con stop = refl
+kinds k stop = refl
+
+needs_run : (k : model.TokenKind) (o y w : Bool) (stop : Count) →
+    needs-check k record { open' = o; bytes = y } record { waiting = w; stop = stop } ≡
+        flag (cond o true (cond y true (cond w true (special (project.token-TokenKind k)))))
+needs_run k true y w stop = refl
+needs_run k false true w stop = refl
+needs_run k false false true stop = refl
+needs_run k false false false stop = kinds k stop
+
+abbrev Wanted : rt.token-TokenKind → rt.check-Run → rt.check-Bang → Bool → Type 0
+Wanted k r b out = out ≡ needed k r b
+
+pub wanted_open : (k : rt.token-TokenKind) (r : rt.check-Run) (b : rt.check-Bang) → r.open ≡ true → Wanted k r b true
+wanted_open k r b o = λ i. cond (sym o i) true (cond r.bytes true (cond b.waiting true (special k)))
+
+pub wanted_bytes : (k : rt.token-TokenKind) (r : rt.check-Run) (b : rt.check-Bang) → r.open ≡ false →
+    r.bytes ≡ true → Wanted k r b true
+wanted_bytes k r b o y = λ i. cond (sym o i) true (cond (sym y i) true (cond b.waiting true (special k)))
+
+pub wanted_bang : (k : rt.token-TokenKind) (r : rt.check-Run) (b : rt.check-Bang) → r.open ≡ false →
+    r.bytes ≡ false → b.waiting ≡ true → Wanted k r b true
+wanted_bang k r b o y w = λ i. cond (sym o i) true (cond (sym y i) true (cond (sym w i) true (special k)))
+
+pub wanted_kind : (k : rt.token-TokenKind) (r : rt.check-Run) (b : rt.check-Bang) (v : Bool) → r.open ≡ false →
+    r.bytes ≡ false → b.waiting ≡ false → special k ≡ v → Wanted k r b v
+wanted_kind k r b v o y w eq = sym eq ∙ (λ i. cond (sym o i) true (cond (sym y i) true (cond (sym w i) true (special k))))
+
+pub wanted_value : (k : rt.token-TokenKind) (r : rt.check-Run) (b : rt.check-Bang) (v w : Bool) → v ≡ w →
+    Wanted k r b w → Wanted k r b v
+wanted_value k r b v w eq h = eq ∙ h
+
+pub needs_model : (kind : rt.token-TokenKind) (run : rt.check-Run) (bang : rt.check-Bang) (out : Bool) →
+    out ≡ needed kind run bang → Needs kind run bang out
+needs_model kind run bang out eq k r b now old wait = needs_run k r.open' r.bytes b.waiting b.stop ∙
+    ap flag (sym (eq ∙ (λ i. needed (now i) (old i) (wait i))))
+
+mod _ (src : Bytes) (ts : Tokens) (j : Count) (t : model.Token) where
+  abbrev next : Mode → Bang → Nest → Check
+  next r b n = bind ⦃cα = index_code⦄ ⦃cβ = code unit⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one)
+      (check_stream_loop src ts r b n)
+
+  abbrev after4 : Mode → Bang → Nest → ControlFlow Residual (PUnit {0}) → Check
+  after4 r b n cf = elim cf [
+    | ControlFlow-continue-con _ ↦ next r b n
+    | ControlFlow-break-con e ↦ rejected e
+  ]
+
+  abbrev judge4 : Mode → Bang → Nest → Returned (PUnit {0}) model.ParseError → Check
+  judge4 r b n x = bind ⦃cα = flow unit⦄ ⦃cβ = code unit⦄
+      (Result-branch ⦃cT = unit⦄ ⦃cE = model.ParseError-coded⦄ x) (after4 r b n)
+
+  abbrev work4 : Mode → Bang → Nest → Check
+  work4 r b n = bind ⦃cα = code unit⦄ ⦃cβ = code unit⦄ (int_digits_step src t) (judge4 r b n)
+
+  abbrev after3 : Mode → Bang → Nest → ControlFlow Residual (PUnit {0}) → Check
+  after3 r b n cf = elim cf [
+    | ControlFlow-continue-con _ ↦ work4 r b n
+    | ControlFlow-break-con e ↦ rejected e
+  ]
+
+  abbrev judge3 : Mode → Bang → Returned (PUnit {0}) model.ParseError × Nest → Check
+  judge3 r b p = bind ⦃cα = flow unit⦄ ⦃cβ = code unit⦄
+      (Result-branch ⦃cT = unit⦄ ⦃cE = model.ParseError-coded⦄ p.0) (after3 r b p.1)
+
+  abbrev work3 : Mode → Bang → Nest → Check
+  work3 r b n = bind ⦃cα = pair⦄ ⦃cβ = code unit⦄ (escape_token src t n) (judge3 r b)
+
+  abbrev after2 : Mode → Nest → ControlFlow Residual Bang → Check
+  after2 r n cf = elim cf [
+    | ControlFlow-continue-con b ↦ work3 r b n
+    | ControlFlow-break-con e ↦ rejected e
+  ]
+
+  abbrev judge2 : Mode → Nest → Returned Bang model.ParseError → Check
+  judge2 r n x = bind ⦃cα = flow bang_code⦄ ⦃cβ = code unit⦄
+      (Result-branch ⦃cT = bang_code⦄ ⦃cE = model.ParseError-coded⦄ x) (after2 r n)
+
+  abbrev work2 : Mode → Bang → Nest → Check
+  work2 r b n = bind ⦃cα = code bang_code⦄ ⦃cβ = code unit⦄ (conversion_step src t b) (judge2 r n)
+
+  abbrev after1 : Bang → Nest → ControlFlow Residual Mode → Check
+  after1 b n cf = elim cf [
+    | ControlFlow-continue-con r ↦ work2 r b n
+    | ControlFlow-break-con e ↦ rejected e
+  ]
+
+  abbrev judge1 : Bang → Nest → Returned Mode model.ParseError → Check
+  judge1 b n x = bind ⦃cα = flow mode_code⦄ ⦃cβ = code unit⦄
+      (Result-branch ⦃cT = mode_code⦄ ⦃cE = model.ParseError-coded⦄ x) (after1 b n)
+
+  abbrev work1 : Mode → Bang → Nest → Check
+  work1 r b n = bind ⦃cα = code mode_code⦄ ⦃cβ = code unit⦄ (mixed_step src t r) (judge1 b n)
+
+  abbrev choose : Mode → Bang → Nest → Bool → Check
+  choose r b n x = when (code unit) x (work1 r b n) (next r b n)
+
+  abbrev body : Mode → Bang → Nest → Check
+  body r b n = bind ⦃cα = Bool-coded⦄ ⦃cβ = code unit⦄ (needs-check t.kind r b) (choose r b n)
+
+  mod _ (xs : List ℕ) (tok : rt.token-Token) (text : xs ≡ raw src) (this : tok ≡ project.token-Token t) where
+    gate : (r : Mode) (b : Bang) (n : Nest) (run : rt.check-Run) (bang : rt.check-Bang) (x : Bool) →
+        run ≡ project.check-Run r → bang ≡ project.check-Bang b → Needs tok.kind run bang x →
+        body r b n ≡ choose r b n x
+    gate r b n run bang x er eb h = advance Bool-coded (code unit) _ x (choose r b n)
+        (h t.kind r b (λ i. (this i).kind) er eb)
+
+    abbrev Refused : Check → rt.error-ParseError → Type 0
+    Refused op e = (z : model.ParseError) × (e ≡ project.error-ParseError z) ×
+        (op ≡ returned ⦃cα = code unit⦄ (failure z))
+
+    mixed_ok : (r : Mode) (b : Bang) (n : Nest) (run new : rt.check-Run) → run ≡ project.check-Run r →
+        Mixed xs tok run (Ok new) → (v : Mode) × (new ≡ project.check-Run v) × (work1 r b n ≡ work2 v b n)
+    mixed_ok r b n run new er h =
+        let m = h src t r text this er in
+        let a = walk.accepted mode_code project.check-Run m.0 new m.2 in
+        (a.0, a.2, advance (code mode_code) (code unit) _ m.0 (judge1 b n) m.1 ∙ ap (judge1 b n) a.1 ∙
+            advance (flow mode_code) (code unit) _ (ControlFlow-continue-con a.0) (after1 b n) refl)
+
+    mixed_bad : (r : Mode) (b : Bang) (n : Nest) (run : rt.check-Run) (e : rt.error-ParseError) →
+        run ≡ project.check-Run r → Mixed xs tok run (Err e) → Refused (work1 r b n) e
+    mixed_bad r b n run e er h =
+        let m = h src t r text this er in
+        let a = walk.denied mode_code project.check-Run m.0 e m.2 in
+        (a.0, a.2, advance (code mode_code) (code unit) _ m.0 (judge1 b n) m.1 ∙ ap (judge1 b n) a.1 ∙
+            advance (flow mode_code) (code unit) _ (ControlFlow-break-con (failure a.0)) (after1 b n) refl ∙ refusal a.0)
+
+    bang_ok : (r : Mode) (b : Bang) (n : Nest) (bang new : rt.check-Bang) → bang ≡ project.check-Bang b →
+        Converted xs tok bang (Ok new) → (v : Bang) × (new ≡ project.check-Bang v) × (work2 r b n ≡ work3 r v n)
+    bang_ok r b n bang new eb h =
+        let m = h src t b text this eb in
+        let a = walk.accepted bang_code project.check-Bang m.0 new m.2 in
+        (a.0, a.2, advance (code bang_code) (code unit) _ m.0 (judge2 r n) m.1 ∙ ap (judge2 r n) a.1 ∙
+            advance (flow bang_code) (code unit) _ (ControlFlow-continue-con a.0) (after2 r n) refl)
+
+    bang_bad : (r : Mode) (b : Bang) (n : Nest) (bang : rt.check-Bang) (e : rt.error-ParseError) →
+        bang ≡ project.check-Bang b → Converted xs tok bang (Err e) → Refused (work2 r b n) e
+    bang_bad r b n bang e eb h =
+        let m = h src t b text this eb in
+        let a = walk.denied bang_code project.check-Bang m.0 e m.2 in
+        (a.0, a.2, advance (code bang_code) (code unit) _ m.0 (judge2 r n) m.1 ∙ ap (judge2 r n) a.1 ∙
+            advance (flow bang_code) (code unit) _ (ControlFlow-break-con (failure a.0)) (after2 r n) refl ∙ refusal a.0)
+
+    nest_ok : (r : Mode) (b : Bang) (n : Nest) (nest new : rt.check-Nest) → nest ≡ project.check-Nest n →
+        Token xs tok nest new (Ok tt) → (v : Nest) × (new ≡ project.check-Nest v) × (work3 r b n ≡ work4 r b v)
+    nest_ok r b n nest new en h =
+        let m = h src t n text this en in
+        let a = walk.accepted unit clean m.0.0 tt (λ i. (m.2 i).0) in
+        (m.0.1, (λ i. (m.2 i).1), advance pair (code unit) _ m.0 (judge3 r b) m.1 ∙
+            ap (λ x. judge3 r b (x, m.0.1)) a.1 ∙
+            advance (flow unit) (code unit) _ (ControlFlow-continue-con a.0) (after3 r b m.0.1) refl)
+
+    nest_bad : (r : Mode) (b : Bang) (n : Nest) (nest new : rt.check-Nest) (e : rt.error-ParseError) →
+        nest ≡ project.check-Nest n → Token xs tok nest new (Err e) → Refused (work3 r b n) e
+    nest_bad r b n nest new e en h =
+        let m = h src t n text this en in
+        let a = walk.denied unit clean m.0.0 e (λ i. (m.2 i).0) in
+        (a.0, a.2, advance pair (code unit) _ m.0 (judge3 r b) m.1 ∙
+            ap (λ x. judge3 r b (x, m.0.1)) a.1 ∙
+            advance (flow unit) (code unit) _ (ControlFlow-break-con (failure a.0)) (after3 r b m.0.1) refl ∙ refusal a.0)
+
+    digit_ok : (r : Mode) (b : Bang) (n : Nest) → Stepped xs tok (Ok tt) → work4 r b n ≡ next r b n
+    digit_ok r b n h =
+        let m = h src t text this in
+        let a = walk.accepted unit clean m.0 tt m.2 in
+        advance (code unit) (code unit) _ m.0 (judge4 r b n) m.1 ∙ ap (judge4 r b n) a.1 ∙
+            advance (flow unit) (code unit) _ (ControlFlow-continue-con a.0) (after4 r b n) refl
+
+    digit_bad : (r : Mode) (b : Bang) (n : Nest) (e : rt.error-ParseError) → Stepped xs tok (Err e) →
+        Refused (work4 r b n) e
+    digit_bad r b n e h =
+        let m = h src t text this in
+        let a = walk.denied unit clean m.0 e m.2 in
+        (a.0, a.2, advance (code unit) (code unit) _ m.0 (judge4 r b n) m.1 ∙ ap (judge4 r b n) a.1 ∙
+            advance (flow unit) (code unit) _ (ControlFlow-break-con (failure a.0)) (after4 r b n) refl ∙ refusal a.0)
+
+abbrev begin : Bytes → Tokens → Check
+begin src ts = check_stream_loop src ts record { open' = false; bytes = false } record { waiting = false; stop = first }
+    record { raws = Vec-new Bool ⦃cα = Bool-coded⦄; depth = first } first
+
+abbrev pub Walk : List ℕ → Stream → ℕ → rt.check-Run → rt.check-Bang → rt.check-Nest → Type 0
+Walk xs ts i run bang nest = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
+    (r : Mode) × (b : Bang) × (n : Nest) × (j : Count) × (i ≡ count j) × (run ≡ project.check-Run r) ×
+        (bang ≡ project.check-Bang b) × (nest ≡ project.check-Nest n) ×
+        (begin src input ≡ check_stream_loop src input r b n j)
+
+pub begin_stream : (xs : List ℕ) (ts : Stream) (v : rt.check-Nest) → v ≡ record { raws = []; depth = 0 } →
+    Walk xs ts 0 record { «open» = false; bytes = false } record { waiting = false; stop = 0 } v
+begin_stream xs ts v eq src input text same = (record { open' = false; bytes = false }, record { waiting = false; stop = first },
+    record { raws = Vec-new Bool ⦃cα = Bool-coded⦄; depth = first }, first, refl, refl, refl, eq, refl)
+
+abbrev limit : Tokens → ℕ
+limit ts = count (Slice-len ⦃cα = model.Token-coded⦄ ts)
+
+abbrev inspect : Bytes → Tokens → Mode → Bang → Nest → Count → Check
+inspect src ts r b n j = bind ⦃cα = model.Token-coded⦄ ⦃cβ = code unit⦄
+    (Slice-index_usize ⦃cα = model.Token-coded⦄ ts j) (λ t. body src ts j t r b n)
+
+unroll : (src : Bytes) (ts : Tokens) (r : Mode) (b : Bang) (n : Nest) (j : Count) → check_stream_loop src ts r b n j ≡
+    ite (Nat-Ltᵖ (count j) (limit ts)) ⦃h = Nat-dec_lt (count j) (limit ts)⦄ (inspect src ts r b n j) (final src b)
+unroll = check_stream_loop-eq_def
+
+abbrev pub At : Stream → ℕ → rt.token-Token → Type 0
+At ts i tok = (i < length ts) × (get_elem? ts i ≡ Some tok)
+
+enter : (ts : Stream) (i : ℕ) (tok : rt.token-Token) (src : Bytes) (input : Tokens) (r : Mode) (b : Bang) (n : Nest)
+    (j : Count) → ts ≡ view (source input) → i ≡ count j → At ts i tok →
+    (t : model.Token) × (tok ≡ project.token-Token t) × (check_stream_loop src input r b n j ≡ body src input j t r b n)
+enter ts i tok src input r b n j same pos h =
+    let len = ap length same in
+    let size = slice_size model.Token-coded project.token-Token input in
+    let t = item model.Token-coded project.token-Token input j (grind only (h.0, pos, len)) in
+    (t.0, grind only (h.1, t.2, same, pos), unroll src input r b n j ∙
+        ite-eq_left (Nat-Ltᵖ (count j) (limit input)) (Nat-dec_lt (count j) (limit input))
+            (to_lt (count j) (limit input) (grind only (h.0, pos, len, size))) Check
+            (Aeneas-Std-Result-coded ⦃cα = code unit⦄) (inspect src input r b n j) (final src b) ∙
+        advance model.Token-coded (code unit) _ t.0 (λ t. body src input j t r b n) t.1)
+
+pub skip_stream : (xs : List ℕ) (ts : Stream) (i : ℕ) (run : rt.check-Run) (bang : rt.check-Bang) (nest : rt.check-Nest)
+    (k : ℕ) (tok : rt.token-Token) → Walk xs ts i run bang nest → At ts i tok → Needs tok.kind run bang false →
+    k ≡ i + 1 → Walk xs ts k run bang nest
+skip_stream xs ts i run bang nest k tok h at need eq src input text same =
+    let w = h src input text same in
+    let r = w.0 in
+    let b = w.1 in
+    let n = w.2 in
+    let j = w.3 in
+    let e = enter ts i tok src input r b n j same w.4 at in
+    let up = increment model.Token-coded project.token-Token input j (grind only (at.0, w.4, ap length same)) in
+    (r, b, n, up.0, eq ∙ ap (λ m. m + 1) w.4 ∙ up.2, w.5, w.6, w.7, w.8 ∙ e.2 ∙
+        gate src input j e.0 xs tok text e.1 r b n run bang false w.5 w.6 need ∙
+        advance index_code (code unit) _ up.0 (check_stream_loop src input r b n) up.1)
+
+pub more_stream : (xs : List ℕ) (ts : Stream) (i : ℕ) (run : rt.check-Run) (bang : rt.check-Bang) (nest : rt.check-Nest)
+    (k : ℕ) (tok : rt.token-Token) (run1 : rt.check-Run) (bang1 : rt.check-Bang) (nest1 : rt.check-Nest) →
+    Walk xs ts i run bang nest → At ts i tok → Needs tok.kind run bang true → Mixed xs tok run (Ok run1) →
+    Converted xs tok bang (Ok bang1) → Token xs tok nest nest1 (Ok tt) → Stepped xs tok (Ok tt) →
+    k ≡ i + 1 → Walk xs ts k run1 bang1 nest1
+more_stream xs ts i run bang nest k tok run1 bang1 nest1 h at need mix turn escape digits eq src input text same =
+    let w = h src input text same in
+    let r = w.0 in
+    let b = w.1 in
+    let n = w.2 in
+    let j = w.3 in
+    let e = enter ts i tok src input r b n j same w.4 at in
+    let up = increment model.Token-coded project.token-Token input j (grind only (at.0, w.4, ap length same)) in
+    let x = mixed_ok src input j e.0 xs tok text e.1 r b n run run1 w.5 mix in
+    let y = bang_ok src input j e.0 xs tok text e.1 x.0 b n bang bang1 w.6 turn in
+    let z = nest_ok src input j e.0 xs tok text e.1 x.0 y.0 n nest nest1 w.7 escape in
+    (x.0, y.0, z.0, up.0, eq ∙ ap (λ m. m + 1) w.4 ∙ up.2, x.1, y.1, z.1, w.8 ∙ e.2 ∙
+        gate src input j e.0 xs tok text e.1 r b n run bang true w.5 w.6 need ∙ x.2 ∙ y.2 ∙ z.2 ∙
+        digit_ok src input j e.0 xs tok text e.1 x.0 y.0 z.0 digits ∙
+        advance index_code (code unit) _ up.0 (check_stream_loop src input x.0 y.0 z.0) up.1)
+
+abbrev pub Fault : List ℕ → rt.token-Token → rt.check-Run → rt.check-Bang → rt.check-Nest → rt.error-ParseError → Type 0
+Fault xs tok run bang nest e = Mixed xs tok run (Err e) ⊎ ((run1 : rt.check-Run) × Mixed xs tok run (Ok run1) ×
+    (Converted xs tok bang (Err e) ⊎ ((bang1 : rt.check-Bang) × Converted xs tok bang (Ok bang1) ×
+        (nest1 : rt.check-Nest) × (Token xs tok nest nest1 (Err e) ⊎
+            (Token xs tok nest nest1 (Ok tt) × Stepped xs tok (Err e))))))
+
+abbrev pub Finished : List ℕ → Stream → Verdict → Type 0
+Finished xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
+    Returns (code unit) verdict (begin src input) out
+
+abbrev Ending : List ℕ → Stream → Verdict → ℕ → rt.check-Run → rt.check-Bang → rt.check-Nest → Type 0
+Ending xs ts out i run bang nest = ((tok : rt.token-Token) × (e : rt.error-ParseError) × At ts i tok ×
+        Needs tok.kind run bang true × Fault xs tok run bang nest e × (out ≡ Err e)) ⊎
+    ((¬ i < length ts) × (out ≡ answer xs bang))
+
+faulty : (src : Bytes) (ts : Tokens) (j : Count) (t : model.Token) (xs : List ℕ) (tok : rt.token-Token)
+    (text : xs ≡ raw src) (this : tok ≡ project.token-Token t) (r : Mode) (b : Bang) (n : Nest) (run : rt.check-Run)
+    (bang : rt.check-Bang) (nest : rt.check-Nest) (e : rt.error-ParseError) → run ≡ project.check-Run r →
+    bang ≡ project.check-Bang b → nest ≡ project.check-Nest n → Fault xs tok run bang nest e →
+    (z : model.ParseError) × (e ≡ project.error-ParseError z) ×
+        (work1 src ts j t r b n ≡ returned ⦃cα = code unit⦄ (failure z))
+faulty src ts j t xs tok text this r b n run bang nest e er eb en (inl h) =
+    mixed_bad src ts j t xs tok text this r b n run e er h
+faulty src ts j t xs tok text this r b n run bang nest e er eb en (inr (run1, mix, inl h)) =
+    let x = mixed_ok src ts j t xs tok text this r b n run run1 er mix in
+    let z = bang_bad src ts j t xs tok text this x.0 b n bang e eb h in
+    (z.0, z.1, x.2 ∙ z.2)
+faulty src ts j t xs tok text this r b n run bang nest e er eb en (inr (run1, mix, inr (bang1, turn, nest1, inl h))) =
+    let x = mixed_ok src ts j t xs tok text this r b n run run1 er mix in
+    let y = bang_ok src ts j t xs tok text this x.0 b n bang bang1 eb turn in
+    let z = nest_bad src ts j t xs tok text this x.0 y.0 n nest nest1 e en h in
+    (z.0, z.1, x.2 ∙ y.2 ∙ z.2)
+faulty src ts j t xs tok text this r b n run bang nest e er eb en (inr (run1, mix, inr (bang1, turn, nest1, inr h))) =
+    let x = mixed_ok src ts j t xs tok text this r b n run run1 er mix in
+    let y = bang_ok src ts j t xs tok text this x.0 b n bang bang1 eb turn in
+    let v = nest_ok src ts j t xs tok text this x.0 y.0 n nest nest1 en h.0 in
+    let z = digit_bad src ts j t xs tok text this x.0 y.0 v.0 e h.1 in
+    (z.0, z.1, x.2 ∙ y.2 ∙ v.2 ∙ z.2)
+
+pub end_stream : (xs : List ℕ) (ts : Stream) (out : Verdict) (i : ℕ) (run : rt.check-Run) (bang : rt.check-Bang)
+    (nest : rt.check-Nest) → Walk xs ts i run bang nest → Ending xs ts out i run bang nest → Finished xs ts out
+end_stream xs ts out i run bang nest h (inl (tok, err, at, need, fault, eq)) src input text same =
+    let w = h src input text same in
+    let e = enter ts i tok src input w.0 w.1 w.2 w.3 same w.4 at in
+    let z = faulty src input w.3 e.0 xs tok text e.1 w.0 w.1 w.2 run bang nest err w.5 w.6 w.7 fault in
+    (failure z.0, w.8 ∙ e.2 ∙ gate src input w.3 e.0 xs tok text e.1 w.0 w.1 w.2 run bang true w.5 w.6 need ∙ z.2,
+        eq ∙ ap Err z.1)
+end_stream xs ts out i run bang nest h (inr (over, eq)) src input text same =
+    let w = h src input text same in
+    let len = ap length same in
+    let size = slice_size model.Token-coded project.token-Token input in
+    let k = count w.3 in
+    let z = ended src w.1 in
+    (z.0, w.8 ∙ unroll src input w.0 w.1 w.2 w.3 ∙ ite-eq_right (Nat-Ltᵖ k (limit input)) (Nat-dec_lt k (limit input))
+        (λ p. over (grind only (from_lt k (limit input) p, w.4, len, size))) Check
+        (Aeneas-Std-Result-coded ⦃cα = code unit⦄) (inspect src input w.0 w.1 w.2 w.3) (final src w.1) ∙ z.1,
+        eq ∙ (λ i. answer (text i) (w.6 i)) ∙ z.2)
