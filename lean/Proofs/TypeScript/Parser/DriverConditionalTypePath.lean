@@ -70,6 +70,7 @@ def accept (src : reader.Input) (head : Head) (phase : Phase)
   let (k, u) ← read
   match k with
   | .Call _ _ _ => ok (k, u)
+  | .Doc _ _ _ _ => ok (k, u)
   | .Done r =>
     match r with
     | .Ok v =>

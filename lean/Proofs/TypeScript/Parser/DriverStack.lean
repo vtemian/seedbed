@@ -3,20 +3,22 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.Stack
 
-def frames (s : Stack) : List Frame := (s.slots.val.take s.live.val).reverse
+abbrev Slot := Frame × Option Usize
 
-def Holds (s : Stack) (xs : List Frame) : Prop :=
+def frames (s : Stack) : List Slot := (s.slots.val.take s.live.val).reverse
+
+def Holds (s : Stack) (xs : List Slot) : Prop :=
   s.live.val ≤ s.slots.val.length ∧ s.frames = xs
 
-theorem Holds.length {s : Stack} {xs : List Frame} (h : s.Holds xs) :
+theorem Holds.length {s : Stack} {xs : List Slot} (h : s.Holds xs) :
     xs.length = s.live.val := by
   rw [← h.2]
   simp [frames, Nat.min_eq_left h.1]
 
-theorem empty_spec : Holds ⟨alloc.vec.Vec.new Frame, 0#usize⟩ [] := by
+theorem empty_spec : Holds ⟨alloc.vec.Vec.new Slot, 0#usize⟩ [] := by
   simp [Holds, frames]
 
-theorem push_spec (s : Stack) (frame : Frame) {xs : List Frame} (h : s.Holds xs)
+theorem push_spec (s : Stack) (frame : Slot) {xs : List Slot} (h : s.Holds xs)
     (room : xs.length < Usize.max) :
     push s frame ⦃ out => out.Holds (frame :: xs) ∧
       out.slots.val.length = max s.slots.val.length (xs.length + 1) ⦄ := by
@@ -46,7 +48,7 @@ theorem push_spec (s : Stack) (frame : Frame) {xs : List Frame} (h : s.Holds xs)
       simp [frames, hs, hi, he]
     · simp [hs, he]
 
-theorem pop_spec (s : Stack) {xs : List Frame} (h : s.Holds xs) :
+theorem pop_spec (s : Stack) {xs : List Slot} (h : s.Holds xs) :
     pop s ⦃ top out => top = xs.head? ∧ out.Holds xs.tail ∧
       out.slots.val.length = s.slots.val.length ⦄ := by
   have length := h.length
@@ -76,20 +78,20 @@ theorem pop_spec (s : Stack) {xs : List Frame} (h : s.Holds xs) :
       exact tail
     · simp
 
-def Bounded (s : Stack) (xs : List Frame) (limit : Usize) : Prop :=
+def Bounded (s : Stack) (xs : List Slot) (limit : Usize) : Prop :=
   s.Holds xs ∧ s.slots.val.length ≤ limit.val
 
 theorem empty_bounded (limit : Usize) :
-    Bounded ⟨alloc.vec.Vec.new Frame, 0#usize⟩ [] limit := ⟨empty_spec, Nat.zero_le _⟩
+    Bounded ⟨alloc.vec.Vec.new Slot, 0#usize⟩ [] limit := ⟨empty_spec, Nat.zero_le _⟩
 
-theorem push_bounded (s : Stack) (frame : Frame) {xs : List Frame} {limit : Usize}
+theorem push_bounded (s : Stack) (frame : Slot) {xs : List Slot} {limit : Usize}
     (h : s.Bounded xs limit) (room : xs.length < limit.val) :
     push s frame ⦃ out => out.Bounded (frame :: xs) limit ⦄ := by
   apply WP.spec_mono (push_spec s frame h.1 (by scalar_tac))
   rintro out ⟨ok, size⟩
   exact ⟨ok, size.le.trans (Nat.max_le.mpr ⟨h.2, room⟩)⟩
 
-theorem pop_bounded (s : Stack) {xs : List Frame} {limit : Usize}
+theorem pop_bounded (s : Stack) {xs : List Slot} {limit : Usize}
     (h : s.Bounded xs limit) :
     pop s ⦃ top out => top = xs.head? ∧ out.Bounded xs.tail limit ⦄ := by
   apply WP.spec_mono (pop_spec s h.1)
