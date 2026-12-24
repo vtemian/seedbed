@@ -51,6 +51,7 @@ use crate::text::Span;
 use crate::token::{Mode, TokenKind};
 use crate::trace::Trace;
 
+pub mod check_stack;
 pub mod file;
 mod file_cursor;
 pub mod file_hints;
