@@ -1256,12 +1256,12 @@ fn parse_tuple_type(p: &mut Parser) -> Step
 fn mapped(p: &Parser) -> bool
     ensures prediction { predict.Mapped p.now result }
 {
-    let first = significant(p.source, p.token.end).0;
+    let first = p.scan_at(p.token.end).0;
     if matches!(first.kind, PLUS | MINUS) {
-        return significant(p.source, first.end).0.kind == READONLY_KW;
+        return p.scan_at(first.end).0.kind == READONLY_KW;
     }
     if first.kind == READONLY_KW {
-        return mapped_key(p, significant(p.source, first.end).0);
+        return mapped_key(p, p.scan_at(first.end).0);
     }
     mapped_key(p, first)
 }
@@ -1273,11 +1273,11 @@ fn mapped_key(p: &Parser, bracket: Token) -> bool
     if bracket.kind != OPEN_BRACKET {
         return false;
     }
-    let name = significant(p.source, bracket.end).0;
+    let name = p.scan_at(bracket.end).0;
     if !context_name(p, name.kind) {
         return false;
     }
-    significant(p.source, name.end).0.kind == IN_KW
+    p.scan_at(name.end).0.kind == IN_KW
 }
 
 #[total]
@@ -1579,16 +1579,49 @@ mod tests {
         assert!(parse(b"type T = function(T\n*=): void", false).is_err());
     }
 
+    fn parser(source: &[u8]) -> Parser<'_> {
+        let (token, newline) = significant(source, 0);
+        Parser {
+            source, token, end: 0, line: newline, nodes: Vec::new(), depth: 0, tsx: false,
+            error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
+            schedule: &[], left: 0, reparsing: false,
+            doc: false, doc_token: false,
+        }
+    }
+
+    #[test]
+    fn mapped_lookahead_observes_the_active_mode() {
+        fn check(s: &[u8], ordinary: bool, doc: bool) {
+            let mut p = parser(s);
+            assert_eq!(super::mapped(&p), ordinary);
+            p.doc = true;
+            assert_eq!(super::mapped(&p), doc);
+        }
+        check(b"{[K in T]: U}", true, true);
+        check(b"{\n* [K in T]: U}", false, true);
+        check(b"{+ \n* readonly [K in T]: U}", false, true);
+        check(b"{readonly \n* [K in T]: U}", false, true);
+        check(b"{[\n* K in T]: U}", false, true);
+        check(b"{[K \n* in T]: U}", false, true);
+        check(b"{[\n* \n* K in T]: U}", false, false);
+        check(b"{[K * in T]: U}", false, false);
+    }
+
+    #[test]
+    fn zero_distance_rescan_preserves_the_observed_mode() {
+        let mut p = parser(b"\n* T");
+        p.doc = true;
+        assert_eq!(p.scan_at(0).0.kind, 42);
+        p.doc = false;
+        p.doc_token = true;
+        assert_eq!(p.scan_at(0).0.kind, 80);
+        assert_eq!(p.scan_at(0).2, 1);
+    }
+
     #[test]
     fn variadic_skips_one_standalone_leading_star() {
         fn check(source: &[u8], spread: bool, display: usize, start: usize, line: bool) {
-            let (token, newline) = significant(source, 0);
-            let mut p = Parser {
-                source, token, end: 0, line: newline, nodes: Vec::new(), depth: 0, tsx: false,
-                error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
-                schedule: &[], left: 0, reparsing: false,
-                doc: false, doc_token: false,
-            };
+            let mut p = parser(source);
             let (variadic, pos) = doc_prefix(&mut p);
             assert_eq!(variadic, spread);
             assert_eq!(pos, display);

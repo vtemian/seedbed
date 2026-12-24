@@ -311,6 +311,16 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
+    fn scan_at(&self, i: usize) -> (Token, bool, usize)
+        ensures scan { doc_scan.Exact self.now.source.now i (doc_scan.mode self.now i) result.0 result.1 result.2 }
+        ensures trace { doc_scan.Ahead self.now i result.0 result.1 }
+        ensures { stream.Significant (length self.now.source.now) i result.0 }
+    {
+        let doc = if i == self.end { self.doc_token } else { self.doc };
+        significant_in(self.source, i, doc)
+    }
+
+    #[total]
     fn nth(&self, n: usize) -> usize
         ensures trace { predict.Nth self.now n result }
         ensures prediction { movement.Prediction self.now n result }

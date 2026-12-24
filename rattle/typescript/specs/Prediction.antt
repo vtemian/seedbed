@@ -344,17 +344,17 @@ TypeStart a answer =
 abbrev pub MappedKey : Parser → Token → Bool → Type 0
 MappedKey p t answer =
     (¬ (t.kind ≡ 23) → answer ≡ false) ×
-    (t.kind ≡ 23 → (u : Token) × (line : Bool) × Look p.source.now t.end u line ×
+    (t.kind ≡ 23 → (u : Token) × (line : Bool) × doc.Ahead p t.end u line ×
         (¬ (ContextName p u.kind) → answer ≡ false) ×
-        (ContextName p u.kind → (v : Token) × (nl : Bool) × Look p.source.now u.end v nl ×
+        (ContextName p u.kind → (v : Token) × (nl : Bool) × doc.Ahead p u.end v nl ×
             ((answer ≡ true) ↔ (v.kind ≡ 103))))
 
 abbrev pub Mapped : Parser → Bool → Type 0
 Mapped p answer =
-    (t : Token) × (line : Bool) × Look p.source.now p.token.end t line ×
+    (t : Token) × (line : Bool) × doc.Ahead p p.token.end t line ×
     let sign = (t.kind ≡ 40) ⊎ (t.kind ≡ 41) in
-    (sign → (u : Token) × (nl : Bool) × Look p.source.now t.end u nl × ((answer ≡ true) ↔ (u.kind ≡ 148))) ×
-    (t.kind ≡ 148 → (u : Token) × (nl : Bool) × Look p.source.now t.end u nl × MappedKey p u answer) ×
+    (sign → (u : Token) × (nl : Bool) × doc.Ahead p t.end u nl × ((answer ≡ true) ↔ (u.kind ≡ 148))) ×
+    (t.kind ≡ 148 → (u : Token) × (nl : Bool) × doc.Ahead p t.end u nl × MappedKey p u answer) ×
     (¬ sign → ¬ (t.kind ≡ 148) → MappedKey p t answer)
 
 abbrev pub DeclModifier : ℕ → Type 0

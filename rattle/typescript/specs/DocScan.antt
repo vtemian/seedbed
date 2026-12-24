@@ -1,5 +1,5 @@
-from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, [], ◌∷◌, ◌++◌, refl, inl, inr, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
-from Rattle.seedbed_typescript.types use lexer-Token as Token
+from RattleGenerated.Prelude use ℕ, List, length, cond, eqb, Bool, true, false, [], ◌∷◌, ◌++◌, refl, inl, inr, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.CompilerLookahead use DocStar
 from Rattle.seedbed_typescript.specs.Tokens use Significant
 from Rattle.seedbed_typescript.specs.Lexeme use Look
@@ -93,18 +93,21 @@ pub window : {s : List ℕ} {i : ℕ} {ts : List Token} {doc : Bool} {t : Token}
     raw.Window s i ts → (Scan s i doc t line p ↔ Select s ts doc t line p)
 window w = (choose w, recover w)
 
+abbrev pub Read : List ℕ → ℕ → Bool → Token → Bool → Type 0
+Read s i doc t line = (display : ℕ) × Scan s i doc t line display
+
 abbrev pub Exact : List ℕ → ℕ → Bool → Token → Bool → ℕ → Type 0
 Exact s i doc t a p =
     Scan s i doc t a p × Bounds s i t p ×
     ((u : Token) (b : Bool) (q : ℕ) → ((t ≡ u × a ≡ b × p ≡ q) ↔ Scan s i doc u b q)) ×
     ((ts : List Token) → raw.Window s i ts → (u : Token) (b : Bool) (q : ℕ) →
-        ((t ≡ u × a ≡ b × p ≡ q) ↔ Select s ts doc u b q))
+        ((t ≡ u × a ≡ b × p ≡ q) ↔ Select s ts doc u b q)) × Read s i doc t a
 
 pub exact : {s : List ℕ} {i : ℕ} {doc : Bool} {t : Token} {a : Bool} {p : ℕ} →
     Scan s i doc t a p → Exact s i doc t a p
-exact d = (d, bounds d,
+exact {p = p} d = (d, bounds d,
     λ _ _ _. (λ eq. rw (← eq.0, ← eq.1, ← eq.2) d, unique d),
-    λ _ w _ _ _. (λ eq. rw (← eq.0, ← eq.1, ← eq.2) (choose w d), λ r. unique d (recover w r)))
+    λ _ w _ _ _. (λ eq. rw (← eq.0, ← eq.1, ← eq.2) (choose w d), λ r. unique d (recover w r)), (p, d))
 
 pub total : (s : List ℕ) (i : ℕ) (doc : Bool) → (t : Token) × (line : Bool) × (p : ℕ) × Exact s i doc t line p
 total s i doc =
@@ -115,9 +118,6 @@ total s i doc =
       | inl h ↦ let y = look s x.0.end in (y.0, true, x.0.start, exact (starred x.2 h y.2))
       | inr n ↦ (x.0, x.1, x.0.start, exact (plain x.2 n))
     ]
-
-abbrev pub Read : List ℕ → ℕ → Bool → Token → Bool → Type 0
-Read s i doc t line = (display : ℕ) × Scan s i doc t line display
 
 pub raw-read : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
     Read s i false t line ↔ Look s i t line
@@ -187,3 +187,16 @@ Restart s i doc t line = Inspected s i doc t line ×
 pub restart : {s : List ℕ} {i : ℕ} {doc : Bool} {t : Token} {line : Bool} →
     Read s i doc t line → Restart s i doc t line
 restart d = (inspect d, λ _ w. (d.0, choose w d.1))
+
+abbrev pub mode : Parser → ℕ → Bool
+mode p i = cond (eqb i p.end) p.doc_token p.doc
+
+abbrev pub Ahead : Parser → ℕ → Token → Bool → Type 0
+Ahead p i t line = Read p.source.now i (mode p i) t line
+
+pub ahead : (p : Parser) (i : ℕ) →
+    (t : Token) × (line : Bool) × Ahead p i t line ×
+        ((u : Token) (b : Bool) → Ahead p i u b → t ≡ u × line ≡ b)
+ahead p i =
+    let d = total p.source.now i (mode p i) in
+    (d.0, d.1, d.3.4, λ _ _ other. agree d.3.4 other)
