@@ -1,0 +1,97 @@
+import Proofs.TypeScript.Check.FullSuperResolve
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.check.super_check
+
+open Spec.TypeScript
+open parser.full check_stack check_view source_file
+
+def Route.view : Route → Full.SuperCheck.Route
+  | .Computed => .computed
+  | .Decorator => .decorator
+  | .Arrow => .arrow
+  | .Boundary => .boundary
+  | .Member => .member
+  | .Pass => .pass
+
+private theorem route_spec (t : Tag) :
+    route t ⦃ r => r.view = Full.SuperCheck.route t.view ⦄ := by
+  cases t <;> exact (WP.spec_ok _).mpr rfl
+
+variable {src : Source} {file : SourceFile} {s : Stack} {fs : List Full.CheckCursor.Frame}
+
+private theorem search_loop_spec (all : Complete src file)
+    (path : (projection src file).Path s fs) (invoke : Bool) (i skip : Usize) (computed : Bool) :
+    search_loop file s invoke i skip computed ⦃ r => r.map Fault.view =
+      Full.superPath invoke computed skip.val ((Full.CheckCursor.path fs).drop i.val) ⦄ := by
+  rw [search_loop]
+  apply WP.spec_bind path.depth
+  intro size bound
+  split
+  next =>
+    have inside : i.val < (Full.CheckCursor.path fs).length := by scalar_tac
+    rw [List.drop_eq_getElem_cons inside]
+    step as ⟨j, hj⟩
+    split
+    next =>
+      step as ⟨k, hk⟩
+      have count : skip.val = k.val + 1 := by scalar_tac
+      rw [count, Full.SuperCheck.skip, ← hj]
+      exact search_loop_spec all path invoke j k computed
+    next =>
+      have zero : skip.val = 0 := by scalar_tac
+      rw [zero, Full.SuperCheck.advance, ← hj]
+      have atParent := path.ancestor i
+      rw [List.getElem?_eq_getElem inside] at atParent
+      apply WP.spec_bind atParent
+      intro frame valid
+      generalize (Full.CheckCursor.path fs)[i.val] = ancestor at valid ⊢
+      obtain ⟨parent, label⟩ := ancestor
+      cases valid with
+      | @some f _ _ seen _ =>
+        apply WP.spec_bind (all.header seen)
+        rintro _ ⟨info, rfl, hdr⟩
+        apply WP.spec_bind (route_spec info.tag)
+        intro r eq
+        rw [hdr.tag] at eq
+        rw [← eq]
+        cases r with
+        | Computed => exact search_loop_spec all path invoke j 1#usize true
+        | Decorator =>
+          apply WP.spec_bind (after_decorator_spec all path j)
+          intro count he
+          change _ ⦃ r => r.map Fault.view = Full.superPath invoke computed
+            (Full.decoratorSkip _) _ ⦄
+          rw [← he]
+          exact search_loop_spec all path invoke j count computed
+        | Arrow =>
+          cases invoke with
+          | true =>
+            apply WP.spec_bind (illegal_spec true computed)
+            intro fault bad
+            exact (WP.spec_ok _).mpr (congrArg some bad)
+          | false => exact search_loop_spec all path false j 0#usize computed
+        | Boundary =>
+          apply WP.spec_bind (illegal_spec invoke computed)
+          intro fault bad
+          exact (WP.spec_ok _).mpr (congrArg some bad)
+        | Member =>
+          exact owner.resolve_spec all path j ⟨invoke, computed, f.parent, info.tag⟩ seen hdr.tag
+        | Pass => exact search_loop_spec all path invoke j 0#usize computed
+  next =>
+    rw [List.drop_eq_nil_of_le (by scalar_tac), Full.superPath]
+    apply WP.spec_bind (illegal_spec invoke computed)
+    intro fault bad
+    exact (WP.spec_ok _).mpr (congrArg some bad)
+termination_by (Full.CheckCursor.path fs).length - i.val
+decreasing_by scalar_decr_tac
+
+theorem search_spec (all : Complete src file) (path : (projection src file).Path s fs)
+    (invoke : Bool) :
+    search file s invoke ⦃ r => r.map Fault.view =
+      Full.superPath invoke false 0 (Full.CheckCursor.path fs) ⦄ := by
+  have found := search_loop_spec all path invoke 0#usize 0#usize false
+  rw [show (0#usize).val = 0 from rfl, List.drop_zero] at found
+  exact found
+
+end seedbed_typescript.check.super_check
