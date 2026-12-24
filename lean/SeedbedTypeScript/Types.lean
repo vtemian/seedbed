@@ -1977,7 +1977,7 @@ inductive check.super_check.Route where
 | Pass : check.super_check.Route
 
 /-- [seedbed_typescript::check::super_check::Hits]
-    Source: 'crates/seedbed_typescript/src/check/super_check.rs', lines 127:0-132:1
+    Source: 'crates/seedbed_typescript/src/check/super_check.rs', lines 134:0-139:1
     Visibility: public -/
 structure check.super_check.Hits where
   computed : Option text.Span
@@ -2044,7 +2044,7 @@ inductive check.write.path.Route where
 | Stop : check.write.path.Route
 
 /-- [seedbed_typescript::check::write::path::Step]
-    Source: 'crates/seedbed_typescript/src/check/write/path.rs', lines 33:0-36:1 -/
+    Source: 'crates/seedbed_typescript/src/check/write/path.rs', lines 48:0-51:1 -/
 @[discriminant isize]
 inductive check.write.path.Step where
 | Answer : Bool → check.write.path.Step
