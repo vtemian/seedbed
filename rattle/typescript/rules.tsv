@@ -18,7 +18,7 @@ attributes	composition	derivation=Links.JsxAttributes,compiler=JsxTree.Attribute
 children	composition	derivation=Links.JsxChildren,compiler=JsxTree.Children	JsxChildDriver.total
 closing_name	composition	derivation=Jsx.ClosingName	JsxClosingDriver.total
 parse_jsx	composition	derivation=Links.JsxElement,compiler=JsxTree.Meaning	JsxElementDriver.total
-parse_declaration	composition	derivation=Links.Declaration,origin=DeclarationKinds.CheckedOrigin	DeclarationDriver.total
+parse_declaration	composition	derivation=Links.Declaration,origin=DeclarationKinds.CheckedOrigin,choice=ModifiedResult.Whole	DeclarationDriver.total
 type_declaration	composition	derivation=Links.TypeDeclaration	TypeDeclarationDriver.total
 enumeration	composition	derivation=Links.Enum,compiler=EnumAgreement.Meaning	EnumDriver.total
 module	composition	derivation=Links.Module	NamespaceDriver.total

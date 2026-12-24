@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, Ok, inr, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use declaration
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.RuleBudget use stable
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Answer, actual
+from Rattle.seedbed_typescript.specs.Induction use agreement
+use Rattle.seedbed_typescript.specs.ModifiedVariable as decl
+use Rattle.seedbed_typescript.specs.VariableBoundary as boundary
+use Rattle.seedbed_typescript.specs.StatementBudget as dispatch
+use Rattle.seedbed_typescript.specs.DispatchAt as branch
+use Rattle.seedbed_typescript.specs.VariableStatementFields as tree
+use Rattle.seedbed_typescript.specs.DeclarationKinds as kinds
+use Rattle.seedbed_typescript.specs.LoopSlots as slots
+use Rattle.seedbed_typescript.specs.TerminalDecision as terminal
+
+abbrev pub Statement : Parser → Parser → Flags → Rule
+Statement a p f cap b r = decl.Prefix cap a p f × decl.Meaning cap a p b r
+
+unique : (a p : Parser) (f : Flags) → Determined (Statement a p f)
+unique a p f cap b r d c s other =
+    agreement cap (decl.reverse cap d.0 d.1) c s (decl.reverse cap other.0 other.1)
+
+move : (a p : Parser) (f : Flags) → Replay (Statement a p f)
+move a p f cap hi b r d clear le =
+    let prefix : decl.Prefix hi a p f = (((stable d.0.0 tt).1 hi le).0, d.0.1) in
+    let run = ((stable (decl.reverse cap d.0 d.1) clear).1 hi le).0 in
+    (prefix, decl.forward hi prefix run)
+
+answer : (a p : Parser) (f : Flags) (cap : ℕ) → decl.Prefix cap a p f → Ready cap 6 a →
+    Answer (Statement a p f) cap
+answer a p f cap prefix ready =
+    let result = dispatch.branch cap branch.declared a tt ready in
+    let run = (result.2.1 cap (grind)).0 in
+    (result.0, result.1, (prefix, decl.forward cap prefix run), result.2.0)
+
+fields : {cap : ℕ} {a p b : Parser} {f : Flags} → decl.Prefix cap a p f →
+    decl.Meaning cap a p b (Ok tt) → slots.Ready a → tree.Meaning cap a b
+fields {cap} {a} {p} {b} {f} pre (boundary.declared {x} {y} d semi eq) =
+    tree.derive cap a b (inr (p, f, pre.0, kinds.binding {x = x} {y = y}
+        d ((terminal.semi {a = x} {b = y} {r = Ok tt}).1 semi) eq))
+
+abbrev pub Whole : ℕ → Parser → Parser → Step → Type 0
+Whole cap a b r =
+    decl.Route cap a b r × ((p : Parser) (f : Flags) → decl.Prefix cap a p f →
+        Verified (Statement a p f) cap b r (Ready cap 6 a) ×
+        (r ≡ Ok tt → slots.Ready a → tree.Meaning cap a b))
+
+pub statement : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (declaration a b r) → Whole cap a b r
+statement {cap} {a} run =
+    (decl.classify cap run, λ p f pre.
+        let d = decl.forward cap pre run in
+        (actual (Statement a p f) (unique a p f) (move a p f) (pre, d) (answer a p f cap pre),
+         λ ok. fields pre (rw ok at d)))

@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.ModifiedResult as modified
 use Rattle.seedbed_typescript.specs.VariableResult as checked-variable
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.EnumAgreement 256 as enum-fields
@@ -807,3 +808,78 @@ pub parser-statement-parse_variables-returns-clause-choice :
     needs.parser-statement-parse_variables-returns-clause-choice-goal
 parser-statement-parse_variables-returns-clause-choice known =
     checked-variable.declarations (parser-statement-parse_variables-returns-clause-run known)
+
+pub parser-declaration-parse_declaration-returns-in_err-flags-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_err-flags-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_err-flags-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_err-flags-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_95-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_95-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_95-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_95-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_102-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_102-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_102-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_102-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_100-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_100-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_100-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_100-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_86-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_86-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_86-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_86-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_err-semi-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_err-semi-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_err-semi-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_err-semi-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_87-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_87-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_87-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_87-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_120-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_120-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_120-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_120-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_94-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_94-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_94-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_94-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-then-at-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-then-at-clause-choice-goal
+parser-declaration-parse_declaration-returns-then-at-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-then-at-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-then-exported-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-then-exported-clause-choice-goal
+parser-declaration-parse_declaration-returns-then-exported-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-then-exported-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_144-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-in_144-clause-choice-goal
+parser-declaration-parse_declaration-returns-in_144-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-in_144-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-clause-choice-goal
+parser-declaration-parse_declaration-returns-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-then-start-start-clause-choice :
+    needs.parser-declaration-parse_declaration-returns-then-start-start-clause-choice-goal
+parser-declaration-parse_declaration-returns-then-start-start-clause-choice known =
+    modified.statement (parser-declaration-parse_declaration-returns-then-start-start-clause-derivation known)

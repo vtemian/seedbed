@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.ModifiedResult as modified };
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.InitializerProduction as assigned_value };
 ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
@@ -37,6 +38,7 @@ ghost { use Rattle.seedbed_typescript.specs.ClassFields as class_fields };
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
     ensures derivation { links.Declaration p.old p.new result }
+    ensures choice { modified.Whole 256 p.old p.new result }
     ensures origin { result ≡ Ok tt → origins.CheckedOrigin 256 p.old p.new (forms.last p.new).kind }
     ensures frame { grammar.Frame p.old p.new }
     ensures root {
