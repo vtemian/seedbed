@@ -1,58 +1,60 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.CallEval
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-def namedPredicateStart (src : Source) (ctx : Context) (pos : Nat) : Bool :=
-  match scan src pos .normal ctx.mode with
+def namedPredicateStart (src : Read.Input) (ctx : Context) (pos : Nat) : Bool :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error _ => false
   | .ok name =>
     NameRole.ordinary.accepts name.kind && ctx.permitsReference name.kind &&
-      match scan src name.span.stop .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes name.span.stop .normal with
       | .error _ => false
       | .ok keyword => keyword.kind == .kwIs && !keyword.precedingLineBreak
 
 variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat}
 
-theorem predicateAhead_result :
-    eval src call ctx pos predicateAhead =
+theorem predicateAhead_result {src : Read.Input} :
+    Doc.eval src.entry src.bytes call ctx pos predicateAhead =
       if namedPredicateStart src ctx pos then .hit () pos {} else .fail .miss := by
-  cases hs : scan src pos .normal ctx.mode with
-  | error => simp [predicateAhead, eval, referenceToken, namedPredicateStart, hs, Failure.speculate]
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
+  | error => simp [predicateAhead, Doc.eval, referenceToken, namedPredicateStart, hs, Failure.speculate]
   | ok name =>
     by_cases hn : NameRole.ordinary.accepts name.kind = true
     · have hne := NameRole.accepts_ne_eof hn
       cases hp : ctx.permitsReference name.kind with
       | false =>
-        simp [predicateAhead, eval, referenceToken, namedPredicateStart, hs, hn, hne, hp, jsxEscape,
+        simp [predicateAhead, Doc.eval, referenceToken, namedPredicateStart, hs, hn, hne, hp, jsxEscape,
           Failure.speculate]
       | true =>
-        cases hk : scan src name.span.stop .normal ctx.mode with
+        cases hk : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes name.span.stop .normal with
         | error =>
-          simp [predicateAhead, eval, referenceToken, tok, namedPredicateStart, hs, hn, hne, hp, hk,
+          simp [predicateAhead, Doc.eval, referenceToken, tok, namedPredicateStart, hs, hn, hne, hp, hk,
             jsxEscape, Failure.speculate]
         | ok kw =>
           by_cases hi : kw.kind = .kwIs
           · cases hb : kw.precedingLineBreak <;>
-              simp [predicateAhead, eval, referenceToken, tok, namedPredicateStart, hs, hn, hne, hp, hk,
+              simp [predicateAhead, Doc.eval, referenceToken, tok, namedPredicateStart, hs, hn, hne, hp, hk,
                 hi, hb, jsxEscape, Failure.speculate]
-          · simp [predicateAhead, eval, referenceToken, tok, namedPredicateStart, hs, hn, hne, hp, hk,
+          · simp [predicateAhead, Doc.eval, referenceToken, tok, namedPredicateStart, hs, hn, hne, hp, hk,
               hi, jsxEscape, Failure.speculate]
-    · simp [predicateAhead, eval, referenceToken, namedPredicateStart, hs, hn, Failure.speculate]
+    · simp [predicateAhead, Doc.eval, referenceToken, namedPredicateStart, hs, hn, Failure.speculate]
 
-theorem typeOrPredicate_result :
-    eval src call ctx pos typeOrPredicate =
+theorem typeOrPredicate_result {src : Read.Input} :
+    Doc.eval src.entry src.bytes call ctx pos typeOrPredicate =
       if namedPredicateStart src ctx pos then
         markReply .type_or_predicate "predicate" pos (cutReply pos (call .type_predicate ctx pos))
       else markReply .type_or_predicate "type" pos (call .type ctx pos) := by
-  rw [typeOrPredicate, eval_choice, eval_tag, ite_eq_left (by rfl), eval, eval, predicateAhead_result]
+  rw [typeOrPredicate, Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, predicateAhead_result]
   cases namedPredicateStart src ctx pos with
   | false => rfl
   | true =>
     cases h : call .type_predicate ctx pos with
-    | fail why => cases why <;> simp [eval, h, choiceReply, markReply, cutReply]
-    | hit => simp [eval, h, choiceReply, markReply, cutReply, Derivation.append]
+    | fail why => cases why <;> simp [Doc.eval, h, choiceReply, markReply, cutReply]
+    | hit => simp [Doc.eval, h, choiceReply, markReply, cutReply, Derivation.append]
 
 private def returnType (text : String) : Reply Node :=
   run grammar (ascii text) 32 .type_or_predicate
