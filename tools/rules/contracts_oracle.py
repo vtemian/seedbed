@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sys
 
+import grimp
 from importlinter.application import use_cases
 from importlinter.application.user_options import UserOptions
 from importlinter.configuration import configure
@@ -24,25 +25,40 @@ def links(found: object) -> set[tuple[str, str]]:
     return set()
 
 
+def chains(metadata: dict) -> list[dict]:
+    return [
+        {"pair": [found["downstream_module"], found["upstream_module"]], "edges": [[step["importer"], step["imported"]] for step in chain]}
+        for found in metadata.get("invalid_chains", [])
+        for chain in found.get("chains", [])
+    ]
+
+
+def imports(roots: list[str]) -> list[tuple[str, str]]:
+    graph = grimp.build_graph(*roots, include_external_packages=True, cache_dir=None)
+    return [(importer, imported) for importer in sorted(graph.modules) for imported in sorted(graph.find_modules_directly_imported_by(importer))]
+
+
 def answer(contract: dict, roots: list[str]) -> dict:
     asked = options(contract, roots)
     use_cases._register_contract_types(asked)
     try:
         report = use_cases.create_report(asked, cache_dir=None)
         if report.could_not_run:
-            return {"verdict": "error", "edges": [], "detail": str(report)}
+            return {"verdict": "error", "edges": [], "chains": [], "detail": str(report)}
         ((_, check),) = report.get_contracts_and_checks()
     except Exception as error:
-        return {"verdict": "error", "edges": [], "detail": str(error)}
+        return {"verdict": "error", "edges": [], "chains": [], "detail": str(error)}
     verdict = "kept" if check.kept else "broken"
-    return {"verdict": verdict, "edges": sorted(links(check.metadata)), "detail": ""}
+    found = chains(check.metadata) if contract["type"] == "forbidden" else []
+    return {"verdict": verdict, "edges": sorted(links(check.metadata)), "chains": found, "detail": ""}
 
 
 def main() -> int:
     asked = json.load(sys.stdin)
     sys.path[:0] = asked["paths"]
     configure()
-    print(json.dumps([answer(contract, asked["roots"]) for contract in asked["contracts"]]))
+    answers = [answer(contract, asked["roots"]) for contract in asked["contracts"]]
+    print(json.dumps({"imports": imports(asked["roots"]), "answers": answers}))
     return 0
 
 

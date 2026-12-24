@@ -979,17 +979,28 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 
 `import-contracts` (`crates/seedbed_rules/src/structure/`) checks the contracts over the import
 graph of the whole project, function-level and `TYPE_CHECKING` imports included, with the chain
-search of import-linter: direct imports first, then shortest chains through modules outside both
+search of import-linter: every direct import, then shortest chains through modules outside both
 ends (and outside the other modules of an `independence` contract or the other layers of the
 container), each chain's first and last imports spent once found. A finding sits at the first import
 of a chain. A forbidden module whose first name is no project package is external.
-`make rules-contracts` compares kept or broken and the edges of the chains with `lint-imports`. It
-differs where:
+`make rules-contracts` compares both tools on the fixtures, on the contracts of the three projects,
+and on the contracts of `tools/rules/trials/<project>.toml`, which the projects break. Kept or broken
+must agree, and so must every edge of a `layers` or `independence` contract. For `forbidden` the
+direct imports must agree, each longer chain of seedbed must end in an import that ends one of
+import-linter's, and each of import-linter's must share its first or last import with one of
+seedbed's. The tools differ where:
 
 - Every module that starts a chain through a shared middle is reported, also for `forbidden`, where
-  import-linter names one of them.
-- A wildcard list that matches no module, a module that matches nothing and an ignored import that
-  matches nothing are findings at `pyproject.toml`; import-linter errors on the last two only.
+  import-linter names one of them. There it also spends the middle imports of a chain, so between
+  chains of equal length the two may name different middles.
+- A first import spent by one chain, or a last one, hides a longer chain that needs it. That chain
+  shows up once the reported import is gone.
+- A wildcard that matches no module and a contract that matches none (an empty list, or only optional
+  layers that are all missing) are findings at `pyproject.toml`, where import-linter keeps the
+  contract. A module that matches nothing and an ignored import that matches nothing are findings
+  too, and errors in import-linter.
+- A submodule of an external package (`google.cloud`) is accepted in `forbidden_modules`.
+  import-linter refuses it and takes top-level names only.
 - A folder without `__init__.py` still names a package.
 - A `from pkg import *` adds an edge to `pkg` only, as in import-linter, also when `__all__` lists
   submodules.

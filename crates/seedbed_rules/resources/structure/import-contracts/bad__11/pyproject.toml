@@ -1,0 +1,35 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Optional"
+type = "layers"
+layers = ["(app.x)", "(app.y)"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Contained"
+type = "layers"
+containers = ["app"]
+layers = ["(x)", "(y)"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Sources"
+type = "forbidden"
+source_modules = []
+forbidden_modules = ["app.one"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Targets"
+type = "forbidden"
+source_modules = ["app.one"]
+forbidden_modules = []
+
+[[tool.seedbed.imports.contracts]]
+name = "Modules"
+type = "independence"
+modules = []
+
+[[tool.seedbed.imports.contracts]]
+name = "Layers"
+type = "layers"
+layers = []

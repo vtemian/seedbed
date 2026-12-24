@@ -73,7 +73,7 @@ impl<'run> Checking<'run, '_> {
                 forbidden_modules,
                 allow_indirect_imports,
             } => {
-                let sources = self.resolve(source_modules);
+                let sources = self.resolve("source_modules", source_modules);
                 let forbidden = self.forbidden(forbidden_modules);
                 for from in &sources {
                     self.forbid_from(from, &forbidden, &ignored, *allow_indirect_imports);
@@ -94,7 +94,14 @@ impl<'run> Checking<'run, '_> {
         }
     }
 
-    fn resolve(&mut self, listed: &'run [String]) -> Vec<&'run str> {
+    fn unmatched(&mut self, listed: &str) {
+        self.fault(&format!("`{listed}` matches no module"));
+    }
+
+    fn resolve(&mut self, key: &str, listed: &'run [String]) -> Vec<&'run str> {
+        if listed.is_empty() {
+            self.unmatched(key);
+        }
         let mut resolved = Vec::new();
         let mut empty = Vec::new();
         for text in listed {
@@ -107,7 +114,7 @@ impl<'run> Checking<'run, '_> {
         let is_nothing = resolved.is_empty();
         for text in empty {
             if is_nothing || !text.contains('*') {
-                self.fault(&format!("`{text}` matches no module"));
+                self.unmatched(text);
             }
         }
         resolved.sort_unstable();
@@ -116,6 +123,9 @@ impl<'run> Checking<'run, '_> {
     }
 
     fn forbidden(&mut self, listed: &'run [String]) -> Vec<&'run str> {
+        if listed.is_empty() {
+            self.unmatched("forbidden_modules");
+        }
         let mut resolved = Vec::new();
         for text in listed {
             if !text.contains('*') && !self.modules.is_in_project(text) {
@@ -124,7 +134,7 @@ impl<'run> Checking<'run, '_> {
             }
             let matched = self.modules.matching(text);
             if matched.is_empty() {
-                self.fault(&format!("`{text}` matches no module"));
+                self.unmatched(text);
             }
             resolved.extend(matched);
         }
@@ -153,7 +163,7 @@ impl<'run> Checking<'run, '_> {
     }
 
     fn independence(&mut self, listed: &'run [String], ignored: &Ignored) {
-        let names = self.resolve(listed);
+        let names = self.resolve("modules", listed);
         if self.overlapping(&names) {
             return;
         }
@@ -199,16 +209,23 @@ impl<'run> Checking<'run, '_> {
             .iter()
             .filter_map(|text| Layer::parse(text))
             .collect();
-        if containers.is_empty() {
-            self.stack(None, &layers, ignored);
-            return;
+        let parents: Vec<Option<&str>> = if containers.is_empty() {
+            vec![None]
+        } else {
+            let resolved = self.resolve("containers", containers);
+            resolved.into_iter().map(Some).collect()
+        };
+        let mut is_present = parents.is_empty();
+        for container in parents {
+            is_present |= self.stack(container, &layers, ignored);
         }
-        for container in self.resolve(containers) {
-            self.stack(Some(container), &layers, ignored);
+        let mut modules = layers.iter().flat_map(|layer| &layer.modules);
+        if !is_present && modules.all(|module| module.optional) {
+            self.unmatched("layers");
         }
     }
 
-    fn stack(&mut self, container: Option<&str>, layers: &[Layer], ignored: &Ignored) {
+    fn stack(&mut self, container: Option<&str>, layers: &[Layer], ignored: &Ignored) -> bool {
         let mut present = Vec::with_capacity(layers.len());
         for layer in layers {
             let mut names = Vec::new();
@@ -219,7 +236,7 @@ impl<'run> Checking<'run, '_> {
         }
         let all: Vec<&str> = present.iter().flatten().map(String::as_str).collect();
         if self.overlapping(&all) {
-            return;
+            return true;
         }
         for (at, higher) in present.iter().enumerate() {
             let lower = present.iter().skip(at + 1).flatten();
@@ -230,6 +247,7 @@ impl<'run> Checking<'run, '_> {
                 self.siblings(higher, &all, ignored);
             }
         }
+        !all.is_empty()
     }
 
     fn layer_module(&mut self, container: Option<&str>, module: &LayerModule) -> Option<String> {
@@ -241,7 +259,7 @@ impl<'run> Checking<'run, '_> {
             return Some(name);
         }
         if !module.optional {
-            self.fault(&format!("`{name}` matches no module"));
+            self.unmatched(&name);
         }
         None
     }

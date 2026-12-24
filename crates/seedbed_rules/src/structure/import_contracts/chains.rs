@@ -97,7 +97,8 @@ impl<'run> Search<'run> {
         let graph = self.modules.graph;
         let (edges, tails) = match &self.target {
             Target::Inside(targets) => {
-                let mut edges = graph.shortest_chain(&from, targets, allowed)?;
+                let through = |edge: &ImportEdge| allowed(edge) && !self.is_direct(edge, targets);
+                let mut edges = graph.shortest_chain(&from, targets, through)?;
                 let last = edges.pop()?;
                 let tails = graph.imports(last.importer).iter();
                 let mut tails: Vec<&str> = tails
@@ -124,6 +125,10 @@ impl<'run> Search<'run> {
             middle,
             tails,
         })
+    }
+
+    fn is_direct(&self, edge: &ImportEdge, targets: &[ModuleId]) -> bool {
+        self.from.contains(&edge.importer) && targets.contains(&edge.imported)
     }
 
     fn is_middle_end(&self, import: &ExternalImport, spent: &Spent) -> bool {

@@ -1,0 +1,8 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Some present"
+type = "layers"
+containers = ["app", "app.sub"]
+layers = ["(gone)", "(three)"]
