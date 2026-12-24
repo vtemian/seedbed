@@ -1,7 +1,7 @@
 use crate::error::ParseError;
 use crate::parser::full::{Kind, Parsed, Parser, Request};
-use crate::parser::primary::{fixed_leaf, record};
-use crate::scanner::scan;
+use crate::parser::primary::{read_fixed_leaf, record};
+use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, TokenKind};
 
 pub fn parse_empty_statement(
@@ -9,7 +9,15 @@ pub fn parse_empty_statement(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    fixed_leaf(
+    read_empty_statement(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_empty_statement(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_fixed_leaf(
         src,
         state,
         request,
@@ -23,7 +31,15 @@ pub fn parse_semicolon_element(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    fixed_leaf(
+    read_semicolon_element(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_semicolon_element(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_fixed_leaf(
         src,
         state,
         request,
@@ -37,7 +53,15 @@ pub fn parse_rest_binding(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    fixed_leaf(
+    read_rest_binding(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_rest_binding(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_fixed_leaf(
         src,
         state,
         request,
@@ -51,7 +75,15 @@ pub fn parse_rest_parameter(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    fixed_leaf(
+    read_rest_parameter(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_rest_parameter(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_fixed_leaf(
         src,
         state,
         request,
@@ -62,6 +94,14 @@ pub fn parse_rest_parameter(
 
 pub fn parse_jsdoc_all_type(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_jsdoc_all_type(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_jsdoc_all_type(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -81,6 +121,14 @@ pub fn parse_jsdoc_all_type(
 
 pub fn parse_definite_assignment(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_definite_assignment(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_definite_assignment(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -122,6 +170,14 @@ fn assignment_kind(k: TokenKind) -> bool {
 
 pub fn parse_assignment_operator(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_assignment_operator(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_assignment_operator(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -262,5 +318,34 @@ mod tests {
             Kind::Operator(TokenKind::UnsignedRightShiftAssign)
         ));
         assert_eq!(state.log.checkpoint(), 1);
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn active_stars_respect_the_requested_goal_and_line_break() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut q = request();
+            q.pos = 1;
+            let mut state = Parser::empty(mode);
+            assert!(matches!(
+                super::read_definite_assignment(active(b"X\n* !"), &mut state, q),
+                Err(ParseError::Miss)
+            ));
+            assert!(super::read_rest_parameter(active(b"X\n* ..."), &mut state, q).is_ok());
+            assert!(super::read_jsdoc_all_type(active(b"X\n*="), &mut state, q).is_ok());
+            assert!(super::read_assignment_operator(active(b"X\n* +="), &mut state, q).is_ok());
+            assert_eq!(state.log.checkpoint(), 3);
+            let star = state.log.token(1).unwrap();
+            assert!(matches!(star.goal, Goal::TypeDelimiter));
+            assert!(star.kind == TokenKind::Star);
+            assert_eq!((star.span.start, star.span.stop), (2, 3));
+            assert!(state.log.token(2).unwrap().kind == TokenKind::PlusAssign);
+        }
     }
 }
