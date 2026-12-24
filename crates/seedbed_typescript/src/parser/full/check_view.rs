@@ -492,6 +492,18 @@ pub fn items(file: &SourceFile, h: Handle, slot: usize) -> Option<ListMeta> {
     }
 }
 
+fn comma_tag(tag: Tag) -> bool {
+    matches!(tag, Tag::CommaToken)
+}
+
+#[must_use]
+pub fn is_comma_token(file: &SourceFile, node: Handle) -> bool {
+    if let Some(info) = header(file, node) {
+        return comma_tag(info.tag);
+    }
+    false
+}
+
 #[must_use]
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
 pub fn next(file: &SourceFile, parent: Handle, mut cursor: Cursor) -> Option<Edge> {

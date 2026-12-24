@@ -1,8 +1,13 @@
 use super::check_stack::{Cursor, Edge, Handle, Issue, Limit, Stack, View, earlier, walk};
 use super::{FileError, FileKind, SourceFile, check_view, parse_source_file};
 use crate::check::check_enum_member_check;
+use crate::check::dialect::{Angle, check_angle_check, check_jsx_check};
+use crate::text::Span;
 
 pub const ENUM_MEMBER_PRIVATE_NAME: usize = 328;
+pub const JSX_COMMA_EXPRESSION: usize = 331;
+pub const ANGLE_ASSERTION: usize = 332;
+pub const ANGLE_ARROW: usize = 333;
 
 pub struct Suite<'a> {
     file: &'a SourceFile,
@@ -15,15 +20,24 @@ impl<'a> Suite<'a> {
     }
 }
 
+fn record(best: Option<Issue>, priority: usize, result: Option<Span>) -> Option<Issue> {
+    match result {
+        Some(span) => earlier(best, Some(Issue { priority, span })),
+        None => best,
+    }
+}
+
 fn evaluate(file: &SourceFile, node: Handle, best: Option<Issue>) -> Option<Issue> {
-    let Some(span) = check_enum_member_check(file, node) else {
-        return best;
-    };
-    let hit = Issue {
-        priority: ENUM_MEMBER_PRIVATE_NAME,
-        span,
-    };
-    earlier(best, Some(hit))
+    let best = record(
+        best,
+        ENUM_MEMBER_PRIVATE_NAME,
+        check_enum_member_check(file, node),
+    );
+    let best = record(best, JSX_COMMA_EXPRESSION, check_jsx_check(file, node));
+    let assertion = check_angle_check(file, node, Angle::Assertion);
+    let best = record(best, ANGLE_ASSERTION, assertion);
+    let arrow = check_angle_check(file, node, Angle::Arrow);
+    record(best, ANGLE_ARROW, arrow)
 }
 
 impl View for Suite<'_> {

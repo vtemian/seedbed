@@ -1,3 +1,5 @@
+pub(crate) mod dialect;
+
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::Handle;
 use crate::parser::full::check_view::{Tag, child, header};
