@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.type_reference
 
 open Spec.TypeScript
 
-structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (subjectNode : Full.Node) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : head.inner.context = full.project ctx
@@ -17,19 +17,19 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   children : Children src head.inner.depth.val
   saved : head.saved = s.log.live
   ext : full.Extends s t
-  bounds : head.start.val ≤ head.inner.pos.val ∧ head.inner.pos.val ≤ (specSource src).length
-  means : full.Means (specSource src) t head.name subjectNode
+  bounds : head.start.val ≤ head.inner.pos.val ∧ head.inner.pos.val ≤ src.spec.bytes.length
+  means : full.Means src.spec t head.name subjectNode
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-abbrev arguments (src : Slice U8) (head : Head) (ctx : Initial.Context) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) head.inner.depth.val
+abbrev arguments (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec head.inner.depth.val
     .type_arguments ctx head.inner.pos.val
 
 abbrev result (head : Head) (ctx : Initial.Context) (subjectNode : Full.Node)
     (first : Initial.Derivation) :=
   Full.namedTypeFinish ctx head.query head.start.val subjectNode head.inner.pos.val first
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {subjectNode : Full.Node} {first : Initial.Derivation}
 
 private def built (head : Head) (stop : Usize) (args : Option full.Items) : full.Node :=
@@ -45,16 +45,16 @@ private theorem finish_eq (t : full.Parser) (head : Head) (stop : Usize)
 theorem Ready.finish_spec (h : Ready src s t head ctx subjectNode first)
     (u : full.Parser) (stop : Usize) (args : Option full.Items) (xs : Option Full.Delimited)
     (last : Initial.Derivation) (ext : full.Extends t u)
-    (bounds : head.start.val ≤ stop.val ∧ stop.val ≤ (specSource src).length)
-    (resolved : full.resolveOptionalItems (specSource src)
-      (full.decode (specSource src) u.nodes.val) args = some (xs.map Full.Delimited.items))
+    (bounds : head.start.val ≤ stop.val ∧ stop.val ≤ src.spec.bytes.length)
+    (resolved : full.resolveOptionalItems src.spec
+      (full.decode src.spec u.nodes.val) args = some (xs.map Full.Delimited.items))
     (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
     finish u head stop args ⦃ next out => Delivers src (head.inner.depth.val + 1)
       (nodePost src s (.hit (Full.namedTypeNode ctx head.query head.start.val subjectNode xs stop.val)
         stop.val (first.append last))) next out ⦄ := by
   have means := h.means.grow (b := u) ext.2.2.1
   unfold full.Means at means
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+  have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
       (built head stop args) =
         some (Full.namedTypeNode ctx head.query head.start.val subjectNode xs stop.val) := by
     erw [full.decodeNode, ite_eq_left bounds]
@@ -85,7 +85,7 @@ theorem Ready.call_spec (h : Ready src s t head ctx subjectNode first) :
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t head.inner (.Delimited .TypeArguments) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
     (arguments src head ctx) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
@@ -109,7 +109,7 @@ theorem Ready.call_spec (h : Ready src s t head ctx subjectNode first) :
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨v, _, tr, hit, ⟨span, items, rfl, rel⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .type_arguments) rfl h.bounds.2 hit
+    have progress := Full.Read.incremental_progress (r := .type_arguments) rfl h.bounds.2 hit
     rw [rel.cursor] at progress
     rw [hit, rel.cursor]
     let owner := if head.query then Rule.type_query else Rule.type_reference
@@ -130,10 +130,10 @@ private theorem attach_eq (query : Bool) (x : token.Token) :
 
 theorem Ready.tail_spec (h : Ready src s t head ctx subjectNode first) :
     tail src t head ⦃ next out => Delivers src (head.inner.depth.val + 1)
-      (nodePost src s (result head ctx subjectNode first (Full.namedTypeArguments (specSource src)
+      (nodePost src s (result head ctx subjectNode first (Full.namedTypeArguments src.spec
         ctx head.query head.inner.pos.val (arguments src head ctx)))) next out ⦄ := by
   unfold tail Full.namedTypeArguments
-  apply WP.spec_bind (scanner.scan_correct src head.inner.pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src head.inner.pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]

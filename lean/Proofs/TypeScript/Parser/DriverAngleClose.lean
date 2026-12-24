@@ -6,16 +6,16 @@ namespace seedbed_typescript.parser.driver.angle
 open Spec.TypeScript
 open list (Head)
 
-variable {src : Slice U8} {s t : full.Parser} {depth : Nat} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {depth : Nat} {ctx : Initial.Context}
   {head : Head} {items : Initial.Items Full.Node} {first : Initial.Derivation}
 
 private theorem committed (ready : Ready src s t depth ctx head items first)
     (right : token.Token)
     (bounds : head.items.span.stop.val ≤ right.span.stop.val ∧
-      right.span.stop.val ≤ (specSource src).length)
+      right.span.stop.val ≤ src.spec.bytes.length)
     {tr : Initial.Derivation} (tokens : tr.tokens = first.tokens ++ [specToken right]) :
     commit t head right ⦃ next u => Delivers src (depth + 1)
-      (relatedPost (dispatch.DelimitedValue (specSource src)) s
+      (relatedPost (dispatch.DelimitedValue src.spec) s
         (.hit ⟨⟨head.start.val, right.span.stop.val⟩, items⟩ right.span.stop.val tr)) next u ⦄ := by
   unfold commit
   step with trace.Trace.trace_push_spec t.log right ready.ext.2.1 as ⟨r, log, hp⟩
@@ -33,15 +33,15 @@ private theorem committed (ready : Ready src s t depth ctx head items first)
   simp [ht, tokens, ready.tokens]
 
 private theorem resolve_follow {p : Nat} {v : Full.Delimited} {tr : Initial.Derivation} :
-    Full.typeProbeReply (specSource src) ctx (.hit v p tr) =
-      match followLabel (specSource src) ctx p with
+    Full.typeProbeReply src.spec ctx (.hit v p tr) =
+      match followLabel src.spec ctx p with
       | none => .fail .miss
       | some label => .hit v p {tr with marks := tr.marks ++
           [⟨.type_arguments_in_expression, label, p, p⟩]} := by
   rw [Full.typeProbeReply, followLabel]
-  cases Initial.scan (specSource src) p .normal ctx.mode with
+  cases Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes p .normal with
   | error => rfl
-  | ok t => cases Full.typeFollowLabel (specSource src) ctx t <;> rfl
+  | ok t => cases Full.typeFollowLabel src.spec ctx t <;> rfl
 
 private def closeGoal : Site → token.Goal
   | .«Type» => .TypeDelimiter
@@ -56,9 +56,9 @@ private theorem specGoal_eq (site : Site) : specGoal (closeGoal site) = site.sit
 theorem finish_spec (site : Site) (h : s.log.Valid)
     (ready : Ready src s t depth ctx head items first) :
     finish src t site head ⦃ next u => Goal src s depth site ctx first
-      (Full.angleClose site.site (specSource src) ctx head.start.val items) next u ⦄ := by
+      (Full.angleClose site.site src.spec ctx head.start.val items) next u ⦄ := by
   simp only [finish, Full.angleClose, close_goal_eq, Std.bind_ok, ready.cursor]
-  apply WP.spec_bind (scanner.scan_correct src head.items.span.stop (closeGoal site) t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src head.items.span.stop (closeGoal site) t.mode)
   intro item hs
   rw [specGoal_eq, ← ready.mode] at hs
   rw [← hs]
@@ -67,7 +67,7 @@ theorem finish_spec (site : Site) (h : s.log.Valid)
     simp only [ready.saved, specScan]
     exact rejected_lexical site e h ready.ext
   | Ok right =>
-    have bounds := (Initial.scan_valid (t := specToken right) hs.symm).1.1.bounds
+    have bounds := (reader.scan_valid (t := specToken right) hs.symm).1.1.bounds
     simp only [specScan, kind_ne, Std.bind_ok, ready.saved,
       show (specToken right).kind = specTokenKind right.kind by rfl,
       show specTokenKind .Greater = .greater by rfl]
@@ -104,7 +104,7 @@ theorem finish_spec (site : Site) (h : s.log.Valid)
       simp only [allow, allowed_eq src t.mode ctx right.span.stop ready.mode, Std.bind_ok, ↓reduceIte,
         Goal, Site.site, Full.AngleSite.resolve, Initial.prependReply, resolve_follow,
         show (specToken right).span.stop = right.span.stop.val by rfl]
-      cases followLabel (specSource src) ctx right.span.stop.val with
+      cases followLabel src.spec ctx right.span.stop.val with
       | none =>
         simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, rejected, Std.bind_ok]
         apply rejected_miss h ready.ext

@@ -6,36 +6,36 @@ namespace seedbed_typescript.parser.driver.angle
 open Spec.TypeScript
 open list (Head)
 
-abbrev element (src : Slice U8) (depth : Nat) (ctx : Initial.Context) :=
-  Full.angleItem (specSource src) ctx (read src depth ctx)
+abbrev element (src : reader.Input) (depth : Nat) (ctx : Initial.Context) :=
+  Full.angleItem src.spec ctx (read src depth ctx)
 
-abbrev rest (src : Slice U8) (depth : Nat) (site : Site) (ctx : Initial.Context)
+abbrev rest (src : reader.Input) (depth : Nat) (site : Site) (ctx : Initial.Context)
     (start : Nat) (items : Initial.Items Full.Node) :=
-  Full.commaCollect (specSource src) ctx items (element src depth ctx)
-    (Full.angleClose site.site (specSource src) ctx start)
+  Full.commaCollect src.spec ctx items (element src depth ctx)
+    (Full.angleClose site.site src.spec ctx start)
 
-def Recur (src : Slice U8) (s : full.Parser) (depth : Nat) (site : Site)
+def Recur (src : reader.Input) (s : full.Parser) (depth : Nat) (site : Site)
     (ctx : Initial.Context) (fuel : Nat) : Prop :=
   ∀ (t : full.Parser) (head : Head) (items : Initial.Items Full.Node) (first : Initial.Derivation),
     Ready src s t depth ctx head items first →
-    (specSource src).length - items.span.stop < fuel →
+    src.spec.bytes.length - items.span.stop < fuel →
     next src t site head ⦃ k u => Goal src s depth site ctx first
       (rest src depth site ctx head.start.val items) k u ⦄
 
-variable {src : Slice U8} {s t : full.Parser} {depth fuel : Nat} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {depth fuel : Nat} {ctx : Initial.Context}
   {head : Head} {items : Initial.Items Full.Node} {first : Initial.Derivation} {site : Site}
 
-theorem progress : Full.ArrayProgress (specSource src) (read src depth ctx) :=
+theorem progress : Full.ArrayProgress src.spec (read src depth ctx) :=
   nodeProgress .TypeArgument rfl
 
 theorem request_spec (h : s.log.Valid) (ih : Children src depth)
     (ready : Ready src s t depth ctx head items first)
-    (bound : (specSource src).length - items.span.stop < fuel + 1)
+    (bound : src.spec.bytes.length - items.span.stop < fuel + 1)
     (recur : Recur src s depth site ctx fuel)
     (eq : element src depth ctx items.span.stop = read src depth ctx items.span.stop) :
     (do let k ← request site head; ok (k, t)) ⦃ k u => Goal src s depth site ctx first
       (rest src depth site ctx head.start.val items) k u ⦄ := by
-  have move : Full.ArrayProgress (specSource src) (read src depth ctx) := progress
+  have move : Full.ArrayProgress src.spec (read src depth ctx) := progress
   rw [rest, Full.commaCollect_step (Full.angleItem_progress move)]
   unfold element at eq
   rw [eq]
@@ -45,7 +45,7 @@ theorem request_spec (h : s.log.Valid) (ih : Children src depth)
   apply Delivers.call (Nat.lt_succ_of_le ready.level.le)
     (ih'.cursorNode (q := q) .TypeArgument rfl ready.mode ready.context ready.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.items.span.stop.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec head.items.span.stop.val) t r u
     (read src head.depth.val ctx head.items.span.stop.val) at post
   rw [ready.level, ← ready.cursor] at post
   obtain ⟨more, reply⟩ := post

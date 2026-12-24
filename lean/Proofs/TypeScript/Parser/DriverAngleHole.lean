@@ -6,13 +6,13 @@ namespace seedbed_typescript.parser.driver.angle
 open Spec.TypeScript
 open list (Head)
 
-variable {src : Slice U8} {s t : full.Parser} {depth fuel : Nat} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {depth fuel : Nat} {ctx : Initial.Context}
   {head : Head} {items : Initial.Items Full.Node} {first : Initial.Derivation} {site : Site}
 
 private theorem hole_spec (ready : Ready src s t depth ctx head items first)
     (h32 : U32.max < Usize.max) (comma : token.Token)
     (step : head.items.span.stop.val < comma.span.stop.val ∧
-      comma.span.stop.val ≤ (specSource src).length) :
+      comma.span.stop.val ≤ src.spec.bytes.length) :
     hole t head comma ⦃ r u =>
       match r with
       | .Err e => e = .TooLarge ∧ full.Extends s u ∧
@@ -22,7 +22,7 @@ private theorem hole_spec (ready : Ready src s t depth ctx head items first)
           (first.append {tokens := [specToken comma]}) ⦄ := by
   let pos := head.items.span.stop
   let n : full.Node := ⟨⟨pos, pos⟩, head.context, .MissingTypeReference⟩
-  have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+  have decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       n = some (Full.Node.missingType ctx pos.val) := by
     rw [full.decodeNode, ite_eq_left (And.intro (Nat.le_refl _) ready.valid.rel.bounds.2)]
     simp only [n, ready.context]
@@ -67,17 +67,17 @@ theorem next_spec (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children s
       exact request_spec h ih ready bound recur (by simp [element, Full.angleItem, hp])
     | true =>
       simp only [↓reduceIte]
-      apply WP.spec_bind (scanner.scan_correct src head.items.span.stop .Normal t.mode)
+      apply WP.spec_bind (reader.scan_doc_spec src head.items.span.stop .Normal t.mode)
       intro item hs
       simp only [specGoal, ← ready.mode, ← ready.cursor] at hs
-      have move : Full.ArrayProgress (specSource src) (read src depth ctx) := progress
+      have move : Full.ArrayProgress src.spec (read src depth ctx) := progress
       cases item with
       | Err e =>
         rw [rest, Full.commaCollect_step (Full.angleItem_progress move)]
         simp only [Full.angleItem, hp, ↓reduceIte, ← hs, specScan, ready.saved]
         exact rejected_lexical site e h ready.ext
       | Ok x =>
-        have scan : Initial.scan (specSource src) items.span.stop .normal ctx.mode =
+        have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes items.span.stop .normal =
             .ok (specToken x) := hs.symm
         simp only [kind_ne, Std.bind_ok, show specTokenKind .Comma = .comma by rfl]
         by_cases hk : specTokenKind x.kind = .comma
@@ -88,7 +88,7 @@ theorem next_spec (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children s
               show (specToken x).kind = specTokenKind x.kind by rfl, ite_eq_right hk])
         simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
         have comma : (specToken x).kind = .comma := hk
-        have step := Initial.scan_progress scan (by rw [comma]; decide)
+        have step := reader.scan_progress scan (by rw [comma]; decide)
         have remaining := Nat.lt_of_lt_of_le
           (Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le step.1 step.2) step.1)
           (Nat.le_of_lt_succ bound)
