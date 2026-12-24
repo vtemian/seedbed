@@ -13,6 +13,9 @@ import Proofs.TypeScript.Parser.DriverTypeAliasBody
 import Proofs.TypeScript.Parser.DriverInitializer
 import Proofs.TypeScript.Parser.DriverAssignment
 import Proofs.TypeScript.Parser.DriverYieldStart
+import Proofs.TypeScript.Parser.DriverModuleBlock
+import Proofs.TypeScript.Parser.DriverNamespaceBody
+import Proofs.TypeScript.Parser.DriverAmbientModule
 import Proofs.TypeScript.Parser.DriverSelection
 import Proofs.TypeScript.Parser.DriverTupleOptional
 import Proofs.TypeScript.Parser.DriverTupleNamed
@@ -131,6 +134,10 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .function_body => ok (.Call (.Node .Block) q .Forward, s)
   | .auto_accessor => ok (.Call (.Node .PropertyDeclaration) q .Forward, s)
   | .iteration_statement => ok (.Call (.Node .WhileStatement) q (.Retry q .IterationDo), s)
+  | .namespace_body => named_space.start src s q
+  | .ambient_module => ambient.quoted src s q
+  | .global_augmentation => ambient.global src s q
+  | .module_block => module_block.start src s q
   | .module_declaration => ok (.Call (.Node .NamespaceBody) q (.Retry q .ModuleAmbient), s)
   | .tuple_element_type => ok (.Call (.Node .RestType) q (.Retry q .TupleElement), s)
   | .optional_type => do
@@ -461,6 +468,10 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | iteration_statement =>
     apply ready
     exact iteration_statement_spec src s q ctx hm hc h ih
+  | namespace_body => exact named_space.start_spec src s q ctx hm hc h h32 ih
+  | ambient_module => exact ambient.quoted_spec src s q ctx hm hc h h32 ih
+  | global_augmentation => exact ambient.global_spec src s q ctx hm hc h h32 ih
+  | module_block => exact module_block.start_spec src s q ctx hm hc h h32 ih
   | module_declaration =>
     apply ready
     exact module_declaration_spec src s q ctx hm hc h ih
