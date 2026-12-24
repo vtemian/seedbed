@@ -63,3 +63,46 @@ total s i doc =
       | inl h ↦ let y = look s x.0.end in (y.0, true, x.0.start, exact (starred x.2 h y.2))
       | inr n ↦ (x.0, x.1, x.0.start, exact (plain x.2 n))
     ]
+
+abbrev pub Read : List ℕ → ℕ → Bool → Token → Bool → Type 0
+Read s i doc t line = (display : ℕ) × Scan s i doc t line display
+
+pub raw-read : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Read s i false t line ↔ Look s i t line
+raw-read {t = t} = (λ d. (extract d.1).0, λ h. (t.start, ordinary.1 (h, refl)))
+
+pub agree : {s : List ℕ} {i : ℕ} {doc : Bool} {t u : Token} {a b : Bool} →
+    Read s i doc t a → Read s i doc u b → t ≡ u × a ≡ b
+agree x y = let same = unique x.1 y.1 in (same.0, same.1)
+
+pub physical : {s : List ℕ} {i : ℕ} {doc : Bool} {t : Token} {line : Bool} →
+    Read s i doc t line → (j : ℕ) × (after : Bool) × i ≤ j × Look s j t after
+physical {i = i} {line = line} (_, plain d _) = (i, line, grind, d)
+physical (_, starred {star} {after = after} d _ tail) =
+    let h = raw.significant d in
+    (star.end, after, grind only (h.0, h.1), tail)
+
+abbrev pub Comparison : Token → Token → Type 0
+Comparison t u = (t ≡ u) ⊎ (t.kind ≡ 42 × t.end ≤ u.start) ⊎ (u.kind ≡ 42 × u.end ≤ t.start)
+
+pub compare : {s : List ℕ} {i : ℕ} {doc other : Bool} {t u : Token} {a b : Bool} →
+    Read s i doc t a → Read s i other u b → Comparison t u
+compare (_, plain x _) (_, plain y _) = inl (raw.unique x y).0
+compare (_, plain x _) (_, starred y hit tail) =
+    inr (inl (grind only ((raw.unique x y).0, hit.2, (raw.significant tail).0)))
+compare (_, starred x hit tail) (_, plain y _) =
+    inr (inr (grind only ((raw.unique x y).0, hit.2, (raw.significant tail).0)))
+compare (_, starred {star = l} x _ left) (_, starred {star = r} y _ right) =
+    let eq : l.end ≡ r.end = grind only ((raw.unique x y).0) in
+    inl (raw.unique (rw eq at left) right).0
+
+pub same : {s : List ℕ} {i : ℕ} {doc other : Bool} {t u : Token} {a b : Bool} →
+    Read s i doc t a → Read s i other u b → ¬ (t.kind ≡ 42) → ¬ (u.kind ≡ 42) → t ≡ u
+same x y l r = grind only (compare x y, l, r)
+
+pub before : {s : List ℕ} {i : ℕ} {doc other : Bool} {t u : Token} {a b : Bool} →
+    Read s i doc t a → Read s i other u b → ¬ (u.kind ≡ 42) → 1 < u.kind → t.start < u.end
+before x y ordinary positive =
+    let l = (bounds x.1).0 in
+    let r = (bounds y.1).0 in
+    grind only (compare x y, ordinary, positive, l.1, r.1, r.4.0)
