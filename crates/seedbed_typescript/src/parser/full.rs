@@ -59,6 +59,7 @@ pub mod file_reparse;
 mod file_text;
 mod file_trace;
 pub(super) mod names;
+pub mod pragma;
 
 #[derive(Clone, Copy)]
 pub struct ClassMemberFlags {
