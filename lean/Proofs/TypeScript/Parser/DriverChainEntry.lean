@@ -10,7 +10,7 @@ private theorem State.first_spec (p : State) (pos : Nat) (x : token.Token)
     (seen : full.Means p.source t question
       (Full.Node.inContext p.ctx (specToken x).span .questionDotToken .nil))
     (bound : x.span.stop.val ≤ p.source.length)
-    (tokens : t.log.tokens.map specToken = p.s.log.tokens.map specToken ++ [specToken x]) :
+    (tokens : trace.view t.log.entries = trace.view p.s.log.entries ++ Full.HintReport.bare [specToken x]) :
     p.sends (Full.chainBody p.source p.ctx p.read pos (specToken x))
       (.Call (.Access .OptionalSuffix) (p.q x.span.stop)
         (.ChainStart (p.q x.span.stop) p.s.log.live question)) t := by

@@ -46,8 +46,8 @@ theorem wrap_spec {d : Nat} {first last : Initial.Derivation}
     (valid : head.Valid src.spec s t ctx mods dots binding marker)
     (hp : OptionalNode src.spec t p ty) (hi : OptionalNode src.spec t i init)
     (le : head.q.pos.val ≤ stop.val) (bound : stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ first.tokens ++ last.tokens) :
+    (ht : trace.view t.log.entries =
+      trace.view s.log.entries ++ first.observed ++ last.observed) :
     wrap t head p i stop ⦃ next u => Delivers src d (result src s mods first
       (.hit (Full.Node.parameter ctx dots binding marker ty init stop.val) stop.val last))
       next u ⦄ := by
@@ -94,6 +94,6 @@ theorem wrap_spec {d : Nat} {first last : Initial.Derivation}
   · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
   apply Delivers.done
   exact ⟨ext.trans more, value, stop.val, first.append last, rfl,
-    ⟨v, rfl, built⟩, by simp [same, ht, Initial.Derivation.append]⟩
+    ⟨v, rfl, built⟩, by simp [same, ht]⟩
 
 end seedbed_typescript.parser.driver.parameter_binding

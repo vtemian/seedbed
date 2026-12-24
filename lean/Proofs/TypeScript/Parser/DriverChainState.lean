@@ -30,7 +30,7 @@ structure Ready (p : State) (t : full.Parser) (c : full.Chain) (v : Initial.Chai
   ext : full.Extends p.s t
   rel : full.ChainRel p.source t c v c.stop.val
   bound : c.stop.val ≤ p.source.length
-  tokens : t.log.tokens.map specToken = p.s.log.tokens.map specToken ++ tr.tokens
+  tokens : trace.view t.log.entries = trace.view p.s.log.entries ++ tr.observed
 
 abbrev answer (p : State) (c : full.Chain) (v : Initial.Chain Full.Node) (tr : Initial.Derivation)
     (fuel : Nat) :=
@@ -44,7 +44,7 @@ variable {p : State} {t u : full.Parser} {c : full.Chain} {v : Initial.Chain Ful
   {tr : Initial.Derivation}
 
 theorem Ready.move (h : p.Ready t c v tr) (more : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : p.Ready u c v tr :=
+    (same : u.log.entries = t.log.entries) : p.Ready u c v tr :=
   ⟨h.ext.trans more, ⟨h.rel.question.grow more.2.2.1, h.rel.first.grow more.2.2.1,
     h.rel.rest.grow more.2.2.1, rfl⟩, h.bound, by rw [same, h.tokens]⟩
 
@@ -93,14 +93,14 @@ theorem rejected (l : Loop) (prop : l.Propagates a) {w : full.Parser}
   case TooLarge => exact err
   all_goals exact l.failure (by intro bad; cases bad) (prop _ (by intro bad; cases bad) err)
 
-theorem closed (l : Loop) (ext : full.Extends l.t u) (same : u.log.tokens = l.t.log.tokens)
+theorem closed (l : Loop) (ext : full.Extends l.t u) (same : u.log.entries = l.t.log.entries)
     (miss : l.step = .fail .miss) : l.sends (.Done (.Ok (.Chain l.c))) u := by
   have ready := l.ready.move ext same
   apply Delivers.done
   refine ⟨ready.ext, l.v, l.c.stop.val, l.first.append {}, ?_, ⟨_, rfl, ready.rel⟩, ?_⟩
   · rw [answer, State.answer, Full.chainRest_fail miss, ite_eq_left rfl]
     rfl
-  · simp [ready.tokens, Initial.Derivation.append]
+  · simp [ready.tokens]
 
 end Loop
 end seedbed_typescript.parser.driver.chain

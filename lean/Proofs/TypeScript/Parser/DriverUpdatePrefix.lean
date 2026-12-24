@@ -15,8 +15,8 @@ private theorem publish_prefix (src : reader.Input) (s u : full.Parser) (ctx : I
     (h32 : U32.max < Usize.max) (ext : full.Extends s u)
     (bounds : t.span.start.val ≤ item.span.stop.val ∧ item.span.stop.val ≤ src.spec.bytes.length)
     (span : v.span = specSpan item.span) (means : full.Means src.spec u item.id v)
-    (tokens : u.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (specToken t :: tr.tokens))
+    (tokens : trace.view u.log.entries =
+      trace.view s.log.entries ++ (Full.HintReport.atom (specToken t) ++ tr.observed))
     (projects : PrefixProjects t.kind kind fields) :
     finish u ⟨s.log.live, full.project ctx, t.span, t.kind⟩ (.Ok (.Node item)) ⦃ next out =>
       Delivers src depth (nodePost src s (Full.keywordResult ctx r label kind fields pos
@@ -47,7 +47,7 @@ private theorem call_prefix (src : reader.Input) (s u : full.Parser) (q : full.R
     (sameMode : childCtx.mode = ctx.mode) (plain : plainNode target = true)
     (strict : Full.ranks.strict (rule.decode (.Node target)) = true)
     (projects : PrefixProjects t.kind kind fields) (ext : full.Extends s u)
-    (ht : u.log.tokens = s.log.tokens ++ [t]) :
+    (ht : u.log.entries = s.log.entries ++ [trace.blank t]) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.keywordResult ctx r label kind fields q.pos.val (specToken t)
         (nodeRun src.spec q.depth.val target childCtx t.span.stop.val)))
@@ -99,7 +99,7 @@ theorem begin_prefix_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
         (Full.keywordResult ctx r label kind fields q.pos.val (specToken t)
           (nodeRun src.spec q.depth.val target childCtx t.span.stop.val))) next u ⦄ := by
   simp only [begin_prefix, trace.Trace.checkpoint, Std.bind_ok]
-  step with trace.Trace.trace_push_spec s.log t h as ⟨result, log, push⟩
+  step with trace.Trace.push_entries s.log t h as ⟨result, log, push⟩
   rcases push with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done

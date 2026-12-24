@@ -45,7 +45,7 @@ theorem append_spec (l : Loop) (ext : full.Extends l.t u)
     (rest : alloc.vec.Vec full.Suffix)
     (rel : full.Parts l.p.source u l.c.first.stop.val rest.val (l.v.rest ++ xs) pos.val)
     (ok : full.AccessRel l.p.source u action a)
-    (tokens : u.log.tokens.map specToken = l.t.log.tokens.map specToken ++ tr.tokens)
+    (tokens : trace.view u.log.entries = trace.view l.t.log.entries ++ tr.observed)
     (hit : l.step = .hit (xs ++ [⟨a, stop.val⟩]) stop.val tr)
     (advance : pos.val < stop.val ∧ stop.val ≤ l.p.source.length)
     (lt : l.c.stop.val < stop.val) :
@@ -66,7 +66,7 @@ theorem append_spec (l : Loop) (ext : full.Extends l.t u)
   have ready : l.p.Ready u c v (l.first.append tr) :=
     ⟨l.ready.ext.trans ext, ⟨l.ready.rel.question.grow ext.2.2.1, l.ready.rel.first.grow ext.2.2.1,
       all, rfl⟩, advance.2,
-      by simp [tokens, l.ready.tokens, Initial.Derivation.append]⟩
+      by simp [tokens, l.ready.tokens]⟩
   have remaining := Full.access_remaining l.room lt advance.2
   have tail := l.recur ready remaining
   rw [sends, answer, State.answer, Full.chainRest_hit hit lt, Full.prependReply_append]
@@ -74,7 +74,7 @@ theorem append_spec (l : Loop) (ext : full.Extends l.t u)
 
 theorem tagged_hit (l : Loop) (ext : full.Extends l.t u)
     (rel : full.AccessRel l.p.source u action a)
-    (tokens : u.log.tokens.map specToken = l.t.log.tokens.map specToken ++ tr.tokens)
+    (tokens : trace.view u.log.entries = trace.view l.t.log.entries ++ tr.observed)
     (hit : Full.optionalAction l.p.source l.p.ctx l.p.read l.c.stop.val .tagged =
       .hit a stop.val tr) :
     (do let k ← accept ⟨l.p.q l.c.stop, l.p.s.log.live, .Tagged l.c⟩ action stop

@@ -8,7 +8,7 @@ open Spec.TypeScript
 structure Trial (l : Loop) where
   start : full.Parser
   ext : full.Extends l.t start
-  same : start.log.tokens = l.t.log.tokens
+  same : start.log.entries = l.t.log.entries
 
 structure Trail {l : Loop} (d : Trial l) where
   u : full.Parser
@@ -19,7 +19,7 @@ structure Trail {l : Loop} (d : Trial l) where
   grow : full.Extends d.start u
   parts : full.Parts l.p.source u l.c.stop.val (bangs.val.map bang) xs pos.val
   bound : pos.val ≤ l.p.source.length
-  seen : u.log.tokens.map specToken = l.t.log.tokens.map specToken ++ tr.tokens
+  seen : trace.view u.log.entries = trace.view l.t.log.entries ++ tr.observed
 
 namespace Trail
 
@@ -37,7 +37,7 @@ def Final (z : Trail d) : Prop :=
 theorem member_hit (z : Trail d) (eq : z.Final) {out : full.Parser} {action : full.Access}
     {a : Full.Access} {stop : Usize} {last : Initial.Derivation} (ext : full.Extends z.u out)
     (access : full.AccessRel l.p.source out action a)
-    (tokens : out.log.tokens.map specToken = z.u.log.tokens.map specToken ++ last.tokens)
+    (tokens : trace.view out.log.entries = trace.view z.u.log.entries ++ last.observed)
     (hit : z.memberReply = .hit a stop.val last) :
     (do let k ← accept z.plan.work action stop
         ok (k, out)) ⦃ k u => l.sends k u ⦄ := by
@@ -60,7 +60,7 @@ theorem member_hit (z : Trail d) (eq : z.Final) {out : full.Parser} {action : fu
   apply WP.spec_bind (extend_spec l.c.rest (alloc.vec.Vec.deref z.bangs) (by rw [deref]; exact room))
   intro rest ids
   apply WP.spec_bind (l.append_spec more rest (by rw [ids, deref]; exact parts) access
-    (by simp [tokens, z.seen, Initial.Derivation.append]) step adv lt)
+    (by simp [tokens, z.seen]) step adv lt)
   intro k done
   rw [WP.spec_ok]
   exact done
@@ -81,7 +81,7 @@ theorem member_spec (z : Trail d) (eq : z.Final) :
   · intro out ready miss
     have ext := z.grow.trans ready.ext
     simp only [plan, Loop.plan, chain.miss]
-    apply WP.spec_bind (trace.Trace.rollback d.ext.2.1 ext.2.1 ext.2.2.2)
+    apply WP.spec_bind (trace.Trace.rollback_entries d.ext.2.1 ext.2.1 ext.2.2.2)
     rintro log ⟨valid, _, same⟩
     rw [WP.spec_ok]
     have grow : full.Extends d.start { out with log } :=

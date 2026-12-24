@@ -66,7 +66,7 @@ theorem bangs_spec (z : Trail d) (fuel : Nat)
         rfl
       have progress : z.pos.val < x.span.stop.val ∧ x.span.stop.val ≤ l.p.source.length :=
         reader.scan_progress scan (by rw [kind, hk]; decide)
-      step with trace.Trace.trace_push_spec z.u.log x z.grow.2.1 as ⟨r, log, hp⟩
+      step with trace.Trace.push_entries z.u.log x z.grow.2.1 as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, large⟩ | ⟨rfl, valid, _, tokens⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
@@ -86,14 +86,14 @@ theorem bangs_spec (z : Trail d) (fuel : Nat)
         by
           rw [hb, List.map_append, List.map_singleton]
           exact (z.parts.grow grow.2.2.1).append (.cons ⟨rfl, rfl, progress.2⟩ progress.1 .nil),
-        progress.2, by simp [tokens, z.seen, tr, Initial.Derivation.append]⟩
+        progress.2, by simp [tokens, z.seen, tr]⟩
       apply ih y (Full.access_remaining (src := l.p.source.bytes) room progress.1 progress.2)
       rw [eq, Full.bangsFrom_next hit progress.1, Full.prependReply_append]
 
 end Trail
 
 theorem Loop.after_tag_miss (l : Loop) {u : full.Parser} (more : full.Extends l.t u)
-    (same : u.log.tokens = l.t.log.tokens)
+    (same : u.log.entries = l.t.log.entries)
     (miss : Full.optionalAction l.p.source l.p.ctx l.p.read l.c.stop.val .tagged = .fail .miss) :
     member l.p.src u (l.p.q l.c.stop) l.p.s.log.live l.c ⦃ k out => l.sends k out ⦄ := by
   let d : Trial l := ⟨u, more, same⟩
