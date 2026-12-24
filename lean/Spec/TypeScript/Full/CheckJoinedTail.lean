@@ -15,7 +15,7 @@ private theorem peel (env : CheckEnv) (v : Visit) (c : SyntaxCheck) (p : Nat)
     (xs : RankedChecks) :
     ((c, p) :: xs).filterMap (SyntaxCheck.issue env v) =
       emit c p (c.run env v) ++ xs.filterMap (SyntaxCheck.issue env v) := by
-  cases h : c.run env v <;> simp [emit, List.filterMap_cons, SyntaxCheck.issue, h]
+  cases h : c.run env v <;> simp [emit, SyntaxCheck.issue, h]
 
 theorem tail_issues (env : CheckEnv) (v : Visit) :
     let hits := (rankedChecks DialectCheck.active).filterMap (SyntaxCheck.issue env v)
@@ -34,7 +34,7 @@ theorem tail_issues (env : CheckEnv) (v : Visit) :
   · have off : v.node.kind ≠ .enumMember := by rw [attr]; decide
     rw [EnumCheck.off off]
     rcases AttributeCheck.result env.src v.node with _ | ⟨_ | _, s⟩ <;>
-      simp [attr, AttributeCheck.select, emit_none, single]
+      simp [attr, emit_none] <;> rfl
   have noAttr : AttributeCheck.result env.src v.node = none := by
     simp [AttributeCheck.result, attr]
   rw [noAttr]

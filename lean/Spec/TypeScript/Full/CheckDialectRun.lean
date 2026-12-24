@@ -15,9 +15,10 @@ theorem comma_run (env : CheckEnv) (v : Visit) :
     comma.run env v = if v.node.kind == .jsxExpression then
       (v.node.atRole "expression").bind operand else none := by
   change (do
-    guard (v.node.kind == .jsxExpression)
-    let e ← v.node.atRole "expression"
-    guard (e.kind == .binaryExpression && (e.atRole "operatorToken").any (·.kind == .commaToken))
+    guard (v.node.kind == Kind.jsxExpression)
+    let e : Node ← v.node.atRole "expression"
+    guard (e.kind == Kind.binaryExpression &&
+      (e.atRole "operatorToken").any (fun n : Node => n.kind == Kind.commaToken))
     return e.span) = _
   rw [guard_then]
   split
@@ -56,7 +57,7 @@ private def pick : Node → Option Span
 private theorem pick_eq (n : Node) : pick n =
     if n.kind == .arrowFunction then arrowList (n.itemsAt "typeParameters") else none := by
   by_cases h : n.kind = .arrowFunction
-  · rw [if_pos (beq_iff_eq.mpr h)]
+  · rw [ite_eq_left (beq_iff_eq.mpr h)]
     obtain ⟨span, kind, fs, flags⟩ := n
     change kind = .arrowFunction at h
     subst kind
@@ -72,11 +73,10 @@ private theorem pick_eq (n : Node) : pick n =
           · exact guard_then (p.atRole "constraint").isNone (some p.span)
           · rfl
         · rfl
-  · rw [if_neg (fun eq => h (beq_iff_eq.mp eq))]
-    unfold pick
-    split
-    · exact False.elim (h rfl)
-    · rfl
+  · rw [ite_eq_right (fun eq => h (beq_iff_eq.mp eq))]
+    obtain ⟨_, k, fs, _⟩ := n
+    change k ≠ .arrowFunction at h
+    cases k <;> first | contradiction | rfl
 
 theorem arrow_run (env : CheckEnv) (v : Visit) :
     arrow.run env v = if env.kind.restrictAngles then
@@ -90,9 +90,6 @@ theorem arrow_run (env : CheckEnv) (v : Visit) :
     guard (!params.trailingComma && (p.atRole "constraint").isNone)
     return p.span) = _
   rw [guard_then]
-  split
-  · unfold pick
-    split <;> rfl
-  · rfl
+  split <;> rfl
 
 end Spec.TypeScript.Full.DialectCheck
