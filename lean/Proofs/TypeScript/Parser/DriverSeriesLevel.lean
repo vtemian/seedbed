@@ -69,12 +69,12 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
   next : ∀ (u : full.Parser) (item : cursor.Read) (v : Full.Node) (tr : Initial.Derivation),
     full.Extends t u → item.Valid src.spec pos.val u v item.stop.val →
     pos.val ≤ item.stop.val →
-    u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens →
+    trace.view u.log.entries = trace.view t.log.entries ++ tr.observed →
     advance src u head item ⦃ k out => Goal src s depth start (done (.hit v item.stop.val tr)) k out ⦄
 
 theorem Ready.grow {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
     {depth start : Nat} {pos : Usize} {done : NReply → NReply} (h : Ready src s t head ctx depth start pos done)
-    (more : full.Extends t u) (same : u.log.tokens = t.log.tokens) :
+    (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
     Ready src s u head ctx depth start pos done := by
   refine ⟨h.valid, h.wide, h.children, h.mode.trans (congrArg specMode more.1.symm),
     h.context, h.level, h.saved, h.ext.trans more, h.bound, h.failure, ?_⟩

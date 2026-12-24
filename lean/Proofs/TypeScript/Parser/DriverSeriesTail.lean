@@ -27,7 +27,7 @@ theorem advance_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx
     (lo : ∀ a, head.start = some a → a.val ≤ item.stop.val)
     (rel : item.Valid src.spec start t v item.stop.val)
     (lt : head.list.items.span.stop.val < item.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - item.stop.val < fuel) :
     advance src t head item ⦃ next u => Goal src s depth start (Initial.prependReply first
       (head.level.spec.rest src.spec ctx (calls src depth) start
@@ -89,8 +89,8 @@ theorem advance_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx
       have remaining := Full.TypeSeries.remaining bound advance hi
       have cursor : item.stop.val = xs.items.span.stop.val := congrArg Span.stop ok.rel.span
       let marks := head.level.spec.marked "more" item.stop.val p.stop.val (some (specToken op)) tr
-      have history : out.log.tokens.map specToken =
-          s.log.tokens.map specToken ++ (first.append marks).tokens := by
+      have history : trace.view out.log.entries =
+          trace.view s.log.entries ++ (first.append marks).observed := by
         simp [tokens, pushed, ht, marks, Full.TypeSeries.marked, Initial.Derivation.append]
       have ready : xs.Valid src.spec out
           ⟨⟨start, xs.items.span.stop.val⟩, prior ++ [v], false⟩ := by

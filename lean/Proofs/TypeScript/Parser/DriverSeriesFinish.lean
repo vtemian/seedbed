@@ -35,7 +35,7 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx 
     (lo : ∀ a, head.start = some a → a.val ≤ item.stop.val)
     (rel : item.Valid src.spec start t v item.stop.val)
     (lt : head.list.items.span.stop.val < item.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     finish t head item ⦃ next u => Goal src s depth start (Initial.prependReply first
       (.hit (head.level.spec.complete ctx start (head.start.map (·.val)) prior v item.stop.val)
         item.stop.val {})) next u ⦄ := by
@@ -48,7 +48,7 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx 
     rw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, v, _, first.append {}, rfl, result, ?_⟩
-    simp [ht, Initial.Derivation.append]
+    simp [ht]
   | some left =>
     simp only [finish, anchor]
     step with list.append_spec src t head.list item.node item.stop false valid rel.node_rel.2.2 lt hi
@@ -59,6 +59,6 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx 
     · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩
     apply Delivers.done
     refine ⟨ext.trans grow, _, _, first.append {}, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
-    simp [same, ht, Initial.Derivation.append]
+    simp [same, ht]
 
 end seedbed_typescript.parser.driver.type_series

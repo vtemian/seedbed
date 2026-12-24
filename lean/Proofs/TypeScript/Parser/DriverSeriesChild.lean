@@ -11,12 +11,12 @@ variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.C
 theorem Ready.launch (h : Ready src s t head ctx depth start pos done) (k : rule.NodeRule)
     (phase : Phase) (plain : nodeLike k = true) (strict : Full.ranks.strict (rule.decode (.Node k)) = true)
     (result : NReply → NReply) (error : ∀ why, why ≠ .miss → result (.fail why) = .fail why)
-    (miss : ∀ u, full.Extends t u → u.log.tokens = t.log.tokens →
+    (miss : ∀ u, full.Extends t u → u.log.entries = t.log.entries →
       retry src u head phase ⦃ next out => Goal src s depth start (done (result (.fail .miss))) next out ⦄)
     (hit : ∀ (u : full.Parser) (item : cursor.Read) (v : Full.Node) (tr : Initial.Derivation),
       full.Extends t u → item.Valid src.spec pos.val u v item.stop.val →
       pos.val ≤ item.stop.val →
-      u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens →
+      trace.view u.log.entries = trace.view t.log.entries ++ tr.observed →
       accept src u head phase item ⦃ next out =>
         Goal src s depth start (done (result (.hit v item.stop.val tr))) next out ⦄) :
     Goal src s depth start (done (result (nodeRun src.spec depth k ctx pos.val)))

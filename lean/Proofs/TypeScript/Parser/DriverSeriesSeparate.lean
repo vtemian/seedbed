@@ -35,12 +35,12 @@ theorem Ready.operand_spec (h : Ready src s t head ctx depth start pos done) :
 
 theorem separate_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (depth start : Nat) (op : token.Token) (done : NReply → NReply) (ext : full.Extends s t)
-    (after : ∀ u, full.Extends t u → u.log.tokens = t.log.tokens ++ [op] →
+    (after : ∀ u, full.Extends t u → u.log.entries = t.log.entries ++ [trace.blank op] →
       Ready src s u head ctx depth start op.span.stop done) :
     separate t head op ⦃ next u => Goal src s depth start (done (head.level.spec.operand
       src.spec ctx (calls src depth) op.span.stop.val)) next u ⦄ := by
   unfold separate
-  step with trace.Trace.trace_push_spec t.log op ext.2.1 as ⟨r, log, pushed⟩
+  step with trace.Trace.push_entries t.log op ext.2.1 as ⟨r, log, pushed⟩
   rcases pushed with ⟨rfl, rfl, hmax⟩ | ⟨rfl, valid, _, tokens⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩

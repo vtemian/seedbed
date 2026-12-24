@@ -81,7 +81,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (q : full.Request)
   width : U32.max < Usize.max
   children : Children src q.depth.val
   ext : full.Extends s t
-  tokens : t.log.tokens = s.log.tokens ++ dot.toList
+  tokens : t.log.entries = s.log.entries ++ dot.toList.map trace.blank
   lo : q.pos.val ≤ (cursor q dot).val
   hi : (cursor q dot).val ≤ src.spec.bytes.length
 
@@ -89,14 +89,14 @@ variable {src : reader.Input} {s t u : full.Parser} {q : full.Request} {ctx : In
   {dot : Option token.Token}
 
 theorem Ready.grow (a : Ready src s t q ctx dot) (more : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : Ready src s u q ctx dot :=
+    (same : u.log.entries = t.log.entries) : Ready src s u q ctx dot :=
   ⟨a.mode.trans (congrArg specMode more.1.symm), a.context, a.valid, a.width,
     a.children, a.ext.trans more, same.trans a.tokens, a.lo, a.hi⟩
 
 private theorem absent_spec (a : Ready src s t q ctx dot) (more : full.Extends t u)
     (stop : Usize) (tr : Initial.Derivation) (lo : q.pos.val ≤ stop.val)
     (hi : stop.val ≤ src.spec.bytes.length)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     absent u q stop ⦃ next out => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (.hit (Full.Node.missingType ctx q.pos.val) stop.val
         (({ tokens := dot.toList.map specToken } : Initial.Derivation).append tr))) next out ⦄ := by
@@ -110,12 +110,12 @@ private theorem absent_spec (a : Ready src s t q ctx dot) (more : full.Extends t
   apply Delivers.done
   refine ⟨(a.ext.trans more).trans grow, _, _, _, rfl, Or.inr ⟨⟨p, stop, rfl,
     rfl, rfl, built.2⟩, Nat.le_refl _, lo, hi⟩, ?_⟩
-  simp [same, tokens, a.tokens, Initial.Derivation.append]
+  simp [same, tokens, a.tokens]
 
 theorem Ready.success (a : Ready src s t q ctx dot) (more : full.Extends t u)
     (stop : Usize) (tr : Initial.Derivation) (lo : (cursor q dot).val ≤ stop.val)
     (hi : stop.val ≤ src.spec.bytes.length)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     absent u q stop ⦃ next out => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (recoverReply src q ctx dot
         (.hit (Full.Node.missingType ctx q.pos.val) stop.val tr))) next out ⦄ := by
@@ -131,10 +131,10 @@ theorem Ready.decline (a : Ready src s t q ctx none) :
     (do let next ← ordinary src t.mode q s.log.live; ok (next, t)) ⦃ next u =>
       Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
         (recoverReply src q ctx none (.fail .miss))) next u ⦄ := by
-  have same : t.log.tokens = s.log.tokens := by simpa using a.tokens
+  have same : t.log.entries = s.log.entries := by simpa using a.tokens
   have live : t.log.live = s.log.live := by
     apply UScalar.eq_of_val_eq
-    rw [← trace.Trace.tokens_length a.ext.2.1, ← trace.Trace.tokens_length a.valid, same]
+    rw [← trace.Trace.entries_length a.ext.2.1, ← trace.Trace.entries_length a.valid, same]
   rw [← live]
   apply WP.spec_bind (ordinary_spec src t q ctx a.mode a.context a.ext.2.1 a.children)
   intro next go

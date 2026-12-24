@@ -39,7 +39,7 @@ private theorem recover_spec (src : reader.Input) (s : full.Parser) (q : full.Re
         exact ready.arguments_spec
       · exact ready.decline
     simp only [ite_eq_left dot, Bool.false_eq_true, ↓reduceIte]
-    step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log x h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
