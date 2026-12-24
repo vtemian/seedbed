@@ -758,6 +758,7 @@ fn enter_types(
         }
         Rule::Node(NodeRule::PropertyDeclaration) => class_field::start(state, inner),
         Rule::Node(NodeRule::ClassDeclaration) => class_definition::declaration(src, state, inner),
+        Rule::Node(NodeRule::ClassExpression) => class_definition::expression(src, state, inner),
         Rule::Delimited(DelimitedRule::ClassBody) => class_body::start(src, state, inner),
         Rule::Node(NodeRule::ClassElement) => class_element::start(inner),
         Rule::Node(NodeRule::GetAccessor) => object_entry::accessor(src, state, inner, true),

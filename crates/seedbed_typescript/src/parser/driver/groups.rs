@@ -11,6 +11,7 @@ pub(super) enum Target {
     Probe(list::Head),
     Object(super::object_entry::Start),
     ClassElement,
+    ClassExpression,
 }
 
 pub(super) struct Head {
@@ -26,7 +27,7 @@ impl Head {
         if matches!(self.target, Target::ClassElement) {
             q.context.permit_const_modifier = true;
             q.context.stop_at_static_block = true;
-        } else if !matches!(self.target, Target::Object(_)) {
+        } else if !matches!(self.target, Target::Object(_) | Target::ClassExpression) {
             q.context.await_context = q.context.parameter_outer_await;
         }
         q
@@ -64,6 +65,9 @@ fn complete(src: &[u8], state: &mut Parser, head: Head, mods: Option<Items>) -> 
         }
         Target::ClassElement => {
             super::class_element::after_groups(state, head.inner, head.saved, mods)
+        }
+        Target::ClassExpression => {
+            super::class_definition::after_groups(src, state, head.inner, head.saved, mods)
         }
     }
 }

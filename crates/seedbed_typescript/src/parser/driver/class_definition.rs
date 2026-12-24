@@ -1,3 +1,5 @@
+use super::groups::{self, Target};
+use super::groups_static::{self, Query};
 use super::import_token::{self, Mode};
 use super::{ClassFrame, Frame, Reply, Step, failed, list, parameter, pending, publish};
 use crate::error::ParseError;
@@ -230,6 +232,49 @@ fn keyword(
         start,
     };
     name(src, state, lead)
+}
+
+pub(super) fn exported(state: &Parser, items: &Items) -> Option<bool> {
+    if groups_static::any(state, items, Query::Export) {
+        Some(groups_static::any(state, items, Query::Default))
+    } else {
+        None
+    }
+}
+
+pub(super) fn after_groups(
+    src: &[u8],
+    state: &mut Parser,
+    mut q: Request,
+    saved: usize,
+    mods: Option<Items>,
+) -> Step {
+    q.context.async_modifier = false;
+    q.context.declaration_export = match &mods {
+        Some(ms) => {
+            q.pos = ms.span.stop;
+            exported(state, ms)
+        }
+        None => None,
+    };
+    keyword(src, state, q, saved, (true, mods))
+}
+
+pub(super) fn expression(src: &[u8], state: &mut Parser, q: Request) -> Step {
+    let saved = state.log.checkpoint();
+    let t = match scan(src, q.pos, Goal::Normal, state.mode) {
+        Err(e) => return failed(ParseError::Lexical(e)),
+        Ok(t) => t,
+    };
+    if t.kind == TokenKind::At {
+        groups::begin(groups::Head {
+            saved,
+            inner: q,
+            target: Target::ClassExpression,
+        })
+    } else {
+        after_groups(src, state, q, saved, None)
+    }
 }
 
 pub(super) fn declaration(src: &[u8], state: &mut Parser, q: Request) -> Step {

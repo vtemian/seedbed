@@ -67,6 +67,7 @@ def driverRules : Rule → Bool
   | .type_reference => true
   | .type_query => true
   | .static_block | .constructor_declaration => true
+  | .class_body | .class_expression | .class_declaration => true
   | .property_declaration | .class_element => true
   | .get_accessor | .set_accessor | .method_declaration => true
   | .property => true
