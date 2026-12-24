@@ -1844,6 +1844,42 @@ theorem coverage.check_super_check : ∀ {src : Source} {x : source_file.SourceF
   @check.super_check.check_super_check_spec
 
 open Spec.TypeScript parser.full in
+theorem coverage.check_generic_parameter : ∀ {src : Slice U8} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.generic_parameter.check_generic_parameter src x h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceGenericParameter.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.generic_parameter.check_generic_parameter_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_reserved_type_name : ∀ {src : Slice U8} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.reserved_type_name.check_reserved_type_name src x h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceReservedTypeName.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.reserved_type_name.check_reserved_type_name_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_angle_list : ∀ {src : Slice U8} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.angle_list.check_angle_list src x h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceAngleList.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.angle_list.check_angle_list_spec
+
+open Spec.TypeScript parser.full in
 theorem coverage.check_tuple_check : ∀ {src : Source} {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
     (_ : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
@@ -1856,6 +1892,42 @@ theorem coverage.check_tuple_check : ∀ {src : Source} {x : source_file.SourceF
       r.trailing.map specSpan = Full.TupleCheck.trailing.run f.env ⟨n, path⟩ ∧
       r.misplaced.map specSpan = Full.TupleCheck.misplaced.run f.env ⟨n, path⟩ ⦄ :=
   @check.tuple.check_tuple_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_type_context : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.type_context.check_type_context src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceTypeContext.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.type_context.check_type_context_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_predicate_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.predicate_check.check_predicate_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoicePredicateCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.predicate_check.check_predicate_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_type_operator_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.type_operator_check.check_type_operator_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceTypeOperatorCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.type_operator_check.check_type_operator_check_spec
 
 open Spec.TypeScript parser.full in
 theorem coverage.check_index_check : ∀ {src : Source} {file : source_file.SourceFile}
@@ -1935,6 +2007,39 @@ theorem coverage.check_generator_check : ∀ {src : Slice U8} {file : source_fil
       (Full.ChoiceGeneratorCheck.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
   @check.generator_check.check_generator_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_heritage_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.heritage_check.check_heritage_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceHeritageCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.heritage_check.check_heritage_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_decorator_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.decorator_check.check_decorator_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceDecoratorCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.decorator_check.check_decorator_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_jsdoc_type_check : ∀ {src : Slice U8} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) (path : List Full.Ancestor),
+    check.jsdoc_type_check.check_jsdoc_type_check src x h ⦃ r => check_stack.AllHits r
+      (Full.JSDocCheck.entries.filterMap (Full.SyntaxCheck.issue f.env ⟨n, path⟩)) ⦄ :=
+  @check.jsdoc_type_check.check_jsdoc_type_check_spec
 
 open Spec.TypeScript parser.full in
 theorem coverage.check_enum_member_check : ∀ {src : Source} {x : source_file.SourceFile}
