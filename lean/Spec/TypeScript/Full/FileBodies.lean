@@ -55,7 +55,7 @@ def reparseLabel (kind : FileKind) (src : Source) : Option (Alternative .reparse
   | .first => return ⟨"retain", by decide⟩
   | .reparse => return ⟨"replace", by decide⟩
 
-private def fileLabel (kind : FileKind) (src : Source) : Option (Alternative .source_file) := do
+def fileLabel (kind : FileKind) (src : Source) : Option (Alternative .source_file) := do
   let .ok file := parseFile src kind | none
   if needsReparse file.first then return ⟨"reparsed", by decide⟩
   return ⟨"single", by decide⟩
@@ -86,7 +86,7 @@ def reparseBody : FileBody :=
   ⟨.reparse_module, reparseLabel, ["x;await(x);export {};", "await(x);export {};"],
     by intro mode; cases mode <;> decide +kernel⟩
 
-private def sourceBody : FileBody :=
+def sourceBody : FileBody :=
   ⟨.source_file, fileLabel, ["await(x);", "await(x);export {};"],
     by intro mode; cases mode <;> decide +kernel⟩
 
