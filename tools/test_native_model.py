@@ -4190,6 +4190,26 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual(f"known.{debug}.ensures.model" in body, not branch)
 
 
+    def test_replacement_fields_select_the_builder_only_after_the_closing_brace(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.replacement_fields(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        for rule in ("fstring", "tstring", "tstring_format_spec"):
+            prefix = f"parser-string-parse_{rule}_replacement_field-returns"
+            missing = proof.split(f"{prefix}-then-not-at-2-clause-model known = ")[1].split("\n\n")[0]
+            self.assertNotIn("known.build_", missing)
+            full = proof.split(f"{prefix}-clause-model known = ")[1].split("\n\n")[0]
+            self.assertIn("known.parse_annotated_rhs-found.ensures.emission", full)
+            self.assertIn("known.parse_fstring_conversion-found.ensures.model", full)
+            self.assertIn(f"known.parse_{rule[0]}string_full_format_spec-found.ensures.model", full)
+            self.assertEqual("known.interpolation_text.ensures.model" in full, rule == "tstring")
+            self.assertEqual("known.build_field.ensures.model" in full, rule != "tstring")
+
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

@@ -3021,6 +3021,12 @@ Both read the conversion, advance over the closing brace and allocate
 the value node. A debug field continues from the resulting parser state.
 The interpolation also preserves the original expression text range.
 
+`linked/Replacement.antt` compares the three replacement field rules
+assuming their expression and format inputs. It keeps both optional
+results and their end positions. Only a top-level template field reads
+the original expression text. A replacement inside its format uses
+`build_field`, as in an f-string.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

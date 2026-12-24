@@ -6097,6 +6097,50 @@ def build_fields(target):
               tuple(k for k in cases if k), ("source.now", "state.old", "state.new", *params), evidence=cases)
 
 
+def replacement_fields(target):
+    def optional(name, n, params, cases):
+        start = f"""(known.borrow-{name}.new, known.{name}-found.result, known.{name}-found.ensures.model, """
+        failed = f"known.in_err-found-{n}"
+        result = {f"-in_err-found-{n}": start + f"inl ({failed}.field-0, {failed}.is, refl, known.end-state))"}
+        ok = f"known.in_ok-found-{n}"
+        pair = f"known.match-found-{n}"
+        for suffix, term in cases.items():
+            result[suffix] = start + f"""inr ({ok}.field-0, {ok}.is,
+          ({pair}.value-field-0, {pair}.value-field-1,
+           elim {pair}.branch [
+             | inl way ↦ grind default_tactic
+             | inr way ↦ grind default_tactic
+           ], λ {params}. {term})))"""
+        return result
+
+    formatted = "grind only (pos, value, conv, fmt, known.build_field.ensures.model)"
+    template = """(known.interpolation_text.result, grind only (pos, end, known.interpolation_text.ensures.model),
+          grind only (pos, value, conv, fmt, known.build_interpolation.ensures.model))"""
+    for kind, name, model, proof, finish in (
+        ("f", "parse_fstring_replacement_field", "Formatted", "replacement_model", formatted),
+        ("t", "parse_tstring_replacement_field", "Interpolation", "interpolation_field_model", template),
+        ("t", "parse_tstring_format_spec_replacement_field", "Nested", "nested_format_model", formatted),
+    ):
+        closing = "grind only (known.at-2.ensures.value, known.if-not-at-2.is)"
+        cases = {
+            "-then-not-at-2": f"inr ({closing}, known.no_match-then-not-at.ensures.value, known.end-state)",
+            "": f"inl ({closing}, {finish})",
+        }
+        spec = optional(f"parse_{kind}string_full_format_spec", 3, "z fmt", cases)
+        conversion = optional("parse_fstring_conversion", 2, "c conv", spec)
+        debug = {suffix: f"""(λ x value e end. (known.at-debug.result, known.optional-after_equal.result,
+          known.at-debug.ensures.model, known.optional-after_equal.ensures.model, {term}))"""
+                 for suffix, term in conversion.items()}
+        rhs = "(λ ready. known.parse_annotated_rhs-found.ensures.emission ready.0 ready.1)"
+        entered = child_call("parse_annotated_rhs", debug, rhs)
+        seen = "grind only (known.at.ensures.value, known.if-not-at.is)"
+        paths_by_key = {key: f"(λ p pos. inl ({seen}, {term}))" for key, term in entered.items()}
+        paths_by_key["-then-not-at"] = "(λ p pos. inr (grind default_tactic))"
+        facts = native_choices.descending(paths_by_key)
+        paths(target, "parser/string", name, pattern_signature(name), "Replacement", model, proof,
+              tuple(key for key in facts if key), MEMO_ARGS[:-1], recursive=True, evidence=facts)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8599,7 +8643,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
                "PieceCount", "TextPieces", "NodeValues", "StringDisplay", "FullFormat", "FieldInfo", "DebugPair",
-               "BuildField",
+               "BuildField", "Replacement",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8812,6 +8856,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     field_info(target)
     debug_pair(target)
     build_fields(target)
+    replacement_fields(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

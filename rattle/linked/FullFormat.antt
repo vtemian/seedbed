@@ -126,7 +126,7 @@ complete xs mid new i r v h src p q s bytes pos seq same =
                   (Run match_code) op x (collect src p q s raw) ∙ z.1, z.2)
         ]))
 
-abbrev plan : Program → Node
+abbrev pub plan : Program → Node
 plan k = depth word_code project.tree-NodeId (sequence (finish, End, complete) colon k)
 
 abbrev pub Formatted : Evidence
