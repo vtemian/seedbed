@@ -17,7 +17,8 @@ private theorem publish_prefix (src : reader.Input) (s u : full.Parser) (ctx : I
     (span : v.span = specSpan item.span) (means : full.Means src.spec u item.id v)
     (tokens : trace.view u.log.entries =
       trace.view s.log.entries ++ (Full.HintReport.atom (specToken t) ++ tr.observed))
-    (projects : PrefixProjects t.kind kind fields) :
+    (projects : PrefixProjects t.kind kind fields)
+    (quiet : r ≠ .left_hand_side ∧ r ≠ .import_type := by decide) :
     finish u ⟨s.log.live, full.project ctx, t.span, t.kind⟩ (.Ok (.Node item)) ⦃ next out =>
       Delivers src depth (nodePost src s (Full.keywordResult ctx r label kind fields pos
         (specToken t) (.hit v item.span.stop.val tr))) next out ⦄ := by
@@ -35,7 +36,7 @@ private theorem publish_prefix (src : reader.Input) (s u : full.Parser) (ctx : I
   · apply Delivers.done
     refine ⟨ext.trans grow, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
     rw [same]
-    exact tokens
+    simpa [quiet.1, quiet.2] using tokens
 
 private theorem call_prefix (src : reader.Input) (s u : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (target : rule.NodeRule) (childCtx : Initial.Context)
@@ -47,7 +48,8 @@ private theorem call_prefix (src : reader.Input) (s u : full.Parser) (q : full.R
     (sameMode : childCtx.mode = ctx.mode) (plain : plainNode target = true)
     (strict : Full.ranks.strict (rule.decode (.Node target)) = true)
     (projects : PrefixProjects t.kind kind fields) (ext : full.Extends s u)
-    (ht : u.log.entries = s.log.entries ++ [trace.blank t]) :
+    (ht : u.log.entries = s.log.entries ++ [trace.blank t])
+    (quiet : r ≠ .left_hand_side ∧ r ≠ .import_type := by decide) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.keywordResult ctx r label kind fields q.pos.val (specToken t)
         (nodeRun src.spec q.depth.val target childCtx t.span.stop.val)))
@@ -82,7 +84,7 @@ private theorem call_prefix (src : reader.Input) (s u : full.Parser) (q : full.R
     rw [rel.1] at limits
     rw [hit, rel.1, hc]
     exact publish_prefix src s out ctx t r label kind fields q.pos.val (q.depth.val + 1)
-      item v tr h32 grow limits rel.2.1 rel.2.2 (by simp [tokens, ht]) projects
+      item v tr h32 grow limits rel.2.1 rel.2.2 (by simp [tokens, ht]) projects quiet
 
 theorem begin_prefix_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (target : rule.NodeRule) (childCtx : Initial.Context)
@@ -93,7 +95,8 @@ theorem begin_prefix_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken t))
     (sameMode : childCtx.mode = ctx.mode) (plain : plainNode target = true)
     (strict : Full.ranks.strict (rule.decode (.Node target)) = true)
-    (projects : PrefixProjects t.kind kind fields) :
+    (projects : PrefixProjects t.kind kind fields)
+    (quiet : r ≠ .left_hand_side ∧ r ≠ .import_type := by decide) :
     begin_prefix s q t target (full.project childCtx) ⦃ next u =>
       Delivers src (q.depth.val + 1) (nodePost src s
         (Full.keywordResult ctx r label kind fields q.pos.val (specToken t)
@@ -106,7 +109,7 @@ theorem begin_prefix_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
     exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
   rw [WP.spec_ok]
   exact call_prefix src s {s with log} q ctx t target childCtx r label kind fields
-    hm hc h h32 ih hs sameMode plain strict projects (full.Extends.append_log hv ht) ht
+    hm hc h h32 ih hs sameMode plain strict projects (full.Extends.append_log hv ht) ht quiet
 
 theorem symbol_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (target : rule.NodeRule) (childCtx : Initial.Context)
@@ -117,13 +120,14 @@ theorem symbol_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken t))
     (sameMode : childCtx.mode = ctx.mode) (plain : plainNode target = true)
     (strict : Full.ranks.strict (rule.decode (.Node target)) = true)
-    (key : specTokenKind t.kind = op) :
+    (key : specTokenKind t.kind = op)
+    (quiet : r ≠ .left_hand_side ∧ r ≠ .import_type := by decide) :
     begin_prefix s q t target (full.project childCtx) ⦃ next u =>
       Delivers src (q.depth.val + 1) (nodePost src s
         (Full.prefixResult ctx r label op valid q.pos.val (specToken t)
           (nodeRun src.spec q.depth.val target childCtx t.span.stop.val))) next u ⦄ := by
   exact begin_prefix_spec src s q ctx t target childCtx r label .prefixUnaryExpression
     (fun v => .token op valid (.child v .nil)) hm hc h h32 ih hs sameMode plain strict
-    (PrefixProjects.symbol valid key)
+    (PrefixProjects.symbol valid key) quiet
 
 end seedbed_typescript.parser.driver.unary
