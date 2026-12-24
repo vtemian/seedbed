@@ -56,6 +56,7 @@ private theorem extra_steps (src : Slice U8) (batch : Batch) (x : file.FirstElem
       cases value with
       | true => exact (WP.spec_ok _).mpr rfl
       | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_or]
         step as ⟨j, hj⟩
         rw [← hj]
         exact extra_steps src batch x d j pass which h32 log bound

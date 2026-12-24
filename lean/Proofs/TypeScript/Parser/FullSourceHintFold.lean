@@ -71,6 +71,7 @@ private theorem fold_steps (one : ItemSpec) (src : Slice U8) (batch : Batch)
     fold_loop src batch.kind batch.log batch.entries t d acc i ⦃ out =>
       HintPost (specSource src) d.val (acc.view.merge (Full.sourceHints rows)) out ⦄ := by
   unfold fold_loop
+  dsimp only
   split
   · have hi : i.val < batch.entries.val.length := by scalar_tac
     rw [List.drop_eq_getElem_cons hi] at entries

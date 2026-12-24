@@ -46,7 +46,7 @@ private theorem publish_spec (one : file_hints.ItemSpec) (src : Slice U8)
   | Err error => exact (WP.spec_ok _).mpr (.inr (.inl ⟨f, parsed, post⟩))
   | Ok hints =>
     step with finish_spec src t selected hints parsed valid seen post as ⟨x, h⟩
-    exact (WP.spec_ok _).mpr (h.accept parsed)
+    exact h.accept parsed
 
 theorem parse_source_file_using (one : file_hints.ItemSpec) (src : Slice U8)
     (kind : file.FileKind) (depth : Usize) (h32 : U32.max < Usize.max) :

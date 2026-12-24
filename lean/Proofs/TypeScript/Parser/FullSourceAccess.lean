@@ -44,7 +44,7 @@ theorem SourceFile.Valid.trace_spec (h : x.Valid src kind f) :
 
 theorem SourceFile.Valid.token_spec (h : x.Valid src kind f) (i : Usize) :
     (do let t ← x.trace; t.token i) ⦃ tok => tok.map specToken = f.trace.tokens[i.val]? ⦄ := by
-  change x.parser.log.token i ⦃ tok => tok.map specToken = f.trace.tokens[i.val]? ⦄
+  rw [SourceFile.trace, Std.bind_ok]
   apply WP.spec_mono (trace.Trace.trace_token_spec _ i h.log)
   intro tok eq
   rw [eq, ← h.tokens, List.getElem?_map]
