@@ -8,6 +8,7 @@ pub(crate) mod generator_check;
 pub(crate) mod index;
 pub(crate) mod jump;
 pub(crate) mod loop_head;
+pub(crate) mod meta;
 pub(crate) mod method_check;
 pub(crate) mod observe;
 pub(crate) mod operand;
@@ -17,6 +18,7 @@ pub(crate) mod receiver_check;
 pub(crate) mod reference;
 pub(crate) mod signatures;
 pub(crate) mod site;
+pub(crate) mod super_check;
 pub(crate) mod tuple;
 pub(crate) mod write;
 

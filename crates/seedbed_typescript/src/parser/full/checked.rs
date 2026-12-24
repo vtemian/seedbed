@@ -11,6 +11,8 @@ use crate::check::index::check_index_check;
 pub use crate::check::jump::Slots as JumpSlots;
 use crate::check::loop_head::check_loop_head;
 pub use crate::check::loop_head::{Declarations as LoopDeclarations, Hits as LoopHead, Waiting};
+pub use crate::check::meta::Hits as MetaHits;
+use crate::check::meta::check_meta_check;
 use crate::check::method_check::check_method_check;
 pub use crate::check::operator::Slots as OperatorSlots;
 use crate::check::operator::check_operator_check;
@@ -18,6 +20,8 @@ use crate::check::parameter_check::check_parameter_check;
 use crate::check::receiver_check::check_receiver_check;
 pub use crate::check::reference::Slots as LoopTarget;
 use crate::check::reference::check_loop_target;
+pub use crate::check::super_check::Hits as SuperHits;
+use crate::check::super_check::check_super_check;
 pub use crate::check::tuple::Hits as TupleHits;
 use crate::check::tuple::check_tuple_check;
 use crate::text::Span;
@@ -51,6 +55,13 @@ pub const OPERATOR_COALESCING: usize = 32;
 pub const OPERATOR_OPTIONAL_TAG: usize = 33;
 pub const OPERATOR_DELETE_OPERAND: usize = 34;
 pub const OPERATOR_DELETE_PRIVATE: usize = 35;
+pub const META_WRONG: usize = 36;
+pub const META_DEFER: usize = 37;
+pub const META_NEW_TARGET: usize = 38;
+pub const SUPER_COMPUTED: usize = 42;
+pub const SUPER_CALL: usize = 43;
+pub const SUPER_MEMBER: usize = 44;
+pub const SUPER_BASE: usize = 45;
 pub const TUPLE_REQUIRED: usize = 187;
 pub const TUPLE_REPEATED_REST: usize = 188;
 pub const TUPLE_OPTIONAL_AFTER_REST: usize = 189;
@@ -83,6 +94,8 @@ pub struct Candidates {
     pub update_target: LoopTarget,
     pub loop_target: LoopTarget,
     pub operators: OperatorSlots,
+    pub meta: MetaHits,
+    pub super_use: SuperHits,
     pub parameters: Option<Issue>,
     pub receiver: Option<Issue>,
     pub accessor: Option<Issue>,
@@ -113,6 +126,8 @@ impl<'a> Suite<'a> {
         let update_target = check_update_target(self.src, self.file, node);
         let loop_target = check_loop_target(self.src, self.file, node);
         let operators = check_operator_check(self.src, self.file, node, path);
+        let meta = check_meta_check(self.src, self.file, node, path);
+        let super_use = check_super_check(self.file, node, path);
         let parameters = check_parameter_check(self.src, self.file, node, path);
         let receiver = check_receiver_check(self.src, self.file, node, path);
         let accessor = check_accessor_check(self.src, self.file, node, path);
@@ -129,6 +144,8 @@ impl<'a> Suite<'a> {
             update_target,
             loop_target,
             operators,
+            meta,
+            super_use,
             parameters,
             receiver,
             accessor,
@@ -263,6 +280,16 @@ fn indices(hits: &Pair, best: Option<Issue>) -> Option<Issue> {
     earlier(best, hits.second)
 }
 
+fn contexts(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = record(best, META_WRONG, hits.meta.wrong);
+    let best = record(best, META_DEFER, hits.meta.missing_call);
+    let best = record(best, META_NEW_TARGET, hits.meta.new_target);
+    let best = record(best, SUPER_COMPUTED, hits.super_use.computed);
+    let best = record(best, SUPER_CALL, hits.super_use.call);
+    let best = record(best, SUPER_MEMBER, hits.super_use.member);
+    record(best, SUPER_BASE, hits.super_use.base)
+}
+
 fn signatures(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = earlier(best, hits.parameters);
     let best = earlier(best, hits.receiver);
@@ -283,6 +310,7 @@ pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = writes(hits, best);
     let best = loop_targets(&hits.loop_target, best);
     let best = operators(&hits.operators, best);
+    let best = contexts(hits, best);
     let best = signatures(hits, best);
     let best = methods(hits, best);
     let best = tuples(&hits.tuples, best);
