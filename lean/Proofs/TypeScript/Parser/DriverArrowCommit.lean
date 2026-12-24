@@ -11,7 +11,7 @@ theorem commit_spec (src : Full.Read.Input) (s : full.Parser) (q : full.Request)
     commit s q lead ⦃ r t => full.Extends s t ∧
       ((r = .Err .TooLarge ∧ (U32.max < t.nodes.val.length ∨ Usize.max ≤ t.log.slots.val.length)) ∨
         ∃ head, r = .Ok head ∧ HeadRel src s t ctx head (lead.head ctx q.pos)
-          lead.marker.span.stop.val lead.tokens) ⦄ := by
+          lead.marker.span.stop.val (Full.HintReport.bare lead.tokens)) ⦄ := by
   simp only [commit, trace.Trace.checkpoint, Std.bind_ok]
   step with commit_modifier_spec q hc h h32 valid as ⟨r, t, ext, result⟩
   rcases result with ⟨rfl, size⟩ | ⟨modifier, rfl, mods, mt⟩
