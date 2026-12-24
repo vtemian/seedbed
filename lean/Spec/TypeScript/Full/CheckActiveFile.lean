@@ -15,7 +15,9 @@ theorem parseCheckedActive_all (src : Source) (kind : FileKind) :
     parseCheckedActive (fun _ _ => true) src kind = parseChecked src kind := by
   cases h : parseFile src kind with
   | error => simp [parseCheckedActive, parseChecked, h]
-  | ok file => simp [parseCheckedActive, parseChecked, h, checkActive_all]
+  | ok file =>
+    simp only [parseCheckedActive, parseChecked, h, checkActive_all]
+    cases file.check <;> rfl
 
 theorem parseCheckedActive_clean (active : CheckMask) {src : Source} {kind : FileKind}
     {file : SourceFile src kind} (parsed : parseFile src kind = .ok file) :

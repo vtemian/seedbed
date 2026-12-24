@@ -80,8 +80,8 @@ theorem run_eq (step : Best → Visit → Best) (stack : List Frame) (task : Tas
     run step stack task best = Visit.reduce step best (work stack task) := by
   cases task with
   | enter n =>
-    rw [run, run_eq step stack (.next n n.childRoles) _, expansion, work,
-      Visit.reduce step best (⟨n, path stack⟩ :: siblings stack)]
+    rw [run, run_eq step stack (.next n n.childRoles) _, expansion, work]
+    conv => rhs; rw [Visit.reduce]
   | next parent rest =>
     cases rest with
     | nil =>

@@ -38,7 +38,7 @@ theorem classRows {base : Node} (ms : Initial.Items Node)
     · rfl
     · cases h : ms.values.any (fun n => n.kind == .declareKeyword) <;>
         simp only [applyClassModifiers, applyMemberModifiers, classNamedModifiers, styledModifiers,
-          namedField, Node.kind, h, Bool.false_eq_true, Bool.false_and, Bool.true_and, ↓reduceIte] <;> rfl
+          h, Bool.false_eq_true, Bool.false_and, Bool.true_and, ↓reduceIte] <;> rfl
 
 theorem decorated_index {base outer : Node} {ms : Initial.Items Node}
     (d : Decorated ms base outer) (j : Nat) (ne : j ≠ 0) :

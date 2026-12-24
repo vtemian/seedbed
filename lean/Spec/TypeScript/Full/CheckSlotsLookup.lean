@@ -11,7 +11,8 @@ private theorem matching_map (r key : String) (ns : List Node) :
   induction ns with
   | nil => simp
   | cons n rest ih =>
-    cases same : key == r <;> simp [same] at ih ⊢ <;> assumption
+    rw [List.map_cons, List.filterMap_cons, ih]
+    cases key == r <;> simp only [Bool.false_eq_true, ↓reduceIte]
 
 private theorem matching_cons (r : String) (x : Cell) (cs : List Cell) :
     matching r (x :: cs) =
@@ -71,7 +72,10 @@ private theorem firstMatch (role : String) (xs : List (String × Node)) :
   induction xs with
   | nil => rfl
   | cons p xs ih =>
-    cases eq : p.1 == role <;> simp [eq, ih]
+    rw [List.find?_cons, List.filterMap_cons]
+    cases p.1 == role <;> simp only [Bool.false_eq_true, ↓reduceIte]
+    · exact ih
+    · rfl
 
 theorem atRole_eq (n : Node) (role : String) : n.atRole role = (n.childrenAt role).head? :=
   firstMatch role n.childRoles

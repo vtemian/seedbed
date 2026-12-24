@@ -43,6 +43,6 @@ theorem take {n child : Node} {k i : Nat} {c : Cell}
 theorem next_slot {n : Node} {k : Nat} {c : Cell} (h : (fields n)[k]? = some c) :
     k < (fields n).length ∧ k < 32 := by
   have lt := (List.getElem?_eq_some_iff.mp h).1
-  exact ⟨lt, lt.trans_le (small n)⟩
+  exact ⟨lt, Nat.lt_of_lt_of_le lt (small n)⟩
 
 end Spec.TypeScript.Full.CheckView
