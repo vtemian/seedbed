@@ -30,7 +30,7 @@ fn labeled(tag: Tag) -> bool {
     matches!(tag, Tag::LabeledStatement)
 }
 
-fn callable(tag: Tag) -> bool {
+pub(super) fn callable(tag: Tag) -> bool {
     matches!(
         tag,
         Tag::FunctionDeclaration

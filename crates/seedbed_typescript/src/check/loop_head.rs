@@ -199,3 +199,7 @@ pub(crate) fn check_loop_head(src: &[u8], file: &SourceFile, node: Handle, path:
         destructured: None,
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/check/loop_tests.rs"]
+mod tests;

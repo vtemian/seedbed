@@ -34,7 +34,7 @@ fn route(tag: Tag) -> Route {
     Route::Whole
 }
 
-fn token_at(src: &[u8], file: &SourceFile, pos: usize) -> Option<Span> {
+pub(super) fn token_at(src: &[u8], file: &SourceFile, pos: usize) -> Option<Span> {
     if let Ok(item) = scan(src, pos, Goal::Normal, file.kind().mode()) {
         return Some(item.span);
     }

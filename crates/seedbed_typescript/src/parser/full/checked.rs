@@ -9,11 +9,15 @@ use crate::check::flow::{check_control_flow, check_labels, check_switch, check_t
 use crate::check::generator_check::check_generator_check;
 use crate::check::index::check_index_check;
 pub use crate::check::jump::Slots as JumpSlots;
+use crate::check::loop_head::check_loop_head;
+pub use crate::check::loop_head::{Declarations as LoopDeclarations, Hits as LoopHead, Waiting};
 use crate::check::method_check::check_method_check;
 pub use crate::check::operator::Slots as OperatorSlots;
 use crate::check::operator::check_operator_check;
 use crate::check::parameter_check::check_parameter_check;
 use crate::check::receiver_check::check_receiver_check;
+pub use crate::check::reference::Slots as LoopTarget;
+use crate::check::reference::check_loop_target;
 pub use crate::check::tuple::Hits as TupleHits;
 use crate::check::tuple::check_tuple_check;
 use crate::text::Span;
@@ -29,6 +33,15 @@ pub const THROW_LINE_BREAK: usize = 15;
 pub const RETURN_OUTSIDE: usize = 16;
 pub const STATIC_RETURN: usize = 17;
 pub const SETTER_VALUE: usize = 18;
+pub const LOOP_MULTIPLE: usize = 19;
+pub const LOOP_INITIALIZER: usize = 20;
+pub const LOOP_ANNOTATION: usize = 21;
+pub const LOOP_ASYNC: usize = 22;
+pub const LOOP_AWAIT: usize = 23;
+pub const LOOP_STATIC: usize = 24;
+pub const LOOP_DESTRUCTURED: usize = 25;
+pub const LOOP_INVALID: usize = 30;
+pub const LOOP_OPTIONAL: usize = 31;
 pub const OPERATOR_COALESCING: usize = 32;
 pub const OPERATOR_OPTIONAL_TAG: usize = 33;
 pub const OPERATOR_DELETE_OPERAND: usize = 34;
@@ -60,6 +73,8 @@ pub struct Abrupt {
 
 pub struct Candidates {
     pub abrupt: Abrupt,
+    pub loop_head: LoopHead,
+    pub loop_target: LoopTarget,
     pub operators: OperatorSlots,
     pub parameters: Option<Issue>,
     pub receiver: Option<Issue>,
@@ -86,6 +101,8 @@ impl<'a> Suite<'a> {
     #[must_use]
     pub fn candidates(&self, node: Handle, path: &Stack) -> Candidates {
         let abrupt = abrupt_candidates(self.src, self.file, node, path);
+        let loop_head = check_loop_head(self.src, self.file, node, path);
+        let loop_target = check_loop_target(self.src, self.file, node);
         let operators = check_operator_check(self.src, self.file, node, path);
         let parameters = check_parameter_check(self.src, self.file, node, path);
         let receiver = check_receiver_check(self.src, self.file, node, path);
@@ -98,6 +115,8 @@ impl<'a> Suite<'a> {
         let dialect = evaluate(self.src, self.file, node, None);
         Candidates {
             abrupt,
+            loop_head,
+            loop_target,
             operators,
             parameters,
             receiver,
@@ -190,6 +209,21 @@ fn abrupt(hits: &Abrupt, best: Option<Issue>) -> Option<Issue> {
     record(best, SETTER_VALUE, returns.setter)
 }
 
+fn loop_heads(hits: &LoopHead, best: Option<Issue>) -> Option<Issue> {
+    let best = record(best, LOOP_MULTIPLE, hits.declarations.multiple);
+    let best = record(best, LOOP_INITIALIZER, hits.declarations.initialized);
+    let best = record(best, LOOP_ANNOTATION, hits.declarations.annotated);
+    let best = record(best, LOOP_ASYNC, hits.async_name);
+    let best = record(best, LOOP_AWAIT, hits.waiting.context);
+    let best = record(best, LOOP_STATIC, hits.waiting.in_static);
+    record(best, LOOP_DESTRUCTURED, hits.destructured)
+}
+
+fn loop_targets(hits: &LoopTarget, best: Option<Issue>) -> Option<Issue> {
+    let best = record(best, LOOP_INVALID, hits.invalid);
+    record(best, LOOP_OPTIONAL, hits.optional)
+}
+
 fn operators(slots: &OperatorSlots, best: Option<Issue>) -> Option<Issue> {
     let best = record(best, OPERATOR_COALESCING, slots.coalescing);
     let best = record(best, OPERATOR_OPTIONAL_TAG, slots.optional_tag);
@@ -227,6 +261,8 @@ fn methods(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
 pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = jumps(&hits.abrupt, best);
     let best = abrupt(&hits.abrupt, best);
+    let best = loop_heads(&hits.loop_head, best);
+    let best = loop_targets(&hits.loop_target, best);
     let best = operators(&hits.operators, best);
     let best = signatures(hits, best);
     let best = methods(hits, best);
