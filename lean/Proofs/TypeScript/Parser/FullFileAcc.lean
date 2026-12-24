@@ -11,6 +11,7 @@ structure Acc (src : Source) (k : FileKind) (s : full.Parser) (c : Cursor)
   utf8 : validateUtf8 src 0 = none
   mode : k.spec.mode = specMode s.mode
   log : s.log.Valid
+  clean : s.log.Clean
   entries : Entries src s xs doneRows
   tokens : s.log.tokens.map specToken = doneRows.flatMap fun e => e.item.trace.tokens
   saved : Saved c.prior prior
@@ -51,14 +52,16 @@ theorem remember_spec {before current : Option error.ParseError} {b v : Option I
 theorem Acc.finish (a : Acc src k s c xs.val doneRows prior)
     {x : token.Token} (scan : Initial.scan src c.pos.val .normal k.spec.mode = .ok (specToken x))
     (endOfFile : (specToken x).kind = .eof)
-    (log : trace.Trace) (valid : log.Valid) (seen : log.tokens = s.log.tokens ++ [x]) :
+    (log : trace.Trace) (valid : log.Valid)
+    (seen : log.entries = s.log.entries ++ [trace.blank x]) :
     AdvancePost src k d c xs (.Ok (.End x.span)) { s with log } := by
   have original := a.original
   rw [Full.firstPass_eof scan endOfFile, Full.firstAppend, List.append_nil] at original
-  have ext := full.Extends.append_log (s := s) valid seen
+  have ext : full.Extends s { s with log } := ⟨rfl, valid, by simp, ⟨_, seen.symm⟩⟩
   refine ⟨rfl, doneRows, a.utf8, original, a.mode, valid, a.entries.grow ext, a.stop,
     specToken x, scan, endOfFile, rfl, ?_⟩
-  simp [seen, a.tokens]
+  have eq : log.tokens = s.log.tokens ++ [x] := by simp [trace.Trace.tokens, seen]
+  simp [eq, a.tokens]
 
 private theorem lastRow {α : Type} (xs : List α) (x : α) : (xs ++ [x]).getLast? = some x := by
   induction xs with
@@ -83,10 +86,11 @@ theorem Acc.extend (a : Acc src k s c xs.val doneRows prior)
     {item : full.Parsed} {diag saved : Option error.ParseError}
     (node : full.NodeRel src t item entry.val.item.node entry.val.item.stop)
     (diagnostic : Saved diag entry.val.diagnostic)
-    (seen : t.log.tokens.map specToken = s.log.tokens.map specToken ++ entry.val.item.trace.tokens)
+    (written : Recorded s.log.entries t.log.entries entry.val.item.trace) (clean : t.log.Clean)
     (hs : Saved saved (prior.or (entry.val.diagnostic.map (Full.atToken (specToken word))))) :
     AdvancePost src k d c xs (.Ok (.More ⟨c.pos, item, ⟨s.log.live, t.log.live⟩, diag⟩
       ⟨item.span.stop, saved⟩)) t := by
+  have seen := written.tokens
   have step := entry.val.item.progress
   rw [entry.property, node.1] at step
   let row : FirstElement := ⟨c.pos, item, ⟨s.log.live, t.log.live⟩, diag⟩
@@ -94,8 +98,12 @@ theorem Acc.extend (a : Acc src k s c xs.val doneRows prior)
     rw [List.length_append, List.length_singleton]
     exact Nat.le_trans (Nat.succ_le_succ a.count) step.1
   refine ⟨step.1, doneRows ++ [entry.val], _, a.utf8, a.mode.trans (congrArg specMode ext.1.symm),
-    ext.2.1, (a.entries.grow ext).push ?_, ?_, hs, ?_, count, step.2, ?_⟩
-  · refine ⟨entry.property, node, diagnostic, s.log.tokens.map specToken, [], ?_, ?_, ?_⟩
+    ext.2.1, clean, (a.entries.grow ext).push ?_, ?_, hs, ?_, count, step.2, ?_⟩
+  · refine ⟨entry.property, node, diagnostic, ?_, ?_, s.log.tokens.map specToken, [], ?_, ?_, ?_⟩
+    · exact (trace.Trace.entries_length ext.2.1).symm.le
+    · change trace.report ((t.log.entries.take t.log.live.val).drop s.log.live.val) = _
+      rw [← trace.Trace.entries_length ext.2.1, List.take_length, ← trace.Trace.entries_length a.log]
+      exact written.slice
     · simpa using seen
     · simp [trace.Trace.tokens_length a.log]
     · rw [← seen, List.length_map, trace.Trace.tokens_length ext.2.1]

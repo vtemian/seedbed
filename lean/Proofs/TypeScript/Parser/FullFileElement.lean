@@ -50,7 +50,7 @@ theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   cases answer with
   | Err e =>
     simp only [dispatch.liftParsed]
-    apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+    apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
     rintro log ⟨valid, _, tokens⟩
     rw [WP.spec_ok]
     refine ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, ?_⟩

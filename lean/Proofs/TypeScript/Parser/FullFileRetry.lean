@@ -14,7 +14,7 @@ def FirstPost (src : Source) (s : full.Parser) (kind : FileKind) (pos d : Usize)
       ∃ e why, err = .Parse e ∧ Syntax e why ∧ Full.firstElement kind.spec pos.val hp = .error why
   | .Ok pair => full.Extends s t ∧ ∃ x, Full.firstElement kind.spec pos.val hp = .ok x ∧
       full.NodeRel src t pair.1 x.val.item.node x.val.item.stop ∧ Saved pair.2 x.val.diagnostic ∧
-      t.log.tokens.map specToken = s.log.tokens.map specToken ++ x.val.item.trace.tokens
+      t.log.observed = s.log.observed ++ x.val.item.trace.observed
 
 theorem Syntax.eligible {e : error.ParseError} {why : Initial.Failure} (h : Syntax e why) :
     retryable e = ok true ∧ Full.retryable why = true := by
@@ -27,7 +27,7 @@ private theorem retry_spec (src : Slice U8) (s t : full.Parser) (kind : FileKind
     (reason : error.ParseError) (why : Initial.Failure)
     (mode : kind.spec.mode = specMode t.mode) (h32 : U32.max < Usize.max)
     (hp : pos.val ≤ (specSource src).length) (enabled : kind.spec.ambient = false)
-    (ext : full.Extends s t) (tokens : t.log.tokens = s.log.tokens)
+    (ext : full.Extends s t) (tokens : t.log.entries = s.log.entries)
     (syn : Syntax reason why) (failed : Full.elementReply (specSource src) kind.spec .first pos.val =
       .fail why) :
     retry src t ⟨pos, d, full.project (Full.FilePass.reparse.context kind.spec)⟩ reason ⦃ r u =>
@@ -56,7 +56,7 @@ private theorem retry_spec (src : Slice U8) (s t : full.Parser) (kind : FileKind
     refine ⟨ext.trans more, entry, read, ?_, ?_, ?_⟩
     · rw [value]; exact rel
     · rw [diag]; exact syn
-    · rw [value, ← tokens]; exact seen
+    · rw [value, ← trace.Trace.observed_eq tokens]; exact seen
 
 theorem first_spec (src : Slice U8) (s : full.Parser) (kind : FileKind) (pos d : Usize)
     (mode : kind.spec.mode = specMode s.mode) (h : s.log.Valid) (h32 : U32.max < Usize.max)

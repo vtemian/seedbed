@@ -44,7 +44,8 @@ theorem gather_spec (src : Slice U8) (kind : FileKind) (depth : Usize) (s : full
     gather src kind depth s ⦃ r t => Gathered (specSource src) kind depth.val r t ⦄ := by
   let c : Cursor := ⟨0#usize, none⟩
   have a : Acc (specSource src) kind s c [] [] none := by
-    refine ⟨valid, mode, h, .nil, by simp [empty], trivial, rfl, Nat.zero_le _, Nat.zero_le _, ?_⟩
+    have clean := trace.Trace.clean_empty (s := s.log) (by simpa [trace.Trace.tokens] using empty)
+    refine ⟨valid, mode, h, clean, .nil, by simp [empty], trivial, rfl, Nat.zero_le _, Nat.zero_le _, ?_⟩
     change Full.firstPass (specSource src) kind.spec 0 (Nat.zero_le _) =
       Full.firstAppend [] none (Full.firstPass (specSource src) kind.spec 0 (Nat.zero_le _))
     cases Full.firstPass (specSource src) kind.spec 0 (Nat.zero_le _) <;> rfl

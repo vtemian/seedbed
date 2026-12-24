@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverReady
+import Proofs.TypeScript.Parser.FullHintBoundary
 import Spec.TypeScript.Full.FirstPassRun
 import Spec.TypeScript.Lexical.Utf8
 open Aeneas Aeneas.Std Result
@@ -71,17 +72,20 @@ def ElementPost (src : Source) (s : full.Parser) (q : full.Request)
     (r : core.result.Result full.Parsed dispatch.StageError) (t : full.Parser) : Prop :=
   full.Extends s t ∧
   match r with
-  | .Err err => t.log.tokens = s.log.tokens ∧ (Limit src q.depth.val err ∨
+  | .Err err => t.log.entries = s.log.entries ∧ (Limit src q.depth.val err ∨
       ∃ e why, err = .Parse e ∧ Syntax e why ∧ Full.elementReply src kind pass q.pos.val = .fail why)
   | .Ok item => ∃ e : Full.FileElement src kind, e.start = q.pos.val ∧ e.pass = pass ∧
       full.NodeRel src t item e.node e.stop ∧
-      t.log.tokens.map specToken = s.log.tokens.map specToken ++ e.trace.tokens
+      t.log.observed = s.log.observed ++ e.trace.observed
 
 structure FirstElement.Valid {kind : Spec.TypeScript.FileKind}
     (src : Source) (s : full.Parser) (x : FirstElement) (e : Full.FirstElement src kind) : Prop where
   start : e.item.start = x.start.val
   node : full.NodeRel src s x.item e.item.node e.item.stop
   diagnostic : Saved x.diagnostic e.diagnostic
+  bound : x.tokens.stop.val ≤ s.log.entries.length
+  observed : trace.report ((s.log.entries.take x.tokens.stop.val).drop x.tokens.start.val) =
+    Full.HintReport.ofTrace e.item.trace
   tokens : ∃ before after, s.log.tokens.map specToken = before ++ e.item.trace.tokens ++ after ∧
     x.tokens.start.val = before.length ∧ x.tokens.stop.val = (before ++ e.item.trace.tokens).length
 
@@ -118,9 +122,15 @@ variable {src : Source} {kind : Spec.TypeScript.FileKind} {s t : full.Parser}
 theorem FirstElement.Valid.grow (h : x.Valid src s e) (ext : full.Extends s t) :
     x.Valid src t e := by
   obtain ⟨before, after, seen, first, last⟩ := h.tokens
+  have size := Nat.le_trans h.bound ext.2.2.2.length_le
   obtain ⟨suffix, he⟩ := ext.2.2.2
-  refine ⟨h.start, h.node.grow ext, h.diagnostic, before, after ++ suffix.map specToken, ?_, first, last⟩
-  rw [← he, List.map_append, seen, List.append_assoc]
+  refine ⟨h.start, h.node.grow ext, h.diagnostic, size, ?_, before,
+    after ++ (suffix.map trace.Slot.token).map specToken, ?_, first, last⟩
+  · rw [← he, List.take_append_of_le_length h.bound]
+    exact h.observed
+  · have eq : t.log.tokens = s.log.tokens ++ suffix.map trace.Slot.token := by
+      simp only [trace.Trace.tokens, ← he, List.map_append]
+    rw [eq, List.map_append, seen, List.append_assoc]
 
 theorem Entries.grow (h : Entries src s xs es) (ext : full.Extends s t) : Entries src t xs es := by
   induction h with

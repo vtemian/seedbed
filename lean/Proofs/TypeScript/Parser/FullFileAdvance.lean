@@ -69,7 +69,7 @@ theorem advance_spec (src : Slice U8) (s : full.Parser) (k : FileKind) (depth : 
       show specTokenKind .Eof = .eof by rfl]
     by_cases last : (specToken word).kind = .eof
     · simp only [ite_eq_left last]
-      step with trace.Trace.trace_push_spec s.log word a.log as ⟨r, log, push⟩
+      step with trace.Trace.push_entries s.log word a.log as ⟨r, log, push⟩
       rcases push with ⟨rfl, rfl, large⟩ | ⟨rfl, valid, _, tokens⟩
       · erw [WP.spec_ok]
         have size : Usize.max ≤ s.log.slots.val.length := by rw [← large]; exact a.log
@@ -91,10 +91,15 @@ theorem advance_spec (src : Slice U8) (s : full.Parser) (k : FileKind) (depth : 
     | Ok pair =>
       obtain ⟨item, diag⟩ := pair
       obtain ⟨ext, entry, read, rel, saved, seen⟩ := answer
-      simp only []
+      apply WP.spec_bind (trace.Trace.close_spec (entry := entry.val.item) ext.2.1 a.clean seen)
+      rintro log ⟨valid, _, clean, written⟩
+      let u := { t with log }
+      have ext' : full.Extends s u := ⟨ext.1, valid, ext.2.2.1, written.isPrefix⟩
+      have rel' : full.NodeRel (specSource src) u item entry.val.item.node entry.val.item.stop := rel
+      simp only [trace.Trace.checkpoint, Std.bind_ok]
       apply WP.spec_bind (remember_spec word a.saved saved)
       intro prior hp
       rw [WP.spec_ok]
-      exact a.extend (d := depth.val) ext peek last read rel saved seen hp
+      exact a.extend (d := depth.val) ext' peek last read rel' saved written clean hp
 
 end seedbed_typescript.parser.full.file

@@ -102,7 +102,8 @@ theorem pick_spec (h : Ready src original plan s p c)
     | Ok item =>
       obtain ⟨e, start, pass, node, trace⟩ := result
       erw [WP.spec_ok]
-      exact ⟨e, .replace rfl h.regular pass, start, node, trace, ext.1, ext.2.1, ext.2.2.1,
+      exact ⟨e, .replace rfl h.regular pass, start, node, seedbed_typescript.trace.Trace.tokens_of_seen trace,
+        ext.1, ext.2.1, ext.2.2.1,
         Full.selection_retry_hit h.regular scanned ne e start pass⟩
     | Err err =>
       rcases result.2 with limit | ⟨reason, why, rfl, syn, failed⟩
