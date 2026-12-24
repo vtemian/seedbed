@@ -29,7 +29,8 @@ def NamesPost (src : Full.Read.Input) (ctx : Initial.Context) (pos : Usize) (d :
   | .Ok (modifier, param) =>
     (∀ kw, modifier = some kw → Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos.val .normal = .ok (specToken kw)) ∧
     Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes (parameterPos modifier pos).val .normal = .ok (specToken param) ∧
-    ∃ before : Initial.Derivation, before.tokens = modifier.toList.map specToken ∧
+    ∃ before : Initial.Derivation,
+      before.observed = Full.HintReport.bare (modifier.toList.map specToken) ∧
       answer = Initial.prependReply before
         (Full.simpleFinish src ctx (specToken (modifier.getD param)) (modifiers ctx pos modifier)
           (parameterPos modifier pos).val d isAsync)
@@ -50,7 +51,7 @@ theorem names_hit {src : Full.Read.Input} {ctx : Initial.Context} {pos : Usize} 
     (input : Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes (parameterPos modifier pos).val .normal = .ok (specToken param))
     (parts : Full.arrowModifiersReply src ctx pos.val d isAsync =
       .hit (modifiers ctx pos modifier) (parameterPos modifier pos).val before)
-    (tokens : before.tokens = modifier.toList.map specToken) :
+    (tokens : before.observed = Full.HintReport.bare (modifier.toList.map specToken)) :
     NamesPost src ctx pos d isAsync (.Ok (modifier, param))
       (Full.simpleArrowRead src ctx pos.val d isAsync) := by
   refine ⟨seen, input, before, tokens, ?_⟩

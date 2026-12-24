@@ -65,6 +65,6 @@ theorem read_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
           first
           | rfl
           | refine ⟨_, rfl, ?_, seen, input, hs⟩
-            simp [Initial.Derivation.append, Lead.tokens, tokens]
+            simp [Lead.tokens, tokens]
 
 end seedbed_typescript.parser.driver.arrow_read
