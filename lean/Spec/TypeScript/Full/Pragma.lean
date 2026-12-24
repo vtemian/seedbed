@@ -24,7 +24,7 @@ inductive Pragma where
   | amd (range : Span) (value : AmdDirective)
   deriving DecidableEq, Repr
 
-private def pragmaEquals (src : Source) (span : Option Span) (word : String) : Bool :=
+def pragmaEquals (src : Source) (span : Option Span) (word : String) : Bool :=
   span.any fun s => s.bytes src == word.toList.map Char.toNat
 
 def resolutionMode (src : Source) (item : Trivia) : ResolutionMode :=

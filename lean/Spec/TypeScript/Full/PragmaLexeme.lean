@@ -6,26 +6,26 @@ inductive PragmaName where
   | reference | amdModule | amdDependency
   deriving DecidableEq, Repr
 
-private structure PragmaChar where
+structure PragmaChar where
   code : Nat
   start : Nat
 
-private def pragmaChars : Nat → List (Nat × Nat) → List PragmaChar
+def pragmaChars : Nat → List (Nat × Nat) → List PragmaChar
   | _, [] => []
   | pos, (code, width) :: rest => ⟨code, pos⟩ :: pragmaChars (pos + width) rest
 
-private def pragmaText (src : Source) (item : Trivia) : List PragmaChar :=
+def pragmaText (src : Source) (item : Trivia) : List PragmaChar :=
   pragmaChars item.span.start (Lexical.characters (item.span.bytes src))
 
-private def pragmaSpace (c : PragmaChar) : Bool :=
+def pragmaSpace (c : PragmaChar) : Bool :=
   c.code != 0x85 && c.code != 0x200B &&
     (whiteSpaceCodes.contains c.code || (lineTerminatorCodes.map Prod.snd).contains c.code)
 
-private def pragmaWord (cs : List PragmaChar) (key : String) : Bool :=
+def pragmaWord (cs : List PragmaChar) (key : String) : Bool :=
   let lower := fun n => if 65 ≤ n && n ≤ 90 then n + 32 else n
   cs.map (fun c => lower c.code) == key.toList.map (fun c => lower c.toNat)
 
-private def pragmaEnd : List PragmaChar → Bool
+def pragmaEnd : List PragmaChar → Bool
   | [] => false
   | c :: rest => (c.code == 47 && rest.head?.any (fun next => next.code == 62)) || pragmaEnd rest
 
@@ -42,7 +42,7 @@ def pragmaName (src : Source) (item : Trivia) : Option PragmaName := do
   else if pragmaWord name "amd-dependency" then some .amdDependency
   else none
 
-private def argumentAt (key : String) (cs : List PragmaChar) : Option Span := do
+def argumentAt (key : String) (cs : List PragmaChar) : Option Span := do
   guard (pragmaWord (cs.take key.length) key)
   let eq :: after := (cs.drop key.length).dropWhile pragmaSpace | none
   guard (eq.code == 61)
@@ -51,7 +51,7 @@ private def argumentAt (key : String) (cs : List PragmaChar) : Option Span := do
   let endQuote ← value.find? (fun c => c.code == quote.code)
   return ⟨quote.start + 1, endQuote.start⟩
 
-private def findArgument (key : String) : List PragmaChar → Option Span
+def findArgument (key : String) : List PragmaChar → Option Span
   | [] => none
   | c :: rest =>
     if pragmaSpace c then argumentAt key rest <|> findArgument key rest
