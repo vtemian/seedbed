@@ -157,7 +157,7 @@ pub(super) fn after_false(state: &mut Parser, head: &Right, reply: Reply) -> Ste
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -337,7 +337,7 @@ mod tests {
             let mut q = request(32);
             q.pos = 1;
             assert!(matches!(
-                probe_incremental(src, &mut state, q, CONDITIONAL),
+                suspend_declaration(src, &mut state, q, CONDITIONAL),
                 Err(StageError::Pending(Rule::Node(
                     NodeRule::ExportedDeclaration
                 )))

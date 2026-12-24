@@ -337,7 +337,7 @@ pub(super) fn postfix(src: &[u8], state: &mut Parser, context: Context, reply: R
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, JsxEntry, Kind, Parsed, Parser, Request, StageError, Value};
     use crate::{Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -546,12 +546,17 @@ mod tests {
             probe_incremental(b"<T>", &mut state, request(1), ASSERTION),
             Err(StageError::Parse(ParseError::Exhausted))
         ));
+        let missing = b"<{[K in T]: U; get x(){class C{}}}>";
         assert!(matches!(
-            probe_incremental(
-                b"<{[K in T]: U; get x(){class C{}}}>",
+            probe_incremental(missing, &mut Parser::empty(Mode::Ts), request(64), ASSERTION),
+            Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == missing.len()
+        ));
+        assert!(matches!(
+            suspend_declaration(
+                b"<{[K in T]: U; get x(){class C{}}}>x",
                 &mut state,
                 request(64),
-                ASSERTION
+                ASSERTION,
             ),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
@@ -726,14 +731,14 @@ mod tests {
         let mut q = request(64);
         q.pos = 1;
         assert!(matches!(
-            probe_incremental(src, &mut state, q, UNARY),
+            suspend_declaration(src, &mut state, q, UNARY),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(
-            probe_incremental(b"p ++x(z => {class C{}})", &mut state, q, UPDATE),
+            suspend_declaration(b"p ++x(z => {class C{}})", &mut state, q, UPDATE),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

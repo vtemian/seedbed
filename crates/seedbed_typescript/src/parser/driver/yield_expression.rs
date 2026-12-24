@@ -237,12 +237,12 @@ pub(super) fn finish(state: &mut Parser, head: Head, reply: Reply) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
 
-    fn assignment(src: &[u8], state: &mut Parser, depth: usize) -> super::Reply {
-        let q = Request {
+    fn generator(depth: usize) -> Request {
+        Request {
             pos: 0,
             depth,
             context: Context {
@@ -250,8 +250,16 @@ mod tests {
                 allow_arrow_return: false,
                 ..Context::root()
             },
-        };
-        probe_incremental(src, state, q, Rule::Node(NodeRule::AssignmentExpression))
+        }
+    }
+
+    fn assignment(src: &[u8], state: &mut Parser, depth: usize) -> super::Reply {
+        probe_incremental(
+            src,
+            state,
+            generator(depth),
+            Rule::Node(NodeRule::AssignmentExpression),
+        )
     }
 
     #[test]
@@ -288,7 +296,12 @@ mod tests {
         let mut state = Parser::empty(Mode::Tsx);
         assert!(assignment(b"yield\nx", &mut state, 2).is_ok());
         assert!(matches!(
-            assignment(b"yield* yield x=>{class C{}}", &mut state, 16),
+            suspend_declaration(
+                b"yield* yield x=>{class C{}}",
+                &mut state,
+                generator(16),
+                Rule::Node(NodeRule::AssignmentExpression),
+            ),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

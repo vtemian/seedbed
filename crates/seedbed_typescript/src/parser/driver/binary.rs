@@ -356,7 +356,7 @@ pub(super) fn right(
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -482,7 +482,7 @@ mod tests {
             let mut q = request(32);
             q.pos = 1;
             assert!(matches!(
-                probe_incremental(src, &mut state, q, EXPRESSION),
+                suspend_declaration(src, &mut state, q, EXPRESSION),
                 Err(StageError::Pending(Rule::Node(
                     NodeRule::ExportedDeclaration
                 )))
@@ -766,7 +766,7 @@ mod tests {
             q.pos = 1;
             let rule = Rule::Node(NodeRule::LogicalOr);
             assert!(matches!(
-                probe_incremental(src, &mut state, q, rule),
+                suspend_declaration(src, &mut state, q, rule),
                 Err(StageError::Pending(Rule::Node(
                     NodeRule::ExportedDeclaration
                 )))

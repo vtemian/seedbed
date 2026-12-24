@@ -105,7 +105,7 @@ pub(super) fn after_operator(state: &mut Parser, head: &Head, reply: Reply) -> S
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, NodeId, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -284,7 +284,7 @@ mod tests {
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(0), name).is_ok());
         assert!(matches!(
-            probe_incremental(src, &mut state, request(1), ASSIGNMENT),
+            suspend_declaration(src, &mut state, request(1), ASSIGNMENT),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))
