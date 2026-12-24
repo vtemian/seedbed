@@ -6,20 +6,19 @@ namespace seedbed_typescript.parser.driver.yield_expression
 
 open Spec.TypeScript
 
-theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (keyword : token.Token) (star : Option token.Token)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ (keyword :: star.toList))
-    (hk : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken keyword))
-    (hs : ∀ x, star = some x → Initial.scan (specSource src) keyword.span.stop.val
-      .normal ctx.mode = .ok (specToken x)) :
+    (hk : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken keyword))
+    (hs : ∀ x, star = some x → Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes keyword.span.stop.val .normal = .ok (specToken x)) :
     let cursor := (star.getD keyword).span.stop
     let op := (star.map (fun x => Operand.Delegate x.span)).getD (.Direct keyword.span.stop)
     Delivers src (q.depth.val + 1) (fun r u =>
-      dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r u
+      dispatch.StagePost (dispatch.CursorValue src.spec q.pos.val) s r u
         (Full.yieldFinish ctx q.pos.val (specToken keyword) (star.map specToken)
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
             .assignment_expression (ctx.enter .freshAssignment) cursor.val)))
       (.Call (.Node .AssignmentExpression) (q.freshAt cursor)
         (.YieldOperand ⟨s.log.live, keyword.span.start, q.context, op⟩)) t := by
@@ -31,12 +30,12 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
       savedHead s ctx keyword star := by
     rw [hc]
     cases star <;> rfl
-  have range : keyword.span.start.val ≤ cursor.val ∧ cursor.val ≤ (specSource src).length := by
-    have first := primary.scanned_bounds (x := keyword) hk
+  have range : keyword.span.start.val ≤ cursor.val ∧ cursor.val ≤ src.spec.bytes.length := by
+    have first := reader.scanned_bounds (x := keyword) hk
     cases star with
     | none => exact first
     | some x =>
-      have after := (Initial.scan_valid (hs x rfl)).1.1.bounds
+      have after := (reader.scan_valid (hs x rfl)).1.1.bounds
       exact ⟨first.1.trans after.1, after.2⟩
   rw [frame]
   apply Delivers.call (Nat.lt_succ_self _)
@@ -47,12 +46,12 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
   refine finish_spec (ctx := ctx) (pos := q.pos.val) (depth := q.depth.val + 1)
     (keyword := keyword) (star := star) (start := cursor.val) h h32 ext ht ?_ range.1 ?_ ?_ post
   · intro x eq
-    exact primary.scanned_bounds (x := x) (hs x eq)
-  · have first := (Initial.scan_valid hk).1.1.bounds.1
+    exact reader.scanned_bounds (x := x) (hs x eq)
+  · have first := (reader.scan_valid hk).1.1.bounds.1
     cases star with
     | none => exact first
-    | some x => exact first.trans (Initial.scan_valid (hs x rfl)).1.1.bounds.1
+    | some x => exact first.trans (reader.scan_valid (hs x rfl)).1.1.bounds.1
   · intro v stop tr hit
-    exact (Full.incremental_progress (r := .assignment_expression) rfl range.2 hit).1.le
+    exact (Full.Read.incremental_progress (r := .assignment_expression) rfl range.2 hit).1.le
 
 end seedbed_typescript.parser.driver.yield_expression

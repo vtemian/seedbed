@@ -5,12 +5,12 @@ namespace seedbed_typescript.parser.driver.arrow_read
 
 open Spec.TypeScript
 
-theorem read_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
+theorem read_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (isAsync : Bool) (hm : ctx.mode = specMode mode)
     (hc : q.context = full.project ctx) :
-    read src mode q isAsync ⦃ r => ReadPost (specSource src) ctx q.pos r
+    read src mode q isAsync ⦃ r => ReadPost src.spec ctx q.pos r
       (Initial.attemptReply
-        (Full.simpleArrowRead (specSource src) ctx q.pos.val q.depth.val isAsync)) ⦄ := by
+        (Full.simpleArrowRead src.spec ctx q.pos.val q.depth.val isAsync)) ⦄ := by
   unfold read
   apply WP.spec_bind (names_spec src mode q ctx isAsync hm hc)
   intro pair hp

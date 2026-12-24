@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverScan
 import Proofs.TypeScript.Parser.NameRole
 import Proofs.TypeScript.Parser.Parse
 import Proofs.TypeScript.Parser.TokenEq
@@ -45,10 +46,10 @@ theorem expression_lead_eq (ctx : Initial.Context) (k : token.TokenKind) :
   simp only [expression_lead, role, binary_lead_eq ctx, Std.bind_ok, or_result]
   cases k <;> simp only [expression_atom, Std.bind_ok, Bool.true_or, Bool.false_or] <;> rfl
 
-theorem expression_start_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+theorem expression_start_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (next : token.Token) (hm : ctx.mode = specMode mode) :
     expression_start src mode ctx.flags.allowIn next =
-      ok (Full.startsExpressionAt (specSource src) ctx (specToken next)) := by
+      ok (Full.startsExpressionAt src.spec ctx (specToken next)) := by
   simp only [expression_start, kind_ne, Std.bind_ok,
     show specTokenKind .KwImport = .kwImport by rfl]
   by_cases hk : specTokenKind next.kind = .kwImport
@@ -57,7 +58,7 @@ theorem expression_start_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.
     simp only [ite_eq_right hk, ↓reduceIte]
     exact expression_lead_eq ctx next.kind
   rw [Full.startsExpressionAt_import (t := specToken next) hk]
-  obtain ⟨item, hi, hs⟩ := file.result_of_spec (scanner.scan_correct src next.span.stop .Normal mode)
+  obtain ⟨item, hi, hs⟩ := file.result_of_spec (reader.scan_doc_spec src next.span.stop .Normal mode)
   simp only [specGoal] at hs
   simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte, hi, Std.bind_ok, hm,
     show (specToken next).span.stop = next.span.stop.val by rfl, ← hs]

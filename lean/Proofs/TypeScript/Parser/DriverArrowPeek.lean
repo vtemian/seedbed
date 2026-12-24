@@ -11,24 +11,24 @@ def peekResult : core.result.Result token.Token error.LexError →
   | .Ok item => .Ok item
   | .Err _ => .Err .Miss
 
-theorem peek_eq (src : Slice U8) (mode : token.Mode) (pos : Usize)
+theorem peek_eq (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     ∃ item, peek src mode pos = ok (peekResult item) ∧
-      Initial.scan (specSource src) pos.val .normal ctx.mode = specScan item := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src pos .Normal mode)
+      Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = specScan item := by
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
   refine ⟨item, ?_, ?_⟩
   · rw [peek, eq, Std.bind_ok]
     cases item <;> rfl
   · rw [hm]
     exact hs.symm
 
-def NamesPost (src : Source) (ctx : Initial.Context) (pos : Usize) (d : Nat) (isAsync : Bool)
+def NamesPost (src : Full.Read.Input) (ctx : Initial.Context) (pos : Usize) (d : Nat) (isAsync : Bool)
     (r : core.result.Result (Option token.Token × token.Token) error.ParseError)
     (answer : Initial.Reply Full.ArrowHead) : Prop :=
   match r with
   | .Ok (modifier, param) =>
-    (∀ kw, modifier = some kw → Initial.scan src pos.val .normal ctx.mode = .ok (specToken kw)) ∧
-    Initial.scan src (parameterPos modifier pos).val .normal ctx.mode = .ok (specToken param) ∧
+    (∀ kw, modifier = some kw → Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos.val .normal = .ok (specToken kw)) ∧
+    Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes (parameterPos modifier pos).val .normal = .ok (specToken param) ∧
     ∃ before : Initial.Derivation, before.tokens = modifier.toList.map specToken ∧
       answer = Initial.prependReply before
         (Full.simpleFinish src ctx (specToken (modifier.getD param)) (modifiers ctx pos modifier)
@@ -42,12 +42,12 @@ theorem bind_hit {A B : Type} (x : A) (p : Nat) (tr : Initial.Derivation)
     Initial.bindReply (.hit x p tr) next = Initial.prependReply tr (next x p) := by
   cases h : next x p <;> simp only [Initial.bindReply, Initial.prependReply, h]
 
-theorem names_hit {src : Source} {ctx : Initial.Context} {pos : Usize} {d : Nat}
+theorem names_hit {src : Full.Read.Input} {ctx : Initial.Context} {pos : Usize} {d : Nat}
     {isAsync : Bool} {modifier : Option token.Token} {param : token.Token}
     {before : Initial.Derivation}
-    (first : Initial.scan src pos.val .normal ctx.mode = .ok (specToken (modifier.getD param)))
-    (seen : ∀ kw, modifier = some kw → Initial.scan src pos.val .normal ctx.mode = .ok (specToken kw))
-    (input : Initial.scan src (parameterPos modifier pos).val .normal ctx.mode = .ok (specToken param))
+    (first : Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos.val .normal = .ok (specToken (modifier.getD param)))
+    (seen : ∀ kw, modifier = some kw → Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos.val .normal = .ok (specToken kw))
+    (input : Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes (parameterPos modifier pos).val .normal = .ok (specToken param))
     (parts : Full.arrowModifiersReply src ctx pos.val d isAsync =
       .hit (modifiers ctx pos modifier) (parameterPos modifier pos).val before)
     (tokens : before.tokens = modifier.toList.map specToken) :

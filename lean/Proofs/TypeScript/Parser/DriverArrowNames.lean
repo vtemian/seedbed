@@ -5,11 +5,11 @@ namespace seedbed_typescript.parser.driver.arrow_read
 
 open Spec.TypeScript
 
-theorem names_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
+theorem names_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (isAsync : Bool) (hm : ctx.mode = specMode mode)
     (hc : q.context = full.project ctx) :
-    names src mode q isAsync ⦃ r => NamesPost (specSource src) ctx q.pos q.depth.val isAsync r
-      (Full.simpleArrowRead (specSource src) ctx q.pos.val q.depth.val isAsync) ⦄ := by
+    names src mode q isAsync ⦃ r => NamesPost src.spec ctx q.pos q.depth.val isAsync r
+      (Full.simpleArrowRead src.spec ctx q.pos.val q.depth.val isAsync) ⦄ := by
   obtain ⟨item, eq, hs⟩ := peek_eq src mode q.pos ctx hm
   rw [names, eq, Std.bind_ok]
   cases item with
@@ -39,22 +39,22 @@ theorem names_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
       by_cases key : specTokenKind first.kind = .kwAsync
       case neg =>
         simp only [ite_eq_right key, ↓reduceIte, WP.spec_ok,
-          Full.simpleArrowRead, hs, Full.arrowModifiersReply, Full.run_async_arrow_head,
-          Full.asyncArrowHeadReply, start]
+          Full.simpleArrowRead, hs, Full.arrowModifiersReply, Full.Read.run_async_arrow_head,
+          Full.Read.asyncArrowHeadReply, start]
         rfl
       simp only [ite_eq_left key, Bool.false_eq_true, ↓reduceIte]
       cases bad : (!ctx.flags.typeProbe &&
         ((specToken first).flags.fixed || (specToken first).flags.braced))
       case true =>
         simp only [↓reduceIte, WP.spec_ok, Full.simpleArrowRead, hs, Full.arrowModifiersReply,
-          Full.run_async_arrow_head, Full.asyncArrowHeadReply, start, ite_eq_left key, bad]
+          Full.Read.run_async_arrow_head, Full.Read.asyncArrowHeadReply, start, ite_eq_left key, bad]
         rfl
       obtain ⟨next, eqNext, hn⟩ := peek_eq src mode first.span.stop ctx hm
       simp only [Bool.false_eq_true, ↓reduceIte, eqNext, Std.bind_ok]
       cases next with
       | Err e =>
         simp only [Full.simpleArrowRead, hs, Full.arrowModifiersReply, ↓reduceIte,
-          Full.run_async_arrow_head, Full.asyncArrowHeadReply, start, ite_eq_left key, bad,
+          Full.Read.run_async_arrow_head, Full.Read.asyncArrowHeadReply, start, ite_eq_left key, bad,
           Bool.false_eq_true, stop, hn, specScan]
         simp [peekResult, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         rfl
@@ -64,7 +64,7 @@ theorem names_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
         cases line : (specToken param).precedingLineBreak
         case true =>
           simp only [↓reduceIte, WP.spec_ok, Full.simpleArrowRead, hs, Full.arrowModifiersReply,
-            Full.run_async_arrow_head, Full.asyncArrowHeadReply, start, ite_eq_left key, bad,
+            Full.Read.run_async_arrow_head, Full.Read.asyncArrowHeadReply, start, ite_eq_left key, bad,
             Bool.false_eq_true, stop, hn, line]
           rfl
         simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
@@ -73,8 +73,8 @@ theorem names_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
         · intro kw same
           cases same
           exact hs
-        · simp only [Full.arrowModifiersReply, ↓reduceIte, Full.run_async_arrow_head,
-            Full.asyncArrowHeadReply, hs, start, ite_eq_left key, bad, Bool.false_eq_true,
+        · simp only [Full.arrowModifiersReply, ↓reduceIte, Full.Read.run_async_arrow_head,
+            Full.Read.asyncArrowHeadReply, hs, start, ite_eq_left key, bad, Bool.false_eq_true,
             stop, hn, line]
           rfl
 

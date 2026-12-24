@@ -22,14 +22,14 @@ def savedHead (s : full.Parser) (ctx : Initial.Context) (keyword : token.Token)
     | none => .Direct keyword.span.stop
     | some x => .Delegate x.span⟩
 
-variable {src : Slice U8} {s t u : full.Parser} {depth pos : Nat} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {depth pos : Nat} {ctx : Initial.Context}
   {keyword : token.Token} {star : Option token.Token} {r : Reply} {child : Initial.Reply Full.Node}
 
 private theorem saved_bounds
     (bounds : ∀ x, star = some x →
-      x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ (specSource src).length) :
+      x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length) :
     ∀ span, (savedHead s ctx keyword star).operand = .Delegate span →
-      span.start.val ≤ span.stop.val ∧ span.stop.val ≤ (specSource src).length := by
+      span.start.val ≤ span.stop.val ∧ span.stop.val ≤ src.spec.bytes.length := by
   intro span eq
   cases star with
   | none => cases eq
@@ -47,13 +47,13 @@ private theorem finish_hit {v : Full.Node} {p : cursor.Read} {tr : Initial.Deriv
     (tokens : u.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (markedTrace pos p.stop.val keyword star tr).tokens)
     (bounds : ∀ x, star = some x →
-      x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ (specSource src).length)
+      x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)
     (lo : keyword.span.start.val ≤ p.node.span.stop.val)
-    (rel : p.Valid (specSource src) pos u v p.stop.val) :
+    (rel : p.Valid src.spec pos u v p.stop.val) :
     (do let (next, out) ← wrap u (savedHead s ctx keyword star) p.node
         let k ← cursor.carry next p.stop
         ok (k, out)) ⦃ next out => Delivers src depth (fun reply state =>
-      dispatch.StagePost (dispatch.CursorValue (specSource src) pos) s reply state
+      dispatch.StagePost (dispatch.CursorValue src.spec pos) s reply state
         (Full.yieldFinish ctx pos (specToken keyword) (star.map specToken)
           (.hit v p.stop.val tr))) next out ⦄ := by
   apply WP.spec_bind (wrap_spec (savedHead s ctx keyword star) ctx grow.2.1 h32 rfl
@@ -72,12 +72,12 @@ private theorem finish_hit {v : Full.Node} {p : cursor.Read} {tr : Initial.Deriv
 theorem finish_spec {start : Nat} (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ (keyword :: star.toList))
     (bounds : ∀ x, star = some x →
-      x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ (specSource src).length)
+      x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)
     (lo : keyword.span.start.val ≤ start) (lower : pos ≤ start)
     (progress : ∀ v stop tr, child = .hit v stop tr → start ≤ stop)
-    (hp : dispatch.StagePost (dispatch.CursorValue (specSource src) start) t r u child) :
+    (hp : dispatch.StagePost (dispatch.CursorValue src.spec start) t r u child) :
     finish u (savedHead s ctx keyword star) r ⦃ next out => Delivers src depth (fun reply state =>
-      dispatch.StagePost (dispatch.CursorValue (specSource src) pos) s reply state
+      dispatch.StagePost (dispatch.CursorValue src.spec pos) s reply state
         (Full.yieldFinish ctx pos (specToken keyword) (star.map specToken) child)) next out ⦄ := by
   obtain ⟨more, post⟩ := hp
   have grow := ext.trans more
