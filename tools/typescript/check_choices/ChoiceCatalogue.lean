@@ -14,7 +14,15 @@ private def groups : List Family :=
    ⟨.accessor_check, "accessorIssue", "accessorChecks"⟩,
    ⟨.constructor_check, "constructorIssue", "accessorChecks"⟩,
    ⟨.method_check, "methodIssue", "methodChecks"⟩,
-   ⟨.generator_check, "generatorIssue", "methodChecks"⟩]
+   ⟨.generator_check, "generatorIssue", "methodChecks"⟩,
+   ⟨.heritage_check, "heritageIssue", "heritageChecks"⟩,
+   ⟨.decorator_check, "decoratorIssue", "decoratorChecks"⟩,
+   ⟨.generic_parameter, "genericIssue", "genericChecks"⟩,
+   ⟨.reserved_type_name, "reservedDeclaration", "genericChecks"⟩,
+   ⟨.angle_list, "angleIssue", "angleListChecks"⟩,
+   ⟨.type_context, "typeContextIssue", "typeContextChecks"⟩,
+   ⟨.predicate_check, "predicateIssue", "predicateChecks"⟩,
+   ⟨.type_operator_check, "typeOperatorIssue", "typeOperatorChecks"⟩]
 
 private def blocks : List (String × List SyntaxCheck) :=
   [("parameterChecks", parameterChecks), ("receiverChecks", receiverChecks),
