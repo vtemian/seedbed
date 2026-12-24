@@ -2,18 +2,18 @@ import Spec.TypeScript.Full.CheckAccessor
 
 namespace Spec.TypeScript.Full
 
-private def indexModifier (v : Visit) : Option Node :=
+def indexModifier (v : Visit) : Option Node :=
   let inClass := v.path.head?.any (·.parent.kind.classLike)
   (v.node.childrenAt "modifiers").find? fun m =>
     m.kind != .readonlyKeyword && !(inClass && m.kind == .staticKeyword)
 
-private def indexComma (_ : CheckEnv) (v : Visit) : Option Span := do
+def indexComma (_ : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.kind == .indexSignature && (indexModifier v).isNone)
   let xs ← v.node.itemsAt "parameters"
   guard (xs.values.length == 1 && xs.trailingComma)
   return ⟨xs.span.stop - 1, xs.span.stop⟩
 
-private def indexIssue (_ : CheckEnv) (v : Visit) : Option (Alternative .index_check × Span) := do
+def indexIssue (_ : CheckEnv) (v : Visit) : Option (Alternative .index_check × Span) := do
   let n := v.node
   guard (n.kind == .indexSignature)
   if let some m := indexModifier v then
