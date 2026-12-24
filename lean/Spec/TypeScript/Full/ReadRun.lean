@@ -34,10 +34,12 @@ theorem run_none (g : Grammar Out) (src : Source) (d : Nat) :
   | succ d ih =>
     funext r ctx pos
     rw [run]
+    dsimp only
     by_cases h : r = .jsdoc_parameter_type
     · rw [ite_eq_left h]
       exact (Doc.run_expand g src (d + 1) none r ctx pos).symm
     rw [ite_eq_right h, Initial.run, runFrom]
+    dsimp only
     have off : jsdocEntry none r pos = none := by
       unfold jsdocEntry
       split <;> first | contradiction | rfl
@@ -53,10 +55,11 @@ theorem run_some (g : Grammar Out) (src : Source) (d p : Nat) :
   | succ d ih =>
     funext r ctx pos
     rw [run]
+    dsimp only
     by_cases h : r = .jsdoc_parameter_type
     · rw [ite_eq_left h]
-      rfl
     rw [ite_eq_right h, Doc.run]
+    dsimp only
     cases g r with
     | none => rfl
     | some a =>
