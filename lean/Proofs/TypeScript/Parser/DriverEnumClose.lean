@@ -8,15 +8,15 @@ namespace seedbed_typescript.parser.driver.enumeration
 
 open Spec.TypeScript
 
-theorem close_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
+theorem close_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
-    (ident : full.NodeId) (id : Full.Node) (key : full.Means (specSource src) t ident id)
+    (ident : full.NodeId) (id : Full.Node) (key : full.Means src.spec t ident id)
     {depth : Nat} (hm : ctx.mode = specMode t.mode)
     (hc : head.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t items)
+    (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     close src t ident head ⦃ next u => Delivers src depth (nodePost src s
-      (Initial.prependReply first (Full.enumFinish (specSource src)
+      (Initial.prependReply first (Full.enumFinish src.spec
         ctx head.start.val id items))) next u ⦄ := by
   unfold close Full.enumFinish
   have cursor : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
@@ -45,10 +45,10 @@ theorem close_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
     let value := Full.enumNode ctx head.start.val id items stop.val
     have «name» := key.grow more.2.2.1
     unfold full.Means at «name»
-    have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+    have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
         node = some value := by
       have span : node.span.start.val ≤ node.span.stop.val ∧
-          node.span.stop.val ≤ (specSource src).length :=
+          node.span.stop.val ≤ src.spec.bytes.length :=
         ⟨(valid.lo.trans valid.rel.bounds.1).trans le, bound⟩
       rw [full.decodeNode, ite_eq_left span]
       simp [node, «name», (valid.rel.grow more.2.2.1).2, value, Full.enumNode]

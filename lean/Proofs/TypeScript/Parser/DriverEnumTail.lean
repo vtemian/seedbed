@@ -9,31 +9,31 @@ namespace seedbed_typescript.parser.driver.enumeration
 open Spec.TypeScript
 open list (Head)
 
-theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
-    (ident : full.NodeId) (id : Full.Node) (key : full.Means (specSource src) t ident id)
+    (ident : full.NodeId) (id : Full.Node) (key : full.Means src.spec t ident id)
     (depth fuel : Nat) (h32 : U32.max < Usize.max) (h : s.log.Valid) (ih : Children src depth)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
-    (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
+    (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - items.span.stop < fuel) :
+    (bound : src.spec.bytes.length - items.span.stop < fuel) :
     next ident head ⦃ k => Delivers src (depth + 1)
       (nodePost src s (Initial.prependReply first
-        (Full.commaCollect (specSource src) ctx items (Initial.run (Full.incremental Full.driverRules)
-          (specSource src) depth .enum_member (ctx.enter .type))
-          (Full.enumFinish (specSource src) ctx head.start.val id)))) k t ⦄ := by
+        (Full.commaCollect src.spec ctx items (Full.Read.run (Full.incremental Full.driverRules)
+          src.spec depth .enum_member (ctx.enter .type))
+          (Full.enumFinish src.spec ctx head.start.val id)))) k t ⦄ := by
   induction fuel generalizing t head items first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have cursor : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
-    have hi : items.span.stop ≤ (specSource src).length := by rw [cursor]; exact valid.rel.bounds.2
-    have progress : Full.ArrayProgress (specSource src)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+    have hi : items.span.stop ≤ src.spec.bytes.length := by rw [cursor]; exact valid.rel.bounds.2
+    have progress : Full.ArrayProgress src.spec
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           depth .enum_member (ctx.enter .type)) := by
       intro p value stop tr valid hit
-      exact Full.incremental_progress (r := .enum_member) rfl valid hit
+      exact Full.Read.incremental_progress (r := .enum_member) rfl valid hit
     rw [Full.commaCollect_step progress.comma]
     let child : full.Request := ⟨head.items.span.stop, head.depth,
       {head.context with yield_context := false, await_context := false}⟩
@@ -45,8 +45,8 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
       (ih t child (.Node .EnumMember) (ctx.enter .type) hd
         ((Initial.Context.enter_mode _ _).trans mode) hc' ext.2.1)
     intro r u post
-    change dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+    change dispatch.StagePost (dispatch.NodeValue src.spec) t r u
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         head.depth.val .enum_member (ctx.enter .type) head.items.span.stop.val) at post
     rw [hd, ← cursor] at post
     obtain ⟨more, reply⟩ := post
@@ -74,7 +74,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     | Ok x =>
       obtain ⟨value, stop, tr, hit, ⟨item, rfl, rfl, span, means⟩, tokens⟩ := reply
       have step := progress hi hit
-      have rel : full.NodeRel (specSource src) u item value item.span.stop.val :=
+      have rel : full.NodeRel src.spec u item value item.span.stop.val :=
         ⟨rfl, span, means⟩
       rw [hit]
       simp only [driver.resume, resume_type, resume, after_member]

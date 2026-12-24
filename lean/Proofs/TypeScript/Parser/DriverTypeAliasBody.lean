@@ -8,20 +8,20 @@ namespace seedbed_typescript.parser.driver.type_alias_body
 
 open Spec.TypeScript
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .type_alias_body ctx q.pos.val)) next t ⦄ := by
   have other : Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Full.aliasFallback ctx q.pos.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)))
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)))
       (.Call (.Node .«Type») q .Forward) s := by
     unfold Full.aliasFallback
     exact Delivers.forward (ih s q (.Node .«Type») ctx rfl hm hc h)
   rw [start, Full.run_incremental_type_alias_body _ rfl, Full.typeAliasBodyReply]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro first hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -30,7 +30,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok x =>
-    have bounds := primary.scanned_bounds (x := x) hs.symm
+    have bounds := reader.scanned_bounds (x := x) hs.symm
     simp only [kind_ne, Std.bind_ok, specScan, show specTokenKind .KwIntrinsic = .kwIntrinsic by rfl,
       show (specToken x).kind = specTokenKind x.kind by rfl]
     by_cases key : specTokenKind x.kind = .kwIntrinsic
@@ -38,7 +38,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       simp only [ite_eq_right key, ↓reduceIte, fallback, Std.bind_ok, WP.spec_ok]
       exact other
     simp only [ite_eq_left key, Bool.false_eq_true, ↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src x.span.stop .Normal s.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src x.span.stop .Normal s.mode)
     intro following hn
     simp only [specGoal, ← hm] at hn
     erw [← hn]
@@ -58,7 +58,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       · simp only [ite_eq_left bad, failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨.refl h, rfl⟩
       simp only [ite_eq_right bad]
-      have decode : full.decodeNode (specSource src) (full.decode (specSource src) s.nodes.val)
+      have decode : full.decodeNode src.spec (full.decode src.spec s.nodes.val)
           ⟨x.span, full.project ctx, .IntrinsicKeyword⟩ =
           some (Full.Node.inContext ctx (specSpan x.span) .intrinsicKeyword .nil) := by
         rw [full.decodeNode, ite_eq_left bounds]

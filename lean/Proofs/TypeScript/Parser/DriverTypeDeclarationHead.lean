@@ -42,14 +42,14 @@ private theorem quote_test {α : Type} (p q : Prop) [Decidable p] [Decidable q] 
     (if p then if q then a else b else b) = if p ∧ q then a else b := by
   by_cases hp : p <;> simp [hp]
 
-theorem head_any_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
+theorem head_any_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    head src s q keyword ⦃ r t => full.Post (Lead.Valid (specSource src) s q) s r t
-      (Full.namespaceLead (specSource src) ctx q.pos.val q.depth.val
+    head src s q keyword ⦃ r t => full.Post (Lead.Valid src.spec s q) s r t
+      (Full.namespaceLead src.spec ctx q.pos.val q.depth.val
         (specTokenKind keyword)) ⦄ := by
   rw [head, Full.namespaceLead, Full.importWord]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro first hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -58,7 +58,7 @@ theorem head_any_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (key
     rw [WP.spec_ok]
     exact ⟨.refl h, rfl⟩
   | Ok x =>
-    have bounds := primary.scanned_bounds (x := x) hs.symm
+    have bounds := reader.scanned_bounds (x := x) hs.symm
     simp only [kind_ne, Std.bind_ok, specScan, hc, type_word.invalid_escape_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl]
     by_cases key : specTokenKind x.kind = specTokenKind keyword
@@ -71,7 +71,7 @@ theorem head_any_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (key
     · simp only [ite_eq_left bad, WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     simp only [ite_eq_right bad, Full.import_bind_hit, Full.namespaceLook]
-    apply WP.spec_bind (scanner.scan_correct src x.span.stop .Normal s.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src x.span.stop .Normal s.mode)
     intro look hn
     simp only [specGoal, ← hm] at hn
     erw [← hn]
@@ -105,7 +105,7 @@ theorem head_any_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (key
         let t := {s with log}
         have ext : full.Extends s t := full.Extends.append_log hv ht
         simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-        apply WP.spec_bind (primary.parse_identifier_reference_spec src t
+        apply WP.spec_bind (primary.read_identifier_reference_spec src t
           {q with pos := x.span.stop, context := full.project ctx} ctx hm rfl hv h32)
         rintro ⟨r, out⟩ ⟨more, post⟩
         have grow := ext.trans more
@@ -117,18 +117,18 @@ theorem head_any_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (key
           all_goals erw [post]; rfl
         | Ok ident =>
           obtain ⟨v, _, tr, hit, ⟨rfl, sp, resolved⟩, seen⟩ := post
-          have le := bounds.1.trans (Initial.run_hit_le hit)
+          have le := bounds.1.trans (Full.Read.run_hit_le hit)
           have limits := resolved.bounds
           rw [sp] at limits
           erw [WP.spec_ok, hit]
           refine ⟨grow, _, _, _, rfl, ⟨rfl, rfl, rfl, resolved, rfl, le, limits.2⟩, ?_⟩
           simp [seen, t, ht, Initial.Derivation.append]
 
-theorem head_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
+theorem head_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ne : specTokenKind keyword ≠ .kwModule) :
-    head src s q keyword ⦃ r t => full.Post (Lead.Valid (specSource src) s q) s r t
-      (Full.typeDeclarationLead (specSource src) ctx q.pos.val q.depth.val
+    head src s q keyword ⦃ r t => full.Post (Lead.Valid src.spec s q) s r t
+      (Full.typeDeclarationLead src.spec ctx q.pos.val q.depth.val
         (specTokenKind keyword)) ⦄ := by
   rw [← Full.namespaceLead_ordinary ne]
   exact head_any_spec src s q keyword ctx hm hc h h32

@@ -7,15 +7,15 @@ namespace seedbed_typescript.parser.driver.enumeration
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {key : Key} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {key : Key} {ctx : Initial.Context}
     {v : Full.Node} {d : Nat}
 
 theorem emit_spec (first : Initial.Derivation) (value : Option full.NodeId)
     (init : Option Full.Node) (stop : Usize)
     (hc : key.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (named : full.NodeRel (specSource src) t key.parsed v key.parsed.span.stop.val)
-    (resolved : full.resolveOptional (full.decode (specSource src) t.nodes.val) value = some init)
-    (lo : key.parsed.span.stop.val ≤ stop.val) (hi : stop.val ≤ (specSource src).length)
+    (named : full.NodeRel src.spec t key.parsed v key.parsed.span.stop.val)
+    (resolved : full.resolveOptional (full.decode src.spec t.nodes.val) value = some init)
+    (lo : key.parsed.span.stop.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     emit t key value stop ⦃ next out => Delivers src d (nodePost src s
       (.hit (Full.enumMemberNode ctx v init stop.val) stop.val first)) next out ⦄ := by
@@ -23,7 +23,7 @@ theorem emit_spec (first : Initial.Derivation) (value : Option full.NodeId)
   rw [named.2.1] at limits
   have low := limits.1.trans lo
   let n : full.Node := ⟨⟨key.parsed.span.start, stop⟩, key.context, .EnumMember key.parsed.id value⟩
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val) n =
+  have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val) n =
       some (Full.enumMemberNode ctx v init stop.val) := by
     have «name» := named.2.2
     unfold full.Means at «name»
@@ -42,14 +42,14 @@ theorem emit_spec (first : Initial.Derivation) (value : Option full.NodeId)
 theorem after_value_spec (first : Initial.Derivation) (u : full.Parser) (r : Reply)
     (hc : key.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (saved : key.saved = s.log.live) (ext : full.Extends s t)
-    (named : full.NodeRel (specSource src) t key.parsed v key.parsed.span.stop.val)
+    (named : full.NodeRel src.spec t key.parsed v key.parsed.span.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (answer : dispatch.StagePost (dispatch.CursorValue (specSource src) key.parsed.span.stop.val)
-      t r u (Initial.run (Full.incremental Full.driverRules) (specSource src) d
+    (answer : dispatch.StagePost (dispatch.CursorValue src.spec key.parsed.span.stop.val)
+      t r u (Full.Read.run (Full.incremental Full.driverRules) src.spec d
         .initializer (ctx.enter .allowIn) key.parsed.span.stop.val)) :
     after_value u key r ⦃ next out => Delivers src (d + 1)
       (nodePost src s (Initial.prependReply first (Full.enumMemberValue ctx key.parsed.span.stop.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) d) v))) next out ⦄ := by
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec d) v))) next out ⦄ := by
   obtain ⟨more, post⟩ := answer
   have grow := ext.trans more
   have kept := named.grow more
@@ -76,8 +76,8 @@ theorem after_value_spec (first : Initial.Derivation) (u : full.Parser) (r : Rep
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨init, _, tr, hit, rel, tokens⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
-    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
+    have resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.node.id) = some (some init) :=
       Option.map_eq_some_iff.mpr ⟨init, valid.node_rel.2.2, rfl⟩
     rw [hit, valid.end_eq, Initial.optReply, Full.import_bind_hit]

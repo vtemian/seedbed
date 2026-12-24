@@ -7,11 +7,11 @@ namespace seedbed_typescript.parser.driver.enumeration
 
 open Spec.TypeScript
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .enum_declaration ctx q.pos.val)) next u ⦄ := by
   rw [start, Full.run_incremental_enum_declaration _ rfl, Full.enumDeclarationReply]
   apply WP.spec_bind (type_declaration.head_spec src s q .KwEnum ctx hm hc h h32 (by decide))
@@ -45,9 +45,9 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       all_goals rw [result]; rfl
     | Ok stop =>
       obtain ⟨_, _, tr, leftHit, ⟨_, rfl, advance, bound⟩, tokens⟩ := result
-      have initial := list.Head.Valid.initial (specSource src) u lead.saved lead.start q.depth
+      have initial := list.Head.Valid.initial src.spec u lead.saved lead.start q.depth
         q.context stop (valid.lo.trans advance) bound
-      let fuel := (specSource src).length - stop.val + 1
+      let fuel := src.spec.bytes.length - stop.val + 1
       have recorded : u.log.tokens.map specToken =
           s.log.tokens.map specToken ++ (first.append tr).tokens := by
         simp [tokens, seen, Initial.Derivation.append]
