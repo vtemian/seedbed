@@ -24,11 +24,7 @@ pub enum Failure {
     Pragma(PragmaIssue),
 }
 
-pub fn read_choices(
-    src: &[u8],
-    kind: FileKind,
-    depth: usize,
-) -> Result<(Indicator, Option<Reparse>), Failure> {
+pub(super) fn accepted(src: &[u8], kind: FileKind, depth: usize) -> Result<Selected, Failure> {
     let selected = match read_selected(src, kind, depth) {
         Ok(selected) => selected,
         Err(error) => return Err(Failure::Parse(error)),
@@ -36,8 +32,21 @@ pub fn read_choices(
     if let Some(issue) = pragma::first(src) {
         return Err(Failure::Pragma(issue));
     }
-    let (indicator, _) = parse_external_module_indicator(src, &selected);
-    Ok((indicator, parse_reparse_module(&selected)))
+    Ok(selected)
+}
+
+pub fn read_choices(
+    src: &[u8],
+    kind: FileKind,
+    depth: usize,
+) -> Result<(Indicator, Option<Reparse>), Failure> {
+    match accepted(src, kind, depth) {
+        Err(why) => Err(why),
+        Ok(selected) => {
+            let (indicator, _) = parse_external_module_indicator(src, &selected);
+            Ok((indicator, parse_reparse_module(&selected)))
+        }
+    }
 }
 
 #[cfg(test)]

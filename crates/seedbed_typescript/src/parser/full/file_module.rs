@@ -1032,8 +1032,15 @@ pub fn parse_external_module_indicator(
     selected: &super::file_reparse::Selected,
 ) -> (Indicator, Option<NodeId>) {
     let t = scan(src, &selected.state);
-    let id = roots(&t, &selected.statements);
-    (classify(&t, id), id)
+    from_table(&t, selected)
+}
+
+pub(super) fn from_table(
+    t: &Table,
+    selected: &super::file_reparse::Selected,
+) -> (Indicator, Option<NodeId>) {
+    let id = roots(t, &selected.statements);
+    (classify(t, id), id)
 }
 
 #[cfg(test)]
