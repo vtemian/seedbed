@@ -52,7 +52,7 @@ theorem local_spec (h : Ready src s t head.lead ctx pos first)
       intro u endPos ext lo hi
       refine ⟨?_, rfl⟩
       rw [full.decodeNode, ite_eq_left ⟨lo, hi⟩]
-      simp only [arrow.optional_grow (t := u) resolved ext.2.2.1, full.resolveOptional]
+      simp only [arrow.optional_grow (t := u) resolved ext.2.2.1]
       rfl
 
 private theorem complete_import (start : Usize)
@@ -80,14 +80,23 @@ theorem complete_spec (h : Ready src s t source.head.lead ctx pos first)
       (Initial.prependReply first (Full.moduleFinish (specSource src)
         (Full.moduleScope ctx owner.exported) pos.val source.head.lead.q.depth.val
         (Full.SourceOwner.build ctx source.head.lead.start.val owner v attrs))) next u ⦄ := by
-  simp only [complete, valid.exported_eq, Std.bind_ok]
+  rw [complete]
   obtain ⟨⟨lead, o⟩, id, _⟩ := source
   change Owner.Valid _ _ o owner at valid
   cases valid with
-  | importing hc =>
+  | @importing names clause hc =>
+    simp only [Std.bind_ok]
+    change (do let b ← exported (.Import names)
+               module_statement.finish src t (lead, b) (.ImportDeclaration names id key) pos) ⦃ _ => _ ⦄
+    rw [exported, Std.bind_ok]
     exact module_statement.finish_spec h false (complete_import lead.start hc hs ha)
   | @exporting typed names clause hc =>
-    apply module_statement.finish_spec h true (build := Full.SourceOwner.build ctx lead.start.val
+    simp only [Std.bind_ok]
+    change (do let b ← exported (.Export typed names)
+               module_statement.finish src t (lead, b) (.ExportDeclaration typed names (some id) key) pos) ⦃ _ => _ ⦄
+    rw [exported, Std.bind_ok]
+    apply module_statement.finish_spec h true (kind := .ExportDeclaration typed names (some id) key)
+      (build := Full.SourceOwner.build ctx lead.start.val
       (.exporting typed clause) v attrs)
     intro u stop ext lo hi
     have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)

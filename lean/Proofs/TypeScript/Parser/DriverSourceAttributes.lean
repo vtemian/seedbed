@@ -87,10 +87,10 @@ theorem attached_spec (h : Ready src s t source.head.lead ctx source.pos first)
   | Ok x =>
     simp only [specScan, valid.exported_eq, allowed_eq, Std.bind_ok]
     cases Full.sourceAllowsAttributes owner.exported (specToken x)
-    · simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, Full.sourceAttributes,
+    · simp only [Bool.false_eq_true, ↓reduceIte, Full.sourceAttributes,
         Initial.optReply, Initial.bindReply_pure]
       exact complete_spec (source := source) h valid hs (key := none) (attrs := none) rfl
-    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, h.context, scope_eq, Std.bind_ok, WP.spec_ok]
+    simp only [↓reduceIte, h.context, scope_eq, Std.bind_ok, WP.spec_ok]
     let q := {source.head.lead.q with pos := source.pos, context := full.project c}
     apply Delivers.call (Nat.lt_succ_self _)
       (h.children.node (q := q) .ModuleAttributes rfl mode rfl h.ext.2.1)

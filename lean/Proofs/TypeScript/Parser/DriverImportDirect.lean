@@ -35,9 +35,9 @@ private theorem bare_spec (h : Ready src s t lead ctx pos first) (x : token.Toke
         pos.val lead.q.depth.val (calls src lead.q))) next u ⦄ := by
   simp only [bare, h.context, allowed_eq, Std.bind_ok, Full.sideEffectSource, hs]
   cases Full.sideEffectStart ctx (specToken x)
-  · simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, h.saved]
+  · simp only [Bool.false_eq_true, ↓reduceIte, h.saved]
     exact rollback_spec h.log h.ext
-  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  simp only [↓reduceIte]
   apply WP.spec_bind (module_source.operand_spec (head := ⟨lead, .Import none⟩)
     (owner := .importing none) h (.importing rfl))
   intro next done
@@ -54,12 +54,12 @@ theorem direct_spec (h : Ready src s t lead ctx pos first) (x : token.Token)
     Full.importDirect, span]
   cases Full.selectImportPhase (specSource src) ctx (specToken x) with
   | ordinary | typeOnly =>
-    simp only [full.projectPhase, reduceCtorEq, ↓reduceIte, Bool.not_false]
+    simp only [full.projectPhase, reduceCtorEq, ↓reduceIte, Std.bind_ok, Bool.false_eq_true]
     apply WP.spec_mono (bare_spec h x hs)
     rintro ⟨_, _⟩ result
     exact result.tagged _ _ _
   | deferred =>
-    simp only [full.projectPhase, ↓reduceIte, Bool.not_true, Bool.false_eq_true]
+    simp only [full.projectPhase, ↓reduceIte, Std.bind_ok]
     step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, post⟩
     rcases post with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]

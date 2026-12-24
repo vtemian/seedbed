@@ -63,9 +63,9 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     | Ok first =>
       simp only [allowed_eq, Std.bind_ok, specScan]
       cases Full.staticImportStart (specToken first)
-      · simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+      · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
         exact ⟨.refl h, rfl, rfl⟩
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      simp only [↓reduceIte]
       step with trace.Trace.trace_push_spec s.log kw h as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp [core.result.Result.Insts.CoreOpsTry.branch,

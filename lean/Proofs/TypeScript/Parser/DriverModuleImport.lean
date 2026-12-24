@@ -28,7 +28,8 @@ private theorem branch_spec (h : Ready src s t lead ctx pos first) (x : token.To
       rw [post.2]
       exact direct_spec (h.move more post.1) x kw span hs
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨h.ext.trans more, ?_⟩
     case TooLarge => exact post
@@ -59,10 +60,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
-    apply Delivers.done
-    refine ⟨ext, ?_⟩
-    cases e
+    cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok] <;>
+      apply Delivers.done <;> refine ⟨ext, ?_⟩
     case Miss => exact ⟨post.1, by rw [post.2]⟩
     case TooLarge => exact post
     all_goals rw [post]; rfl
