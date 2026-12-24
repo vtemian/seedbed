@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { compilerRules, listSites, parserFunctions } from './compiler.mjs'
-import { agreement, budgets, compilerInventory, entryPoints, growth, inventory, listInventory, replay } from './rules.mjs'
+import { compilerGraph, compilerRules, listSites, parserFunctions, productionEvidence } from './compiler.mjs'
+import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, inventory, listInventory, replay } from './rules.mjs'
 
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true })
@@ -52,9 +52,16 @@ if (counts[1] || counts[2] || counts[3]) throw Error('Every library function nee
 entryPoints()
 const size = counts.reduce((a, b) => a + b, 0)
 const scopes = inventory()
-const upstream = compilerRules()
+const graph = compilerGraph()
+const upstream = compilerRules(graph)
 const compiler = compilerInventory(upstream)
-const lists = listInventory(listSites(parserFunctions()))
+const parser = parserFunctions()
+const lists = listInventory(listSites(parser))
+const evidence = productionEvidence(parser)
+const links = evidenceInventory(graph, evidence)
+const sites = [...graph.values()].flat()
+const pairs = [...graph.values()].reduce((n, refs) => n + new Set(refs.map(s => s.target)).size, 0)
+const pathToGap = name => links.missing.get(name)?.map(quote).join(' → ') ?? 'None'
 const goals = agreement()
 const limits = budgets(Object.values(goals).flat())
 const { steps, pending } = replay(Object.values(goals).flat())
@@ -96,6 +103,27 @@ const report = [
   'The check enforces complete bookkeeping and validates production names. A mapping gives',
   'no guarantee of compiler equivalence. See [grammar obligations](README.md#grammar-obligations)',
   'for the AnTT statements and [known differences](README.md#known-differences) for counterexamples.', '',
+  '## Production evidence', '',
+  'The compiler graph has ' + graph.size + ' reachable parser helpers across all name families.',
+  'It includes ' + sites.length + ' reference sites and ' + pairs + ' distinct directed pairs.',
+  'Of the sites, ' + sites.filter(s => s.direct).length + ' call the helper directly. Other references include callbacks.', '',
+  '[CompilerEvidence](specs/CompilerEvidence.antt) requires a two-way theorem between a recursive run',
+  'and a production using compiler-derived predicates. It also checks that the implementation contract',
+  'implies the production. The [inventory check](rules.mjs) pins the production, arguments, depth limit,',
+  'preconditions and predicate declarations. Run the Rattle build to check the proofs.', '',
+  '| Evidence | Helpers |', '| --- | ---: |',
+  '| Local theorem and contract | ' + links.local.size + ' |',
+  '| Local theorem and every reachable dependency listed | ' + links.closed.size + ' |',
+  '| No local theorem in this inventory | ' + (graph.size - links.local.size) + ' |', '',
+  '| Compiler function | Rattle function | Production | Shortest path to missing evidence |',
+  '| --- | --- | --- | --- |',
+  ...[...evidence].map(([name, row]) => '| ' + quote(name) + ' | ' + quote(row.production) + ' | [' +
+    row.grammar + '](specs/' + row.grammar + '.antt) | ' + pathToGap(name) + ' |'),
+  '',
+  'The dependency check includes cycles, recovery and shared helpers. It counts only the typed',
+  'links above. A gap can include a separate proof with a different signature. Static references',
+  'alone cannot establish equivalence to TypeScript. The file entry currently has this path to a gap',
+  'in the inventory — ' + pathToGap('parseSourceFileWorker') + '.', '',
   '## Compiler list calls', '',
   'The [extractor](compiler.mjs) finds ' + lists.length + ' direct calls in ' +
     new Set(lists.map(site => site.context)).size + ' contexts. It checks that ordinary',

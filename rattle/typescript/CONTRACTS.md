@@ -49,6 +49,34 @@ The check enforces complete bookkeeping and validates production names. A mappin
 no guarantee of compiler equivalence. See [grammar obligations](README.md#grammar-obligations)
 for the AnTT statements and [known differences](README.md#known-differences) for counterexamples.
 
+## Production evidence
+
+The compiler graph has 405 reachable parser helpers across all name families.
+It includes 2384 reference sites and 1781 distinct directed pairs.
+Of the sites, 2247 call the helper directly. Other references include callbacks.
+
+[CompilerEvidence](specs/CompilerEvidence.antt) requires a two-way theorem between a recursive run
+and a production using compiler-derived predicates. It also checks that the implementation contract
+implies the production. The [inventory check](rules.mjs) pins the production, arguments, depth limit,
+preconditions and predicate declarations. Run the Rattle build to check the proofs.
+
+| Evidence | Helpers |
+| --- | ---: |
+| Local theorem and contract | 3 |
+| Local theorem and every reachable dependency listed | 0 |
+| No local theorem in this inventory | 402 |
+
+| Compiler function | Rattle function | Production | Shortest path to missing evidence |
+| --- | --- | --- | --- |
+| `parseType` | `parse_type` | [ConditionalAgreement](specs/ConditionalAgreement.antt) | `parseType` → `allowConditionalTypesAnd` |
+| `parseVariableDeclaration` | `parse_variable` | [VariableProduction](specs/VariableProduction.antt) | `parseVariableDeclaration` → `finishNode` |
+| `parseVariableDeclarationList` | `parse_variables` | [VariableListProduction](specs/VariableListProduction.antt) | `parseVariableDeclarationList` → `canFollowContextualOfKeyword` |
+
+The dependency check includes cycles, recovery and shared helpers. It counts only the typed
+links above. A gap can include a separate proof with a different signature. Static references
+alone cannot establish equivalence to TypeScript. The file entry currently has this path to a gap
+in the inventory — `parseSourceFileWorker`.
+
 ## Compiler list calls
 
 The [extractor](compiler.mjs) finds 30 direct calls in 23 contexts. It checks that ordinary

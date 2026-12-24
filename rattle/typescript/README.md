@@ -3219,6 +3219,19 @@ Static references include speculative and recovery paths. The count excludes
 unnamed subrules and helpers with other names. It measures neither language
 coverage nor proof completion.
 
+The [production evidence report](CONTRACTS.md#production-evidence) also
+follows helpers outside the four name families. It counts a local link
+when the compiler extraction succeeds and [CompilerEvidence](specs/CompilerEvidence.antt)
+checks the equivalence between a recursive run and the corresponding
+grammar, plus the implication from the exact implementation contract.
+The report gives one shortest path to missing evidence, following direct
+and indirect references through recursion. For example, removing the
+annotation entry from an otherwise complete test set leaves a gap at
+`parseVariableDeclarationList` through its `parseVariableDeclaration`
+callback. This is a conservative inventory. It includes shared helpers
+and paths the syntax parser never takes. The compiler extraction and the
+translation of its tests into AnTT still need human review.
+
 The generator also reads the 41 token labels in the compiler's
 `parseStatement` switch. [KindAgreement](specs/KindAgreement.antt)
 proves both directions of the token classification, including the two
@@ -3326,6 +3339,17 @@ suffices for a result without depth exhaustion. The same result persists
 at higher limits and agrees with ordinary results at any limit. Changing
 the private name diagnostic, keyword threshold, close token or comma
 broke both directions in separate AnTT trials.
+
+[VariableBoundary](specs/VariableBoundary.antt) requires a compiler list
+terminator before a successful variable statement consumes its semicolon
+or uses insertion. Both direct and modified statements carry this condition.
+[VariableLoop](specs/VariableLoop.antt) checks all 13 exits of `parse_for`.
+A successful initializer selected as a variable list and followed by a
+valid delimiter ends at `of`, `in` or a semicolon. An awaited loop permits
+only `of`. The proof uses the cursor before restoring the parser's `no_in`
+flag and also covers failures after the delimiter. A missing delimiter
+gives diagnostic 1005 subject to the scanner error priority in `issue`.
+Reversing the await condition broke the header and error proofs.
 
 For non-array types, `parseNonArrayType` has 33 explicit token labels.
 [The compiler table](specs/CompilerKinds.antt) describes 50 successful
