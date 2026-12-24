@@ -62,7 +62,7 @@ impl Reader {
     }
 }
 
-fn join(mut leading: Vec<Trivia>, raw: &[Trivia]) -> Vec<Trivia> {
+pub(super) fn join(mut leading: Vec<Trivia>, raw: &[Trivia]) -> Vec<Trivia> {
     let mut i = 0;
     while i < raw.len() {
         leading.push(raw[i]);

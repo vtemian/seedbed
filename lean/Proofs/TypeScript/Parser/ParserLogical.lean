@@ -29,7 +29,7 @@ private theorem join_loop_spec (a : alloc.vec.Vec token.Trivia) (b : Slice token
 termination_by b.val.length - i.val
 decreasing_by scalar_decr_tac
 
-private theorem join_spec (a : alloc.vec.Vec token.Trivia) (b : Slice token.Trivia)
+theorem join_spec (a : alloc.vec.Vec token.Trivia) (b : Slice token.Trivia)
     (room : a.val.length + b.val.length ≤ Usize.max) :
     join a b ⦃ out => out.val = a.val ++ b.val ⦄ := by
   unfold join
