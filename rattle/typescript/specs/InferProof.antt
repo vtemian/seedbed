@@ -23,7 +23,7 @@ Bound flag mode a b r =
     (¬ (a.token.kind ≡ 96) × b ≡ a × r ≡ Ok tt) ⊎
     (a.token.kind ≡ 96 × (p : Parser) × Skip a p × Then (Call constraint-body) (Decide flag a) mode p b r)
 
-bound : (flag : Bool) → Agrees (Bound flag)
+pub bound : (flag : Bool) → Agrees (Bound flag)
 bound _ _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
 bound _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.0)
 bound _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.0)
@@ -31,7 +31,7 @@ bound flag a b c r s (inr l) (inr u) =
     bind {f = Call constraint-body} {g = Decide flag a} (λ _ _ j _ z h d. h j z d) (decide flag a)
         l.1 b c r s l.3 (rw (move.skip {a = a} l.2 u.2) u.3)
 
-constraint : (mode flag : Bool) {a b : Parser} {r : Step} → (d : InferBound flag a b r) →
+pub constraint : (mode flag : Bool) {a b : Parser} {r : Step} → (d : InferBound flag a b r) →
     ((g : Goal) → Need (ConstraintCalls d) g → Evidence mode g) → Bound flag mode a b r
 constraint _ _ (forms.unbounded n eq) _ = inl (n, eq, refl)
 constraint _ _ (forms.failed-bound {p} k h _) sub = inr (k, p, h, stop (sub _ refl))

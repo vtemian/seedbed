@@ -128,5 +128,10 @@ reverse d =
     let body = recover d.1 in
     node (joins.scoped body.0 d.2) body.1
 
+pub constraint : {a b : Parser} {r : Step} → (Run (constraint-body a b r) ↔ Production false a b r)
+constraint =
+    (λ d. elim d [ | node v sub ↦ forward v sub ],
+     λ d. let raw = recover d in node raw.0 raw.1)
+
 pub agreement : {mode : Bool} {a b : Parser} {r : Step} → Run (typed mode a b r) ↔ Meaning mode a b r
 agreement = (result, reverse)

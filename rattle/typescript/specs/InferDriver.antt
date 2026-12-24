@@ -17,7 +17,7 @@ use Rattle.seedbed_typescript.specs.FrameDriver as frame
 abbrev Bound : Bool → Parser → Parser → Step → Type 0
 Bound mode a b r = (d : InferBound mode a b r) × ((g : Goal) → Need (ConstraintCalls d) g → Run g)
 
-bound : (mode : Bool) (a : Parser) → Ready cap 0 a → Expressions (cost cap 1 a) → Answer cap (Bound mode) a
+pub bound : (mode : Bool) (a : Parser) → Ready cap 0 a → Expressions (cost cap 1 a) → Answer cap (Bound mode) a
 bound mode a cur evaluate =
     let cases : (a.token.kind ≡ 96) ⊎ ¬ (a.token.kind ≡ 96) = grind only (cur.1) in
     elim cases [

@@ -11,7 +11,7 @@ from Rattle.seedbed_typescript.specs.OperandRules use InferBound, unbounded, fai
     operator-error, operator-type, inferred, base-error, suffix-error, suffix-stalled, suffix-end, BaseSyntax, BasicCalls,
     PostfixTypeCalls, ConstraintCalls, InferCalls, OperandTypeCalls
 
-bound : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+pub bound : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : InferBound lo mode a b r) →
     (u : InferBound hi mode a b r) × Carries (ConstraintCalls lo d) (ConstraintCalls hi u)
 bound _ _ (unbounded test end) = (unbounded test end, none)

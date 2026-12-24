@@ -11,6 +11,7 @@ pub mod DeclarationLookahead
 pub mod StatementLookahead
 pub mod InvalidNameAgreement
 pub mod InferAgreement
+pub mod InferBoundResult
 pub mod ConditionalAgreement
 pub mod ListAgreement
 pub mod ListDecision
