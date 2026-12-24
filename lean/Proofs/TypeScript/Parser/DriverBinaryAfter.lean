@@ -79,7 +79,7 @@ theorem after_type_spec (src : reader.Input) (s t : full.Parser) (head : Head)
           | Err err =>
             cases err with
             | Pending d =>
-              simp only [resume, right, saved]
+              simp only [resume, resume_binary, right, saved]
               apply WP.spec_bind (trace.Trace.rollback h all.2.1 all.2.2.2)
               rintro log ⟨ok, _, tokens⟩
               rw [WP.spec_ok]
@@ -88,7 +88,7 @@ theorem after_type_spec (src : reader.Input) (s t : full.Parser) (head : Head)
             | Parse e =>
               cases e
               case Miss =>
-                simp only [resume, right, ↓reduceIte, reply.2, Full.recoverExpression_miss]
+                simp only [resume, resume_binary, right, ↓reduceIte, reply.2, Full.recoverExpression_miss]
                 apply WP.spec_bind (missing_expression_spec src s out ctx operator.span.stop
                   (mode'.trans (congrArg specMode advance.1.symm)) all (depth := depth + 1))
                 intro next done
@@ -98,7 +98,7 @@ theorem after_type_spec (src : reader.Input) (s t : full.Parser) (head : Head)
                 cases eq : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes x.span.stop.val .normal <;>
                   rw [eq] at done <;> exact done.cursor _
               all_goals
-                simp only [resume, right, WP.spec_ok]
+                simp only [resume, resume_binary, right, WP.spec_ok]
                 apply Delivers.done
                 refine ⟨all, ?_⟩
               case TooLarge => exact reply
@@ -118,7 +118,7 @@ theorem after_type_spec (src : reader.Input) (s t : full.Parser) (head : Head)
             have lo := rel.start_le.trans (scanLe.trans rhs.lo)
             have root := (rel.lo.trans rel.gap).trans scanLe
             rw [hit, rhs.end_eq]
-            simp only [resume, right, unpacked, Std.bind_ok, ↓reduceIte, hc, Full.recoverExpression, Initial.choiceReply,
+            simp only [resume, resume_binary, right, unpacked, Std.bind_ok, ↓reduceIte, hc, Full.recoverExpression, Initial.choiceReply,
               Full.prependReply_append]
             step with push_binary_spec ctx all.2.1 h32 (rel.node_rel.grow (more.trans advance))
               (opRel.grow advance) rhs.node_rel lo as ⟨added, final, bigger, same, built⟩

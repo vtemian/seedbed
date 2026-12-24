@@ -109,10 +109,10 @@ theorem fallback_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     | Err err =>
       cases err with
       | Pending target =>
-        simp only [resume, binary.cast, saved]
+        simp only [resume, resume_binary, binary.cast, saved]
         exact cursor_pending_spec (target := target) h all (by rw [reply.2]; rfl)
       | Parse e =>
-        cases e <;> simp only [resume, binary.cast, failed, Std.bind_ok, WP.spec_ok]
+        cases e <;> simp only [resume, resume_binary, binary.cast, failed, Std.bind_ok, WP.spec_ok]
         all_goals
           apply Delivers.done
           refine ⟨all, ?_⟩
@@ -133,7 +133,7 @@ theorem fallback_spec (src : reader.Input) (s t : full.Parser) (head : Head)
         simp [w, pushed, ht, last, Full.assertionTrace, Initial.Derivation.append]
       rw [rhs.end_eq] at remaining
       rw [hit, rhs.end_eq]
-      simp only [resume, Initial.cutReply, Full.prependReply_append]
+      simp only [resume, resume_binary, Initial.cutReply, Full.prependReply_append]
       exact cast_hit src s u head ctx left.node a kind x.span.stop value p ty (first.append last)
         start depth fuel h h32 ih hm hc hd saved all (rel.node_rel.grow grow) unpacked
         rhs.normalized lo root history remaining nextTail

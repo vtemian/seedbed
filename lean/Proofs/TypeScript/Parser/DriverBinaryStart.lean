@@ -36,7 +36,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (l 
   obtain ⟨ext, reply⟩ := post
   cases r with
   | Err err =>
-    simp only [resume, binary.first, WP.spec_ok]
+    simp only [resume, resume_binary, binary.first, WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases err with
@@ -52,7 +52,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (l 
     let marked := { tr with marks :=
       ⟨rule.decode (.Node l.rule), l.label.val, q.pos.val, left.stop.val⟩ :: tr.marks }
     rw [hit, valid.end_eq, Initial.markReply, bind_first]
-    simp only [resume, binary.first, unpacked, Std.bind_ok]
+    simp only [resume, resume_binary, binary.first, unpacked, Std.bind_ok]
     exact tail_spec src s t head (l.scope ctx) left a marked q.pos.val q.depth.val
       (src.spec.bytes.length - left.stop.val + 1)
       h h32 ih mode rfl rfl rfl ext valid.normalized tokens (Nat.lt_succ_self _)

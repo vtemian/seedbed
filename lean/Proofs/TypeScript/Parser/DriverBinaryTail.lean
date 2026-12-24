@@ -87,7 +87,7 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
           | Err err =>
             cases err with
             | Pending d =>
-              simp only [resume, right, saved]
+              simp only [resume, resume_binary, right, saved]
               apply WP.spec_bind (trace.Trace.rollback h all.2.1 all.2.2.2)
               rintro log ⟨ok, _, tokens⟩
               rw [WP.spec_ok]
@@ -96,11 +96,11 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
             | Parse e =>
               cases e
               case Miss =>
-                simp only [resume, right, Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+                simp only [resume, resume_binary, right, Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
                 apply Delivers.done
                 exact ⟨all, by rw [reply.2, opRel.1]; rfl⟩
               all_goals
-                simp only [resume, right, WP.spec_ok]
+                simp only [resume, resume_binary, right, WP.spec_ok]
                 apply Delivers.done
                 refine ⟨all, ?_⟩
               case TooLarge => exact reply
@@ -114,7 +114,7 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
             have lo := rel.start_le.trans (scanLe.trans rhs.lo)
             have root := (rel.lo.trans rel.gap).trans scanLe
             rw [hit, rhs.end_eq]
-            simp only [resume, right, unpacked, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, hc, Initial.cutReply, Full.prependReply_append]
+            simp only [resume, resume_binary, right, unpacked, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, hc, Initial.cutReply, Full.prependReply_append]
             step with push_binary_spec ctx all.2.1 h32 (rel.node_rel.grow (more.trans advance))
               (opRel.grow advance) rhs.node_rel lo as ⟨added, final, bigger, same, built⟩
             rcases built with ⟨rfl, size⟩ | ⟨node, rfl, valid⟩
