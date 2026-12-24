@@ -2,6 +2,7 @@ use super::check_stack::{Cursor, Edge, Handle, Issue, Limit, Stack, View, earlie
 use super::{FileError, FileKind, SourceFile, check_view, parse_source_file};
 use crate::check::check_enum_member_check;
 use crate::check::dialect::{Angle, check_angle_check, check_jsx_check};
+use crate::check::index::check_index_check;
 use crate::text::Span;
 
 pub const ENUM_MEMBER_PRIVATE_NAME: usize = 328;
@@ -10,6 +11,16 @@ pub const JSX_EMPTY_ATTRIBUTE: usize = 330;
 pub const JSX_COMMA_EXPRESSION: usize = 331;
 pub const ANGLE_ASSERTION: usize = 332;
 pub const ANGLE_ARROW: usize = 333;
+
+pub struct Pair {
+    pub first: Option<Issue>,
+    pub second: Option<Issue>,
+}
+
+pub struct Candidates {
+    pub indices: Pair,
+    pub dialect: Option<Issue>,
+}
 
 pub struct Suite<'a> {
     src: &'a [u8],
@@ -20,6 +31,13 @@ impl<'a> Suite<'a> {
     #[must_use]
     pub fn new(src: &'a [u8], file: &'a SourceFile) -> Self {
         Self { src, file }
+    }
+
+    #[must_use]
+    pub fn candidates(&self, node: Handle, path: &Stack) -> Candidates {
+        let indices = index_candidates(self.file, node, path);
+        let dialect = evaluate(self.src, self.file, node, None);
+        Candidates { indices, dialect }
     }
 }
 
@@ -50,13 +68,44 @@ fn evaluate(src: &[u8], file: &SourceFile, node: Handle, best: Option<Issue>) ->
     record(best, ANGLE_ARROW, arrow)
 }
 
+fn pair(priority: usize, problem: Option<Issue>, separate: Option<Issue>) -> Pair {
+    if let Some(issue) = problem
+        && issue.priority < priority
+    {
+        return Pair {
+            first: problem,
+            second: separate,
+        };
+    }
+    Pair {
+        first: separate,
+        second: problem,
+    }
+}
+
+fn index_candidates(file: &SourceFile, node: Handle, path: &Stack) -> Pair {
+    let result = check_index_check(file, node, path);
+    pair(202, result.problem, result.comma)
+}
+
+fn indices(hits: &Pair, best: Option<Issue>) -> Option<Issue> {
+    let best = earlier(best, hits.first);
+    earlier(best, hits.second)
+}
+
+#[must_use]
+pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = indices(&hits.indices, best);
+    earlier(best, hits.dialect)
+}
+
 impl View for Suite<'_> {
     fn next(&self, parent: Handle, cursor: Cursor) -> Option<Edge> {
         check_view::next(self.file, parent, cursor)
     }
 
-    fn visit(&self, node: Handle, _path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        evaluate(self.src, self.file, node, best)
+    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
+        merge_local(&self.candidates(node, path), best)
     }
 }
 

@@ -1,5 +1,6 @@
 pub(crate) mod attribute;
 pub(crate) mod dialect;
+pub(crate) mod index;
 
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::Handle;

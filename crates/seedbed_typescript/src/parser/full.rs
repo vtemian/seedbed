@@ -65,6 +65,7 @@ mod file_text;
 mod file_trace;
 pub(super) mod names;
 pub mod pragma;
+pub(crate) mod roles;
 pub mod source_file;
 
 pub use file::FileKind;
