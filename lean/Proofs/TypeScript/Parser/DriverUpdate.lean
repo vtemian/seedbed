@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverUpdatePostfix
+import Proofs.TypeScript.Parser.DriverJsxRoot
 import Proofs.TypeScript.Parser.DriverUpdatePrefix
 import Spec.TypeScript.Full.UpdateRun
 open Aeneas Aeneas.Std Result
@@ -51,7 +52,9 @@ private theorem update_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
       | none =>
         if ctx.mode = .tsx ∧ specTokenKind t.kind = .less ∧
             Full.updateJsxAhead (specSource src) ctx t.span.stop.val = true then
-          do let next ← fallback q true; ok (next, s)
+          do
+            let next ← jsx_choice.root { q with context := { q.context with jsx_entry := .Expression } } true
+            ok (next, s)
         else ok (.Call (.Node .LeftHandSide) q (.UpdateOperand q.context), s) := by
   simp only [unary.update, eq, update_op_eq, Std.bind_ok]
   cases Full.updateOp (specTokenKind t.kind) with
@@ -64,20 +67,6 @@ private theorem update_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
       cases m <;> by_cases less : specTokenKind t.kind = .less <;>
         simp [Std.bind_ok, kind_eq, look, hm, specMode, less, show specTokenKind .Less = .less by rfl]
 
-private theorem jsx_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
-    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
-    (h : s.log.Valid) (ih : Children src q.depth.val) :
-    (do let next ← fallback q true; ok (next, s)) ⦃ next u =>
-      Delivers src (q.depth.val + 1) (nodePost src s
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
-          .jsx_fragment (ctx.enter (.jsx .expression)) q.pos.val)) next u ⦄ := by
-  let child := { q with context := full.project (ctx.enter (.jsx .expression)) }
-  simp only [fallback, hc, ↓reduceIte, Std.bind_ok, WP.spec_ok]
-  apply Delivers.call (Nat.lt_succ_self _)
-    (ih s child (.Node .JsxFragment) (ctx.enter (.jsx .expression)) rfl hm rfl h)
-  intro r out post
-  rw [resume, WP.spec_ok]
-  exact Delivers.done post
 
 theorem update_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -87,7 +76,7 @@ theorem update_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         .update_expression ctx q.pos.val)) next u ⦄ := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src q.pos .Normal s.mode)
   simp only [specGoal, ← hm] at hs
-  rw [Full.run_incremental_update_expression _ rfl rfl, Full.updateReply, ← hs]
+  rw [Full.run_incremental_update_expression _ rfl, Full.updateReply, ← hs]
   cases item with
   | Err =>
     simp only [unary.update, eq, Std.bind_ok, failed, WP.spec_ok]
@@ -105,7 +94,9 @@ theorem update_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     | none =>
       dsimp only
       split
-      · exact jsx_spec src s q ctx hm hc h ih
+      · simp only [jsx_choice.root, Std.bind_ok, WP.spec_ok, hc]
+        exact jsx_choice.root_spec src s { q with context := full.project (ctx.enter (.jsx .expression)) }
+          ctx true hm rfl h ih
       · rw [WP.spec_ok]
         exact update_operand_spec src s q ctx hm hc h h32 ih
 

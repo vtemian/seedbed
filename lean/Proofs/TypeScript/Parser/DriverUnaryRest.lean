@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverChain
+import Proofs.TypeScript.Parser.DriverJsxRoot
 import Spec.TypeScript.Full.UnaryRest
 open Aeneas Aeneas.Std Result
 
@@ -18,11 +19,10 @@ private theorem fallback_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
   have eq : retry q (.UnaryFallback jsx) = fallback q jsx := rfl
   rw [eq]
   cases jsx <;> simp only [fallback, hc, Bool.false_eq_true, ↓reduceIte, WP.spec_ok,
-    Full.unaryFallback]
+    jsx_choice.root, Full.unaryFallback]
   · exact Delivers.forward (owner := .unary_expression) (label := "update")
       (Children.node (q := child) ih .UpdateExpression rfl mode rfl h)
-  · exact Delivers.forward (owner := .unary_expression) (label := "jsx")
-      (Children.node (q := child) ih .JsxFragment rfl mode rfl h)
+  · exact jsx_choice.root_spec src s child ctx false hm rfl h ih
 
 theorem rest_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (item : Token) (hm : ctx.mode = specMode s.mode)

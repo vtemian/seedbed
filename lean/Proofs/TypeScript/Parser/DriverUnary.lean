@@ -53,7 +53,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         (q.depth.val + 1) .unary_expression ctx q.pos.val)) next u ⦄ := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src q.pos .Normal s.mode)
   simp only [specGoal, ← hm] at hs
-  rw [Full.run_incremental_unary_expression _ rfl rfl rfl, Full.unaryReply, ← hs]
+  rw [Full.run_incremental_unary_expression _ rfl rfl, Full.unaryReply, ← hs]
   cases item with
   | Err =>
     simp only [start, eq, failed, Std.bind_ok, WP.spec_ok]
