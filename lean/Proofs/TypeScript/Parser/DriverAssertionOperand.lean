@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.unary
 
 open Spec.TypeScript
 
-theorem exhausted_spec {src : Slice U8} {s t : full.Parser} {depth : Nat}
+theorem exhausted_spec {src : reader.Input} {s t : full.Parser} {depth : Nat}
     (h : s.log.Valid) (ext : full.Extends s t) :
     exhausted t s.log.live ⦃ next u => Delivers src depth (nodePost src s
       (.fail .exhausted)) next u ⦄ := by
@@ -18,14 +18,14 @@ theorem exhausted_spec {src : Slice U8} {s t : full.Parser} {depth : Nat}
   apply Delivers.done
   exact ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, rfl⟩
 
-private theorem publish_assertion (src : Slice U8) (s u : full.Parser) (ctx : Initial.Context)
+private theorem publish_assertion (src : reader.Input) (s u : full.Parser) (ctx : Initial.Context)
     (pos : Nat) (depth : Usize) (left right : token.Token) (id : full.NodeId) (ty : Full.Node)
     (p : full.Parsed) (v : Full.Node) (first last : Initial.Derivation)
     (h32 : U32.max < Usize.max) (ext : full.Extends s u)
     (lo : left.span.start.val ≤ p.span.stop.val)
-    (hi : p.span.stop.val ≤ (specSource src).length)
-    (hty : full.Means (specSource src) u id ty)
-    (rel : full.NodeRel (specSource src) u p v p.span.stop.val)
+    (hi : p.span.stop.val ≤ src.spec.bytes.length)
+    (hty : full.Means src.spec u id ty)
+    (rel : full.NodeRel src.spec u p v p.span.stop.val)
     (tokens : u.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (specToken left :: (first.tokens ++ specToken right :: last.tokens))) :
     asserted_operand src u ⟨s.log.live, left.span.start,
@@ -37,10 +37,10 @@ private theorem publish_assertion (src : Slice U8) (s u : full.Parser) (ctx : In
     ⟨⟨left.span.start, p.span.stop⟩, full.project ctx, .TypeAssertionExpression id p.id⟩
   let value := Full.Node.inContext ctx (specSpan node.span) .typeAssertionExpression
     (.child ty (.child v .nil))
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+  have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
       node = some value := by
     have bounds : node.span.start.val ≤ node.span.stop.val ∧
-        node.span.stop.val ≤ (specSource src).length := ⟨lo, hi⟩
+        node.span.stop.val ≤ src.spec.bytes.length := ⟨lo, hi⟩
     have hv := rel.2.2
     unfold full.Means at hty hv
     rw [full.decodeNode, ite_eq_left bounds]
@@ -57,28 +57,28 @@ private theorem publish_assertion (src : Slice U8) (s u : full.Parser) (ctx : In
   rw [same]
   exact tokens
 
-theorem call_asserted_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem call_asserted_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left right : token.Token) (id : full.NodeId) (ty : Full.Node)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
     (lo : left.span.start.val ≤ right.span.stop.val)
-    (hi : right.span.stop.val ≤ (specSource src).length)
-    (hty : full.Means (specSource src) t id ty)
+    (hi : right.span.stop.val ≤ src.spec.bytes.length)
+    (hty : full.Means src.spec t id ty)
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (specToken left :: (first.tokens ++ [specToken right]))) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.assertionFinish ctx q.pos.val (specToken left) ty first (specToken right)
-        (Full.recoverExpression (specSource src) ctx right.span.stop.val
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+        (Full.recoverExpression src.spec ctx right.span.stop.val
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
             .unary_expression ctx right.span.stop.val))))
       (.Call (.Node .UnaryExpression) { q with pos := right.span.stop }
         (.AssertionOperand ⟨s.log.live, left.span.start, { q with pos := right.span.stop }⟩ id)) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t { q with pos := right.span.stop } (.Node .UnaryExpression) ctx rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (NodeValue src.spec) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .unary_expression ctx right.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -107,7 +107,7 @@ theorem call_asserted_operand (src : Slice U8) (s t : full.Parser) (q : full.Req
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, _, last, hit, ⟨p, rfl, rfl, span, means⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .unary_expression) rfl hi hit
+    have progress := Full.Read.incremental_progress (r := .unary_expression) rfl hi hit
     rw [hit, hc]
     simp only [resume, Full.recoverExpression, Initial.choiceReply]
     exact publish_assertion src s u ctx q.pos.val q.depth left right id ty p v first last h32 grow

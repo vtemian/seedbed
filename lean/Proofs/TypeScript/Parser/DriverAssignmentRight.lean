@@ -9,21 +9,21 @@ namespace seedbed_typescript.parser.driver.assignment
 
 open Spec.TypeScript
 
-theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : cursor.Read) (operator : full.Parsed) (a op : Full.Node)
     (first middle : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (rel : left.Valid (specSource src) q.pos.val t a left.stop.val)
-    (opRel : full.NodeRel (specSource src) t operator op operator.span.stop.val)
+    (ext : full.Extends s t) (rel : left.Valid src.spec q.pos.val t a left.stop.val)
+    (opRel : full.NodeRel src.spec t operator op operator.span.stop.val)
     (advance : left.stop.val < operator.span.stop.val ∧
-      operator.span.stop.val ≤ (specSource src).length)
+      operator.span.stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ first.tokens ++ middle.tokens) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.prependReply first (Full.assignmentRight ctx a left.stop.val op
         operator.span.stop.val middle
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .assignment_expression ctx operator.span.stop.val))))
       (.Call (.Node .AssignmentExpression) { q with pos := operator.span.stop }
         (.PowerRight ⟨s.log.live, q.context, left.node, operator⟩)) t := by
@@ -31,8 +31,8 @@ theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
   apply Delivers.call (Nat.lt_succ_self _)
     (ih.cursorNode (q := child) .AssignmentExpression rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) operator.span.stop.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec operator.span.stop.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .assignment_expression ctx operator.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -50,7 +50,7 @@ theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨b, _, tr, hit, itemRel, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .assignment_expression) rfl advance.2 hit
+    have progress := Full.Read.incremental_progress (r := .assignment_expression) rfl advance.2 hit
     obtain ⟨p, unpacked, rhs⟩ := cursor.unpack_spec itemRel progress.1.le
     have lower := (rel.lo.trans rel.gap).trans advance.1.le
     have nodeLo := (rel.start_le.trans advance.1.le).trans rhs.lo

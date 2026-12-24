@@ -7,20 +7,20 @@ namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
 
-private theorem assignment_fallback (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem assignment_fallback (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.assignmentFallbackReply ctx q.pos.val
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
         .conditional_expression ctx q.pos.val)
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .assignment_operator ctx)
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .assignment_expression ctx)))
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val .assignment_operator ctx)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val .assignment_expression ctx)))
       (.Call (.Node .ConditionalExpression) q (.AssignmentHead s.log.live q)) s := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ih.cursorNode (q := q) .ConditionalExpression rfl hm hc h)
   intro r t answer
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec q.pos.val) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .conditional_expression ctx q.pos.val) at answer
   obtain ⟨ext, reply⟩ := answer
   cases r with
@@ -37,12 +37,12 @@ private theorem assignment_fallback (src : Slice U8) (s : full.Parser) (q : full
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨a, _, tr, hit, rel, tokens⟩ := reply
-    obtain ⟨left, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨left, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     rw [resume, hit, valid.end_eq]
     exact assignment.after_head_spec src s t q ctx left a tr value unpacked
       (hm.trans (congrArg specMode ext.1.symm)) hc h h32 ih ext valid.normalized tokens
 
-private theorem assignment_choice {src : Slice U8} {s : full.Parser} {q : full.Request}
+private theorem assignment_choice {src : reader.Input} {s : full.Parser} {q : full.Request}
     {k : rule.Rule} {frame : Frame} {label : String} {a b : Initial.Reply Full.Node}
     (which : frame = .AfterYield q ∨ frame = .AfterArrow q)
     (start : enter src s q k ⦃ next t => Delivers src q.depth.val (cursorPost src q.pos.val s a) next t ⦄)
@@ -71,11 +71,11 @@ private theorem assignment_choice {src : Slice U8} {s : full.Parser} {q : full.R
   rw [keep, WP.spec_ok]
   exact Delivers.done ((dispatch.StagePost.tagged post .assignment_expression label q.pos.val).keep miss b)
 
-theorem assignment_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem assignment_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1)
-      (cursorPost src q.pos.val s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (cursorPost src q.pos.val s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .assignment_expression ctx q.pos.val))
       (.Call (.Node .YieldExpression) q (.AfterYield q)) s := by
   rw [Full.run_incremental_assignment_expression _ rfl, Full.assignmentReply]

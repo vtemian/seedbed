@@ -36,25 +36,25 @@ private theorem push_conditional_spec {src : Source} {s : full.Parser} (ctx : In
   · rw [Full.Node.conditional, ls, rs]
     rfl
 
-theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (test : cursor.Read) (question yes : full.NodeId) (colon : full.Parsed)
     (a b : Full.Node) (first middle : Initial.Derivation) (x y : token.Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (testRel : test.Valid (specSource src) q.pos.val t a test.stop.val)
-    (questionRel : full.Means (specSource src) t question
+    (testRel : test.Valid src.spec q.pos.val t a test.stop.val)
+    (questionRel : full.Means src.spec t question
       (Full.Node.inContext ctx (specSpan x.span) .questionToken .nil))
-    (yesRel : full.Means (specSource src) t yes b)
-    (colonRel : full.NodeRel (specSource src) t colon
+    (yesRel : full.Means src.spec t yes b)
+    (colonRel : full.NodeRel src.spec t colon
       (Full.Node.inContext ctx (specSpan y.span) .colonToken .nil) y.span.stop.val)
-    (advance : test.stop.val < y.span.stop.val ∧ y.span.stop.val ≤ (specSource src).length)
+    (advance : test.stop.val < y.span.stop.val ∧ y.span.stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens ++
       [specToken x] ++ middle.tokens ++ [specToken y]) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.prependReply first (Full.conditionalRight ctx a test.stop.val
         (specToken x) b middle (specToken y)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .assignment_expression ctx y.span.stop.val))))
       (.Call (.Node .AssignmentExpression) { q with pos := colon.span.stop }
         (.ConditionalFalse ⟨s.log.live, q.context, test.node, question, yes, colon⟩)) t := by
@@ -62,8 +62,8 @@ theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
   apply Delivers.call (Nat.lt_succ_self _)
     (ih.cursorNode (q := child) .AssignmentExpression rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) colon.span.stop.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec colon.span.stop.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .assignment_expression ctx colon.span.stop.val) at post
   rw [← colonRel.1] at post
   obtain ⟨more, reply⟩ := post
@@ -86,7 +86,7 @@ theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨c, _, tr, hit, rel, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .assignment_expression) rfl advance.2 hit
+    have progress := Full.Read.incremental_progress (r := .assignment_expression) rfl advance.2 hit
     obtain ⟨no, unpacked, noRel⟩ := cursor.unpack_spec rel progress.1.le
     have lo := (testRel.start_le.trans advance.1.le).trans noRel.lo
     have root := (testRel.lo.trans testRel.gap).trans advance.1.le
