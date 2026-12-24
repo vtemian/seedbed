@@ -28,6 +28,11 @@ mod _ (k : Program) (P : Domain) where
   abbrev pub Input : Domain
   Input = Remaining word_code project.tree-NodeId k.0 P
 
+  pub every : (xs : List ℕ) (d : ℕ) → ((s : Parser) (i : ℕ) → P xs s i d) →
+      (s : Parser) (i : ℕ) → Input xs s i d
+  every xs d cover s i zero = tt
+  every xs d cover s i (suc n) = (cover s i, λ mid h found more. every xs d cover mid h.end n)
+
   abbrev Item : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
   Item = Claim word_code project.tree-NodeId k.0 P
 

@@ -50,7 +50,7 @@ abbrev option : Node → (Maybe Word → Node) → Node
 option g k = optional word_code project.tree-NodeId (Option-coded ⦃cα = word_code⦄) view none None refl some Some
     (λ _. refl) word_code project.tree-NodeId g k
 
-abbrev rhs : Domain
+abbrev pub rhs : Domain
 rhs xs old i d = (level : ℕ) × (annotated level).1 xs old i d
 
 abbrev conversion : Node
@@ -115,7 +115,7 @@ mod _ (k : Bool → Node) where
   abbrev marker : Node
   marker = (detect, Need, Calls, detected)
 
-abbrev plan : Bool → Node → Node
+abbrev pub plan : Bool → Node → Node
 plan t spec =
     let f = project.tree-NodeId in
     let value = leaf word_code f parse_annotated_rhs rhs in

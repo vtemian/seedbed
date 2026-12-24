@@ -8675,7 +8675,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
                "PieceCount", "TextPieces", "NodeValues", "StringDisplay", "FullFormat", "FieldInfo", "DebugPair",
-               "BuildField", "Replacement", "StringChoice",
+               "BuildField", "Replacement", "StringChoice", "StringDepth",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",

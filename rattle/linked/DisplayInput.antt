@@ -21,7 +21,7 @@ from Rattle.seedbed_python.specs.NodeCalls use starred-plan
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.PrimaryRaw use Later as Progress
 from Rattle.seedbed_python.specs.SliceInput use Named, Slices, choice, descent, open_at as opened
-from RattleGenerated.Prelude use Ok, Some
+from RattleGenerated.Prelude use Ok, Some, ◌⊎◌
 from std.Path use ◌≡◌
 
 abbrev Parser : Type 0
@@ -72,6 +72,9 @@ mod _ (F : Domain) where
     abbrev yields : Domain
     yields = descend (before yield_from from_value (open_at rt.KwYield (descend values)))
 
+    abbrev rhs : Domain
+    rhs = descend (before parse_yield_expr yields (descend values))
+
     abbrev group : Domain
     group = descend (open_at rt.Lpar (before parse_yield_expr yields (Named F)))
 
@@ -90,8 +93,11 @@ mod _ (P : Domain × Domain) (n : ℕ) where
         (before parse-set (descend (open_at rt.Lbrace (Names P.0)))
           (before parse-dictcomp (comp.dict P).1 (comp.set P).1)) xs old i d
 
+  abbrev pub Strings : Domain
+  Strings xs old i d = Supported old i d ⊎ ((s : Parser) (j b : ℕ) → b < d → rhs P.0 n xs s j b)
+
   abbrev pub Allowed : Domain
-  Allowed xs old i d = (m : ℕ) → m + 1 ≡ d → Supported old i m ×
+  Allowed xs old i d = (m : ℕ) → m + 1 ≡ d → Strings xs old i m ×
       ((mid : Parser) → mid.tokens ≡ old.tokens → Parens xs mid i m) ×
       ((mid : Parser) → mid.tokens ≡ old.tokens → Brackets xs mid i m) ×
       ((mid : Parser) → mid.tokens ≡ old.tokens → Braces xs mid i m)

@@ -22,6 +22,8 @@ from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.Ordered use Evidence
 use Rattle.seedbed_python.specs.PrimaryEntry as entry
 from Rattle.seedbed_python.specs.PrimaryRaw use Enabled, Later as Progress
+from Rattle.seedbed_python.specs.StringDepth use cover
+from Rattle.seedbed_python.specs.StringEntry use Active as StringInput
 from Rattle.seedbed_python.specs.Subscript use Open
 from RattleGenerated.Prelude use true, Ok, List, ◌⊎◌, inl, inr, ◌≢◌
 from std.Path use ◌≡◌
@@ -76,10 +78,14 @@ mod _ (n : ℕ) (xs : List ℕ) where
           let c = b.1 u failed in
           ((n, c.0), λ v last. (n, c.1 v last))))
 
+  strings : (s : Parser) (i d : ℕ) → nested.Strings (inputs n) n xs s i d → StringInput xs s i d
+  strings s i d (inl plain) = inl plain
+  strings s i d (inr below) = inr (λ seen. cover xs d (λ t j b lt. (n, below t j b lt)) s i)
+
   pub lift : (i d : ℕ) (s : Parser) → nested.Allowed (inputs n) n xs s i d → Allowed xs s i d
   lift i d s h b depth =
       let a = h b depth in
-      (inl a.0, λ mid eq. parens mid i b (a.1 mid eq),
+      (strings s i b a.0, λ mid eq. parens mid i b (a.1 mid eq),
         (λ mid eq seen.
           let u = a.2 mid eq seen in
           (λ m e opener. names mid (i + 1) m (u.0 m e opener), λ t miss. (n, u.1 t miss))),

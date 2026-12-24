@@ -3036,6 +3036,15 @@ body and supplies the smaller index to its format loop. The index
 exists only in the proof. Expression inputs still need a witness
 for `parse_annotated_rhs` at each field that reaches it.
 
+`linked/StringDepth.antt` proves that the string parser's own depth
+budget suffices for every piece and every nested format loop. The
+hypothesis covers annotated expressions at smaller budgets, for
+every cursor and parser state. Induction on the nesting index
+supplies all four piece loops, including the switch from template
+interpolation to a nested format field. `IndexGrowth.lift` uses this
+result on nested primary and target paths. No separate limit on
+adjacent strings or nested formats is required.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.
