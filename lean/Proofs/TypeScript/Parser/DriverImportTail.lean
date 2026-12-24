@@ -21,12 +21,12 @@ private theorem cut_noMiss {a : Initial.Reply Full.Node} {pos : Nat} :
   | hit => simp [Initial.cutReply]
   | fail why => cases why <;> simp [Initial.cutReply]
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {arg : Full.Node} {attrs : Option Full.Node} {first : Initial.Derivation}
 
 theorem Ready.advance (h : Ready src s t head ctx arg attrs first) (u : full.Parser)
     (pos : Usize) (last : Initial.Derivation) (more : full.Extends t u)
-    (lo : head.q.pos.val ≤ pos.val) (hi : pos.val ≤ (specSource src).length)
+    (lo : head.q.pos.val ≤ pos.val) (hi : pos.val ≤ src.spec.bytes.length)
     (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
     Ready src s u { head with q := { head.q with pos } } ctx arg attrs (first.append last) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.wide, h.children,
@@ -36,8 +36,8 @@ theorem Ready.advance (h : Ready src s t head ctx arg attrs first) (u : full.Par
 
 theorem Ready.start_spec (h : Ready src s t head ctx arg attrs first) :
     start src t head ⦃ next out => Delivers src (head.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.importTypeTailReply (specSource src) ctx
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val)
+      (nodePost src s (Initial.prependReply first (Full.importTypeTailReply src.spec ctx
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val)
         head.start.val arg attrs head.q.pos.val))) next out ⦄ := by
   unfold start Full.importTypeTailReply Full.importQualifierReply
   apply WP.spec_bind (import_token.take_spec src t head.q.pos .Dot .Token ctx h.mode
@@ -63,9 +63,9 @@ theorem Ready.start_spec (h : Ready src s t head ctx arg attrs first) :
     all_goals rw [post]; rfl
   | Ok dot =>
     obtain ⟨_, _, middle, hit, ⟨_, rfl, _, lo, hi⟩, seen⟩ := post
-    rw [hit, Full.import_bind_hit, Full.requiredPropertyReply, Full.incremental_entity_name]
+    rw [hit, Full.import_bind_hit, Full.Read.requiredPropertyReply, Full.incremental_entity_name]
     unfold qualifier
-    apply WP.spec_bind (scanner.scan_correct src dot.stop .Normal u.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src dot.stop .Normal u.mode)
     intro item hs
     simp only [specGoal, ← mode] at hs
     rw [← hs]
@@ -99,7 +99,7 @@ theorem Ready.start_spec (h : Ready src s t head ctx arg attrs first) :
         | Ok pair =>
           obtain ⟨parsed, stop⟩ := pair
           obtain ⟨n, _, tr, entry, ⟨rfl, _, _, means⟩, tokens⟩ := post
-          have progress := Initial.Ranks.run_progress Full.grammar_checked (r := .entity_name)
+          have progress := Full.Read.run_progress Full.grammar_checked (r := .entity_name)
             rfl hi (cut_hit entry)
           rw [entry, Initial.prependReply, Initial.markReply, Initial.optReply,
             Full.import_bind_hit, Full.prependReply_append]

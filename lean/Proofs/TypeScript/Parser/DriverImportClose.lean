@@ -6,20 +6,20 @@ namespace seedbed_typescript.parser.driver.import_body
 
 open Spec.TypeScript
 
-abbrev closing (src : Slice U8) (ctx : Initial.Context) (kw : Token) (arg : Full.Node)
+abbrev closing (src : reader.Input) (ctx : Initial.Context) (kw : Token) (arg : Full.Node)
     (attrs : Option Full.Node) (pos : Nat) :=
-  Initial.bindReply (Full.typeCloseReply (specSource src) ctx pos .rightParen)
+  Initial.bindReply (Full.typeCloseReply src.spec ctx pos .rightParen)
     fun _ stop => .hit (kw, arg, attrs) stop {}
 
-abbrev deliver (src : Slice U8) (ctx : Initial.Context) (depth origin : Nat)
+abbrev deliver (src : reader.Input) (ctx : Initial.Context) (depth origin : Nat)
     (first : Initial.Derivation) (a : Initial.Reply (Token × Full.Node × Option Full.Node)) :=
   Initial.bindReply (Initial.markReply .import_type_body "parentheses" origin
     (Initial.prependReply first a)) fun (kw, arg, attrs) q =>
-      Full.importTypeTailReply (specSource src) ctx
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) depth)
+      Full.importTypeTailReply src.spec ctx
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec depth)
         kw.span.start arg attrs q
 
-structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (kw : Token) (first : Initial.Derivation) (pos : Usize) : Prop where
   mode : ctx.mode = specMode t.mode
   context : lead.q.context = full.project ctx
@@ -29,15 +29,15 @@ structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initia
   saved : lead.saved = s.log.live
   ext : full.Extends s t
   start : kw.span.start = lead.start.val
-  bounds : lead.start.val ≤ pos.val ∧ pos.val ≤ (specSource src).length
+  bounds : lead.start.val ≤ pos.val ∧ pos.val ≤ src.spec.bytes.length
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {kw : Token} {first : Initial.Derivation} {pos : Usize}
 
 theorem Ready.advance (h : Ready src s t lead ctx kw first pos) (u : full.Parser)
     (stop : Usize) (last : Initial.Derivation) (more : full.Extends t u)
-    (lo : pos.val ≤ stop.val) (hi : stop.val ≤ (specSource src).length)
+    (lo : pos.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
     (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
     Ready src s u lead ctx kw (first.append last) stop :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.wide, h.children, h.saved,
@@ -46,8 +46,8 @@ theorem Ready.advance (h : Ready src s t lead ctx kw first pos) (u : full.Parser
 
 theorem Ready.close_spec (h : Ready src s t lead ctx kw first pos) (origin : Nat)
     (i : full.NodeId) (j : Option full.NodeId) (arg : Full.Node) (attrs : Option Full.Node)
-    (means : full.Means (specSource src) t i arg)
-    (opt : full.resolveOptional (full.decode (specSource src) t.nodes.val) j = some attrs) :
+    (means : full.Means src.spec t i arg)
+    (opt : full.resolveOptional (full.decode src.spec t.nodes.val) j = some attrs) :
     close src t lead (i, j) pos ⦃ next u => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (deliver src ctx lead.q.depth.val origin first
         (closing src ctx kw arg attrs pos.val))) next u ⦄ := by

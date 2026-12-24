@@ -9,7 +9,7 @@ open Spec.TypeScript
 
 open module_statement
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
 private theorem allowed_eq (ctx : Initial.Context) (x : token.Token) :
@@ -29,9 +29,9 @@ private theorem allowed_eq (ctx : Initial.Context) (x : token.Token) :
     by_cases hb : specTokenKind x.kind = .leftBrace <;> simp [hs, hb]
 
 private theorem bare_spec (h : Ready src s t lead ctx pos first) (x : token.Token)
-    (hs : Initial.scan (specSource src) pos.val .normal ctx.mode = .ok (specToken x)) :
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x)) :
     bare t lead pos x ⦃ next u => delivers src s lead.q
-      (Initial.prependReply first (Full.sideEffectSource (specSource src) ctx lead.start.val
+      (Initial.prependReply first (Full.sideEffectSource src.spec ctx lead.start.val
         pos.val lead.q.depth.val (calls src lead.q))) next u ⦄ := by
   simp only [bare, h.context, allowed_eq, Std.bind_ok, Full.sideEffectSource, hs]
   cases Full.sideEffectStart ctx (specToken x)
@@ -46,13 +46,13 @@ private theorem bare_spec (h : Ready src s t lead ctx pos first) (x : token.Toke
 
 theorem direct_spec (h : Ready src s t lead ctx pos first) (x : token.Token)
     (kw : Token) (span : kw.span = ⟨lead.start.val, pos.val⟩)
-    (hs : Initial.scan (specSource src) pos.val .normal ctx.mode = .ok (specToken x)) :
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x)) :
     direct src t lead pos x ⦃ next u => delivers src s lead.q
-      (Full.importDirect (specSource src) ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
+      (Full.importDirect src.spec ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
         kw (specToken x) pos.val first) next u ⦄ := by
-  rw [direct, h.context, clause.import_phase_eq src t.mode ctx x h.mode, Std.bind_ok,
+  rw [direct, h.context, clause.read_import_phase_eq src t.mode ctx x h.mode, Std.bind_ok,
     Full.importDirect, span]
-  cases Full.selectImportPhase (specSource src) ctx (specToken x) with
+  cases Full.Read.selectImportPhase src.spec ctx (specToken x) with
   | ordinary | typeOnly =>
     simp only [full.projectPhase, reduceCtorEq, ↓reduceIte, Std.bind_ok, Bool.false_eq_true]
     apply WP.spec_mono (bare_spec h x hs)
@@ -65,10 +65,10 @@ theorem direct_spec (h : Ready src s t lead ctx pos first) (x : token.Token)
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨h.ext, Or.inr
         (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h.ext.2.1))⟩
-    have bounds := (Initial.scan_valid hs).1.1.bounds
+    have bounds := (reader.scan_valid hs).1.1.bounds
     have ready := h.push (stop := x.span.stop) (tr := {tokens := [specToken x]})
       (u := {t with log}) (full.Extends.append_log hv ht) bounds.1 bounds.2 (by simp [ht])
-    apply WP.spec_bind (scanner.scan_correct src x.span.stop .Normal t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src x.span.stop .Normal t.mode)
     intro item hn
     simp only [specGoal, ← h.mode] at hn
     cases item with

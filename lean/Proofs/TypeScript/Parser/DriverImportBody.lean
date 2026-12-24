@@ -5,11 +5,11 @@ namespace seedbed_typescript.parser.driver.import_body
 
 open Spec.TypeScript
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .import_type_body ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_import_type_body _ rfl, Full.importBodyReply, Full.importTypeHeadReply]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]

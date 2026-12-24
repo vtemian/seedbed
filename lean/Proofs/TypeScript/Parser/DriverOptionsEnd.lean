@@ -6,17 +6,17 @@ namespace seedbed_typescript.parser.driver.import_options
 
 open Spec.TypeScript
 
-abbrev optionsPost (src : Slice U8) := relatedPost (dispatch.AtValue (specSource src))
+abbrev optionsPost (src : reader.Input) := relatedPost (dispatch.AtValue src.spec)
 
-private theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
+private theorem close_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
     (value : full.Parsed) (v : Full.Node) (pos : Usize) (first : Initial.Derivation)
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
-    (rel : full.NodeRel (specSource src) t value v value.span.stop.val)
-    (hi : pos.val ≤ (specSource src).length)
+    (rel : full.NodeRel src.spec t value v value.span.stop.val)
+    (hi : pos.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     close src t ctx.flags.typeProbe value pos ⦃ next u => Delivers src depth (optionsPost src s
       (Initial.prependReply first (Initial.bindReply
-        (Full.typeCloseReply (specSource src) ctx pos.val .rightBrace)
+        (Full.typeCloseReply src.spec ctx pos.val .rightBrace)
         (fun _ stop => .hit v stop {})))) next u ⦄ := by
   unfold close
   apply WP.spec_bind (type_close.read_spec src t pos .RightBrace ctx hm ext.2.1 hi)
@@ -41,13 +41,13 @@ private theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.C
     refine ⟨grow, _, _, _, rfl, ⟨value, stop, rfl, rfl, rel.grow more⟩, ?_⟩
     simp [seen, ht, Initial.Derivation.append]
 
-private theorem trailing_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
+private theorem trailing_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
     (value : full.Parsed) (v : Full.Node) (first : Initial.Derivation)
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
-    (rel : full.NodeRel (specSource src) t value v value.span.stop.val)
+    (rel : full.NodeRel src.spec t value v value.span.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     trailing src t ctx.flags.typeProbe value ⦃ next u => Delivers src depth (optionsPost src s
-      (Initial.prependReply first (Full.importOptionsEnd (specSource src) ctx v
+      (Initial.prependReply first (Full.importOptionsEnd src.spec ctx v
         value.span.stop.val))) next u ⦄ := by
   unfold trailing Full.importOptionsEnd
   apply WP.spec_bind (import_token.take_spec src t value.span.stop .Comma .Token ctx hm
@@ -78,14 +78,14 @@ private theorem trailing_spec (src : Slice U8) (s t : full.Parser) (ctx : Initia
     exact close_spec src s u ctx value v span.stop (first.append tr) mode grow
       (rel.grow more) hi (by simp [seen, ht, Initial.Derivation.append])
 
-theorem finish_spec (src : Slice U8) (s t u : full.Parser) (ctx : Initial.Context)
+theorem finish_spec (src : reader.Input) (s t u : full.Parser) (ctx : Initial.Context)
     (pos : Usize) (first : Initial.Derivation) (a : Initial.Reply Full.Node) (r : Reply)
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (h : s.log.Valid) (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (hp : dispatch.StagePost (NodeValue (specSource src)) t r u a) :
+    (hp : dispatch.StagePost (NodeValue src.spec) t r u a) :
     finish src u s.log.live (pos, ctx.flags.typeProbe) r ⦃ next out => Delivers src depth
       (optionsPost src s (Initial.prependReply first
-        (Full.importOptionsAfter (specSource src) ctx pos.val a))) next out ⦄ := by
+        (Full.importOptionsAfter src.spec ctx pos.val a))) next out ⦄ := by
   obtain ⟨more, post⟩ := hp
   have grow := ext.trans more
   cases r with
