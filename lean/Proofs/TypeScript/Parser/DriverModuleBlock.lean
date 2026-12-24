@@ -140,7 +140,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have opening : left.span.start = span.start.val := congrArg Span.start hs
     erw [hit, Full.import_bind_hit, opening, WP.spec_ok]
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     exact child_spec src s t ⟨s.log.live, {q with pos := span.stop}, span.start⟩
       ctx tr mode hc h h32 ih rfl ext seen lo
 

@@ -98,7 +98,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
   cases r with
   | Err e =>
     cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok]
-    all_goals apply Delivers.tagged
+    all_goals refine Delivers.tagged _ _ _ ?_
     all_goals apply Delivers.done
     all_goals refine ⟨ext, ?_⟩
     case Miss => exact ⟨post.1, by erw [post.2]; rfl⟩
@@ -112,7 +112,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
     subst q
     have ready : Started src s t lead ctx v tr := ⟨mode, hc, h, h32, ih, ext, cursor ▸ valid, seen⟩
     erw [hit, cursor, Full.import_bind_hit, WP.spec_ok]
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     let child := {lead.q with pos := lead.pos}
     apply Delivers.call (Nat.lt_succ_self _)
       (ih t child (.Delimited .TypeParameters) ctx rfl mode hc ext.2.1)

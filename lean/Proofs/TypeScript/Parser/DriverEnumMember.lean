@@ -13,7 +13,7 @@ theorem named_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
         (q.depth.val + 1) .enum_member ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_enum_member _ rfl, Full.enumMemberReply]
   simp only [named, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
-  apply Delivers.tagged
+  refine Delivers.tagged _ _ _ ?_
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .PropertyName) ctx rfl hm hc h)
   intro r t answer
   change dispatch.StagePost (dispatch.NodeValue src.spec) s r t

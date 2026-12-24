@@ -20,7 +20,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
   cases r with
   | Err e =>
     cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok]
-    all_goals apply Delivers.tagged
+    all_goals refine Delivers.tagged _ _ _ ?_
     all_goals apply Delivers.done
     all_goals refine ⟨ext, ?_⟩
     case Miss => exact ⟨post.1, by rw [post.2]; rfl⟩
@@ -37,7 +37,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
     cases left with
     | Err e =>
       cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok]
-      all_goals apply Delivers.tagged
+      all_goals refine Delivers.tagged _ _ _ ?_
       all_goals apply Delivers.done
       all_goals refine ⟨grow, ?_⟩
       case Miss => exact False.elim (Full.import_required_noMiss result.2)

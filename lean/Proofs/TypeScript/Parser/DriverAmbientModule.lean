@@ -34,7 +34,7 @@ theorem quoted_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (c
   | Err e =>
     simp only [failed, Std.bind_ok]
     erw [WP.spec_ok]
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
