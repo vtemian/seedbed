@@ -4182,6 +4182,39 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
           evidence=native_choices.descending(calls), domain=EXPRESSION_LEVEL)
 
 
+def dict_display(target):
+    tails = {"-then-not-at-2": "inr (grind default_tactic)"}
+    for path in ("-in_err-keys", "-in_err-values", ""):
+        tail = "known.finish.ensures.model"
+        for field, add, deref in (("values", "add_list", "deref-2"), ("keys", "add_optional_list", "deref")):
+            if field == "values" and path == "-in_err-keys":
+                continue
+            failed = path == f"-in_err-{field}"
+            status, tag = ("in_err", "Err") if failed else ("in_ok", "Ok")
+            branch = f"known.{status}-{field}"
+            rest = "(refl, known.end-state)" if failed else tail
+            tail = f"""(known.borrow-{add}.new, {tag} {branch}.field-0,
+              grind only (known.{deref}.ensures.value, {branch}.is, known.{add}-{field}.ensures.model), {rest})"""
+        tails[path] = f"inl (grind default_tactic, {tail})"
+    calls = {"-in_err-found": "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"}
+    for path, tail in tails.items():
+        calls[path] = f"""inr (known.in_ok-found.field-0, known.in_ok-found.is,
+            ((known.match-found.value-field-0, known.match-found.value-field-1, known.match-found.value-field-2),
+              elim known.match-found.branch [
+                | inl way ↦ grind default_tactic
+                | inr way ↦ grind default_tactic
+              ], {tail}))"""
+    child = "parse_double_starred_kvpairs"
+    facts = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
+    for path, term in calls.items():
+        facts[path] = f"""(λ ready. inl (grind default_tactic, (known.borrow-{child}.new, known.{child}-found.result,
+          known.{child}-found.ensures.model level (ready (grind default_tactic)), {term})))"""
+    proof = native_choices.descending(facts)
+    paths(target, "parser/expression", "parse_dict", pattern_signature("parse_dict"), "DictDisplay", "Dict",
+          "dictionary_model", tuple(k for k in proof if k), MEMO_ARGS[:-1], recursive=True, label="display",
+          evidence=proof, domain=EXPRESSION_LEVEL)
+
+
 def slice_bounds(target):
     header = pattern_signature("optional_expression").removeprefix("pub(super) ")
     header = header.replace("Step<NodeId>", "Result<(Option<NodeId>, usize), ParseError>")
@@ -7352,7 +7385,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "PairRun", "DictPair", "DictGather", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "PairRun", "DictPair", "DictGather", "DictDisplay", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -7646,6 +7679,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     optional_matches(target)
     dict_pairs(target)
     dict_gather(target)
+    dict_display(target)
     slice_bounds(target)
     slice_choices(target)
     tuples(target)

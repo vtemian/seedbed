@@ -1490,6 +1490,12 @@ hit appends to both vectors. A miss or nonadvancing hit returns
 the current sequence in the state left by the child. After a
 successful loop the parser consumes one optional trailing comma.
 
+`linked/DictDisplay.antt` compares `parse_dict` at each expression
+level. A missing first entry supplies two empty vectors and the
+position after the opening brace. The parser checks the closing
+brace before storing the optional keys, then the values. Either
+allocation can fail before the dictionary node is built.
+
 `linked/DisplayInput.antt` gives the expression shortcut a recursive
 condition for ordinary tuples, lists and groups. Their elements and
 slice bounds can themselves contain displays. Each descent into an

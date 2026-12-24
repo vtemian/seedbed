@@ -1,0 +1,160 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-new, Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-Result as Computation
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.KvDict use dict_tail
+from ml.Proofs.Parser.KvDictRule use parse-dict-eq
+from ml.SeedbedPython.FunsPart001 use add-optional-list, closed-07836c1086ad as one, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart024 use parse-dict, parse_double_starred_kvpairs as gather
+from ml.SeedbedPython.Types use TokenKind-lbrace-con as lbrace, TokenKind-rbrace-con as close
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser, Goal, Store, write
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ArgumentValues use Keys, optional, code as both, NativeKeys, keys
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.DictGather use plan as pairs, Output
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, hit, deref
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, Node, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.ListActions use Model-add_optional_list
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PatternMapping use keys_slice
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.Series use matches, view
+from Rattle.seedbed_python.specs.Setup use nil
+from Rattle.seedbed_python.specs.SingleNode use Cases, select, read, scan
+from Rattle.seedbed_python.specs.SliceInput use open_at
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose
+from RattleGenerated.Prelude use List, Result, Ok, Option, Some, None, Err, [], ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Columns : Type 0
+Columns = Vec (Maybe Word) × (Vec Word × Count)
+
+abbrev code : Coded Columns
+code = Prod-coded (Vec (Maybe Word)) ⦃cα = Vec-coded ⦃cα = optional⦄⦄ (Vec Word × Count)
+    ⦃cβ = Prod-coded (Vec Word) ⦃cα = vector⦄ Count ⦃cβ = index_code⦄⦄
+
+abbrev Fields : Type 0
+Fields = List (Option rt.tree-NodeId) × Nodes × ℕ
+
+abbrev fields : Columns → Fields
+fields v = ((keys (v.0, v.1.0)).0, values v.1.0, count v.1.1)
+
+abbrev Match : Type 0
+Match = Maybe (model.seedbed_python-parser-Hit Keys)
+
+abbrev Item : Type 0
+Item = Option (rt.parser-Hit NativeKeys)
+
+abbrev parts : ℕ → Item → Fields
+parts j None = ([], [], j)
+parts j (Some h) = (h.value.0, h.value.1, h.end)
+
+abbrev split : Count → Match → Computation Columns ⦃cα = code⦄
+split q x = elim x [
+  | none ↦ returned ⦃cα = code⦄ (Vec-new (Maybe Word) ⦃cα = optional⦄, (empty, q))
+  | some z ↦ returned ⦃cα = code⦄ (z.value.0, (z.value.1, z.end))
+]
+
+split_model : (q : Count) (x : Match) (j : ℕ) → j ≡ count q → Returns code fields (split q x) (parts j (view keys x))
+split_model q none j start =
+    let blank = nil optional (project.optional project.tree-NodeId) in
+    ((Vec-new (Maybe Word) ⦃cα = optional⦄, (empty, q)), refl, λ u. (blank u, empty_eq u, start u))
+split_model q (some z) j start = ((z.value.0, (z.value.1, z.end)), refl, refl)
+
+abbrev done : ℕ → ℕ → rt.tree-OptionalNodeList → rt.tree-NodeList → Goal
+done i j a b mid new r = Finish mid new (rt.tree-NodeKind.Expr (rt.tree-Expr.Dict a b)) i (j + 1) r
+
+abbrev save : ℕ → Fields → Goal
+save i v mid new r = (t : Parser) × (x : Result rt.tree-OptionalNodeList rt.error-ParseError) ×
+    Model-add_optional_list mid t v.0 x × Passed (λ a. Store v.1 (done i v.2 a) t new r) r new t x
+
+abbrev End : Parser → Parser → ℕ → NativeStep → Fields → Type 0
+End mid new i r v = Cases mid new v.2 rt.Rbrace r (save i v mid new r)
+
+abbrev build : Count → model.Parser → Columns → Run match_code
+build p s v = choose (state_code step_code) s v.1.1 close (dict_tail s v.0 v.1.0 p v.1.1) (miss s)
+
+end_model : (mid new : Parser) (i : ℕ) (r : NativeStep) (p : Count) (s : model.Parser) (v : Columns) →
+    mid ≡ project.parser-Parser s → i ≡ count p → End mid new i r (fields v) → Agrees match_code hit (build p s v) r new
+unfolding Add Finish
+end_model mid new i r p s v same pos h =
+    let w = v.1.0 in
+    let e = v.1.1 in
+    let k = Vec-deref ⦃cT = optional⦄ v.0 in
+    let kind = λ (a : model.OptionalNodeList) (b : model.NodeList). model.NodeKind-Expr-con (model.Expr-dict-con a b) in
+    select mid new (count e) rt.Rbrace r (save i (fields v) mid new r) h s e close _ same refl refl (λ calls seen.
+      let step = consume s e close seen in
+      let plan = λ (a : model.OptionalNodeList). write (values w) (Vec-deref ⦃cT = word_code⦄ w) (deref w)
+          (done i (count e) (project.tree-OptionalNodeList a)) (λ b.
+            (λ t. bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+                (UScalar-add {ty = UScalarTy-Usize-con} e one) (finish t (kind a b) p),
+             λ t before after out eq result. with_value index_code count match_code hit _ _
+                (count e + 1) out after step (λ q at. result t (kind a b) p q eq refl pos at))) in
+      chain model.OptionalNodeList-coded match_code (λ a. (plan a).0) project.tree-OptionalNodeList hit calls.0 new r
+          (λ a. Store (values w) (done i (count e) a) calls.0 new r) (add-optional-list s k)
+          calls.1 (calls.2 s k same (keys_slice (v.0, w))) calls.3 (λ a t eq ok. (plan a).1 t calls.0 new r eq ok))
+
+abbrev resume : Count → Count → Match → model.Parser → Run match_code
+resume p q x s = bind ⦃cα = code⦄ ⦃cβ = state_code step_code⦄ (split q x) (build p s)
+
+abbrev raw : Rule
+raw src s p d = read s p lbrace (λ q. attempt (matches both) match_code (resume p q) (gather src s q d))
+
+abbrev After : Parser → Parser → ℕ → NativeStep → Item → Type 0
+After mid new i r x = (v : Fields) × (v ≡ parts (i + 1) x) × End mid new i r v
+
+abbrev Call : Evidence
+Call xs old new i d r = (mid : Parser) × (v : Output) × Model both keys gather xs old mid (i + 1) d v ×
+    (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+     ((x : Item) × (v ≡ Ok x) × After mid new i r x))
+
+mod _ (F : Domain) where
+  abbrev Need : Domain
+  Need = open_at rt.Lbrace (pairs F).1
+
+  abbrev Branch : Evidence
+  Branch xs old new i d r = Need xs old i d → Cases old new i rt.Lbrace r (Call xs old new i d r)
+
+  pub run : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Branch xs old new i d r → Claim word_code project.tree-NodeId raw Need xs old new i d r
+  run xs old new i d r h ready src s p b bytes same pos budget =
+      scan old new i rt.Lbrace r (Call xs old new i d r) (h ready) s p lbrace
+          (λ q. attempt (matches both) match_code (resume p q) (gather src s q b)) same pos refl (λ a q at.
+            let next = After a.0 new i r in
+            let pass = Passed next r new a.0 in
+            let ok : pass a.1 = elim a.3 [
+              | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+              | inr found ↦ subst pass (sym found.1) found.2
+            ] in
+            chain (matches both) match_code (resume p q) (view keys) hit a.0 new r next (gather src s q b)
+                a.1 (a.2 src s q b bytes same at budget) ok (λ x t st tail.
+                  with_value code fields match_code hit _ _ (parts (i + 1) (view keys x)) r new
+                      (split_model q x (i + 1) at) (λ v eq.
+                        end_model a.0 new i r p t v st pos (subst (End a.0 new i r) (tail.1 ∙ eq) tail.2))))
+
+  abbrev pub plan : Node
+  plan = depth word_code project.tree-NodeId (raw, Need, Branch, run)
+
+  abbrev pub Dict : Evidence
+  Dict = Claim word_code project.tree-NodeId parse-dict plan.1
+
+  pub dictionary_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Dict xs old new i d r
+  dictionary_model = prove word_code project.tree-NodeId parse-dict plan parse-dict-eq

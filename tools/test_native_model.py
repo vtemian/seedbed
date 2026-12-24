@@ -312,6 +312,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.after-match-found-2.branch", proof)
         self.assertIn("known.in_err-sequence.is", proof)
 
+    def test_dictionary_display_checks_the_closing_brace_before_allocating(self):
+        path = "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.dict_display(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_double_starred_kvpairs-found.ensures.model level"), 5)
+        self.assertEqual(proof.count("known.match-found.branch"), 4)
+        self.assertEqual(proof.count("known.add_optional_list-keys.ensures.model"), 3)
+        self.assertEqual(proof.count("known.add_list-values.ensures.model"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+
     def test_slice_range_keeps_lower_upper_and_step_errors_separate(self):
         path = "src/parser/display.rt"
         original = (native_model.link.RATTLE / path).read_text()
