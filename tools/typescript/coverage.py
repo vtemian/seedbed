@@ -22,6 +22,9 @@ FILES = (
     *(f"pending_{stage}.txt" for stage in STAGES),
 )
 PREFIXES = {"scanner": "scan_", "parser": "parse_", "check": "check_"}
+RECURSIVE = "seedbed_typescript.parser.recursive."
+ENTRY_MODULE = "Proofs.TypeScript.Parser.DriverEntries"
+ParserStages = dict[str, frozenset[str]]
 PARSER_STAGES = {
     "initial": frozenset({"initial"}),
     "full": frozenset({"full"}),
@@ -52,9 +55,17 @@ class Snapshot:
 
 def snapshot(files: dict[str, str]) -> Snapshot:
     manifest = list(csv.DictReader(files["manifest.tsv"].splitlines(), delimiter="\t"))
+    stages = {row["id"]: PARSER_STAGES[row["body"]] for row in manifest if row.get("body") in PARSER_STAGES}
     modes = {row["id"]: set(row["modes"].split(",")) for row in manifest}
     specified = {row["id"]: MODULES[row["body"]] for row in manifest if row.get("body") in MODULES}
     sources = csv.DictReader(files["sources.tsv"].splitlines(), delimiter="\t")
+    theorems = theorem_rows(modes, files["theorems.txt"], specified, stages) if "theorems.txt" in files else frozenset()
+    if "implementations.tsv" in files:
+        registry = dict(row.split("\t") for row in files["implementations.tsv"].splitlines()[1:])
+        for row in sorted(theorems):
+            key, proof, _, _ = row.split("\t")
+            if key != "-" and registry.get(key) != proof.removesuffix("_spec"):
+                raise ValueError(f"No matching implementation for {key} and {proof}")
     return Snapshot(
         modes,
         {row["source"]: row["id"] for row in sources},
@@ -63,9 +74,9 @@ def snapshot(files: dict[str, str]) -> Snapshot:
             for stage in STAGES
             if f"pending_{stage}.txt" in files
         },
-        theorem_rows(modes, files["theorems.txt"], specified) if "theorems.txt" in files else frozenset(),
+        theorems,
         specified,
-        {row["id"]: PARSER_STAGES[row["body"]] for row in manifest if row.get("body") in PARSER_STAGES},
+        stages,
     )
 
 
@@ -76,8 +87,25 @@ def require_phase(key: str, function: str, specified: dict[str, str] | None) -> 
             raise ValueError(f"Wrong phase for {key}: expected {module}.{name}, got {function}")
 
 
-def theorem_rows(modes: dict[str, set[str]], ledger: str,
-                 specified: dict[str, str] | None = None) -> frozenset[str]:
+def registration(key: str, function: str, stages: ParserStages | None) -> tuple[str, bool]:
+    plain = key.removeprefix("full/")
+    rule = plain.partition(".")[0]
+    bodies = (stages or {}).get(plain, frozenset())
+    recursive = function.startswith(RECURSIVE)
+    if key != plain and (bodies != PARSER_STAGES["shared"] or not recursive):
+        raise ValueError(f"Invalid full qualification for {key}")
+    full = key != plain or bodies == PARSER_STAGES["full"]
+    if recursive and (not full or function != RECURSIVE + "parse_" + rule):
+        raise ValueError(f"Invalid recursive entry for {key}")
+    if full and not recursive and any(
+        name.startswith(rule + ".") and "initial" in forms for name, forms in (stages or {}).items()
+    ):
+        raise ValueError(f"Missing recursive entry for {key}")
+    return rule, full
+
+
+def theorem_rows(modes: dict[str, set[str]], ledger: str, specified: dict[str, str] | None = None,
+                 parser_stages: ParserStages | None = None) -> frozenset[str]:
     header, *rows = ledger.splitlines()
     if header != "rule\tproof\tmodule\twitness" or not rows:
         raise ValueError("Invalid theorem ledger")
@@ -97,31 +125,43 @@ def theorem_rows(modes: dict[str, set[str]], ledger: str,
         function = proof.rsplit(".", 1)[-1].removesuffix("_spec")
         if not proof.startswith("seedbed_typescript.") or not module.startswith("Proofs.TypeScript."):
             raise ValueError(f"Expected a TypeScript proof {row}")
-        if witness != f"seedbed_typescript.coverage.{function}":
+        recursive = proof.startswith(RECURSIVE)
+        namespace = "recursive." if recursive else ""
+        if witness != f"seedbed_typescript.coverage.{namespace}{function}":
             raise ValueError(f"Unexpected witness for {proof}")
+        if recursive != (module == ENTRY_MODULE) or (recursive and "." not in scope):
+            raise ValueError(f"Expected explicit recursive alternatives and proof module for {proof}")
         if scope == "-":
             required.add(row)
             continue
-        rule = scope.partition(".")[0]
-        if rule not in choices or rule in rules:
+        rule = scope.removeprefix("full/").partition(".")[0]
+        if rule not in choices:
             raise ValueError(f"Unknown or duplicate rule {rule}")
-        if function not in {f"scan_{rule}", f"parse_{rule}", f"check_{rule}"} or not proof.endswith("_spec"):
-            raise ValueError(f"Mismatched function for {rule}")
         ids = choices[rule]
         if scope != rule:
             listed = scope.split(",")
             ids = set(listed)
-            if len(ids) != len(listed) or not ids <= choices[rule]:
+            if len(ids) != len(listed) or any(key.removeprefix("full/") not in choices[rule] for key in ids):
                 raise ValueError(f"Invalid or duplicate alternatives for {rule}: {scope}")
+        target = proof.removesuffix("_spec")
+        keys = {registration(key, target, parser_stages) for key in ids}
+        if len(keys) != 1:
+            raise ValueError(f"Mixed parser stages in {scope}")
+        identity = keys.pop()
+        if identity in rules:
+            raise ValueError(f"Unknown or duplicate rule {rule}")
+        if function not in {f"scan_{rule}", f"parse_{rule}", f"check_{rule}"} or not proof.endswith("_spec"):
+            raise ValueError(f"Mismatched function for {rule}")
         for key in ids:
-            require_phase(key, proof.removesuffix("_spec"), specified)
+            require_phase(key.removeprefix("full/"), target, specified)
             required.add(f"{key}\t{proof}\t{module}\t{witness}")
-        rules.add(rule)
+        rules.add(identity)
     return frozenset(required)
 
 
-def certified(modes: dict[str, set[str]], ledger: str, specified: dict[str, str] | None = None) -> set[str]:
-    rows = theorem_rows(modes, ledger, specified)
+def certified(modes: dict[str, set[str]], ledger: str, specified: dict[str, str] | None = None,
+              parser_stages: ParserStages | None = None) -> set[str]:
+    rows = theorem_rows(modes, ledger, specified, parser_stages)
     return {row.partition("\t")[0] for row in rows if not row.startswith("-\t")}
 
 
@@ -157,7 +197,8 @@ def rust_functions(files: dict[str, str]) -> set[str]:
 
 
 def implemented(ledger: str, functions: set[str], rules: set[str] | None = None,
-                specified: dict[str, str] | None = None) -> set[str]:
+                specified: dict[str, str] | None = None,
+                parser_stages: ParserStages | None = None) -> set[str]:
     header, *rows = ledger.splitlines()
     if header != "id\tfunction" or not rows:
         raise ValueError("Invalid implementation ledger")
@@ -165,15 +206,16 @@ def implemented(ledger: str, functions: set[str], rules: set[str] | None = None,
     by_rule = {}
     for row in rows:
         key, function = row.split("\t")
-        if not re.fullmatch(r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*", key) or key in alternatives:
+        if not re.fullmatch(r"(?:full/)?[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*", key) or key in alternatives:
             raise ValueError(f"Invalid or duplicate implementation ID {key}")
-        rule = key.split(".")[0]
+        entry = registration(key, function, parser_stages)
+        rule = entry[0]
         parts = function.split(".")
         if len(parts) < 3 or parts[0] != "seedbed_typescript" or parts[1] not in PREFIXES:
             raise ValueError(f"Invalid implementation path {function}")
-        if parts[-1] != PREFIXES[parts[1]] + rule or by_rule.setdefault(rule, function) != function:
+        if parts[-1] != PREFIXES[parts[1]] + rule or by_rule.setdefault(entry, function) != function:
             raise ValueError(f"Mismatched function for {key}")
-        require_phase(key, function, specified)
+        require_phase(key.removeprefix("full/"), function, specified)
         if function not in functions:
             raise ValueError(f"Missing Rust function {function} for {key}")
         alternatives.add(key)
@@ -181,13 +223,13 @@ def implemented(ledger: str, functions: set[str], rules: set[str] | None = None,
         for function in sorted(functions):
             parts = function.split(".")
             rule = parts[-1].removeprefix(PREFIXES[parts[1]])
-            if rule in rules and by_rule.get(rule) != function:
+            if rule in rules and function not in by_rule.values():
                 raise ValueError(f"Unregistered Rust function {function}")
     return alternatives
 
 
 def completed(current: Snapshot, ledger: str, functions: set[str]) -> dict[str, set[str]]:
-    proofs = certified(current.modes, ledger, current.specified)
+    proofs = certified(current.modes, ledger, current.specified, current.parser_stages)
     return {"spec": set(current.specified), "functions": functions, "proofs": proofs}
 
 
@@ -236,6 +278,11 @@ def check(current: Snapshot, completed: dict[str, set[str]], prior: Snapshot | N
     if prior:
         helpers = {"-\t" + row.partition("\t")[2] for row in current.theorems}
         for theorem in sorted(prior.theorems - current.theorems - helpers):
+            key, _, evidence = theorem.partition("\t")
+            if (prior.parser_stages.get(key) == PARSER_STAGES["full"]
+                    and current.parser_stages.get(key) == PARSER_STAGES["shared"]
+                    and f"full/{key}\t{evidence}" in current.theorems):
+                continue
             errors.append(f"Lost required theorem {theorem}")
         for key, modes in prior.modes.items():
             if not modes <= current.modes.get(key, set()):
@@ -259,7 +306,8 @@ def main() -> int:
         for path in tracked.split("\0") if path.endswith(".rs")
     }
     rules = {key.split(".")[0] for key in current.modes}
-    functions = implemented(files["implementations.tsv"], rust_functions(sources), rules, current.specified)
+    functions = implemented(files["implementations.tsv"], rust_functions(sources), rules,
+                            current.specified, current.parser_stages)
     errors = check(current, completed(current, files["theorems.txt"], functions), baseline(ROOT))
     for error in errors:
         print(error, file=sys.stderr)

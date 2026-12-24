@@ -110,6 +110,113 @@ class CertificateTests(unittest.TestCase):
                 certified({f"{self.rule}.lf": {"ts", "tsx"}}, self.header + self.helper + invalid)
 
 
+class RecursiveLedgerTests(unittest.TestCase):
+    child = "primary_expression.class"
+    initial = "primary_expression.integer"
+    full = f"full/{NAME}"
+    parser = "seedbed_typescript.parser.recursive.parse_primary_expression"
+    stages = {
+        NAME: frozenset({"initial", "full"}),
+        child: frozenset({"full"}),
+        initial: frozenset({"initial"}),
+    }
+
+    def certificates(self, scope: str) -> set[str]:
+        modes = {key: {"ts", "tsx"} for key in self.stages}
+        ledger = (
+            CertificateTests.header
+            + f"{NAME},{self.initial}\t{PRIMARY}_spec\tProofs.TypeScript.Parser.Primary\t"
+            "seedbed_typescript.coverage.parse_primary_expression\n"
+            + f"{scope}\t{self.parser}_spec\tProofs.TypeScript.Parser.DriverEntries\t"
+            "seedbed_typescript.coverage.recursive.parse_primary_expression\n"
+        )
+        return certified(modes, ledger, parser_stages=self.stages)
+
+    def implementations(self, full: str, function: str) -> set[str]:
+        rows = [(NAME, PRIMARY), (self.initial, PRIMARY), (self.child, self.parser), (full, function)]
+        ledger = ImplementationTests.header + "".join(f"{key}\t{fn}\n" for key, fn in rows)
+        return implemented(ledger, {PRIMARY, self.parser, function}, {"primary_expression"},
+                           parser_stages=self.stages)
+
+    def test_exact_bodies_with_and_without_shared_alternatives(self) -> None:
+        expected = {*self.stages, self.full}
+        self.assertEqual(self.certificates(f"{self.full},{self.child}"), expected)
+        self.assertEqual(self.implementations(self.full, self.parser), expected)
+        registry = f"{self.child}\t{self.parser}\n{self.initial}\t{PRIMARY}\n"
+        self.assertEqual(implemented(ImplementationTests.header + registry,
+                                     {PRIMARY, self.parser}, {"primary_expression"},
+                                     parser_stages=self.stages), {self.initial, self.child})
+
+    def test_wrong_stage_or_mixed_scope(self) -> None:
+        for scope in [NAME, self.initial, f"full/{self.child}", f"full/{self.initial}",
+                      "primary_expression", f"{self.full},{NAME}", f"{self.full},{self.full}"]:
+            with self.subTest(scope=scope), self.assertRaises(ValueError):
+                self.certificates(scope)
+        for key, function in [(self.full, PRIMARY), (f"full/{self.child}", self.parser),
+                              (f"full/{self.initial}", self.parser), (NAME, self.parser)]:
+            with self.subTest(key=key, function=function), self.assertRaises(ValueError):
+                self.implementations(key, function)
+
+    def test_disjoint_initial_and_full_scopes(self) -> None:
+        modes = {"type.number": {"ts"}, "type.conditional": {"ts"}}
+        stages = {"type.number": frozenset({"initial"}), "type.conditional": frozenset({"full"})}
+        initial = "seedbed_typescript.parser.types.parse_type"
+        recursive = "seedbed_typescript.parser.recursive.parse_type"
+        proof = (f"type.number\t{initial}_spec\tProofs.TypeScript.Parser.Types\t"
+                 "seedbed_typescript.coverage.parse_type\n")
+        late = (f"type.conditional\t{recursive}_spec\tProofs.TypeScript.Parser.DriverEntries\t"
+                "seedbed_typescript.coverage.recursive.parse_type\n")
+        header = CertificateTests.header
+        self.assertEqual(certified(modes, header + proof + late, parser_stages=stages), set(modes))
+        invalid = [
+            late.replace("type.conditional", "full/type.conditional"),
+            late.replace("type.conditional", "type"),
+            late.replace("type.conditional", "-"),
+            late.replace(".DriverEntries", ".Types"),
+            late.replace("coverage.recursive.", "coverage."),
+            late.replace(".recursive.parse_type_spec", ".recursive.parse_other_spec"),
+            proof.replace(".Types", ".DriverEntries"),
+            proof.replace("type.number", "type.conditional"),
+        ]
+        for row in invalid:
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                certified(modes, header + row, parser_stages=stages)
+        registry = ImplementationTests.header + f"type.number\t{initial}\ntype.conditional\t{recursive}\n"
+        self.assertEqual(implemented(registry, {initial, recursive}, {"type"},
+                                     parser_stages=stages), set(modes))
+        with self.assertRaisesRegex(ValueError, "Unregistered Rust function"):
+            implemented(registry, {initial, recursive, "seedbed_typescript.parser.extra.parse_type"},
+                        {"type"}, parser_stages=stages)
+
+    def test_proof_and_implementation_must_name_the_same_function(self) -> None:
+        leaf = "seedbed_typescript.parser.primary.parse_binding_identifier"
+        row = (f"binding_identifier\t{leaf}_spec\tProofs.TypeScript.Parser.FullNames\t"
+               "seedbed_typescript.coverage.parse_binding_identifier\n")
+        files = {
+            "manifest.tsv": "id\tmodes\towner\tbody\tedges\nbinding_identifier.name\tts\t22\tfull\t-\n",
+            "sources.tsv": "source\tid\n",
+            "theorems.txt": CertificateTests.header + CertificateTests.helper + row,
+            "implementations.tsv": ImplementationTests.header + f"binding_identifier.name\t{leaf}\n",
+        }
+        self.assertEqual(len(snapshot(files).theorems), 2)
+        files["implementations.tsv"] = files["implementations.tsv"].replace(".primary.", ".other.")
+        with self.assertRaisesRegex(ValueError, "No matching implementation"):
+            snapshot(files)
+
+    def test_retains_early_and_late_evidence_separately(self) -> None:
+        modes = {NAME: {"ts", "tsx"}}
+        row = (f"{NAME}\t{self.parser}_spec\tProofs.TypeScript.Parser.DriverEntries\t"
+               "seedbed_typescript.coverage.recursive.parse_primary_expression")
+        previous = Snapshot(modes, {}, {}, frozenset({row}),
+                            parser_stages={NAME: frozenset({"full"})})
+        current = Snapshot(modes, {}, {stage: [] for stage in STAGES},
+                           frozenset({"full/" + row}), parser_stages={NAME: self.stages[NAME]})
+        done = {"spec": {NAME}, "functions": {NAME, self.full}, "proofs": {NAME, self.full}}
+        self.assertEqual(check(current, done, previous), [])
+        current.theorems = frozenset({row.replace(".recursive.", ".primary.")})
+        self.assertEqual(check(current, done, previous), [f"Lost required theorem {row}"])
+
+
 class ManifestTests(unittest.TestCase):
     line = "line_terminator_sequence.lf"
     ledger = CertificateTests.header + CertificateTests.row
