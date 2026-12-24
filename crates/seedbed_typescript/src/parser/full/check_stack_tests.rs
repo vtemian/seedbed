@@ -1,4 +1,6 @@
-use core::cell::{Cell, RefCell};
+extern crate std;
+
+use std::sync::Mutex;
 
 use super::{
     Cursor, Edge, Handle, Issue, Limit, NodeId, Role, Span, Stack, Vec, View, earlier, walk,
@@ -22,7 +24,7 @@ fn edge(child: Handle, role: usize, slot: usize, item: usize) -> Edge {
 }
 
 struct Sample {
-    visits: RefCell<Vec<Record>>,
+    visits: Mutex<Vec<Record>>,
 }
 
 impl View for Sample {
@@ -56,9 +58,9 @@ impl View for Sample {
             } => (2, Some(issue(91, 4, 5))),
             Handle::Arena(NodeId(4)) => (3, Some(issue(85, 4, 4 + path.depth()))),
             Handle::Eof => (4, Some(issue(85, 4, 4))),
-            _ => (5, Some(issue(0, 0, 0))),
+            Handle::Arena(_) | Handle::Virtual { .. } => panic!("unexpected node"),
         };
-        self.visits.borrow_mut().push((tag, role(0), role(1)));
+        self.visits.lock().unwrap().push((tag, role(0), role(1)));
         assert!(path.ancestor(path.depth()).is_none());
         assert!(path.ancestor(usize::MAX).is_none());
         earlier(best, hit)
@@ -68,7 +70,7 @@ impl View for Sample {
 #[test]
 fn restored_paths_and_stable_winner() {
     let sample = Sample {
-        visits: RefCell::new(Vec::new()),
+        visits: Mutex::new(Vec::new()),
     };
     assert!(matches!(
         walk(&sample, 2),
@@ -78,7 +80,7 @@ fn restored_paths_and_stable_winner() {
         }))
     ));
     assert_eq!(
-        *sample.visits.borrow(),
+        *sample.visits.lock().unwrap(),
         [
             (0, None, None),
             (1, Some(1), None),
@@ -93,16 +95,17 @@ fn restored_paths_and_stable_winner() {
 struct Tree {
     width: usize,
     depth: usize,
-    edges: Cell<usize>,
-    visits: Cell<usize>,
+    edges: Mutex<usize>,
+    visits: Mutex<usize>,
 }
 
 impl View for Tree {
     fn next(&self, parent: Handle, cursor: Cursor) -> Option<Edge> {
-        self.edges.set(self.edges.get() + 1);
+        *self.edges.lock().unwrap() += 1;
         let level = match parent {
             Handle::Arena(NodeId(n)) => n,
-            _ => 0,
+            Handle::Source => 0,
+            Handle::Eof | Handle::Virtual { .. } => panic!("unexpected node"),
         };
         if level == self.depth || cursor.item == self.width {
             return None;
@@ -116,7 +119,7 @@ impl View for Tree {
     }
 
     fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        self.visits.set(self.visits.get() + 1);
+        *self.visits.lock().unwrap() += 1;
         if let Handle::Arena(NodeId(n)) = node {
             assert_eq!(path.depth(), n);
         }
@@ -130,21 +133,21 @@ fn one_cursor_advance_per_edge_and_one_end_per_node() {
         let tree = Tree {
             width,
             depth,
-            edges: Cell::new(0),
-            visits: Cell::new(0),
+            edges: Mutex::new(0),
+            visits: Mutex::new(0),
         };
         assert!(matches!(walk(&tree, depth), Ok(None)));
         let visits = 1 + width * depth;
-        assert_eq!(tree.edges.get(), 2 * visits - 1);
-        assert_eq!(tree.visits.get(), visits);
+        assert_eq!(tree.edges.into_inner().unwrap(), 2 * visits - 1);
+        assert_eq!(tree.visits.into_inner().unwrap(), visits);
     }
 }
 
 #[test]
 fn exhaustion_takes_precedence_over_prefix_diagnostic() {
     let sample = Sample {
-        visits: RefCell::new(Vec::new()),
+        visits: Mutex::new(Vec::new()),
     };
     assert!(matches!(walk(&sample, 1), Err(Limit::Capacity)));
-    assert_eq!(sample.visits.borrow().len(), 2);
+    assert_eq!(sample.visits.lock().unwrap().len(), 2);
 }
