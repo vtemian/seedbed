@@ -73,6 +73,15 @@ Allowing one less unit in the common entry condition broke the proof of
 `ready`. This checks the derivation of the bound, without claiming it is
 minimal.
 
+[GoalConvergence](specs/GoalConvergence.antt) compares two calls with the
+same [entry](specs/GoalEntry.antt), including the parser state and rule
+parameters. If both calls return ordinary results, their final states
+and return values agree, even at different limits. A depth failure
+excludes an ordinary answer at any smaller or equal limit. The prefix
+cases above have no such uniqueness claim. [NestedProductions](specs/NestedProductions.antt)
+applies the rule theorems to calls reached in an accepted program and
+retains the type decision at each visited type entry.
+
 The [checked-file theorem](specs/CheckedFile.antt) is the `verified`
 postcondition of [parse_checked](src/check.rt). It combines the unique
 raw tokenization and initial selection with exact grammar agreement,
@@ -1448,7 +1457,33 @@ depth cap. [Links](specs/Links.antt) uses that same relation at 256 for the pars
 at any cap is a run at every greater or equal cap. The goal fixes the arguments, final state
 and result, including diagnostics. Each child comes from the earlier run and the local step
 proves it ordinary before recursion. Reversing the cap comparison broke this proof.
-This gives existence of the same run outcome. Uniqueness at arbitrary caps is a separate claim.
+The two directions of visit coverage are `trace` and `forward`.
+A [visit](specs/Induction.antt) follows a particular child of a grammar
+derivation. That child may be a failed speculative call. Replaying a
+call at a larger limit preserves every visited goal, including its inputs,
+output and status. Every replayed visit has a matching original visit.
+For an ordinary root this rules out hidden depth failures throughout
+the derivation.
+
+The [local proof](specs/Replay.antt) records which original child
+requirement justifies each replayed child. For each original requirement
+it gives a replayed one mapping back to that exact witness. This equality
+matters because two requirements for the same goal can select different
+subtrees. [StatementReplay](specs/StatementReplay.antt) uses the uniqueness
+of proofs of a natural number inequality when the depth limit changes.
+Omitting the equality from the recursive step broke `forward`.
+
+[PassProduction](specs/PassProduction.antt) covers the completed prefix
+and the final failed or stalled statement, if present. Each ordinary
+statement carries the visit proofs above. The `stages` contracts on
+`parse` and `parse_checked` give [these guarantees](specs/RouteProduction.antt)
+for the preview, optional await probe and final pass. An ordinary
+public result implies that all those passes were ordinary. Even when
+the parser discards a trial tree the proof keeps that pass's own entry
+state. Substituting the preview state for the probe state failed the proof.
+These results concern the linked grammar calls recorded by
+[Derivations](specs/Derivations.antt). They do not model compiled machine
+instructions, stack consumption or allocation failure.
 
 [PredictionReplay](specs/PredictionReplay.antt) transports a function-type
 lookahead answer to every larger cap. It retains a binding attempt even
@@ -2211,6 +2246,19 @@ the child runs. All six exits of the two loops carry the resulting
 postconditions. Substituting a bar for the ampersand, changing the union
 node kind to 194 or wrapping a lone unmarked type broke verification.
 
+[ConstituentAgreement](specs/ConstituentAgreement.antt) connects the
+compiler's callable guard and diagnostic table to every constituent
+of both series. A leading separator or a separator before the next
+operand triggers the test. An inner `&` chooses the intersection diagnostic
+even after a union separator. The compiler tests cover function and
+constructor signatures, leading trivia and missing return types.
+All four exits of `parse_constituent` carry the rule, including failure
+during a speculative binding. Swapping the two constructor codes broke
+both directions of agreement. Using the first token start in place of
+the full start broke both diagnostic proofs. The parenthesized probe
+still uses the local parameter and binding rules. Rattle returns a first
+diagnostic where the compiler also constructs a recovered signature.
+
 [TypeProduction](specs/TypeProduction.antt) gives the actual `parse_type`
 return at budget 256 a unique final state and result for this grammar.
 A result other than depth exhaustion agrees with every larger budget and
@@ -2218,8 +2266,8 @@ with every other budget that avoids exhaustion. The entry condition
 `Ready cap 3 a` suffices to rule out exhaustion. For any valid, fresh
 cursor state the theorem constructs a stable result at the starting depth
 plus seven plus eight times the byte length. Successful tree interpretation
-requires a well-formed incoming node prefix. These theorems use the existing
-rules for callable types, constituent parsing and recursive calls. They
+requires a well-formed incoming node prefix. These theorems use the local
+rules for callable types and recursive calls. They
 do not establish equivalence to compiler error recovery.
 
 [TypeStepProof](specs/TypeStepProof.antt) compares one level of
