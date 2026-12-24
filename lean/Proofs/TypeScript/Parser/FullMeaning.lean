@@ -761,6 +761,34 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (Full.BinaryOp.all.find? (fun op => specTokenKind key == op.token)).map fun op =>
         .mk span op.kind (by cases op <;> exact .nil) flags
     | .MetaProperty k i => (resolve t i).bind fun child => decodeMeta k child span flags
+    | .JsxOpeningElement tagId types attrs =>
+      (resolve t tagId).bind fun tag => (resolveOptionalItems src t types).bind fun args =>
+        (resolve t attrs).map fun props =>
+          .mk span .jsxOpeningElement (.child tag (.optionalMany args (.child props .nil))) flags
+    | .JsxSelfClosingElement tagId types attrs =>
+      (resolve t tagId).bind fun tag => (resolveOptionalItems src t types).bind fun args =>
+        (resolve t attrs).map fun props =>
+          .mk span .jsxSelfClosingElement (.child tag (.optionalMany args (.child props .nil))) flags
+    | .JsxElement head xs last =>
+      (resolve t head).bind fun first => (resolveItems src t xs).bind fun children =>
+        (resolve t last).map fun closing =>
+          .mk span .jsxElement (.child first (.many children (.child closing .nil))) flags
+    | .JsxFragment head xs last =>
+      (resolve t head).bind fun first => (resolveItems src t xs).bind fun children =>
+        (resolve t last).map fun closing =>
+          .mk span .jsxFragment (.child first (.many children (.child closing .nil))) flags
+    | .JsxExpression dots e =>
+      (resolveOptional t dots).bind fun marker => (resolveOptional t e).map fun value =>
+        .mk span .jsxExpression (.optional marker (.optional value .nil)) flags
+    | .JsxAttributes xs =>
+      (resolveItems src t xs).map fun props => .mk span .jsxAttributes (.many props .nil) flags
+    | .JsxAttribute tagId init =>
+      (resolve t tagId).bind fun key => (resolveOptional t init).map fun value =>
+        .mk span .jsxAttribute (.child key (.optional value .nil)) flags
+    | .JsxSpreadAttribute id =>
+      (resolve t id).map fun value => .mk span .jsxSpreadAttribute (.child value .nil) flags
+    | .JsxText white =>
+      some (.mk span .jsxText (.derived (.flag white .nil)) flags)
     | .JsxOpeningFragment => some (.mk span .jsxOpeningFragment .nil flags)
     | .JsxClosingFragment => some (.mk span .jsxClosingFragment .nil flags)
     | .JsxNamespacedName ns i =>

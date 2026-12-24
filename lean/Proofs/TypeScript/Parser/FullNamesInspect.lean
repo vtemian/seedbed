@@ -56,7 +56,7 @@ private inductive Family where
 
 private def family : full.Kind → Family
   | .ModifiedDeclaration .. => .signature
-  | .ModuleBlock .. => .statement
+  | .ModuleBlock .. | .JsxAttributes .. => .statement
   | .ClassDeclaration .. | .ClassExpression .. | .ModifiedClassMember .. |
     .ClassStaticBlockDeclaration .. | .Constructor .. | .PropertyDeclaration .. => .classes
   | .ModifiedTypeMember .. | .SimpleArrow .. | .ParenArrow .. | .IndexSignature .. |
@@ -402,7 +402,7 @@ private theorem inspect_statement {src : Source} {t : Table} {table : full.Table
       simpa [Full.Fields.children] using! h.optional hi
     case VariableDeclarationList | CaseBlock | DefaultClause |
         NamedImports | NamedExports | ArrayBindingPattern | ObjectBindingPattern |
-        ModuleBlock |
+        ModuleBlock | JsxAttributes |
         Block |
         ArrayLiteralExpression | ObjectLiteralExpression | TupleType | TypeLiteral |
         IntersectionType | UnionType | ImportAttributes | HeritageClause =>
@@ -427,7 +427,7 @@ private theorem inspect_other {src : Source} {t : Table} {table : full.Table} {n
   split at hd
   next =>
     cases kind <;> try contradiction
-    all_goals simp only [inspect, module_status, compound, named, name_eq, action_eq, optional_eq, items_eq,
+    all_goals simp only [inspect, module_status, compound, named, jsx_status, name_eq, action_eq, optional_eq, items_eq,
       optional_items_eq, child_eq, join_eq, plain_eq, Std.bind_ok, WP.spec_ok]
     case Optional =>
       obtain ⟨_, hl, rest⟩ := Option.bind_eq_some_iff.mp hd
@@ -598,7 +598,28 @@ private theorem inspect_other {src : Source} {t : Table} {table : full.Table} {n
       simpa [Full.Fields.children, show (Full.Kind.newExpression != Full.Kind.identifier) = true by rfl,
         ← Bool.and_assoc, Full.Node.callTarget_complete] using!
         (h.child ha).combine (h.optionalItems hb)
-    case ImportClause | YieldExpression =>
+    case JsxOpeningElement | JsxSelfClosingElement =>
+      obtain ⟨_, hn, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, ht, last⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, ha, rfl⟩ := Option.map_eq_some_iff.mp last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using!
+        (h.child hn).combine ((h.optionalItems ht).combine (h.child ha))
+    case JsxElement | JsxFragment =>
+      obtain ⟨_, ho, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hi, last⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hc, rfl⟩ := Option.map_eq_some_iff.mp last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child ho).combine ((h.items hi).combine (h.child hc))
+    case JsxAttribute =>
+      obtain ⟨_, hn, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child hn).combine (h.optional hi)
+    case JsxExpression | ImportClause | YieldExpression =>
       obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
       apply matches_plain rfl

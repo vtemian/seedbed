@@ -97,7 +97,7 @@ theorem action_eq (t : Table) (q : Option NodeId) (a : Access) :
 theorem inspect_total (t : Table) (n : full.Node) : inspect t n ⦃ _ => True ⦄ := by
   obtain ⟨span, ctx, kind⟩ := n
   cases kind <;> simp only [inspect, declaration, parameters, statement, compound, arrow, callable, function_status, signature, named, name_eq, action_eq,
-    object_member, object_status, module_status,
+    object_member, object_status, module_status, jsx_status,
     optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq, parameter_eq,
     Std.bind_ok, WP.spec_ok]
 
