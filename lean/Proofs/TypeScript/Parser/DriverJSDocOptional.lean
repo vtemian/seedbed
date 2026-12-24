@@ -104,10 +104,11 @@ theorem ends_optional_spec {item : cursor.Read} {pos stop : Nat} {x : dispatch.V
     ends_optional s item.node ⦃ flag => flag = v.endsWithOptionalType ⦄ := by
   obtain ⟨_, eq, valid⟩ := cursor.unpack_spec h.1 hi
   rw [hx] at eq
-  cases eq
+  cases Option.some.inj (Result.ok_injective eq)
   obtain ⟨_, p, ⟨span, context, tag⟩, «name», ty, kind, found, de⟩ := h
   have same : item.node = p := by
-    rcases kind with rfl | ⟨k, rfl⟩ <;> rw [cursor.unpack] at hx <;> cases hx <;> rfl
+    rcases kind with rfl | ⟨k, rfl⟩ <;> rw [cursor.unpack] at hx <;>
+      cases Option.some.inj (Result.ok_injective hx) <;> rfl
   change tag = _ at de
   subst tag
   obtain ⟨n, lookup, decode⟩ := valid.node_rel.2.2.lookup
@@ -122,7 +123,7 @@ theorem ends_optional_spec {item : cursor.Read} {pos stop : Nat} {x : dispatch.V
   next =>
     obtain ⟨_, _, child⟩ := Option.bind_eq_some_iff.mp decode
     obtain ⟨_, resolved, rfl⟩ := Option.map_eq_some_iff.mp child
-    exact is_optional_spec (full.resolve_child (a := s) (parent := p.id) resolved).2
+    exact is_optional_spec (full.resolve_child (a := s) (parent := item.node.id) resolved).2
   next => contradiction
 
 end seedbed_typescript.parser.driver.jsdoc_parameters
