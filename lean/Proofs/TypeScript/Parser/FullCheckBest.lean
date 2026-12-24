@@ -16,9 +16,9 @@ inductive Winner : Option Issue → Full.Best → Prop
   | some {x : Issue} {i : Full.SyntaxIssue} (hit : x.Rel i) : Winner (some x) (some i)
 
 theorem Winner.hit {env : Full.CheckEnv} {v : Full.Visit} {p : Usize} {c : Full.SyntaxCheck}
-    {s : text.Span} (index : Full.syntaxChecks[p.val]? = some c)
-    (reported : c.run env v = some (specSpan s)) :
-    Winner (some ⟨p, s⟩) (Full.SyntaxCheck.issue env v (c, p.val)) := by
+    {s : text.Span} (index : Full.syntaxChecks[p.val]? = Option.some c)
+    (reported : c.run env v = Option.some (specSpan s)) :
+    Winner (Option.some ⟨p, s⟩) (Full.SyntaxCheck.issue env v (c, p.val)) := by
   simp only [Full.SyntaxCheck.issue, reported, Option.map_some]
   apply Winner.some
   refine ⟨rfl, rfl, ?_⟩
@@ -40,14 +40,14 @@ theorem earlier_spec {l r : Option Issue} {a b : Full.Best}
       simp only [earlier, Full.earlier]
       split
       · split
-        · rw [if_pos (key.mpr (Or.inr ⟨by scalar_tac, by scalar_tac⟩)), WP.spec_ok]
+        · rw [ite_eq_left (key.mpr (Or.inr ⟨by scalar_tac, by scalar_tac⟩)), WP.spec_ok]
           exact Winner.some hx
-        · rw [if_neg (mt key.mp (by rintro (h | ⟨_, h⟩) <;> scalar_tac)), WP.spec_ok]
+        · rw [ite_eq_right (mt key.mp (by rintro (h | ⟨_, h⟩) <;> scalar_tac)), WP.spec_ok]
           exact Winner.some hy
       · split
-        · rw [if_pos (key.mpr (Or.inl (by scalar_tac))), WP.spec_ok]
+        · rw [ite_eq_left (key.mpr (Or.inl (by scalar_tac))), WP.spec_ok]
           exact Winner.some hx
-        · rw [if_neg (mt key.mp (by rintro (h | ⟨h, _⟩) <;> scalar_tac)), WP.spec_ok]
+        · rw [ite_eq_right (mt key.mp (by rintro (h | ⟨h, _⟩) <;> scalar_tac)), WP.spec_ok]
           exact Winner.some hy
 
 theorem record_spec {env : Full.CheckEnv} {v : Full.Visit} {p : Usize} {c : Full.SyntaxCheck}

@@ -69,7 +69,7 @@ theorem pop_spec (s : Stack) {xs : List Frame} (h : s.Holds xs) :
       List.reverse_append] at old
     obtain ⟨head, tail⟩ := List.cons.inj old
     step as ⟨x, hx⟩
-    exact ⟨congrArg some (hx.trans head), ⟨index.le, tail⟩, rfl⟩
+    exact ⟨congrArg some (hx.trans head), index.le, tail⟩
 
 theorem ancestor_spec (s : Stack) (distance : Usize) {xs : List Frame} (h : s.Holds xs) :
     ancestor s distance ⦃ r => r = xs[distance.val]? ⦄ := by
@@ -84,7 +84,9 @@ theorem ancestor_spec (s : Stack) (distance : Usize) {xs : List Frame} (h : s.Ho
     step as ⟨i, hi⟩
     have inRange : i.val < s.slots.val.length := by scalar_tac
     step as ⟨x, hx⟩
-    rw [List.getElem?_eq_getElem near, hx, ← h.2, frames, List.getElem_reverse, List.getElem_take]
+    rw [← h.2] at near ⊢
+    unfold frames at near ⊢
+    rw [List.getElem?_eq_getElem near, hx, List.getElem_reverse, List.getElem_take]
     congr 2
     simp only [List.length_take, Nat.min_eq_left fit]
     scalar_tac
