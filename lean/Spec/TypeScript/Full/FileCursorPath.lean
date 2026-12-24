@@ -43,7 +43,7 @@ theorem firstPath_of_success (hp : pos ≤ src.length)
       cases he : firstElement kind pos hp with
       | error => rw [he] at ok; cases ok
       | ok item =>
-        rw [he] at ok
+        simp only [he] at ok
         cases hr : firstPass src kind item.val.item.stop item.val.item.progress.2 with
         | error => rw [hr] at ok; cases ok
         | ok ys =>
