@@ -3459,6 +3459,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("unicode_marker-returns-clause-model known = marker_model known.args.source.now known.args.range _",
                       self.lib.read_text())
 
+    def test_string_start_passes_a_miss_to_the_plain_string_rule(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.string_start(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", linked).split())
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-found", "-in-Some", ""):
+            body = proof.split(f"string_part-returns{suffix}-clause-opening known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_fstring-found.ensures.opening", body)
+            self.assertEqual("known.parse_string.ensures.model" in body, not suffix)
+            self.assertEqual("known.parse_string.ensures.opening" in body, not suffix)
+        for name in ("parse_fstring", "parse_tstring"):
+            body = proof.split(f"{name}-returns-in_err-budget-clause-opening known =", 1)[1].split("\n\n", 1)[0]
+            self.assertNotIn("known.at.", body)
+            self.assertNotIn("known.tstring_raw.", body)
+        self.assertIn("known.tstring_raw.ensures.opening", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

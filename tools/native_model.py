@@ -4587,6 +4587,37 @@ def name_actions(target):
           evidence={**skip, "-in_err-name": called, "": called})
 
 
+def string_start(target):
+    def link_start(name, model, proof, facts, args=MEMO_ARGS[:-1], recursive=True):
+        header = native_atoms.signature(name) if name == "string_part" else pattern_signature(name)
+        paths(target, "parser/string", name, header, "StringStart", model, proof, tuple(k for k in facts if k),
+              args, recursive=recursive, evidence=facts, label="opening")
+
+    seen = "grind only (known.at.ensures.value, known.if-not-at.is)"
+    plain = dict.fromkeys(("-in_err-descend", "-then-not-at", "-in_err-node"), "(inr (grind default_tactic))")
+    plain[""] = f"(inl ({seen}))"
+    link_start("parse_string", "Plain", "plain_start", plain, ("state.old", "pos"), False)
+    paths_after_open = ("-in_err-sequence", "-then-not-at-2", "-in_err-values", "-in_err-list", "")
+    raw = dict.fromkeys(paths_after_open, f"(inl ({seen}))")
+    raw["-then-not-at"] = "(inr (grind default_tactic))"
+    link_start("tstring_raw", "Raw", "raw_template_start", raw, ("state.old", "state.new", "pos"))
+    link_start("parse_tstring", "Template", "template_start",
+               native_choices.descending({"": "known.tstring_raw.ensures.opening"}))
+    formatted = dict.fromkeys(paths_after_open, f"(λ away. absurd (away ({seen})))")
+    formatted["-then-not-at"] = "(λ _. grind default_tactic)"
+    link_start("parse_fstring", "Formatted", "formatted_start", native_choices.descending(formatted))
+
+    start = "(known.parse_fstring-found.ensures.opening ready)"
+    cases = choice_evidence("parse_fstring", "known.parse_string.ensures.model", start + ".0")
+    proof = {
+        "-in_err-found": f"(λ ready. ({cases['-in_err-found']}, grind default_tactic))",
+        "-in-Some": f"(λ ready. absurd ({start}.1 known.in-Some.field-0 (grind default_tactic)))",
+        "": f"""(λ ready. ({cases[""]}, λ away. known.parse_string.ensures.opening
+            (λ bad. away (grind only (known.parse_fstring-found.ensures.frame.0, bad)))))""",
+    }
+    link_start("string_part", "Part", "string_part_model", proof)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -6384,7 +6415,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
-               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
+               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
@@ -6560,6 +6591,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     prefix_has(target)
     unicode_marker(target)
     string_node(target)
+    string_start(target)
     numeric_kind(target)
     numbers(target)
     signed_numbers(target)

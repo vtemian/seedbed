@@ -2788,6 +2788,12 @@ optional marker. The proof compares the entire state after allocation
 and propagates an allocation error. On success the cursor advances
 by one token and the returned ID names the new constant.
 
+`linked/StringStart.antt` compares `parse_fstring` and
+`parse_tstring` on depth exhaustion or absence of the respective
+opener. Under the same condition for formatted strings, `string_part`
+propagates the error or retries `parse_string` in the returned state.
+A successful retry requires a plain `String` token.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current
