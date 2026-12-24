@@ -1137,6 +1137,84 @@ export function callableGuard(parser) {
   return { angle, paren, abstract, construct, union: row(fn, ctor), intersection: row(intersectionFn, intersectionCtor) }
 }
 
+export function typeOperators(parser) {
+  const k = ts.SyntaxKind
+  const prefix = [k.KeyOfKeyword, k.UniqueKeyword, k.ReadonlyKeyword]
+  const infer = k.InferKeyword
+  const bang = k.ExclamationToken
+  const question = k.QuestionToken
+  const open = k.OpenBracketToken
+  const close = k.CloseBracketToken
+  const check = (name, body) => checkProduction(parser, name, '', body)
+  check('parseTypeOperatorOrHigher', `
+    const operator = token();
+    switch (operator) {
+      case ${prefix[0]}:
+      case ${prefix[1]}:
+      case ${prefix[2]}:
+        return parseTypeOperator(operator);
+      case ${infer}:
+        return parseInferType();
+    }
+    return allowConditionalTypesAnd(parsePostfixTypeOrHigher);`)
+  checkProduction(parser, 'parseTypeOperator', 'operator', `
+    const pos = getNodePos();
+    parseExpected(operator);
+    return finishNode(factory2.createTypeOperatorNode(operator, parseTypeOperatorOrHigher()), pos);`)
+  check('parseInferType', `
+    const pos = getNodePos();
+    parseExpected(${infer});
+    return finishNode(factory2.createInferTypeNode(parseTypeParameterOfInferType()), pos);`)
+  inferGuard(parser)
+  checkProduction(parser, 'allowConditionalTypesAnd', 'func',
+    `return doOutsideOfContext(${ts.NodeFlags.DisallowConditionalTypesContext}, func);`)
+  checkProduction(parser, 'lookAhead', 'callback', 'return speculationHelper(callback, 1);')
+  check('nextTokenIsStartOfType', 'nextToken(); return isStartOfType();')
+  check('parsePostfixTypeOrHigher', `
+    const pos = getNodePos();
+    let type = parseNonArrayType();
+    while (!scanner2.hasPrecedingLineBreak()) {
+      switch (token()) {
+        case ${bang}:
+          nextToken();
+          type = finishNode(factory2.createJSDocNonNullableType(type, true), pos);
+          break;
+        case ${question}:
+          if (lookAhead(nextTokenIsStartOfType)) { return type; }
+          nextToken();
+          type = finishNode(factory2.createJSDocNullableType(type, true), pos);
+          break;
+        case ${open}:
+          parseExpected(${open});
+          if (isStartOfType()) {
+            const indexType = parseType();
+            parseExpected(${close});
+            type = finishNode(factory2.createIndexedAccessTypeNode(type, indexType), pos);
+          } else {
+            parseExpected(${close});
+            type = finishNode(factory2.createArrayTypeNode(type), pos);
+          }
+          break;
+        default: return type;
+      }
+    }
+    return type;`)
+  const f = ts.factory
+  const type = f.createKeywordTypeNode(k.UnknownKeyword)
+  const index = f.createKeywordTypeNode(k.NeverKeyword)
+  const param = f.createTypeParameterDeclaration(undefined, 'T', type)
+  const access = f.createIndexedAccessTypeNode(type, index)
+  if (access.objectType !== type || access.indexType !== index) throw Error('Swapped indexed access operands')
+  for (const token of prefix) {
+    const node = f.createTypeOperatorNode(token, type)
+    if (node.operator !== token || node.type !== type || node.kind !== k.TypeOperator) throw Error('Bad type operator')
+  }
+  return { prefix, infer, bang, question, open, close, operatorNode: k.TypeOperator,
+    inferNode: f.createInferTypeNode(param).kind, inferParam: param.kind,
+    arrayNode: f.createArrayTypeNode(type).kind, indexNode: access.kind,
+    bangNode: f.createJSDocNonNullableType(type, true).kind, questionNode: f.createJSDocNullableType(type, true).kind }
+}
+
 export function typeSeries(parser) {
   function production(name, expected) {
     const statements = parser.get(name).body.statements

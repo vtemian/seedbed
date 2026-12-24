@@ -247,6 +247,45 @@ argumentComma = 28
 abbrev pub TypeListItem : ℕ → Type 0 → Type 0
 TypeListItem k starts = (k ≡ argumentComma) ⊎ starts
 
+abbrev pub TypeOperator : ℕ → Type 0
+TypeOperator k = (k ≡ 143) ⊎ (k ≡ 158) ⊎ (k ≡ 148)
+
+abbrev pub type_infer : ℕ
+type_infer = 140
+
+abbrev pub type_bang : ℕ
+type_bang = 54
+
+abbrev pub type_question : ℕ
+type_question = 58
+
+abbrev pub type_open : ℕ
+type_open = 23
+
+abbrev pub type_close : ℕ
+type_close = 24
+
+abbrev pub type_operatorNode : ℕ
+type_operatorNode = 199
+
+abbrev pub type_inferNode : ℕ
+type_inferNode = 196
+
+abbrev pub type_inferParam : ℕ
+type_inferParam = 169
+
+abbrev pub type_arrayNode : ℕ
+type_arrayNode = 189
+
+abbrev pub type_indexNode : ℕ
+type_indexNode = 200
+
+abbrev pub type_bangNode : ℕ
+type_bangNode = 316
+
+abbrev pub type_questionNode : ℕ
+type_questionNode = 315
+
 abbrev pub ExplicitSemicolon : ℕ → Type 0
 ExplicitSemicolon k = k ≡ 27
 

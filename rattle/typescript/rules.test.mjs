@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -776,6 +776,30 @@ test('callable constituents use the innermost active separator and the full sign
   assert.throws(() => change('parseFunctionOrConstructorType', 'parseOptional', 'parseExpected'), /signature factory/)
   assert.throws(() => change('getNodePos', 'getTokenFullStart', 'getTokenStart'), /signature full start/)
   assert.throws(() => change('parseErrorAtRange', 'range.pos', 'range.end'), /signature range/)
+})
+
+test('type operands preserve prefix nesting, same-line postfix decisions and index field order', () => {
+  const parser = parserFunctions()
+  assert.deepEqual(typeOperators(parser), {
+    prefix: [143, 158, 148], infer: 140, bang: 54, question: 58, open: 23, close: 24,
+    operatorNode: 199, inferNode: 196, inferParam: 169, arrayNode: 189, indexNode: 200, bangNode: 316, questionNode: 315
+  })
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    assert.notEqual(source, parser.get(name).getText())
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return typeOperators(new Map(parser).set(name, file.statements[0]))
+  }
+  assert.throws(() => change('parseTypeOperatorOrHigher', '143', '140'), /parseTypeOperatorOrHigher/)
+  assert.throws(() => change('parseTypeOperatorOrHigher', 'allowConditionalTypesAnd', 'disallowConditionalTypesAnd'),
+    /parseTypeOperatorOrHigher/)
+  assert.throws(() => change('parseTypeOperator', 'parseTypeOperatorOrHigher()', 'parseType()'), /parseTypeOperator/)
+  assert.throws(() => change('parseInferType', 'parseTypeParameterOfInferType()', 'parseTypeParameter()'), /parseInferType/)
+  assert.throws(() => change('parsePostfixTypeOrHigher', '!scanner2', 'scanner2'), /parsePostfixTypeOrHigher/)
+  assert.throws(() => change('parsePostfixTypeOrHigher', 'type, indexType', 'indexType, type'), /parsePostfixTypeOrHigher/)
+  assert.throws(() => change('parsePostfixTypeOrHigher', 'lookAhead(', 'tryParse('), /parsePostfixTypeOrHigher/)
+  assert.throws(() => change('nextTokenIsStartOfType', 'nextToken();', ''), /nextTokenIsStartOfType/)
 })
 
 test('type operators use the compiler precedence, leading separator and ordered factory operands', () => {
