@@ -79,10 +79,9 @@ pub(super) fn rows() -> io::Result<()> {
             Some("single") => writeln!(output, "{}", single(&bytes))?,
             Some("issues") => {
                 let all = issues(&bytes);
-                assert_eq!(
-                    first(&bytes).map(project),
-                    all.first().copied().map(project)
-                );
+                if first(&bytes).map(project) != all.first().copied().map(project) {
+                    return Err(io::Error::other("inconsistent first pragma diagnostic"));
+                }
                 let values: Vec<_> = all
                     .into_iter()
                     .map(project)
