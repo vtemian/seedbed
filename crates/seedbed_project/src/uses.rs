@@ -5,7 +5,9 @@ use seedbed_python::{
     TextRange,
 };
 use seedbed_python_ast::{Ast, Constant};
-use seedbed_python_semantic::{ReferenceKind, Semantic};
+use seedbed_python_semantic::{BindingKind, Import, ReferenceKind, Semantic};
+
+use crate::library::READ_BY_LIBRARIES;
 
 const FUTURE: &str = "__future__";
 
@@ -27,7 +29,31 @@ pub(crate) fn names_read(ast: &Ast, semantic: &Semantic) -> HashSet<String> {
     let exports = semantic.exports(ast);
     let exported = exports.into_iter().flat_map(|exports| exports.names);
     names.extend(exported.map(|export| export.name));
+    in_libraries(semantic, &mut names);
     names
+}
+
+fn in_libraries(semantic: &Semantic, names: &mut HashSet<String>) {
+    let imports = semantic.bindings().filter_map(|(_, binding)| {
+        let BindingKind::Import(id) = binding.kind else {
+            return None;
+        };
+        match semantic.import(id) {
+            Import::Module { path, .. } => Some(path.as_str()),
+            Import::Member { level, module, .. } => module.as_deref().filter(|_| *level == 0),
+        }
+    });
+    let stars = semantic.star_imports();
+    let stars = stars.filter_map(|star| star.module.as_deref().filter(|_| star.level == 0));
+    let libraries: HashSet<&str> = imports
+        .chain(stars)
+        .filter_map(|module| module.split('.').next())
+        .collect();
+    let read = READ_BY_LIBRARIES
+        .iter()
+        .filter(|(library, _)| libraries.contains(library));
+    let read = read.flat_map(|(_, read)| read.iter());
+    names.extend(read.map(|name| (*name).to_owned()));
 }
 
 fn in_tree(ast: &Ast, names: &mut HashSet<String>) {

@@ -5,7 +5,7 @@ use crate::diagnostic::Diagnostics;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
-const MAX_SCORE: usize = 15;
+pub(crate) const MAX_SCORE: usize = 15;
 
 pub(crate) const COGNITIVE_COMPLEXITY: Rule = Rule {
     name: "cognitive-complexity",
@@ -142,7 +142,7 @@ fn has_orelse(ast: &Ast, node: NodeId) -> usize {
     )
 }
 
-fn is_elif(ast: &Ast, node: NodeId) -> bool {
+pub(crate) fn is_elif(ast: &Ast, node: NodeId) -> bool {
     ast.parent(node)
         .is_some_and(|parent| ast.is_sole_orelse_if(parent, node))
         && ast.text(ast.range(node)).starts_with("elif")

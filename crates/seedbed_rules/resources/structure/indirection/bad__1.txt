@@ -1,0 +1,7 @@
+13:5: entry -> first -> record: inline record into first
+23:12: entry -> second -> price: inline price into second
+33:12: entry -> third -> rate_of: inline rate_of into third
+43:19: entry -> fourth -> weight_of: inline weight_of into fourth
+59:11: café -> opened -> saved: inline saved into opened
+60:19: café -> opened -> sent: inline sent into opened
+62:18: café -> opened -> closed: inline closed into opened

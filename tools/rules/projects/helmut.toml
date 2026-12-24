@@ -2,3 +2,151 @@
 source = ["src/backend"]
 tests = ["tests"]
 scripts = ["challenge", "scripts", "tools"]
+config_class = "backend.kernel.config.Config"
+stripped_env = "backend.kernel.tools.shell.STRIPPED_ENV"
+
+[[tool.seedbed.owned]]
+kind = "string-prefix"
+value = "/tmp/"
+owners = ["src/backend/runtime/sandboxes.py"]
+within = ["src/backend"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "Telemetry"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "TelemetryKind"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "FILE_OPENED"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "DIFF_VIEWED"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "file_opened"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "diff_viewed"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "string-prefix"
+value = "telemetry"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "string-prefix"
+value = "file_opened"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "string-prefix"
+value = "diff_viewed"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Roots, features, runtime, kernel"
+type = "layers"
+layers = [
+    "backend.main",
+    "backend.api | backend.worker | backend.migrate",
+    "backend.turn",
+    "backend.features.sessions | backend.features.workspace | backend.features.agent | backend.features.faults | backend.features.telemetry | backend.features.preview | backend.features.scoring | backend.features.leaderboard",
+    "backend.runtime",
+    "backend.kernel",
+]
+
+[[tool.seedbed.imports.contracts]]
+name = "The api process never loads the worker side"
+type = "forbidden"
+source_modules = ["backend.main", "backend.api", "backend.features.*.routes", "backend.features.*.views"]
+forbidden_modules = ["backend.turn", "backend.worker", "backend.runtime.gateway", "backend.runtime.judge"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Features never import each other"
+type = "independence"
+modules = ["backend.features.*"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Kernel layers"
+type = "layers"
+containers = ["backend.kernel"]
+layers = [
+    "web",
+    "auth",
+    "data",
+    "tools",
+    "events",
+    "records",
+    "states | paths | redact | safefs",
+    "settings",
+    "config | errors",
+]
+
+[[tool.seedbed.imports.contracts]]
+name = "Kernel data layers"
+type = "layers"
+containers = ["backend.kernel.data"]
+layers = ["queue", "store | bus | migrations", "db", "models"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Kernel auth layers"
+type = "layers"
+containers = ["backend.kernel.auth"]
+layers = ["guards | preview_tokens"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Only the data layer touches the database"
+type = "forbidden"
+source_modules = [
+    "backend.main",
+    "backend.api",
+    "backend.worker",
+    "backend.turn",
+    "backend.migrate",
+    "backend.features",
+    "backend.runtime",
+    "backend.kernel.web",
+    "backend.kernel.auth",
+    "backend.kernel.tools",
+    "backend.kernel.events",
+    "backend.kernel.records",
+    "backend.kernel.states",
+    "backend.kernel.paths",
+    "backend.kernel.redact",
+    "backend.kernel.safefs",
+    "backend.kernel.settings",
+    "backend.kernel.config",
+    "backend.kernel.errors",
+]
+forbidden_modules = [
+    "backend.kernel.data.db",
+    "backend.kernel.data.models",
+    "backend.kernel.data.migrations",
+    "sqlalchemy",
+    "alembic",
+    "psycopg",
+]
+allow_indirect_imports = true
+ignore_imports = ["backend.migrate -> backend.kernel.data.db"]

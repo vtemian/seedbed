@@ -7,8 +7,8 @@ use crate::diagnostic::Diagnostics;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
-const MAX_LINES: usize = 40;
-const MAX_LOCALS: usize = 8;
+pub(crate) const MAX_LINES: usize = 40;
+pub(crate) const MAX_LOCALS: usize = 8;
 
 pub(crate) const FUNCTION_SIZE: Rule = Rule {
     name: "function-size",

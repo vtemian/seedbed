@@ -1,0 +1,6 @@
+9:5: class Reader declares behavior, move it to a module function
+12:5: class Reader declares behavior, move it to a module function
+15:5: class Reader declares behavior, move it to a module function
+19:5: class Reader declares behavior, move it to a module function
+25:5: class Buffered declares behavior, move it to a module function
+30:5: class Late declares behavior, move it to a module function

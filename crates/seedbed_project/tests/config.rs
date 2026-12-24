@@ -3,7 +3,9 @@ mod tests {
     use std::fmt::Write;
     use std::path::Path;
 
-    use seedbed_project::{Config, ContractKind, ProjectError, PythonVersion};
+    use seedbed_project::{
+        Config, ContractKind, ModuleExpression, OwnedKind, ProjectError, PythonVersion,
+    };
 
     fn resources() -> &'static Path {
         Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/resources"))
@@ -76,10 +78,56 @@ mod tests {
                 refusal(&text),
                 format!(
                     "pyproject.toml:3: `{value}` for `settings` in [tool.seedbed] \
-                     is not a dotted name"
+                     is not a dotted Python name"
                 )
             );
         }
+    }
+
+    #[test]
+    fn reads_the_record_names_and_the_dotted_names() {
+        let config = Config::parse(&seedbed(concat!(
+            "records = [\"job\", \"jobs\"]\n",
+            "config_class = \"app.config.Config\"\n",
+            "stripped_env = \"app.shell.STRIPPED_ENV\"\n",
+        )))
+        .expect("valid");
+        assert_eq!(config.records, ["job", "jobs"]);
+        assert_eq!(config.config_class.as_deref(), Some("app.config.Config"));
+        assert_eq!(
+            config.stripped_env.as_deref(),
+            Some("app.shell.STRIPPED_ENV")
+        );
+        let empty = Config::parse(&seedbed("")).expect("valid");
+        assert!(empty.records.is_empty());
+        assert_eq!(empty.config_class, None);
+        assert_eq!(empty.stripped_env, None);
+    }
+
+    #[test]
+    fn a_record_name_or_dotted_name_that_is_not_one_is_refused() {
+        for (body, key, value) in [
+            ("records = [\"a.b\"]\n", "records", "a.b"),
+            ("records = [\"\"]\n", "records", ""),
+            ("records = [\"1job\"]\n", "records", "1job"),
+            (
+                "config_class = \"app..Config\"\n",
+                "config_class",
+                "app..Config",
+            ),
+            ("config_class = \"\"\n", "config_class", ""),
+            (
+                "stripped_env = \"app/shell.X\"\n",
+                "stripped_env",
+                "app/shell.X",
+            ),
+        ] {
+            let message = refusal(&seedbed(body));
+            assert!(message.contains(key), "{message}");
+            assert!(message.contains(value), "{message}");
+        }
+        assert!(refusal(&seedbed("records = \"job\"\n")).contains("an array of strings"));
+        assert!(refusal(&seedbed("config_class = 1\n")).contains("a string"));
     }
 
     #[test]
@@ -175,6 +223,75 @@ mod tests {
             "pyproject.toml:5: `acyclic` for `type` in [tool.seedbed.imports.contracts] \
              is not one of layers, independence, forbidden"
         );
+    }
+
+    #[test]
+    fn a_contract_whose_values_cannot_be_read_is_refused() {
+        let contract = |body: &str| {
+            seedbed(&format!(
+                "[[tool.seedbed.imports.contracts]]\nname = \"n\"\n{body}"
+            ))
+        };
+        let refused = |key: &str, value: &str, reason: &str| {
+            format!(
+                "pyproject.toml:6: `{value}` for `{key}` in [tool.seedbed.imports.contracts] {reason}"
+            )
+        };
+        let layers = |layers: &str| contract(&format!("type = \"layers\"\nlayers = [{layers}]\n"));
+        for layer in ["a | b : c", "a |", "()", "a..b", "a.*"] {
+            assert_eq!(
+                refusal(&layers(&format!("\"{layer}\""))),
+                refused("layers", layer, "is not a layer")
+            );
+        }
+        for listed in ["\"a\", \"a\"", "\"x | a\", \"(a)\""] {
+            assert!(
+                refusal(&layers(listed)).ends_with("repeats a module of the layers"),
+                "{listed}"
+            );
+        }
+        for module in ["", "a.b*", "a.**.*", "a.*.**", "a..b"] {
+            assert_eq!(
+                refusal(&contract(&format!(
+                    "type = \"independence\"\nmodules = [\"{module}\"]\n"
+                ))),
+                refused("modules", module, "is not a module expression")
+            );
+        }
+        for ignored in ["a.b", "a -> ", "a -> b -> c", "a* -> b"] {
+            assert_eq!(
+                refusal(&contract(&format!(
+                    "type = \"independence\"\nignore_imports = [\"{ignored}\"]\nmodules = [\"a\"]\n"
+                ))),
+                refused("ignore_imports", ignored, "is not `importer -> imported`")
+            );
+        }
+    }
+
+    #[test]
+    fn a_contract_may_use_wildcards_optional_layers_and_sibling_marks() {
+        let text = seedbed(
+            "[[tool.seedbed.imports.contracts]]\nname = \"n\"\ntype = \"layers\"\n\
+             containers = [\"a.*\"]\nlayers = [\"(b)\", \"c.d | e\", \"f : g\"]\n\
+             ignore_imports = [\"a.** -> b.*.c\"]\n",
+        );
+        assert!(Config::parse(&text).is_ok());
+    }
+
+    #[test]
+    fn a_wildcard_stands_for_one_segment_and_a_double_one_for_one_or_more() {
+        let matched = |expression: &str| {
+            let expression = ModuleExpression::parse(expression).expect("an expression");
+            ["a", "a.b", "a.b.c", "a.b.d.c"]
+                .into_iter()
+                .filter(|name| expression.matches(name))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(matched("a.b"), ["a.b"]);
+        assert_eq!(matched("a.*"), ["a.b"]);
+        assert_eq!(matched("a.**"), ["a.b", "a.b.c", "a.b.d.c"]);
+        assert_eq!(matched("a.*.c"), ["a.b.c"]);
+        assert_eq!(matched("a.**.c"), ["a.b.c", "a.b.d.c"]);
     }
 
     #[test]
@@ -414,6 +531,89 @@ mod tests {
             };
             assert!(reason.contains(why), "{reason}");
         }
+    }
+
+    #[test]
+    fn reads_owned_literals_and_guarded_awaits() {
+        let config = Config::parse(&seedbed(
+            "[[tool.seedbed.owned]]\nkind = \"dict-key\"\nvalue = \"status\"\nowners = [\"apps/a.py\"]\nwithin = [\"apps\"]\n\
+             [[tool.seedbed.owned]]\nkind = \"string-prefix\"\nvalue = \"/tmp/\"\nowners = [\"**/b.py\"]\n\
+             [[tool.seedbed.owned]]\nkind = \"identifier\"\nvalue = \"Telemetry\"\nowners = [\"apps\"]\n\
+             [[tool.seedbed.guarded]]\nfirst = [\"a.save\"]\nsecond = [\"a.publish\", \"b.publish\"]\ndecorator = \"a.whole\"\n",
+        ))
+        .expect("the config is valid");
+        let [key, prefix, identifier] = config.owned.as_slice() else {
+            panic!("three rows, found {:?}", config.owned);
+        };
+        assert_eq!(key.kind, OwnedKind::DictKey);
+        assert_eq!(key.value, "status");
+        assert_eq!(key.owners, ["apps/a.py"]);
+        assert_eq!(key.within, ["apps"]);
+        assert_eq!(prefix.kind, OwnedKind::StringPrefix);
+        assert_eq!(prefix.owners, ["**/b.py"]);
+        assert!(prefix.within.is_empty());
+        assert_eq!(identifier.kind, OwnedKind::Identifier);
+        let [guarded] = config.guarded.as_slice() else {
+            panic!("one row, found {:?}", config.guarded);
+        };
+        assert_eq!(guarded.first, ["a.save"]);
+        assert_eq!(guarded.second, ["a.publish", "b.publish"]);
+        assert_eq!(guarded.decorator, "a.whole");
+    }
+
+    #[test]
+    fn an_owned_row_needs_a_known_kind_a_value_and_owners() {
+        let row = |body: &str| refusal(&seedbed(&format!("[[tool.seedbed.owned]]\n{body}")));
+        let full = "value = \"v\"\nowners = [\"apps\"]\n";
+        assert_eq!(
+            row(&format!("kind = \"key\"\n{full}")),
+            "pyproject.toml:4: `key` for `kind` in [tool.seedbed.owned] is not one of dict-key, string-prefix, identifier"
+        );
+        assert_eq!(
+            row(full),
+            "pyproject.toml:3: missing key `kind` in [tool.seedbed.owned]"
+        );
+        assert_eq!(
+            row("kind = \"dict-key\"\nvalue = \"\"\nowners = [\"apps\"]\n"),
+            "pyproject.toml:5: `` for `value` in [tool.seedbed.owned] is empty"
+        );
+        assert_eq!(
+            row("kind = \"dict-key\"\nvalue = \"v\"\nowners = []\n"),
+            "pyproject.toml:6: `[]` for `owners` in [tool.seedbed.owned] is empty"
+        );
+        assert_eq!(
+            row(&format!("kind = \"dict-key\"\n{full}within = []\n")),
+            "pyproject.toml:7: `[]` for `within` in [tool.seedbed.owned] is empty"
+        );
+        assert_eq!(
+            row("kind = \"dict-key\"\nvalue = \"v\"\nowners = [\"/apps\"]\n"),
+            "pyproject.toml:6: `/apps` for `owners` in [tool.seedbed.owned] is not a path inside the project"
+        );
+        assert_eq!(
+            row(&format!("kind = \"dict-key\"\n{full}owner = []\n")),
+            "pyproject.toml:7: unknown key `owner` in [tool.seedbed.owned]"
+        );
+    }
+
+    #[test]
+    fn a_guarded_row_needs_two_groups_and_a_decorator() {
+        let row = |body: &str| refusal(&seedbed(&format!("[[tool.seedbed.guarded]]\n{body}")));
+        assert_eq!(
+            row("first = []\nsecond = [\"a.b\"]\ndecorator = \"a.c\"\n"),
+            "pyproject.toml:4: `[]` for `first` in [tool.seedbed.guarded] is empty"
+        );
+        assert_eq!(
+            row("first = [\"a.b\"]\nsecond = [\"\"]\ndecorator = \"a.c\"\n"),
+            "pyproject.toml:5: `` for `second` in [tool.seedbed.guarded] is empty"
+        );
+        assert_eq!(
+            row("first = [\"a.b\"]\nsecond = [\"a.c\"]\n"),
+            "pyproject.toml:3: missing key `decorator` in [tool.seedbed.guarded]"
+        );
+        assert_eq!(
+            row("first = [\"a.b\"]\nsecond = [\"a.c\"]\ndecorator = \"a.d\"\nthird = []\n"),
+            "pyproject.toml:7: unknown key `third` in [tool.seedbed.guarded]"
+        );
     }
 
     fn loaded(folder: &std::path::Path) -> Result<Config, ProjectError> {

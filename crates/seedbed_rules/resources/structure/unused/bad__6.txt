@@ -1,0 +1,5 @@
+1:1: unused function 'built'
+5:1: unused function 'stored'
+10:5: unused variable 'total'
+11:5: unused variable 'spare'
+15:1: unused function 'third'

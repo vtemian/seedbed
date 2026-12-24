@@ -3,6 +3,9 @@ source = ["src/backend"]
 tests = ["tests"]
 scripts = ["scripts", "tools", "vendor"]
 settings = "backend.kernel.settings.settings"
+records = ["job", "jobs", "record"]
+config_class = "backend.kernel.config.Config"
+stripped_env = "backend.kernel.tools.shell.STRIPPED_ENV"
 
 [tool.seedbed.owners]
 processes = [
@@ -13,3 +16,240 @@ processes = [
     "src/backend/pipeline/steps/transcribe/media.py",
     "src/backend/runtime/hyperframes.py",
 ]
+shared = ["src/backend/kernel", "src/backend/job"]
+
+[[tool.seedbed.owned]]
+kind = "dict-key"
+value = "status"
+owners = [
+    "src/backend/job/record.py",
+    "src/backend/kernel/data/migrations",
+    "src/backend/broker/app.py",
+    "src/backend/runtime/codex.py",
+    "src/backend/pipeline/steps/publish/step.py",
+    "src/backend/runtime/posthog.py",
+    "src/backend/kernel/web.py",
+]
+within = ["src/backend"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "to_completion"
+owners = ["src/backend/kernel/data/db.py", "src/backend/kernel/data/migrations"]
+within = ["src/backend", "scripts"]
+
+[[tool.seedbed.guarded]]
+first = [
+    "backend.job.store.update",
+    "backend.job.store.create",
+    "backend.job.store.claim",
+    "backend.job.store.delete",
+    "backend.job.store.delete_if_allowed",
+]
+second = ["backend.job.events.publish"]
+decorator = "backend.kernel.data.db.uninterrupted"
+
+[tool.seedbed.allow.guarded-awaits]
+"src/backend/pipeline/editorial.py::editorial" = "the log line and the kept beats are separate facts with Codex turns between them"
+
+[[tool.seedbed.imports.contracts]]
+name = "Roots, pipeline and features, runtime, job, kernel"
+type = "layers"
+layers = [
+    "backend.main",
+    "backend.api | backend.worker | backend.broker | backend.migrate",
+    "backend.pipeline | backend.features.jobs | backend.features.transcript | backend.features.storyboard | backend.features.video | backend.features.review | backend.features.versions | backend.features.auth | backend.features.publish | backend.features.payment | backend.features.admin",
+    "backend.runtime",
+    "backend.job",
+    "backend.kernel",
+]
+
+[[tool.seedbed.imports.contracts]]
+name = "Pipeline layers"
+type = "layers"
+containers = ["backend.pipeline"]
+layers = ["actions", "chat", "editorial", "run", "dag", "steps"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Steps are independent"
+type = "independence"
+modules = ["backend.pipeline.steps.*"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Features are independent"
+type = "independence"
+modules = ["backend.features.*"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Runtime layers"
+type = "layers"
+containers = ["backend.runtime"]
+layers = [
+    "briefs",
+    "context",
+    "codex | sandboxes",
+    "sandbox",
+    "paper",
+    "hyperframes | screen | rollout | cloudflare | posthog | tiktok_ads",
+]
+
+[[tool.seedbed.imports.contracts]]
+name = "Kernel layers"
+type = "layers"
+containers = ["backend.kernel"]
+layers = [
+    "web",
+    "auth",
+    "data",
+    "clients | tools",
+    "records",
+    "redact",
+    "settings",
+    "config | errors | safefs | states",
+]
+
+[[tool.seedbed.imports.contracts]]
+name = "Kernel data layers"
+type = "layers"
+containers = ["backend.kernel.data"]
+layers = ["queue | bus", "migrations", "db", "models"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Kernel auth modules are independent"
+type = "independence"
+modules = [
+    "backend.kernel.auth.identity",
+    "backend.kernel.auth.claim",
+    "backend.kernel.auth.pull",
+    "backend.kernel.auth.grants",
+]
+
+[[tool.seedbed.imports.contracts]]
+name = "Job layers"
+type = "layers"
+containers = ["backend.job"]
+layers = [
+    "access | media",
+    "lifecycle",
+    "credits | versions | ads",
+    "store",
+    "events",
+    "languages",
+    "record",
+]
+
+[[tool.seedbed.imports.contracts]]
+name = "Kernel clients are independent"
+type = "independence"
+modules = [
+    "backend.kernel.clients.clerk",
+    "backend.kernel.clients.tiktok",
+    "backend.kernel.clients.stripe",
+]
+
+[[tool.seedbed.imports.contracts]]
+name = "Kernel tools layers"
+type = "layers"
+containers = ["backend.kernel.tools"]
+layers = ["ffmpeg", "shell"]
+
+[[tool.seedbed.imports.contracts]]
+name = "The api process never imports the runtime"
+type = "forbidden"
+source_modules = [
+    "backend.main",
+    "backend.api",
+    "backend.job",
+    "backend.kernel",
+    "backend.features.*.routes",
+    "backend.features.*.views",
+    "backend.features.*.schemas",
+    "backend.features.*.messages",
+    "backend.features.jobs.uploads",
+    "backend.features.jobs.stream",
+    "backend.features.payment.sessions",
+    "backend.features.payment.receipts",
+    "backend.features.publish.creator",
+    "backend.features.publish.post",
+    "backend.features.admin.people",
+    "backend.features.admin.usage",
+    "backend.features.auth.account",
+    "backend.features.storyboard.thumbs",
+    "backend.features.transcript.stored",
+    "backend.features.video.stored",
+    "backend.features.versions.restore",
+]
+forbidden_modules = ["backend.runtime", "backend.pipeline"]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "The api process never runs ffmpeg"
+type = "forbidden"
+source_modules = [
+    "backend.main",
+    "backend.api",
+    "backend.features.*.routes",
+    "backend.features.*.views",
+    "backend.features.*.schemas",
+    "backend.features.*.messages",
+    "backend.features.jobs.uploads",
+    "backend.features.jobs.stream",
+    "backend.features.payment.sessions",
+    "backend.features.payment.receipts",
+    "backend.features.publish.creator",
+    "backend.features.publish.post",
+    "backend.features.admin.people",
+    "backend.features.admin.usage",
+    "backend.features.auth.account",
+    "backend.features.storyboard.thumbs",
+    "backend.features.transcript.stored",
+    "backend.features.video.stored",
+    "backend.features.versions.restore",
+]
+forbidden_modules = ["backend.kernel.tools.ffmpeg"]
+ignore_imports = ["backend.features.storyboard.thumbs -> backend.kernel.tools.ffmpeg"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Tool modules never import config"
+type = "forbidden"
+source_modules = [
+    "backend.kernel.tools.ffmpeg",
+    "backend.kernel.clients.clerk",
+    "backend.kernel.auth.pull",
+    "backend.kernel.auth.claim",
+    "backend.kernel.clients.tiktok",
+    "backend.kernel.clients.stripe",
+    "backend.broker.chatgpt",
+    "backend.broker.heygen",
+    "backend.broker.logins",
+    "backend.runtime.cloudflare",
+    "backend.runtime.posthog",
+    "backend.runtime.tiktok_ads",
+    "backend.runtime.hyperframes",
+    "backend.pipeline.steps.enhance.media",
+    "backend.pipeline.steps.transcribe.media",
+    "backend.pipeline.steps.stills.media",
+    "backend.pipeline.steps.probe.media",
+]
+forbidden_modules = ["backend.kernel.config", "backend.kernel.settings"]
+
+[[tool.seedbed.imports.contracts]]
+name = "The broker imports only the kernel"
+type = "forbidden"
+source_modules = ["backend.broker"]
+forbidden_modules = [
+    "backend.main",
+    "backend.api",
+    "backend.worker",
+    "backend.pipeline",
+    "backend.runtime",
+    "backend.features",
+    "backend.job",
+]
+
+[[tool.seedbed.imports.contracts]]
+name = "Broker layers"
+type = "layers"
+containers = ["backend.broker"]
+layers = ["app", "chatgpt | heygen", "logins"]
+

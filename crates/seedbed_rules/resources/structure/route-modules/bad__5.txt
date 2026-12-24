@@ -1,0 +1,9 @@
+src/app/features/shop/messages.py:5:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:6:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:7:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:8:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:9:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:10:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:13:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:17:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:21:1: messages.py holds only constant assignments

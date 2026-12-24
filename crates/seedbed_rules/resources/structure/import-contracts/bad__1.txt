@@ -1,0 +1,3 @@
+src/pkg/bottom.py:1:1: Layers: pkg.bottom must not import pkg.top: pkg.bottom -> pkg.helper -> pkg.top
+src/pkg/left.py:1:1: Layers: pkg.left must not import pkg.right: pkg.left -> pkg.right
+src/pkg/right.py:2:5: Layers: pkg.right must not import pkg.top: pkg.right -> pkg.top

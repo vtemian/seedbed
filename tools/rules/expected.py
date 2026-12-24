@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import builtins
 import importlib
 import re
 import sys
@@ -225,13 +226,7 @@ def parameter_line(difference: Difference) -> bool:
 
 
 def name_as_written(difference: Difference) -> bool:
-    name = shaped_name(difference)
-    if name is None:
-        return False
-    if difference.only_in == "seedbed":
-        return unicodedata.normalize("NFKC", name) != name and name in source_line(difference)
-    words = re.findall(r"\w+", source_line(difference))
-    return any(word != name and unicodedata.normalize("NFKC", word) == name for word in words)
+    return written_otherwise(difference, shaped_name(difference))
 
 
 UNTYPED = re.compile(r"parameter (\S+) is annotated object or Any\b.*")
@@ -374,6 +369,651 @@ def listen_statement(difference: Difference) -> bool:
     return difference.only_in == "seedbed" and found and "listen" in source_line(difference).lower()
 
 
+def written_otherwise(difference: Difference, name: str | None) -> bool:
+    if name is None:
+        return False
+    if difference.only_in == "seedbed":
+        return unicodedata.normalize("NFKC", name) != name and name in source_line(difference)
+    words = re.findall(r"\w+", source_line(difference))
+    return any(word != name and unicodedata.normalize("NFKC", word) == name for word in words)
+
+
+UNUSED = re.compile(r"unused (?:attribute|class|function|import|method|property|variable) '(.+)'")
+UNREACHABLE = re.compile(
+    r"unreachable code after '\w+'|unreachable 'else' (?:block|expression)"
+    r"|unsatisfiable '\w+' condition|redundant if-condition"
+)
+NOQA = re.compile(r"# noqa\b", re.IGNORECASE)
+TYPING_CALLS = {"ForwardRef", "NewType", "ParamSpec", "TypeAliasType", "TypeVar", "TypeVarTuple", "cast"}
+
+
+def unused_name(difference: Difference) -> str | None:
+    found = UNUSED.fullmatch(difference.message)
+    return None if found is None else found[1]
+
+
+def unused_name_as_written(difference: Difference) -> bool:
+    return written_otherwise(difference, unused_name(difference))
+
+
+def unreachable_code(difference: Difference) -> bool:
+    return difference.only_in == "reference" and UNREACHABLE.fullmatch(difference.message) is not None
+
+
+def noqa_comment(difference: Difference) -> bool:
+    is_name = unused_name(difference) is not None
+    return difference.only_in == "seedbed" and is_name and NOQA.search(source_line(difference)) is not None
+
+
+def is_all(node: ast.AST) -> bool:
+    return isinstance(node, ast.Name) and node.id == "__all__"
+
+
+def grows_all(node: ast.AST) -> bool:
+    if isinstance(node, ast.AugAssign | ast.AnnAssign):
+        return is_all(node.target)
+    if isinstance(node, ast.Assign):
+        return any(map(is_all, node.targets)) and not isinstance(node.value, ast.List | ast.Tuple)
+    is_method = isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+    return is_method and node.func.attr in {"append", "extend"} and is_all(node.func.value)
+
+
+def texts(root: ast.AST) -> set[str]:
+    constants = (node.value for node in ast.walk(root) if isinstance(node, ast.Constant))
+    return {value for value in constants if isinstance(value, str)}
+
+
+@lru_cache(maxsize=32)
+def later_exports(source: Path) -> set[str]:
+    nodes = ast.walk(ast.parse(source.read_bytes()))
+    return {text for node in nodes if grows_all(node) for text in texts(node)}
+
+
+def export_added_later(difference: Difference) -> bool:
+    return difference.only_in == "reference" and unused_name(difference) in later_exports(difference.source)
+
+
+def quoted_types(node: ast.AST) -> set[str]:
+    if isinstance(node, ast.arg | ast.AnnAssign) and node.annotation is not None:
+        return texts(node.annotation)
+    if isinstance(node, FUNCTIONS) and node.returns is not None:
+        return texts(node.returns)
+    if isinstance(node, ast.ClassDef):
+        return {text for base in node.bases for text in texts(base)}
+    if not isinstance(node, ast.Call):
+        return set()
+    called = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", None)
+    return texts(node) if called in TYPING_CALLS else set()
+
+
+@lru_cache(maxsize=32)
+def names_in_quoted_types(source: Path) -> set[str]:
+    nodes = ast.walk(ast.parse(source.read_bytes()))
+    return {name for node in nodes for text in quoted_types(node) for name in re.findall(r"\w+", text)}
+
+
+def quoted_type(difference: Difference) -> bool:
+    return difference.only_in == "reference" and unused_name(difference) in names_in_quoted_types(difference.source)
+
+
+ONE_STATEMENT = re.compile(r"'(\S+)' is one statement")
+TOO_SHORT = re.compile(r"(private|nested) '(\S+)' has \d+ statement.*")
+COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+SCOPES = (*FUNCTIONS, ast.ClassDef, ast.Lambda, *COMPREHENSIONS)
+
+
+@dataclass(frozen=True)
+class Load:
+    name: str
+    scope: ast.AST
+    node: ast.expr
+    called: bool
+
+
+@dataclass(frozen=True)
+class Scoped:
+    tree: ast.Module
+    parents: dict[ast.AST, ast.AST]
+    bound: dict[ast.AST, set[str]]
+    loads: list[Load]
+    imported: set[str]
+
+    def scope(self, node: ast.AST) -> ast.AST:
+        above = self.parents[node]
+        while not isinstance(above, (*SCOPES, ast.Module)):
+            above = self.parents[above]
+        return above
+
+
+def bound_by(node: ast.AST) -> list[str]:
+    if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+        return [node.id]
+    if isinstance(node, ast.arg):
+        return [node.arg]
+    if isinstance(node, DEFINITIONS):
+        return [node.name]
+    if isinstance(node, ast.alias):
+        return [node.asname or node.name.partition(".")[0]]
+    if isinstance(node, ast.ExceptHandler) and node.name:
+        return [node.name]
+    return []
+
+
+@cache
+def scoped(source: Path) -> Scoped:
+    tree = ast.parse(source.read_bytes())
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    found = Scoped(tree, parents, {}, [], set())
+    for node in parents:
+        for name in bound_by(node):
+            found.bound.setdefault(found.scope(node), set()).add(name)
+        if isinstance(node, ast.alias):
+            found.imported.add(node.asname or node.name.partition(".")[0])
+    callees = {node.func for node in parents if isinstance(node, ast.Call)}
+    for node in parents:
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            found.loads.append(Load(node.id, resolved(found, node.id, found.scope(node)), node, node in callees))
+    return found
+
+
+def resolved(file: Scoped, name: str, scope: ast.AST) -> ast.AST:
+    inner = scope
+    while not isinstance(scope, ast.Module):
+        if name in file.bound.get(scope, ()) and (scope is inner or not isinstance(scope, ast.ClassDef)):
+            return scope
+        scope = file.scope(scope)
+    return scope
+
+
+def definition(difference: Difference, name: str) -> tuple[Scoped, ast.AST]:
+    file = scoped(difference.source)
+    found = next(
+        node
+        for node in file.parents
+        if isinstance(node, FUNCTIONS) and node.name == name and node.lineno == difference.line
+    )
+    return file, found
+
+
+def tree_of(difference: Difference) -> Path:
+    return Path(str(difference.source).removesuffix(difference.path))
+
+
+def dotted_imports(file: Scoped, source: Path, tree: Path) -> dict[str, set[str]]:
+    package = source.relative_to(tree).parts[:-1]
+    found: dict[str, set[str]] = {}
+    for node in file.parents:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                first = alias.name.partition(".")[0]
+                found.setdefault(alias.asname or first, set()).add(alias.name if alias.asname else first)
+        if isinstance(node, ast.ImportFrom):
+            above = package[: max(len(package) - node.level + 1, 0)] if node.level else ()
+            base = [*above, *filter(None, [node.module])]
+            for alias in node.names:
+                found.setdefault(alias.asname or alias.name, set()).add(".".join([*base, alias.name]))
+    return found
+
+
+@cache
+def outside_attributes(tree: Path) -> dict[str, set[str]]:
+    names: dict[str, set[str]] = {}
+    for source in tree.rglob("*.py"):
+        try:
+            file = scoped(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        imports = dotted_imports(file, source, tree)
+        callees = {node.func for node in file.parents if isinstance(node, ast.Call)}
+        classes = {node.name for node in file.parents if isinstance(node, ast.ClassDef)}
+        for node in file.parents:
+            if not isinstance(node, ast.Attribute) or node in callees or not isinstance(node.ctx, ast.Load):
+                continue
+            root = node.value
+            middle: list[str] = []
+            while isinstance(root, ast.Attribute):
+                middle.insert(0, root.attr)
+                root = root.value
+            if not isinstance(root, ast.Name) or root.id in file.imported | classes or hasattr(builtins, root.id):
+                targets = imports.get(root.id, set()) if isinstance(root, ast.Name) else set()
+                owners = {".".join([target, *middle]) for target in targets} or {""}
+                names.setdefault(node.attr, set()).update(owners)
+    return names
+
+
+@cache
+def shadowed_imports(tree: Path) -> dict[str, set[str]]:
+    names: dict[str, set[str]] = {}
+    for source in tree.rglob("*.py"):
+        try:
+            file = scoped(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        imports = dotted_imports(file, source, tree)
+        for load in file.loads:
+            if load.name in file.imported and not load.called and not isinstance(load.scope, ast.Module):
+                imported_here = any(
+                    isinstance(node, ast.alias) and load.name in bound_by(node) and file.scope(node) is load.scope
+                    for node in file.parents
+                )
+                targets = imports.get(load.name, set()) if imported_here else set()
+                owners = {target.rpartition(".")[0] for target in targets}
+                names.setdefault(load.name, set()).update(owners or {""})
+    return names
+
+
+def is_the_module(difference: Difference, dotted: str) -> bool:
+    parts = [part for part in Path(difference.path).with_suffix("").parts if part != "__init__"]
+    wanted = dotted.split(".")
+    return parts[-len(wanted) :] == wanted
+
+
+def read_elsewhere(difference: Difference, file: Scoped, found: ast.AST, name: str) -> bool:
+    tree = tree_of(difference)
+    owners = outside_attributes(tree).get(name, set()) | shadowed_imports(tree).get(name, set())
+    at_module_level = isinstance(file.scope(found), ast.Module)
+    return any(not (at_module_level and is_the_module(difference, owner)) for owner in owners)
+
+
+def is_under_a_block(file: Scoped, node: ast.AST) -> bool:
+    above = file.parents[node]
+    while not isinstance(above, (*DEFINITIONS, ast.Module)):
+        if isinstance(above, BLOCKS):
+            return True
+        above = file.parents[above]
+    return False
+
+
+def set_from_a_function(file: Scoped, name: str) -> bool:
+    return any(isinstance(node, ast.Global) and name in node.names for node in file.parents)
+
+
+def has_an_alternative(file: Scoped, found: ast.AST, name: str) -> bool:
+    home = file.scope(found)
+    if isinstance(home, ast.Module) and set_from_a_function(file, name):
+        return True
+    others = [
+        node
+        for node in file.parents
+        if node is not found
+        and name in bound_by(node)
+        and not (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del))
+        and file.scope(node) is home
+    ]
+    return bool(others) and any(is_under_a_block(file, node) for node in [found, *others])
+
+
+def loads_of(file: Scoped, found: ast.AST, name: str) -> tuple[list[Load], list[Load]]:
+    home = file.scope(found)
+    same = [load for load in file.loads if load.name == name]
+    return [load for load in same if load.scope is home], [load for load in same if load.scope is not home]
+
+
+def of_the_definition(file: Scoped, found: ast.AST, name: str, load: Load) -> bool:
+    home = file.scope(found)
+    if load.node.lineno < found.lineno:
+        return not any(isinstance(node, ast.arg) and node.arg == name and file.scope(node) is home for node in file.parents)
+    return not any(
+        isinstance(node, ast.Name)
+        and isinstance(node.ctx, ast.Store)
+        and node.id == name
+        and found.lineno < node.lineno < load.node.lineno
+        and file.scope(node) is home
+        for node in file.parents
+    )
+
+
+def read_of_another_binding(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message)
+    if difference.only_in != "seedbed" or message is None:
+        return False
+    name = message[1]
+    file, found = definition(difference, name)
+    if has_an_alternative(file, found, name):
+        return False
+    own, others = loads_of(file, found, name)
+    reads = [load for load in own if not load.called]
+    if any(of_the_definition(file, found, name, load) for load in reads):
+        return False
+    if reads or any(not load.called for load in others):
+        return True
+    return read_elsewhere(difference, file, found, name)
+
+
+def use_of_another_binding(difference: Difference) -> bool:
+    message = TOO_SHORT.fullmatch(difference.message)
+    if difference.only_in != "seedbed" or message is None:
+        return False
+    name = message[2]
+    file, found = definition(difference, name)
+    if has_an_alternative(file, found, name):
+        return False
+    own, others = loads_of(file, found, name)
+    current = [load for load in own if of_the_definition(file, found, name, load)]
+    if len(current) != 1 or not current[0].called:
+        return False
+    if len(own) > 1 or others or name in file.imported:
+        return True
+    attributes = any(isinstance(node, ast.Attribute) and node.attr == name for node in file.parents)
+    return attributes or name in outside_attributes(tree_of(difference))
+
+
+def bound_another_way(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message) or TOO_SHORT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    name = message[message.lastindex or 1]
+    file, found = definition(difference, name)
+    return has_an_alternative(file, found, name)
+
+
+def defines_in_its_body(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message) or TOO_SHORT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    body = definition(difference, message[message.lastindex or 1])[1].body
+    return any(isinstance(statement, (*DEFINITIONS, ast.TryStar)) for statement in body)
+
+
+def bare_not_implemented(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    statement = definition(difference, message[1])[1].body[0]
+    return (
+        isinstance(statement, ast.Raise)
+        and isinstance(statement.exc, ast.Name)
+        and statement.exc.id == "NotImplementedError"
+    )
+
+
+@cache
+def froms(tree: Path) -> set[tuple[str, str]]:
+    found: set[tuple[str, str]] = set()
+    for source in tree.rglob("*.py"):
+        try:
+            file = scoped(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        found |= {
+            ((node.module or "").rpartition(".")[2], alias.name)
+            for node in file.parents
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+        }
+    return found
+
+
+def module_stem(difference: Difference) -> str:
+    source = difference.source
+    return source.parent.name if source.stem == "__init__" else source.stem
+
+
+def star_imported(difference: Difference) -> bool:
+    message = TOO_SHORT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None or message[2].startswith("_"):
+        return False
+    file, found = definition(difference, message[2])
+    stars = (module_stem(difference), "*") in froms(tree_of(difference))
+    return isinstance(file.scope(found), ast.Module) and stars
+
+
+def read_through_a_re_export(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    file, found = definition(difference, message[1])
+    tree = tree_of(difference)
+    exported = (module_stem(difference), message[1]) in froms(tree)
+    return isinstance(file.scope(found), ast.Module) and exported and message[1] in outside_attributes(tree)
+
+
+def class_of(file: Scoped, found: ast.AST) -> ast.ClassDef | None:
+    scope = file.scope(found)
+    return scope if isinstance(scope, ast.ClassDef) else None
+
+
+def passed_in_the_class_body(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    file, found = definition(difference, message[1])
+    owner = class_of(file, found)
+    return owner is not None and any(
+        load.name == message[1] and load.scope is owner and not load.called for load in file.loads
+    )
+
+
+def method_under_a_block(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    file, found = definition(difference, message[1])
+    return class_of(file, found) is not None and not isinstance(file.parents[found], ast.ClassDef)
+
+
+def nested_under_a_block(difference: Difference) -> bool:
+    message = TOO_SHORT.fullmatch(difference.message)
+    if message is None or message[1] != ("nested" if difference.only_in == "seedbed" else "private"):
+        return False
+    file, found = definition(difference, message[2])
+    return isinstance(file.scope(found), FUNCTIONS) and not isinstance(file.parents[found], FUNCTIONS)
+
+
+CHAIN = re.compile(r"(\S+) -> (\S+) -> (\S+): inline \3 into \2")
+Function = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+@dataclass(frozen=True)
+class Chain:
+    functions: dict[str, Function]
+    first: str
+    second: str
+    third: str
+
+    def pair(self) -> list[Function]:
+        return [self.functions[self.second], self.functions[self.third]]
+
+
+@cache
+def module_functions(source: Path) -> dict[str, Function]:
+    return {node.name: node for node in ast.parse(source.read_bytes()).body if isinstance(node, FUNCTIONS)}
+
+
+def called_names(node: ast.AST) -> list[str]:
+    calls = [call.func for call in ast.walk(node) if isinstance(call, ast.Call)]
+    return [callee.id for callee in calls if isinstance(callee, ast.Name)]
+
+
+def chain(difference: Difference) -> Chain | None:
+    message = CHAIN.fullmatch(difference.message)
+    if message is None:
+        return None
+    found = Chain(module_functions(difference.source), message[1], message[2], message[3])
+    calls = [node for node in ast.walk(found.functions[found.second]) if isinstance(node, ast.Call)]
+    at_line = [call.func for call in calls if call.lineno == difference.line]
+    is_there = any(isinstance(callee, ast.Name) and callee.id == found.third for callee in at_line)
+    return found if is_there and found.second in called_names(found.functions[found.first]) else None
+
+
+@cache
+def reference_complexity() -> ModuleType:
+    sys.path.append(str(CORPUS / "sisif"))
+    return importlib.import_module("scripts.check.check_cognitive_complexity")
+
+
+@cache
+def callers(source: Path) -> dict[str, str]:
+    functions = module_functions(source)
+    calls = [(name, caller) for caller, node in functions.items() for name in called_names(node) if name in functions]
+    names = [name for name, _ in calls]
+    return {name: caller for name, caller in calls if names.count(name) == 1}
+
+
+def entry_point(name: str, above: dict[str, str]) -> str:
+    seen: set[str] = set()
+    while name in above and name not in seen:
+        seen.add(name)
+        name = above[name]
+    return name
+
+
+def complexity_of_the_whole_chain(difference: Difference) -> bool:
+    found = chain(difference)
+    if difference.only_in != "seedbed" or found is None:
+        return False
+    score_of = reference_complexity().score_of
+    above = callers(difference.source)
+    entry = entry_point(found.third, above)
+    group = [node for name, node in found.functions.items() if entry_point(name, above) == entry]
+    return sum(map(score_of, found.pair())) <= 15 < sum(map(score_of, group))
+
+
+def own_statements(function: Function) -> list[ast.AST]:
+    nodes: list[ast.AST] = []
+    waiting: list[ast.AST] = [*function.body]
+    while waiting:
+        node = waiting.pop()
+        nodes.append(node)
+        inner = ast.iter_child_nodes(node)
+        waiting.extend(child for child in inner if not isinstance(child, (*DEFINITIONS, ast.Lambda)))
+    return [node for node in nodes if isinstance(node, (ast.stmt, ast.ExceptHandler, ast.match_case))]
+
+
+def statements_ruff_leaves_out(difference: Difference) -> bool:
+    found = chain(difference)
+    if difference.only_in != "seedbed" or found is None:
+        return False
+    nodes = [node for function in found.pair() for node in own_statements(function)]
+    left_out = sum(isinstance(node, (ast.Return, ast.For, ast.AsyncFor)) for node in nodes)
+    return len(nodes) - 1 > 15 >= len(nodes) - 1 - left_out
+
+
+def names_of_a_nested_definition(difference: Difference) -> bool:
+    found = chain(difference)
+    if difference.only_in != "seedbed" or found is None:
+        return False
+    bodies = [function.body for function in found.pair()]
+    own = [stored([statement for statement in body if not isinstance(statement, CLOSED)]) for body in bodies]
+    inner = [stored([statement for statement in body if isinstance(statement, DEFINITIONS)]) for body in bodies]
+    entered = [names | below for names, below in zip(own, inner, strict=True)]
+    return sum(map(len, own)) <= 8 < sum(map(len, entered))
+
+
+@cache
+def used_through_a_module(tree: Path) -> set[tuple[str, str]]:
+    found: set[tuple[str, str]] = set()
+    for source in tree.rglob("*.py"):
+        try:
+            file = scoped(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        found |= {
+            (node.value.id, node.attr)
+            for node in file.parents
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in file.imported
+        }
+    return found
+
+
+def use_outside_the_import_root(difference: Difference) -> bool:
+    found = chain(difference)
+    if difference.only_in != "reference" or found is None:
+        return False
+    used = used_through_a_module(tree_of(difference))
+    return any((module_stem(difference), name) in used for name in (found.second, found.third))
+
+
+CLASS = re.compile(r"class (\S+) (?:(is not a dataclass), exception, shape or framework subclass|declares behavior, .*)")
+
+
+@dataclass(frozen=True)
+class Origins:
+    top_level: frozenset[str]
+    inside: frozenset[str]
+    has_inside_star: bool
+
+
+@lru_cache(maxsize=32)
+def classes(source: Path) -> list[ast.ClassDef]:
+    return [node for node in ast.walk(ast.parse(source.read_bytes())) if isinstance(node, ast.ClassDef)]
+
+
+def reported_class(difference: Difference) -> ast.ClassDef | None:
+    found = CLASS.fullmatch(difference.message)
+    if found is None:
+        return None
+    for node in classes(difference.source):
+        lines = {node.lineno} if found[2] else {statement.lineno for statement in node.body}
+        if node.name == found[1] and difference.line in lines:
+            return node
+    return None
+
+
+def head(node: ast.expr) -> str:
+    while isinstance(node, ast.Attribute | ast.Subscript | ast.Call):
+        node = node.func if isinstance(node, ast.Call) else node.value
+    return node.id if isinstance(node, ast.Name) else ""
+
+
+def family(difference: Difference) -> list[ast.ClassDef]:
+    reported = reported_class(difference)
+    found = [] if reported is None else [reported]
+    for node in found:
+        heads = {head(base) for base in node.bases}
+        found += [one for one in classes(difference.source) if one.name in heads and one not in found]
+    return found
+
+
+@lru_cache(maxsize=32)
+def origins(source: Path, path: str) -> Origins:
+    package = Path(path).parent
+    root = source.parents[len(Path(path).parts) - 1]
+    folders = [root / folder for folder in (package, *package.parents, "src")]
+    top_level: set[str] = set()
+    inside: set[str] = set()
+    tree = ast.parse(source.read_bytes())
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
+        for alias in node.names:
+            module = Path(*((node.module or "") if isinstance(node, ast.ImportFrom) else alias.name).split("."))
+            name = alias.asname or alias.name.partition(".")[0]
+            if node in tree.body:
+                top_level.add(name)
+            files = [folder / file for folder in folders for file in (f"{module}.py", module / "__init__.py")]
+            if any(file.is_file() for file in files):
+                inside.add(name)
+    return Origins(frozenset(top_level), frozenset(inside), "*" in inside)
+
+
+def base_in_another_module(difference: Difference) -> bool:
+    inside = origins(difference.source, difference.path).inside
+    return any(head(base) in inside for node in family(difference) for base in node.bases)
+
+
+def name_from_a_star_import(difference: Difference) -> bool:
+    known = origins(difference.source, difference.path)
+    bound = known.top_level | {node.name for node in classes(difference.source)} | set(dir(builtins))
+    heads = {head(one) for node in family(difference) for one in (*node.bases, *node.decorator_list)}
+    return known.has_inside_star and bool(heads - bound)
+
+
+LISTED_IN = {
+    "argparse.py": {"Action"},
+    "enum.py": {"Enum", "Flag"},
+    "logging/__init__.py": {"Handler", "Logger", "StreamHandler"},
+    "typing.py": {"Protocol"},
+    "unittest/case.py": {"TestCase"},
+}
+
+
+def library_that_is_listed(difference: Difference) -> bool:
+    listed = LISTED_IN.get(difference.path, set())
+    defined = {node.name for node in classes(difference.source)}
+    return any(head(base) in listed & defined for node in family(difference) for base in node.bases)
+
+
 EXPECTED: dict[str, dict[str, Predicate]] = {
     "blank-after-def": {
         "comment-in-the-gap": comment_in_the_gap,
@@ -385,7 +1025,18 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
         "except-star": except_star_block,
         "orelse-and-finalbody": list_the_reference_skips,
     },
+    "classes": {
+        "base-in-another-module": base_in_another_module,
+        "library-that-is-listed": library_that_is_listed,
+        "name-from-a-star-import": name_from_a_star_import,
+    },
     "function-size": {"names-of-a-nested-definition": direct_definition_names},
+    "indirection": {
+        "complexity-of-the-whole-chain": complexity_of_the_whole_chain,
+        "names-of-a-nested-definition": names_of_a_nested_definition,
+        "statements-ruff-leaves-out": statements_ruff_leaves_out,
+        "use-outside-the-import-root": use_outside_the_import_root,
+    },
     "log-arguments": {"wider-reference-names": wider_reference_names},
     "names": {"name-as-written": name_as_written, "parameter-line": parameter_line},
     "nested-sequences": {
@@ -394,10 +1045,33 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
     },
     "no-coercion": {"keyword-arguments": keyword_arguments, "own-any": own_any},
     "no-comments": {"suppression-comment": suppression_comment},
+    "one-liners": {
+        "bare-not-implemented": bare_not_implemented,
+        "bound-another-way": bound_another_way,
+        "definition-as-the-statement": defines_in_its_body,
+        "method-under-a-block": method_under_a_block,
+        "passed-in-the-class-body": passed_in_the_class_body,
+        "read-of-another-binding": read_of_another_binding,
+        "read-through-a-re-export": read_through_a_re_export,
+    },
+    "short-functions": {
+        "bound-another-way": bound_another_way,
+        "compound-statement-in-the-body": defines_in_its_body,
+        "imported-by-a-star": star_imported,
+        "nested-under-a-block": nested_under_a_block,
+        "use-of-another-binding": use_of_another_binding,
+    },
     "sql-text": {
         "f-string-piece": fstring_piece,
         "later-string-on-the-line": later_string_on_the_line,
         "listen-statement": listen_statement,
     },
     "untyped-collections": {"any-in-signature": any_mention},
+    "unused": {
+        "export-added-later": export_added_later,
+        "name-as-written": unused_name_as_written,
+        "noqa-comment": noqa_comment,
+        "quoted-type": quoted_type,
+        "unreachable-code": unreachable_code,
+    },
 }

@@ -1,0 +1,12 @@
+src/app/a/e.py:1:1: Pack: app.a must not import requests: app.a.e -> requests
+src/app/a/e.py:2:1: Pack: app.a must not import requests: app.a.e -> app.h -> requests
+src/app/a/w.py:1:1: Pack: app.a must not import app.z: app.a.w -> app.z
+src/app/a/w.py:2:1: Pack: app.a must not import app.z: app.a.w -> app.n1 -> app.n2 -> app.z
+src/app/a/x.py:1:1: Pack: app.a must not import app.z: app.a.x -> app.z
+src/app/a/y.py:1:1: Pack: app.a must not import app.z: app.a.y -> app.m -> app.z
+src/app/one.py:1:1: Apart: app.one must not import app.z: app.one -> app.z
+src/app/one.py:1:1: Layers: app.one must not import app.z: app.one -> app.z
+src/app/one.py:1:1: One: app.one must not import app.z: app.one -> app.z
+src/app/one.py:2:1: Apart: app.one must not import app.z: app.one -> app.m -> app.z
+src/app/one.py:2:1: Layers: app.one must not import app.z: app.one -> app.m -> app.z
+src/app/one.py:2:1: One: app.one must not import app.z: app.one -> app.m -> app.z

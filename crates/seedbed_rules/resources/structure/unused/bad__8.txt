@@ -1,0 +1,6 @@
+10:5: unused variable 'color'
+14:5: unused variable 'RED'
+22:5: unused variable 'width'
+30:5: unused variable 'height'
+34:45: unused variable 'choice'
+37:9: unused variable 'depth'

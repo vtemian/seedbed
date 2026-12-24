@@ -1,0 +1,2 @@
+src/pkg/api/query.py:1:1: Api: pkg.api must not import sqlalchemy: pkg.api.query -> pkg.store -> sqlalchemy
+src/pkg/api/routes.py:1:1: Api: pkg.api must not import pkg.worker: pkg.api.routes -> pkg.service -> pkg.worker.run

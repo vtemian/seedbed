@@ -1,0 +1,2 @@
+app/config.py:8:5: credential c_token reads C_TOKEN, which app.shell.STRIPPED_ENV does not name
+app/config.py:9:5: credential d_token reads D_TOKEN, which app.shell.STRIPPED_ENV does not name

@@ -306,9 +306,8 @@ impl<'walk> Walker<'walk> {
     }
 
     pub(crate) fn optional_list(&self, list: OptionalNodeList) -> &'walk [Option<NodeId>] {
-        let start = position(list.start);
         let ast = self.ast;
-        &ast.tree().optional_lists[start..start + position(list.len)]
+        ast.optional_list(list)
     }
 
     pub(crate) fn identifiers(&self, list: IdentifierList) -> &'walk [TextRange] {

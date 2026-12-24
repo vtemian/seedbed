@@ -12,6 +12,7 @@ use crate::discover::SourceFile;
 use crate::index::{DefinitionKind, FileExports};
 use crate::module::Module;
 use crate::role::Role;
+use crate::unread::{UnreadFact, names_unread};
 use crate::uses::names_read;
 
 const LONGEST_CHAIN: usize = 64;
@@ -116,6 +117,7 @@ pub struct FileFacts {
     pub(crate) values: Vec<ValueFact>,
     pub(crate) calls: Vec<CallFact>,
     pub(crate) names: HashSet<String>,
+    pub(crate) unread: Vec<UnreadFact>,
 }
 
 struct Reader<'file> {
@@ -144,6 +146,7 @@ impl FileFacts {
             names: exports.names.into_iter().map(|one| one.name).collect(),
             complete: exports.complete,
         });
+        let names = names_read(ast, semantic);
         Self {
             path: file.path.clone(),
             role: file.role,
@@ -159,7 +162,8 @@ impl FileFacts {
             variables: reader.variables(),
             values_read,
             values,
-            names: names_read(ast, semantic),
+            unread: names_unread(file, ast, &names),
+            names,
             module: reader.module.name,
         }
     }
@@ -596,16 +600,22 @@ fn is_callee(tree: &Ast, node: NodeId) -> bool {
 }
 
 fn decorator_fact(ast: &Ast, decorator: NodeId, targets: &Targets) -> DecoratorFact {
-    let applied = if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(decorator) {
-        *func
-    } else {
-        decorator
-    };
     DecoratorFact {
         node: decorator,
-        written: dotted(ast, applied),
-        targets: denoted(ast, None, applied, targets),
+        written: decorator_name(ast, decorator),
+        targets: denoted(ast, None, applied(ast, decorator), targets),
     }
+}
+
+fn applied(ast: &Ast, decorator: NodeId) -> NodeId {
+    if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(decorator) {
+        return *func;
+    }
+    decorator
+}
+
+pub(crate) fn decorator_name(ast: &Ast, decorator: NodeId) -> Option<String> {
+    dotted(ast, applied(ast, decorator))
 }
 
 fn dotted(ast: &Ast, name: NodeId) -> Option<String> {

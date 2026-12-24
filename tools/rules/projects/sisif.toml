@@ -12,7 +12,145 @@ settings = "django.conf.settings"
 
 [tool.seedbed.owners]
 processes = ["execution/commands.py"]
+shared = ["apps/utils"]
 
 [tool.seedbed.allow.template-markup]
 "templates/web/components/google_analytics.html" = "the Google tag bootstrap is inline by Google's design"
 "templates/web/components/tiktok.html" = "the TikTok pixel bootstrap is inline by TikTok's design"
+
+[[tool.seedbed.imports.contracts]]
+name = "process execution is shared by the product, tests and tooling and depends only on the standard library"
+type = "forbidden"
+source_modules = ["execution"]
+forbidden_modules = ["apps", "sisif", "scripts", "factory", "django", "celery"]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "utils is a leaf: it imports no other part of the product"
+type = "forbidden"
+source_modules = ["apps.utils"]
+forbidden_modules = ["apps.*", "sisif", "scripts", "factory"]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "the factory imports no product code"
+type = "forbidden"
+source_modules = ["factory"]
+forbidden_modules = ["apps", "sisif", "django", "celery"]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "nothing imports the factory"
+type = "forbidden"
+source_modules = ["apps.*", "sisif", "scripts"]
+forbidden_modules = ["factory"]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "entry apps are imported by no one"
+type = "forbidden"
+source_modules = ["apps.*", "sisif", "scripts", "factory"]
+forbidden_modules = [
+    "apps.billing.apps",
+    "apps.healthchecks",
+    "apps.stories.apps",
+    "apps.support",
+    "sisif.story_urls",
+]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "apps read settings through django.conf and never import the project modules"
+type = "forbidden"
+source_modules = ["apps.*"]
+forbidden_modules = ["sisif.settings", "sisif.settings_production", "sisif.urls", "sisif.wsgi", "sisif.asgi"]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "the tooling kernel under scripts that the product and the factory share stays plain Python"
+type = "forbidden"
+source_modules = ["scripts.error_log"]
+forbidden_modules = ["apps", "sisif", "django", "celery", "factory"]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "mail sends what the product asks it to and knows nothing about what the product sells"
+type = "forbidden"
+source_modules = ["apps.mail"]
+forbidden_modules = ["apps.web", "apps.analytics"]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "analytics never reads the website"
+type = "forbidden"
+source_modules = ["apps.analytics"]
+forbidden_modules = ["apps.web"]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "story domains depend only on each other, the studio, sandbox and utils"
+type = "forbidden"
+source_modules = [
+    "apps.articles",
+    "apps.billing",
+    "apps.books",
+    "apps.desk",
+    "apps.guides",
+    "apps.ideas",
+    "apps.jobs",
+    "apps.library",
+    "apps.production",
+    "apps.reader",
+    "apps.retellings",
+    "apps.rivals",
+    "apps.storefront",
+    "apps.stories",
+    "apps.story_api",
+    "sisif.story_urls",
+]
+forbidden_modules = [
+    "apps.analytics",
+    "apps.healthchecks",
+    "apps.mail",
+    "apps.support",
+    "apps.users",
+    "apps.web",
+]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "the studio makes a film from what it is handed and knows no customer: it imports the sandbox and the utils leaf, never the storefront"
+type = "forbidden"
+source_modules = ["apps.studio"]
+forbidden_modules = [
+    "apps.analytics",
+    "apps.articles",
+    "apps.billing",
+    "apps.books",
+    "apps.desk",
+    "apps.guides",
+    "apps.healthchecks",
+    "apps.ideas",
+    "apps.jobs",
+    "apps.library",
+    "apps.mail",
+    "apps.production",
+    "apps.reader",
+    "apps.retellings",
+    "apps.rivals",
+    "apps.storefront",
+    "apps.stories",
+    "apps.story_api",
+    "apps.support",
+    "apps.users",
+    "apps.web",
+]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "the sandbox runs a Codex turn for whoever asks and knows nothing about the product: it imports no other app"
+type = "forbidden"
+source_modules = ["apps.sandbox"]
+forbidden_modules = ["apps.*", "sisif", "scripts", "factory"]
+allow_indirect_imports = true
+

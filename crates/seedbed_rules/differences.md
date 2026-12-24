@@ -53,6 +53,31 @@ The reference reads only the lists named `body`, so it never looks at the statem
 and `finally:`. The rule checks every statement list.
 `finally:` then `close()` and `if done:` on the next line.
 
+## classes
+
+### base-in-another-module
+
+The reference finds the module of an imported base only in sisif's own folders and otherwise looks the
+imported name up in its lists. In any other project a subclass of a class from another file has no
+kind for it. The rule follows the import through the project index and gives the subclass the kind of
+the class it leads to, so it also looks for behavior there. In the standard library, `typing` and `json`
+are modules of the project, and `Generic` and `JSONEncoder` lead to `_typing` and `json.encoder`,
+which are in no list.
+`class StepEvent(Record):` with `from backend.kernel.models import Record`.
+
+### library-that-is-listed
+
+Only the standard library itself has this: the module that defines a listed base also subclasses it. The
+reference reads the base as the plain class it finds in the file. The rule matches the qualified name
+with its lists first, so the class has the kind it has everywhere else.
+`class _StoreAction(Action):` in `argparse.py`.
+
+### name-from-a-star-import
+
+The reference reads star imports only of modules in sisif's own folders, so a decorator or a base
+that comes from one has no meaning for it. The rule resolves it.
+`@dataclass` after `from dataclasses import *`, where `dataclasses` is a module of the project.
+
 ## function-size
 
 ### names-of-a-nested-definition
@@ -66,6 +91,40 @@ definition sits. A lone inner function with these names was enough to report the
 def outer():
     def inner(): a = b = c = d = e = f = g = h = i = 0
 ```
+
+## indirection
+
+The definition asks that the merged function keeps every limit, so the rule measures the two bodies
+with the counts the limits are enforced with: those of `function-size`, `cognitive-complexity` and
+`nesting`, and ruff's for statements, branches, returns and cyclomatic complexity. The reference has
+its own counts and no cyclomatic one.
+
+### complexity-of-the-whole-chain
+
+The reference adds up the cognitive complexity of the entry point and of every helper below it, and
+reports nothing when that is above 15. Moving one helper into its caller changes one function, and the
+definition asks whether that one keeps the limit.
+`add_headers_and_files -> attachment_row -> mime_attachment`, where the last two score 4 together and
+the whole chain from its entry point 29.
+
+### names-of-a-nested-definition
+
+The reference counts the local names of a `def` that is a direct statement of the body, as its
+`function-size` does. The rule counts the names of the function's own scope.
+`def clearance(mesh):` with `def clear(branch):` in it, which binds four names of its own.
+
+### statements-ruff-leaves-out
+
+The reference counts every statement. ruff's `too-many-statements`, which holds the limit of 15, does
+not count `return` or `for`.
+`return value` at the end of a merged body of 16 statements.
+
+### use-outside-the-import-root
+
+The comparison names modules from one import root, so the reference takes a file outside it for a
+module of its own and misses a use in another file. The rule resolves the import, and a helper with
+two uses is not a single-use helper.
+`check_vocabulary.spelled_words(tree, frozenset())` in a test of `tools/check_vocabulary.py`.
 
 ## log-arguments
 
@@ -134,6 +193,88 @@ to `no-suppressions`, so that one comment is one finding.
 
 `import os  # noqa: F401`
 
+## one-liners
+
+A rule reads a name by its binding. A load of `x.name` whose object is unknown (a parameter, `self`,
+a call result) passes every method called `name` by name, as the reference does, and passes no
+function outside a class, as the reference does not.
+
+### bare-not-implemented
+
+The reference takes `raise NotImplementedError` for a stub only when the exception is called. The
+definition names the statement, called or not.
+`def read(self): raise NotImplementedError`.
+
+### bound-another-way
+
+The reference reports a definition whose name is also bound in another way in the same scope, under a
+block: a fallback for an optional import, or one definition per branch. No use of the name can be
+replaced by the body, so the rule leaves every such definition alone.
+`try: from speedups import _fast` then `except ImportError:` and `def _fast(): return None`.
+
+### definition-as-the-statement
+
+The reference does not count `def` and `class` among the compound statements. Python does, and a body
+that is one definition is not an expression to write at the call.
+`def make(): class Box: pass`.
+
+### method-under-a-block
+
+The reference takes a `def` under an `if` or a `try` in a class body for a module function and looks
+for `module.name`. It is a method, so `object.name` passes it by name.
+`class C:` then `if windows:` and `def kill(self): self.send(9)`.
+
+### passed-in-the-class-body
+
+The reference looks for `.name` for a method, so it misses the plain name that the class body reads.
+The method is passed by name there.
+`value = property(getx)` or `dispatch[0] = load_none`.
+
+### read-of-another-binding
+
+The reference matches names as written: a local, a parameter or another object that is spelled like
+the function counts as passing it. The rule follows the binding.
+`def detach(box): run(box)` beside `detach = ["x"]` and `use(*detach)` in another function.
+
+### read-through-a-re-export
+
+The reference does not follow a re-export, so it misses a load through the module that imports the
+function again. The rule resolves it to the definition.
+`from .signals import register` in `pkg/runner.py` and `old = pkg.runner.register` elsewhere.
+
+## short-functions
+
+### bound-another-way
+
+The reference reports a definition whose name is also bound in another way in the same scope, under a
+block: a fallback for an optional import, or one definition per branch. No use of the name can be
+replaced by the body, so the rule leaves every such definition alone.
+`if WINDOWS:` `def getproxies(): return registry()` and an `else:` with a second definition.
+
+### compound-statement-in-the-body
+
+The reference does not count `def`, `class` or `try`/`except*` among the compound statements, and the
+definition exempts a function with any compound statement directly in its body.
+A decorator factory, `def factory(x): def wrap(f): return f` and `return wrap`.
+
+### imported-by-a-star
+
+The reference does not count a star import as an import of the name. The definition exempts a
+module function another module imports, and a star import is one.
+`from .helpers import *` beside `def require(name)` in `helpers.py`.
+
+### nested-under-a-block
+
+The reference calls a function nested only when it is a direct child of a function body. One under an
+`if` or a `try` there is nested all the same, and no other module can import it.
+`def f():` then `if x:` and `def pick(): return 1`.
+
+### use-of-another-binding
+
+The reference counts calls and reads by spelling, so a second function, a local or an import with the
+same name adds calls or reads to this one. The rule counts only those bound to this definition.
+Two methods that each define `def build(): return 1` and call it once.
+
 ## sql-text
 
 ### f-string-piece
@@ -162,3 +303,38 @@ and as the whole statement.
 The reference also reports `Any` in a signature and in the annotation of a variable. The rule
 reports bare collections only and leaves `Any` to `no-any`, so that one `Any` is one finding.
 `def load(value: Any) -> None:`
+
+## unused
+
+The comparison is made before the exemptions of the rule are applied, and the reference is vulture at
+confidence 60 with no ignore options.
+
+### export-added-later
+
+The reference reads `__all__` only from the assignment of a list or a tuple. The rule also reads the
+names that a module adds to it later, because a star import passes them on too.
+`__all__.extend(["makedirs", "removedirs", "renames"])`
+
+### name-as-written
+
+The reference prints the NFKC form of a name, which is what CPython keeps. The rule compares and
+prints the name as it is written.
+`µ = 2` is reported as `µ` (U+00B5), not as `μ` (U+03BC).
+
+### noqa-comment
+
+The reference is silent about a line that ends in `# noqa`. seedbed has no inline suppressions: an
+exception is an entry of the allow table.
+`import java.lang  # noqa: F401`
+
+### quoted-type
+
+The reference does not look inside strings. The rule counts a name in a quoted type as read where
+Python's typing reads it: an annotation, a type argument of a base class and the calls that take a
+type, such as `cast` and `TypeVar`.
+`ForwardRef("TypeParamsAlias1", owner=TypeParamsSample)`
+
+### unreachable-code
+
+The reference also reports code that cannot run. The rule is about names that nothing reads.
+`return 1` then `log()` on the next line.

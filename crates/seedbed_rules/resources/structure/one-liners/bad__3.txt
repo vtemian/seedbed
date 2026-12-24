@@ -1,0 +1,1 @@
+first.py:1:1: 'key' is one statement

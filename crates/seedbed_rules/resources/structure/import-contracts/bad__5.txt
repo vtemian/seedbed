@@ -1,0 +1,3 @@
+src/pkg/api/a.py:3:5: Direct: pkg.api must not import pkg.db: pkg.api.a -> pkg.db
+src/pkg/api/a.py:4:1: Direct: pkg.api must not import django: pkg.api.a -> django
+src/pkg/api/b.py:2:5: Direct: pkg.api must not import pkg.db: pkg.api.b -> pkg.db

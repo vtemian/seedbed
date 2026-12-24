@@ -1,0 +1,12 @@
+[tool.seedbed]
+source = ["."]
+
+[[tool.seedbed.guarded]]
+first = ["app.store.update", "app.store.create", "time.save"]
+second = ["app.events.publish"]
+decorator = "app.db.uninterrupted"
+
+[[tool.seedbed.guarded]]
+first = ["app.store.gone"]
+second = ["app.events.publish"]
+decorator = "app.db.absent"

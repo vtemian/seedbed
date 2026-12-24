@@ -1,0 +1,11 @@
+src/app/features/shop/messages.py:1:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:2:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:3:1: messages.py holds only constant assignments
+src/app/features/shop/messages.py:4:1: messages.py holds only constant assignments
+src/app/features/shop/schemas.py:3:17: schemas.py holds no function
+src/app/features/shop/schemas.py:3:28: schemas.py holds no function
+src/app/features/shop/schemas.py:4:13: schemas.py holds no function
+src/app/features/shop/schemas.py:8:13: schemas.py holds no function
+src/app/features/shop/schemas.py:9:25: schemas.py holds no function
+src/app/features/shop/schemas.py:12:26: schemas.py holds no function
+src/app/features/shop/schemas.py:17:25: schemas.py holds no function

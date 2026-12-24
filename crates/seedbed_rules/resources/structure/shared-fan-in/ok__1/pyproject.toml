@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["src/backend"]
+
+[tool.seedbed.owners]
+shared = ["src/backend/kernel", "src/backend/job"]

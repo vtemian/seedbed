@@ -1,0 +1,4 @@
+[tool.seedbed]
+source = ["app"]
+tests = ["tests"]
+records = ["job", "jobs", "record"]

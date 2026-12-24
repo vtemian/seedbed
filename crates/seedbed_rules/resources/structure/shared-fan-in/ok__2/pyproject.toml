@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["apps"]
+
+[tool.seedbed.owners]
+shared = ["apps/utils"]

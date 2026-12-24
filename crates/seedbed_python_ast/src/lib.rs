@@ -13,8 +13,8 @@ use std::borrow::Cow;
 use std::string::FromUtf8Error;
 
 use seedbed_python::{
-    Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, NodeList, ParseError, Stmt, TextRange,
-    Token, Tree, parse_checked, tokenize,
+    Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, NodeList, OptionalNodeList, ParseError,
+    Stmt, TextRange, Token, Tree, parse_checked, tokenize,
 };
 
 pub use annotation::Annotation;
@@ -131,6 +131,12 @@ impl Ast {
     pub fn list(&self, list: NodeList) -> &[NodeId] {
         let start = position(list.start);
         &self.tree.lists[start..start + position(list.len)]
+    }
+
+    #[must_use]
+    pub fn optional_list(&self, list: OptionalNodeList) -> &[Option<NodeId>] {
+        let start = position(list.start);
+        &self.tree.optional_lists[start..start + position(list.len)]
     }
 
     #[must_use]

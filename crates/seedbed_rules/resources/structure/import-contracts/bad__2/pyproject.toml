@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Roots"
+type = "layers"
+layers = ["pkg.api", "(pkg.nope)", "pkg.svc : pkg.jobs", "pkg.core"]

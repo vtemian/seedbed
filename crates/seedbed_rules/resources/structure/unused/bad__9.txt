@@ -1,0 +1,2 @@
+2:5: unused variable 'width'
+3:5: unused variable 'model_config'

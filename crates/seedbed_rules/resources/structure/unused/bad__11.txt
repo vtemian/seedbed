@@ -1,0 +1,7 @@
+5:20: unused variable 'size'
+8:32: unused variable 'place'
+12:20: unused variable 'limit'
+15:10: unused variable 'argument'
+26:10: unused variable 'path'
+30:11: unused variable 'first'
+31:15: unused variable 'second'

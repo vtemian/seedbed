@@ -7,8 +7,8 @@ mod tests {
 
     use seedbed_rules::all;
 
-    const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            pass\n";
-    const FIXED: &str = "def load(rows):\n    if rows:\n        pass\n";
+    const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            load\n";
+    const FIXED: &str = "def load(rows):\n    if rows:\n        load\n";
     const BROKEN: &str = "x = = 1\n";
     const KEY: &str = "a.py::control flow nested deeper than 1 in load";
     const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in load";
@@ -21,7 +21,7 @@ mod tests {
         write(
             &root,
             "pyproject.toml",
-            "[tool.seedbed]\nsource = [\".\"]\n",
+            "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\".\"]\n",
         );
         for (path, text) in files {
             write(&root, path, text);
@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn a_moved_finding_does_not_fail() {
         let root = recorded("moved", &[("a.py", ONE)]);
-        write(&root, "a.py", &format!("import os\n\n\n{ONE}"));
+        write(&root, "a.py", &format!("print(1)\n\n\n{ONE}"));
         let output = seedbed_under(Some("1"), &root, &["check"]);
         assert_eq!(code(&output), Some(0), "{}", err(&output));
     }

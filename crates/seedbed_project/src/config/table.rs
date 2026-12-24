@@ -110,6 +110,25 @@ impl<'doc> Table<'doc> {
             .transpose()
     }
 
+    pub(super) fn text(&self, key: &'static str) -> Result<String, ProjectError> {
+        let value = self.required(key, self.string(key)?)?;
+        if value.is_empty() {
+            return Err(self.invalid(key, &value, "is empty"));
+        }
+        Ok(value)
+    }
+
+    pub(super) fn filled(&self, key: &'static str) -> Result<Vec<String>, ProjectError> {
+        let values = self.required(key, self.strings(key)?)?;
+        if values.is_empty() {
+            return Err(self.invalid(key, "[]", "is empty"));
+        }
+        if values.iter().any(String::is_empty) {
+            return Err(self.invalid(key, "", "is empty"));
+        }
+        Ok(values)
+    }
+
     pub(super) fn boolean(&self, key: &str) -> Result<Option<bool>, ProjectError> {
         let Some(entry) = self.entry(key) else {
             return Ok(None);

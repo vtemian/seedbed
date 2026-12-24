@@ -166,4 +166,15 @@ mod tests {
         assert!(owns(&config.owners.shared, "src/backend/kernel/a/b.py"));
         assert!(!owns(&config.owners.shared, "src/backend/kernel_b.py"));
     }
+
+    #[test]
+    fn an_entry_says_how_deep_it_names_a_path() {
+        let depth = |entry: &str, path: &str| pattern(entry).deepest_named_depth(path);
+        assert_eq!(depth("src/backend", "src/backend/features/a.py"), Some(2));
+        assert_eq!(depth("apps/**", "apps/shop/cart.py"), Some(1));
+        assert_eq!(depth("packages/*/src", "packages/a/src/b.py"), Some(3));
+        assert_eq!(depth("manage.py", "manage.py"), Some(1));
+        assert_eq!(depth(".", "a/b.py"), Some(0));
+        assert_eq!(depth("apps", "tools/a.py"), None);
+    }
 }

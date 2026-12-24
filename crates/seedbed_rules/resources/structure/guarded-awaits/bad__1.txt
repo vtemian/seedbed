@@ -1,0 +1,4 @@
+app/work.py:7:1: `save` awaits `app.store.update` and `app.events.publish`; decorate it with `app.db.uninterrupted`
+app/work.py:14:5: `add` awaits `app.store.create` and `app.events.publish`; decorate it with `app.db.uninterrupted`
+app/work.py:21:5: `inner` awaits `app.store.create` and `app.events.publish`; decorate it with `app.db.uninterrupted`
+app/work.py:31:1: `marked` awaits `time.save` and `app.events.publish`; decorate it with `app.db.uninterrupted`

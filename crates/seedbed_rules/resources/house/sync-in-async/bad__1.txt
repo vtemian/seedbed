@@ -1,0 +1,22 @@
+app/drivers.py:8:5: httpx.get is synchronous; use httpx.AsyncClient
+app/drivers.py:9:5: httpx.Client is synchronous; use httpx.AsyncClient
+app/drivers.py:10:5: sqlalchemy.create_engine is synchronous; use create_async_engine
+app/drivers.py:11:5: sqlalchemy.orm.Session is synchronous; use sqlalchemy.ext.asyncio.AsyncSession
+app/drivers.py:12:5: psycopg.connect is synchronous; use psycopg.AsyncConnection.connect
+app/jobs.py:0:0: allow entry `app/jobs.py::gone` matches no finding; delete it
+app/jobs.py:12:5: time.sleep is synchronous; use asyncio.sleep
+app/jobs.py:13:5: time.sleep is synchronous; use asyncio.sleep
+app/jobs.py:14:5: requests.get is synchronous; use httpx.AsyncClient
+app/jobs.py:15:5: requests.Session is synchronous; use httpx.AsyncClient
+app/jobs.py:16:5: subprocess.run is synchronous; use asyncio.create_subprocess_exec
+app/jobs.py:17:5: subprocess.check_output is synchronous; use asyncio.create_subprocess_exec
+app/jobs.py:18:5: open is synchronous; use asyncio.to_thread
+app/jobs.py:19:5: io.open is synchronous; use asyncio.to_thread
+app/jobs.py:20:11: run_in_executor is a thread bridge; use asyncio.to_thread and list the function in the allow table
+app/jobs.py:22:11: os.remove runs on a thread and is not in the allow table
+app/jobs.py:23:11: to_thread runs an unnamed callable on a thread; pass a named function
+app/jobs.py:29:17: open is synchronous; use asyncio.to_thread
+app/jobs.py:36:17: time.sleep is synchronous; use asyncio.sleep
+app/jobs.py:43:17: time.sleep is synchronous; use asyncio.sleep
+app/jobs.py:49:12: path.read_text runs on a thread and is not in the allow table
+app/jobs.py:53:12: run_in_threadpool is a thread bridge; use asyncio.to_thread and list the function in the allow table

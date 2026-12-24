@@ -1,0 +1,40 @@
+[[tool.seedbed.imports.contracts]]
+name = "Reversed layers"
+type = "layers"
+layers = ["backend.kernel", "backend.runtime", "backend.features", "backend.api"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Reversed kernel"
+type = "layers"
+containers = ["backend.kernel"]
+layers = ["errors | config", "settings", "records", "data", "web"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Independent parts"
+type = "independence"
+modules = ["backend.api", "backend.features", "backend.kernel", "backend.runtime"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Forbidden package"
+type = "forbidden"
+source_modules = ["backend.api"]
+forbidden_modules = ["backend.kernel"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Forbidden module"
+type = "forbidden"
+source_modules = ["backend.features", "backend.worker"]
+forbidden_modules = ["backend.kernel.config"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Forbidden directly"
+type = "forbidden"
+source_modules = ["backend.features"]
+forbidden_modules = ["backend.kernel"]
+allow_indirect_imports = true
+
+[[tool.seedbed.imports.contracts]]
+name = "Forbidden external"
+type = "forbidden"
+source_modules = ["backend.kernel.data.db", "backend.kernel.data.queue", "backend.features"]
+forbidden_modules = ["sqlalchemy"]

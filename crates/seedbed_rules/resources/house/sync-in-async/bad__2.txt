@@ -1,0 +1,6 @@
+tests/test_api.py:1:1: TestClient runs the app on a second event loop; use httpx.AsyncClient
+tests/test_api.py:2:1: TestClient runs the app on a second event loop; use httpx.AsyncClient
+tests/test_api.py:3:1: TestClient runs the app on a second event loop; use httpx.AsyncClient
+tests/test_api.py:4:1: TestClient runs the app on a second event loop; use httpx.AsyncClient
+tests/test_api.py:5:1: TestClient runs the app on a second event loop; use httpx.AsyncClient
+tests/test_api.py:9:5: TestClient runs the app on a second event loop; use httpx.AsyncClient

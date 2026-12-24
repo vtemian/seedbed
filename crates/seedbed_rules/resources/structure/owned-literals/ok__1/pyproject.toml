@@ -1,0 +1,18 @@
+[tool.seedbed]
+source = ["app"]
+
+[[tool.seedbed.owned]]
+kind = "dict-key"
+value = "status"
+owners = ["app/kernel"]
+within = ["app/features"]
+
+[[tool.seedbed.owned]]
+kind = "string-prefix"
+value = "/tmp/"
+owners = ["app/kernel"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "Telemetry"
+owners = ["app/kernel"]

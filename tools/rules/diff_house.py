@@ -23,6 +23,8 @@ SKIPS = HERE / "expected_files.tsv"
 SYNTAX_ERROR = "syntax-error"
 NO_REFERENCE = "none"
 TEMPLATE_RULES = frozenset({"template-markup"})
+TOOL = "venv"
+VENV = ROOT / ".tools" / "rules-venv" / "bin" / "python"
 HEADING = re.compile(r"^(##|###) (\S+)$", re.MULTILINE)
 
 Row = tuple[str, int, str]
@@ -86,13 +88,22 @@ def survey_without(root: Path, refused: set[str]) -> list[dict]:
         config.write_text(written)
 
 
-def load(name: str, root: Path, wanted: list[str]) -> Tree:
+def found_without_exemptions(root: Path) -> list[tuple[str, Row]]:
+    lines = output([str(LISTING), str(root), "--unexempted"], root).splitlines()
+    rows = [line.split("\t") for line in lines]
+    return [(rule, (path, int(line), message)) for rule, path, line, message in rows]
+
+
+def load(name: str, root: Path, wanted: list[str], only: str | None) -> Tree:
     roles: dict[str, str] = {}
     exempt: dict[str, frozenset[str]] = {}
+    unexempted: set[str] = set()
     for line in output([str(LISTING), str(root)], root).splitlines():
         kind, subject, detail = line.split("\t")
         if kind == "file":
             roles[subject] = detail
+        elif kind == "unexempted":
+            unexempted.add(subject)
         else:
             exempt[subject] = frozenset(detail.split(",")) - {""}
     rows = survey(root)
@@ -101,13 +112,17 @@ def load(name: str, root: Path, wanted: list[str]) -> Tree:
         rows = survey_without(root, {path for path, _, _ in refused})
     found: dict[str, list[Row]] = {rule: [] for rule in exempt if rule != SYNTAX_ERROR}
     for row in rows:
-        found[row["rule"]].append((row["path"], row["line"], row["message"]))
+        if row["rule"] not in unexempted:
+            found[row["rule"]].append((row["path"], row["line"], row["message"]))
+    if only is None or only in unexempted:
+        for rule, finding in found_without_exemptions(root):
+            found[rule].append(finding)
     return Tree(name, root, roles, exempt, found, refused, wanted)
 
 
-def trees(library: Library) -> list[Tree]:
-    loaded = [load(row.name, export(row), tracked(row)) for row in projects()]
-    return [*loaded, load(STDLIB, library.root, library.files)]
+def trees(library: Library, only: str | None) -> list[Tree]:
+    loaded = [load(row.name, export(row), tracked(row), only) for row in projects()]
+    return [*loaded, load(STDLIB, library.root, library.files, only)]
 
 
 @dataclass(frozen=True)
@@ -122,7 +137,9 @@ def references() -> References:
     with (HERE / "references.tsv").open(newline="") as file:
         rows = list(csv.DictReader(file, delimiter="\t"))
     scripts = {
-        row["rule"]: Reference(CORPUS / row["tree"] / row["folder"], row["module"])
+        row["rule"]: Reference(
+            VENV if row["tree"] == TOOL else CORPUS / row["tree"] / row["folder"], row["module"]
+        )
         for row in rows
         if row["tree"] != NO_REFERENCE
     }
@@ -186,9 +203,17 @@ def unaccounted(loaded: list[Tree], unread: dict[str, frozenset[str]]) -> list[s
     return faults
 
 
-def ask(reference: Reference, tree: Tree, files: list[str]) -> tuple[list[Row], set[str]]:
+def asking(reference: Reference) -> list[str]:
     options = ["-B", "-X", "utf8", "-W", "ignore"]
-    command = [sys.executable, *options, str(HERE / "reference.py"), str(reference.scripts), reference.module]
+    if reference.scripts != VENV:
+        return [sys.executable, *options, str(HERE / "reference.py"), str(reference.scripts), reference.module]
+    if not VENV.is_file():
+        raise SystemExit(f"{reference.module} is not installed: run `make rules-tools`")
+    return [str(VENV), *options, str(HERE / f"reference_{reference.module}.py")]
+
+
+def ask(reference: Reference, tree: Tree, files: list[str]) -> tuple[list[Row], set[str]]:
+    command = asking(reference)
     done = subprocess.run(
         [*command, str(tree.root)],
         input="\n".join(files),
@@ -303,7 +328,7 @@ def main() -> int:
     faults = undocumented()
     known = references()
     library = standard_library()
-    loaded = trees(library)
+    loaded = trees(library, only)
     registered = sorted(loaded[0].exempt)
     rules = chosen(only, registered)
     faults += unreferenced(rules, known)
