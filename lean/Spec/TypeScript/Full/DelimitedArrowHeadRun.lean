@@ -63,7 +63,7 @@ theorem eval_disabledArrowHead (disabled : extra (delimitedTarget generic) = fal
     | zero =>
       simp [delimitedArrowHead, arrowModifiers, Doc.eval, hs, Read.run, delimitedHeadIssue]
     | succ d =>
-      have read := eval_async_keyword (src := src) (extra := extra) (src := src) (ctx := ctx) (pos := pos) d
+      have read := eval_async_keyword (extra := extra) (src := src) (ctx := ctx) (pos := pos) d
       by_cases bad : (!ctx.flags.typeProbe && (kw.flags.fixed || kw.flags.braced)) = true
       · simp only [delimitedHeadIssue, Nat.succ_ne_zero, ↓reduceIte, delimitedArrowHead,
           arrowModifiers, Doc.eval, hs, read, Read.asyncArrowHeadReply, ite_eq_left hk, ite_eq_left bad]

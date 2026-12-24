@@ -132,7 +132,7 @@ private theorem bound_lexical {e : Diagnostic}
 theorem eval_opt_typeBound :
     Doc.eval src.entry src.bytes call ctx pos (opt typeBound) =
       typeBoundReply src ctx pos call := by
-  have hk := Read.eval_typeKeyword (src := src) (r := .type_parameter) (src := src)
+  have hk := Read.eval_typeKeyword (r := .type_parameter) (src := src)
     (call := call) (ctx := ctx) (pos := pos) .kwExtends (by decide)
   rw [typeBoundReply]
   cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with

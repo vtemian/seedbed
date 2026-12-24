@@ -111,7 +111,7 @@ theorem run_incremental_member_expression {src : Read.Input} (d : Nat) (on : ext
           (Read.run (incremental extra) src d .primary_expression ctx pos)) := by
   rw [Read.incremental_step (body := memberExpression) on rfl (by decide), Read.eval]
   change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos memberExpression = _
-  have eq := eval_accessFold (src := src) (site := .member) (src := src) (ctx := ctx) (pos := pos)
+  have eq := eval_accessFold (site := .member) (src := src) (ctx := ctx) (pos := pos)
     (call := Read.run (incremental extra) src d) (r := .member_expression)
     (.tag ⟨"primary", by decide⟩ (.ref .primary_expression)) constructorSuffix Sum.inl
     (fun _ => eval_constructorSuffix (src := src))
