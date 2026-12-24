@@ -468,6 +468,10 @@ test('parser list calls preserve context, item, brackets and test order', () => 
     /item before stop/)
   assert.throws(() => listSites(change('parseDelimitedList', 'parseOptional(28', 'parseOptional(27')),
     /comma before stop/)
+  assert.throws(() => listCases(change('parseListElement', 'parseElement();', 'parseElement(true);')), /list callback/)
+  assert.throws(() => listCases(change('parseOptional', 'nextToken();', '')), /list delimiter/)
+  assert.throws(() => listCases(change('parseDelimitedList', 'parseExpected(28', 'parseExpected(27')), /delimited item/)
+  assert.throws(() => listCases(change('parseDelimitedList', 'list.push(result);', '')), /delimited item/)
   assert.throws(() => listSites(change('parseTupleType', '21 /* TupleElementTypes */', '99')), /Unknown list context/)
   assert.throws(() => listSites(change('parseBracketedList', 'kind, parseElement);', 'kind, other);')),
     /forwarding call/)

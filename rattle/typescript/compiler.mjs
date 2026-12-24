@@ -416,6 +416,7 @@ function variableItems(parser, id, arm) {
 }
 
 export function listCases(parser) {
+  listOrder(parser)
   const [cached, reuse, starts, ...other] = parser.get('isListElement2').body.statements
   if (cached.getText() !== 'const node = currentNode(parsingContext2);' ||
       trueGuard(reuse).getText() !== 'node' || other.length) throw Error('Unexpected element context')
@@ -476,10 +477,30 @@ function listOrder(parser) {
     stmt.expression.arguments.length === 1 && Number(stmt.expression.arguments[0].text) === ts.SyntaxKind.CommaToken &&
     ts.isBlock(stmt.thenStatement) && ts.isContinueStatement(stmt.thenStatement.statements[0]))
   if (comma < 0 || body.findIndex(exits) <= comma) throw Error('Expected comma before stop')
+  checkCompilerCode('list callback', parser.get('parseListElement').body.statements, `
+    const node = currentNode(parsingContext2);
+    if (node) { return consumeNode(node); }
+    return parseElement();`)
+  checkCompilerCode('list delimiter', parser.get('parseOptional').body.statements, `
+    if (token() === t) { nextToken(); return true; }
+    return false;`)
+  checkCompilerCode('delimited item', body, `
+    const startPos = scanner2.getTokenFullStart();
+    const result = parseListElement(kind, parseElement);
+    if (!result) { parsingContext = saveParsingContext; return void 0; }
+    list.push(result);
+    commaStart = scanner2.getTokenStart();
+    if (parseOptional(${ts.SyntaxKind.CommaToken})) { continue; }
+    commaStart = -1;
+    if (isListTerminator(kind)) { break; }
+    parseExpected(${ts.SyntaxKind.CommaToken}, getExpectedCommaDiagnostic(kind));
+    if (considerSemicolonAsDelimiter && token() === ${ts.SyntaxKind.SemicolonToken} &&
+        !scanner2.hasPrecedingLineBreak()) { nextToken(); }
+    if (startPos === scanner2.getTokenFullStart()) { nextToken(); }
+    continue;`)
 }
 
 export function listSites(parser) {
-  listOrder(parser)
   const contexts = new Map([...listCases(parser)].map(([name, { id }]) => [id, name]))
   const helpers = new Set(['parseList', 'parseDelimitedList', 'parseBracketedList'])
   const printer = ts.createPrinter({ removeComments: true })
