@@ -4,7 +4,9 @@ use crate::check::accessor_check::check_accessor_check;
 use crate::check::check_enum_member_check;
 use crate::check::constructor_check::plan::check_constructor_check;
 use crate::check::dialect::{Angle, check_angle_check, check_jsx_check};
+use crate::check::generator_check::check_generator_check;
 use crate::check::index::check_index_check;
+use crate::check::method_check::check_method_check;
 pub use crate::check::operator::Slots as OperatorSlots;
 use crate::check::operator::check_operator_check;
 use crate::check::parameter_check::check_parameter_check;
@@ -41,6 +43,8 @@ pub struct Candidates {
     pub receiver: Option<Issue>,
     pub accessor: Option<Issue>,
     pub ctor: Option<Issue>,
+    pub method: Option<Issue>,
+    pub generator: Option<Issue>,
     pub tuples: TupleHits,
     pub indices: Pair,
     pub dialect: Option<Issue>,
@@ -64,6 +68,8 @@ impl<'a> Suite<'a> {
         let receiver = check_receiver_check(self.src, self.file, node, path);
         let accessor = check_accessor_check(self.src, self.file, node, path);
         let ctor = check_constructor_check(self.file, node);
+        let method = check_method_check(self.src, self.file, node, path);
+        let generator = check_generator_check(self.file, node, path, method);
         let tuples = check_tuple_check(self.file, node);
         let indices = index_candidates(self.file, node, path);
         let dialect = evaluate(self.src, self.file, node, None);
@@ -73,6 +79,8 @@ impl<'a> Suite<'a> {
             receiver,
             accessor,
             ctor,
+            method,
+            generator,
             tuples,
             indices,
             dialect,
@@ -154,11 +162,17 @@ fn signatures(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     earlier(best, hits.accessor)
 }
 
+fn methods(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = earlier(best, hits.ctor);
+    let best = earlier(best, hits.method);
+    earlier(best, hits.generator)
+}
+
 #[must_use]
 pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = operators(&hits.operators, best);
     let best = signatures(hits, best);
-    let best = earlier(best, hits.ctor);
+    let best = methods(hits, best);
     let best = tuples(&hits.tuples, best);
     let best = indices(&hits.indices, best);
     earlier(best, hits.dialect)
