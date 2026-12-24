@@ -31,7 +31,7 @@ infer h clear (infer-constraint test skip name err) =
 infer h _ (infer-finish test skip name d end) =
     let moved = bound h tt d in (infer-finish test skip name moved.0 end, moved.1)
 
-basic : {lo hi : ℕ} {a b : Parser} {r : Step} →
+pub basic : {lo hi : ℕ} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : BaseSyntax lo atom a b r) →
     (u : BaseSyntax hi atom a b r) × Carries (BasicCalls lo d) (BasicCalls hi u)
 basic h clear d =

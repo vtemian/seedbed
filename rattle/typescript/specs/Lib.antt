@@ -19,6 +19,7 @@ pub mod InferSite
 pub mod PostfixProduction
 pub mod OperandProduction
 pub mod OperandResult
+pub mod BaseResult
 pub mod OperatorBranch
 pub mod ConditionalAgreement
 pub mod ListAgreement

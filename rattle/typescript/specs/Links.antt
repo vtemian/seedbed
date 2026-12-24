@@ -1304,6 +1304,10 @@ basic-children : {a b : Parser} {r : Step} → (d : BaseType modules.atom a b r)
 unfolding syntax-base
 basic-children d = (atomic-children d.0, λ h. bang-children (d.1 h))
 
+pub basic-run : {a b : Parser} {r : Step} → BaseType modules.atom a b r →
+    (d : BaseSyntax modules.atom a b r) × ((g : Goal) → Need (BasicCalls d) g → Run g)
+basic-run d = (syntax-base d, supply (BasicCalls (syntax-base d)) (basic-children d))
+
 postfix-children : {a b : Parser} → (d : modules.Postfix BaseType a b) → Satisfied (PostfixTypeCalls (postfix-syntax d))
 unfolding postfix-syntax
 postfix-children (modules.atom-type _ d) = basic-children d
