@@ -83,7 +83,8 @@ theorem rollback_node (h : s.log.Valid) (ext : full.Extends s t) {depth : Nat} :
   apply Delivers.done
   exact ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, rfl⟩
 
-theorem marked {a : Initial.Reply Full.Node} {label : String} {r : Rule} {pos : Nat} :
+theorem marked {a : Initial.Reply Full.Node} {label : String} {r : Rule} {pos : Nat}
+    (left : r ≠ .left_hand_side) (imported : r ≠ .import_type) :
     nodePost src s (Initial.markReply r label pos a) = nodePost src s a := by
   funext reply out
   cases a with
@@ -96,7 +97,16 @@ theorem marked {a : Initial.Reply Full.Node} {label : String} {r : Rule} {pos : 
       | Parse e => cases e <;>
           simp [nodePost, relatedPost, dispatch.StagePost, full.FailurePost, Initial.markReply]
     | Ok item =>
-      simp [nodePost, relatedPost, dispatch.StagePost, full.HitPost, Initial.markReply]
+      simp [nodePost, relatedPost, dispatch.StagePost, full.HitPost, Initial.markReply,
+        left, imported]
+
+theorem methodMarked {a : Initial.Reply Full.Node} {label : String} {pos : Nat} :
+    nodePost src s (Initial.markReply .method_declaration label pos a) = nodePost src s a :=
+  marked (by decide) (by decide)
+
+theorem accessorMarked {a : Initial.Reply Full.Node} {label : String} {pos : Nat} {getter : Bool} :
+    nodePost src s (Initial.markReply (Full.accessorTarget getter) label pos a) = nodePost src s a :=
+  marked (by cases getter <;> decide) (by cases getter <;> decide)
 
 theorem dataMarked {a : Initial.Reply Full.Node} {label : String} {pos : Nat} :
     cursorPost src pos s (Initial.markReply .property label pos a) = cursorPost src pos s a := by

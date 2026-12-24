@@ -51,7 +51,7 @@ theorem after_empty (h : Ready src s t q ctx {}) (hs : o.scanned src ctx q) :
       (o.post src s ctx q (.hit none q.pos.val {})) next u ⦄ := by
   cases o with
   | Accessor getter =>
-    simp only [after_groups, Std.bind_ok, Origin.post, Origin.result, marked, Full.import_bind_hit]
+    simp only [after_groups, Std.bind_ok, Origin.post, Origin.result, accessorMarked, Full.import_bind_hit]
     exact object_function.accessor_spec h .none getter
   | Method start =>
     simp only [after_groups, Std.bind_ok, Origin.post, Origin.result]
@@ -75,7 +75,7 @@ theorem after_hit (h : Ready src s t q ctx first) (hs : o.scanned src ctx q)
   have ready := h.atPos a.span.stop
   cases o with
   | Accessor getter =>
-    simp only [after_groups, Std.bind_ok, Origin.post, Origin.result, marked, Full.import_bind_hit]
+    simp only [after_groups, Std.bind_ok, Origin.post, Origin.result, accessorMarked, Full.import_bind_hit]
     exact object_function.accessor_spec ready g getter
   | Method start =>
     obtain ⟨x, scan, rfl⟩ := hs

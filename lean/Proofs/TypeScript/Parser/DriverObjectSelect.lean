@@ -58,7 +58,7 @@ theorem method_spec (h : Ready src s t q ctx first)
   rw [← hs]
   cases item with
   | Err err =>
-    simp only [specScan, Nodes, marked]
+    simp only [specScan, Nodes, methodMarked]
     exact call_method h groups.resolve low (Full.methodAsync ctx mods) none
   | Ok x =>
     simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq,
@@ -66,9 +66,9 @@ theorem method_spec (h : Ready src s t q ctx first)
       show specTokenKind .Star = .star by rfl]
     by_cases hk : specTokenKind x.kind = .star
     case neg =>
-      simp only [ite_eq_right hk, Nodes, marked]
+      simp only [ite_eq_right hk, Nodes, methodMarked]
       exact call_method h groups.resolve low (Full.methodAsync ctx mods) none
-    simp only [ite_eq_left hk, Nodes, marked]
+    simp only [ite_eq_left hk, Nodes, methodMarked]
     step with trace.Trace.push_entries t.log x h.ext.2.1 as ⟨r, log, push⟩
     rcases push with ⟨rfl, rfl, top⟩ | ⟨rfl, valid, _, tokens⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]

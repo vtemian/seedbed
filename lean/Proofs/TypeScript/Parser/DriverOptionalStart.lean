@@ -37,7 +37,9 @@ theorem Ready.tag (h : p.Ready t)
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨item, rfl, rfl, _, means⟩, seen⟩ := result
     simp only [hit, Full.optionalMap, Initial.markReply, Initial.choiceReply] at go
-    exact go.hit grow (Option.map_eq_some_iff.mpr ⟨_, means, rfl⟩) (by rw [seen, h.same]) rfl
+    exact go.hit grow (Option.map_eq_some_iff.mpr ⟨_, means, rfl⟩) (by
+      rw [seen, h.same, Initial.Derivation.observed_clear _ _ _ _ _ _
+        (by cases p.site <;> decide) (by cases p.site <;> decide)]) rfl
 
 theorem Ready.call (h : p.Ready t)
     (which : p.site ≠ .tagged)
@@ -95,7 +97,8 @@ theorem Ready.call (h : p.Ready t)
     obtain ⟨v, _, tr, hit, ⟨span, ids, rfl, rel⟩, seen⟩ := result
     simp only [hit, rel.cursor, Full.optionalMap, Initial.markReply, Initial.choiceReply] at go
     exact go.hit grow (Option.map_eq_some_iff.mpr ⟨_, rel.inner.2, rfl⟩)
-      (by rw [seen, h.same]) rfl
+      (by rw [seen, h.same, Initial.Derivation.observed_clear _ _ _ _ _ _
+        (by cases p.site <;> decide) (by cases p.site <;> decide)]) rfl
 
 end Plan
 
