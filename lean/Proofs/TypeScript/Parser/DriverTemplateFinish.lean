@@ -80,6 +80,10 @@ private theorem decode_tail {n : full.Node} (hd : full.decodeNode src t n = some
         obtain ⟨a, _, rfl⟩ := Option.map_eq_some_iff.mp ha
         cases a <;> exact ⟨rfl, rfl⟩
       · cases hc
+    case ModifiedClassMember =>
+      obtain ⟨_, ⟨_, kind, fields, _⟩, _, _, bare, _, rfl⟩ := full.resolveModifiedClass_some hd
+      cases kind <;> try contradiction
+      all_goals cases fields; exact ⟨rfl, rfl⟩
     case ModifiedTypeMember =>
       obtain ⟨_, ⟨_, kind, fields, _⟩, _, _, bare, _, rfl⟩ := full.resolveModifiedMember_some hd
       cases kind <;> try contradiction
