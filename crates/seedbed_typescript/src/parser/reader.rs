@@ -1,8 +1,9 @@
 use alloc::vec::Vec;
 
-use crate::error::LexError;
+use crate::error::{LexError, ParseError};
 use crate::scanner::scan as raw_scan;
 use crate::token::{Goal, Mode, Token, TokenKind, Trivia};
+use crate::trace::{Trace, take_token};
 
 #[derive(Clone, Copy)]
 pub(super) struct Input<'a> {
@@ -90,5 +91,209 @@ pub(super) fn scan(
     match reader.read(input.src, pos, goal) {
         Ok(packet) => Ok(logical(packet)),
         Err(e) => Err(e),
+    }
+}
+
+fn replay(src: &[u8], mode: Mode, item: &Token) -> Option<Packet> {
+    if item.leading.is_empty() {
+        return None;
+    }
+    let pos = item.leading[0].span.start;
+    let Ok(first) = raw_scan(src, pos, Goal::Normal, mode) else {
+        return None;
+    };
+    if first.span.start >= item.span.start {
+        return None;
+    }
+    let Ok(raw) = raw_scan(src, first.span.stop, item.goal, mode) else {
+        return None;
+    };
+    Some(Packet {
+        star: Some(first),
+        raw,
+    })
+}
+
+fn recover(src: &[u8], mode: Mode, item: &Token) -> Option<Packet> {
+    if matches!(item.goal, Goal::JsxChild) {
+        None
+    } else {
+        replay(src, mode, item)
+    }
+}
+
+impl Packet {
+    fn commit(self, log: &mut Trace) -> Result<(), ParseError> {
+        if let Some(t) = self.star {
+            log.push(t)?;
+        }
+        log.push(self.raw)
+    }
+}
+
+fn append_item(src: &[u8], mode: Mode, log: &mut Trace, item: Token) -> Result<(), ParseError> {
+    match recover(src, mode, &item) {
+        Some(packet) => packet.commit(log),
+        None => log.push(item),
+    }
+}
+
+fn append_tail(
+    src: &[u8],
+    mode: Mode,
+    log: &mut Trace,
+    mut tail: Vec<Token>,
+) -> Result<(), ParseError> {
+    let mut i = 0;
+    while i < tail.len() {
+        append_item(src, mode, log, take_token(&mut tail[i]))?;
+        i += 1;
+    }
+    Ok(())
+}
+
+fn expand(src: &[u8], mode: Mode, log: &mut Trace, mut i: usize) -> Result<(), ParseError> {
+    while let Some(item) = log.token(i) {
+        if let Some(head) = recover(src, mode, item) {
+            let tail = log.document_tail(i);
+            head.commit(log)?;
+            return append_tail(src, mode, log, tail);
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
+pub(super) fn finish(
+    input: Input<'_>,
+    mode: Mode,
+    log: &mut Trace,
+    saved: usize,
+) -> Result<(), ParseError> {
+    match input.entry {
+        Some(_) => Ok(()),
+        None => expand(input.src, mode, log, saved),
+    }
+}
+
+#[cfg(test)]
+mod trace_tests {
+    use super::{Goal, Input, Mode, TokenKind, Trace, finish, scan};
+
+    fn push(input: Input<'_>, log: &mut Trace, pos: usize, goal: Goal, mode: Mode) -> usize {
+        let Ok(item) = scan(input, pos, goal, mode) else {
+            panic!("expected a token")
+        };
+        let next = item.span.stop;
+        assert!(log.push(item).is_ok());
+        next
+    }
+
+    #[test]
+    fn only_the_outer_return_restores_physical_stars() {
+        let src = b":T\n* | U\r\n* V";
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let outer = Input { src, entry: None };
+            let mut log = Trace::empty();
+            let start = push(outer, &mut log, 0, Goal::Normal, mode);
+            let saved = log.checkpoint();
+            let active = Input {
+                src,
+                entry: Some(start),
+            };
+            let after_t = push(active, &mut log, start, Goal::Normal, mode);
+            let child = log.checkpoint();
+            let after_bar = push(active, &mut log, after_t, Goal::Normal, mode);
+            let after_u = push(active, &mut log, after_bar, Goal::Normal, mode);
+            let end = push(active, &mut log, after_u, Goal::TypeDelimiter, mode);
+            assert_eq!(end, src.len());
+            assert!(finish(active, mode, &mut log, child).is_ok());
+            assert_eq!(log.checkpoint(), 5);
+            assert!(log.token(2).unwrap().preceding_line_break());
+            assert!(log.token(4).unwrap().preceding_line_break());
+            push(active, &mut log, end, Goal::Normal, mode);
+            log.rewind(5);
+            assert!(finish(outer, mode, &mut log, saved).is_ok());
+            assert_eq!(log.checkpoint(), 7);
+            assert!(log.token(0).unwrap().kind == TokenKind::Colon);
+            assert_eq!(log.token(1).unwrap().span.start, start);
+            for (star, pos) in [(2, 3), (5, 10)] {
+                let prefix = log.token(star).unwrap();
+                assert!(prefix.kind == TokenKind::Star);
+                assert!(prefix.preceding_line_break());
+                assert!(matches!(prefix.goal, Goal::Normal));
+                assert_eq!((prefix.span.start, prefix.span.stop), (pos, pos + 1));
+                let actual = log.token(star + 1).unwrap();
+                assert!(!actual.preceding_line_break());
+                assert_eq!(actual.leading[0].span.start, pos + 1);
+            }
+            assert_eq!(log.token(4).unwrap().span.stop, after_u);
+            assert!(matches!(log.token(6).unwrap().goal, Goal::TypeDelimiter));
+            assert!(log.token(7).is_none());
+            log.rewind(saved);
+            log.rewind(7);
+            assert_eq!(log.checkpoint(), saved);
+            assert!(log.token(saved).is_none());
+        }
+    }
+
+    #[test]
+    fn replay_ignores_child_text_and_an_unsplit_star() {
+        let src = b"T\n*= value";
+        let outer = Input { src, entry: None };
+        let active = Input {
+            src,
+            entry: Some(0),
+        };
+        let mut log = Trace::empty();
+        let p = push(active, &mut log, 0, Goal::Normal, Mode::Tsx);
+        let q = push(active, &mut log, p, Goal::TypeDelimiter, Mode::Tsx);
+        assert!(finish(outer, Mode::Tsx, &mut log, 0).is_ok());
+        assert_eq!(log.checkpoint(), 2);
+        assert!(log.token(1).unwrap().kind == TokenKind::Star);
+        assert!(matches!(log.token(1).unwrap().goal, Goal::TypeDelimiter));
+        assert_eq!(q, 3);
+        log.rewind(1);
+        let end = push(active, &mut log, p, Goal::JsxChild, Mode::Tsx);
+        assert_eq!(end, src.len());
+        assert!(finish(outer, Mode::Tsx, &mut log, 1).is_ok());
+        assert_eq!(log.checkpoint(), 2);
+        assert!(log.token(1).unwrap().kind == TokenKind::JsxText);
+        assert_eq!(log.token(1).unwrap().span.start, p);
+    }
+
+    #[test]
+    fn replay_at_eof_keeps_the_prefix_and_trailing_trivia() {
+        let src = b"T\n* U\n* ";
+        let active = Input {
+            src,
+            entry: Some(0),
+        };
+        let outer = Input { src, entry: None };
+        let mut log = Trace::empty();
+        let p = push(active, &mut log, 0, Goal::Normal, Mode::Ts);
+        let q = push(active, &mut log, p, Goal::Normal, Mode::Ts);
+        let saved = log.checkpoint();
+        assert_eq!(push(active, &mut log, q, Goal::Normal, Mode::Ts), src.len());
+        assert!(finish(outer, Mode::Ts, &mut log, saved).is_ok());
+        assert_eq!(log.checkpoint(), saved + 2);
+        let kept = log.token(1).unwrap();
+        assert!(kept.kind == TokenKind::Identifier);
+        assert!(kept.preceding_line_break());
+        assert_eq!(kept.span.stop, q);
+        let star = log.token(saved).unwrap();
+        assert!(star.kind == TokenKind::Star);
+        assert_eq!((star.span.start, star.span.stop), (6, 7));
+        let eof = log.token(saved + 1).unwrap();
+        assert!(eof.kind == TokenKind::Eof);
+        assert!(!eof.preceding_line_break());
+        assert_eq!((eof.span.start, eof.span.stop), (src.len(), src.len()));
+        assert_eq!(
+            (eof.leading[0].span.start, eof.leading[0].span.stop),
+            (7, 8)
+        );
+        let end = log.checkpoint();
+        assert!(finish(outer, Mode::Ts, &mut log, end).is_ok());
+        assert_eq!(log.checkpoint(), end);
     }
 }
