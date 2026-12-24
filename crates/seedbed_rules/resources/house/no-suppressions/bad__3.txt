@@ -1,0 +1,3 @@
+src/two.py:13:15: lint or type suppression # noqa stop
+src/two.py:16:15: lint or type suppression # noqa outer
+src/two.py:21:11: lint or type suppression # noqa between

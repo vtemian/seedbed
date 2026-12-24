@@ -67,5 +67,6 @@ fn report(file: &FileContext<'_>, statement: NodeId, found: &mut Diagnostics) {
         start,
         end: file.ast.range(statement).end,
     };
-    found.push_range(&file.place, range, message);
+    let subject = file.ast.enclosing_dotted_name(statement);
+    found.push_range_within(&file.place, range, subject.as_deref(), message);
 }

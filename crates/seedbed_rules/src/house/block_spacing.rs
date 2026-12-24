@@ -49,7 +49,9 @@ fn report(file: &FileContext<'_>, statement: NodeId, message: &str, found: &mut 
         start: file.ast.statement_start(statement),
         end: file.ast.range(statement).end,
     };
-    found.push_range(&file.place, range, message.to_owned());
+    let subject = file.ast.enclosing_dotted_name(statement);
+    let message = message.to_owned();
+    found.push_range_within(&file.place, range, subject.as_deref(), message);
 }
 
 fn is_block(kind: &NodeKind) -> bool {

@@ -839,7 +839,9 @@ fn is_control(kind: &NodeKind) -> bool {
   `file.ast.dotted_name(node)`, which gives `Outer.method` or `outer.inner`, and for any other node
   `file.ast.enclosing_dotted_name(node)`, `None` at module level, so that two definitions of one
   name do not share an entry. `push_range` reports a range that is not a node, and
-  `push_range_named` such a range with a subject, for example inside a quoted annotation.
+  `push_range_named` such a range with a subject, for example inside a quoted annotation. A comment
+  is a token: its subject is the function or class `file.ast.definitions().innermost(offset)` gives,
+  each running from its first decorator to the end of its last line.
 - A project check takes `ProjectDiagnostics`, which has every method of `Diagnostics` and also
   `push_path`; file and refused checks cannot call it.
 - `push_path` reports on a path relative to the project that is not a parsed file, such as a config

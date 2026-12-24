@@ -1,0 +1,2 @@
+src/two.py:10:9: blank line needed before `x = 3`
+src/two.py:21:5: blank line needed before `inner()`
