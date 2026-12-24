@@ -4,12 +4,13 @@ use super::{Frame, ModuleFrame, Reply, Step, cursor, failed, missing_expression,
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Kind, Parser, Request};
-use crate::parser::modifier::default_follows;
+use crate::parser::modifier::read_default_follows;
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::TokenKind;
 
 pub(super) fn resume(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     (equals, pos): (bool, usize),
@@ -41,7 +42,7 @@ fn operand(lead: Lead, equals: bool, pos: usize) -> Step {
     )
 }
 
-fn marker(src: &[u8], state: &mut Parser, lead: Lead, equals: bool, pos: usize) -> Step {
+fn marker(src: Input<'_>, state: &mut Parser, lead: Lead, equals: bool, pos: usize) -> Step {
     let (kind, mode) = if equals {
         (TokenKind::Equal, Mode::Token)
     } else {
@@ -52,13 +53,13 @@ fn marker(src: &[u8], state: &mut Parser, lead: Lead, equals: bool, pos: usize) 
         Err(ParseError::Miss) => return module_statement::rollback(state, lead.saved),
         Err(e) => return failed(e),
     };
-    if !equals && default_follows(src, token.stop, state.mode) {
+    if !equals && read_default_follows(src, token.stop, state.mode) {
         return module_statement::rollback(state, lead.saved);
     }
     operand(lead, equals, token.stop)
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request, equals: bool) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request, equals: bool) -> Step {
     let saved = state.log.checkpoint();
     let kw = match take(
         src,

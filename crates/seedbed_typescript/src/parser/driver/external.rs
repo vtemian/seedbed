@@ -6,13 +6,19 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, lead: Lead, pos: usize, reply: Reply) -> Step {
+pub(super) fn resume(
+    src: Input<'_>,
+    state: &mut Parser,
+    lead: Lead,
+    pos: usize,
+    reply: Reply,
+) -> Step {
     let value = match reply {
         Ok(value) => value,
         Err(StageError::Parse(ParseError::Miss)) => return missing_expression(src, state, pos),
@@ -64,7 +70,7 @@ fn begin(state: &mut Parser, q: Request, keyword: Token, left: Token) -> Step {
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let Ok(keyword) = scan(src, q.pos, Goal::Normal, state.mode) else {
         return failed(ParseError::Miss);
     };
