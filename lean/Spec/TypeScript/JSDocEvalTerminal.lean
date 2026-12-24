@@ -26,18 +26,18 @@ theorem tok_expand (goal : Goal) (k : TokenKind) :
     cases hs : Initial.scan src pos goal ctx.mode with
     | error => rfl
     | ok t =>
-      split
-      · simp [expand, expandTrace, expand_plain hs]
-      · rfl
+      by_cases accept : t.kind = k ∧ t.kind ≠ .eof
+      · simp [ite_eq_left accept, expand, expandTrace, expand_plain hs]
+      · simp only [ite_eq_right accept, expand]
   | some p =>
     rw [Form.inJSDoc, Form.jsdoc, eval_token, eval, terminal, Reader.scan]
     cases hs : Reader.read ⟨ctx.mode, some p⟩ src pos goal with
     | error => rfl
     | ok x =>
-      simp only [accepted, checkKind]
-      split
-      · simp [expand, expandTrace, expand_read hs]
-      · rfl
+      have tokens : expandToken src ctx.mode x.logical = x.tokens := expand_read (d := ⟨ctx.mode, some p⟩) (pos := pos) (goal := goal) hs
+      by_cases accept : x.logical.kind = k ∧ x.logical.kind ≠ .eof
+      · simp [accepted, checkKind, ite_eq_left accept, expand, expandTrace, tokens]
+      · simp only [accepted, checkKind, ite_eq_right accept, expand]
 
 theorem name_expand (goal : Goal) (role : NameRole) :
     Initial.eval (owner := r) src raw ctx pos ((Form.name goal role).inJSDoc entry) =
@@ -48,22 +48,20 @@ theorem name_expand (goal : Goal) (role : NameRole) :
     cases hs : Initial.scan src pos goal ctx.mode with
     | error => rfl
     | ok t =>
-      split
-      · split
-        · rfl
-        · simp [expand, expandTrace, expand_plain hs]
-      · rfl
+      by_cases accept : role.accepts t.kind ∧ t.kind ≠ .eof
+      · by_cases escaped : jsxEscape goal t.flags = true <;>
+          simp [ite_eq_left accept, escaped, expand, expandTrace, expand_plain hs]
+      · simp only [ite_eq_right accept, expand]
   | some p =>
     rw [Form.inJSDoc, Form.jsdoc, eval_name, eval, terminal, Reader.scan]
     cases hs : Reader.read ⟨ctx.mode, some p⟩ src pos goal with
     | error => rfl
     | ok x =>
-      simp only [accepted, checkName]
-      split
-      · split
-        · rfl
-        · simp [expand, expandTrace, expand_read hs]
-      · rfl
+      have tokens : expandToken src ctx.mode x.logical = x.tokens := expand_read (d := ⟨ctx.mode, some p⟩) (pos := pos) (goal := goal) hs
+      by_cases accept : role.accepts x.logical.kind ∧ x.logical.kind ≠ .eof
+      · by_cases escaped : jsxEscape goal x.logical.flags = true <;>
+          simp [accepted, checkName, ite_eq_left accept, escaped, expand, expandTrace, tokens]
+      · simp only [accepted, checkName, ite_eq_right accept, expand]
 
 theorem number_expand :
     Initial.eval (owner := r) src raw ctx pos (Form.numberAhead.inJSDoc entry) =

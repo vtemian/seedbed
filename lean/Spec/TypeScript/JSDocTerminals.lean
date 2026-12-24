@@ -45,15 +45,15 @@ theorem eval_observations (entry : Nat) :
         (match malformedToken src (d.probe src pos) ctx.mode with
         | some x => .hit x pos {}
         | none => .fail .miss) := by
-  intro d
+  dsimp only
   constructor
   · rw [eval_probe, Initial.eval]
-    split <;> rfl
+    cases numberAhead src (Reader.probe ⟨ctx.mode, some entry⟩ src pos) <;> rfl
   constructor
   · rw [eval_probe, Initial.eval]
-    split <;> rfl
+    cases stringAhead src (Reader.probe ⟨ctx.mode, some entry⟩ src pos) <;> rfl
   · rw [eval_probe, Initial.eval]
-    split <;> rfl
+    cases malformedToken src (Reader.probe ⟨ctx.mode, some entry⟩ src pos) ctx.mode <;> rfl
 
 theorem eval_peek (entry : Nat) (goal : Goal) :
     Initial.eval (owner := r) src call ctx pos (.observe (jsdocToken entry goal (.peek goal))) =
@@ -97,17 +97,27 @@ theorem eval_token (entry : Nat) (goal : Goal) (k : TokenKind) :
   · subst goal
     rw [jsdocToken, ite_eq_left rfl, Initial.eval, terminal, Reader.read, ite_eq_left rfl]
     simp only [shifted]
-    cases Initial.scan src pos .jsxChild ctx.mode <;>
-      simp only [finish, accepted, checkKind, Packet.logical, withAsterisk, Packet.tokens]
-    split <;> rfl
+    cases Initial.scan src pos .jsxChild ctx.mode with
+    | error => rfl
+    | ok t =>
+      by_cases accept : t.kind = k ∧ t.kind ≠ .eof <;>
+        simp only [finish, accepted, checkKind, Packet.logical, withAsterisk] <;>
+        first
+          | erw [ite_eq_left accept, ite_eq_left accept] <;> rfl
+          | erw [ite_eq_right accept, ite_eq_right accept] <;> rfl
   rw [jsdocToken, ite_eq_right child, Initial.eval, Initial.eval, eval_prefix, terminal, Reader.read,
     ite_eq_right child]
   dsimp only
   rw [Initial.eval]
   generalize Reader.star ⟨ctx.mode, some entry⟩ src pos = star
-  cases Initial.scan src (shifted pos star) goal ctx.mode <;> cases star <;>
-    simp only [finish, accepted, checkKind, Packet.logical, withAsterisk, Packet.tokens]
-  all_goals split <;> rfl
+  cases Initial.scan src (shifted pos star) goal ctx.mode with
+  | error => rfl
+  | ok t =>
+    by_cases accept : t.kind = k ∧ t.kind ≠ .eof <;> cases star <;>
+      simp only [finish, accepted, checkKind, Packet.logical, withAsterisk] <;>
+      first
+          | erw [ite_eq_left accept, ite_eq_left accept] <;> rfl
+          | erw [ite_eq_right accept, ite_eq_right accept] <;> rfl
 
 theorem eval_name (entry : Nat) (goal : Goal) (role : NameRole) :
     Initial.eval (owner := r) src call ctx pos (jsdocToken entry goal (.name goal role)) =
@@ -116,21 +126,24 @@ theorem eval_name (entry : Nat) (goal : Goal) (role : NameRole) :
   · subst goal
     rw [jsdocToken, ite_eq_left rfl, Initial.eval, terminal, Reader.read, ite_eq_left rfl]
     simp only [shifted]
-    cases Initial.scan src pos .jsxChild ctx.mode <;>
-      simp only [finish, accepted, checkName, Packet.logical, withAsterisk, Packet.tokens]
-    split
-    · split <;> rfl
-    · rfl
+    cases Initial.scan src pos .jsxChild ctx.mode with
+    | error => rfl
+    | ok t =>
+      by_cases accept : role.accepts t.kind ∧ t.kind ≠ .eof <;>
+        by_cases escaped : jsxEscape .jsxChild t.flags = true <;>
+        simp only [finish, accepted, checkName, Packet.logical, withAsterisk, escaped, ↓reduceIte] <;>
+      first | simp only [ite_eq_left accept] <;> rfl | simp only [ite_eq_right accept] <;> rfl
   rw [jsdocToken, ite_eq_right child, Initial.eval, Initial.eval, eval_prefix, terminal, Reader.read,
     ite_eq_right child]
   dsimp only
   rw [Initial.eval]
   generalize Reader.star ⟨ctx.mode, some entry⟩ src pos = star
-  cases Initial.scan src (shifted pos star) goal ctx.mode <;> cases star <;>
-    simp only [finish, accepted, checkName, Packet.logical, withAsterisk, Packet.tokens]
-  all_goals
-    split
-    · split <;> rfl
-    · rfl
+  cases Initial.scan src (shifted pos star) goal ctx.mode with
+  | error => rfl
+  | ok t =>
+    by_cases accept : role.accepts t.kind ∧ t.kind ≠ .eof <;>
+      by_cases escaped : jsxEscape goal t.flags = true <;> cases star <;>
+      simp only [finish, accepted, checkName, Packet.logical, withAsterisk, escaped, ↓reduceIte] <;>
+      first | simp only [ite_eq_left accept] <;> rfl | simp only [ite_eq_right accept] <;> rfl
 
 end Spec.TypeScript.Initial.Doc

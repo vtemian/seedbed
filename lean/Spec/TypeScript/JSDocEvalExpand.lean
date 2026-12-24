@@ -114,7 +114,7 @@ theorem eval_expand {raw packed : Call Out}
     rw [shape_validate, Initial.eval, eval, ih]
     cases eval entry src packed ctx pos a with
     | fail => rfl
-    | hit => dsimp only [expand]; split <;> rfl
+    | hit x q tr => dsimp only [expand]; cases f ctx x <;> rfl
   case choice a b il ir =>
     rw [shape_choice, Initial.eval, eval, il, ir]
     cases eval entry src packed ctx pos a with
@@ -135,7 +135,7 @@ theorem run_expand (g : Grammar Out) (src : Source) (d : Nat) (entry : Option Na
   induction d generalizing entry r ctx pos with
   | zero => rfl
   | succ d ih =>
-    rw [Initial.runFrom, run]
+    simp only [Initial.runFrom, run]
     cases g r with
     | none => rfl
     | some body => exact eval_expand (ih (jsdocEntry entry r pos)) _ _ _ _
