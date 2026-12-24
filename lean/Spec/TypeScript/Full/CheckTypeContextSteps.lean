@@ -35,7 +35,7 @@ theorem member_eq (env : CheckEnv) (n : Node) :
   cases n.atRole "members" with
   | none => rfl
   | some m =>
-    simp only [Option.bind_some, member]
+    simp only [Option.bind_eq_bind, Option.bind_some, member]
     cases m.kind <;> try rfl
     all_goals first
     | cases m.atRole "name" <;> rfl
@@ -82,12 +82,15 @@ theorem classifier (env : CheckEnv) (n : Node) (path : List Ancestor) :
     cases n.atRole "name" with
     | none => rfl
     | some key =>
+      simp only [Option.bind_eq_bind, Option.bind_some]
       cases key.mappedPropertyName with
       | false => rfl
       | true =>
         cases path.head? with
         | none => rfl
         | some a =>
+          simp only [Option.map_some, show (guard True : Option Unit) = some () from rfl,
+            Option.bind_some]
           cases a.parent.kind != .mappedType <;> cases firstMemberSpan env a.parent <;> rfl
 
 end Spec.TypeScript.Full.TypeContext

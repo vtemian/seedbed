@@ -69,7 +69,7 @@ theorem cons (src : Source) (key : List Nat) (s : Span) (st : State) (p : Node) 
       simp only [↓reduceIte, last, beq_self_eq_true]
       cases p.hasRole "dotDotDotToken" <;> rfl
     | false =>
-      simp only [Bool.false_eq_true, ↓reduceIte, resolve, List.any_cons, Bool.or_assoc]
+      simp only [Bool.false_eq_true, ↓reduceIte, List.any_cons, Bool.or_assoc]
       cases h : xs.find? (direct src key) with
       | none => rfl
       | some q =>
@@ -101,13 +101,15 @@ theorem classifier (env : CheckEnv) (n : Node) (path : List Ancestor) :
     cases path.head? with
     | none => rfl
     | some a =>
-      simp only [Option.bind_some, atParent, subject, ↓reduceIte]
+      simp only [Option.bind_eq_bind, Option.bind_some, atParent, subject, ↓reduceIte,
+        show (guard True : Option Unit) = some () from rfl]
       cases a.role != "type" || !predicateOwner a.parent.kind with
       | true => rfl
       | false =>
         cases n.atRole "parameterName" with
         | none => rfl
         | some subj =>
+          simp only [Option.bind_some]
           cases subj.decodedName env.src with
           | none => rfl
           | some key =>
@@ -124,6 +126,7 @@ theorem classifier (env : CheckEnv) (n : Node) (path : List Ancestor) :
             cases ps.find? (direct env.src key) with
             | none => cases ps.any (bindsElement env.src key) <;> rfl
             | some p =>
+              dsimp only
               cases p.hasRole "dotDotDotToken" && ps.getLast?.any (·.span == p.span) <;> rfl
 
 end Spec.TypeScript.Full.Predicate

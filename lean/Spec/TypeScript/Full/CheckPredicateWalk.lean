@@ -36,14 +36,15 @@ decreasing_by exact Node.role_lt mem
 private theorem below (src : Source) (key : List Nat) (n : Node) (a : Ancestor) :
     (n.visits [a]).any (matchesKey src key) = (keep a && binds src key n) := by
   rw [show n.visits [a] = _ from extend n [] [a]]
-  apply Bool.eq_iff_iff.mpr
-  simp only [List.any_eq_true, List.mem_map, matchesKey, List.all_append, List.all_cons,
-    List.all_nil, Bool.and_true, Bool.and_eq_true, binds]
-  constructor
-  · rintro ⟨v, ⟨u, h, rfl⟩, eq, ok, good⟩
-    exact ⟨good, u, h, eq, ok⟩
-  · rintro ⟨good, u, h, eq, ok⟩
-    exact ⟨_, ⟨u, h, rfl⟩, eq, ok, good⟩
+  unfold binds
+  rw [List.any_map]
+  induction n.visits [] with
+  | nil => simp
+  | cons v xs ih =>
+    rw [List.any_cons, List.any_cons, ih]
+    simp only [Function.comp_apply, matchesKey, List.all_append, List.all_cons, List.all_nil,
+      Bool.and_true]
+    grind
 
 private theorem unfold_children (src : Source) (key : List Nat) (n : Node)
     (xs : List (String × Node)) :

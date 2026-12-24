@@ -85,6 +85,7 @@ theorem outside_eq (s : Span) (path : List Ancestor) : uniqueOwner s path = outs
       cases a.parent.atRole "name" with
       | none => rfl
       | some key =>
+        simp only [Option.bind_eq_bind, Option.bind_some]
         cases key.kind != .identifier with
         | true => rfl
         | false =>
@@ -102,10 +103,12 @@ theorem outside_eq (s : Span) (path : List Ancestor) : uniqueOwner s path = outs
                 rcases Bool.eq_false_or_eq_true (first.parent.flags.declarationKind == some .const)
                   with c | c <;> simp only [a,b,c] <;> rfl
     all_goals
-      simp only [owner, property, collect, empty, Bool.false_or, ← Node.hasModifier]
-      cases a.parent.hasModifier .readonlyKeyword <;>
-        cases a.parent.hasModifier .staticKeyword <;>
-        cases a.parent.atRole "name" <;> rfl
+      simp only [owner, property, collect, empty, Bool.false_or, Node.hasModifier]
+      rcases Bool.eq_false_or_eq_true
+        ((a.parent.childrenAt "modifiers").any (·.kind == .readonlyKeyword)) with r | r <;>
+        rcases Bool.eq_false_or_eq_true
+          ((a.parent.childrenAt "modifiers").any (·.kind == .staticKeyword)) with t | t <;>
+        simp only [r, t] <;> cases a.parent.atRole "name" <;> rfl
 
 def classify (env : CheckEnv) (s : Span) (op : TokenKind) (operand : Node)
     (path : List Ancestor) : Answer :=
@@ -121,7 +124,15 @@ theorem classifier (env : CheckEnv) (path : List Ancestor) (s : Span) (f : Flags
     (good : op ∈ [TokenKind.kwKeyof, .kwUnique, .kwReadonly]) (operand : Node) :
     typeOperatorIssue env ⟨.mk s .typeOperator (.token op good (.child operand .nil)) f, path⟩ =
       classify env s op operand path := by
-  simp only [typeOperatorIssue, classify, outside_eq, OperandCheck.tokenAt]
+  change (show Answer from do
+    if op == .kwReadonly then
+      guard (operand.kind != .arrayType && operand.kind != .tupleType)
+      let .ok t := Initial.scan env.src s.start .normal env.kind.mode | none
+      return (⟨"readonly", by decide⟩, t.span)
+    guard (op == .kwUnique)
+    if operand.kind != .symbolKeyword then return (⟨"symbol", by decide⟩, operand.span)
+    uniqueOwner s path) = classify env s op operand path
+  simp only [classify, outside_eq, OperandCheck.tokenAt]
   have opt : op = .kwKeyof ∨ op = .kwUnique ∨ op = .kwReadonly := by simpa using good
   rcases opt with rfl | rfl | rfl
   · rfl
