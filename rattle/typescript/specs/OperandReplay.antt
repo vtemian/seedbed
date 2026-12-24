@@ -22,7 +22,7 @@ bound h _ (constraint {p} {b} test skip d stop) =
 bound h _ (ambiguous {p} {x} test skip d mode question rewind) =
     (ambiguous {x = x} test skip (body {conditional = false} {a = p} {b = x} h tt d) mode question rewind, same tt)
 
-infer : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+pub infer : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : Infer lo mode a b r) →
     (u : Infer hi mode a b r) × Carries (InferCalls lo d) (InferCalls hi u)
 infer _ _ (infer-name test skip err) = (infer-name test skip err, none)

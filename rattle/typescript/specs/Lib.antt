@@ -12,6 +12,8 @@ pub mod StatementLookahead
 pub mod InvalidNameAgreement
 pub mod InferAgreement
 pub mod InferBoundResult
+pub mod InferProduction
+pub mod InferResult
 pub mod ConditionalAgreement
 pub mod ListAgreement
 pub mod ListDecision
