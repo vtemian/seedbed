@@ -1,6 +1,7 @@
 use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.InferAgreement as infer_test };
+ghost { use Rattle.seedbed_typescript.specs.ConditionalAgreement as conditional_test };
 ghost { use Rattle.seedbed_typescript.specs.DocFunctionAgreement as doc_functions };
 ghost { use Rattle.seedbed_typescript.specs.DocParameterAgreement as doc_params };
 ghost { use Rattle.seedbed_typescript.specs.DocValueAgreement as doc_values };
@@ -400,6 +401,7 @@ pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { ty.EntryMode conditional p.old p.new result }
     ensures grammar { joins.Derive links.BaseType (joins.entry conditional) p.old p.new result }
     ensures run { links.Run (links.typed conditional p.old p.new result) }
+    ensures choice { conditional_test.Meaning 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → type_result.Meaning 256 p.old p.new }
     ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
     ensures decoration { p.new.decorator_await ≡ p.old.decorator_await }

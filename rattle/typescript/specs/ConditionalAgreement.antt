@@ -1,0 +1,110 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+mod ConditionalAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, depth-limit, mark, close
+from Rattle.seedbed_typescript.specs.TypeEntry cap use type-start, type-return, Constructor
+from Rattle.seedbed_typescript.specs.SeparatedTypes use body
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, function-test, callable
+from Rattle.seedbed_typescript.specs.CallableRules cap use FailedTestCalls, CallableCalls
+from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, Goal, Need
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, typed, constraint-body, node
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Call, Then, Token, next, stop
+from Rattle.seedbed_typescript.specs.TypeStepProof cap use Raw, Sub
+from Rattle.seedbed_typescript.specs.UnionRules cap use Derive, Head, TypeHeadCalls, TypeCalls, UnionCalls
+use Rattle.seedbed_typescript.specs.UnionRules cap as joins
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev Supply : Calls → Type 0
+Supply calls = (g : Goal) → Need calls g → Run g
+
+abbrev Finish : Parser → Clause
+Finish a _ p b r = b ≡ record (close (mark a) 195 p) { depth = a.depth } × r ≡ Ok tt
+
+abbrev pub Suffix : Parser → Clause
+Suffix a = Then (Sub (body ts.boundMode)) (Then (Token ts.conditionalQuestion)
+    (Then (Call (typed ts.trueBranchMode)) (Then (Token ts.conditionalColon)
+    (Then (Call (typed ts.falseBranchMode)) (Finish a)))))
+
+pub bound : {p b : Parser} {r : Step} → Sub (body ts.boundMode) false p b r ↔ Run (constraint-body p b r)
+bound = (λ d. node d.0 d.1, λ run. elim run [ | node d sub ↦ (d, sub) ])
+
+pub data Production (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    limit : {b : Parser} {e : Diagnostic} → cap ≤ a.depth → b ≡ a → e ≡ depth-limit a → Production mode a b (Err e)
+    failed-test : {b : Parser} {e : Diagnostic} → a.depth < cap → Constructor (enter a) false →
+        (d : BaseSyntax (function-test false) (enter a) (enter a) (Err e)) →
+        Supply (FailedTestCalls {a = enter a} {e = e} d) → b ≡ enter a → Production mode a b (Err e)
+    function : {b : Parser} {r : Step} → a.depth < cap → (d : BaseSyntax (callable mode) (enter a) b r) →
+        Supply (CallableCalls d) → Production mode a b r
+    rejected : {b : Parser} {e : Diagnostic} → (h : joins.Ordinary BaseSyntax a) →
+        (d : joins.Union BaseSyntax mode (enter a) b (Err e)) →
+        Supply (both (FunctionTestCalls h.2.0) (UnionCalls d)) → Production mode a b (Err e)
+    simple : {p b : Parser} → (h : Head BaseSyntax mode a p) → Supply (TypeHeadCalls h) →
+        ¬ (ts.ConditionalStart mode p.line p.token.kind) → b ≡ record p { depth = a.depth } →
+        Production mode a b (Ok tt)
+    conditional : {p q b : Parser} {r : Step} → (h : Head BaseSyntax mode a p) → Supply (TypeHeadCalls h) →
+        ts.ConditionalStart mode p.line p.token.kind → Skip p q → Suffix a false q b r → Production mode a b r
+
+abbrev pub Meaning : Bool → Parser → Parser → Step → Type 0
+Meaning mode a b r = (x : Parser) × Production mode (type-start a) x r × b ≡ type-return a x
+
+forward : {mode : Bool} {a b : Parser} {r : Step} →
+    (d : Derive BaseSyntax (body mode) a b r) → Supply (TypeCalls d) → Production mode a b r
+forward (joins.exhausted le eq e) _ = limit le eq e
+forward (joins.binding-error lt test d eq) sub = failed-test lt test d sub eq
+forward (joins.signature lt d) sub = function lt d sub
+forward (joins.invalid-union h d) sub = rejected h d sub
+forward (joins.plain h miss eq) sub = simple h sub miss eq
+forward (joins.invalid-bound h d) sub =
+    conditional h.1 (λ g k. sub g (inl k)) h.2 h.3 (stop (d, λ g k. sub g (inr k)))
+forward (joins.question h d e) sub =
+    conditional h.1 (λ g k. sub g (inl k)) h.2 h.3 (next (d, λ g k. sub g (inr k)) (stop e))
+forward (joins.then-type h d e t) sub =
+    conditional h.1 (λ g k. sub g (inl k)) h.2 h.3
+        (next (d, λ g k. sub g (inr (inl k))) (next e (stop (node t (λ g k. sub g (inr (inr k)))))))
+forward (joins.colon h d e t c) sub =
+    conditional h.1 (λ g k. sub g (inl k)) h.2 h.3
+        (next (d, λ g k. sub g (inr (inl k))) (next e (next (node t (λ g k. sub g (inr (inr k)))) (stop c))))
+forward (joins.else-type h d e t c f) sub =
+    conditional h.1 (λ g k. sub g (inl k)) h.2 h.3
+        (next (d, λ g k. sub g (inr (inl k))) (next e (next (node t (λ g k. sub g (inr (inr (inl k)))))
+            (next c (stop (node f (λ g k. sub g (inr (inr (inr k))))))))))
+forward (joins.conditional h d e t c f eq) sub =
+    conditional h.1 (λ g k. sub g (inl k)) h.2 h.3
+        (next (d, λ g k. sub g (inr (inl k))) (next e (next (node t (λ g k. sub g (inr (inr (inl k)))))
+            (next c (next (node f (λ g k. sub g (inr (inr (inr k))))) (eq, refl))))))
+
+pub result : {mode : Bool} {a b : Parser} {r : Step} → Run (typed mode a b r) → Meaning mode a b r
+result (node (joins.scoped {x = x} d eq) sub) = (x, forward d sub, eq)
+
+join : {x y : Goal → Type 0} → ((g : Goal) → x g → Run g) → ((g : Goal) → y g → Run g) →
+    (g : Goal) → x g ⊎ y g → Run g
+join l _ g (inl k) = l g k
+join _ u g (inr k) = u g k
+
+recover : {mode : Bool} {a b : Parser} {r : Step} → Production mode a b r → Raw (body mode) a b r
+recover (limit le eq e) = (joins.exhausted le eq e, λ _ h. absurd h)
+recover (failed-test lt test d sub eq) = (joins.binding-error lt test d eq, sub)
+recover (function lt d sub) = (joins.signature lt d, sub)
+recover (rejected h d sub) = (joins.invalid-union h d, sub)
+recover (simple h sub miss eq) = (joins.plain h miss eq, sub)
+recover (conditional {p} h sub hit skip (stop d)) =
+    (joins.invalid-bound (p, h, hit, skip) d.0, join sub d.1)
+recover (conditional {p} h sub hit skip (next d (stop e))) =
+    (joins.question (p, h, hit, skip) d.0 e, join sub d.1)
+recover (conditional {p} h sub hit skip (next d (next e (stop (node t tx))))) =
+    (joins.then-type (p, h, hit, skip) d.0 e t, join sub (join d.1 tx))
+recover (conditional {p} h sub hit skip (next d (next e (next (node t tx) (stop c))))) =
+    (joins.colon (p, h, hit, skip) d.0 e t c, join sub (join d.1 tx))
+recover (conditional {p} h sub hit skip (next d (next e (next (node t tx) (next c (stop (node f fx))))))) =
+    (joins.else-type (p, h, hit, skip) d.0 e t c f, join sub (join d.1 (join tx fx)))
+recover (conditional {p} h sub hit skip (next d (next e (next (node t tx) (next c (next (node f fx) end)))))) =
+    rw end.1 (joins.conditional (p, h, hit, skip) d.0 e t c f end.0, join sub (join d.1 (join tx fx)))
+
+reverse : {mode : Bool} {a b : Parser} {r : Step} → Meaning mode a b r → Run (typed mode a b r)
+reverse d =
+    let body = recover d.1 in
+    node (joins.scoped body.0 d.2) body.1
+
+pub agreement : {mode : Bool} {a b : Parser} {r : Step} → Run (typed mode a b r) ↔ Meaning mode a b r
+agreement = (result, reverse)
