@@ -34,6 +34,11 @@ private theorem missing (r : String) (cs : List Cell) (absent : r ∉ cs.map Cel
     change key ≠ r at ne
     cases v <;> simp [lists, ne, items]
 
+theorem absence (n : Node) (role : String) (off : role ∉ n.kind.layout.map Slot.name) :
+    n.childrenAt role = [] ∧ n.itemsAt role = none := by
+  rw [← children_at, ← items_at]
+  exact missing role (fields n) (by rwa [fields_roles])
+
 private theorem located {cs : List Cell} {cell : Cell}
     (nodup : (cs.map Cell.role).Nodup) (found : cell ∈ cs) :
     matching cell.role cs = cell.value.children ∧ lists cell.role cs = cell.items := by
