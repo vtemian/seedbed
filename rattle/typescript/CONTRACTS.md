@@ -60,11 +60,15 @@ and a production using compiler-derived predicates. It also checks that the impl
 implies the production. The [inventory check](rules.mjs) pins the production, arguments, depth limit,
 preconditions and predicate declarations. Run the Rattle build to check the proofs.
 
+For `parseNonArrayType`, [base-selection](proofs/Arguments.antt) combines the generated
+postconditions of `parse_base` at the current source mark. [BaseResult](specs/BaseResult.antt)
+proves uniqueness, stability for ordinary results and termination at sufficient depth.
+
 | Evidence | Helpers |
 | --- | ---: |
-| Local theorem and contract | 20 |
+| Local theorem and contract | 21 |
 | Local theorem and every reachable dependency listed | 0 |
-| No local theorem in this inventory | 385 |
+| No local theorem in this inventory | 384 |
 
 | Compiler function | Rattle function | Production | Shortest path to missing evidence |
 | --- | --- | --- | --- |
@@ -88,6 +92,7 @@ preconditions and predicate declarations. Run the Rattle build to check the proo
 | `parsePostfixTypeOrHigher` | `parse_operand`, `parse_index_type` | [PostfixProduction](specs/PostfixProduction.antt) | `parsePostfixTypeOrHigher` → `finishNode` |
 | `parseInferType` | `parse_operand`, `parse_infer` | [InferProduction](specs/InferProduction.antt) | `parseInferType` → `finishNode` |
 | `parseTypeParameterOfInferType` | `parse_infer`, `entity_head`, `infer_bound` | [InferSite](specs/InferSite.antt) | `parseTypeParameterOfInferType` → `finishNode` |
+| `parseNonArrayType` | `parse_base` | [BaseProduction](specs/BaseProduction.antt) | `parseNonArrayType` → `isStartOfMappedType` |
 
 The dependency check includes cycles, recovery and shared helpers. It counts only the typed
 links above. A gap can include a separate proof with a different signature. Static references

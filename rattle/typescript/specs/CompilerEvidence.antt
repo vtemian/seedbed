@@ -41,6 +41,8 @@ use Rattle.seedbed_typescript.specs.InferResult as InferResult
 use Rattle.seedbed_typescript.specs.InferSite as InferSite
 use Rattle.seedbed_typescript.specs.InferAgreement as InferAgreement
 use Rattle.seedbed_typescript.specs.InferBoundResult as InferBoundResult
+use Rattle.seedbed_typescript.specs.BaseProduction as BaseProduction
+use Rattle.seedbed_typescript.specs.BaseResult as BaseResult
 
 pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
@@ -176,3 +178,8 @@ pub parseTypeParameterOfInferType : {cap : ℕ} {mode : Bool} {a p b : Parser} {
     (InferBoundResult.Result cap mode p b r → InferAgreement.Meaning cap mode p b r)
 parseTypeParameterOfInferType {cap} {a = a} =
     (InferSite.agreement {a = a}, InferSite.observe, InferAgreement.agreement cap, λ d. d.0.0)
+
+pub parseNonArrayType : {cap : ℕ} {a b : Parser} {r : Step} →
+    (BaseProduction.Execution cap a b r ↔ BaseProduction.Meaning cap a b r) ×
+    (BaseResult.Result cap a b r → BaseProduction.Meaning cap a b r)
+parseNonArrayType {cap} = (BaseProduction.agreement cap, λ d. d.0.0)

@@ -1335,7 +1335,7 @@ test('typed production evidence requires the exact linked implementation clauses
     'parseTypeArgumentsOfTypeReference', 'parseTypeReference', 'parseTypeQuery', 'parseImportType',
     'parseUnionTypeOrHigher', 'parseIntersectionTypeOrHigher', 'parseUnionOrIntersectionType',
     'parseTypeOperatorOrHigher', 'parseTypeOperator', 'parsePostfixTypeOrHigher', 'parseInferType',
-    'parseTypeParameterOfInferType'
+    'parseTypeParameterOfInferType', 'parseNonArrayType'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1374,6 +1374,12 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.throws(change('parse_infer,entity_head,infer_bound', 'parse_infer,entity_head'),
     /Unmapped evidence parseTypeParameterOfInferType/)
   assert.throws(change('abbrev pub type_operatorNode :', ''), /Missing compiler predicate for parseTypeOperator/)
+  assert.throws(change('ty.InvalidBase p.old p.new result', ''), /parse_base failure/)
+  assert.throws(change('ty.Lead p.old.token.kind (forms.last p.new).kind', ''), /parse_base form/)
+  assert.throws(change('abbrev pub Primitive :', ''), /Missing compiler predicate for parseNonArrayType/)
+  assert.throws(change('parser-types-parse_base-ensures-as-written', ''), /Missing contract proof base-selection/)
+  assert.throws(change('base-result.Result 256 p.old', 'base-result.Result 257 p.old'),
+    /Missing contract proof base-selection/)
   assert.throws(change('generic_result.Result 256 conditional', ''), /parse_type_parameters choice/)
   assert.throws(change('expression_constraint,parse_type_parameters', 'expression_constraint'),
     /Unmapped evidence parseTypeParameter/)

@@ -344,6 +344,15 @@ function evidencePredicates(productions) {
   const proofs = []
   for (const [name, { grammar, contract, goal, projection, flag, kind, fixed = [] }] of productions) {
     modules.add(grammar)
+    if (grammar === 'BaseProduction') {
+      modules.add('BaseResult')
+      proofs.push('',
+        'pub parseNonArrayType : {cap : ℕ} {a b : Parser} {r : Step} →',
+        '    (BaseProduction.Execution cap a b r ↔ BaseProduction.Meaning cap a b r) ×',
+        '    (BaseResult.Result cap a b r → BaseProduction.Meaning cap a b r)',
+        'parseNonArrayType {cap} = (BaseProduction.agreement cap, λ d. d.0.0)')
+      continue
+    }
     if (grammar === 'OperandProduction') {
       modules.add('OperandResult')
       proofs.push('',

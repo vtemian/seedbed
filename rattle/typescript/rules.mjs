@@ -311,7 +311,7 @@ export function entryPoints(load = read) {
 export function evidenceInventory(graph, evidence, load = read) {
   if (!/^pub mod CompilerEvidence$/m.test(load('specs/Lib.antt'))) throw Error('Missing evidence module')
   const proofs = load('specs/CompilerEvidence.antt')
-  const modules = new Map(['CompilerLookahead', 'CompilerTypeSeries'].map(name =>
+  const modules = new Map(['CompilerLookahead', 'CompilerTypeSeries', 'CompilerAtoms'].map(name =>
     [name, load('specs/' + name + '.antt')]))
   const rows = new Map(load('compiler-rules.tsv').trimEnd().split('\n').slice(1).map(row => {
     const [name, status, targets] = row.split('\t')
@@ -337,6 +337,14 @@ export function evidenceInventory(graph, evidence, load = read) {
       if (!row.targets.includes(entry.production)) throw Error('Unmapped evidence ' + name)
       const code = load('src/parser/' + entry.source + '.rt').split('#[cfg(test)]')[0]
       requireContract(entry.production, code, entry.clauses, entry.requires, entry.visibility ?? 'pub(super)')
+      if (entry.bridge) {
+        const { file, theorem, conclusion } = entry.bridge
+        const signature = load('proofs/' + file + '.antt').split('\npub ' + theorem + ' : ')[1]?.split('\n' + theorem + ' ')[0]
+        const contract = 'contracts.parser-' + entry.source + '-' + entry.production + '-ensures-as-written'
+        if (!signature?.endsWith(contract + ' ghost call p m r →\n    ' + conclusion)) {
+          throw Error('Missing contract proof ' + theorem)
+        }
+      }
     }
     local.add(name)
   }

@@ -1894,6 +1894,30 @@ export function productionEvidence(parser) {
   typeSeries(parser)
   callableGuard(parser)
   typeOperators(parser)
+  atomicTypes(parser)
+  const base = {
+    production: 'parse_base', source: 'types', visibility: '',
+    bridge: {
+      file: 'Arguments', theorem: 'base-selection',
+      conclusion: 'm ≡ gram.mark p.old → base-result.Result 256 p.old p.new r'
+    },
+    clauses: {
+      start: 'Types.Asserts mark p.old p.new result',
+      derivation: 'Modules.NamedBase Links.NamedType mark p.old p.new result',
+      grammar: 'Links.ObjectType mark p.old p.new result',
+      nested: 'p.old.token.kind ≡ 23 → Links.Tuple mark p.old p.new result',
+      transition: 'Links.Grouping mark p.old p.new result',
+      run: 'Types.Literals mark p.old p.new result',
+      rescan: 'Links.Rescanned mark p.old p.new result',
+      failure: 'Types.InvalidBase p.old p.new result',
+      template: 'p.old.token.kind ≡ 16 → Links.TypeTemplate mark p.old p.new result',
+      bang: 'p.old.token.kind ≡ 54 → Links.NonNull mark p.old p.new result',
+      form: 'mark ≡ Grammar.mark p.old → result ≡ Ok tt → Expressions.Builds Types.Base p.old p.new × ' +
+        'Types.Lead p.old.token.kind (Statements.last p.new).kind',
+      frame: 'Grammar.Frame p.old p.new',
+      depth: 'result ≡ Ok tt → p.new.depth ≡ p.old.depth'
+    }
+  }
   const operand = { source: 'types', production: 'parse_operand', visibility: '', clauses: {
     derivation: 'Modules.OperandParse Links.BaseType conditional p.old p.new result',
     choice: 'OperandResult.Result 256 conditional p.old p.new result'
@@ -2046,6 +2070,11 @@ export function productionEvidence(parser) {
     ['parseTypeParameterOfInferType', {
       grammar: 'InferSite', entries: [infer, head, bound],
       predicates: ['Name', 'InferStart', 'InferCommit', 'type_inferParam']
+    }],
+    ['parseNonArrayType', {
+      grammar: 'BaseProduction', entries: [base], predicateModule: 'CompilerAtoms',
+      predicates: ['Keyword', 'Word', 'Literal', 'Explicit', 'Function', 'Receiver', 'Key',
+        'Mapped', 'Star', 'Question', 'Stop', 'Primitive', 'Assertion']
     }]
   ])
 }
