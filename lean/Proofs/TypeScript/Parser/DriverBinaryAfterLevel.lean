@@ -12,7 +12,7 @@ def OuterTail (src : reader.Input) (s : full.Parser) (head : Head) (ctx : Initia
   ∀ (t : full.Parser) (left : cursor.Read) (a : Full.Node) (first : Initial.Derivation),
     full.Extends s t →
     left.Valid src.spec start t a left.stop.val →
-    t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens →
+    trace.view t.log.entries = trace.view s.log.entries ++ first.observed →
     src.spec.bytes.length - left.stop.val < fuel →
     tail src t head left ⦃ next u => Delivers src (depth + 1) (cursorPost src start s
       (Initial.prependReply first (Full.operatorRest src.spec ctx depth (head.level.ops ctx)

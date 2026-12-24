@@ -13,7 +13,7 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
     (ext : full.Extends s t) (rel : left.Valid src.spec start t a left.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - left.stop.val < fuel) :
     tail src t head left ⦃ next u => Delivers src (depth + 1) (cursorPost src start s
       (Initial.prependReply first (Full.operatorRest src.spec ctx depth (head.level.ops ctx)
@@ -88,7 +88,7 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
             cases err with
             | Pending d =>
               simp only [resume, resume_binary, right, saved]
-              apply WP.spec_bind (trace.Trace.rollback h all.2.1 all.2.2.2)
+              apply WP.spec_bind (trace.Trace.rollback_entries h all.2.1 all.2.2.2)
               rintro log ⟨ok, _, tokens⟩
               rw [WP.spec_ok]
               apply Delivers.done
@@ -124,9 +124,9 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
             let last : Initial.Derivation :=
               ⟨specToken x :: tr.tokens, ⟨rule.decode (.Node head.level.rule), op.label.val,
                 left.stop.val, p.stop.val⟩ :: tr.marks⟩
-            have history : final.log.tokens.map specToken =
-                s.log.tokens.map specToken ++ (first.append last).tokens := by
-              simp [same, tokens, recorded, ht, last, Initial.Derivation.append]
+            have history : trace.view final.log.entries =
+                trace.view s.log.entries ++ (first.append last).observed := by
+              simp [same, tokens, recorded, ht, last]
             rw [rhs.end_eq] at remaining
             exact recur final ⟨node, p.stop⟩ _ (first.append last) (all.trans bigger)
               (rhs.normalized.replace root valid) history remaining

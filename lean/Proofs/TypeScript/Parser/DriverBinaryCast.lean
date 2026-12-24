@@ -59,7 +59,7 @@ theorem cast_hit (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : I
     (unpacked : cursor.unpack x = ok (some p))
     (rhs : p.Valid src.spec pos.val t ty p.stop.val)
     (lo : left.span.start.val ≤ p.node.span.stop.val) (root : start ≤ pos.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ trace.tokens)
+    (ht : seedbed_typescript.trace.view t.log.entries = seedbed_typescript.trace.view s.log.entries ++ trace.observed)
     (main : src.spec.bytes.length - p.stop.val < outer)
     (nextTail : OuterTail src s head ctx start depth outer) :
     binary.cast src t ⟨head, left, encodeAssertion kind, pos⟩ (.Ok x) ⦃ next u =>

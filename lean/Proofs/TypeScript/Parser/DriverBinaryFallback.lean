@@ -52,7 +52,7 @@ theorem fallback_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ih : Children src depth) (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
     (ext : full.Extends s t) (rel : left.Valid src.spec start t a left.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - left.stop.val < fuel + 1)
     (scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes left.stop.val .normal = .ok (specToken x))
     (nextTail : OuterTail src s head ctx start depth fuel) :
@@ -71,7 +71,7 @@ theorem fallback_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     rw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, a, left.stop.val, first.append {}, rfl, related, ?_⟩
-    simp [Initial.Derivation.append, ht]
+    simp [ht]
   | some kind =>
     simp only [Option.map, show (specToken x).flags.fixed = x.flags.fixed by rfl,
       show (specToken x).flags.braced = x.flags.braced by rfl]
@@ -84,7 +84,7 @@ theorem fallback_spec (src : reader.Input) (s t : full.Parser) (head : Head)
       simp [failed]
       exact Delivers.done ⟨ext, rfl⟩
     simp only [Bool.false_or, Bool.false_eq_true, ↓reduceIte]
-    step with trace.Trace.trace_push_spec t.log x ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log x ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, pushed⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
@@ -127,8 +127,8 @@ theorem fallback_spec (src : reader.Input) (s t : full.Parser) (head : Head)
       have lo := rel.start_le.trans (scanLe.trans rhs.lo)
       have root := (rel.lo.trans rel.gap).trans scanLe
       let last := Full.assertionTrace kind left.stop.val (specToken x) p.stop.val tr
-      have history : u.log.tokens.map specToken =
-          s.log.tokens.map specToken ++ (first.append last).tokens := by
+      have history : trace.view u.log.entries =
+          trace.view s.log.entries ++ (first.append last).observed := by
         rw [tokens]
         simp [w, pushed, ht, last, Full.assertionTrace, Initial.Derivation.append]
       rw [rhs.end_eq] at remaining
