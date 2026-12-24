@@ -6,15 +6,15 @@ namespace seedbed_typescript.parser.driver.type_reference
 
 open Spec.TypeScript
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .type_reference ctx q.pos.val)) next u ⦄ := by
   rw [Full.run_incremental_type_reference _ rfl, Full.typeReferenceReply]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]
-  step with entity.parse_entity_name_spec src s q ctx hm hc h h32 as ⟨r, t, answer⟩
+  step with entity.read_entity_name_spec src s q ctx hm hc h h32 as ⟨r, t, answer⟩
   obtain ⟨ext, post⟩ := answer
   cases r with
   | Err e =>
@@ -28,7 +28,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   | Ok pair =>
     obtain ⟨id, pos⟩ := pair
     obtain ⟨subjectNode, stop, tr, hit, ⟨rfl, _, span, means⟩, seen⟩ := post
-    have bounds := Full.entity_cursor hit
+    have bounds := Full.Read.entity_cursor hit
     rw [span] at bounds
     let head : Head := ⟨s.log.live, {q with pos}, id.span.start, id.id, false⟩
     let first := { tr with marks :=

@@ -5,10 +5,10 @@ namespace seedbed_typescript.parser.driver.type_fallback
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {dot : Option token.Token} {x : token.Token}
 
-abbrev cursorReply (src : Slice U8) (s : full.Parser) (q : full.Request)
+abbrev cursorReply (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (dot : Option token.Token) (attempt : Initial.Reply Full.Node) :=
   cursorPost src q.pos.val s (recoverReply src q ctx dot attempt)
 
@@ -21,7 +21,7 @@ theorem Ready.arguments_spec (a : Ready src s t q ctx dot) :
     (a.children t { q with pos := cursor q dot } (.Delimited .TypeArguments) ctx rfl
       a.mode a.context a.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
     (calls src q .type_arguments ctx (cursor q dot).val) at post
   obtain ⟨more, reply⟩ := post
   have grow := a.ext.trans more
@@ -45,19 +45,19 @@ theorem Ready.arguments_spec (a : Ready src s t q ctx dot) :
       all_goals rw [reply]; cases dot <;> rfl
   | Ok value =>
     obtain ⟨_, _, tr, hit, ⟨span, items, rfl, rel⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .type_arguments) rfl a.hi hit
+    have progress := Full.Read.incremental_progress (r := .type_arguments) rfl a.hi hit
     rw [hit, rel.cursor]
     exact a.success more span.stop tr (rel.cursor ▸ progress.1.le) rel.bound tokens
 
-abbrev attachedReply (src : Slice U8) (q : full.Request) (ctx : Initial.Context) (x : token.Token) :=
-  Full.recoveryAnswer ctx q.pos.val (Full.namedTypeArguments (specSource src) ctx false
+abbrev attachedReply (src : reader.Input) (q : full.Request) (ctx : Initial.Context) (x : token.Token) :=
+  Full.recoveryAnswer ctx q.pos.val (Full.namedTypeArguments src.spec ctx false
     x.span.stop.val (calls src q .type_arguments ctx x.span.stop.val))
 
 private theorem after_dot_spec (a : Ready src s t q ctx (some x)) :
     after_dot src t (head s q (some x)) ⦃ next u => Delivers src (q.depth.val + 1)
       (cursorReply src s q ctx (some x) (attachedReply src q ctx x)) next u ⦄ := by
   unfold after_dot attachedReply Full.namedTypeArguments
-  apply WP.spec_bind (scanner.scan_correct src x.span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src x.span.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← a.mode] at hs
   rw [← hs]
@@ -84,7 +84,7 @@ theorem Ready.name_spec (a : Ready src s t q ctx (some x)) :
     (a.children t { q with pos := x.span.stop } (.Node .TypeReference) ctx rfl
       a.mode a.context a.ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (NodeValue src.spec) t r u
     (calls src q .type_reference ctx x.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := a.ext.trans more
@@ -105,7 +105,7 @@ theorem Ready.name_spec (a : Ready src s t q ctx (some x)) :
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨_, _, tr, hit, ⟨p, rfl, rel⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .type_reference) rfl a.hi hit
+    have progress := Full.Read.incremental_progress (r := .type_reference) rfl a.hi hit
     rw [hit, rel.1]
     exact a.success more p.span.stop tr (rel.1 ▸ progress.1.le) (rel.1 ▸ progress.2) tokens
 

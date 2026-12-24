@@ -7,15 +7,15 @@ namespace seedbed_typescript.parser.driver.type_query
 
 open Spec.TypeScript
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .type_query ctx q.pos.val)) next u ⦄ := by
   rw [Full.run_incremental_type_query _ rfl, Full.typeQueryReply, Full.queryHeadReply]
   unfold start
-  step as ⟨item, hi⟩
+  step with reader.scan_doc_spec src q.pos .Normal s.mode as ⟨item, hi⟩
   simp only [specGoal, ← hm] at hi
   rw [← hi]
   cases item with
@@ -23,7 +23,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok kw =>
-    have bounds := primary.scanned_bounds (x := kw) hi.symm
+    have bounds := reader.scanned_bounds (x := kw) hi.symm
     have escape := type_word.invalid_escape_eq ctx kw
     rw [← hc] at escape
     simp only [specScan, kind_ne, Std.bind_ok, escape,
@@ -40,7 +40,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     · simp only [ite_eq_left bad, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl⟩
     simp only [ite_eq_right bad]
-    step as ⟨follow, hn⟩
+    step with reader.scan_doc_spec src kw.span.stop .Normal s.mode as ⟨follow, hn⟩
     simp only [specGoal, ← hm] at hn
     rw [← hn]
     cases follow with

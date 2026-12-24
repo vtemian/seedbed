@@ -21,18 +21,18 @@ private theorem path (q : full.Request) :
   .more rfl rfl (.more rfl rfl (.more rfl rfl (.more rfl rfl (.more rfl rfl
     (.more rfl rfl .keyword)))))
 
-private def read (src : Source) (d : Nat) (ctx : Initial.Context)
+private def read (src : Full.Read.Input) (d : Nat) (ctx : Initial.Context)
     (pos : Nat) (entries : List ChoiceRow) : Initial.Reply Full.Node :=
   entries.foldr (fun row rest => Initial.choiceReply
     (Initial.markReply .primary_type row.2 pos (nodeRun src d row.1 ctx pos)) rest)
-    (Full.primaryTypePredicate src (Initial.run (Full.incremental Full.driverRules) src d) ctx pos)
+    (Full.primaryTypePredicate src (Full.Read.run (Full.incremental Full.driverRules) src d) ctx pos)
 
-private theorem path_spec {src : Slice U8} {s : full.Parser} {q : full.Request}
+private theorem path_spec {src : reader.Input} {s : full.Parser} {q : full.Request}
     {ctx : Initial.Context} {step : Step} {entries : List ChoiceRow}
     (p : Path q step entries) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (read (specSource src) q.depth.val ctx q.pos.val entries)) step s := by
+      (read src.spec q.depth.val ctx q.pos.val entries)) step s := by
   induction p generalizing s with
   | keyword => exact keyword_spec src s q ctx hm hc h h32 ih
   | more plain jump _ recurs =>
@@ -42,11 +42,11 @@ private theorem path_spec {src : Slice U8} {s : full.Parser} {q : full.Request}
     rw [jump, WP.spec_ok]
     exact recurs (hm.trans (congrArg specMode ext.1.symm)) ext.2.1
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .primary_type ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_primary_type _ rfl]
   simp only [start, candidate, Std.bind_ok, WP.spec_ok]
