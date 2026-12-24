@@ -27,7 +27,15 @@ theorem loop_heads_spec {env : Full.CheckEnv} {v : Full.Visit} {hits : check.loo
     (by unfold LOOP_DESTRUCTURED; exact Full.LoopCheck.destructured_index) rel.destructured
   intro best answer prior
   rw [loop_heads]
-  exact (a.append (b.append (c.append (d.append (e.append (f.append g)))))) prior
+  have combined := (a.append (b.append (c.append (d.append (e.append (f.append g)))))) prior
+  rw [show LOOP_MULTIPLE.val = 19 by unfold LOOP_MULTIPLE; rfl,
+    show LOOP_INITIALIZER.val = 20 by unfold LOOP_INITIALIZER; rfl,
+    show LOOP_ANNOTATION.val = 21 by unfold LOOP_ANNOTATION; rfl,
+    show LOOP_ASYNC.val = 22 by unfold LOOP_ASYNC; rfl,
+    show LOOP_AWAIT.val = 23 by unfold LOOP_AWAIT; rfl,
+    show LOOP_STATIC.val = 24 by unfold LOOP_STATIC; rfl,
+    show LOOP_DESTRUCTURED.val = 25 by unfold LOOP_DESTRUCTURED; rfl] at combined
+  exact combined
 
 theorem loop_targets_spec {env : Full.CheckEnv} {v : Full.Visit} {hits : check.reference.Slots}
     (rel : hits.Rel (Full.LoopCheck.invalid.run env v) (Full.LoopCheck.optional.run env v)) :
@@ -38,6 +46,9 @@ theorem loop_targets_spec {env : Full.CheckEnv} {v : Full.Visit} {hits : check.r
     (by unfold LOOP_OPTIONAL; exact Full.LoopCheck.optional_index) rel.second
   intro best answer prior
   rw [loop_targets]
-  exact (bad.append opt) prior
+  have combined := (bad.append opt) prior
+  rw [show LOOP_INVALID.val = 30 by unfold LOOP_INVALID; rfl,
+    show LOOP_OPTIONAL.val = 31 by unfold LOOP_OPTIONAL; rfl] at combined
+  exact combined
 
 end seedbed_typescript.parser.full.checked

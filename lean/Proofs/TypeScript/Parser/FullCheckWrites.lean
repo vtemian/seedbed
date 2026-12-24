@@ -23,6 +23,11 @@ theorem writes_spec {env : Full.CheckEnv} {v : Full.Visit} {hits : Candidates}
     (by unfold UPDATE_OPTIONAL; exact Full.WriteCheck.optionalUpdate_index) u.second
   intro best answer prior
   rw [writes]
-  exact (p.append (q.append (r.append t))) prior
+  have combined := (p.append (q.append (r.append t))) prior
+  rw [show ASSIGNMENT_INVALID.val = 26 by unfold ASSIGNMENT_INVALID; rfl,
+    show ASSIGNMENT_OPTIONAL.val = 27 by unfold ASSIGNMENT_OPTIONAL; rfl,
+    show UPDATE_INVALID.val = 28 by unfold UPDATE_INVALID; rfl,
+    show UPDATE_OPTIONAL.val = 29 by unfold UPDATE_OPTIONAL; rfl] at combined
+  exact combined
 
 end seedbed_typescript.parser.full.checked

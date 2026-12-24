@@ -31,7 +31,14 @@ theorem jumps_spec {env : Full.CheckEnv} {v : Full.Visit} {hits : Abrupt}
     (by unfold CONTINUE_TARGET; exact Full.JumpCheck.continueTarget_index) rel.labels.continueTarget
   intro b a previous
   rw [jumps]
-  exact (brk.append (cont.append (cross.append (dup.append (target.append other))))) previous
+  have combined := (brk.append (cont.append (cross.append (dup.append (target.append other))))) previous
+  rw [show UNBOUND_BREAK.val = 8 by unfold UNBOUND_BREAK; rfl,
+    show UNBOUND_CONTINUE.val = 9 by unfold UNBOUND_CONTINUE; rfl,
+    show CROSS_FUNCTION.val = 10 by unfold CROSS_FUNCTION; rfl,
+    show DUPLICATE_LABEL.val = 11 by unfold DUPLICATE_LABEL; rfl,
+    show BREAK_TARGET.val = 12 by unfold BREAK_TARGET; rfl,
+    show CONTINUE_TARGET.val = 13 by unfold CONTINUE_TARGET; rfl] at combined
+  exact combined
 
 theorem abrupt_spec {env : Full.CheckEnv} {v : Full.Visit} {hits : Abrupt}
     (rel : hits.Rel env v) :
@@ -48,7 +55,13 @@ theorem abrupt_spec {env : Full.CheckEnv} {v : Full.Visit} {hits : Abrupt}
     (by unfold SETTER_VALUE; exact Full.AbruptCheck.setter_index) rel.control.returns.value
   intro b a previous
   rw [abrupt]
-  exact (dup.append (line.append (top.append (block.append value)))) previous
+  have combined := (dup.append (line.append (top.append (block.append value)))) previous
+  rw [show DUPLICATE_DEFAULT.val = 14 by unfold DUPLICATE_DEFAULT; rfl,
+    show THROW_LINE_BREAK.val = 15 by unfold THROW_LINE_BREAK; rfl,
+    show RETURN_OUTSIDE.val = 16 by unfold RETURN_OUTSIDE; rfl,
+    show STATIC_RETURN.val = 17 by unfold STATIC_RETURN; rfl,
+    show SETTER_VALUE.val = 18 by unfold SETTER_VALUE; rfl] at combined
+  exact combined
 
 theorem abrupt_candidates_spec {src : Slice U8} {x : SourceFile}
     (all : check_view.Complete (specSource src) x) {h : Handle} {n : Full.Node}
