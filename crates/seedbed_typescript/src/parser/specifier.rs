@@ -1,11 +1,11 @@
 use crate::error::{ParseError, cut};
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
-use crate::parser::named::parse_module_export_name;
+use crate::parser::named::read_module_export_name;
 use crate::parser::namespace_word::allowed_name;
 use crate::parser::primary::permits_reference;
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -18,7 +18,7 @@ struct Part {
 }
 
 fn specifier_name(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     required: bool,
@@ -32,7 +32,7 @@ fn specifier_name(
             offset: token.span.start,
         });
     }
-    let result = parse_module_export_name(src, state, request);
+    let result = read_module_export_name(src, state, request);
     let name = if required {
         cut(result, request.pos)
     } else {
@@ -42,12 +42,12 @@ fn specifier_name(
 }
 
 fn alias_names(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     required: bool,
 ) -> Result<(Parsed, Token, Parsed), ParseError> {
-    let key = parse_module_export_name(src, state, request)?;
+    let key = read_module_export_name(src, state, request)?;
     let marker = match scan(src, key.span.stop, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -70,7 +70,7 @@ fn alias_names(
 }
 
 fn part_body(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     start: usize,
@@ -108,7 +108,7 @@ fn part_body(
 }
 
 fn part(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     typed: bool,
@@ -135,7 +135,7 @@ fn part(
 }
 
 fn attempt(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     typed: bool,
@@ -149,7 +149,11 @@ fn attempt(
     result
 }
 
-fn specifier_parts(src: &[u8], state: &mut Parser, request: Request) -> Result<Part, ParseError> {
+fn specifier_parts(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Part, ParseError> {
     match attempt(src, state, request, true, true) {
         Err(ParseError::Miss) => {}
         result => return result,
@@ -205,7 +209,7 @@ fn publish(
 }
 
 fn specifier(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     importing: bool,
@@ -221,12 +225,28 @@ fn specifier(
     publish(state, request.context, importing, &item)
 }
 
+pub(super) fn read_import_specifier(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    specifier(src, state, request, true)
+}
+
+pub(super) fn read_export_specifier(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    specifier(src, state, request, false)
+}
+
 pub fn parse_import_specifier(
     src: &[u8],
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    specifier(src, state, request, true)
+    read_import_specifier(Input { src, entry: None }, state, request)
 }
 
 pub fn parse_export_specifier(
@@ -234,14 +254,12 @@ pub fn parse_export_specifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    specifier(src, state, request, false)
+    read_export_specifier(Input { src, entry: None }, state, request)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        parse_export_specifier as export, parse_import_specifier as import, specifier_parts,
-    };
+    use super::{Input, parse_export_specifier as export, parse_import_specifier as import};
     use crate::full::{Context, Kind, Parser, Request};
     use crate::{LexError, Mode, ParseError, TokenKind};
 
@@ -261,7 +279,11 @@ mod tests {
             depth: 3,
             context: Context::root(),
         };
-        let Ok(part) = specifier_parts(b"type as,", &mut state, q) else {
+        let src = Input {
+            src: b"type as,",
+            entry: None,
+        };
+        let Ok(part) = super::specifier_parts(src, &mut state, q) else {
             panic!("expected type-only name")
         };
         assert!(part.is_type_only);
@@ -269,8 +291,12 @@ mod tests {
         assert_eq!((part.start, part.name.span.stop), (0, 7));
         assert_eq!(part.token.span.start, 5);
         assert_eq!(state.log.checkpoint(), 2);
+        let comma = Input {
+            src: b",",
+            entry: None,
+        };
         assert!(matches!(
-            specifier_parts(b",", &mut state, q),
+            super::specifier_parts(comma, &mut state, q),
             Err(ParseError::Miss)
         ));
         assert_eq!(state.log.checkpoint(), 2);
@@ -405,6 +431,72 @@ mod tests {
         assert!(matches!(
             import(b"x", &mut state, request(3)),
             Err(ParseError::Exhausted)
+        ));
+    }
+
+    #[test]
+    fn logical_stars_preserve_alias_selection_and_rollback() {
+        let mut state = Parser::empty(Mode::Ts);
+        let mut q = request(4);
+        q.pos = 1;
+        let src = Input {
+            src: b"T\n* type\n* as\n* X,",
+            entry: Some(0),
+        };
+        assert!(matches!(
+            import(src.src, &mut state, q),
+            Err(ParseError::Miss)
+        ));
+        let Ok(item) = super::read_import_specifier(src, &mut state, q) else {
+            panic!("expected alias after retry")
+        };
+        let Kind::ImportSpecifier {
+            is_type_only: false,
+            property_name: Some(key),
+            name,
+        } = state.node(item.id).unwrap().kind
+        else {
+            panic!("expected a plain alias")
+        };
+        assert_eq!((item.span.start, item.span.stop), (4, 17));
+        assert_eq!(state.node(key).unwrap().span.start, 4);
+        assert_eq!(state.node(name).unwrap().span.start, 16);
+        assert_eq!(state.log.checkpoint(), 3);
+        assert!(matches!(state.log.token(1).unwrap().kind, TokenKind::KwAs));
+        assert!(state.log.token(2).unwrap().preceding_line_break());
+        q.pos = item.span.stop;
+        assert!(matches!(
+            super::read_import_specifier(src, &mut state, q),
+            Err(ParseError::Miss)
+        ));
+        assert_eq!(state.log.checkpoint(), 3);
+    }
+
+    #[test]
+    fn logical_quoted_alias_keeps_the_physical_import_error_byte() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let mut q = request(4);
+        q.pos = 1;
+        let src = Input {
+            src: b"Ttype\n* X\n* as\n* 'y',",
+            entry: Some(0),
+        };
+        let Ok(item) = super::read_export_specifier(src, &mut state, q) else {
+            panic!("expected a type-only export")
+        };
+        assert!(matches!(
+            state.node(item.id).unwrap().kind,
+            Kind::ExportSpecifier {
+                is_type_only: true,
+                property_name: Some(_),
+                ..
+            }
+        ));
+        assert_eq!((item.span.start, item.span.stop), (1, 20));
+        assert_eq!(state.log.checkpoint(), 4);
+        assert!(matches!(
+            super::read_import_specifier(src, &mut state, q),
+            Err(ParseError::SyntaxError { offset: 17 })
         ));
     }
 }
