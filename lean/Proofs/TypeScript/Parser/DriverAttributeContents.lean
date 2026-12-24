@@ -10,7 +10,7 @@ open Spec.TypeScript
 abbrev entries (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :=
   Initial.run (Full.incremental Full.driverRules) (specSource src) depth .attribute_entry ctx
 
-private theorem contents_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem contents_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (a : Bool) (left : text.Span) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

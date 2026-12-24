@@ -72,7 +72,7 @@ fn defer_ahead(src: &[u8], pos: usize, mode: Mode) -> bool {
     next.kind != TokenKind::Comma && next.kind != TokenKind::Equal
 }
 
-fn import_phase(src: &[u8], mode: Mode, context: Context, first: &Token) -> ImportPhase {
+pub(super) fn import_phase(src: &[u8], mode: Mode, context: Context, first: &Token) -> ImportPhase {
     if first.kind == TokenKind::KwType && type_ahead(src, first.span.stop, mode, context) {
         return ImportPhase::TypeOnly;
     }

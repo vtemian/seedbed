@@ -67,7 +67,7 @@ fn is_default_target(kind: TokenKind) -> bool {
     )
 }
 
-fn default_follows(src: &[u8], pos: usize, mode: Mode) -> bool {
+pub(super) fn default_follows(src: &[u8], pos: usize, mode: Mode) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };

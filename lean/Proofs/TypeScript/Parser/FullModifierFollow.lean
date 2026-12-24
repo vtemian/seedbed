@@ -53,7 +53,7 @@ private theorem is_default_target_eq (k : token.TokenKind) :
     is_default_target k = ok (Full.isDefaultTarget (specTokenKind k)) := by
   cases k <;> rfl
 
-private theorem default_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode) :
+theorem default_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode) :
     default_follows src pos mode = ok (Full.defaultAhead (specSource src) pos.val (specMode mode)) := by
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
   rw [default_follows, hi, Full.defaultAhead, ← hs]

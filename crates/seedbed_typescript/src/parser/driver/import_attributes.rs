@@ -6,7 +6,7 @@ use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
-fn contents(
+pub(super) fn contents(
     src: &[u8],
     state: &Parser,
     q: Request,

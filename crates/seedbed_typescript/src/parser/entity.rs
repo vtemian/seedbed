@@ -6,7 +6,7 @@ use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
-fn qualify(
+pub(super) fn qualify(
     state: &mut Parser,
     context: Context,
     left: Parsed,
@@ -25,7 +25,7 @@ fn qualify(
     })
 }
 
-fn finish_entity(
+pub(super) fn finish_entity(
     src: &[u8],
     state: &mut Parser,
     head: Parsed,
