@@ -5193,6 +5193,37 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def fold_run(target):
+    header = """fn fold_run(
+    state: &mut Parser,
+    items: &[Item],
+    from: usize,
+    to: usize,
+    values: Vec<NodeId>,
+) -> Result<Vec<NodeId>, ParseError>"""
+    args = ("state.old", "state.new", "items.now", "from", "to", "values")
+    room = "(grind only (known.ranges.values-facts.0, known.wide_words.address_space))"
+    first = "(Some known.in-Some.field-0) (grind default_tactic)"
+    scan = "grind only (known.all_empty.ensures.model, known.if-all_empty.is)"
+    keep = "(grind default_tactic, grind default_tactic)"
+    more = f"{first} (inr ({scan}, "
+    merge = more + """inr (grind default_tactic, (known.element-items-2.value, known.element-items-2.is,
+        known.match-literal-2.end, (elim known.match-literal-2.branch [
+          | inl way ↦ grind only (way.in-Some-literal.is, way.end-is)
+          | inr way ↦ grind only (way.in-None-literal.is, way.end-is)
+        ]), known.add_literal-merged.result, known.add_literal-merged.ensures.model.0, grind default_tactic))))"""
+    paths(target, "parser/string", "fold_run", header, "FoldRun", "Fold", "fold_run_model",
+          ("-else-literal", "-then-all_empty", "-then-to-add", "-in_err-merged"), args,
+          witnesses=("requires", "element-items.value", "element-items.is"),
+          evidence={branch: f"{room} {proof}" for branch, proof in {
+              "-else-literal": f"None (grind default_tactic) {keep}",
+              "-then-all_empty": f"{first} (inl ({scan}, grind default_tactic, grind default_tactic))",
+              "-then-to-add": more + f"inl (grind default_tactic, {keep})))",
+              "-in_err-merged": merge,
+              "": merge,
+          }.items()})
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7691,7 +7722,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
-               "LiteralRun", "EmptyItems",
+               "LiteralRun", "EmptyItems", "FoldRun",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7880,6 +7911,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     string_items(target)
     literal_run(target)
     empty_items(target)
+    fold_run(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

@@ -2899,6 +2899,13 @@ the slice boundary or just before a nonliteral.
 end position. A nonempty item stops the scan immediately. A start
 at or beyond the end returns true without reading the slice.
 
+`linked/FoldRun.antt` compares `fold_run` on any nonempty interval
+within the item slice, with an arbitrary prefix of output IDs. It
+keeps a nonliteral or a single nonempty literal, skips an empty run
+and compares the merged literal's range, kind and Unicode marker
+on the remaining path. The result includes the parser state on
+both success and allocation failure.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

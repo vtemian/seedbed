@@ -3814,6 +3814,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("emptyitems.begin_empty known.args.items.now known.args.from known.args.to", proof)
         self.assertIn("emptyitems.keep_empty", proof)
 
+    def test_fold_run_compares_early_pushes_empty_runs_and_both_allocation_outcomes(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.fold_run(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.ranges.values-facts.0"), 5)
+        self.assertEqual(proof.count("known.all_empty.ensures.model"), 4)
+        self.assertEqual(proof.count("known.add_literal-merged.ensures.model.0"), 2)
+        self.assertEqual(proof.count("known.match-literal-2.branch"), 2)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
