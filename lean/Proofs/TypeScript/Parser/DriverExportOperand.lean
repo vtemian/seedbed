@@ -8,23 +8,23 @@ open Spec.TypeScript
 
 open module_statement
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
 abbrev valueContext (ctx : Initial.Context) := (ctx.enter .exportBody).enter .freshAssignment
 
-private theorem missing (src : Source) (ctx : Initial.Context) (start pos d : Nat)
+private theorem missing (src : Full.Read.Input) (ctx : Initial.Context) (start pos d : Nat)
     (equals : Bool) (first : Initial.Derivation) :
     Initial.prependReply first (Full.exportValueOperand src ctx start pos d equals (.fail .miss)) =
       Full.missingExpressionReply src (valueContext ctx) pos := by
   rw [Full.exportValueOperand, Full.recoverExpression_miss, Full.missingExpressionReply]
-  cases Initial.scan src pos .normal (valueContext ctx).mode <;> rfl
+  cases Initial.Doc.Reader.scan ⟨(valueContext ctx).mode, src.entry⟩ src.bytes pos .normal <;> rfl
 
 private theorem resume_spec (h : Ready src s t lead ctx pos first) (equals : Bool) (r : Reply)
-    (hp : dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
+    (hp : dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
       (calls src lead.q .assignment_expression (valueContext ctx) pos.val)) :
     resume src u lead (equals, pos) r ⦃ next out => delivers src s lead.q
-      (Initial.prependReply first (Full.exportValueOperand (specSource src) ctx lead.start.val
+      (Initial.prependReply first (Full.exportValueOperand src.spec ctx lead.start.val
         pos.val lead.q.depth.val equals
         (calls src lead.q .assignment_expression (valueContext ctx) pos.val))) next out ⦄ := by
   obtain ⟨more, post⟩ := hp
@@ -54,7 +54,7 @@ private theorem resume_spec (h : Ready src s t lead ctx pos first) (equals : Boo
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     have ready := h.push (tr := tr) more (valid.lo.trans valid.gap) valid.bound tokens
     rw [hit, valid.end_eq, Full.exportValueOperand]
     simp only [Full.recoverExpression, Initial.choiceReply, Full.import_bind_hit,
@@ -71,7 +71,7 @@ private theorem resume_spec (h : Ready src s t lead ctx pos first) (equals : Boo
 
 theorem operand_spec (h : Ready src s t lead ctx pos first) (equals : Bool) :
     operand lead equals pos ⦃ k => delivers src s lead.q
-      (Initial.prependReply first (Full.exportValueOperand (specSource src) ctx lead.start.val
+      (Initial.prependReply first (Full.exportValueOperand src.spec ctx lead.start.val
         pos.val lead.q.depth.val equals
         (calls src lead.q .assignment_expression (valueContext ctx) pos.val))) k t ⦄ := by
   let q := { lead.q with context := full.project (ctx.enter .exportBody) }

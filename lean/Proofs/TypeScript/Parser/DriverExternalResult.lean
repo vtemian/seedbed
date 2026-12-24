@@ -9,21 +9,21 @@ open Spec.TypeScript
 
 open module_statement
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
-private theorem missing (src : Source) (ctx : Initial.Context) (start pos : Nat)
+private theorem missing (src : Full.Read.Input) (ctx : Initial.Context) (start pos : Nat)
     (first : Initial.Derivation) :
     Initial.prependReply first (Full.externalOperand src ctx start pos (.fail .miss)) =
       Full.missingExpressionReply src ctx pos := by
   rw [Full.externalOperand, Full.recoverExpression_miss, Full.missingExpressionReply]
-  cases Initial.scan src pos .normal ctx.mode <;> rfl
+  cases Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal <;> rfl
 
 theorem resume_spec (h : Ready src s t lead ctx pos first) (r : Reply)
-    (hp : dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
+    (hp : dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
       (calls src lead.q .module_specifier ctx pos.val)) :
     resume src u lead pos r ⦃ next out => delivers src s lead.q
-      (Initial.prependReply first (Full.externalOperand (specSource src) ctx lead.start.val
+      (Initial.prependReply first (Full.externalOperand src.spec ctx lead.start.val
         pos.val (calls src lead.q .module_specifier ctx pos.val))) next out ⦄ := by
   obtain ⟨more, post⟩ := hp
   have grow := h.ext.trans more
@@ -51,7 +51,7 @@ theorem resume_spec (h : Ready src s t lead ctx pos first) (r : Reply)
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     have ready := h.push (tr := tr) more (valid.lo.trans valid.gap) valid.bound tokens
     rw [hit, valid.end_eq, Full.externalOperand]
     simp only [Full.recoverExpression, Initial.choiceReply, Full.import_bind_hit,
@@ -76,7 +76,7 @@ theorem resume_spec (h : Ready src s t lead ctx pos first) (r : Reply)
       let n : full.Node := ⟨⟨lead.start, span.stop⟩, lead.q.context,
         .ExternalModuleReference item.node.id⟩
       let value := Full.Node.inContext ctx (specSpan n.span) .externalModuleReference (.child v .nil)
-      have hd : full.decodeNode (specSource src) (full.decode (specSource src) w.nodes.val)
+      have hd : full.decodeNode src.spec (full.decode src.spec w.nodes.val)
           n = some value := by
         have means := valid.node_rel.2.2.grow ext.2.2.1
         unfold full.Means at means

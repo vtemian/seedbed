@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.import_tail
 
 open Spec.TypeScript
 
-structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (arg : Full.Node) (attrs : Option Full.Node) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : head.q.context = full.project ctx
@@ -18,13 +18,13 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   children : Children src head.q.depth.val
   saved : head.saved = s.log.live
   ext : full.Extends s t
-  bounds : head.start.val ≤ head.q.pos.val ∧ head.q.pos.val ≤ (specSource src).length
-  argument : full.Means (specSource src) t head.arg arg
-  attributes : full.resolveOptional (full.decode (specSource src) t.nodes.val) head.attrs = some attrs
+  bounds : head.start.val ≤ head.q.pos.val ∧ head.q.pos.val ≤ src.spec.bytes.length
+  argument : full.Means src.spec t head.arg arg
+  attributes : full.resolveOptional (full.decode src.spec t.nodes.val) head.attrs = some attrs
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-abbrev child (src : Slice U8) (head : Head) (ctx : Initial.Context) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
+abbrev child (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val
     .type_arguments ctx head.q.pos.val
 
 abbrev result (head : Head) (ctx : Initial.Context) (arg : Full.Node)
@@ -33,17 +33,17 @@ abbrev result (head : Head) (ctx : Initial.Context) (arg : Full.Node)
   Initial.prependReply first (Full.importArguments ctx head.start.val arg attrs qualifierNode
     head.q.pos.val a)
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {arg : Full.Node} {attrs qualifierNode : Option Full.Node} {first : Initial.Derivation}
   {id : Option full.NodeId}
 
 theorem Ready.finish_spec (h : Ready src s t head ctx arg attrs first)
-    (qual : full.resolveOptional (full.decode (specSource src) t.nodes.val) id = some qualifierNode)
+    (qual : full.resolveOptional (full.decode src.spec t.nodes.val) id = some qualifierNode)
     (u : full.Parser) (stop : Usize) (args : Option full.Items) (xs : Option Full.Delimited)
     (last : Initial.Derivation) (ext : full.Extends t u)
-    (bounds : head.start.val ≤ stop.val ∧ stop.val ≤ (specSource src).length)
-    (resolved : full.resolveOptionalItems (specSource src)
-      (full.decode (specSource src) u.nodes.val) args = some (xs.map Full.Delimited.items))
+    (bounds : head.start.val ≤ stop.val ∧ stop.val ≤ src.spec.bytes.length)
+    (resolved : full.resolveOptionalItems src.spec
+      (full.decode src.spec u.nodes.val) args = some (xs.map Full.Delimited.items))
     (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
     finish u head id stop args ⦃ next out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (.hit (Full.Node.imported ctx ⟨head.start.val, stop.val⟩ arg attrs qualifierNode xs)
@@ -52,7 +52,7 @@ theorem Ready.finish_spec (h : Ready src s t head ctx arg attrs first)
     ⟨⟨head.start, stop⟩, head.q.context, .ImportType head.arg head.attrs id args⟩
   have means := h.argument.grow (b := u) ext.2.2.1
   unfold full.Means at means
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val) node =
+  have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val) node =
       some (Full.Node.imported ctx ⟨head.start.val, stop.val⟩ arg attrs qualifierNode xs) := by
     rw [full.decodeNode, ite_eq_left bounds]
     simp only [node, h.context, means, arrow.optional_grow (t := u) h.attributes ext.2.2.1,
@@ -67,14 +67,14 @@ theorem Ready.finish_spec (h : Ready src s t head ctx arg attrs first)
   simp [same, seen, h.tokens, Initial.Derivation.append]
 
 theorem Ready.call_spec (h : Ready src s t head ctx arg attrs first)
-    (qual : full.resolveOptional (full.decode (specSource src) t.nodes.val) id = some qualifierNode) :
+    (qual : full.resolveOptional (full.decode src.spec t.nodes.val) id = some qualifierNode) :
     Delivers src (head.q.depth.val + 1)
       (nodePost src s (result head ctx arg attrs qualifierNode first (child src head ctx)))
       (.Call (.Delimited .TypeArguments) head.q (.Types (.ImportArguments head id))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t head.q (.Delimited .TypeArguments) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
     (child src head ctx) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
@@ -98,7 +98,7 @@ theorem Ready.call_spec (h : Ready src s t head ctx arg attrs first)
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨v, _, tr, hit, ⟨span, items, rfl, rel⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .type_arguments) rfl h.bounds.2 hit
+    have progress := Full.Read.incremental_progress (r := .type_arguments) rfl h.bounds.2 hit
     rw [rel.cursor] at progress
     rw [hit, rel.cursor]
     let last := { tr with marks :=
@@ -109,12 +109,12 @@ theorem Ready.call_spec (h : Ready src s t head ctx arg attrs first)
     rfl
 
 theorem Ready.arguments_spec (h : Ready src s t head ctx arg attrs first)
-    (qual : full.resolveOptional (full.decode (specSource src) t.nodes.val) id = some qualifierNode) :
+    (qual : full.resolveOptional (full.decode src.spec t.nodes.val) id = some qualifierNode) :
     arguments src t head id ⦃ next out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (result head ctx arg attrs qualifierNode first (Full.namedTypeArguments
-        (specSource src) ctx false head.q.pos.val (child src head ctx)))) next out ⦄ := by
+        src.spec ctx false head.q.pos.val (child src head ctx)))) next out ⦄ := by
   unfold arguments Full.namedTypeArguments
-  step as ⟨item, hs⟩
+  step with reader.scan_doc_spec src head.q.pos .Normal t.mode as ⟨item, hs⟩
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
   cases item with

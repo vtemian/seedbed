@@ -8,12 +8,12 @@ open Spec.TypeScript
 
 open module_statement
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
 private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Bool) :
     marker src t lead equals pos ⦃ next u => delivers src s lead.q
-      (Initial.prependReply first (Full.exportValueTail (specSource src) ctx lead.start.val
+      (Initial.prependReply first (Full.exportValueTail src.spec ctx lead.start.val
         pos.val lead.q.depth.val equals (calls src lead.q))) next u ⦄ := by
   let k := if equals then token.TokenKind.Equal else .KwDefault
   let m := if equals then import_token.Mode.Token else .Word lead.q.context
@@ -35,9 +35,9 @@ private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Boo
         at miss ⊢
       all_goals
         first
-        | rw [show Full.importWord (specSource src) (ctx.enter .exportBody)
+        | rw [show Full.importWord src.spec (ctx.enter .exportBody)
             pos.val .kwDefault = .fail .miss from miss]
-        | rw [show Full.importToken (specSource src) (ctx.enter .exportBody)
+        | rw [show Full.importToken src.spec (ctx.enter .exportBody)
             pos.val .equal = .fail .miss from miss]
         rw [h.saved]
         exact rollback_spec h.log grow
@@ -53,9 +53,9 @@ private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Boo
         at post ⊢
       all_goals
         first
-        | rw [show Full.importWord (specSource src) (ctx.enter .exportBody)
+        | rw [show Full.importWord src.spec (ctx.enter .exportBody)
             pos.val .kwDefault = _ from post]
-        | rw [show Full.importToken (specSource src) (ctx.enter .exportBody)
+        | rw [show Full.importToken src.spec (ctx.enter .exportBody)
             pos.val .equal = _ from post]
         rfl
   | Ok span =>
@@ -63,7 +63,7 @@ private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Boo
     have ready := h.push (tr := tr) more le hi seen
     cases equals with
     | true =>
-      rw [ite_eq_left rfl, show Full.importToken (specSource src) (ctx.enter .exportBody)
+      rw [ite_eq_left rfl, show Full.importToken src.spec (ctx.enter .exportBody)
         pos.val .equal = .hit word span.stop.val tr from hit, Full.import_bind_hit,
         Full.prependReply_append]
       simp only [↓reduceIte]
@@ -72,15 +72,15 @@ private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Boo
       rw [WP.spec_ok]
       exact done
     | false =>
-      rw [ite_eq_right Bool.false_ne_true, show Full.importWord (specSource src) (ctx.enter .exportBody)
+      rw [ite_eq_right Bool.false_ne_true, show Full.importWord src.spec (ctx.enter .exportBody)
         pos.val .kwDefault = .hit word span.stop.val tr from hit, Full.import_bind_hit]
       change (do
-        let follows ← modifier.default_follows src span.stop u.mode
+        let follows ← modifier.read_default_follows src span.stop u.mode
         if follows then rollback u lead.saved else
           let step ← operand lead false span.stop
           ok (step, u)) ⦃ next out => delivers src s lead.q _ next out ⦄
-      simp only [modifier.default_follows_eq, Std.bind_ok, Initial.Context.enter_mode, ready.mode]
-      cases Full.defaultAhead (specSource src) span.stop.val (specMode u.mode) with
+      simp only [modifier.read_default_follows_eq, Std.bind_ok, Initial.Context.enter_mode, ready.mode]
+      cases Full.Read.defaultAhead src.spec span.stop.val (specMode u.mode) with
       | true =>
         simp only [↓reduceIte, h.saved]
         exact rollback_spec h.log grow
@@ -94,10 +94,10 @@ private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Boo
         rw [WP.spec_ok]
         exact done
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) (equals : Bool) :
-    start src s q equals ⦃ k u => delivers src s q (Full.exportValueReply (specSource src) ctx
+    start src s q equals ⦃ k u => delivers src s q (Full.exportValueReply src.spec ctx
       q.pos.val q.depth.val equals (calls src q)) k u ⦄ := by
   simp only [start, trace.Trace.checkpoint, Std.bind_ok, Full.exportValueReply]
   apply WP.spec_bind (import_token.take_spec src s q.pos .KwExport (.Word q.context) ctx hm h hc)
@@ -122,20 +122,20 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rintro ⟨next, u⟩ result
     exact result.tagged _ _ _
 
-theorem assignment_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem assignment_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q true ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .export_assignment ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_export_assignment _ rfl]
   exact start_spec src s q ctx hm hc h h32 ih true
 
-theorem default_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem default_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q false ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .export_default ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_export_default _ rfl]
   exact start_spec src s q ctx hm hc h h32 ih false
