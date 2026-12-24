@@ -568,6 +568,7 @@ pub mod BodyOrigin
 pub mod BodyFields
 pub mod FlowFields
 pub mod NestedFields
+pub mod NestedProductions
 pub mod ConstructorText
 pub mod ConstructorName
 pub mod LoopPath

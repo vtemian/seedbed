@@ -1,0 +1,26 @@
+from RattleGenerated.Prelude use ℕ, List, Bool
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, typed
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.NestedFields use Seen, extract
+from Rattle.seedbed_typescript.specs.FileAction use Program
+from Rattle.seedbed_typescript.specs.ProductionBudget use Sufficient, complete
+from Rattle.seedbed_typescript.specs.GoalConvergence use Verified, verified
+use Rattle.seedbed_typescript.specs.TypeProduction as types
+
+abbrev pub Entries : List ℕ → Bool → View → Type 0
+Entries s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (g : Goal) →
+    Seen p.5 g → Verified cap g × Sufficient cap g
+
+pub entries : {s : List ℕ} {tsx : Bool} {tree : View} → Entries s tsx tree
+entries cap p g path = (verified (extract p.5 g path), complete cap g)
+
+abbrev pub Types : List ℕ → Bool → View → Type 0
+Types s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (mode : Bool) (a b : Parser) (r : Step) →
+    Seen p.5 (typed mode a b r) → types.Verified cap mode a b r
+
+pub type-runs : {s : List ℕ} {tsx : Bool} {tree : View} → Types s tsx tree
+type-runs cap p mode a b r path = types.actual (extract p.5 (typed mode a b r) path)
