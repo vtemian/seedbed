@@ -5,6 +5,7 @@ from ml.Proofs.Parser.KvBase use PairFnT, or_else_g
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.Choices use Model, Choice, choose
 from Rattle.seedbed_python.specs.KeywordRules use enter, with_depth
 from Rattle.seedbed_python.specs.ParserInput use begin
@@ -102,3 +103,6 @@ mod _ {A X : Type 0} (c : Coded A) (view : A → X) where
       (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) → g.2 xs old new i d r → Claim f g.1 xs old new i d r
   prove f g eq xs old new i d r h =
       subst (λ op. Claim op g.1 xs old new i d r) (sym eq) (g.3 xs old new i d r h)
+
+abbrev pub Node : Type 1
+Node = Plan word_code project.tree-NodeId

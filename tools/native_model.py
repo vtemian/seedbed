@@ -2035,7 +2035,8 @@ def separated_item(target):
                "CommaStarExpression": "way.parse_star_expression.ensures.star",
                "CommaTypeParam": "way.parse_type_param.ensures.parameter"}
     lines = {"SemiSimpleStmt": "way.parse_simple_stmt.ensures.action",
-             "CommaWithItem": "way.parse_with_item.ensures.action"}
+             "CommaWithItem": "way.parse_with_item.ensures.action",
+             "VbarClosedPattern": "way.parse_closed_pattern.ensures.patterns"}
     if len(arms) != 12 or not (children.keys() | indexed.keys() | lines.keys()) <= set(arms):
         raise ValueError("unexpected separated item dispatch")
     lib = target / "proofs/Lib.antt"

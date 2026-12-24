@@ -1826,6 +1826,7 @@ class ImplementationLinks(unittest.TestCase):
         lines = proof.split("separated_item-returns-clause-lines known =", 1)[1]
         self.assertIn("way.in-SemiSimpleStmt.is, way.value-is, way.parse_simple_stmt.ensures.action", lines)
         self.assertIn("way.in-CommaWithItem.is, way.value-is, way.parse_with_item.ensures.action", lines)
+        self.assertIn("way.in-VbarClosedPattern.is, way.value-is, way.parse_closed_pattern.ensures.patterns", lines)
         self.assertEqual(lines.count("way.value-is"), 12)
         self.assertIn("way.slice_or_starred.ensures.slice", indexed)
         self.assertIn("way.parse_expression.ensures.expr", indexed)

@@ -18,13 +18,12 @@ from Rattle.seedbed_python.specs.AtomGate use Supported
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Rule, Found, Hit, Exact
 from Rattle.seedbed_python.specs.FileTail use hit
-from Rattle.seedbed_python.specs.Guarded use Domain, Claim, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.Guarded use Node, Domain, Claim, alt, depth, leaf, prove
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, chain, passed
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
 from Rattle.seedbed_python.specs.StringEntry use Enabled
-from Rattle.seedbed_python.specs.WhileLoop use Node
 from RattleGenerated.Prelude use List, Ok, Option, Some, None, inl, inr
 from std.Path use refl, subst, ◌≡◌
 

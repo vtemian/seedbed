@@ -20,7 +20,7 @@ from Rattle.seedbed_python.specs.Actions use state_code, NativeStep, update
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.Constants use offset
 from Rattle.seedbed_python.specs.Early use code
-from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, alt, prove
+from Rattle.seedbed_python.specs.Guarded use Node, Plan, Domain, Claim, leaf, depth, alt, prove
 from Rattle.seedbed_python.specs.Guards use Model-parameter-follows as Follows
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.ParameterName use Input as Name, StarInput as Star
@@ -29,7 +29,6 @@ from Rattle.seedbed_python.specs.Series use matches, view, give, emit, prefix, f
 from Rattle.seedbed_python.specs.Steps use with_value
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.TokenChoice use decide, tested
-from Rattle.seedbed_python.specs.WhileLoop use Node
 from RattleGenerated.Prelude use Bool, true, List, length, Result, Ok, Option, Some, None
 from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
 

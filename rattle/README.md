@@ -2944,6 +2944,10 @@ sequence, mapping and class patterns in order. Only a miss can advance
 to the next alternative. The input conditions of the attempted child
 rules still apply.
 
+The separated loop in `linked/StatementItems.antt` also follows
+`|` through a fresh or cached closed pattern. After each advancing
+hit the next lookup uses the updated memo table and the hit's end.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public
