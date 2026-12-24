@@ -34,17 +34,17 @@ private theorem scoped_eq (q : full.Request) (pos : Usize) (style : Full.Declara
   obtain ⟨_, _, ambient⟩ := style
   cases ambient <;> rfl
 
-private theorem accept_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem accept_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (exported : Bool) (a : full.Items) (v : Initial.Items Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : groups.recorded s t tr)
-    (rel : full.ItemsRel (specSource src) t a v a.span.stop.val)
+    (rel : full.ItemsRel src.spec t a v a.span.stop.val)
     (hit : groups.read src q ctx = .hit v a.span.stop.val tr) :
     after_groups src t q (s.log.live, exported) (some a) ⦃ next u =>
       Delivers src (q.depth.val + 1) (nodePost src s
-        (Full.declarationGroups (specSource src) (Initial.run (Full.incremental Full.driverRules)
-          (specSource src) q.depth.val) ctx q.pos.val exported (.hit v a.span.stop.val tr))) next u ⦄ := by
+        (Full.declarationGroups src.spec (Full.Read.run (Full.incremental Full.driverRules)
+          src.spec q.depth.val) ctx q.pos.val exported (.hit v a.span.stop.val tr))) next u ⦄ := by
   simp only [after_groups, style_eq rel, matches_export_eq, Std.bind_ok, Full.declarationGroups]
   change (if ((Full.declarationStyle v).exported.isSome == exported) then do
       let inside ← «scoped» q a.span.stop (project (Full.declarationStyle v))
@@ -87,13 +87,13 @@ private theorem accept_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
     apply Delivers.done
     exact ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, rfl⟩
 
-theorem grouped_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem grouped_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (exported : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
     (do let k ← grouped s q exported; ok (k, s)) ⦃ next u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.declarationGroups (specSource src)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
+      (nodePost src s (Full.declarationGroups src.spec
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)
         ctx q.pos.val exported (groups.read src q ctx))) next u ⦄ := by
   simp only [grouped, trace.Trace.checkpoint, Std.bind_ok]
   apply groups.begin_spec (q := q) (ctx := ctx)

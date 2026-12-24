@@ -76,9 +76,9 @@ theorem scope_eq (ctx : Initial.Context) (style : Style) (p : Part) :
     scope (full.project ctx) style p = ok (full.project (p.spec.scope style.spec ctx)) := by
   cases p <;> rfl
 
-theorem child_eq (src : Source) (d : Nat) (p : Part) (ctx : Initial.Context) (pos : Nat) :
+theorem child_eq (src : Full.Read.Input) (d : Nat) (p : Part) (ctx : Initial.Context) (pos : Nat) :
     nodeRun src d p.rule ctx pos = p.spec.read
-      (Initial.run (Full.incremental Full.driverRules) src d) ctx pos := by
+      (Full.Read.run (Full.incremental Full.driverRules) src d) ctx pos := by
   cases p <;> rfl
 
 theorem resume_keep (s : full.Parser) (head : Head) (part : Part) (r : Reply)

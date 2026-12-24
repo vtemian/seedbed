@@ -20,10 +20,10 @@ theorem named_eq (ctx : Initial.Context) (x : token.Token) :
     Full.namedDeclaration, show (specToken x).kind = specTokenKind x.kind by rfl]
   cases (specToken x).precedingLineBreak <;> rfl
 
-theorem follows_export_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+theorem follows_export_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (x : token.Token) (hm : ctx.mode = specMode mode) :
     follows_export src mode (full.project ctx) x =
-      ok (Full.exportDeclarationNext (specSource src) ctx (specToken x)) := by
+      ok (Full.exportDeclarationNext src.spec ctx (specToken x)) := by
   simp only [follows_export, exported_eq, kind_ne, Std.bind_ok, Full.exportDeclarationNext,
     show (specToken x).kind = specTokenKind x.kind by rfl,
     show (specToken x).span.stop = x.span.stop.val by rfl,
@@ -33,7 +33,7 @@ theorem follows_export_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Co
   | false =>
     by_cases h : specTokenKind x.kind = .kwType
     case neg => simp [h]
-    obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src x.span.stop .Normal mode)
+    obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src x.span.stop .Normal mode)
     simp only [specGoal, ← hm] at hs
     simp only [ite_eq_left h, Bool.false_eq_true, ↓reduceIte, eq, ← hs, Std.bind_ok]
     cases item with
@@ -70,7 +70,7 @@ theorem skip_prefix_eq (word next : token.Token) :
   cases word.kind <;> simp only [Std.bind_ok] <;> first | rfl |
     (cases (specToken next).precedingLineBreak <;> cases Full.exportLead (specTokenKind next.kind) <;> rfl)
 
-def Route.accepts (src : Source) (ctx : Initial.Context) (pos : Nat) (next : Token) : Route → Bool
+def Route.accepts (src : Full.Read.Input) (ctx : Initial.Context) (pos : Nat) (next : Token) : Route → Bool
   | .Direct => true
   | .Named => Full.namedDeclaration ctx next
   | .Ambient => !next.precedingLineBreak && next.kind == .kwType
@@ -80,7 +80,7 @@ def Route.accepts (src : Source) (ctx : Initial.Context) (pos : Nat) (next : Tok
   | .Import => Full.staticImportStart next
   | .Variable => (Full.variableAhead src ctx pos).isSome
 
-theorem terminal_route (src : Source) (ctx : Initial.Context) (pos : Nat) (word next : Token) :
+theorem terminal_route (src : Full.Read.Input) (ctx : Initial.Context) (pos : Nat) (word next : Token) :
     Full.declarationTerminal src ctx pos word next =
       Route.accepts src ctx pos next (Route.ofWord word.kind) := by
   rw [Full.declarationTerminal, Route.ofWord]
@@ -90,10 +90,10 @@ private theorem eq (a b : TokenKind) : decide (a = b) = (a == b) := by
   apply Bool.eq_iff_iff.mpr
   simp
 
-theorem terminal_eq (src : Slice U8) (mode : token.Mode) (q : full.Request)
+theorem terminal_eq (src : reader.Input) (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (word next : token.Token)
     (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
-    terminal src mode q word.kind next = ok (Full.declarationTerminal (specSource src)
+    terminal src mode q word.kind next = ok (Full.declarationTerminal src.spec
       ctx q.pos.val (specToken word) (specToken next)) := by
   rw [terminal, terminal_route]
   simp only [route_eq, Std.bind_ok, hc, show (specToken word).kind = specTokenKind word.kind by rfl]

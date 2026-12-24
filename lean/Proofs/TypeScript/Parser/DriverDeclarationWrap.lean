@@ -7,17 +7,17 @@ namespace seedbed_typescript.parser.driver.declaration
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {q : full.Request}
+variable {src : reader.Input} {s t u : full.Parser} {q : full.Request}
   {a : full.Items} {v : Initial.Items Full.Node} {word : Usize} {tr : Initial.Derivation}
   {ctx : Initial.Context} {style : Style}
 
 private theorem wrap_spec (item : full.Parsed) (n : Full.Node) (last : Initial.Derivation)
     (wide : U32.max < Usize.max) (ext : full.Extends s u)
-    (mods : full.ItemsRel (specSource src) u a v a.span.stop.val)
+    (mods : full.ItemsRel src.spec u a v a.span.stop.val)
     (kinds : Full.modifierKinds v.values = true)
     (first : v.values.head?.map (·.span.start) = some word.val)
     (low : word.val ≤ item.span.stop.val) (bare : Full.bareDeclaration n = true)
-    (node : full.NodeRel (specSource src) u item n item.span.stop.val)
+    (node : full.NodeRel src.spec u item n item.span.stop.val)
     (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ (tr.append last).tokens) :
     let out : full.Node := ⟨⟨word, item.span.stop⟩, q.context,
       .ModifiedDeclaration a item.id style.ambient⟩
@@ -25,7 +25,7 @@ private theorem wrap_spec (item : full.Parsed) (n : Full.Node) (last : Initial.D
       (.hit (Full.declarationModifiers (Full.styledModifiers v style.ambient) n)
         item.span.stop.val (tr.append last))) next state ⦄ := by
   intro out
-  have high : item.span.stop.val ≤ (specSource src).length := by
+  have high : item.span.stop.val ≤ src.spec.bytes.length := by
     have bound := node.2.2.bounds.2
     rw [node.2.1] at bound
     exact bound
@@ -34,10 +34,10 @@ private theorem wrap_spec (item : full.Parsed) (n : Full.Node) (last : Initial.D
     unfold value
     rw [Full.declarationModifiers_span bare, Full.modifiedSpan, Full.styledModifiers_head, first, node.2.1]
     rfl
-  have decode : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val) out =
+  have decode : full.decodeNode src.spec (full.decode src.spec u.nodes.val) out =
       some value := by
     rw [full.decodeNode, ite_eq_left (And.intro low high)]
-    change full.resolveModifiedDeclaration (specSource src) _ (specSpan out.span) a item.id
+    change full.resolveModifiedDeclaration src.spec _ (specSpan out.span) a item.id
       style.ambient = _
     refine Option.bind_eq_some_iff.mpr ⟨v, mods.2, ?_⟩
     refine Option.bind_eq_some_iff.mpr ⟨n, node.2.2, ?_⟩
@@ -52,7 +52,7 @@ def modified (q : full.Request) (s : full.Parser) (a : full.Items) (word : Usize
     (style : Style) : Head := ⟨q, ⟨s.log.live, some a, word⟩, style⟩
 
 theorem modified_complete (h : s.log.Valid) (wide : U32.max < Usize.max) (ext : full.Extends s t)
-    (mods : full.ItemsRel (specSource src) t a v a.span.stop.val)
+    (mods : full.ItemsRel src.spec t a v a.span.stop.val)
     (kinds : Full.modifierKinds v.values = true)
     (first : v.values.head?.map (·.span.start) = some word.val) (low : word.val ≤ q.pos.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :

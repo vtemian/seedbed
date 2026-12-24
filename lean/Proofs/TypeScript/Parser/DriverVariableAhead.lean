@@ -26,11 +26,11 @@ private theorem keyword_spec (k : token.TokenKind) :
 private theorem test_eq (a b : TokenKind) : decide (a = b) = (a == b) :=
   Bool.eq_iff_iff.mpr (decide_eq_true_iff.trans beq_iff_eq.symm)
 
-private theorem resource_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
+private theorem resource_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
-    resource src mode pos ⦃ b => b = Full.resourceAhead (specSource src) ctx pos.val ⦄ := by
+    resource src mode pos ⦃ b => b = Full.resourceAhead src.spec ctx pos.val ⦄ := by
   rw [resource, Full.resourceAhead]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -44,15 +44,15 @@ private theorem resource_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
         simp only [↓reduceIte, Bool.not_false, Bool.not_true, Bool.false_eq_true,
           Bool.true_and, Bool.false_and, Bool.true_or, Bool.false_or, WP.spec_ok]; rfl
 
-theorem allowed_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
+theorem allowed_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (kind : full.DeclarationKind) (hm : ctx.mode = specMode mode) :
     allowed src mode pos kind ⦃ b =>
-      b = Full.variableAllowed (specSource src) ctx pos.val kind.spec ⦄ := by
+      b = Full.variableAllowed src.spec ctx pos.val kind.spec ⦄ := by
   cases kind <;> rw [allowed, full.DeclarationKind.spec, Full.variableAllowed]
   case Var => rw [WP.spec_ok]
   case Using => exact resource_spec src mode pos ctx hm
   case Let =>
-    apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+    apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
     intro item hs
     simp only [specGoal, ← hm] at hs
     rw [← hs]
@@ -68,7 +68,7 @@ theorem allowed_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
           simp only [Bool.false_eq_true, ↓reduceIte, Bool.true_or, Bool.false_or,
             WP.spec_ok]
   case Const =>
-    apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+    apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
     intro item hs
     simp only [specGoal, ← hm] at hs
     rw [← hs]
@@ -79,7 +79,7 @@ theorem allowed_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       rw [kind_ne, WP.spec_ok]
       by_cases h : specTokenKind x.kind = .kwEnum <;> simp [h, show specTokenKind .KwEnum = .kwEnum by rfl]
   case AwaitUsing =>
-    apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+    apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
     intro item hs
     simp only [specGoal, ← hm] at hs
     rw [← hs]
@@ -92,11 +92,11 @@ theorem allowed_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       · exact resource_spec src mode x.span.stop ctx hm
       · rw [WP.spec_ok]
 
-theorem lead_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
+theorem lead_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
-    lead src mode pos ⦃ b => b = (Full.variableAhead (specSource src) ctx pos.val).isSome ⦄ := by
+    lead src mode pos ⦃ b => b = (Full.variableAhead src.spec ctx pos.val).isSome ⦄ := by
   rw [lead, Full.variableAhead]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -112,6 +112,6 @@ theorem lead_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       apply WP.spec_mono (allowed_spec src mode x.span.stop ctx kind hm)
       rintro b rfl
       simp only [Option.map_some, show (specToken x).span.stop = x.span.stop.val by rfl]
-      cases Full.variableAllowed (specSource src) ctx x.span.stop.val kind.spec <;> rfl
+      cases Full.variableAllowed src.spec ctx x.span.stop.val kind.spec <;> rfl
 
 end seedbed_typescript.parser.driver.variable_statement

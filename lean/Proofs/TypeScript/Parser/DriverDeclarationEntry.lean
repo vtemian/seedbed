@@ -15,12 +15,12 @@ private theorem keep_local (state : full.Parser) (q : full.Request) (s : full.Pa
     | Pending => rfl
     | Parse e => cases e <;> first | rfl | exact False.elim (ne rfl)
 
-private theorem local_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem local_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     worker src s ⟨q, ⟨s.log.live, none, q.pos⟩, ⟨none, false, false⟩⟩
       ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-        (Full.localDeclarationReply (specSource src) ctx q.pos.val q.depth.val Full.driverRules))
+        (Full.localDeclarationReply src.spec ctx q.pos.val q.depth.val Full.driverRules))
           next u ⦄ := by
   let head : Head := ⟨q, ⟨s.log.live, none, q.pos⟩, ⟨none, false, false⟩⟩
   apply worker_spec (head := head) hm hc h ih
@@ -39,7 +39,7 @@ private theorem local_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · rw [keep_local _ _ _ _ miss, WP.spec_ok]
     exact Delivers.done (dispatch.StagePost.keep answer miss _)
 
-private theorem keep_export (src : Slice U8) (state : full.Parser) (q : full.Request)
+private theorem keep_export (src : reader.Input) (state : full.Parser) (q : full.Request)
     (r : Reply) (ne : r ≠ .Err (.Parse .Miss)) : after_export src state q r = ok (.Done r, state) := by
   cases r with
   | Ok => simp only [after_export, Std.bind_ok]; rfl
@@ -49,19 +49,19 @@ private theorem keep_export (src : Slice U8) (state : full.Parser) (q : full.Req
     | Parse e =>
       cases e <;> first | contradiction | (simp only [after_export, Std.bind_ok]; erw [Std.bind_ok]; rfl)
 
-theorem after_export_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem after_export_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    let first := Initial.run (Full.incremental Full.driverRules) (specSource src)
+    let first := Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .exported_declaration ctx q.pos.val
     Delivers src (q.depth.val + 1) (nodePost src s (Initial.choiceReply first
-      (Full.localDeclarationReply (specSource src) ctx q.pos.val q.depth.val Full.driverRules)))
+      (Full.localDeclarationReply src.spec ctx q.pos.val q.depth.val Full.driverRules)))
       (.Call (.Node .ExportedDeclaration) q (.Statements (.AfterExport q))) s := by
   intro first
   apply Delivers.call (Nat.lt_succ_self _)
     (ih s q (.Node .ExportedDeclaration) ctx rfl hm hc h)
   intro r t answer
-  change dispatch.StagePost (NodeValue (specSource src)) s r t first at answer
+  change dispatch.StagePost (NodeValue src.spec) s r t first at answer
   rw [driver.resume, resume_statement]
   by_cases miss : r = .Err (.Parse .Miss)
   · subst r
@@ -75,12 +75,12 @@ theorem after_export_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · rw [keep_export _ _ _ _ miss, WP.spec_ok]
     exact Delivers.done (answer.keep miss _)
 
-theorem exported_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem exported_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let k ← grouped s q true; ok (k, s)) ⦃ next u =>
       Delivers src (q.depth.val + 1) (nodePost src s
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) .exported_declaration ctx q.pos.val)) next u ⦄ := by
   rw [Full.run_incremental_exported_declaration _ rfl]
   exact grouped_spec src s q ctx true hm hc h h32 ih

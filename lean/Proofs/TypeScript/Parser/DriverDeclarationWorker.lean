@@ -5,15 +5,15 @@ namespace seedbed_typescript.parser.driver.declaration
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {head : Head} {s : full.Parser} {post : Post} {ctx : Initial.Context}
+variable {src : reader.Input} {head : Head} {s : full.Parser} {post : Post} {ctx : Initial.Context}
 
-abbrev read (src : Slice U8) (head : Head) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
+abbrev read (src : reader.Input) (head : Head) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val
 
-abbrev work (src : Slice U8) (head : Head) (ctx : Initial.Context) :=
-  Full.declarationWork (specSource src) (read src head) ctx head.q.pos.val head.style.spec
+abbrev work (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
+  Full.declarationWork src.spec (read src head) ctx head.q.pos.val head.style.spec
 
-def Complete (src : Slice U8) (s : full.Parser) (head : Head) (post : Post)
+def Complete (src : reader.Input) (s : full.Parser) (head : Head) (post : Post)
     (answer : Initial.Reply Full.Node) : Prop :=
   ∀ r t, nodePost src s answer r t →
     finish t head r ⦃ next u => Delivers src (head.q.depth.val + 1) post next u ⦄
@@ -61,7 +61,7 @@ theorem worker_spec (hm : ctx.mode = specMode s.mode)
     (ih : Children src head.q.depth.val)
     (endStep : Complete src s head post (work src head ctx)) :
     worker src s head ⦃ next u => Delivers src (head.q.depth.val + 1) post next u ⦄ := by
-  obtain ⟨answer, eq, seen⟩ := file.result_of_spec (scanner.scan_correct src head.q.pos .Normal s.mode)
+  obtain ⟨answer, eq, seen⟩ := file.result_of_spec (reader.scan_doc_spec src head.q.pos .Normal s.mode)
   simp only [specGoal, ← hm] at seen
   rw [worker, eq, Std.bind_ok]
   unfold work Full.declarationWork at endStep

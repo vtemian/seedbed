@@ -8,8 +8,8 @@ namespace seedbed_typescript.parser.driver.declarations
 
 open Spec.TypeScript
 
-abbrev entries (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth .variable_declaration ctx
+abbrev entries (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth .variable_declaration ctx
 
 theorem ordinary_eq (k : token.TokenKind) :
     name_role.NameRole.Ordinary.accepts k =
@@ -17,12 +17,12 @@ theorem ordinary_eq (k : token.TokenKind) :
   obtain ⟨_, eq, rfl⟩ := file.result_of_spec (name_role.NameRole.accepts_spec .Ordinary k)
   exact eq
 
-private theorem missing_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
+private theorem missing_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode s.mode) :
     missing src s (full.project ctx) pos ⦃ r =>
-      r = Full.variableMissing (specSource src) ctx pos.val ⦄ := by
+      r = Full.variableMissing src.spec ctx pos.val ⦄ := by
   rw [missing, Full.variableMissing]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal s.mode)
   intro first hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -35,7 +35,7 @@ private theorem missing_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.C
     by_cases hw : specTokenKind word.kind = .kwOf
     case neg => simp [hw]
     simp only [ite_eq_left hw, Bool.false_eq_true, ↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src word.span.stop .Normal s.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src word.span.stop .Normal s.mode)
     intro nameResult hname
     simp only [specGoal, ← hm] at hname
     rw [show (specToken word).span.stop = word.span.stop.val by rfl, ← hname]
@@ -49,7 +49,7 @@ private theorem missing_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.C
         simp only [Bool.true_and, Bool.false_and, Bool.false_eq_true,
           ↓reduceIte]
       all_goals try (rw [WP.spec_ok])
-      apply WP.spec_bind (scanner.scan_correct src id.span.stop .Normal s.mode)
+      apply WP.spec_bind (reader.scan_doc_spec src id.span.stop .Normal s.mode)
       intro last hl
       simp only [specGoal, ← hm] at hl
       rw [show (specToken id).span.stop = id.span.stop.val by rfl, ← hl]
@@ -60,15 +60,15 @@ private theorem missing_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.C
         apply Bool.eq_iff_iff.mpr
         exact decide_eq_true_iff.trans beq_iff_eq.symm
 
-theorem contents_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kind : full.DeclarationKind) (first : text.Span) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (lo : first.start.val ≤ first.stop.val)
-    (hi : first.stop.val ≤ (specSource src).length)
+    (hi : first.stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     contents src t q (s.log.live, first) kind ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.prependReply tr (Full.variableContents (specSource src) ctx
+      (nodePost src s (Initial.prependReply tr (Full.variableContents src.spec ctx
         (entries src ctx q.depth.val) kind.spec first.start.val first.stop.val))) k u ⦄ := by
   obtain ⟨_, check, rfl⟩ := file.result_of_spec
     (missing_spec src t ctx first.stop (hm.trans (congrArg specMode ext.1.symm)))
@@ -80,19 +80,19 @@ theorem contents_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
     else do
       let x ← comma.next src t.mode (.Declarations kind) head
       ok (x,t)) ⦃ k u => Delivers src (q.depth.val + 1)
-        (nodePost src s (Initial.prependReply tr (Full.variableContents (specSource src) ctx
+        (nodePost src s (Initial.prependReply tr (Full.variableContents src.spec ctx
           (entries src ctx q.depth.val) kind.spec first.start.val first.stop.val))) k u ⦄
   simp only [list.begin_eq, hc, check, Std.bind_ok, Full.variableContents]
   let head : list.Head := ⟨s.log.live, first.start, q.depth, full.project ctx,
     ⟨⟨first.stop, first.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
-  have valid := list.Head.Valid.initial (specSource src) t s.log.live first.start q.depth
+  have valid := list.Head.Valid.initial src.spec t s.log.live first.start q.depth
     (full.project ctx) first.stop lo hi
   split
   · exact finish_spec src s t head ctx (Full.emptyArrayItems first.stop.val) tr kind true
       rfl h32 ext valid ht
   apply WP.spec_bind (comma.tail_spec src s t (.Declarations kind) head ctx
     (Full.emptyArrayItems first.stop.val) tr q.depth.val
-    ((specSource src).length - first.stop.val + 1) h ih hm rfl rfl rfl ext valid ht
+    (src.spec.bytes.length - first.stop.val + 1) h ih hm rfl rfl rfl ext valid ht
     (Nat.lt_succ_self _) h32)
   intro k result
   rw [WP.spec_ok]
