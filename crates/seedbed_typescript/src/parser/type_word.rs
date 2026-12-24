@@ -1,15 +1,15 @@
 use crate::error::ParseError;
 use crate::parser::full::{Context, Kind, Parsed, Parser, Request};
 use crate::parser::primary::record;
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, TokenFlags, TokenKind};
 
 pub(super) fn invalid_escape(context: Context, flags: TokenFlags) -> bool {
     !context.type_probe && (flags.fixed || flags.braced)
 }
 
-pub fn parse_this_type(
-    src: &[u8],
+pub(super) fn read_this_type(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -32,8 +32,8 @@ pub fn parse_this_type(
     }
 }
 
-pub fn parse_async_arrow_head(
-    src: &[u8],
+pub(super) fn read_async_arrow_head(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -78,8 +78,8 @@ pub(super) fn primitive_kind(k: TokenKind) -> bool {
     )
 }
 
-pub fn parse_keyword_type(
-    src: &[u8],
+pub(super) fn read_keyword_type(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -109,6 +109,30 @@ pub fn parse_keyword_type(
         });
     }
     record(state, request.context, item, Kind::KeywordType(k))
+}
+
+pub fn parse_this_type(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_this_type(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_async_arrow_head(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_async_arrow_head(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_keyword_type(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_keyword_type(Input { src, entry: None }, state, request)
 }
 
 #[cfg(test)]
@@ -236,5 +260,67 @@ mod tests {
             assert_eq!(state.log.checkpoint(), at + 1);
         }
         assert_eq!(state.log.checkpoint(), 11);
+    }
+
+    fn active(src: &[u8], entry: usize) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(entry),
+        }
+    }
+
+    #[test]
+    fn active_entry_keeps_the_first_offset_and_joins_leading_trivia() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request(false);
+            q.pos = 1;
+            let src = b"T\n* this";
+            assert!(matches!(
+                parse_this_type(src, &mut state, q),
+                Err(ParseError::Miss)
+            ));
+            assert!(matches!(
+                super::read_this_type(active(src, q.pos), &mut state, q),
+                Err(ParseError::Miss)
+            ));
+            let Ok(parsed) = super::read_this_type(active(src, 0), &mut state, q) else {
+                panic!("expected this after a JSDoc star")
+            };
+            assert_eq!((parsed.span.start, parsed.span.stop), (4, 8));
+            assert_eq!(state.log.checkpoint(), 1);
+            let item = state.log.token(0).unwrap();
+            assert!(item.kind == TokenKind::KwThis);
+            assert!(item.preceding_line_break());
+            assert_eq!(item.leading.len(), 2);
+            assert_eq!(item.leading[0].span.start, 1);
+            assert_eq!(item.leading[1].span.start, 3);
+        }
+    }
+
+    #[test]
+    fn active_entry_peeks_across_stars_without_recording_them() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let q = request(false);
+            let dotted = b"number\n* .T";
+            assert!(matches!(
+                super::read_keyword_type(active(dotted, 0), &mut state, q),
+                Err(ParseError::Miss)
+            ));
+            assert!(matches!(
+                super::read_async_arrow_head(active(b"async\n* x", 0), &mut state, q),
+                Err(ParseError::Miss)
+            ));
+            let broken = b"async\n* /*";
+            assert!(matches!(
+                super::read_async_arrow_head(active(broken, 0), &mut state, q),
+                Err(ParseError::Lexical(LexError::UnterminatedComment { offset })) if offset == broken.len()
+            ));
+            assert_eq!(state.log.checkpoint(), 0);
+            assert!(parse_keyword_type(dotted, &mut state, q).is_ok());
+            assert!(super::read_keyword_type(active(b"void\n* /*", 0), &mut state, q).is_ok());
+            assert_eq!(state.log.checkpoint(), 2);
+        }
     }
 }
