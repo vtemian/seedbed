@@ -1,15 +1,15 @@
 use crate::error::{ParseError, cut};
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, ImportPhase, Kind, Node, NodeId, Parsed, Parser, Request};
-use crate::parser::named_list::{named_comma, parse_named_exports, parse_named_imports};
-use crate::parser::namespace_word::{parse_namespace_export, parse_namespace_import};
-use crate::parser::primary::{parse_identifier_reference, permits_reference};
-use crate::scanner::scan;
+use crate::parser::named_list::{read_named_comma, read_named_exports, read_named_imports};
+use crate::parser::namespace_word::{read_namespace_export, read_namespace_import};
+use crate::parser::primary::{permits_reference, read_identifier_reference};
+use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
-pub fn parse_named_bindings(
-    src: &[u8],
+pub(super) fn read_named_bindings(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -20,14 +20,14 @@ pub fn parse_named_bindings(
         depth: request.depth - 1,
         ..request
     };
-    match parse_namespace_import(src, state, inner) {
-        Err(ParseError::Miss) => parse_named_imports(src, state, inner),
+    match read_namespace_import(src, state, inner) {
+        Err(ParseError::Miss) => read_named_imports(src, state, inner),
         result => result,
     }
 }
 
-pub fn parse_export_clause(
-    src: &[u8],
+pub(super) fn read_export_clause(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -38,13 +38,13 @@ pub fn parse_export_clause(
         depth: request.depth - 1,
         ..request
     };
-    match parse_named_exports(src, state, inner) {
-        Err(ParseError::Miss) => parse_namespace_export(src, state, inner),
+    match read_named_exports(src, state, inner) {
+        Err(ParseError::Miss) => read_namespace_export(src, state, inner),
         result => result,
     }
 }
 
-fn type_ahead(src: &[u8], pos: usize, mode: Mode, context: Context) -> bool {
+fn type_ahead(src: Input<'_>, pos: usize, mode: Mode, context: Context) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -59,7 +59,7 @@ fn type_ahead(src: &[u8], pos: usize, mode: Mode, context: Context) -> bool {
         || next.kind == TokenKind::LeftBrace
 }
 
-fn defer_ahead(src: &[u8], pos: usize, mode: Mode) -> bool {
+fn defer_ahead(src: Input<'_>, pos: usize, mode: Mode) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return true;
     };
@@ -73,6 +73,15 @@ fn defer_ahead(src: &[u8], pos: usize, mode: Mode) -> bool {
 }
 
 pub(super) fn import_phase(src: &[u8], mode: Mode, context: Context, first: &Token) -> ImportPhase {
+    read_import_phase(Input { src, entry: None }, mode, context, first)
+}
+
+pub(super) fn read_import_phase(
+    src: Input<'_>,
+    mode: Mode,
+    context: Context,
+    first: &Token,
+) -> ImportPhase {
     if first.kind == TokenKind::KwType && type_ahead(src, first.span.stop, mode, context) {
         return ImportPhase::TypeOnly;
     }
@@ -83,17 +92,17 @@ pub(super) fn import_phase(src: &[u8], mode: Mode, context: Context, first: &Tok
 }
 
 fn default_tail(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<(Option<NodeId>, usize), ParseError> {
-    let pos = match named_comma(src, state, request.pos) {
+    let pos = match read_named_comma(src, state, request.pos) {
         Ok(pos) => pos,
         Err(ParseError::Miss) => return Ok((None, request.pos)),
         Err(e) => return Err(e),
     };
     let next = cut(
-        parse_named_bindings(src, state, Request { pos, ..request }),
+        read_named_bindings(src, state, Request { pos, ..request }),
         pos,
     )?;
     Ok((Some(next.id), next.span.stop))
@@ -106,11 +115,11 @@ struct Bindings {
 }
 
 fn import_bindings(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Bindings, ParseError> {
-    match parse_identifier_reference(src, state, request) {
+    match read_identifier_reference(src, state, request) {
         Ok(name) => {
             let tail = Request {
                 pos: name.span.stop,
@@ -124,7 +133,7 @@ fn import_bindings(
             })
         }
         Err(ParseError::Miss) => {
-            let bindings = parse_named_bindings(src, state, request)?;
+            let bindings = read_named_bindings(src, state, request)?;
             Ok(Bindings {
                 name: None,
                 named: Some(bindings.id),
@@ -136,7 +145,7 @@ fn import_bindings(
 }
 
 fn clause_finish(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     start: usize,
@@ -158,7 +167,7 @@ fn clause_finish(
 }
 
 fn clause_body(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     first: Token,
@@ -181,8 +190,8 @@ fn clause_body(
     result
 }
 
-pub fn parse_import_clause(
-    src: &[u8],
+pub(super) fn read_import_clause(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -193,12 +202,36 @@ pub fn parse_import_clause(
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
     };
-    let phase = import_phase(src, state.mode, request.context, &first);
+    let phase = read_import_phase(src, state.mode, request.context, &first);
     let inner = Request {
         depth: request.depth - 1,
         ..request
     };
     clause_body(src, state, inner, first, phase)
+}
+
+pub fn parse_named_bindings(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_named_bindings(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_export_clause(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_export_clause(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_import_clause(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_import_clause(Input { src, entry: None }, state, request)
 }
 
 #[cfg(test)]
@@ -212,6 +245,34 @@ mod tests {
             pos: 0,
             depth,
             context: Context::root(),
+        }
+    }
+
+    #[test]
+    fn active_clause_lookahead_and_bindings_share_the_reader() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            for (src, count, stop) in [
+                ("X\n* type\n* from\n* 'm'", 1, 8),
+                ("X\n* type\n* from\n* from", 2, 15),
+                ("X\n* defer\n* *\n* as\n* ns", 4, 23),
+                ("X\n* x\n* ,\n* {\n* a\n* }", 5, 21),
+            ] {
+                let mut state = Parser::empty(mode);
+                let mut q = request(8);
+                q.pos = 1;
+                let input = super::Input {
+                    src: src.as_bytes(),
+                    entry: Some(0),
+                };
+                let Ok(item) = super::read_import_clause(input, &mut state, q) else {
+                    panic!("expected an import clause for {src}")
+                };
+                assert_eq!((item.span.start, item.span.stop), (4, stop));
+                assert_eq!(state.log.checkpoint(), count);
+                for i in 0..count {
+                    assert!(state.log.token(i).unwrap().preceding_line_break());
+                }
+            }
         }
     }
 
