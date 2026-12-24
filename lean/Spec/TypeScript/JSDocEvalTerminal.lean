@@ -83,7 +83,7 @@ theorem string_expand :
     split <;> rfl
   | some p =>
     rw [Form.inJSDoc, Form.jsdoc, (eval_observations (r := r) src raw ctx pos p).2.1, eval]
-    split <;> rfl
+    cases stringAhead src (Reader.probe ⟨ctx.mode, some p⟩ src pos) <;> rfl
 
 theorem malformed_expand :
     Initial.eval (owner := r) src raw ctx pos (Form.malformedToken.inJSDoc entry) =
@@ -94,6 +94,6 @@ theorem malformed_expand :
     split <;> rfl
   | some p =>
     rw [Form.inJSDoc, Form.jsdoc, (eval_observations (r := r) src raw ctx pos p).2.2, eval]
-    split <;> rfl
+    cases malformedToken src (Reader.probe ⟨ctx.mode, some p⟩ src pos) ctx.mode <;> rfl
 
 end Spec.TypeScript.Initial.Doc
