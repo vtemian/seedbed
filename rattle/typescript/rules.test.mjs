@@ -398,7 +398,10 @@ test('compiler list stops include EOF, fallthrough, inverted tests and lookahead
   })
   assert.deepEqual(cases.get('SwitchClauseStatements').tokens, [1, 20, 84, 90])
   assert.deepEqual(cases.get('TupleElementTypes').tokens, cases.get('ArrayBindingElements').tokens)
-  assert.deepEqual(cases.get('VariableDeclarations'), { id: 8, tokens: [1, 20, 27, 39, 103, 165], line: true })
+  assert.deepEqual(cases.get('VariableDeclarations'), {
+    id: 8, tokens: [1, 20, 27, 39, 103, 165], line: true,
+    binding: { patterns: [19, 23, 81], of: 165, close: 22 }
+  })
   assert.deepEqual(cases.get('JsxChildren'), { id: 14, tokens: [1], pair: [30, 44] })
   assert.deepEqual(cases.get('TypeArguments'), { id: 20, tokens: [1], except: k.CommaToken })
   const replace = (key, before, after) => {
@@ -412,6 +415,31 @@ test('compiler list stops include EOF, fallthrough, inverted tests and lookahead
   assert.throws(() => listCases(replace('isListTerminator', '!== 28', '=== 28')), /list token comparison/)
   assert.throws(() => listCases(replace('canParseSemicolon', 'hasPrecedingLineBreak', 'unknown')), /line break/)
   assert.throws(() => listCases(replace('isListElement2', 'case 26 /* Count */', 'case 27 /* Count */')), /Incomplete parsing contexts/)
+})
+
+test('variable lists distinguish binding starts from contextual of lookahead', () => {
+  const parser = parserFunctions()
+  function change(name, from, to) {
+    const original = parser.get(name).getText()
+    const source = original.replace(from, to)
+    assert.notEqual(source, original)
+    const file = ts.createSourceFile('changed.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return listCases(new Map(parser).set(name, file.statements[0])).get('VariableDeclarations').binding
+  }
+  const start = 'isBindingIdentifierOrPrivateIdentifierOrPattern'
+  const list = 'parseVariableDeclarationList'
+  const follow = 'canFollowContextualOfKeyword'
+  assert.deepEqual(change(start, '81', '82').patterns, [19, 23, 82])
+  assert.equal(change(list, '165', '166').of, 166)
+  assert.equal(change(follow, '22', '24').close, 24)
+  assert.throws(() => change(start, 'isBindingIdentifier()', 'isIdentifier2()'), /variable binding/)
+  assert.throws(() => change('isListElement2', start, 'isBindingIdentifier'), /variable list item/)
+  assert.throws(() => change(follow, '&&', '||'), /contextual of follower/)
+  assert.throws(() => change('nextTokenIsIdentifier', 'nextToken();', ''), /declaration lookahead/)
+  assert.throws(() => change(list, 'lookAhead', 'tryParse'), /variable omission/)
+  assert.throws(() => change(list, 'createMissingList', 'createNodeArray'), /variable list entry/)
+  assert.throws(() => change(list, 'savedDisallowIn);', 'false);'), /variable list entry/)
 })
 
 test('parser list calls preserve context, item, brackets and test order', () => {

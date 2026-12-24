@@ -379,6 +379,42 @@ function stopTest(parser, name, test) {
   return { tokens: tokenAlternatives(test) }
 }
 
+function variableItems(parser, id, arm) {
+  checkCompilerCode('variable list item', arm, 'return isBindingIdentifierOrPrivateIdentifierOrPattern();')
+  const item = singleReturn(parser.get('isBindingIdentifierOrPrivateIdentifierOrPattern').body.statements)
+  if (!ts.isBinaryExpression(item) || item.operatorToken.kind !== ts.SyntaxKind.BarBarToken ||
+      item.right.getText() !== 'isBindingIdentifier()') throw Error('Expected variable binding test')
+  const patterns = tokenAlternatives(item.left)
+  declarationNames(parser)
+  lookaheadBody(parser, 'nextTokenIsIdentifier', 'nextToken(); return isIdentifier2();')
+  const after = singleReturn(parser.get('canFollowContextualOfKeyword').body.statements)
+  if (!ts.isBinaryExpression(after) || after.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken ||
+      after.left.getText() !== 'nextTokenIsIdentifier()') throw Error('Expected contextual of follower')
+  const close = testToken(after.right, 'nextToken()')
+  const list = parser.get('parseVariableDeclarationList').body.statements
+  const branch = list[5]
+  if (!ts.isIfStatement(branch) || !ts.isBinaryExpression(branch.expression) ||
+      branch.expression.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken ||
+      branch.expression.right.getText() !== 'lookAhead(canFollowContextualOfKeyword)') {
+    throw Error('Expected variable omission guard')
+  }
+  const of = testToken(branch.expression.left)
+  checkCompilerCode('variable list entry', list.slice(3), `
+    nextToken();
+    let declarations;
+    if (token() === ${of} && lookAhead(canFollowContextualOfKeyword)) {
+      declarations = createMissingList();
+    } else {
+      const savedDisallowIn = inDisallowInContext();
+      setDisallowInContext(inForStatementInitializer);
+      declarations = parseDelimitedList(${id},
+        inForStatementInitializer ? parseVariableDeclaration : parseVariableDeclarationAllowExclamation);
+      setDisallowInContext(savedDisallowIn);
+    }
+    return finishNode(factoryCreateVariableDeclarationList(declarations, flags), pos);`)
+  return { patterns, of, close }
+}
+
 export function listCases(parser) {
   const [cached, reuse, starts, ...other] = parser.get('isListElement2').body.statements
   if (cached.getText() !== 'const node = currentNode(parsingContext2);' ||
@@ -403,6 +439,7 @@ export function listCases(parser) {
     const tokens = [...new Set([eof, ...stop.tokens])].sort((a, b) => a - b)
     const entry = { id, ...stop, tokens }
     if (name === 'SwitchClauses') entry.starts = tokenAlternatives(singleReturn(startArms.get(id)))
+    if (name === 'VariableDeclarations') entry.binding = variableItems(parser, id, startArms.get(id))
     cases.set(name, entry)
   }
   return cases
