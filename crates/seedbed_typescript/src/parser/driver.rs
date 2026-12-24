@@ -104,12 +104,16 @@ mod mapped_parameter;
 mod member;
 mod member_look;
 mod module_attributes;
+mod module_block;
 mod module_export;
 mod module_import;
 mod module_path;
 mod module_source;
 mod module_statement;
 mod named_signature;
+mod named_space;
+#[cfg(test)]
+mod namespace_tests;
 mod object_binding;
 mod object_data;
 mod object_entry;
@@ -222,6 +226,9 @@ enum Next {
 }
 
 enum ModuleFrame {
+    Block(module_block::Head),
+    Segment(named_space::Head),
+    Named(named_space::Head),
     Source(module_source::Head, usize),
     Attributes(module_source::Source),
     ImportEquals(import_equals::Target),
@@ -655,6 +662,8 @@ fn enter_secondary(
             inner,
             Frame::Retry(inner, Next::IterationDo),
         ),
+        Rule::Node(NodeRule::NamespaceBody) => named_space::start(src, state, inner),
+        Rule::Node(NodeRule::ModuleBlock) => module_block::start(src, state, inner),
         Rule::Node(NodeRule::ModuleDeclaration) => Step::Call(
             Rule::Node(NodeRule::NamespaceBody),
             inner,
@@ -1171,6 +1180,9 @@ fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Repl
         ModuleFrame::ImportEquals(target) => import_equals::resume(src, state, target, reply),
         ModuleFrame::Reference(q) => module_path::resume(src, state, q, reply),
         ModuleFrame::External(lead, pos) => external::resume(src, state, lead, pos, reply),
+        ModuleFrame::Block(head) => module_block::after_list(src, state, head, reply),
+        ModuleFrame::Segment(head) => named_space::segment(src, state, head, reply),
+        ModuleFrame::Named(head) => named_space::after_block(state, head, reply),
         ModuleFrame::ExportValue(lead, equals, pos) => {
             export_value::resume(src, state, lead, (equals, pos), reply)
         }

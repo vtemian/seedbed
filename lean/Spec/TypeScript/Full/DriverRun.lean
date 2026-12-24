@@ -9,6 +9,7 @@ def driverRules : Rule → Bool
   | .initializer | .assignment_expression | .yield_expression => true
   | .binding_name | .statement | .function_body | .auto_accessor | .iteration_statement
   | .module_declaration | .tuple_element_type => true
+  | .namespace_body | .module_block => true
   | .optional_type | .rest_type | .named_tuple_member | .tuple_element => true
   | .variable_statement => true
   | .declaration_list | .using_declaration | .await_using_declaration => true
