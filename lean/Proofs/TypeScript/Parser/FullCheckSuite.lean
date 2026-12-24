@@ -1,4 +1,6 @@
 import Proofs.TypeScript.Check.FullEnum
+import Proofs.TypeScript.Check.FullDialect
+import Proofs.TypeScript.Check.FullAttributeResult
 import Proofs.TypeScript.Parser.FullCheckEdges
 import Proofs.TypeScript.Parser.FullCheckEvaluate
 open Aeneas Aeneas.Std Result
@@ -12,35 +14,114 @@ theorem enum_priority : ENUM_MEMBER_PRIVATE_NAME.val = 328 := by
   unfold ENUM_MEMBER_PRIVATE_NAME
   rfl
 
-def ops (x : SourceFile) : Operations :=
-  ⟨check_view.next x, fun h _ => evaluate x h⟩
+theorem duplicate_priority : JSX_REPEATED_NAME.val = 329 := by
+  unfold JSX_REPEATED_NAME
+  rfl
 
-variable {src : Source} {x : SourceFile}
+theorem empty_priority : JSX_EMPTY_ATTRIBUTE.val = 330 := by
+  unfold JSX_EMPTY_ATTRIBUTE
+  rfl
 
-theorem evaluate_spec (all : check_view.Complete src x)
-    {h : Handle} {n : Full.Node} (node : check_view.At src x h n)
-    (env : Full.CheckEnv) (path : List Full.Ancestor) :
-    Implements env ⟨n, path⟩ (Full.rankedChecks Full.EnumCheck.active) (evaluate x h) := by
+theorem comma_priority : JSX_COMMA_EXPRESSION.val = 331 := by
+  unfold JSX_COMMA_EXPRESSION
+  rfl
+
+theorem assertion_priority : ANGLE_ASSERTION.val = 332 := by
+  unfold ANGLE_ASSERTION
+  rfl
+
+theorem arrow_priority : ANGLE_ARROW.val = 333 := by
+  unfold ANGLE_ARROW
+  rfl
+
+def ops (src : Slice U8) (x : SourceFile) : Operations :=
+  ⟨check_view.next x, fun h _ => evaluate src x h⟩
+
+def apply_check (p : Usize) (readSpan : Result (Option text.Span)) : Evaluator :=
+  fun best => do
+    let hit ← readSpan
+    record best p hit
+
+theorem apply_check_spec {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
+    {c : Full.SyntaxCheck} {readSpan : Result (Option text.Span)}
+    (index : Full.syntaxChecks[p.val]? = some c)
+    (hit : readSpan ⦃ r => r.map specSpan = c.run env v ⦄) :
+    Implements env v [(c, p.val)] (apply_check p readSpan) := by
   intro b a previous
-  rw [evaluate, Full.EnumCheck.ranked]
-  apply WP.spec_bind (check.check_enum_member_check_using all node)
-  intro found hit
-  have index : Full.syntaxChecks[ENUM_MEMBER_PRIVATE_NAME.val]? = some Full.EnumCheck.entry := by
-    rw [enum_priority]
-    exact Full.EnumCheck.index
-  have step := record_spec (env := env) (v := ⟨n, path⟩) (s := found) index hit previous
-  rw [enum_priority] at step
+  apply WP.spec_bind hit
+  intro found result
+  have step := record_spec (env := env) (v := v) (s := found) index result previous
   cases found with
   | none => cases b <;> exact step
   | some => exact step
 
-theorem sound (all : check_view.Complete src x) (env : Full.CheckEnv) :
-    Sound (ops x) (check_view.projection src x)
-      (Full.visitBest (Full.rankedChecks Full.EnumCheck.active) env) := by
-  refine Sound.independent ?_ Full.EnumCheck.independent ?_
+variable {src : Slice U8} {x : SourceFile}
+
+theorem record_slot {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
+    {c : Full.SyntaxCheck} {s : Option text.Span}
+    (index : Full.syntaxChecks[p.val]? = some c)
+    (hit : s.map specSpan = c.run env v) :
+    Implements env v [(c, p.val)] (fun best => record best p s) :=
+  apply_check_spec (readSpan := ok s) index ((WP.spec_ok _).mpr hit)
+
+theorem jsx_spec (all : check_view.Complete (specSource src) x)
+    {h : Handle} {n : Full.Node} (node : check_view.At (specSource src) x h n)
+    (env : Full.CheckEnv) (bytes : env.src = specSource src) (path : List Full.Ancestor) :
+    Implements env ⟨n, path⟩ [(Full.DialectCheck.duplicate, 329), (Full.DialectCheck.empty, 330),
+      (Full.DialectCheck.comma, 331)] (jsx src x h) := by
+  intro b a previous
+  rw [jsx]
+  apply WP.spec_bind (check.dialect.check_jsx_check_using src all node env bytes path)
+  intro reply hit
+  have duplicate := record_slot (p := JSX_REPEATED_NAME) (env := env) (v := ⟨n, path⟩)
+    (c := Full.DialectCheck.duplicate)
+    (by rw [duplicate_priority]; exact Full.DialectCheck.duplicate_index) hit.1
+  have empty := record_slot (p := JSX_EMPTY_ATTRIBUTE) (env := env) (v := ⟨n, path⟩)
+    (c := Full.DialectCheck.empty)
+    (by rw [empty_priority]; exact Full.DialectCheck.empty_index) hit.2.1
+  have comma := record_slot (p := JSX_COMMA_EXPRESSION) (env := env) (v := ⟨n, path⟩)
+    (c := Full.DialectCheck.comma)
+    (by rw [comma_priority]; exact Full.DialectCheck.comma_index) hit.2.2
+  have verified := (duplicate.append (empty.append comma)) previous
+  rw [duplicate_priority, empty_priority, comma_priority] at verified
+  exact verified
+
+theorem evaluate_spec (all : check_view.Complete (specSource src) x)
+    {h : Handle} {n : Full.Node} (node : check_view.At (specSource src) x h n)
+    (env : Full.CheckEnv) (bytes : env.src = specSource src)
+    (kind : x.source_kind.spec = env.kind) (path : List Full.Ancestor) :
+    Implements env ⟨n, path⟩ (Full.rankedChecks Full.DialectCheck.active) (evaluate src x h) := by
+  have privateName := apply_check_spec (p := ENUM_MEMBER_PRIVATE_NAME)
+    (env := env) (v := ⟨n, path⟩) (c := Full.EnumCheck.entry)
+    (by rw [enum_priority]; exact Full.EnumCheck.index)
+    (check.check_enum_member_check_using all node)
+  have attributes := jsx_spec all node env bytes path
+  have assertion := apply_check_spec (p := ANGLE_ASSERTION)
+    (env := env) (v := ⟨n, path⟩) (c := Full.DialectCheck.assertion)
+    (by rw [assertion_priority]; exact Full.DialectCheck.assertion_index)
+    (check.dialect.check_angle_check_using all node env kind path .Assertion)
+  have arrow := apply_check_spec (p := ANGLE_ARROW)
+    (env := env) (v := ⟨n, path⟩) (c := Full.DialectCheck.arrow)
+    (by rw [arrow_priority]; exact Full.DialectCheck.arrow_index)
+    (check.dialect.check_angle_check_using all node env kind path .Arrow)
+  have checks := privateName.append (attributes.append (assertion.append arrow))
+  rw [enum_priority, assertion_priority, arrow_priority] at checks
+  rw [Full.DialectCheck.ranked]
+  intro b a previous
+  have verified := checks previous
+  simp only [apply_check, Std.bind_assoc] at verified
+  rw [evaluate]
+  exact verified
+
+theorem sound (all : check_view.Complete (specSource src) x) (env : Full.CheckEnv)
+    (bytes : env.src = specSource src)
+    (kind : x.source_kind.spec = env.kind) :
+    Sound (ops src x) (check_view.projection (specSource src) x)
+      (Full.visitBest (Full.rankedChecks Full.DialectCheck.active) env) := by
+  refine Sound.independent ?_ Full.DialectCheck.independent ?_
   · intro h n c edges node suffix
     exact check_view.next_spec all node suffix
   · intro h n s fs node _
-    exact evaluate_spec all node env (Full.CheckCursor.path fs)
+    exact evaluate_spec all node env bytes kind (Full.CheckCursor.path fs)
 
 end seedbed_typescript.parser.full.checked
