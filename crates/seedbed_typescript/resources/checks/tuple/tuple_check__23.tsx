@@ -1,0 +1,1 @@
+type X=[ys:...number[]];

@@ -54,3 +54,7 @@ tuple/tuple_check__17.ts	ts	tuple_type.brackets	tuple_check.trailing_optional	10
 tuple/tuple_check__18.ts	ts	tuple_type.brackets	tuple_check.trailing_optional	pass
 tuple/tuple_check__19.tsx	tsx	tuple_type.brackets	tuple_check.trailing_optional	10:26
 tuple/tuple_check__20.tsx	tsx	tuple_type.brackets	tuple_check.trailing_optional	pass
+tuple/tuple_check__21.ts	ts	tuple_type.brackets	tuple_check.misplaced_rest	11:23
+tuple/tuple_check__22.ts	ts	tuple_type.brackets	tuple_check.misplaced_rest	pass
+tuple/tuple_check__23.tsx	tsx	tuple_type.brackets	tuple_check.misplaced_rest	11:22
+tuple/tuple_check__24.tsx	tsx	tuple_type.brackets	tuple_check.misplaced_rest	pass
