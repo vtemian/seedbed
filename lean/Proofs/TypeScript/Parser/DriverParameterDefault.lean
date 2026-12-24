@@ -59,7 +59,7 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
     exact wrap_spec (first := first) (last := last) (stop := i.stop)
       h32 grow (valid.grow more) (hp.grow more)
       (OptionalNode.some rel.node_rel)
-      progress.1.le progress.2 (by rw [tokens, ht])
+      progress.1.le progress.2 (by simp [tokens, ht, last])
 
 theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)

@@ -43,7 +43,8 @@ private theorem finish_hit (src : reader.Input) (s t : full.Parser) (head : Head
       rw [full.resolveOptional, means]
       rfl
     have done := complete_spec src s t head ctx front none (some p.id) (some (.inr v))
-      p.span.stop next (first.append marks) hm hc h h32 ih ext saved valid rfl expr lo hi ht hs.symm
+      p.span.stop next (first.append marks) hm hc h h32 ih ext saved valid rfl expr lo hi
+        (by simpa [marks, Full.typeParamTrace] using ht) hs.symm
     simp only [specScan, kind_eq, decide_eq_true_eq, power.allows_eq, ← hm, Std.bind_ok,
       show (specToken next).kind = specTokenKind next.kind by rfl,
       show (specToken look).kind = specTokenKind look.kind by rfl,

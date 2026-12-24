@@ -116,7 +116,7 @@ private theorem finish_at {a : Initial.Reply Full.Node} (owner : Rule) (label : 
     rw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, published_value built, ?_⟩
-    simp [same, tokens, ht, quiet.1, quiet.2]
+    simp [same, tokens, ht, quiet.1, quiet.2, Initial.Derivation.append]
 
 theorem finish_spec {a : Initial.Reply Full.Node} (head : Head)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)

@@ -62,7 +62,7 @@ private theorem target_spec (src : reader.Input) (s t : full.Parser) (child : fu
         · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩
         apply Delivers.done
         refine ⟨ext.trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
-        simp [same, ht]
+        simp [same, ht, Initial.Derivation.append]
 
 theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

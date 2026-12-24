@@ -32,7 +32,7 @@ private theorem published {src : reader.Input} {s u : full.Parser} {ctx : Initia
   rintro ⟨next, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
   · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
   apply Delivers.done
-  exact ⟨ext.trans more, _, _, _, rfl, ⟨p, rfl, built⟩, by rw [same]; exact trace⟩
+  exact ⟨ext.trans more, _, _, _, rfl, ⟨p, rfl, built⟩, by rw [same]; simpa using trace⟩
 
 private theorem after_annotation {src : reader.Input} {s t u : full.Parser} {ctx : Initial.Context}
     {pos d : Nat} {kw : token.Token} {r : Reply} (h : s.log.Valid)

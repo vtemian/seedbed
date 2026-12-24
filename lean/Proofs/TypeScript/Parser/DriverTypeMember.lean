@@ -67,7 +67,7 @@ private theorem modifiers_spec (src : reader.Input) (s t : full.Parser) (q : ful
         have eq' : ms = v := Option.some.inj eq
         subst v
         exact ⟨heads.trans (congrArg some start_eq.symm), start_eq.symm ▸ lo.le⟩
-      · simp only [p, history, tokens, same]
+      · simp [p, history, tokens, same]
     apply WP.spec_bind (p.body_spec ready)
     intro k ok
     rw [WP.spec_ok]
