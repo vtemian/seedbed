@@ -22,7 +22,11 @@ operator/operator_check__1.ts	ts	expression_statement.value	operator_check.coale
 operator/operator_check__2.ts	ts	expression_statement.value	operator_check.coalescing	pass
 operator/operator_check__3.ts	ts	tagged_template.literal	operator_check.optional_tag	8:14
 operator/operator_check__4.ts	ts	tagged_template.literal	operator_check.optional_tag	pass
+operator/operator_check__5.ts	ts	unary_expression.delete	operator_check.delete_operand	8:14
+operator/operator_check__6.ts	ts	unary_expression.delete	operator_check.delete_operand	pass
 operator/operator_check__9.tsx	tsx	expression_statement.value	operator_check.coalescing	5:11
 operator/operator_check__10.tsx	tsx	expression_statement.value	operator_check.coalescing	pass
 operator/operator_check__11.tsx	tsx	tagged_template.literal	operator_check.optional_tag	5:8
 operator/operator_check__12.tsx	tsx	tagged_template.literal	operator_check.optional_tag	pass
+operator/operator_check__13.tsx	tsx	unary_expression.delete	operator_check.delete_operand	9:12
+operator/operator_check__14.tsx	tsx	unary_expression.delete	operator_check.delete_operand	pass
