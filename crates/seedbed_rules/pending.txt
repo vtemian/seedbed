@@ -5,7 +5,6 @@ doc-paths
 guarded-awaits
 import-contracts
 import-time-config
-indirection
 log-arguments
 named-intermediates
 nested-sequences

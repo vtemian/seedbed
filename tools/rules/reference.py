@@ -42,7 +42,7 @@ def unparsable_as_nameless(module: ModuleType) -> None:
 
 
 CRASHES = {"tools.check_untyped_records": unparsable_as_nameless}
-ROOTED = ("scripts.check.check_one_liners", "scripts.check.check_short_funcs")
+ROOTED = ("scripts.check.check_indirection", "scripts.check.check_one_liners", "scripts.check.check_short_funcs")
 
 
 def import_root(tree: Path) -> Path:

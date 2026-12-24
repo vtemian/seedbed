@@ -17,6 +17,7 @@ use crate::house::private_names::PRIVATE_NAMES;
 use crate::house::syntax_error::SYNTAX_ERROR;
 use crate::house::untyped_collections::UNTYPED_COLLECTIONS;
 use crate::rule::Rule;
+use crate::structure::indirection::INDIRECTION;
 use crate::structure::one_liners::ONE_LINERS;
 use crate::structure::short_functions::SHORT_FUNCTIONS;
 
@@ -29,6 +30,7 @@ pub fn all() -> &'static [&'static Rule] {
         &COGNITIVE_COMPLEXITY,
         &FILE_SIZE,
         &FUNCTION_SIZE,
+        &INDIRECTION,
         &INTERPOLATED_DOCSTRING,
         &NAMES,
         &NESTING,

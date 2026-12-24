@@ -1,5 +1,6 @@
 mod diagnostic;
 mod house;
+mod measures;
 mod registry;
 mod rule;
 mod run;

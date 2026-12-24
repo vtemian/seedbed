@@ -1,0 +1,6 @@
+[tool.seedbed]
+source = ["."]
+tests = ["tests"]
+
+[tool.seedbed.allow.indirection]
+"kept.py::leaf" = "the driver replaces it on the device"

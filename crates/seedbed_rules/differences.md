@@ -67,6 +67,40 @@ def outer():
     def inner(): a = b = c = d = e = f = g = h = i = 0
 ```
 
+## indirection
+
+The definition asks that the merged function keeps every limit, so the rule measures the two bodies
+with the counts the limits are enforced with: those of `function-size`, `cognitive-complexity` and
+`nesting`, and ruff's for statements, branches, returns and cyclomatic complexity. The reference has
+its own counts and no cyclomatic one.
+
+### complexity-of-the-whole-chain
+
+The reference adds up the cognitive complexity of the entry point and of every helper below it, and
+reports nothing when that is above 15. Moving one helper into its caller changes one function, and the
+definition asks whether that one keeps the limit.
+`add_headers_and_files -> attachment_row -> mime_attachment`, where the last two score 4 together and
+the whole chain from its entry point 29.
+
+### names-of-a-nested-definition
+
+The reference counts the local names of a `def` that is a direct statement of the body, as its
+`function-size` does. The rule counts the names of the function's own scope.
+`def clearance(mesh):` with `def clear(branch):` in it, which binds four names of its own.
+
+### statements-ruff-leaves-out
+
+The reference counts every statement. ruff's `too-many-statements`, which holds the limit of 15, does
+not count `return` or `for`.
+`return value` at the end of a merged body of 16 statements.
+
+### use-outside-the-import-root
+
+The comparison names modules from one import root, so the reference takes a file outside it for a
+module of its own and misses a use in another file. The rule resolves the import, and a helper with
+two uses is not a single-use helper.
+`check_vocabulary.spelled_words(tree, frozenset())` in a test of `tools/check_vocabulary.py`.
+
 ## names
 
 ### name-as-written

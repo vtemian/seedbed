@@ -755,6 +755,7 @@ A house rule is one file under `crates/seedbed_rules/src/house/`, one constant i
 
 ```rust
 use seedbed_python::{NodeId, NodeKind, Stmt};
+use seedbed_python_ast::Ast;
 
 use crate::diagnostic::Diagnostics;
 use crate::rule::{Check, Origin, Rule};
@@ -779,25 +780,33 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
 
 fn check_function(file: &FileContext<'_>, function: NodeId, found: &mut Diagnostics) {
     let name = file.ast.function_name(function).unwrap_or_default();
+    for node in too_deep(file.ast, function) {
+        let message = format!("control flow nested deeper than {MAX_DEPTH} in {name}");
+        let subject = file.ast.dotted_name(function).unwrap_or_default();
+        found.push_named(file, node, &subject, message);
+    }
+}
+
+pub(crate) fn too_deep(ast: &Ast, function: NodeId) -> Vec<NodeId> {
+    let mut found = Vec::new();
     let mut waiting = vec![(function, 0)];
     while let Some((parent, depth)) = waiting.pop() {
-        for child in file.ast.children(parent) {
-            if file.ast.opens_scope(child) {
+        for child in ast.children(parent) {
+            if ast.opens_scope(child) {
                 continue;
             }
-            let level = level_of(file, parent, child, depth);
+            let level = level_of(ast, parent, child, depth);
             if level > depth && level > MAX_DEPTH {
-                let message = format!("control flow nested deeper than {MAX_DEPTH} in {name}");
-                let subject = file.ast.dotted_name(function).unwrap_or_default();
-                found.push_named(file, child, &subject, message);
+                found.push(child);
             }
             waiting.push((child, level));
         }
     }
+    found
 }
 
-fn level_of(file: &FileContext<'_>, parent: NodeId, child: NodeId, depth: usize) -> usize {
-    if is_control(file.ast.kind(child)) && !file.ast.is_sole_orelse_if(parent, child) {
+fn level_of(ast: &Ast, parent: NodeId, child: NodeId, depth: usize) -> usize {
+    if is_control(ast.kind(child)) && !ast.is_sole_orelse_if(parent, child) {
         return depth + 1;
     }
     depth
@@ -860,6 +869,10 @@ fn is_control(kind: &NodeKind) -> bool {
 - Names are compared as written: NFKC is not applied, so `ﬁ` and `fi` are two names to every rule,
   where Python and the references read one.
 - `cognitive-complexity` does not score `and` or `or` in a match guard, as its reference does not.
+- `measures.rs` counts statements, branches, returns and paths as ruff does for `PLR0915`, `PLR0912`,
+  `PLR0911` and `C901`, with the limits of D2. A rule about the size of a function uses these.
+- `indirection` reports the call of the second helper and names that helper as the subject:
+  `"path::helper" = "<reason>"` keeps it apart.
 
 ### Cross-file index
 
@@ -1021,8 +1034,9 @@ pinned 3.14.10); the run prints the folder and version it read. The full compari
 `SEEDBED_STDLIB` naming a full library (1871 files for 3.14.7).
 
 Project rules are skipped when a file is refused, so `diff_house.py` surveys such a tree again
-without the refused files. `one-liners` and `short-functions` name modules from the import root of
-the tree, not from the reference's own checkout (`ROOTED` in `tools/rules/reference.py`).
+without the refused files. `indirection`, `one-liners` and `short-functions` name modules
+from the import root of the tree, not from the reference's own checkout (`ROOTED` in
+`tools/rules/reference.py`).
 
 A difference is a bug to fix, or it is meant. A meant one has a predicate in
 `tools/rules/expected.py` and an entry of the same name in `crates/seedbed_rules/differences.md`,

@@ -2,13 +2,18 @@ from __future__ import annotations
 
 import ast
 import builtins
+import importlib
 import re
+import sys
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache, lru_cache
 from itertools import pairwise, takewhile
 from pathlib import Path
+from types import ModuleType
+
+from corpus import CORPUS
 
 
 @dataclass(frozen=True)
@@ -491,6 +496,130 @@ def nested_under_a_block(difference: Difference) -> bool:
     return isinstance(file.scope(found), FUNCTIONS) and not isinstance(file.parents[found], FUNCTIONS)
 
 
+CHAIN = re.compile(r"(\S+) -> (\S+) -> (\S+): inline \3 into \2")
+Function = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+@dataclass(frozen=True)
+class Chain:
+    functions: dict[str, Function]
+    first: str
+    second: str
+    third: str
+
+    def pair(self) -> list[Function]:
+        return [self.functions[self.second], self.functions[self.third]]
+
+
+@cache
+def module_functions(source: Path) -> dict[str, Function]:
+    return {node.name: node for node in ast.parse(source.read_bytes()).body if isinstance(node, FUNCTIONS)}
+
+
+def called_names(node: ast.AST) -> list[str]:
+    calls = [call.func for call in ast.walk(node) if isinstance(call, ast.Call)]
+    return [callee.id for callee in calls if isinstance(callee, ast.Name)]
+
+
+def chain(difference: Difference) -> Chain | None:
+    message = CHAIN.fullmatch(difference.message)
+    if message is None:
+        return None
+    found = Chain(module_functions(difference.source), message[1], message[2], message[3])
+    calls = [node for node in ast.walk(found.functions[found.second]) if isinstance(node, ast.Call)]
+    at_line = [call.func for call in calls if call.lineno == difference.line]
+    is_there = any(isinstance(callee, ast.Name) and callee.id == found.third for callee in at_line)
+    return found if is_there and found.second in called_names(found.functions[found.first]) else None
+
+
+@cache
+def reference_complexity() -> ModuleType:
+    sys.path.append(str(CORPUS / "sisif"))
+    return importlib.import_module("scripts.check.check_cognitive_complexity")
+
+
+@cache
+def callers(source: Path) -> dict[str, str]:
+    functions = module_functions(source)
+    calls = [(name, caller) for caller, node in functions.items() for name in called_names(node) if name in functions]
+    names = [name for name, _ in calls]
+    return {name: caller for name, caller in calls if names.count(name) == 1}
+
+
+def entry_point(name: str, above: dict[str, str]) -> str:
+    seen: set[str] = set()
+    while name in above and name not in seen:
+        seen.add(name)
+        name = above[name]
+    return name
+
+
+def complexity_of_the_whole_chain(difference: Difference) -> bool:
+    found = chain(difference)
+    if difference.only_in != "seedbed" or found is None:
+        return False
+    score_of = reference_complexity().score_of
+    above = callers(difference.source)
+    entry = entry_point(found.third, above)
+    group = [node for name, node in found.functions.items() if entry_point(name, above) == entry]
+    return sum(map(score_of, found.pair())) <= 15 < sum(map(score_of, group))
+
+
+def own_statements(function: Function) -> list[ast.AST]:
+    nodes: list[ast.AST] = []
+    waiting: list[ast.AST] = [*function.body]
+    while waiting:
+        node = waiting.pop()
+        nodes.append(node)
+        inner = ast.iter_child_nodes(node)
+        waiting.extend(child for child in inner if not isinstance(child, (*DEFINITIONS, ast.Lambda)))
+    return [node for node in nodes if isinstance(node, (ast.stmt, ast.ExceptHandler, ast.match_case))]
+
+
+def statements_ruff_leaves_out(difference: Difference) -> bool:
+    found = chain(difference)
+    if difference.only_in != "seedbed" or found is None:
+        return False
+    nodes = [node for function in found.pair() for node in own_statements(function)]
+    left_out = sum(isinstance(node, (ast.Return, ast.For, ast.AsyncFor)) for node in nodes)
+    return len(nodes) - 1 > 15 >= len(nodes) - 1 - left_out
+
+
+def names_of_a_nested_definition(difference: Difference) -> bool:
+    found = chain(difference)
+    if difference.only_in != "seedbed" or found is None:
+        return False
+    bodies = [function.body for function in found.pair()]
+    own = [stored([statement for statement in body if not isinstance(statement, CLOSED)]) for body in bodies]
+    inner = [stored([statement for statement in body if isinstance(statement, DEFINITIONS)]) for body in bodies]
+    entered = [names | below for names, below in zip(own, inner, strict=True)]
+    return sum(map(len, own)) <= 8 < sum(map(len, entered))
+
+
+@cache
+def used_through_a_module(tree: Path) -> set[tuple[str, str]]:
+    found: set[tuple[str, str]] = set()
+    for source in tree.rglob("*.py"):
+        try:
+            file = scoped(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        found |= {
+            (node.value.id, node.attr)
+            for node in file.parents
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in file.imported
+        }
+    return found
+
+
+def use_outside_the_import_root(difference: Difference) -> bool:
+    found = chain(difference)
+    if difference.only_in != "reference" or found is None:
+        return False
+    used = used_through_a_module(tree_of(difference))
+    return any((module_stem(difference), name) in used for name in (found.second, found.third))
+
+
 EXPECTED: dict[str, dict[str, Predicate]] = {
     "blank-after-def": {
         "comment-in-the-gap": comment_in_the_gap,
@@ -503,6 +632,12 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
         "orelse-and-finalbody": list_the_reference_skips,
     },
     "function-size": {"names-of-a-nested-definition": direct_definition_names},
+    "indirection": {
+        "complexity-of-the-whole-chain": complexity_of_the_whole_chain,
+        "names-of-a-nested-definition": names_of_a_nested_definition,
+        "statements-ruff-leaves-out": statements_ruff_leaves_out,
+        "use-outside-the-import-root": use_outside_the_import_root,
+    },
     "names": {"name-as-written": name_as_written, "parameter-line": parameter_line},
     "no-comments": {"suppression-comment": suppression_comment},
     "one-liners": {

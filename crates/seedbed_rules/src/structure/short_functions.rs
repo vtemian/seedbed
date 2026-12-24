@@ -1,13 +1,11 @@
-use seedbed_project::{CallSite, Definition, ProjectIndex, Role};
+use seedbed_project::{Definition, Role};
 use seedbed_python::{Expr, NodeId, NodeKind};
-use seedbed_python_ast::{Ast, Constant};
+use seedbed_python_ast::Ast;
 
 use crate::diagnostic::ProjectDiagnostics;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::ProjectContext;
-use crate::structure::function::{
-    Function, Owner, constant_of, functions, is_compound, is_placeholder,
-};
+use crate::structure::function::{Function, Owner, functions, is_compound, is_stub, only_call};
 
 const MIN_STATEMENTS: usize = 3;
 
@@ -69,18 +67,6 @@ fn is_short(function: &Function<'_>) -> bool {
         && !is_exempt_by_decorator(ast, function.definition)
 }
 
-fn is_stub(ast: &Ast, body: &[NodeId]) -> bool {
-    let is_docstring =
-        |statement: &NodeId| matches!(constant_of(ast, *statement), Some(Constant::Text(_)));
-    let mut actions = body.iter().filter(|statement| !is_docstring(statement));
-    let Some(first) = actions.next() else {
-        return true;
-    };
-    actions.next().is_none()
-        && (is_placeholder(ast, *first)
-            || matches!(constant_of(ast, *first), Some(Constant::Ellipsis)))
-}
-
 fn is_exempt_by_decorator(ast: &Ast, definition: &Definition) -> bool {
     definition.decorators.iter().any(|decorator| {
         let written = last_name(ast, decorator.node);
@@ -106,24 +92,4 @@ fn last_name(ast: &Ast, decorator: NodeId) -> Option<String> {
         return Some(ast.identifier(*attr).into_owned());
     }
     None
-}
-
-fn only_call<'run>(index: &'run ProjectIndex, function: &Function<'_>) -> Option<&'run CallSite> {
-    let name = &function.definition.name;
-    let [site] = index.calls(name) else {
-        return None;
-    };
-    let home = function.definition.file;
-    let ast = function.file.ast;
-    let range = ast.range(function.definition.node);
-    let is_own = site.file == home && {
-        let called = ast.range(site.node).start;
-        range.start <= called && called < range.end
-    };
-    if site.in_case || is_own || index.is_value(name) || index.is_ambiguous(name) {
-        return None;
-    }
-    let is_imported = function.owner() == Owner::Module
-        && (site.file != home || index.importers_of(name).iter().any(|file| *file != home));
-    (!is_imported).then_some(site)
 }
