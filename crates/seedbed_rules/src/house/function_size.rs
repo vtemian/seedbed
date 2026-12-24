@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, TextRange};
@@ -27,7 +28,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
             let message = format!("{name} is {lines} lines long (at most {MAX_LINES})");
             report(file, function, message, found);
         }
-        let locals = local_names(file.ast, function);
+        let locals = local_names(file.ast, function).len();
         if locals > MAX_LOCALS {
             let message = format!("{name} holds {locals} local names (at most {MAX_LOCALS})");
             report(file, function, message, found);
@@ -51,13 +52,17 @@ pub(crate) fn body_lines(ast: &Ast, function: NodeId) -> usize {
         start: ast.range(first).start,
         end: ast.range(function).end,
     };
-    ast.text(body)
+    text_lines(ast, body)
+}
+
+pub(crate) fn text_lines(ast: &Ast, range: TextRange) -> usize {
+    ast.text(range)
         .split(['\n', '\r'])
         .filter(|line| !line.trim().is_empty())
         .count()
 }
 
-pub(crate) fn local_names(ast: &Ast, function: NodeId) -> usize {
+pub(crate) fn local_names(ast: &Ast, function: NodeId) -> HashSet<Cow<'_, str>> {
     let mut names = HashSet::new();
     let mut waiting: Vec<NodeId> = ast
         .children(function)
@@ -76,7 +81,7 @@ pub(crate) fn local_names(ast: &Ast, function: NodeId) -> usize {
         }
         waiting.extend(ast.children(node));
     }
-    names.len()
+    names
 }
 
 fn is_comprehension(kind: &NodeKind) -> bool {

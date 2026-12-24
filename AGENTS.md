@@ -873,6 +873,10 @@ fn is_control(kind: &NodeKind) -> bool {
   `PLR0911` and `C901`, with the limits of D2. A rule about the size of a function uses these.
 - `indirection` reports the call of the second helper and names that helper as the subject:
   `"path::helper" = "<reason>"` keeps it apart.
+  It measures the merged function: the lines of the replaced call statement are given back, and a
+  parameter whose argument is not a plain name or a constant, or that the helper rebinds, costs one
+  local, one statement and one line. Like its reference it reports no chain that starts in a method
+  or at module level.
 
 ### Cross-file index
 

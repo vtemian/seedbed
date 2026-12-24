@@ -54,6 +54,8 @@ fn own_nodes(ast: &Ast, function: NodeId) -> Vec<NodeId> {
     let mut waiting = body(ast, function);
     while let Some(node) = waiting.pop() {
         if ast.opens_scope(node) {
+            let outside = |child: &NodeId| ast.field(*child) != Some(Field::Body);
+            waiting.extend(ast.children(node).filter(outside));
             continue;
         }
         found.push(node);
@@ -314,6 +316,12 @@ mod tests {
             (" x = yield from a", true),
             (" def q(): yield", false),
             (" return lambda: (yield)", false),
+            (" return lambda x=(yield): x", true),
+            (" def q(x=(yield)): pass", true),
+            (" @(yield)\n def q(): pass", true),
+            (" def q(x: (yield)): pass", true),
+            (" class Q((yield)): pass", true),
+            (" class Q:\n  x = lambda: (yield)", false),
         ] {
             let (ast, function) = read(body);
             assert_eq!(has_yield(&ast, function), expected, "{body}");

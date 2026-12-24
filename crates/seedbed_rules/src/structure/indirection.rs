@@ -6,7 +6,7 @@ use seedbed_python_ast::{Ast, Field};
 
 use crate::diagnostic::ProjectDiagnostics;
 use crate::house::cognitive_complexity::{self, MAX_SCORE};
-use crate::house::function_size::{MAX_LINES, MAX_LOCALS, body_lines, local_names};
+use crate::house::function_size::{MAX_LINES, MAX_LOCALS, body_lines, local_names, text_lines};
 use crate::house::nesting::too_deep;
 use crate::measures::{
     MAX_BRANCHES, MAX_COMPLEXITY, MAX_RETURNS, MAX_STATEMENTS, branches, cyclomatic_complexity,
@@ -15,6 +15,7 @@ use crate::measures::{
 use crate::rule::{Check, Origin, Rule};
 use crate::run::{FileContext, ProjectContext};
 use crate::structure::function::{Function, functions, is_stub, only_call};
+use crate::structure::inlined::{bound_parameters, is_shadowed};
 
 pub(crate) const INDIRECTION: Rule = Rule {
     name: "indirection",
@@ -191,7 +192,8 @@ fn can_inline(child: &Helper<'_>) -> bool {
     has_fitting_returns(ast, child.function, used)
         && !has_yield(ast, into)
         && !has_yield(ast, from)
-        && fits(ast, [into, from], used)
+        && !is_shadowed(child.function, child.caller)
+        && fits(child, used)
 }
 
 fn use_of(ast: &Ast, child: &Helper<'_>) -> Option<Use> {
@@ -269,7 +271,17 @@ fn last_statement(ast: &Ast, body: &[NodeId]) -> Option<NodeId> {
     None
 }
 
-fn fits(ast: &Ast, pair: [NodeId; 2], used: Use) -> bool {
+fn fits(child: &Helper<'_>, used: Use) -> bool {
+    let ast = child.function.file.ast;
+    let pair = [child.caller.definition.node, child.function.definition.node];
+    let Some(statement) = ast.enclosing_statement(child.call) else {
+        return false;
+    };
+    let replaced = text_lines(ast, ast.range(statement));
+    let bound = bound_parameters(child.function, child.call);
+    let added = bound.len();
+    let [outer_names, mut inner_names] = pair.map(|function| local_names(ast, function));
+    inner_names.extend(bound);
     let both = |measure: fn(&Ast, NodeId) -> usize| -> usize {
         pair.iter().map(|function| measure(ast, *function)).sum()
     };
@@ -277,9 +289,9 @@ fn fits(ast: &Ast, pair: [NodeId; 2], used: Use) -> bool {
     let given = pair.iter().map(|function| returns(ast, *function).len());
     pair.iter()
         .all(|function| too_deep(ast, *function).is_empty())
-        && both(body_lines) <= MAX_LINES
-        && both(local_names) <= MAX_LOCALS
-        && both(statements) - usize::from(is_discarded) <= MAX_STATEMENTS
+        && both(body_lines) + added - replaced <= MAX_LINES
+        && outer_names.len() + inner_names.len() <= MAX_LOCALS
+        && both(statements) + added - usize::from(is_discarded) <= MAX_STATEMENTS
         && both(branches) <= MAX_BRANCHES
         && given.sum::<usize>() - usize::from(!is_discarded) <= MAX_RETURNS
         && both(cyclomatic_complexity) - 1 <= MAX_COMPLEXITY
