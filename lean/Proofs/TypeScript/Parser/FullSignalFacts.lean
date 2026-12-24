@@ -34,7 +34,7 @@ theorem neutral_named (src : Source) (k : Full.Kind) (key : String) (s : Span) (
     unfold tag
     rw [key]
     simp only []
-    split <;> first | rfl | (split <;> rfl)
+    split <;> first | rfl | (split <;> first | rfl | (split <;> rfl))
   simp only [Full.FileSignal.select, Full.FileSignal.Row.masked, assemble, named (.mk s .identifier (.derived .nil) flags) rfl,
     Full.Node.isImportMeta, Full.Fields.childRoles, fields_nil]
   rfl
@@ -45,18 +45,18 @@ theorem valid_optional {i : Option NodeId} {v : Option Full.Node}
 
 theorem view_method (out : full.Table) (a : Bool) (x : Flow) :
     (if a then x else freeze x).view out =
-      ⟨(x.view out).meta, a && (x.view out).possible⟩ := by cases a <;> rfl
+      { x.view out with possible := a && (x.view out).possible } := by cases a <;> rfl
 
 theorem view_param (out : full.Table) (a : Bool) (mods body : Flow) (yes : Bool) :
     (paramRow a mods body yes).view out =
     let f := (mods.view out).join (body.view out)
-    (⟨⟨f.meta, yes && f.possible⟩, body.view out, .plain, a, true, yes, false⟩ : ReadRow) := by
+    (⟨{ f with possible := yes && f.possible }, body.view out, .plain, a, true, yes, false⟩ : ReadRow) := by
   simp only [paramRow, Row.view, Flow.view, Flow.combine, view_first, Full.FileSignal.Flow.join]
   rfl
 
 theorem view_alias (out : full.Table) (a : Bool) (x : Flow) (r : Row) :
     (importAlias a x r).view out =
-      ⟨⟨((x.view out).join (r.view out).child).meta, false⟩, .empty, .exportable,
+      ⟨{ (x.view out).join (r.view out).child with possible := false }, .empty, .exportable,
         a, true, false, decide ((r.view out).tag = .external)⟩ := by
   rw [importAlias, view_row, view_freeze, view_join, view_child]
   rfl
@@ -68,7 +68,7 @@ theorem as_external (n : Full.Node) :
   unfold tag
   cases n.kind <;> try rfl
   simp only []
-  split <;> first | rfl | (split <;> rfl)
+  split <;> first | rfl | (split <;> first | rfl | (split <;> rfl))
 
 theorem as_this (n : Full.Node) :
     decide ((Full.FileSignal.inspect src n).tag = .thisName) = n.identifierIs src "this" := by
@@ -79,7 +79,7 @@ theorem as_this (n : Full.Node) :
   by_cases h : replayName src n.span.start n.span.stop = some (Initial.ascii "this")
   · rw [h]; rfl
   · simp only [beq_eq_false_iff_ne.mpr h, Bool.false_eq_true, ↓reduceIte]
-    split <;> rfl
+    split <;> first | rfl | (split <;> rfl)
 
 theorem as_meta (n : Full.Node) :
     decide ((Full.FileSignal.inspect src n).tag = .metaName) = n.identifierIs src "meta" := by
@@ -89,7 +89,25 @@ theorem as_meta (n : Full.Node) :
   generalize replayName src n.span.start n.span.stop = word
   by_cases h : word = some (Initial.ascii "this")
   · rw [h]; rfl
-  · by_cases eq : word = some (Initial.ascii "meta") <;> simp [h, eq] ; decide
+  · by_cases eq : word = some (Initial.ascii "meta")
+    · rw [eq]; rfl
+    simp only [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr eq,
+      Bool.false_eq_true, ↓reduceIte]
+    split <;> rfl
+
+theorem as_defer (n : Full.Node) :
+    decide ((Full.FileSignal.inspect src n).tag = .deferName) = n.identifierIs src "defer" := by
+  change decide (tag src n = .deferName) = _
+  unfold tag Full.Node.identifierIs
+  cases n.kind <;> try rfl
+  generalize replayName src n.span.start n.span.stop = word
+  by_cases h : word = some (Initial.ascii "this")
+  · rw [h]; rfl
+  by_cases eq : word = some (Initial.ascii "meta")
+  · rw [eq]; rfl
+  simp only [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr eq,
+    Bool.false_eq_true, ↓reduceIte]
+  cases word == some (Initial.ascii "defer") <;> rfl
 
 theorem single_modifier (src : Source) (pos : Nat) (x : Option Full.Node) :
     optMany src (x.map (Full.arrowSingleton pos)) =
