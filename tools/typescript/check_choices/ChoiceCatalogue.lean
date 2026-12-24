@@ -23,7 +23,14 @@ private def groups : List Family :=
    ⟨.angle_list, "angleIssue", "angleListChecks"⟩,
    ⟨.type_context, "typeContextIssue", "typeContextChecks"⟩,
    ⟨.predicate_check, "predicateIssue", "predicateChecks"⟩,
-   ⟨.type_operator_check, "typeOperatorIssue", "typeOperatorChecks"⟩]
+   ⟨.type_operator_check, "typeOperatorIssue", "typeOperatorChecks"⟩,
+   ⟨.modifier_check, "modifierCheckIssue", "modifierChecks"⟩,
+   ⟨.member_modifier, "memberModifierIssue", "memberChecks"⟩,
+   ⟨.module_placement, "placementIssue", "placementChecks"⟩,
+   ⟨.ambient_check, "ambientIssue", "ambientChecks"⟩,
+   ⟨.namespace_check, "namespaceIssue", "namespaceChecks"⟩,
+   ⟨.import_clause_check, "importClauseIssue", "importClauseChecks"⟩,
+   ⟨.import_argument, "importArgumentIssue", "importArgumentChecks"⟩]
 
 private def blocks : List (String × List SyntaxCheck) :=
   [("parameterChecks", parameterChecks), ("receiverChecks", receiverChecks),

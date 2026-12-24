@@ -1,21 +1,30 @@
 pub(crate) mod accessor_check;
+pub(crate) mod ambient_check;
 pub(crate) mod angle_list;
 pub(crate) mod attribute;
 pub(crate) mod constructor_check;
 pub(crate) mod container;
 pub(crate) mod decorator_check;
 pub(crate) mod dialect;
+pub(crate) mod external;
 pub(crate) mod flow;
 pub(crate) mod generator_check;
 pub(crate) mod generic_parameter;
 pub(crate) mod heritage_check;
+pub(crate) mod import_argument;
+pub(crate) mod import_clause_check;
 pub(crate) mod index;
 pub(crate) mod jsdoc_type_check;
 pub(crate) mod jump;
 pub(crate) mod loop_head;
+pub(crate) mod member_modifier;
 pub(crate) mod meta;
 pub(crate) mod method_check;
+pub(crate) mod modifier_check;
+pub(crate) mod modifiers;
+pub(crate) mod module_placement;
 pub(crate) mod name_chain;
+pub(crate) mod namespace_check;
 pub(crate) mod observe;
 pub(crate) mod operand;
 pub(crate) mod operator;
@@ -43,6 +52,10 @@ pub(crate) mod write;
 #[cfg(test)]
 #[path = "../tests/unit/check/choice_tests.rs"]
 mod choice_tests;
+
+#[cfg(test)]
+#[path = "../tests/unit/check/declaration_tests.rs"]
+mod declaration_tests;
 
 #[cfg(test)]
 #[path = "../tests/unit/check/type_choice.rs"]

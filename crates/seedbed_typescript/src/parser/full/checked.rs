@@ -1,6 +1,7 @@
 use super::check_stack::{Cursor, Edge, Handle, Issue, Limit, Stack, View, earlier, walk};
 use super::{FileError, FileKind, SourceFile, check_view, parse_source_file};
 use crate::check::accessor_check::check_accessor_check;
+use crate::check::ambient_check::check_ambient_check;
 use crate::check::angle_list::check_angle_list;
 use crate::check::check_enum_member_check;
 use crate::check::constructor_check::plan::check_constructor_check;
@@ -11,14 +12,20 @@ use crate::check::flow::{check_control_flow, check_labels, check_switch, check_t
 use crate::check::generator_check::check_generator_check;
 use crate::check::generic_parameter::check_generic_parameter;
 use crate::check::heritage_check::check_heritage_check;
+use crate::check::import_argument::check_import_argument;
+use crate::check::import_clause_check::check_import_clause_check;
 use crate::check::index::check_index_check;
 use crate::check::jsdoc_type_check::check_jsdoc_type_check;
 pub use crate::check::jump::Slots as JumpSlots;
 use crate::check::loop_head::check_loop_head;
 pub use crate::check::loop_head::{Declarations as LoopDeclarations, Hits as LoopHead, Waiting};
+use crate::check::member_modifier::check_member_modifier;
 pub use crate::check::meta::Hits as MetaHits;
 use crate::check::meta::check_meta_check;
 use crate::check::method_check::check_method_check;
+use crate::check::modifier_check::check_modifier_check;
+use crate::check::module_placement::check_module_placement;
+use crate::check::namespace_check::check_namespace_check;
 pub use crate::check::operator::Slots as OperatorSlots;
 use crate::check::operator::check_operator_check;
 use crate::check::parameter_check::check_parameter_check;
@@ -169,6 +176,8 @@ pub struct Candidates {
     pub generator: Option<Issue>,
     pub heritage: Option<Issue>,
     pub decorator: Option<Issue>,
+    pub modifiers: Option<Issue>,
+    pub member_modifier: Option<Issue>,
     pub generic_parameter: Option<Issue>,
     pub reserved_name: Option<Issue>,
     pub angles: Option<Issue>,
@@ -177,6 +186,11 @@ pub struct Candidates {
     pub predicate: Option<Issue>,
     pub indices: Pair,
     pub type_operator: Option<Issue>,
+    pub placement: Option<Issue>,
+    pub ambient: Option<Issue>,
+    pub namespaces: Option<Issue>,
+    pub import_clause: Option<Issue>,
+    pub import_argument: Option<Issue>,
     pub variables: ListHits,
     pub binding: BindingHits,
     pub jsdoc: Option<Issue>,
@@ -220,6 +234,8 @@ impl<'a> Suite<'a> {
         let generator = check_generator_check(self.file, node, path, method);
         let heritage = check_heritage_check(self.src, self.file, node, path);
         let decorator = check_decorator_check(self.src, self.file, node, path);
+        let modifiers = check_modifier_check(self.src, self.file, node, path);
+        let member_modifier = check_member_modifier(self.src, self.file, node, path);
         let generic_parameter = check_generic_parameter(self.src, self.file, node, path);
         let reserved_name = check_reserved_type_name(self.src, self.file, node, path);
         let angles = check_angle_list(self.src, self.file, node, path);
@@ -228,6 +244,11 @@ impl<'a> Suite<'a> {
         let predicate = check_predicate_check(self.src, self.file, node, path);
         let indices = index_candidates(self.file, node, path);
         let type_operator = check_type_operator_check(self.src, self.file, node, path);
+        let placement = check_module_placement(self.src, self.file, node, path);
+        let ambient = check_ambient_check(self.src, self.file, node, path);
+        let namespaces = check_namespace_check(self.src, self.file, node, path);
+        let import_clause = check_import_clause_check(self.src, self.file, node, path);
+        let import_argument = check_import_argument(self.src, self.file, node, path);
         let variables = check_variable_list(self.file, node, path);
         let binding = check_variable_binding(self.src, self.file, node, path);
         let jsdoc = check_jsdoc_type_check(self.src, self.file, node);
@@ -257,6 +278,8 @@ impl<'a> Suite<'a> {
             generator,
             heritage,
             decorator,
+            modifiers,
+            member_modifier,
             generic_parameter,
             reserved_name,
             angles,
@@ -265,6 +288,11 @@ impl<'a> Suite<'a> {
             predicate,
             indices,
             type_operator,
+            placement,
+            ambient,
+            namespaces,
+            import_clause,
+            import_argument,
             variables,
             binding,
             jsdoc,
@@ -385,6 +413,19 @@ fn classes(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     earlier(best, hits.decorator)
 }
 
+fn members(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = earlier(best, hits.modifiers);
+    earlier(best, hits.member_modifier)
+}
+
+fn modules(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = earlier(best, hits.placement);
+    let best = earlier(best, hits.ambient);
+    let best = earlier(best, hits.namespaces);
+    let best = earlier(best, hits.import_clause);
+    earlier(best, hits.import_argument)
+}
+
 fn generics(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = earlier(best, hits.generic_parameter);
     let best = earlier(best, hits.reserved_name);
@@ -499,11 +540,13 @@ pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = signatures(hits, best);
     let best = methods(hits, best);
     let best = classes(hits, best);
+    let best = members(hits, best);
     let best = generics(hits, best);
     let best = tuples(&hits.tuples, best);
     let best = type_positions(hits, best);
     let best = indices(&hits.indices, best);
     let best = earlier(best, hits.type_operator);
+    let best = modules(hits, best);
     let best = variables(hits, best);
     let best = earlier(best, hits.jsdoc);
     earlier(best, hits.dialect)

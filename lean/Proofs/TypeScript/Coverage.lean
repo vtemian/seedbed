@@ -5,6 +5,13 @@ import Proofs.TypeScript.Check.FullChoiceParameterCheck
 import Proofs.TypeScript.Check.FullChoiceReceiverCheck
 import Proofs.TypeScript.Check.FullChoiceParameterProperty
 import Proofs.TypeScript.Check.FullChoiceAccessorCheck
+import Proofs.TypeScript.Check.FullChoiceModifierCheck
+import Proofs.TypeScript.Check.FullChoiceMemberModifier
+import Proofs.TypeScript.Check.FullChoiceModulePlacement
+import Proofs.TypeScript.Check.FullChoiceAmbientCheck
+import Proofs.TypeScript.Check.FullChoiceNamespaceCheck
+import Proofs.TypeScript.Check.FullChoiceImportClauseCheck
+import Proofs.TypeScript.Check.FullChoiceImportArgument
 import Proofs.TypeScript.Check.FullChoiceConstructorCheck
 import Proofs.TypeScript.Check.FullChoiceMethodCheck
 import Proofs.TypeScript.Check.FullChoiceGeneratorCheck
@@ -2141,6 +2148,90 @@ theorem coverage.check_decorator_check : ∀ {src : Slice U8} {file : source_fil
       (Full.ChoiceDecoratorCheck.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
   @check.decorator_check.check_decorator_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_modifier_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.modifier_check.check_modifier_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceModifierCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.modifier_check.check_modifier_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_member_modifier : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.member_modifier.check_member_modifier src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceMemberModifier.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.member_modifier.check_member_modifier_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_module_placement : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.module_placement.check_module_placement src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceModulePlacement.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.module_placement.check_module_placement_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_ambient_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.ambient_check.check_ambient_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceAmbientCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.ambient_check.check_ambient_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_namespace_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.namespace_check.check_namespace_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceNamespaceCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.namespace_check.check_namespace_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_import_clause_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.import_clause_check.check_import_clause_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceImportClauseCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.import_clause_check.check_import_clause_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_import_argument : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.import_argument.check_import_argument src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceImportArgument.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.import_argument.check_import_argument_spec
 
 open Spec.TypeScript parser.full in
 theorem coverage.check_jsdoc_type_check : ∀ {src : Slice U8} {x : source_file.SourceFile}

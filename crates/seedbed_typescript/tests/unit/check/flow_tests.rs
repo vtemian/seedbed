@@ -1,4 +1,5 @@
 use crate::full::FileKind;
+use crate::full::check_stack::Issue;
 use crate::full::checked::{
     DUPLICATE_DEFAULT, Error, RETURN_OUTSIDE, SETTER_VALUE, STATIC_RETURN, THROW_LINE_BREAK, read,
 };
@@ -45,7 +46,10 @@ fn line_break_reports_the_zero_width_synthetic_identifier() {
         assert_eq!((hit.span.start, hit.span.stop), (pos, pos));
     }
     assert!(read(b"throw /**/ x;", FileKind::Tsx, 256, 64).is_ok());
-    assert!(read(b"throw\nx; return;", FileKind::Dts, 256, 64).is_ok());
+    assert!(matches!(
+        read(b"throw\nx; return;", FileKind::Dts, 256, 64),
+        Err(Error::Violation(Issue { priority: 226, .. }))
+    ));
 }
 
 #[test]
