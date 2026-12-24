@@ -155,6 +155,10 @@ type_name/reserved_type_name__1.ts	ts	class_declaration.class	reserved_type_name
 type_name/reserved_type_name__2.ts	ts	class_declaration.class	reserved_type_name.class	pass
 type_name/reserved_type_name__3.tsx	tsx	class_declaration.class	reserved_type_name.class	6:9
 type_name/reserved_type_name__4.tsx	tsx	class_declaration.class	reserved_type_name.class	pass
+type_name/reserved_type_name__5.ts	ts	enum_declaration.enum	reserved_type_name.enum	5:11
+type_name/reserved_type_name__6.ts	ts	enum_declaration.enum	reserved_type_name.enum	pass
+type_name/reserved_type_name__7.tsx	tsx	enum_declaration.enum	reserved_type_name.enum	5:11
+type_name/reserved_type_name__8.tsx	tsx	enum_declaration.enum	reserved_type_name.enum	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
