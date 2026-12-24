@@ -61,6 +61,7 @@ const {
   driverTypeSeries,
   driverJSDoc,
   driverInfers,
+  driverClassDefinitions,
   driverInterfaces,
   driverTypeReferences,
   driverEnums,
@@ -2290,6 +2291,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false, typeP
   if (returnType === 'assignment') expression(node, true)
   else if (returnType === 'classElement') classElement(node)
   else if (returnType === 'function') callable(node)
+  else if (returnType === 'classDefinition') classDefinition(node)
   else if (returnType === 'statement') statement(node)
   else if (returnType === 'variable') {
     if (ts.isVariableStatement(node)) variable(node)
@@ -6573,6 +6575,73 @@ function probeReference(file, { name, pos, text, target }) {
   return { tree, marks, trace: namedTypeTrace(file, pos, stop) }
 }
 
+const classDefinitionCoverage = new Map()
+for (const row of driverClassDefinitions) {
+  const { name, text, pos, rule, context, full, shallow, outcome, code } = row
+  const file = parse(name, text)
+  const ext = name.slice(name.indexOf('.') + 1)
+  if (!classDefinitionCoverage.has(ext)) classDefinitionCoverage.set(ext, new Set())
+  const seen = classDefinitionCoverage.get(ext)
+  compareDriverResult(file, row, rule, context)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, outcome === 'miss' ? emptyAccess : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  if (outcome === 'miss' || outcome === 'rollback') {
+    assert.deepEqual(full, emptyAccess, text)
+    seen.add(rule + '.' + outcome)
+    continue
+  }
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [stmt] = file.statements
+  const expr = rule === 'class_expression'
+  const node = expr ? stmt.declarationList.declarations[0].initializer : stmt
+  assert.ok(expr ? ts.isClassExpression(node) : ts.isClassDeclaration(node), text)
+  const view = sourceView(file)
+  const expected = typeMarks(file, view, node, undefined, 'classDefinition')
+  const marks = expected.filter(([, start]) => start >= pos)
+  assert.deepEqual(full.marks, marks, text)
+  for (const [label] of marks) seen.add(label)
+  const tree = projectFull(file, layouts, node)
+  const read = scannerOracle(file, view)
+  const prefix = []
+  if (rule === 'class_body') {
+    const [kw, id, open] = node.getChildren(file)
+    assert.equal(view.offset(open.pos), pos, text)
+    for (const part of [kw, id]) prefix.push(['normal', read(view.offset(part.pos), 'normal')])
+    assert.deepEqual(full.tree, {
+      span: [view.offset(open.getStart(file)), view.offset(node.end)],
+      items: Object.fromEntries(tree.fields).members,
+    }, text)
+  } else {
+    if (!expr && node.modifiers) {
+      const [, keyword] = node.getChildren(file)
+      assert.equal(view.offset(keyword.pos), pos, text)
+      tree.span[0] = view.offset(keyword.getStart(file))
+      assert.equal(tree.fields[0][0], 'modifiers')
+      tree.fields[0][1] = null
+      for (const part of node.modifiers) prefix.push(['normal', read(view.offset(part.pos), 'normal')])
+    } else assert.equal(view.offset(node.pos), pos, text)
+    assert.deepEqual(full.tree, tree, text)
+  }
+  compareTrace(file, prefix.concat(full.trace), node)
+  assert.deepEqual(full.trace.map(([goal]) => goal), typeGoals(file, node).slice(prefix.length), text)
+}
+for (const ext of ['ts', 'tsx', 'd.ts']) {
+  const seen = classDefinitionCoverage.get(ext)
+  for (const label of ['class_declaration.class', 'class_declaration.miss', 'class_expression.class',
+    'class_expression.miss', 'class_expression.rollback', 'class_body.braces', 'class_body.miss',
+    'heritage_clause.extends', 'heritage_clause.implements', 'binding_identifier.name',
+    'decorator.at', 'class_element.static_block', 1005, 1434]) {
+    assert.ok(seen.has(label), ext + ' ' + label)
+  }
+}
+
 for (const row of driverInterfaces) {
   const { name, text, rule, pos, full, pending, code, shallow } = row
   const file = parse(name, text)
@@ -7684,7 +7753,6 @@ function primaryFailure(file, node, branch) {
   if (branch === 'object') return commaFailure(file, node.properties, false)
   if (branch === 'new') return memberFailure(file, node.expression, 63) ??
     (node.arguments && commaFailure(file, node.arguments, true))
-  if (branch === 'class') return { pending: 'class_expression' }
   if (branch === 'group') return driverExpressionFailure(file, node.expression, 63)
   if (branch === 'array') {
     for (const item of node.elements) {
@@ -7729,7 +7797,9 @@ function primaryMarks(file, view, node, branch, marks) {
     assert.deepEqual(marks, [outer, ['template_expression.literal', pos, end]], file.text)
   } else if (branch === 'function') {
     assert.deepEqual(marks.slice(1), typeMarks(file, view, node, undefined, 'function'), file.text)
-  } else if (branch !== 'class') {
+  } else if (branch === 'class') {
+    assert.deepEqual(marks.slice(1), typeMarks(file, view, node, undefined, 'classDefinition'), file.text)
+  } else {
     assert.deepEqual(marks, parameterExpression(view, node, 'lhs').slice(1), file.text)
   }
 }
@@ -7855,13 +7925,12 @@ for (const ext of ['ts', 'tsx']) {
       'private.done', 'name.done', 'super.done', 'template.done', 'new_target.done', 'group.done',
       'array.done', 'group.nested', 'array.nested', 'template.nested',
       'new.done', 'new.nested',
-      'new.class_expression', 'new_expression.hit',
+      'new_expression.hit',
       'object.nested', 'object.done', 'object_literal.hit',
-      'class.class_expression', 'function.done',
+      'class.done', 'function.done',
       'shallow.lexical', 'shallow.exhausted'])
     for (const rule of ['new_expression', 'object_literal']) {
       for (const label of ['miss', 'error']) expected.add(rule + '.' + label)
-      if (rule === 'new_expression') expected.add(rule + '.pending')
     }
     if (flags & YieldContext) {
       for (const label of [1005, 'group.exhausted']) expected.add(label)

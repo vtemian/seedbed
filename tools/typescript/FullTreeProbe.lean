@@ -2874,7 +2874,7 @@ private def driverYieldCases : IO (Array Json) := do
     "yield [x]", "yield +x", "yield /x/g", "yield import('m')", "x", "[,,a,...b,]", "(a,b)",
     "x=>x", "async x=>x", "x=>{class C{}}", "<T,>(x:T)=>x", "<T,>(x)=>x", "async <T,>(x)=>x",
     "f = <const T,>(x)=>x", "((x))", "((x)=>x)",
-    "function(){} += x", "async function* f(){} ||= x",
+    "function(){} += x", "async function* f(){} ||= x", "class C{} += x",
     "(x, y,) => x + y", "async (x) => await x", "(x): T => x", "(x)=>{class C{}}", "(x)=>x?.y",
     "obj.π /*🍐*/ = x += y **= z", "x = y + z * q ** t > u && v ? w : q = r",
     "f = x => async y => await y", "f = x => {class C{}}", "f = (x) => x", "f = async <T,>(x:T)=>x",
@@ -4037,6 +4037,50 @@ private def driverCallableCases : IO (Array Json) := do
             ("input", .str input), ("code", toJson code), ("target", .str target),
             ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
             ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
+private def driverClassDefinitionCases : IO (Array Json) := do
+  let common := ["class {}", "class C{}", "class implements {}", "class implements I {}",
+    "class C<T> extends B<T> implements I, J { ; x; }", "class 𐐀 { @d /*🍐*/ x?: T; }",
+    "class C {static\n{} constructor(){} m(){} x;}", "class C { x:T; [k: string]:T; }"]
+  let expressions := ["@d class C {}", "class extends mixin(B)<T> implements I, J {}",
+    "class {x=class {}}"]
+  let bodies := ["{}", "{ /*🍐*/ }", "{; ;;}", "{static {} constructor(){} m(){} x;}",
+    "{@d static async *m<T>(x:T){yield x}}", "{x\ny\nz}", "{get x(){} set x(v){}}"]
+  let groups : List (Rule × String × Option Bool × List (String × String × Nat)) :=
+    [(.class_declaration, "", none, common.map (·, "tree", 0) ++
+      [("interface C {}", "miss", 0), ("class C", "error", 1005),
+       ("class C { x y }", "error", 1434), ("class C {", "error", 1005)]),
+     (.class_declaration, "export", some false,
+      [("class C<T> extends B<T> { [k]=v; m(x:T){return x;} }", "tree", 0)]),
+     (.class_declaration, "export default", some true, [("class {}", "tree", 0)]),
+     (.class_expression, "let f =", none, (common ++ expressions).map (·, "tree", 0) ++
+      [("x", "miss", 0), ("@d x", "rollback", 0), ("class C", "error", 1005)]),
+     (.class_body, "class K", none, bodies.map (·, "tree", 0) ++
+      [("extends Base {}", "miss", 0), ("{", "error", 1005), ("{ x y }", "error", 1434)])]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (rule, pre, exported, inputs) in groups do
+      let ctx := if rule == .class_body then root.enter (.classBody false)
+        else root.enter (.declarationHead exported false)
+      let context := (if ext == "d.ts" then "ambient" else "ordinary") ++
+        (match exported with | none => "" | some true => "DeclDefault" | some false => "DeclExport")
+      let pos := pre.toUTF8.size
+      for (input, outcome, code) in inputs do
+        let text := pre ++ " /*🍐*/ " ++ input
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          if rule == .class_body then driverDelimitedReply src (Initial.run g src d .class_body ctx pos)
+          else if rule == .class_declaration then
+            driverNodeReply src (Initial.run g src d .class_declaration ctx pos) (some .classDeclaration)
+          else driverNodeReply src (Initial.run g src d .class_expression ctx pos) (some .classExpression)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverClassDefinition{cases.size}.{ext}"),
+          ("text", .str text), ("pos", toJson pos), ("rule", .str rule.name),
+          ("context", .str context), ("outcome", .str outcome), ("code", toJson code),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
 private def driverInterfaceCases : IO (Array Json) := do
@@ -5214,6 +5258,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverTypeSeries", driverTypeSeriesCases)],
   [("driverJSDoc", driverJSDocCases)],
   [("driverInfers", driverInferCases)],
+  [("driverClassDefinitions", driverClassDefinitionCases)],
   [("driverInterfaces", driverInterfaceCases)],
   [("driverTypeReferences", driverTypeReferenceCases)],
   [("driverEnums", driverEnumCases)],
