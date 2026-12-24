@@ -91,7 +91,7 @@ type_parameter_head	composition	derivation=Signatures.TypeParameterHead,compiler
 constraint_value	composition	derivation=Links.ConstraintValue,compiler=ConstraintAgreement.Meaning	ConstraintDriver.total
 expression_constraint	composition	derivation=Links.ExpressionConstraint,compiler=GenericTailAgreement.Fallback,choice=GenericFallback.Meaning	DefaultDriver.total
 type_parameter_tail	composition	derivation=Links.GenericTail,compiler=GenericTailAgreement.Meaning,choice=GenericParameter.Meaning	DefaultDriver.parameter
-parse_type_parameters	composition	derivation=Links.GenericList,compiler=GenericAgreement.Meaning	GenericDriver.total
+parse_type_parameters	composition	derivation=Links.GenericList,compiler=GenericAgreement.Meaning,choice=GenericResult.Result	GenericDriver.total
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	TypeArgumentDriver.total
 function_type	composition	derivation=Links.FunctionProbe	CallablePrediction.total
 alias_type	composition	derivation=Links.AliasType	TypeDriver.alias

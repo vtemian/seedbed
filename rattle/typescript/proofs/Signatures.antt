@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.GenericResult as generic-result
 use Rattle.seedbed_typescript.specs.GenericParameter 256 as generic-parameter
 use Rattle.seedbed_typescript.specs.GenericFallback 256 as generic-fallback
 use Rattle.seedbed_typescript.specs.GenericHead 256 as generic-head
@@ -1453,3 +1454,28 @@ pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-choice
 parser-types-type_parameter_tail-returns-then-expression_bound-clause-choice known =
     let d = parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known in
     generic-parameter.forward (d.0, links.supply (links.GenericTailCalls d.0) d.1)
+
+pub parser-types-parse_type_parameters-returns-then-not-eat-clause-choice :
+    needs.parser-types-parse_type_parameters-returns-then-not-eat-clause-choice-goal
+parser-types-parse_type_parameters-returns-then-not-eat-clause-choice known =
+    generic-result.result (parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-choice :
+    needs.parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-choice-goal
+parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-choice known =
+    generic-result.result (parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-choice :
+    needs.parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-choice-goal
+parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-choice known =
+    generic-result.result (parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-in_err-progress-clause-choice :
+    needs.parser-types-parse_type_parameters-returns-in_err-progress-clause-choice-goal
+parser-types-parse_type_parameters-returns-in_err-progress-clause-choice known =
+    generic-result.result (parser-types-parse_type_parameters-returns-in_err-progress-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-clause-choice :
+    needs.parser-types-parse_type_parameters-returns-clause-choice-goal
+parser-types-parse_type_parameters-returns-clause-choice known =
+    generic-result.result (parser-types-parse_type_parameters-returns-clause-derivation known).1

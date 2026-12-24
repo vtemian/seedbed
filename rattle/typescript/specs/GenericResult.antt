@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use type-parameters
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready
+from Rattle.seedbed_typescript.specs.RuleBudget use bound, stable
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.TypeBudget use generics
+use Rattle.seedbed_typescript.specs.GenericProduction as list
+use Rattle.seedbed_typescript.specs.GenericAgreement as fields
+
+abbrev pub Spec : Bool → Parser → Rule
+Spec mode a cap = list.Meaning cap mode a
+
+pub unique : (mode : Bool) (a : Parser) → Determined (Spec mode a)
+unique mode a cap b r d c s other = agreement cap (list.reverse cap d) c s (list.reverse cap other)
+
+pub move : (mode : Bool) (a : Parser) → Replay (Spec mode a)
+move mode a cap hi b r d clear le = list.forward hi ((stable (list.reverse cap d) clear).1 hi le).0
+
+pub answer : (mode : Bool) (a : Parser) (cap : ℕ) → Ready cap 0 a → Answer (Spec mode a) cap
+answer mode a cap cur =
+    let d = generics cap mode a cur in
+    (d.0, d.1, list.forward cap (d.2.1 cap (grind)).0, d.2.0)
+
+abbrev pub Result : ℕ → Bool → Parser → Parser → Step → Type 0
+Result cap mode a b r =
+    Verified (Spec mode a) cap b r (Ready cap 0 a) × (r ≡ Ok tt → fields.Meaning cap a b)
+
+pub result : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (type-parameters mode a b r) → Result cap mode a b r
+result {cap} {mode} {a} d =
+    (actual (Spec mode a) (unique mode a) (move mode a) (list.forward cap d) (answer mode a cap),
+     fields.success cap d)
+
+pub total : (mode : Bool) (a : Parser) → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec mode a) (bound a) b r
+total mode a cur =
+    let d = answer mode a (bound a) (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec mode a) (unique mode a) (move mode a) d.2 d.3)

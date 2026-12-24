@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.GenericResult as generic_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericParameter as generic_parameter };
 ghost { use Rattle.seedbed_typescript.specs.GenericFallback as generic_fallback };
 ghost { use Rattle.seedbed_typescript.specs.TypeLookahead as type_test };
@@ -256,6 +257,7 @@ fn type_parameter_tail(p: &mut Parser, conditional: bool) -> Step
 #[total]
 pub(super) fn parse_type_parameters(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { links.GenericList conditional p.old p.new result }
+    ensures choice { generic_result.Result 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → generic_schema.Meaning 256 p.old p.new }
     ensures form { ¬ (p.old.token.kind ≡ 30) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }
