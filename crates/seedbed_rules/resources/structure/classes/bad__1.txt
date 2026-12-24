@@ -1,0 +1,13 @@
+7:1: class Service is not a dataclass, exception, shape or framework subclass
+12:1: class Old is not a dataclass, exception, shape or framework subclass
+16:1: class Text is not a dataclass, exception, shape or framework subclass
+20:1: class Box is not a dataclass, exception, shape or framework subclass
+24:1: class Modern is not a dataclass, exception, shape or framework subclass
+28:1: class Headers is not a dataclass, exception, shape or framework subclass
+32:1: class Model is not a dataclass, exception, shape or framework subclass
+36:1: class Order is not a dataclass, exception, shape or framework subclass
+40:1: class Keyed is not a dataclass, exception, shape or framework subclass
+44:1: class Pair is not a dataclass, exception, shape or framework subclass
+49:1: class Décor is not a dataclass, exception, shape or framework subclass
+54:5: class Inner is not a dataclass, exception, shape or framework subclass
+61:5: class Nested is not a dataclass, exception, shape or framework subclass

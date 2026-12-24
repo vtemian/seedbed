@@ -17,6 +17,7 @@ use crate::house::private_names::PRIVATE_NAMES;
 use crate::house::syntax_error::SYNTAX_ERROR;
 use crate::house::untyped_collections::UNTYPED_COLLECTIONS;
 use crate::rule::Rule;
+use crate::structure::classes::CLASSES;
 
 #[must_use]
 pub fn all() -> &'static [&'static Rule] {
@@ -24,6 +25,7 @@ pub fn all() -> &'static [&'static Rule] {
         &BLANK_AFTER_DEF,
         &BLANK_AFTER_RETURN,
         &BLOCK_SPACING,
+        &CLASSES,
         &COGNITIVE_COMPLEXITY,
         &FILE_SIZE,
         &FUNCTION_SIZE,

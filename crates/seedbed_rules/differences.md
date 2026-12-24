@@ -53,6 +53,31 @@ The reference reads only the lists named `body`, so it never looks at the statem
 and `finally:`. The rule checks every statement list.
 `finally:` then `close()` and `if done:` on the next line.
 
+## classes
+
+### base-in-another-module
+
+The reference finds the module of an imported base only in sisif's own folders and otherwise looks the
+imported name up in its lists. In any other project a subclass of a class from another file has no
+kind for it. The rule follows the import through the project index and gives the subclass the kind of
+the class it leads to, so it also looks for behavior there. In the standard library, `typing` and `json`
+are modules of the project, and `Generic` and `JSONEncoder` lead to `_typing` and `json.encoder`,
+which are in no list.
+`class StepEvent(Record):` with `from backend.kernel.models import Record`.
+
+### library-that-is-listed
+
+Only the standard library itself has this: the module that defines a listed base also subclasses it. The
+reference reads the base as the plain class it finds in the file. The rule matches the qualified name
+with its lists first, so the class has the kind it has everywhere else.
+`class _StoreAction(Action):` in `argparse.py`.
+
+### name-from-a-star-import
+
+The reference reads star imports only of modules in sisif's own folders, so a decorator or a base
+that comes from one has no meaning for it. The rule resolves it.
+`@dataclass` after `from dataclasses import *`, where `dataclasses` is a module of the project.
+
 ## function-size
 
 ### names-of-a-nested-definition

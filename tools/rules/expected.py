@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import builtins
 import re
 import unicodedata
 from collections.abc import Callable
@@ -225,6 +226,96 @@ def name_as_written(difference: Difference) -> bool:
     return any(word != name and unicodedata.normalize("NFKC", word) == name for word in words)
 
 
+CLASS = re.compile(r"class (\S+) (?:(is not a dataclass), exception, shape or framework subclass|declares behavior, .*)")
+
+
+@dataclass(frozen=True)
+class Origins:
+    top_level: frozenset[str]
+    inside: frozenset[str]
+    has_inside_star: bool
+
+
+@lru_cache(maxsize=32)
+def classes(source: Path) -> list[ast.ClassDef]:
+    return [node for node in ast.walk(ast.parse(source.read_bytes())) if isinstance(node, ast.ClassDef)]
+
+
+def reported_class(difference: Difference) -> ast.ClassDef | None:
+    found = CLASS.fullmatch(difference.message)
+    if found is None:
+        return None
+    for node in classes(difference.source):
+        lines = {node.lineno} if found[2] else {statement.lineno for statement in node.body}
+        if node.name == found[1] and difference.line in lines:
+            return node
+    return None
+
+
+def head(node: ast.expr) -> str:
+    while isinstance(node, ast.Attribute | ast.Subscript | ast.Call):
+        node = node.func if isinstance(node, ast.Call) else node.value
+    return node.id if isinstance(node, ast.Name) else ""
+
+
+def family(difference: Difference) -> list[ast.ClassDef]:
+    reported = reported_class(difference)
+    found = [] if reported is None else [reported]
+    for node in found:
+        heads = {head(base) for base in node.bases}
+        found += [one for one in classes(difference.source) if one.name in heads and one not in found]
+    return found
+
+
+@lru_cache(maxsize=32)
+def origins(source: Path, path: str) -> Origins:
+    package = Path(path).parent
+    root = source.parents[len(Path(path).parts) - 1]
+    folders = [root / folder for folder in (package, *package.parents, "src")]
+    top_level: set[str] = set()
+    inside: set[str] = set()
+    tree = ast.parse(source.read_bytes())
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
+        for alias in node.names:
+            module = Path(*((node.module or "") if isinstance(node, ast.ImportFrom) else alias.name).split("."))
+            name = alias.asname or alias.name.partition(".")[0]
+            if node in tree.body:
+                top_level.add(name)
+            files = [folder / file for folder in folders for file in (f"{module}.py", module / "__init__.py")]
+            if any(file.is_file() for file in files):
+                inside.add(name)
+    return Origins(frozenset(top_level), frozenset(inside), "*" in inside)
+
+
+def base_in_another_module(difference: Difference) -> bool:
+    inside = origins(difference.source, difference.path).inside
+    return any(head(base) in inside for node in family(difference) for base in node.bases)
+
+
+def name_from_a_star_import(difference: Difference) -> bool:
+    known = origins(difference.source, difference.path)
+    bound = known.top_level | {node.name for node in classes(difference.source)} | set(dir(builtins))
+    heads = {head(one) for node in family(difference) for one in (*node.bases, *node.decorator_list)}
+    return known.has_inside_star and bool(heads - bound)
+
+
+LISTED_IN = {
+    "argparse.py": {"Action"},
+    "enum.py": {"Enum", "Flag"},
+    "logging/__init__.py": {"Handler", "Logger", "StreamHandler"},
+    "typing.py": {"Protocol"},
+    "unittest/case.py": {"TestCase"},
+}
+
+
+def library_that_is_listed(difference: Difference) -> bool:
+    listed = LISTED_IN.get(difference.path, set())
+    defined = {node.name for node in classes(difference.source)}
+    return any(head(base) in listed & defined for node in family(difference) for base in node.bases)
+
+
 EXPECTED: dict[str, dict[str, Predicate]] = {
     "blank-after-def": {
         "comment-in-the-gap": comment_in_the_gap,
@@ -235,6 +326,11 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
         "decorated-after-a-block": decorated_after_a_block,
         "except-star": except_star_block,
         "orelse-and-finalbody": list_the_reference_skips,
+    },
+    "classes": {
+        "base-in-another-module": base_in_another_module,
+        "library-that-is-listed": library_that_is_listed,
+        "name-from-a-star-import": name_from_a_star_import,
     },
     "function-size": {"names-of-a-nested-definition": direct_definition_names},
     "names": {"name-as-written": name_as_written, "parameter-line": parameter_line},

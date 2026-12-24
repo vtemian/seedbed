@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["."]
+
+[tool.seedbed.allow.classes]
+"shop/sandbox.py::Sandboxes" = "adapter over the docker daemon"
+"shop/sandbox.py::Sandboxes.Lease" = "handed to the caller"
+"shop/sandbox.py::Limits" = "computed where it is read"

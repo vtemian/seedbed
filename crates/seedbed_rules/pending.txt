@@ -1,5 +1,4 @@
 banned-imports
-classes
 decision-records
 doc-paths
 guarded-awaits

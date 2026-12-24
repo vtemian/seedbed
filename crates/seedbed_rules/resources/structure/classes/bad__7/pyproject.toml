@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["."]
+
+[tool.seedbed.allow.classes]
+"shop/orders.py::Order" = "the ledger calls it"
+"shop/orders.py::Gone" = "it was here once"
+"shop/orders.py::Outer.Inner" = ""

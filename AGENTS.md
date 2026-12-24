@@ -968,6 +968,20 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
   end matches at any depth (`tests`, `test_*.py`), one with a `/` is anchored at the project root
   (`apps/*/tests`), `**/` matches at any depth and a trailing `/**` everything inside a folder.
 
+### Structure rules
+
+- `classes` gives every class definition one kind from its bases and `@dataclass`. The listed bases
+  are in `crates/seedbed_rules/src/structure/bases.rs`, by qualified name, and there is no setting for
+  more. A listed name wins over a project definition of it, such as a stub under `typings`. A base
+  that has no kind leaves the class without one, whatever its other bases are. When a base name has
+  several definitions in the project, they must agree. A class with the name of its base inherits from
+  the definitions above it. Definitions win over an import of the same name that is in no list, and a
+  variable of that name does not count.
+- In a record, protocol, choices or `Meta` class, an assignment of a lambda, `property`,
+  `classmethod` or `staticmethod` call is behavior, and so are an augmented assignment, a `type`
+  statement and an `if` block. A protocol stub is a docstring, `...`, `pass` or
+  `raise NotImplementedError`, called or not.
+
 ### Fixtures
 
 `crates/seedbed_rules/resources/<group>/<rule>/` holds `bad__<n>.py`, each with a `bad__<n>.txt` of
