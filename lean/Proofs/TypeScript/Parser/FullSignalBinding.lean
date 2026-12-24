@@ -6,6 +6,11 @@ namespace seedbed_typescript.parser.full.file_module
 open Spec.TypeScript
 open Spec.TypeScript.Full.FileSignal hiding Flow Row Tag inspect select
 
+private theorem empty_any {α : Type} (xs : List α) : (xs.any fun _ => false) = false := by
+  induction xs with
+  | nil => rfl
+  | cons _ _ ih => simp [ih]
+
 private theorem replace_parameter {src : Source} {n : Full.Node}
     {fs : Full.Fields Full.Node Full.Kind.parameter.layout} {ms : Initial.Items Full.Node}
     (add : addModifiers ms n = some fs) (span : Span) (flags : Full.Flags) :
@@ -20,8 +25,9 @@ private theorem replace_parameter {src : Source} {n : Full.Node}
   | optionalMany old rest =>
     cases add
     erw [inspect_mk, inspect_mk]
-    simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, Full.Node.childRoles,
-      Full.Node.acceptsAwait, fields_append, optional_many, optMany, parameterTail,
+    simp [Full.Fields.childRoles, Full.Node.childRoles, Full.Node.kind,
+      Full.Node.acceptsAwait, fields_append, fields_many src .parameter "modifiers" _ rfl,
+      empty_any, parameterTail,
       List.any_append, List.any_map, Function.comp_def]
     rfl
 
@@ -56,7 +62,7 @@ theorem inspect_binding {src : Slice U8} {t : Table} {out table : full.Table} {i
     cases kind <;> try contradiction
     all_goals
       simp only [inspect, binding_single, binding_param, binding_this, binding_doc, binding_modified,
-        Std.bind_ok, WP.spec_ok]
+        WP.spec_ok]
     case' SingleParameter =>
       obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.mp hd
       have label := congrArg Full.FileSignal.Row.tag (h _ _ ha)
@@ -75,25 +81,26 @@ theorem inspect_binding {src : Slice U8} {t : Table} {out table : full.Table} {i
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
-      obtain ⟨d, hd, rd⟩ := Option.bind_eq_some_iff.mp rc
+      obtain ⟨d, hdot, rd⟩ := Option.bind_eq_some_iff.mp rc
       obtain ⟨e, he, re⟩ := Option.bind_eq_some_iff.mp rd
       obtain ⟨f, hf, rf⟩ := Option.bind_eq_some_iff.mp re
       cases rf
       have label := congrArg Full.FileSignal.Row.tag (h _ _ hc)
       change (lookup t _).tag.view = _ at label
-      simp only [view_param, label, as_this, view_join, h.optional_items ha, h.optional hb, h.name_view hc, h.optional hd, h.optional he, h.optional hf]
+      simp only [view_param, label, as_this, view_join, h.optional_items ha, h.optional hb, h.name_view hc, h.optional hdot, h.optional he, h.optional hf]
     case ModifiedParameter =>
       obtain ⟨_, read, rfl⟩ := Option.map_eq_some_iff.mp hd
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       rw [modified_param, h.items ha, h _ _ hb, replace_parameter rb]
+      rfl
     all_goals
       erw [inspect_mk]
-      simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, fields_append, fields_cons,
-        fields_optional, optional_many, fields_many, fields_nil, Full.FileSignal.Flow.join_empty,
-        Full.FileSignal.Flow.empty_join, optFlow, neutral_named,
+      simp [Full.Fields.childRoles, fields_append, fields_cons, Full.Node.kind, empty_any,
+        fields_optional, optional_many _ .parameter "modifiers" _ rfl, fields_nil, Full.FileSignal.Flow.join_empty,
+        Full.FileSignal.Flow.empty_join, optFlow, specSpan, neutral_named _ .parameter "name" _ _ rfl,
         Full.Node.acceptsAwait, Full.Node.childRoles, parameterTail, List.any_append,
-        List.any_map, Function.comp_def] <;> rfl
+        List.any_map, Function.comp_def]; rfl
   next => contradiction
 
 end seedbed_typescript.parser.full.file_module

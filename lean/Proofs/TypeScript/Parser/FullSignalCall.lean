@@ -25,8 +25,8 @@ private theorem target_none (src : Source) (n : Full.Node) :
       case optionalMany types rest =>
         cases rest
         erw [inspect_mk]
-        simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_append,
-          optional_many, fields_nil, Full.FileSignal.Flow.join_empty]
+        simp only [Full.Fields.childRoles, fields_cons, List.append_nil]
+        erw [optional_many _ _ _ _ rfl]
         rfl
 
 variable {src : Source} {t : Table} {table out : full.Table}
@@ -44,14 +44,14 @@ private theorem suffix_view (v : Full.Node) (question : Option Full.Node)
     simp only [Full.Suffix.build, readAccess, view_join, h.optional hq, view_name,
       view_child, h _ _ hit]
     erw [inspect_mk]
-    simp [Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_append,
+    simp [Full.Fields.childRoles, fields_cons, fields_append,
       fields_optional, fields_nil, Full.FileSignal.Flow.join_empty, optFlow]
     rfl
   | NonNull =>
     cases ha
     simp only [Full.Suffix.build, readAccess, view_zero, Full.FileSignal.Flow.join_empty]
     erw [inspect_mk]
-    simp [Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_nil,
+    simp [Full.Fields.childRoles, fields_cons, fields_nil,
       Full.FileSignal.Flow.join_empty]
     rfl
   | Call ts args =>
@@ -64,9 +64,9 @@ private theorem suffix_view (v : Full.Node) (question : Option Full.Node)
       case' none => rw [target_none src v, Full.FileSignal.Flow.join_assoc]
       all_goals
         erw [inspect_mk]
-        simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_append,
-          fields_optional, fields_many, optional_many, fields_nil, Full.FileSignal.Flow.join_empty,
+        simp [Full.Fields.childRoles, fields_cons, fields_append,
           Full.FileSignal.Flow.empty_join, optFlow]
+        repeat' first | (erw [optional_many _ _ _ _ rfl]) | (erw [fields_many _ _ _ _ rfl])
         rfl
     | some types =>
       obtain ⟨ys, ht, rest⟩ := Option.bind_eq_some_iff.mp ha
@@ -74,8 +74,9 @@ private theorem suffix_view (v : Full.Node) (question : Option Full.Node)
       simp only [Full.Suffix.build, readAccess, view_join, h.optional hq, h.items hit,
         optBundle, Option.map_some, Option.getD_some, h.items ht]
       erw [inspect_mk]
-      simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_append,
-        fields_optional, fields_many, optional_many, fields_nil, Full.FileSignal.Flow.join_empty, optFlow]
+      simp [Full.Fields.childRoles, fields_cons, fields_append,
+        fields_optional, optFlow]
+      erw [fields_many _ _ _ _ rfl, fields_many _ _ _ _ rfl]
       rfl
   | Tagged ts tag =>
     cases ts with
@@ -87,9 +88,10 @@ private theorem suffix_view (v : Full.Node) (question : Option Full.Node)
       case' none => rw [target_none src v, Full.FileSignal.Flow.join_assoc]
       all_goals
         erw [inspect_mk]
-        simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_append,
-          fields_optional, optional_many, fields_nil, Full.FileSignal.Flow.join_empty,
+        simp [Full.Fields.childRoles, fields_cons, fields_append,
+          fields_nil, Full.FileSignal.Flow.join_empty,
           Full.FileSignal.Flow.empty_join, optFlow]
+        erw [optional_many _ _ _ _ rfl]
         rfl
     | some types =>
       obtain ⟨ys, ht, rest⟩ := Option.bind_eq_some_iff.mp ha
@@ -97,8 +99,9 @@ private theorem suffix_view (v : Full.Node) (question : Option Full.Node)
       simp only [Full.Suffix.build, readAccess, view_join, h.optional hq, h.child hit,
         optBundle, Option.map_some, Option.getD_some, h.items ht]
       erw [inspect_mk]
-      simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, fields_cons, fields_append,
-        fields_optional, fields_many, optional_many, fields_nil, Full.FileSignal.Flow.join_empty, optFlow]
+      simp [Full.Fields.childRoles, fields_cons, fields_append,
+        fields_optional, fields_nil, Full.FileSignal.Flow.join_empty, optFlow]
+      erw [fields_many _ _ _ _ rfl]
       rfl
 
 theorem inspect_call {src : Slice U8} {t : Table} {out table : full.Table} {id : NodeId}
@@ -128,8 +131,9 @@ theorem inspect_call {src : Slice U8} {t : Table} {out table : full.Table} {id :
       rw [view_row, view_join, h.child sn, target_none _ v, Full.FileSignal.Flow.join_assoc]
       first | rw [h.child hit] | rw [h.items hit] | rw [h.optional_items hit]
       erw [inspect_mk]
-      simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, fields_append, fields_cons,
-        fields_many, optional_many, fields_nil, Full.FileSignal.Flow.join_empty, optMany]
+      simp [Full.Fields.childRoles, fields_append, fields_cons,
+        fields_nil, Full.FileSignal.Flow.join_empty, optMany]
+      repeat' first | (erw [optional_many _ _ _ _ rfl]) | (erw [fields_many _ _ _ _ rfl])
       rfl
   next => contradiction
 
