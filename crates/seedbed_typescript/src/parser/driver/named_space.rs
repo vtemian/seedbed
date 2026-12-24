@@ -121,11 +121,11 @@ fn finish(state: &mut Parser, head: &Head, mut child: Parsed) -> Step {
             return publish(state, outer);
         }
         i -= 1;
-        let part = head.names[i];
+        let p = head.names[i];
         let inner = node(
             (head.lead.q.context, head.ns),
-            part.span.start,
-            part.id,
+            p.span.start,
+            p.id,
             child,
             true,
         );
