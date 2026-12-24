@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod TupleRules (cap : ℕ) where
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from RattleGenerated.Prelude use length, ◌+◌
-from native.List use set
+from native.List use set, get_or
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.specs.Grammar use mark, last, Step, Skip, Expect, issue, close, Reject, Take, IdentifierName
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Argument
@@ -17,8 +17,11 @@ pub data MappedParameter (a : Parser) : Parser → Step → Type 0 where
     constraint : {p q x b : Parser} {r : Step} → IdentifierName a p (Ok tt) → Expect 103 p q (Ok tt) →
         Entry q x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 169 x | Err _ ↦ x ] → MappedParameter a b r
 
+abbrev pub child : Parser → Node
+child x = get_or x.nodes (length x.nodes - 2) record { kind = 0; start = 0; end = 0; first = 0 }
+
 abbrev pub OptionalRoot : Parser → Parser → Type 0
-OptionalRoot a x = ¬ (a.token.kind ≡ 58) × ¬ (a.token.kind ≡ 61) × (last x).kind ≡ 315
+OptionalRoot a x = length a.nodes + 1 < length x.nodes × (last x).start ≡ (child x).start × (last x).kind ≡ 315
 
 abbrev pub OptionalItem : Parser → Parser → Parser → Type 0
 OptionalItem a x b =

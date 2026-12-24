@@ -1285,11 +1285,14 @@ fn parse_tuple_type(p: &mut Parser) -> Step
         p.finish(item, REST_TYPE);
         return Ok(());
     }
-    let prefix = p.at(QUESTION) || p.at(QUESTION_QUESTION);
     let first = p.nodes.len();
     parse_type(p, true)?;
     let end = p.nodes.len();
-    if !prefix && end > first && p.nodes[end - 1].kind == JSDOC_NULLABLE_TYPE {
+    if end > first
+        && end - 1 > first
+        && p.nodes[end - 1].kind == JSDOC_NULLABLE_TYPE
+        && p.nodes[end - 1].start == p.nodes[end - 2].start
+    {
         p.nodes[end - 1].kind = OPTIONAL_TYPE;
     }
     Ok(())
