@@ -15,7 +15,7 @@ def Hints.combine (x y : Hints) : Hints :=
 
 theorem merge_eq (x y : Hints) : merge x y = ok (x.combine y) := by
   cases x with
-  | mk d m => cases d <;> cases m <;> rfl
+  | mk d m => cases d <;> cases m <;> simp [merge, Hints.combine]
 
 theorem Hints.view_combine (x y : Hints) :
     (x.combine y).view = x.view.merge y.view := rfl
