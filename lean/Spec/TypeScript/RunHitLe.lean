@@ -120,6 +120,11 @@ private theorem runFrom_forward {Out} (grammar : Grammar Out) (src : Source)
     · intro a q trace h; cases h
     · exact eval_forward (ih _) _ c p
 
+theorem runFrom_hit_le {Out} {grammar : Grammar Out} {src : Source} {n : Nat}
+    {entry : Option Nat} {r : Rule} {c : Context} {pos stop : Nat} {v : Out r} {tr : Derivation}
+    (hit : runFrom grammar src n entry r c pos = .hit v stop tr) : pos ≤ stop :=
+  runFrom_forward grammar src n entry r c pos v stop tr hit
+
 theorem run_hit_le {Out} {grammar : Grammar Out} {src : Source} {n : Nat}
     {r : Rule} {c : Context} {pos stop : Nat} {v : Out r} {tr : Derivation}
     (hit : run grammar src n r c pos = .hit v stop tr) : pos ≤ stop :=
