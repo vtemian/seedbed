@@ -1,0 +1,113 @@
+use std::collections::HashMap;
+
+use seedbed_python::{
+    ExceptHandler, Expr, ExprContext, NodeId, NodeKind, Pattern, Stmt, TextRange,
+};
+use seedbed_python_ast::Ast;
+
+use crate::diagnostic::Diagnostics;
+use crate::run::FileContext;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Form {
+    Function,
+    Parameter,
+    Other,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Bound<'file> {
+    pub(super) node: NodeId,
+    pub(super) name: &'file str,
+    pub(super) form: Form,
+}
+
+pub(super) fn first_bindings(ast: &Ast, counted: fn(Form) -> bool) -> Vec<Bound<'_>> {
+    let mut first: HashMap<&str, Bound<'_>> = HashMap::new();
+    for bound in ast.nodes().filter_map(|node| binding(ast, node)) {
+        if !counted(bound.form) {
+            continue;
+        }
+        let kept = first.entry(bound.name).or_insert(bound);
+        if ast.range(bound.node).start < ast.range(kept.node).start {
+            *kept = bound;
+        }
+    }
+    first.into_values().collect()
+}
+
+pub(super) fn is_dunder(name: &str) -> bool {
+    name.starts_with("__") && name.ends_with("__")
+}
+
+pub(super) fn report(
+    file: &FileContext<'_>,
+    node: NodeId,
+    message: String,
+    found: &mut Diagnostics,
+) {
+    let subject = file
+        .ast
+        .dotted_name(node)
+        .or_else(|| file.ast.enclosing_dotted_name(node));
+    match subject {
+        Some(subject) => found.push_named(file, node, &subject, message),
+        None => found.push(file, node, message),
+    }
+}
+
+fn binding(ast: &Ast, node: NodeId) -> Option<Bound<'_>> {
+    let (range, form) = bound_range(ast, ast.kind(node))?;
+    Some(Bound {
+        node,
+        name: ast.text(range),
+        form,
+    })
+}
+
+fn bound_range(ast: &Ast, kind: &NodeKind) -> Option<(TextRange, Form)> {
+    if let NodeKind::Stmt(Stmt::FunctionDef { name, .. } | Stmt::AsyncFunctionDef { name, .. }) =
+        kind
+    {
+        return Some((*name, Form::Function));
+    }
+    if let NodeKind::Arg(arg) = kind {
+        return Some((arg.arg, Form::Parameter));
+    }
+    stored(ast, kind).map(|range| (range, Form::Other))
+}
+
+fn stored(ast: &Ast, kind: &NodeKind) -> Option<TextRange> {
+    if let NodeKind::Expr(Expr::Name {
+        id,
+        ctx: ExprContext::Store,
+    }) = kind
+    {
+        return Some(*id);
+    }
+    if let NodeKind::Expr(Expr::Attribute {
+        value,
+        attr,
+        ctx: ExprContext::Store,
+    }) = kind
+    {
+        return is_owner(ast, *value).then_some(*attr);
+    }
+    captured(kind)
+}
+
+fn captured(kind: &NodeKind) -> Option<TextRange> {
+    if let NodeKind::ExceptHandler(ExceptHandler::ExceptHandler { name, .. })
+    | NodeKind::Pattern(Pattern::MatchAs { name, .. } | Pattern::MatchStar { name }) = kind
+    {
+        return *name;
+    }
+    None
+}
+
+fn is_owner(ast: &Ast, node: NodeId) -> bool {
+    matches!(
+        ast.kind(node),
+        NodeKind::Expr(Expr::Name { id, .. }) if matches!(ast.text(*id), "self" | "cls")
+    )
+}

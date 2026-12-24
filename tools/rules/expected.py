@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import re
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache, lru_cache
@@ -146,6 +147,43 @@ def except_star_block(difference: Difference) -> bool:
     return isinstance(block, ast.TryStar)
 
 
+SHAPED = re.compile(r"name (\S+) (?:is a single letter|welds )\b.*")
+
+
+def shaped_name(difference: Difference) -> str | None:
+    found = SHAPED.fullmatch(difference.message)
+    return None if found is None else found[1]
+
+
+@cache
+def parameters_below_their_signature(source: Path) -> set[tuple[str, int, int]]:
+    return {
+        (parameter.arg, node.lineno, parameter.lineno)
+        for node in ast.walk(ast.parse(source.read_bytes()))
+        if isinstance(node, (*FUNCTIONS, ast.Lambda))
+        for parameter in ast.walk(node.args)
+        if isinstance(parameter, ast.arg) and parameter.lineno != node.lineno
+    }
+
+
+def parameter_line(difference: Difference) -> bool:
+    place = 1 if difference.only_in == "reference" else 2
+    return any(
+        found[0] == shaped_name(difference) and found[place] == difference.line
+        for found in parameters_below_their_signature(difference.source)
+    )
+
+
+def name_as_written(difference: Difference) -> bool:
+    name = shaped_name(difference)
+    if name is None:
+        return False
+    if difference.only_in == "seedbed":
+        return unicodedata.normalize("NFKC", name) != name and name in source_line(difference)
+    words = re.findall(r"\w+", source_line(difference))
+    return any(word != name and unicodedata.normalize("NFKC", word) == name for word in words)
+
+
 EXPECTED: dict[str, dict[str, Predicate]] = {
     "blank-after-def": {
         "comment-in-the-gap": comment_in_the_gap,
@@ -158,5 +196,6 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
         "orelse-and-finalbody": list_the_reference_skips,
     },
     "function-size": {"names-of-a-nested-definition": direct_definition_names},
+    "names": {"name-as-written": name_as_written, "parameter-line": parameter_line},
     "no-comments": {"suppression-comment": suppression_comment},
 }
