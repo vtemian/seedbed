@@ -25,43 +25,33 @@ theorem ofName_eq (file : String) : ofName file = classify (pathChars file) := r
 theorem marker_cons (c : Char) (xs : List Char) :
     declarationMarker (c :: xs) =
       if (c :: xs).take 3 = ['.', 'd', '.'] then true else declarationMarker xs := by
-  rw [declarationMarker]
   split
-  · simp
+  · rename_i eq
+    have head := List.take_append_drop 3 (c :: xs)
+    rw [eq] at head
+    rw [← head]
+    rfl
   · rename_i h
-    split
-    · rename_i eq
-      cases xs with
-      | nil => contradiction
-      | cons a rest =>
-        cases rest with
-        | nil => contradiction
-        | cons b tail =>
-          simp at eq
-          rcases eq with ⟨rfl, rfl, rfl⟩
-          exact False.elim (h tail rfl)
-    · rfl
+    rw [declarationMarker]
+    intro tail hc hx
+    subst c xs
+    exact h rfl
 
 theorem authority_cons (c : Char) (xs : List Char) :
     urlAuthority (c :: xs) =
       if (c :: xs).take 3 = [':', '/', '/'] then !((c :: xs).drop 3).contains '/'
       else urlAuthority xs := by
-  rw [urlAuthority]
   split
-  · simp
+  · rename_i eq
+    have head := List.take_append_drop 3 (c :: xs)
+    rw [eq] at head
+    rw [← head]
+    rfl
   · rename_i h
-    split
-    · rename_i eq
-      cases xs with
-      | nil => contradiction
-      | cons a rest =>
-        cases rest with
-        | nil => contradiction
-        | cons b tail =>
-          simp at eq
-          rcases eq with ⟨rfl, rfl, rfl⟩
-          exact False.elim (h tail rfl)
-    · rfl
+    rw [urlAuthority]
+    intro tail hc hx
+    subst c xs
+    exact h rfl
 
 theorem root_cons (c : Char) (xs : List Char) :
     rootOnly (c :: xs) =
