@@ -2,7 +2,7 @@ use super::import_token::{self, Mode};
 use super::{Frame, JsxFrame, Reply, Step, cursor, failed, missing_expression, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
-use crate::parser::full::{Context, JsxEntry, Kind, Node, NodeId, Parser, Request};
+use crate::parser::full::{Context, JsxEntry, Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::jsx_delimiter::entry_goal;
 use crate::parser::primary::record;
 use crate::parser::rule::{NodeRule, Rule};
@@ -61,6 +61,10 @@ fn left(src: &[u8], state: &mut Parser, q: Request, form: Form) -> Result<Span, 
     Ok(span)
 }
 
+fn child_marker(item: Parsed) -> (Tag, usize) {
+    (Tag::Child(item.id), item.span.stop)
+}
+
 fn marker(
     src: &[u8],
     state: &mut Parser,
@@ -80,7 +84,7 @@ fn marker(
                 Err(e) => return Err(ParseError::Lexical(e)),
             };
             let item = record(state, q.context, t, Kind::DotDotDotToken)?;
-            Ok((Tag::Child(item.id), item.span.stop))
+            Ok(child_marker(item))
         }
     }
 }
