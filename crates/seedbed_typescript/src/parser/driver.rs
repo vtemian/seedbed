@@ -854,6 +854,9 @@ fn enter_statements(
         Rule::Node(NodeRule::ExportedDeclaration) => declaration::grouped(state, inner, true),
         Rule::Node(NodeRule::Declaration) => declaration_ahead::declaration(src, state.mode, inner),
         Rule::Node(NodeRule::Block) => block::start(src, state, inner),
+        Rule::Items(ItemsRule::File) => {
+            Step::Call(Rule::Items(ItemsRule::StatementList), inner, Frame::Forward)
+        }
         Rule::Items(ItemsRule::StatementList) => statements::start(state, inner),
         Rule::Node(NodeRule::CaseClause) => control::start(src, state, inner, control::Entry::Case),
         Rule::Node(NodeRule::DefaultClause) => {
@@ -1826,6 +1829,35 @@ mod tests {
             NodeRule::TupleElementType,
             &[NodeRule::RestType, NodeRule::OptionalType],
         );
+    }
+
+    #[test]
+    fn raw_file_forwards_the_statement_list_without_consuming_eof() {
+        let file = Rule::Items(crate::ItemsRule::File);
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut s = Parser::empty(mode);
+            assert!(matches!(
+                probe_incremental(b"/*", &mut s, request(1), file),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            assert_eq!(s.log.checkpoint(), 0);
+            let Ok(Value::Items(items)) = probe_incremental(b"; }", &mut s, request(64), file)
+            else {
+                panic!("expected the raw prefix before the closing brace")
+            };
+            assert_eq!((items.span.start, items.span.stop), (0, 1));
+            assert_eq!(items.values.len(), 1);
+            assert_eq!(s.log.checkpoint(), 1);
+            assert!(matches!(s.log.token(0).unwrap().kind, TokenKind::Semicolon));
+            let mut s = Parser::empty(mode);
+            let Ok(Value::Items(empty)) = probe_incremental(b"  ", &mut s, request(64), file)
+            else {
+                panic!("expected empty source elements")
+            };
+            assert!(empty.values.is_empty());
+            assert_eq!((empty.span.start, empty.span.stop), (0, 0));
+            assert_eq!(s.log.checkpoint(), 0);
+        }
     }
 
     #[test]
