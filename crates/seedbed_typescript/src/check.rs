@@ -36,7 +36,7 @@ fn attribute_name(src: &[u8], arena: &Arena, id: NodeId) -> Result<Option<Span>,
     Ok(Some(span))
 }
 
-fn same_name(src: &[u8], a: Span, b: Span) -> bool {
+pub(crate) fn same_name(src: &[u8], a: Span, b: Span) -> bool {
     src[a.start..a.stop] == src[b.start..b.stop]
 }
 
