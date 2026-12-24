@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverImportToken
 import Proofs.TypeScript.Parser.FullCheckedStop
+import Proofs.TypeScript.Parser.DriverPending
 import Spec.TypeScript.Full.AmbientModuleRun
 import Spec.TypeScript.RunHitLe
 open Aeneas Aeneas.Std Result
@@ -106,7 +107,7 @@ theorem Ready.body_spec (h : Ready src s t lead ctx id first) :
         rw [post.2, Full.ambientAfter]
         exact h.ending_spec u more post.1
       all_goals
-        simp only [resume, failed, Std.bind_ok, WP.spec_ok]
+        simp only [resume, WP.spec_ok]
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact post

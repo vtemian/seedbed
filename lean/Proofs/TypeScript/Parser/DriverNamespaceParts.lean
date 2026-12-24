@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverTypeDeclarationHead
 import Proofs.TypeScript.Parser.DriverCut
+import Proofs.TypeScript.Parser.DriverPending
 import Spec.TypeScript.Full.NamespaceBodyRun
 open Aeneas Aeneas.Std Result
 
@@ -89,8 +90,7 @@ theorem node_decoded (head : Head) (hc : head.lead.q.context = full.project ctx)
       ⟨⟨start, child.span.stop⟩, head.lead.q.context,
         .ModuleDeclaration id (some child.id) head.ns nested false⟩ =
       some (Full.Node.moduleNode ⟨start.val, body.span.stop⟩
-        {Full.Flags.ofContext ctx with namespaceKeyword := head.ns,
-          nestedNamespace := nested} item (some body)) := by
+        { Full.Flags.ofContext ctx with namespaceKeyword := head.ns, nestedNamespace := nested } item (some body)) := by
   obtain ⟨_, same, bodyHeld⟩ := held
   have limits := bodyHeld.bounds
   rw [same] at limits

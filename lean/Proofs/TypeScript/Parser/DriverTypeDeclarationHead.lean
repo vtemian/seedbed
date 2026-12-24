@@ -38,6 +38,10 @@ private theorem issue_spec (ctx : Initial.Context) (keyword : token.TokenKind) (
     cases (specToken x).precedingLineBreak <;> cases Full.typeParameterName ctx (specToken x) <;>
     simp [kw, eof, WP.spec_ok] <;> rfl
 
+private theorem quote_test {α : Type} (p q : Prop) [Decidable p] [Decidable q] (a b : α) :
+    (if p then if q then a else b else b) = if p ∧ q then a else b := by
+  by_cases hp : p <;> simp [hp]
+
 theorem head_any_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
@@ -76,7 +80,7 @@ theorem head_any_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (key
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok y =>
-      simp only [specScan, kind_eq, Std.bind_ok, Bool.and_eq_true, decide_eq_true_eq,
+      simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq, quote_test,
         show (specToken y).kind = specTokenKind y.kind by rfl,
         show specTokenKind .KwModule = .kwModule by rfl,
         show specTokenKind .StringLiteral = .stringLiteral by rfl]

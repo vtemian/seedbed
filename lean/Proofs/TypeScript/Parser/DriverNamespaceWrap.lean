@@ -51,8 +51,7 @@ private theorem Ready.loop_spec (h : Ready src s t head ctx lead names first)
       simpa using congrArg List.reverse prior
     step as ⟨p, hp⟩
     have eq : p = part := hp.trans key
-    subst p
-    rw [node_eq, Std.bind_ok]
+    rw [eq, node_eq, Std.bind_ok]
     have hd := node_decoded head h.context u part.id value (ident.grow more.2.2.1)
       child body held part.span.start (order.trans lo) true
     apply WP.spec_bind (push_spec more.2.1 h.width hd (full.decodeNode_span hd))
@@ -66,9 +65,8 @@ private theorem Ready.loop_spec (h : Ready src s t head ctx lead names first)
       rw [Full.Node.namespaceSegment, span]
       exact ⟨rfl, result.2⟩
     rw [endEq]
-    simpa only [Full.namespaceRoot, List.foldr_append, List.foldr_cons, List.foldr_nil,
-        Full.Node.namespaceSegment, Full.Node.moduleNode, Full.Node.span] using
-      ih out (more.trans ext) (by rw [same, seen]) p _ valid (lo.trans endEq.le) j index.le prev
+    simp only [Full.namespaceRoot, List.foldr_append, List.foldr_cons, List.foldr_nil]
+    exact ih out (more.trans ext) (by rw [same, seen]) p _ valid (lo.trans endEq.le) j index.le prev
 
 theorem Ready.finish_spec (h : Ready src s t head ctx lead names first)
     (u : full.Parser) (more : full.Extends t u) (tr : Initial.Derivation)
