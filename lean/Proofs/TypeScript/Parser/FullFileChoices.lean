@@ -52,7 +52,6 @@ theorem read_choices_spec (src : Slice U8) (kind : file.FileKind) (depth : Usize
       apply WP.spec_bind (file_module.parse_external_module_indicator_spec src selected valid parsed)
       rintro ⟨label, id⟩ ⟨same, _⟩
       step with parse_reparse_module_spec src selected valid parsed as ⟨plan, choice⟩
-      rw [WP.spec_ok]
       exact ⟨⟨f, parsed⟩, same, choice⟩
 
 theorem ChoicePost.enough {src : Source} {kind : file.FileKind} {depth : Nat}
