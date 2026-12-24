@@ -13,86 +13,95 @@ fn optional_many(role: usize, items: &Option<Items>) -> Field<'_> {
 }
 
 #[rustfmt::skip]
+#[expect(clippy::wildcard_enum_match_arm, reason = "Only the tokens in this Lean selector have tags")]
 fn select_keyword_type(key: TokenKind) -> Option<Tag> {
-    if matches!(key, TokenKind::KwAny) { return Some(Tag::AnyKeyword); }
-    if matches!(key, TokenKind::KwUnknown) { return Some(Tag::UnknownKeyword); }
-    if matches!(key, TokenKind::KwString) { return Some(Tag::StringKeyword); }
-    if matches!(key, TokenKind::KwNumber) { return Some(Tag::NumberKeyword); }
-    if matches!(key, TokenKind::KwBigint) { return Some(Tag::BigIntKeyword); }
-    if matches!(key, TokenKind::KwSymbol) { return Some(Tag::SymbolKeyword); }
-    if matches!(key, TokenKind::KwBoolean) { return Some(Tag::BooleanKeyword); }
-    if matches!(key, TokenKind::KwUndefined) { return Some(Tag::UndefinedKeyword); }
-    if matches!(key, TokenKind::KwNever) { return Some(Tag::NeverKeyword); }
-    if matches!(key, TokenKind::KwObject) { return Some(Tag::ObjectKeyword); }
-    if matches!(key, TokenKind::KwVoid) { return Some(Tag::VoidKeyword); }
-    None
+    match key {
+        TokenKind::KwAny => Some(Tag::AnyKeyword),
+        TokenKind::KwUnknown => Some(Tag::UnknownKeyword),
+        TokenKind::KwString => Some(Tag::StringKeyword),
+        TokenKind::KwNumber => Some(Tag::NumberKeyword),
+        TokenKind::KwBigint => Some(Tag::BigIntKeyword),
+        TokenKind::KwSymbol => Some(Tag::SymbolKeyword),
+        TokenKind::KwBoolean => Some(Tag::BooleanKeyword),
+        TokenKind::KwUndefined => Some(Tag::UndefinedKeyword),
+        TokenKind::KwNever => Some(Tag::NeverKeyword),
+        TokenKind::KwObject => Some(Tag::ObjectKeyword),
+        TokenKind::KwVoid => Some(Tag::VoidKeyword),
+        _ => None,
+    }
 }
 
 #[rustfmt::skip]
+#[expect(clippy::wildcard_enum_match_arm, reason = "Only the tokens in this Lean selector have tags")]
 fn select_modifier(key: TokenKind) -> Option<Tag> {
-    if matches!(key, TokenKind::KwAbstract) { return Some(Tag::AbstractKeyword); }
-    if matches!(key, TokenKind::KwAccessor) { return Some(Tag::AccessorKeyword); }
-    if matches!(key, TokenKind::KwAsync) { return Some(Tag::AsyncKeyword); }
-    if matches!(key, TokenKind::KwConst) { return Some(Tag::ConstKeyword); }
-    if matches!(key, TokenKind::KwDeclare) { return Some(Tag::DeclareKeyword); }
-    if matches!(key, TokenKind::KwDefault) { return Some(Tag::DefaultKeyword); }
-    if matches!(key, TokenKind::KwExport) { return Some(Tag::ExportKeyword); }
-    if matches!(key, TokenKind::KwIn) { return Some(Tag::InKeyword); }
-    if matches!(key, TokenKind::KwOut) { return Some(Tag::OutKeyword); }
-    if matches!(key, TokenKind::KwOverride) { return Some(Tag::OverrideKeyword); }
-    if matches!(key, TokenKind::KwPrivate) { return Some(Tag::PrivateKeyword); }
-    if matches!(key, TokenKind::KwProtected) { return Some(Tag::ProtectedKeyword); }
-    if matches!(key, TokenKind::KwPublic) { return Some(Tag::PublicKeyword); }
-    if matches!(key, TokenKind::KwReadonly) { return Some(Tag::ReadonlyKeyword); }
-    if matches!(key, TokenKind::KwStatic) { return Some(Tag::StaticKeyword); }
-    None
+    match key {
+        TokenKind::KwAbstract => Some(Tag::AbstractKeyword),
+        TokenKind::KwAccessor => Some(Tag::AccessorKeyword),
+        TokenKind::KwAsync => Some(Tag::AsyncKeyword),
+        TokenKind::KwConst => Some(Tag::ConstKeyword),
+        TokenKind::KwDeclare => Some(Tag::DeclareKeyword),
+        TokenKind::KwDefault => Some(Tag::DefaultKeyword),
+        TokenKind::KwExport => Some(Tag::ExportKeyword),
+        TokenKind::KwIn => Some(Tag::InKeyword),
+        TokenKind::KwOut => Some(Tag::OutKeyword),
+        TokenKind::KwOverride => Some(Tag::OverrideKeyword),
+        TokenKind::KwPrivate => Some(Tag::PrivateKeyword),
+        TokenKind::KwProtected => Some(Tag::ProtectedKeyword),
+        TokenKind::KwPublic => Some(Tag::PublicKeyword),
+        TokenKind::KwReadonly => Some(Tag::ReadonlyKeyword),
+        TokenKind::KwStatic => Some(Tag::StaticKeyword),
+        _ => None,
+    }
 }
 
 #[rustfmt::skip]
+#[expect(clippy::wildcard_enum_match_arm, reason = "Only the tokens in this Lean selector have tags")]
 fn select_operator(key: TokenKind) -> Option<Tag> {
-    if matches!(key, TokenKind::Power) { return Some(Tag::AsteriskAsteriskToken); }
-    if matches!(key, TokenKind::Star) { return Some(Tag::AsteriskToken); }
-    if matches!(key, TokenKind::Slash) { return Some(Tag::SlashToken); }
-    if matches!(key, TokenKind::Percent) { return Some(Tag::PercentToken); }
-    if matches!(key, TokenKind::Plus) { return Some(Tag::PlusToken); }
-    if matches!(key, TokenKind::Minus) { return Some(Tag::MinusToken); }
-    if matches!(key, TokenKind::LeftShift) { return Some(Tag::LessThanLessThanToken); }
-    if matches!(key, TokenKind::RightShift) { return Some(Tag::GreaterThanGreaterThanToken); }
-    if matches!(key, TokenKind::UnsignedRightShift) { return Some(Tag::GreaterThanGreaterThanGreaterThanToken); }
-    if matches!(key, TokenKind::Less) { return Some(Tag::LessThanToken); }
-    if matches!(key, TokenKind::Greater) { return Some(Tag::GreaterThanToken); }
-    if matches!(key, TokenKind::LessEqual) { return Some(Tag::LessThanEqualsToken); }
-    if matches!(key, TokenKind::GreaterEqual) { return Some(Tag::GreaterThanEqualsToken); }
-    if matches!(key, TokenKind::KwInstanceof) { return Some(Tag::InstanceOfKeyword); }
-    if matches!(key, TokenKind::KwIn) { return Some(Tag::InKeyword); }
-    if matches!(key, TokenKind::EqualEqual) { return Some(Tag::EqualsEqualsToken); }
-    if matches!(key, TokenKind::NotEqual) { return Some(Tag::ExclamationEqualsToken); }
-    if matches!(key, TokenKind::StrictEqual) { return Some(Tag::EqualsEqualsEqualsToken); }
-    if matches!(key, TokenKind::StrictNotEqual) { return Some(Tag::ExclamationEqualsEqualsToken); }
-    if matches!(key, TokenKind::Ampersand) { return Some(Tag::AmpersandToken); }
-    if matches!(key, TokenKind::Caret) { return Some(Tag::CaretToken); }
-    if matches!(key, TokenKind::Bar) { return Some(Tag::BarToken); }
-    if matches!(key, TokenKind::LogicalAnd) { return Some(Tag::AmpersandAmpersandToken); }
-    if matches!(key, TokenKind::LogicalOr) { return Some(Tag::BarBarToken); }
-    if matches!(key, TokenKind::Nullish) { return Some(Tag::QuestionQuestionToken); }
-    if matches!(key, TokenKind::Comma) { return Some(Tag::CommaToken); }
-    if matches!(key, TokenKind::Equal) { return Some(Tag::EqualsToken); }
-    if matches!(key, TokenKind::PlusAssign) { return Some(Tag::PlusEqualsToken); }
-    if matches!(key, TokenKind::MinusAssign) { return Some(Tag::MinusEqualsToken); }
-    if matches!(key, TokenKind::StarAssign) { return Some(Tag::AsteriskEqualsToken); }
-    if matches!(key, TokenKind::PowerAssign) { return Some(Tag::AsteriskAsteriskEqualsToken); }
-    if matches!(key, TokenKind::SlashAssign) { return Some(Tag::SlashEqualsToken); }
-    if matches!(key, TokenKind::PercentAssign) { return Some(Tag::PercentEqualsToken); }
-    if matches!(key, TokenKind::LeftShiftAssign) { return Some(Tag::LessThanLessThanEqualsToken); }
-    if matches!(key, TokenKind::RightShiftAssign) { return Some(Tag::GreaterThanGreaterThanEqualsToken); }
-    if matches!(key, TokenKind::UnsignedRightShiftAssign) { return Some(Tag::GreaterThanGreaterThanGreaterThanEqualsToken); }
-    if matches!(key, TokenKind::AmpersandAssign) { return Some(Tag::AmpersandEqualsToken); }
-    if matches!(key, TokenKind::BarAssign) { return Some(Tag::BarEqualsToken); }
-    if matches!(key, TokenKind::CaretAssign) { return Some(Tag::CaretEqualsToken); }
-    if matches!(key, TokenKind::LogicalAndAssign) { return Some(Tag::AmpersandAmpersandEqualsToken); }
-    if matches!(key, TokenKind::LogicalOrAssign) { return Some(Tag::BarBarEqualsToken); }
-    if matches!(key, TokenKind::NullishAssign) { return Some(Tag::QuestionQuestionEqualsToken); }
-    None
+    match key {
+        TokenKind::Power => Some(Tag::AsteriskAsteriskToken),
+        TokenKind::Star => Some(Tag::AsteriskToken),
+        TokenKind::Slash => Some(Tag::SlashToken),
+        TokenKind::Percent => Some(Tag::PercentToken),
+        TokenKind::Plus => Some(Tag::PlusToken),
+        TokenKind::Minus => Some(Tag::MinusToken),
+        TokenKind::LeftShift => Some(Tag::LessThanLessThanToken),
+        TokenKind::RightShift => Some(Tag::GreaterThanGreaterThanToken),
+        TokenKind::UnsignedRightShift => Some(Tag::GreaterThanGreaterThanGreaterThanToken),
+        TokenKind::Less => Some(Tag::LessThanToken),
+        TokenKind::Greater => Some(Tag::GreaterThanToken),
+        TokenKind::LessEqual => Some(Tag::LessThanEqualsToken),
+        TokenKind::GreaterEqual => Some(Tag::GreaterThanEqualsToken),
+        TokenKind::KwInstanceof => Some(Tag::InstanceOfKeyword),
+        TokenKind::KwIn => Some(Tag::InKeyword),
+        TokenKind::EqualEqual => Some(Tag::EqualsEqualsToken),
+        TokenKind::NotEqual => Some(Tag::ExclamationEqualsToken),
+        TokenKind::StrictEqual => Some(Tag::EqualsEqualsEqualsToken),
+        TokenKind::StrictNotEqual => Some(Tag::ExclamationEqualsEqualsToken),
+        TokenKind::Ampersand => Some(Tag::AmpersandToken),
+        TokenKind::Caret => Some(Tag::CaretToken),
+        TokenKind::Bar => Some(Tag::BarToken),
+        TokenKind::LogicalAnd => Some(Tag::AmpersandAmpersandToken),
+        TokenKind::LogicalOr => Some(Tag::BarBarToken),
+        TokenKind::Nullish => Some(Tag::QuestionQuestionToken),
+        TokenKind::Comma => Some(Tag::CommaToken),
+        TokenKind::Equal => Some(Tag::EqualsToken),
+        TokenKind::PlusAssign => Some(Tag::PlusEqualsToken),
+        TokenKind::MinusAssign => Some(Tag::MinusEqualsToken),
+        TokenKind::StarAssign => Some(Tag::AsteriskEqualsToken),
+        TokenKind::PowerAssign => Some(Tag::AsteriskAsteriskEqualsToken),
+        TokenKind::SlashAssign => Some(Tag::SlashEqualsToken),
+        TokenKind::PercentAssign => Some(Tag::PercentEqualsToken),
+        TokenKind::LeftShiftAssign => Some(Tag::LessThanLessThanEqualsToken),
+        TokenKind::RightShiftAssign => Some(Tag::GreaterThanGreaterThanEqualsToken),
+        TokenKind::UnsignedRightShiftAssign => Some(Tag::GreaterThanGreaterThanGreaterThanEqualsToken),
+        TokenKind::AmpersandAssign => Some(Tag::AmpersandEqualsToken),
+        TokenKind::BarAssign => Some(Tag::BarEqualsToken),
+        TokenKind::CaretAssign => Some(Tag::CaretEqualsToken),
+        TokenKind::LogicalAndAssign => Some(Tag::AmpersandAmpersandEqualsToken),
+        TokenKind::LogicalOrAssign => Some(Tag::BarBarEqualsToken),
+        TokenKind::NullishAssign => Some(Tag::QuestionQuestionEqualsToken),
+        _ => None,
+    }
 }
 
 #[rustfmt::skip]
