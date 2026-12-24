@@ -87,6 +87,10 @@ heritage/heritage_check__25.ts	ts	class_declaration.class	heritage_check.trailin
 heritage/heritage_check__26.ts	ts	class_declaration.class	heritage_check.trailing_comma	pass
 heritage/heritage_check__27.tsx	tsx	class_declaration.class	heritage_check.trailing_comma	20:21
 heritage/heritage_check__28.tsx	tsx	class_declaration.class	heritage_check.trailing_comma	pass
+heritage/heritage_check__29.ts	ts	class_declaration.class	heritage_check.implements_name	19:28
+heritage/heritage_check__30.ts	ts	class_declaration.class	heritage_check.implements_name	pass
+heritage/heritage_check__31.tsx	tsx	class_declaration.class	heritage_check.implements_name	19:28
+heritage/heritage_check__32.tsx	tsx	class_declaration.class	heritage_check.implements_name	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
