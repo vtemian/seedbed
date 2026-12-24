@@ -222,3 +222,7 @@ index/index_check__15.tsx	tsx	index_signature.brackets	index_check.untyped	9:10
 index/index_check__16.tsx	tsx	index_signature.brackets	index_check.untyped	pass
 index/index_check__17.tsx	tsx	index_signature.brackets	index_check.result	8:18
 index/index_check__18.tsx	tsx	index_signature.brackets	index_check.result	pass
+flow/switch__1.ts	ts	switch_statement.switch	switch.duplicate_default	18:33
+flow/switch__2.ts	ts	switch_statement.switch	switch.duplicate_default	pass
+flow/switch__1.tsx	tsx	switch_statement.switch	switch.duplicate_default	18:33
+flow/switch__2.tsx	tsx	switch_statement.switch	switch.duplicate_default	pass
