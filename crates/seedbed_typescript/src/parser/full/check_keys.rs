@@ -160,7 +160,7 @@ fn refill(src: &[u8], form: Form, pos: usize, stop: usize) -> Option<(Piece, usi
             let Some(u) = replay_unit(src, pos, stop) else {
                 return None;
             };
-            Some((piece(utf16(u.value)), u.next))
+            Some((piece(&utf16(u.value)), u.next))
         }
         Form::Quoted(quote) => {
             let Some(u) = replay_string_unit(src, pos, stop, quote) else {
