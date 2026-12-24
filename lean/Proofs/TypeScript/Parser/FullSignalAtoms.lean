@@ -57,8 +57,7 @@ theorem meta_property_eq (src : Slice U8) (n : full.Node) (id : NodeId)
   · simp only [kw, decide_true, ↓reduceIte]
     cases r with
     | mk _ _ label _ _ _ _ =>
-      cases label <;> simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte,
-        file_hints.defer_eq, metaRow, localHint, kw] <;> rfl
+      cases label <;> simp [Std.bind_ok, file_hints.defer_eq, metaRow, localHint, kw, Tag.view] <;> rfl
   · simp [metaRow, localHint, kw, Flow.zero]
 
 def paramRow (a : Bool) (m tail : Flow) (yes : Bool) : Row :=

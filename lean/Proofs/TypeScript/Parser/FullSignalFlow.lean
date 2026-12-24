@@ -53,7 +53,9 @@ theorem view_imported (out : full.Table) (x : Flow) :
 theorem first_eq (a b : Option NodeId) : first a b = ok (a <|> b) := by
   cases a <;> rfl
 
-theorem empty_eq : empty = ok Flow.zero := rfl
+theorem empty_eq : empty = ok Flow.zero := by
+  rw [empty, file_hints.empty_eq, Std.bind_ok]
+  rfl
 
 theorem join_eq (a b : Flow) : join a b = ok (a.combine b) := by
   cases a with

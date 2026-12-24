@@ -41,19 +41,19 @@ def maybe (t : Table) (fn : Row → Flow) (i : Option NodeId) : Flow :=
 
 theorem at_optional (t : Table) (i : Option NodeId) : t.optional i = ok (maybe t Row.useChild i) := by
   cases i with
-  | none => rfl
+  | none => exact empty_eq
   | some i => exact at_child t i
 
 theorem at_optional_name (t : Table) (i : Option NodeId) :
     t.optional_name i = ok (maybe t Row.useName i) := by
   cases i with
-  | none => rfl
+  | none => exact empty_eq
   | some i => exact at_name t i
 
 theorem at_optional_body (t : Table) (i : Option NodeId) :
     t.optional_body i = ok (maybe t Row.useBody i) := by
   cases i with
-  | none => rfl
+  | none => exact empty_eq
   | some i => exact at_body t i
 
 def collect (t : Table) (xs : List NodeId) (acc : Flow) : Flow :=
@@ -88,7 +88,7 @@ theorem at_items (t : Table) (xs : Items) : t.items xs = ok (bundle t xs) := by
 theorem at_optional_items (t : Table) (xs : Option Items) :
     t.optional_items xs = ok (optBundle t xs) := by
   cases xs with
-  | none => rfl
+  | none => exact empty_eq
   | some a => exact at_items t a
 
 def finds (decl : Bool) (k : ReadTag) : Bool :=
