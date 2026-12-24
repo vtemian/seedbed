@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Combinators
 import Spec.TypeScript.Full.Incremental
 
@@ -33,27 +35,27 @@ theorem bind_typeParamToken {α : Type} (f : Node → α) (label : String) (pos 
     simp only [typeParamToken, bindReply, typeParamTyped]
     cases next (f n) stop <;> rfl
 
-def parameterDefaultReply (src : Source) (ctx : Context) (pos : Nat) (read : Nat → Reply Node) :
+def parameterDefaultReply (src : Read.Input) (ctx : Context) (pos : Nat) (read : Nat → Reply Node) :
     Reply (Option Node) :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .equal then typeParamToken some "default" pos t (read t.span.stop)
     else .hit none pos {}
 
-theorem eval_opt_parameterDefault {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} :
-    eval src call ctx pos (opt parameterDefault) =
+theorem eval_opt_parameterDefault {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} :
+    Doc.eval src.entry src.bytes call ctx pos (opt parameterDefault) =
       parameterDefaultReply src ctx pos (call .type ctx) := by
-  rw [eval_opt, parameterDefault, eval_tag, ite_eq_left (by rfl), eval, eval, tok, eval,
+  rw [Doc.eval_opt, parameterDefault, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, tok, Doc.eval,
     parameterDefaultReply]
-  cases scan src pos .normal ctx.mode with
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = .equal
     case neg => simp [hk, markReply, optReply]
     have ne : t.kind ≠ .eof := by rw [hk]; decide
     simp only [ite_eq_left (And.intro hk ne), ite_eq_left hk]
-    rw [eval_cut, eval_ref]
+    rw [Doc.eval_cut, Doc.eval_ref]
     cases call .type ctx t.span.stop with
     | fail why => cases why <;> rfl
     | hit => rfl

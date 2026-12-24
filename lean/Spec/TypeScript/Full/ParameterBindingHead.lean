@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ParameterEval
 
 namespace Spec.TypeScript.Full
@@ -29,14 +31,14 @@ def parameterPair (dots : Option Node) (first : Derivation) (child : Reply Node)
   | .fail why => .fail why
   | .hit name stop last => .hit (dots, name) stop (first.append last)
 
-def parameterReadHead (src : Source) (call : Call Value) (ctx : Context) (pos : Nat)
+def parameterReadHead (src : Read.Input) (call : Call Value) (ctx : Context) (pos : Nat)
     (rest : Reply Node) : Reply (Option Node × Node) :=
   match rest with
   | .fail .miss =>
     parameterPair none {} (parameterLookup ctx (call .binding_name ctx pos) (call .private_name ctx pos))
   | .fail why => .fail why
   | .hit dots q first =>
-    match scan src q .normal ctx.mode with
+    match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal with
     | .error e => .fail (.lexical e)
     | .ok t =>
       if parameterLead ctx t.kind then
@@ -44,27 +46,27 @@ def parameterReadHead (src : Source) (call : Call Value) (ctx : Context) (pos : 
           (parameterLookup ctx (call .binding_name ctx q) (call .private_name ctx q)))
       else .fail (.syntaxError t.span.start)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat}
 
 theorem eval_parameterLookup :
-    eval src call ctx pos parameterName =
+    Doc.eval src.entry src.bytes call ctx pos parameterName =
       parameterLookup ctx (call .binding_name ctx pos) (call .private_name ctx pos) := by
-  rw [parameterName, eval_choice, eval_ref, parameterLookup]
+  rw [parameterName, Doc.eval_choice, Doc.eval_ref, parameterLookup]
   congr 1
   cases probe : ctx.flags.typeProbe with
-  | false => simp [eval, probe]
+  | false => simp [Doc.eval, probe]
   | true =>
-    cases h : call .private_name ctx pos <;> simp [eval, probe, h, Derivation.append]
+    cases h : call .private_name ctx pos <;> simp [Doc.eval, probe, h, Derivation.append]
 
 private theorem eval_parameterRequired :
-    cutReply pos (eval src call ctx pos requiredBindingName) =
-      match scan src pos .normal ctx.mode with
+    cutReply pos (Doc.eval src.entry src.bytes call ctx pos requiredBindingName) =
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok t =>
-        if parameterLead ctx t.kind then parameterRequired ctx pos (eval src call ctx pos parameterName)
+        if parameterLead ctx t.kind then parameterRequired ctx pos (Doc.eval src.entry src.bytes call ctx pos parameterName)
         else .fail (.syntaxError t.span.start) := by
-  rw [requiredBindingName, eval, eval, eval, eval]
-  cases scan src pos .normal ctx.mode with
+  rw [requiredBindingName, Doc.eval, Doc.eval, Doc.eval, Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases valid : parameterLead ctx t.kind = true
@@ -72,8 +74,8 @@ private theorem eval_parameterRequired :
       unfold parameterLead at valid ⊢
       simp [valid, cutReply]
     unfold parameterLead at valid ⊢
-    simp only [ite_eq_left valid, eval_choice, missingParameterName_result]
-    cases eval src call ctx pos parameterName with
+    simp only [ite_eq_left valid, Doc.eval_choice, missingParameterName_result]
+    cases Doc.eval src.entry src.bytes call ctx pos parameterName with
     | hit => rfl
     | fail why =>
       cases why
@@ -83,19 +85,19 @@ private theorem eval_parameterRequired :
       all_goals rfl
 
 theorem eval_parameterReadHead :
-    eval src call ctx pos parameterHead =
+    Doc.eval src.entry src.bytes call ctx pos parameterHead =
       parameterReadHead src call ctx pos (call .rest_parameter ctx pos) := by
-  rw [parameterHead, eval_choice, eval, eval, eval_ref, parameterReadHead.eq_def]
+  rw [parameterHead, Doc.eval_choice, Doc.eval, Doc.eval, Doc.eval_ref, parameterReadHead.eq_def]
   cases call .rest_parameter ctx pos with
   | fail why =>
     cases why
     case miss =>
-      simp only [choiceReply, eval, eval_parameterLookup]
+      simp only [choiceReply, Doc.eval, eval_parameterLookup (src := src)]
       cases parameterLookup ctx (call .binding_name ctx pos) (call .private_name ctx pos) <;> rfl
     all_goals rfl
   | hit dots q tr =>
-    simp only [eval_cut, eval_parameterRequired, eval_parameterLookup]
-    cases scan src q .normal ctx.mode with
+    simp only [Doc.eval_cut, eval_parameterRequired (src := src), eval_parameterLookup (src := src)]
+    cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal with
     | error => rfl
     | ok t =>
       by_cases good : parameterLead ctx t.kind = true

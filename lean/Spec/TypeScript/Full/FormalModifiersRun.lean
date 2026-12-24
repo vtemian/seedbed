@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ParameterEval
 
 namespace Spec.TypeScript.Full
@@ -8,31 +10,31 @@ def formalLead (ctx : Context) (kind : TokenKind) : Bool :=
   ctx.flags.typeProbe || NameRole.ordinary.accepts kind || kind == .leftBracket ||
     kind == .leftBrace || kind == .kwThis || kind == .ellipsis
 
-def formalModifiersReply (src : Source) (ctx : Context) (pos : Nat)
+def formalModifiersReply (src : Read.Input) (ctx : Context) (pos : Nat)
     (groups : Reply (Items Node)) : Reply (Items Node × Token) :=
   match groups with
   | .fail why => .fail why
   | .hit mods q first =>
-    match scan src q .normal ctx.mode with
+    match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal with
     | .error e => .fail (.lexical e)
     | .ok t =>
       if formalLead ctx t.kind then
         .hit (mods, t) q { first with marks := ⟨.parameter, "modifiers", pos, q⟩ :: first.marks }
       else .fail (.syntaxError (if t.kind == .eof then mods.span.stop else t.span.start))
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos q : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos q : Nat}
 
 theorem eval_formalModifiers :
-    eval src call ctx pos formalModifiers =
+    Doc.eval src.entry src.bytes call ctx pos formalModifiers =
       formalModifiersReply src ctx pos
-        (eval src call (ctx.enter .parameterModifiers) pos (modifierGroups (r := .parameter))) := by
+        (Doc.eval src.entry src.bytes call (ctx.enter .parameterModifiers) pos (modifierGroups (r := .parameter))) := by
   unfold formalModifiersReply
-  rw [formalModifiers, eval_tag, ite_eq_left (by rfl), eval, eval, eval_within]
-  cases eval src call (ctx.enter .parameterModifiers) pos (modifierGroups (r := .parameter)) with
+  rw [formalModifiers, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, Doc.eval_within]
+  cases Doc.eval src.entry src.bytes call (ctx.enter .parameterModifiers) pos (modifierGroups (r := .parameter)) with
   | fail => rfl
   | hit mods next first =>
-    simp only [eval]
-    cases scan src next .normal ctx.mode with
+    simp only [Doc.eval]
+    cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes next .normal with
     | error => rfl
     | ok t =>
       cases accept : formalLead ctx t.kind <;>
@@ -42,7 +44,7 @@ theorem eval_formalModifiers :
 
 theorem formalModifiersReply_scan {groups : Reply (Items Node)} {mods : Items Node} {t : Token}
     {first : Derivation} (hit : formalModifiersReply src ctx pos groups = .hit (mods, t) q first) :
-    scan src q .normal ctx.mode = .ok t := by
+    Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal = .ok t := by
   unfold formalModifiersReply at hit
   split at hit
   · contradiction
