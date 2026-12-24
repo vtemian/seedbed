@@ -61,7 +61,6 @@ decorator_check.overload
 decorator_check.placement
 directives.directive_statement
 directives.non_simple_parameter
-enum_member_check.private_name
 field_check.abstract_initializer
 field_check.constructor_name
 field_check.definite_context

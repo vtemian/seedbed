@@ -182,6 +182,7 @@ entity_name.qualified	seedbed_typescript.parser.entity.parse_entity_name
 entity_name.type_dot	seedbed_typescript.parser.entity.parse_entity_name
 enum_declaration.enum	seedbed_typescript.parser.recursive.parse_enum_declaration
 enum_member.named	seedbed_typescript.parser.recursive.parse_enum_member
+enum_member_check.private_name	seedbed_typescript.check.check_enum_member_check
 equality.equal	seedbed_typescript.parser.recursive.parse_equality
 equality.not_equal	seedbed_typescript.parser.recursive.parse_equality
 equality.operand	seedbed_typescript.parser.recursive.parse_equality

@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Check.Preservation
 import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
+import Proofs.TypeScript.Parser.FullCheckRead
 import Proofs.TypeScript.Lexical.Decimal
 import Proofs.TypeScript.Lexical.Digits
 import Proofs.TypeScript.Lexical.Escape
@@ -1681,6 +1682,38 @@ theorem coverage.parse_file_correct : ∀ (src : Slice U8) (mode : token.Mode)
     parser.file.parse src mode ⦃ r =>
       parser.file.FileResult (specSource src) (parseFile (specSource src) (specMode mode)) r ⦄ :=
   @parser.file.parse_file_correct
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_enum_member_check : ∀ {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (_ : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At src x h n),
+    check.check_enum_member_check x h ⦃ r => r.map specSpan = n.privateEnumName ⦄ :=
+  @check.check_enum_member_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.full_check_run : ∀ (src : Slice U8) (x : source_file.SourceFile) (limit : Usize)
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : Full.parseFile (specSource src) kind.spec = .ok f)
+    (_ : x.Valid (specSource src) kind f),
+    parser.full.checked.run src x limit ⦃ r => check_stack.CheckedPost limit.val f
+      (Full.parseCheckedActive Full.EnumCheck.active (specSource src) kind.spec) r ⦄ :=
+  @parser.full.checked.full_check_run_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.full_check_limit : ∀ (src : Slice U8) (x : source_file.SourceFile)
+    (limit : Usize) {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f),
+    parser.full.checked.run src x limit ⦃ r =>
+      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.EnumCheck.active
+        f.env f.tree)) ↔ ∀ v ∈ f.tree.visits [], v.path.length ≤ limit.val ⦄ :=
+  @parser.full.checked.full_check_limit
+
+theorem coverage.full_check_read : ∀ (src : Slice U8) (kind : parser.full.file.FileKind)
+    (depth limit : Usize) (_ : U32.max < Usize.max),
+    parser.full.checked.read src kind depth limit ⦃ r =>
+      parser.full.checked.ReadPost src kind depth limit r ⦄ :=
+  @parser.full.checked.full_check_read_spec
 
 open Spec.TypeScript in
 theorem coverage.check_duplicate_jsx_attribute : ∀ (src : Slice U8) {a : tree.Arena}

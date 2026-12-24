@@ -324,6 +324,8 @@ def implementations : List Implementation :=
     `seedbed_typescript.parser.full.pragma.entry.parse_amd_directive⟩,
    ⟨.source_file, Spec.TypeScript.Rule.choices .source_file,
     `seedbed_typescript.parser.full.source_file.parse_source_file⟩,
+   ⟨.enum_member_check, [⟨"private_name", by decide⟩],
+    `seedbed_typescript.check.check_enum_member_check⟩,
    ⟨.duplicate_jsx_attribute, [⟨"repeated_name", by decide⟩],
     `seedbed_typescript.check.check_duplicate_jsx_attribute⟩]
 
@@ -800,6 +802,14 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Parser.ParseCorrect, `seedbed_typescript.coverage.parse_file_limits⟩,
    ⟨none, `seedbed_typescript.parser.file.parse_file_correct,
     `Proofs.TypeScript.Parser.ParseCorrect, `seedbed_typescript.coverage.parse_file_correct⟩,
+   ⟨some (.whole .enum_member_check), `seedbed_typescript.check.check_enum_member_check_spec,
+    `Proofs.TypeScript.Parser.FullCheckActive, `seedbed_typescript.coverage.check_enum_member_check⟩,
+   ⟨none, `seedbed_typescript.parser.full.checked.full_check_run_spec,
+    `Proofs.TypeScript.Parser.FullCheckActive, `seedbed_typescript.coverage.full_check_run⟩,
+   ⟨none, `seedbed_typescript.parser.full.checked.full_check_limit,
+    `Proofs.TypeScript.Parser.FullCheckActive, `seedbed_typescript.coverage.full_check_limit⟩,
+   ⟨none, `seedbed_typescript.parser.full.checked.full_check_read_spec,
+    `Proofs.TypeScript.Parser.FullCheckRead, `seedbed_typescript.coverage.full_check_read⟩,
    ⟨some (.whole .duplicate_jsx_attribute), `seedbed_typescript.check.check_duplicate_jsx_attribute_spec,
     `Proofs.TypeScript.Check.Attributes, `seedbed_typescript.coverage.check_duplicate_jsx_attribute⟩,
    ⟨none, `seedbed_typescript.check.check_correct,

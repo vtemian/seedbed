@@ -213,6 +213,10 @@ file.elements	seedbed_typescript.parser.file.parse_file_spec	Proofs.TypeScript.P
 -	seedbed_typescript.parser.file.parse_total	Proofs.TypeScript.Parser.ParseCorrect	seedbed_typescript.coverage.parse_total
 -	seedbed_typescript.parser.file.parse_file_limits	Proofs.TypeScript.Parser.ParseCorrect	seedbed_typescript.coverage.parse_file_limits
 -	seedbed_typescript.parser.file.parse_file_correct	Proofs.TypeScript.Parser.ParseCorrect	seedbed_typescript.coverage.parse_file_correct
+enum_member_check	seedbed_typescript.check.check_enum_member_check_spec	Proofs.TypeScript.Parser.FullCheckActive	seedbed_typescript.coverage.check_enum_member_check
+-	seedbed_typescript.parser.full.checked.full_check_run_spec	Proofs.TypeScript.Parser.FullCheckActive	seedbed_typescript.coverage.full_check_run
+-	seedbed_typescript.parser.full.checked.full_check_limit	Proofs.TypeScript.Parser.FullCheckActive	seedbed_typescript.coverage.full_check_limit
+-	seedbed_typescript.parser.full.checked.full_check_read_spec	Proofs.TypeScript.Parser.FullCheckRead	seedbed_typescript.coverage.full_check_read
 duplicate_jsx_attribute	seedbed_typescript.check.check_duplicate_jsx_attribute_spec	Proofs.TypeScript.Check.Attributes	seedbed_typescript.coverage.check_duplicate_jsx_attribute
 -	seedbed_typescript.check.check_correct	Proofs.TypeScript.Check.Correct	seedbed_typescript.coverage.check_correct
 -	seedbed_typescript.check.check_same_meaning	Proofs.TypeScript.Check.Visibility	seedbed_typescript.coverage.check_same_meaning
