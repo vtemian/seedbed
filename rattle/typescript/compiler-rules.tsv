@@ -88,7 +88,7 @@ parseImportOrExportSpecifier	mapped	parse_specifier	-
 parseImportSpecifier	mapped	parse_specifier	-
 parseImportType	mapped	parse_reference,parse_attributes,parse_attribute_list	-
 parseIndexSignatureDeclaration	mapped	parse_index_signature	-
-parseInferType	mapped	parse_infer	-
+parseInferType	mapped	parse_operand,parse_infer	-
 parseInitializer	mapped	initializer	-
 parseInterfaceDeclaration	mapped	type_declaration	-
 parseIntersectionTypeOrHigher	mapped	parse_intersection	-
@@ -214,7 +214,7 @@ parseTypeOperator	mapped	parse_operand	-
 parseTypeOperatorOrHigher	mapped	parse_operand	-
 parseTypeOrTypePredicate	mapped	parse_return_type	-
 parseTypeParameter	mapped	type_parameter_head,type_parameter_tail,expression_constraint,parse_type_parameters	-
-parseTypeParameterOfInferType	mapped	parse_infer	-
+parseTypeParameterOfInferType	mapped	parse_infer,entity_head,infer_bound	-
 parseTypeParameters	mapped	parse_type_parameters	-
 parseTypePredicatePrefix	mapped	parse_return_type	-
 parseTypeQuery	mapped	parse_reference	-

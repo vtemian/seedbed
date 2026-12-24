@@ -344,6 +344,64 @@ function evidencePredicates(productions) {
   const proofs = []
   for (const [name, { grammar, contract, goal, projection, flag, kind, fixed = [] }] of productions) {
     modules.add(grammar)
+    if (grammar === 'OperandProduction') {
+      modules.add('OperandResult')
+      proofs.push('',
+        'pub parseTypeOperatorOrHigher : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →',
+        '    (OperandProduction.Execution cap mode a b r ↔ OperandProduction.Meaning cap mode a b r) ×',
+        '    (OperandResult.Result cap mode a b r → OperandProduction.Meaning cap mode a b r)',
+        'parseTypeOperatorOrHigher {cap} = (OperandProduction.agreement cap, λ d. d.0.0.0)')
+      continue
+    }
+    if (grammar === 'OperatorBranch') {
+      modules.add('OperandProduction')
+      modules.add('OperandResult')
+      proofs.push('',
+        'pub parseTypeOperator : {cap k : ℕ} {mode : Bool} {a b : Parser} {r : Step} →',
+        '    OperatorBranch.Guard cap k a →',
+        '    (OperandProduction.Execution cap mode a b r ↔ OperatorBranch.Meaning cap k mode a b r) ×',
+        '    (OperandResult.Result cap mode a b r → OperatorBranch.Meaning cap k mode a b r)',
+        'parseTypeOperator {cap} h = (OperatorBranch.agreement cap h, OperatorBranch.actual cap h)')
+      continue
+    }
+    if (grammar === 'PostfixProduction') {
+      for (const mod of ['OperandProduction', 'OperandResult', 'IndexProduction']) modules.add(mod)
+      proofs.push('',
+        'pub parsePostfixTypeOrHigher : {cap : ℕ} {mode : Bool} {m : Mark} {a b : Parser} {r : Step} →',
+        '    (PostfixProduction.Plain cap a →',
+        '        (OperandProduction.Execution cap mode a b r ↔ PostfixProduction.Meaning cap a b r) ×',
+        '        (OperandResult.Result cap mode a b r → PostfixProduction.Meaning cap a b r) ×',
+        '        (OperandProduction.Execution cap mode a b r ↔ OperandProduction.Execution cap true a b r)) ×',
+        '    (IndexProduction.Execution cap m a b r ↔ IndexProduction.Meaning cap m a b r) ×',
+        '    (IndexProduction.Result cap m a b r → IndexProduction.Meaning cap m a b r)',
+        'parsePostfixTypeOrHigher {cap} =',
+        '    (λ h. (OperandProduction.postfix-rule cap h, λ d. OperandProduction.selected cap h d.0.0.0,',
+        '        OperandProduction.independent cap h), IndexProduction.agreement, λ d. d.0.0.0)')
+      continue
+    }
+    if (grammar === 'InferProduction') {
+      for (const mod of ['OperandProduction', 'OperatorBranch', 'CompilerLookahead', 'InferResult']) modules.add(mod)
+      proofs.push('',
+        'pub parseInferType : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →',
+        '    (a.token.kind ≡ CompilerLookahead.type_infer →',
+        '        (OperandProduction.Execution cap mode a b r ↔ InferProduction.Execution cap mode a b r)) ×',
+        '    (InferProduction.Execution cap mode a b r ↔ InferProduction.Meaning cap mode a b r) ×',
+        '    (InferResult.Result cap mode a b r → InferProduction.Meaning cap mode a b r)',
+        'parseInferType {cap} = (OperatorBranch.inference cap, InferProduction.agreement cap, λ d. d.0.0.0)')
+      continue
+    }
+    if (grammar === 'InferSite') {
+      for (const mod of ['InferProduction', 'InferResult', 'InferAgreement', 'InferBoundResult']) modules.add(mod)
+      proofs.push('',
+        'pub parseTypeParameterOfInferType : {cap : ℕ} {mode : Bool} {a p b : Parser} {r : Step} →',
+        '    (Skip a p → (InferSite.Execution cap mode p b r ↔ InferProduction.Parameter cap mode p b r)) ×',
+        '    (InferResult.Result cap mode a b r → InferSite.Observed cap mode a b r) ×',
+        '    (InferAgreement.Bound cap mode p b r ↔ InferAgreement.Meaning cap mode p b r) ×',
+        '    (InferBoundResult.Result cap mode p b r → InferAgreement.Meaning cap mode p b r)',
+        'parseTypeParameterOfInferType {cap} {a = a} =',
+        '    (InferSite.agreement {a = a}, InferSite.observe, InferAgreement.agreement cap, λ d. d.0.0)')
+      continue
+    }
     if (grammar === 'SeriesResult') {
       if (name === 'parseUnionOrIntersectionType') {
         proofs.push('',
@@ -440,9 +498,9 @@ function evidencePredicates(productions) {
       `${name} {cap} = (${grammar}.agreement cap, λ d. d.${projection})`)
   }
   return [
-    'from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌, ◌≡◌',
+    'from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌↔◌, ◌≡◌',
     'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-declaration-ModifierFlags as Flags',
-    'from Rattle.seedbed_typescript.specs.Grammar use Step, enter',
+    'from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter',
     'from Rattle.seedbed_typescript.specs.DepthRoom use Ready',
     'from Rattle.seedbed_typescript.specs.ProductionLaw use Verified',
     'from Rattle.seedbed_typescript.specs.Derivations use Run',

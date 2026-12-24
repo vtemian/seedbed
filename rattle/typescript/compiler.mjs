@@ -1166,6 +1166,9 @@ export function typeOperators(parser) {
     parseExpected(${infer});
     return finishNode(factory2.createInferTypeNode(parseTypeParameterOfInferType()), pos);`)
   inferGuard(parser)
+  declarationNames(parser)
+  checkProduction(parser, 'parseIdentifier', 'diagnosticMessage privateIdentifierDiagnosticMessage',
+    'return createIdentifier(isIdentifier2(), diagnosticMessage, privateIdentifierDiagnosticMessage);')
   checkProduction(parser, 'allowConditionalTypesAnd', 'func',
     `return doOutsideOfContext(${ts.NodeFlags.DisallowConditionalTypesContext}, func);`)
   checkProduction(parser, 'lookAhead', 'callback', 'return speculationHelper(callback, 1);')
@@ -1789,6 +1792,28 @@ export function productionEvidence(parser) {
   typeArguments(parser)
   typeSeries(parser)
   callableGuard(parser)
+  typeOperators(parser)
+  const operand = { source: 'types', production: 'parse_operand', visibility: '', clauses: {
+    derivation: 'Modules.OperandParse Links.BaseType conditional p.old p.new result',
+    choice: 'OperandResult.Result 256 conditional p.old p.new result'
+  } }
+  const index = { source: 'types', production: 'parse_index_type', visibility: '',
+    requires: 'p.old.token.kind ≡ 23', clauses: {
+      derivation: 'Links.Index mark p.old p.new result',
+      choice: 'IndexProduction.Result 256 mark p.old p.new result'
+    } }
+  const infer = { source: 'types', production: 'parse_infer', visibility: '',
+    requires: 'p.old.token.kind ≡ 140', clauses: {
+      derivation: 'Links.Infer conditional p.old p.new result',
+      choice: 'InferResult.Result 256 conditional p.old p.new result'
+    } }
+  const head = { source: 'types', production: 'entity_head', clauses: {
+    transition: 'Modules.EntityHead strict missing p.old p.new result'
+  } }
+  const bound = { source: 'types', production: 'infer_bound', visibility: '', clauses: {
+    derivation: 'Links.InferBound conditional p.old p.new result',
+    choice: 'InferBoundResult.Result 256 conditional p.old p.new result'
+  } }
   const seriesEntry = (name, args, choice = 'SeriesAgreement.' + name) => {
     const suffix = 'conditional ' + args + 'p.old p.new result'
     return { source: 'types', production: 'parse_' + name.toLowerCase(), visibility: '', clauses: {
@@ -1902,7 +1927,25 @@ export function productionEvidence(parser) {
     ['parseUnionTypeOrHigher', series([union], ['Union'])],
     ['parseIntersectionTypeOrHigher', series([intersection], ['Intersection'])],
     ['parseUnionOrIntersectionType', series([union, intersection, constituent],
-      ['Union', 'Intersection', 'Active', 'NonParen', 'Paren', 'Constructor', 'issue'])]
+      ['Union', 'Intersection', 'Active', 'NonParen', 'Paren', 'Constructor', 'issue'])],
+    ['parseTypeOperatorOrHigher', {
+      grammar: 'OperandProduction', entries: [operand], predicates: ['TypeOperator', 'type_infer']
+    }],
+    ['parseTypeOperator', {
+      grammar: 'OperatorBranch', entries: [operand], predicates: ['TypeOperator', 'type_operatorNode']
+    }],
+    ['parsePostfixTypeOrHigher', {
+      grammar: 'PostfixProduction', entries: [operand, index],
+      predicates: ['type_bang', 'type_question', 'type_open', 'type_close', 'type_bangNode', 'type_questionNode',
+        'type_arrayNode', 'type_indexNode', 'PlainType', 'ParenthesizedStart', 'NegativeLiteral']
+    }],
+    ['parseInferType', {
+      grammar: 'InferProduction', entries: [operand, infer], predicates: ['type_infer', 'type_inferNode']
+    }],
+    ['parseTypeParameterOfInferType', {
+      grammar: 'InferSite', entries: [infer, head, bound],
+      predicates: ['Name', 'InferStart', 'InferCommit', 'type_inferParam']
+    }]
   ])
 }
 

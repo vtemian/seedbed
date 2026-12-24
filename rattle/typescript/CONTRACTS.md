@@ -62,9 +62,9 @@ preconditions and predicate declarations. Run the Rattle build to check the proo
 
 | Evidence | Helpers |
 | --- | ---: |
-| Local theorem and contract | 15 |
+| Local theorem and contract | 20 |
 | Local theorem and every reachable dependency listed | 0 |
-| No local theorem in this inventory | 390 |
+| No local theorem in this inventory | 385 |
 
 | Compiler function | Rattle function | Production | Shortest path to missing evidence |
 | --- | --- | --- | --- |
@@ -81,8 +81,13 @@ preconditions and predicate declarations. Run the Rattle build to check the proo
 | `parseTypeQuery` | `parse_reference` | [ReferenceBranch](specs/ReferenceBranch.antt) | `parseTypeQuery` → `finishNode` |
 | `parseImportType` | `parse_reference`, `parse_attributes`, `parse_attribute_list` | [ReferenceBranch](specs/ReferenceBranch.antt) | `parseImportType` → `finishNode` |
 | `parseUnionTypeOrHigher` | `parse_union` | [SeriesResult](specs/SeriesResult.antt) | `parseUnionTypeOrHigher` → `parseUnionOrIntersectionType` → `createNodeArray` |
-| `parseIntersectionTypeOrHigher` | `parse_intersection` | [SeriesResult](specs/SeriesResult.antt) | `parseIntersectionTypeOrHigher` → `parseTypeOperatorOrHigher` |
+| `parseIntersectionTypeOrHigher` | `parse_intersection` | [SeriesResult](specs/SeriesResult.antt) | `parseIntersectionTypeOrHigher` → `parseTypeOperatorOrHigher` → `allowConditionalTypesAnd` |
 | `parseUnionOrIntersectionType` | `parse_union`, `parse_intersection`, `parse_constituent` | [SeriesResult](specs/SeriesResult.antt) | `parseUnionOrIntersectionType` → `createNodeArray` |
+| `parseTypeOperatorOrHigher` | `parse_operand` | [OperandProduction](specs/OperandProduction.antt) | `parseTypeOperatorOrHigher` → `allowConditionalTypesAnd` |
+| `parseTypeOperator` | `parse_operand` | [OperatorBranch](specs/OperatorBranch.antt) | `parseTypeOperator` → `finishNode` |
+| `parsePostfixTypeOrHigher` | `parse_operand`, `parse_index_type` | [PostfixProduction](specs/PostfixProduction.antt) | `parsePostfixTypeOrHigher` → `finishNode` |
+| `parseInferType` | `parse_operand`, `parse_infer` | [InferProduction](specs/InferProduction.antt) | `parseInferType` → `finishNode` |
+| `parseTypeParameterOfInferType` | `parse_infer`, `entity_head`, `infer_bound` | [InferSite](specs/InferSite.antt) | `parseTypeParameterOfInferType` → `finishNode` |
 
 The dependency check includes cycles, recovery and shared helpers. It counts only the typed
 links above. A gap can include a separate proof with a different signature. Static references

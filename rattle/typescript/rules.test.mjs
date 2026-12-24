@@ -799,6 +799,7 @@ test('type operands preserve prefix nesting, same-line postfix decisions and ind
   assert.throws(() => change('parseTypeOperatorOrHigher', 'allowConditionalTypesAnd', 'disallowConditionalTypesAnd'),
     /parseTypeOperatorOrHigher/)
   assert.throws(() => change('parseTypeOperator', 'parseTypeOperatorOrHigher()', 'parseType()'), /parseTypeOperator/)
+  assert.throws(() => change('parseIdentifier', 'isIdentifier2()', 'true'), /parseIdentifier/)
   assert.throws(() => change('parseInferType', 'parseTypeParameterOfInferType()', 'parseTypeParameter()'), /parseInferType/)
   assert.throws(() => change('parsePostfixTypeOrHigher', '!scanner2', 'scanner2'), /parsePostfixTypeOrHigher/)
   assert.throws(() => change('parsePostfixTypeOrHigher', 'type, indexType', 'indexType, type'), /parsePostfixTypeOrHigher/)
@@ -1286,7 +1287,9 @@ test('typed production evidence requires the exact linked implementation clauses
     'parseType', 'parseTypeAnnotation', 'parseInitializer', 'parseVariableDeclaration', 'parseVariableDeclarationList',
     'parseVariableStatement', 'parseTypeParameter', 'parseTypeParameters',
     'parseTypeArgumentsOfTypeReference', 'parseTypeReference', 'parseTypeQuery', 'parseImportType',
-    'parseUnionTypeOrHigher', 'parseIntersectionTypeOrHigher', 'parseUnionOrIntersectionType'
+    'parseUnionTypeOrHigher', 'parseIntersectionTypeOrHigher', 'parseUnionOrIntersectionType',
+    'parseTypeOperatorOrHigher', 'parseTypeOperator', 'parsePostfixTypeOrHigher', 'parseInferType',
+    'parseTypeParameterOfInferType'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1317,6 +1320,14 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.throws(change('parse_intersection,parse_constituent', 'parse_intersection'),
     /Unmapped evidence parseUnionOrIntersectionType/)
   assert.throws(change('abbrev pub issue :', ''), /Missing compiler predicate for parseUnionOrIntersectionType/)
+  assert.throws(change('operand_result.Result 256 conditional', 'operand_result.Result 256 true'), /parse_operand choice/)
+  assert.throws(change('index_test.Result 256 mark p.old', 'index_test.Result 256 mark p.new'), /parse_index_type choice/)
+  assert.throws(change('requires { p.old.token.kind ≡ 140 }', ''), /Conditional entry point parse_infer/)
+  assert.throws(change('modules.EntityHead strict missing', 'modules.EntityHead false missing'), /entity_head transition/)
+  assert.throws(change('infer_bound_result.Result 256 conditional', ''), /infer_bound choice/)
+  assert.throws(change('parse_infer,entity_head,infer_bound', 'parse_infer,entity_head'),
+    /Unmapped evidence parseTypeParameterOfInferType/)
+  assert.throws(change('abbrev pub type_operatorNode :', ''), /Missing compiler predicate for parseTypeOperator/)
   assert.throws(change('generic_result.Result 256 conditional', ''), /parse_type_parameters choice/)
   assert.throws(change('expression_constraint,parse_type_parameters', 'expression_constraint'),
     /Unmapped evidence parseTypeParameter/)
