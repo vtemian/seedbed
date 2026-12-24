@@ -15,7 +15,7 @@ private theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (lo : left.start.val ≤ left.stop.val)
     (hi : left.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     contents src t q s.log.live (isExtends, left) ⦃ k => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply tr (Full.commaCollect src.spec ctx
         (Full.emptyArrayItems left.stop.val) (entries src ctx q.depth.val)

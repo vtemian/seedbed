@@ -17,7 +17,7 @@ theorem call_init (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hd : OptionalNode src.spec t savedDots dots)
     (hk : OptionalNode src.spec t savedKey key)
     (hn : full.NodeRel src.spec t binding v binding.span.stop.val)
@@ -44,7 +44,7 @@ theorem call_target (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hd : OptionalNode src.spec t savedDots dots)
     (hk : full.NodeRel src.spec t key v key.span.stop.val)
     (lo : (dots.getD v).span.start ≤ offset.val)
@@ -68,7 +68,7 @@ theorem call_target (src : reader.Input) (s t : full.Parser) (q : full.Request)
     cases err with
     | Pending d =>
       simp only [resume, resume_binding, target]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -92,7 +92,7 @@ theorem call_target (src : reader.Input) (s t : full.Parser) (q : full.Request)
     rw [hit, rel.1]
     simp only [resume, resume_binding, target, init_eq, Std.bind_ok, WP.spec_ok]
     exact call_init src s u q ctx savedDots dots (some key) (some v) p node (first.append tr)
-      pos mode hc h h32 ih grow (by simp [tokens, ht, Initial.Derivation.append])
+      pos mode hc h h32 ih grow (by simp [tokens, ht])
       (hd.grow more) (OptionalNode.some (hk.grow more)) ⟨rfl, rel.2⟩
       (rel.1 ▸ lo.trans progress.1.le) ((prior.trans progress.1.le).trans rel.1.le) (rel.1 ▸ progress.2)
 

@@ -16,7 +16,7 @@ theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full.Request
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (lo : left.start.val ≤ left.stop.val)
     (hi : left.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     contents src t q (s.log.live, a) left ⦃ k => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply tr (Full.attributeContents src.spec ctx
         (entries src ctx q.depth.val) a left.start.val left.stop.val))) k t ⦄ := by
@@ -45,7 +45,7 @@ theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     colon src t q (s.log.live, a) pos ⦃ k u => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply tr (Full.attributeColon src.spec ctx
         (entries src ctx q.depth.val) a pos.val))) k u ⦄ := by

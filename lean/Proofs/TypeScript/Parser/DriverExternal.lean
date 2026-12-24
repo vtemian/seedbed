@@ -25,12 +25,12 @@ private theorem begin_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   next =>
-    step with trace.Trace.trace_push_spec s.log keyword h as ⟨a, one, first⟩
+    step with trace.Trace.push_entries s.log keyword h as ⟨a, one, first⟩
     rcases first with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
     have firstExt : full.Extends s {s with log := one} := full.Extends.append_log hv ht
-    step with trace.Trace.trace_push_spec one left hv as ⟨b, two, last⟩
+    step with trace.Trace.push_entries one left hv as ⟨b, two, last⟩
     rcases last with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hw, _, hu⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨firstExt, Or.inr (hmax ▸ (show two.live.val ≤ two.slots.val.length from hv))⟩

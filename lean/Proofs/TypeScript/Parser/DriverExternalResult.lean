@@ -89,6 +89,6 @@ theorem resume_spec (h : Ready src s t lead ctx pos first) (r : Reply)
       · exact Delivers.done ⟨allExt.trans bigger, Or.inl size⟩
       apply Delivers.done
       refine ⟨allExt.trans bigger, _, _, _, rfl, ⟨p, rfl, hv⟩, ?_⟩
-      simp [log, seen, tokens, h.tokens, Initial.Derivation.append]
+      simp [log, seen, tokens, h.tokens]
 
 end seedbed_typescript.parser.driver.external
