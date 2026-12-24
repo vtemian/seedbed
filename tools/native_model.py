@@ -4964,6 +4964,55 @@ def concatenate_constants(target):
           tuple(k for k in facts if k), ("state.old", "state.new", "parts.now", "pos", "end"), evidence=facts)
 
 
+def joined_parts(target):
+    module = "Rattle.seedbed_python.specs.JoinedParts"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-string-any_joined = record {
+  loop-index = λ _. Unit {0};"""
+    new = """parser-string-any_joined = record {
+  loop-index = λ now. TrackJoined now.args.state.now now.args.parts.now now.index;"""
+    file.write_text(f"from {module} use Track as TrackJoined\n" + link.replace_once(file.read_text(), old, new))
+    seen = """(grind default_tactic, known.element-parts.value, known.element-parts.is,
+        known.shape_of.result, known.shape_of.ensures.model, grind default_tactic)"""
+    skipped = seen.replace("model, grind default_tactic", """model, elim known.in-Constant.is [
+          | inl constant ↦ grind default_tactic
+          | inr other ↦ grind default_tactic
+        ]""")
+    args = ("state.now", "parts.now")
+    paths(target, "parser/string", "any_joined", "fn any_joined(state: &Parser, parts: &[NodeId]) -> bool",
+          "JoinedParts", "Scan", "joined_scan_model", ("-in-Joined",), args,
+          witnesses=("loop-index.index", "loop-index.invariant"),
+          evidence={"-in-Joined": f"(inl ({seen}, refl))", "": "(inr (grind default_tactic))"})
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"use {module} as joinedparts\n{needs}")
+    inputs = "known.args.state.now known.args.parts.now"
+    for ending, proof in (
+        ("init", f"joinedparts.initial {inputs}"),
+        ("preserved", f"""joinedparts.skip {inputs} known.loop-index.index known.index.result
+    known.loop-index.invariant {skipped} (grind default_tactic)"""),
+    ):
+        goal = f"parser-string-any_joined-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+    header = """fn concatenate_strings(
+    source: &[u8],
+    state: &mut Parser,
+    parts: &[NodeId],
+    pos: usize,
+    end: usize,
+) -> Step<NodeId>"""
+    facts = dict.fromkeys(("-in_err-items", "-in_err-values", "-in_err-list", ""), "(λ no. absurd (grind default_tactic))")
+    facts["-then-not-any_joined"] = "(λ _. known.concatenate_constants.ensures.model)"
+    paths(target, "parser/string", "concatenate_strings", header, "JoinedParts", "Concat", "concat_model",
+          tuple(k for k in facts if k), ("source.now", "state.old", "state.new", "parts.now", "pos", "end"),
+          witnesses=("any_joined.result", "any_joined.ensures.model"), evidence=facts)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7458,7 +7507,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
-               "StringStart", "StringRuns", "StringFallback", "StringEntry",
+               "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7641,6 +7690,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     string_node(target)
     first_constant(target)
     concatenate_constants(target)
+    joined_parts(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

@@ -2881,6 +2881,11 @@ part keeps its node ID and the original parser state. Every other
 length uses the first constant's metadata and the combined source
 range. The result includes any allocation failure.
 
+`linked/JoinedParts.antt` compares `any_joined` through the first
+joined node or the end of the slice. When none of the parts has a
+joined shape, `concatenate_strings` agrees with the constant path,
+including the returned parser state.
+
 `linked/StringRuns.antt` compares `repeat_string_part` and
 `repeat_tstring` under the opening conditions at each advancing
 cursor. The former can append any number of ordinary literals.

@@ -3688,6 +3688,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.node_range-range.ensures.model"), 2)
         self.assertEqual(proof.count("known.add_literal-node.ensures.model"), 2)
 
+    def test_joined_part_scan_carries_the_index_and_selects_constant_concatenation(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.joined_parts(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("TrackJoined now.args.state.now now.args.parts.now now.index", invariant.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("any_joined-loop-index-init known = joinedparts.initial", proof)
+        self.assertIn("any_joined-loop-index-preserved known = joinedparts.skip", proof)
+        self.assertEqual(proof.count("known.shape_of.ensures.model"), 2)
+        self.assertEqual(proof.count("known.any_joined.ensures.model"), 5)
+        self.assertEqual(proof.count("known.concatenate_constants.ensures.model"), 1)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
