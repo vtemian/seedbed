@@ -67690,8 +67690,8 @@ def parser.full.file.element
 
 /-- [seedbed_typescript::parser::full::file::retryable]:
     Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 85:0-90:1 -/
-def parser.full.file.retryable (error : error.ParseError) : Result Bool := do
-  match error with
+def parser.full.file.retryable (reason : error.ParseError) : Result Bool := do
+  match reason with
   | error.ParseError.Miss => ok true
   | error.ParseError.Lexical _ => ok true
   | error.ParseError.SyntaxError _ => ok true
