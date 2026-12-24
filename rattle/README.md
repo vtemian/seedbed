@@ -2926,6 +2926,11 @@ A missing key leaves the vector unchanged. A present key appends the
 range read from the current arena, including the zero range for an
 out-of-bounds ID.
 
+`linked/PatternClass.antt` compares `class_node`. It stores the
+positional patterns before reading keyword ranges, then stores the
+identifiers and keyword patterns. Each failure returns with the arena
+left by the failing write. Only three successful writes reach `finish`.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

@@ -64,7 +64,7 @@ abbrev pub Gather : Parser → Parser → ℕ → Out → Type 0
 Gather old new i r = (s : model.Parser) (p : Count) → old ≡ project.parser-Parser s → i ≡ count p →
     Agrees names view (gathered_names s p) r new
 
-deref : (v : Vec model.TextRange) → vector model.TextRange-coded project.text-TextRange v ≡
+pub deref : (v : Vec model.TextRange) → vector model.TextRange-coded project.text-TextRange v ≡
     slice model.TextRange-coded project.text-TextRange (Vec-deref ⦃cT = model.TextRange-coded⦄ v)
 deref v = sym (ap (project.many project.text-TextRange)
     (Slice-from_val model.TextRange model.TextRange-coded (Vec-val ⦃cα = model.TextRange-coded⦄ v)

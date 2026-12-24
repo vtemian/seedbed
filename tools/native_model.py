@@ -4841,6 +4841,38 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_class(target):
+    header = """fn class_node(
+    state: &mut Parser,
+    pos: usize,
+    end: usize,
+    cls: NodeId,
+    arguments: &ClassArguments,
+) -> Step<NodeId>"""
+    steps = (
+        ("patterns", "add_list", "", ""),
+        ("kwd_attrs", "push_identifiers", "", "-3"),
+        ("kwd_patterns", "add_list", "-2", "-4"),
+    )
+    cases = {}
+    for count in range(1, len(steps) + 2):
+        failure = steps[count - 1][0] if count <= len(steps) else None
+        term = "(refl, known.end-state)" if failure else "known.finish.ensures.model"
+        for field, op, borrow, deref in reversed(steps[:count]):
+            status = "err" if field == failure else "ok"
+            path = f"known.in_{status}-{field}"
+            ranges = "" if field != "kwd_attrs" else """known.keyword_ranges-names.result,
+        grind only (known.deref-2.ensures.value, known.keyword_ranges-names.ensures.model),
+        """
+            term = f"""({ranges}known.borrow-{op}{borrow}.new, {status.title()} {path}.field-0,
+        grind only (known.deref{deref}.ensures.value, {path}.is, known.{op}-{field}.ensures.model),
+        {term})"""
+        cases[f"-in_err-{failure}" if failure else ""] = term
+    paths(target, "parser/pattern", "class_node", header, "PatternClass", "Class", "class_node_model",
+          tuple(k for k in cases if k), ("state.old", "state.new", "pos", "end", "cls", "arguments.now"),
+          evidence=cases)
+
+
 def keyword_ranges(target):
     module = "Rattle.seedbed_python.specs.KeywordRanges"
     file = target / "proofs/Invariants.antt"
@@ -6855,7 +6887,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
-               "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "RadixDigits", "NumberGroups", "NumberWords",
+               "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
+               "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -7051,6 +7084,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_rest(target)
     mapping_choice(target)
     keyword_ranges(target)
+    pattern_class(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

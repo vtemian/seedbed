@@ -3728,6 +3728,27 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_class_node_keeps_the_arena_at_each_of_three_fallible_writes(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.pattern_class(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+        writes = ("add_list-patterns", "push_identifiers-kwd_attrs", "add_list-kwd_patterns")
+        for index, suffix in enumerate(("-in_err-patterns", "-in_err-kwd_attrs", "-in_err-kwd_patterns", "")):
+            key = f"class_node-returns{suffix}-clause-model known ="
+            term = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.finish.ensures.model" in term, index == 3)
+            self.assertEqual("known.keyword_ranges-names.ensures.model" in term, index >= 1)
+            for position, field in enumerate(writes):
+                self.assertEqual(f"known.{field}.ensures.model" in term, position <= index)
+            if suffix:
+                self.assertIn(f"Err known.{suffix[1:]}.field-0", term)
+                self.assertIn("known.end-state", term)
+
     def test_keyword_ranges_follow_every_optional_key_and_the_parser_state(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()
