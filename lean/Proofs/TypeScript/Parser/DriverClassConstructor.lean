@@ -1,6 +1,8 @@
 import Proofs.TypeScript.Parser.DriverConstructorWord
 import Proofs.TypeScript.Parser.DriverFunctionTypes
-import Proofs.TypeScript.Parser.DriverObjectAccessor
+import Proofs.TypeScript.Parser.DriverObjectReady
+import Proofs.TypeScript.Parser.DriverCut
+import Proofs.TypeScript.Parser.FullTypeWord
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.class_special
@@ -97,7 +99,7 @@ theorem constructor_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [ite_eq_right key, decide_eq_false key, Bool.false_eq_true, ↓reduceIte, kind_ne,
       Std.bind_ok, show specTokenKind .StringLiteral = .stringLiteral by rfl]
     by_cases word : specTokenKind kw.kind = .stringLiteral
-    · simp only [ite_eq_left word, decide_eq_true word, Bool.false_eq_true, ↓reduceIte]
+    · simp only [ite_eq_left word, Bool.false_eq_true, ↓reduceIte]
       exact quoted_spec ready hs.symm
     simp [word, failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩

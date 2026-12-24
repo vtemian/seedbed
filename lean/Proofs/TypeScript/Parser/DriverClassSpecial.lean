@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Parser.DriverClassConstructor
-import Proofs.TypeScript.Parser.DriverCut
+import Spec.TypeScript.Full.ClassStaticRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.class_special
@@ -60,7 +60,8 @@ private theorem static_call (h : Ready src s s q ctx {})
     refine ⟨grow.trans extra, value, item.span.stop.val,
       Initial.Derivation.append {tokens := [specToken kw]} (tr.append {}), ?_,
       ⟨n, rfl, rel⟩, ?_⟩
-    · rw [hit, span]; rfl
+    · simp only [hit, Initial.cutReply, Full.import_bind_hit, span]
+      rfl
     · simp [same, tokens, seen, Initial.Derivation.append]
 
 theorem block_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
@@ -87,7 +88,7 @@ theorem block_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     case neg =>
       simp [key, failed, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
-    simp only [ite_eq_left key, decide_eq_true key, Bool.false_eq_true, ↓reduceIte,
+    simp only [ite_eq_left key, Bool.false_eq_true, ↓reduceIte,
       Full.staticHead, show (specToken kw).span.stop = kw.span.stop.val by rfl]
     apply WP.spec_bind (scanner.scan_correct src kw.span.stop .Normal s.mode)
     intro next hn
@@ -98,7 +99,7 @@ theorem block_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     | Ok item =>
-      simp only [kind_ne, Std.bind_ok, specScan, show specTokenKind .LeftBrace = .leftBrace by rfl,
+      simp only [specScan, show specTokenKind .LeftBrace = .leftBrace by rfl,
         show (specToken item).kind = specTokenKind item.kind by rfl]
       by_cases good : specTokenKind item.kind = .leftBrace
       case neg =>
@@ -106,7 +107,7 @@ theorem block_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         exact Delivers.done ⟨.refl h, rfl, rfl⟩
       have escapeEq := type_word.invalid_escape_eq ctx kw
       rw [← hc] at escapeEq
-      simp only [ite_eq_left good, decide_eq_true good, Bool.false_eq_true, ↓reduceIte,
+      simp only [ite_eq_left good, Bool.false_eq_true, ↓reduceIte,
         escapeEq, Std.bind_ok, trace.Trace.checkpoint]
       by_cases escaped : (!ctx.flags.typeProbe &&
           ((specToken kw).flags.fixed || (specToken kw).flags.braced)) = true
