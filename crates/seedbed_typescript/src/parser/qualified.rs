@@ -1,17 +1,17 @@
 use crate::error::{ParseError, cut};
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
-use crate::parser::named::{parse_property_access, property_word};
-use crate::scanner::scan;
+use crate::parser::named::{property_word, read_property_access};
+use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
 fn checked_property(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     kind: TokenKind,
 ) -> Result<Parsed, ParseError> {
-    let name = cut(parse_property_access(src, state, request), request.pos)?;
+    let name = cut(read_property_access(src, state, request), request.pos)?;
     if !request.context.type_probe && kind == TokenKind::PrivateIdentifier {
         return Err(ParseError::SyntaxError {
             offset: name.span.stop,
@@ -21,7 +21,7 @@ fn checked_property(
 }
 
 fn qualified_property(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     next: &Token,
@@ -48,6 +48,14 @@ fn qualified_property(
 
 pub fn parse_qualified_name(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_qualified_name(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_qualified_name(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -181,6 +189,45 @@ mod tests {
         assert!(matches!(
             parse_qualified_name(b"/*", &mut state, request(0, false)),
             Err(ParseError::Exhausted)
+        ));
+    }
+
+    #[test]
+    fn logical_qualified_lookahead_distinguishes_dot_and_missing_name() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let q = Request {
+            pos: 1,
+            ..request(1, true)
+        };
+        let input = super::Input {
+            src: b"x.\n* <T>",
+            entry: Some(0),
+        };
+        assert!(matches!(
+            super::read_qualified_name(input, &mut state, q),
+            Err(ParseError::Miss)
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+        let hole = super::Input {
+            src: b"x.\n* ]",
+            ..input
+        };
+        let Ok(name) = super::read_qualified_name(hole, &mut state, q) else {
+            panic!("expected name")
+        };
+        assert_eq!((name.span.start, name.span.stop), (2, 2));
+        assert_eq!(state.log.checkpoint(), 1);
+        let private = super::Input {
+            src: b"x.\n* #p",
+            ..input
+        };
+        let strict = Request {
+            pos: 1,
+            ..request(3, false)
+        };
+        assert!(matches!(
+            super::read_qualified_name(private, &mut state, strict),
+            Err(ParseError::SyntaxError { offset: 7 })
         ));
     }
 }
