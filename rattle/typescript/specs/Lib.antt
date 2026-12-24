@@ -134,6 +134,7 @@ pub mod Signatures
 pub mod VariableRules
 pub mod VariableDecision
 pub mod VariableProduction
+pub mod VariableListProduction
 pub mod EnumRules
 pub mod Declarations
 pub mod MethodRules

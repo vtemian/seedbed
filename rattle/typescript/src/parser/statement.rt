@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.VariableListProduction as declarators };
 ghost { use Rattle.seedbed_typescript.specs.VariableProduction as declarator };
 ghost { use Rattle.seedbed_typescript.specs.InvalidNameAgreement as name_test };
 ghost { use Rattle.seedbed_typescript.specs.VariableAgreement as var_schema };
@@ -344,6 +345,7 @@ fn variable_start(p: &Parser) -> bool
 pub(super) fn parse_variables(p: &mut Parser, in_for: bool) -> Step
     requires { decl.Head p.old }
     ensures derivation { decl.Variables in_for p.old p.new result }
+    ensures choice { declarators.Meaning 256 in_for p.old p.new result }
     ensures fields { result ≡ Ok tt → variable_lists.Meaning 256 in_for p.old p.new }
     ensures compiler { result ≡ Ok tt → var_schema.Declarations 256 p.old p.new }
     ensures run { links.Run (links.variables in_for p.old p.new result) }

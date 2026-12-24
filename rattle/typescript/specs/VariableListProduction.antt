@@ -1,0 +1,113 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌
+mod VariableListProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, mark, close
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, Need, variables
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.VariableDecision cap use Lead, Missing, Error, lead, omitted, choose, error
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+from Rattle.seedbed_typescript.specs.CompilerLists use StopVariableDeclarations
+use Rattle.seedbed_typescript.specs.VariableProduction cap as item
+use Rattle.seedbed_typescript.specs.VariableRules cap as decl
+
+abbrev pub Entry : Bool → Parser → Parser → Step → Type 0
+Entry loop p x r = ts.VariableItem p.token.kind × item.Meaning (cond loop false true) p x r
+
+abbrev pub Comma : Parser → Parser → Type 0
+Comma x q = x.token.kind ≡ 28 × Skip x q
+
+pub data Walk (loop : Bool) (a : Parser) : Parser → Type 0 where
+    start : {x p : Parser} → Lead a x → ¬ (Missing x) → p ≡ record x { no_in = loop } → Walk loop a p
+    more : {p x q : Parser} → Walk loop a p → Entry loop p x (Ok tt) → Comma x q →
+        p.token.start < q.token.start → Walk loop a q
+
+abbrev Supply : {loop : Bool} {a p : Parser} → decl.Prefix loop a p → Type 0
+Supply d = (g : Goal) → Need (decl.VariableSteps d) g → Run g
+
+walk : {loop : Bool} {a p : Parser} → (d : decl.Prefix loop a p) → Supply d → Walk loop a p
+walk {a = a} (decl.begin {x} h n eq) _ =
+    start ((lead {a = a} {x = x}).0 h) (λ bad. absurd (grind only (((omitted {a = x} {answer = false}).0 n).1 bad))) eq
+walk (decl.append d v comma lt) sub =
+    more (walk d (λ g k. sub g (inl k))) ((choose d).0.0 v.0, item.forward (sub _ (inr refl))) comma lt
+
+prefix : {loop : Bool} {a p : Parser} → Walk loop a p → (d : decl.Prefix loop a p) × Supply d
+prefix {a = a} (start {x} h n eq) =
+    (decl.begin ((lead {a = a} {x = x}).1 h) ((omitted {a = x} {answer = false}).1
+        (λ bad. absurd (grind only (bad)), λ bad. absurd (n bad))) eq, λ _ k. absurd k)
+prefix (more d v comma lt) =
+    let pre = prefix d in
+    let child = item.reverse v.1 in
+    (decl.append pre.0 ((choose pre.0).0.1 v.0, project child) comma lt,
+        λ g j. elim j [ | inl k ↦ pre.1 g k | inr k ↦ rw k child ])
+
+abbrev Finish : Parser → Parser → Parser → Type 0
+Finish a p b = b ≡ close (mark a) 262 record p { no_in = a.no_in }
+
+abbrev Stop : Parser → Type 0
+Stop p = StopVariableDeclarations p.token.kind p.line
+
+pub data Meaning (loop : Bool) (a : Parser) : Parser → Step → Type 0 where
+    missing-using : {b : Parser} {e : Diagnostic} → ts.AwaitHead a.token.kind → Skip a b →
+        ¬ (ts.UsingHead b.token.kind) → e ≡ issue b.token 1005 → Meaning loop a b (Err e)
+    omitted-list : {x b : Parser} → Lead a x → Missing x → b ≡ close (mark a) 262 x → Meaning loop a b (Ok tt)
+    stop : {p b : Parser} → Walk loop a p → ¬ (ts.VariableItem p.token.kind) → Stop p →
+        Finish a p b → Meaning loop a b (Ok tt)
+    final : {p x b : Parser} → Walk loop a p → Entry loop p x (Ok tt) → ¬ (x.token.kind ≡ 28) →
+        Finish a x b → Meaning loop a b (Ok tt)
+    invalid : {b : Parser} {e : Diagnostic} → Walk loop a b → ¬ (ts.VariableItem b.token.kind) → ¬ (Stop b) →
+        Error b e → Meaning loop a b (Err e)
+    failed : {p b : Parser} {e : Diagnostic} → Walk loop a p → Entry loop p b (Err e) → Meaning loop a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Walk loop a p → Entry loop p x (Ok tt) → Comma x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Meaning loop a b (Err e)
+
+pub forward : {loop : Bool} {a b : Parser} {r : Step} → Run (variables loop a b r) → Meaning loop a b r
+forward (node (decl.missing-using k s n e) _) = missing-using k s n e
+forward {a = a} (node (decl.empty {x} h m eq) _) =
+    omitted-list ((lead {a = a} {x = x}).0 h) (((omitted {a = x} {answer = true}).0 m).0 refl) eq
+forward (node (decl.stopped d n end eq) sub) =
+    stop (walk d sub) (λ k. n ((choose d).0.1 k)) (((choose d).1 n).0 end) eq
+forward (node (decl.last d v n eq) sub) =
+    final (walk d (λ g k. sub g (inl k))) ((choose d).0.0 v.0, item.forward (sub _ (inr refl))) n eq
+forward {b = b} (node (decl.invalid {e = e} d n other k m) sub) =
+    invalid (walk d sub) (λ h. n ((choose d).0.1 h)) (λ h. other (((choose d).1 n).1 h))
+        ((error {p = b} {e = e} n).0 (k, m))
+forward (node (decl.item-error d v) sub) =
+    failed (walk d (λ g k. sub g (inl k))) ((choose d).0.0 v.0, item.forward (sub _ (inr refl)))
+forward (node (decl.stalled d v comma le eq) sub) =
+    stalled (walk d (λ g k. sub g (inl k))) ((choose d).0.0 v.0, item.forward (sub _ (inr refl))) comma le eq
+
+pub reverse : {loop : Bool} {a b : Parser} {r : Step} → Meaning loop a b r → Run (variables loop a b r)
+reverse (missing-using k s n e) = node (decl.missing-using k s n e) (λ _ j. absurd j)
+reverse {a = a} (omitted-list {x} h m eq) =
+    node (decl.empty ((lead {a = a} {x = x}).1 h)
+        ((omitted {a = x} {answer = true}).1 (λ _. m, λ _. refl)) eq) (λ _ j. absurd j)
+reverse (stop {p} d n end eq) =
+    let pre = prefix d in
+    let test = choose pre.0 in
+    let bad : ¬ (decl.Start p) = λ h. n (test.0.0 h) in
+    node (decl.stopped pre.0 bad ((test.1 bad).1 end) eq) pre.1
+reverse (final d v n eq) =
+    let pre = prefix d in
+    let child = item.reverse v.1 in
+    node (decl.last pre.0 ((choose pre.0).0.1 v.0, project child) n eq)
+        (λ g j. elim j [ | inl k ↦ pre.1 g k | inr k ↦ rw k child ])
+reverse {b = b} (invalid {e = e} d n other info) =
+    let pre = prefix d in
+    let test = choose pre.0 in
+    let bad : ¬ (decl.Start b) = λ h. n (test.0.0 h) in
+    let diagnostic = (error {p = b} {e = e} bad).1 info in
+    node (decl.invalid pre.0 bad (λ h. other ((test.1 bad).0 h)) diagnostic.0 diagnostic.1) pre.1
+reverse (failed d v) =
+    let pre = prefix d in
+    let child = item.reverse v.1 in
+    node (decl.item-error pre.0 ((choose pre.0).0.1 v.0, project child))
+        (λ g j. elim j [ | inl k ↦ pre.1 g k | inr k ↦ rw k child ])
+reverse (stalled d v comma le eq) =
+    let pre = prefix d in
+    let child = item.reverse v.1 in
+    node (decl.stalled pre.0 ((choose pre.0).0.1 v.0, project child) comma le eq)
+        (λ g j. elim j [ | inl k ↦ pre.1 g k | inr k ↦ rw k child ])
+
+pub agreement : {loop : Bool} {a b : Parser} {r : Step} →
+    (Run (variables loop a b r) ↔ Meaning loop a b r)
+agreement = (forward, reverse)
