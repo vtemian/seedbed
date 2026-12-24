@@ -30,6 +30,30 @@ function assertIssues({ all, first: winner, stack }, order, bytes) {
   assert.deepEqual(stack, winner, 'Iterative traversal disagrees with candidate minimum')
 }
 
+function visitIssues(result) {
+  const all = []
+  const groups = []
+  const expanded = []
+  let previousVisit = -1
+  for (const [visit, count, hits] of result.groups) {
+    assert.ok(Number.isSafeInteger(visit) && visit > previousVisit && visit < result.visits.length)
+    previousVisit = visit
+    assert.ok(Number.isSafeInteger(count) && count > 0)
+    assert.ok(hits.length)
+    let previousRank = -1
+    for (const hit of hits) {
+      assert.ok(hit[2] > previousRank, 'Expected strictly ordered checks at one visit')
+      previousRank = hit[2]
+      all.push(hit)
+    }
+    groups.push([visit, hits.length])
+    for (let i = 0; i < count; i++) expanded.push(...hits)
+  }
+  assert.deepEqual(expanded, result.active.all, 'Regex environments changed the local results')
+  assert.deepEqual(first(all), result.active.first, 'Per-visit minimum drift')
+  return { all, groups }
+}
+
 function preorder(root) {
   const keys = []
   function visit(node) {
@@ -104,7 +128,7 @@ export function checkedRows(samples, modes, enabled) {
       Boolean(file.flags & ts.NodeFlags.PossiblyContainsImportMeta)]
     assert.deepEqual(result.indicator, indicator, label)
     assert.deepEqual(result.hints, hints, label)
-    const tree = { all, first: result.active.first, visits: result.visits,
+    const tree = { ...visitIssues(result), first: result.active.first, visits: result.visits,
       reparsed: result.reparsed, indicator, hints }
     rows.push({ label, input, tree, trace: result.trace })
     return result

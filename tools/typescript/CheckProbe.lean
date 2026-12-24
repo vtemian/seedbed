@@ -52,10 +52,18 @@ private def visitJson (v : Visit) : Json :=
       .arr #[spanJson p.parent, toJson slot, toJson key]
   .arr #[spanJson v.node, toJson v.path.length, edge]
 
+private def perVisit (rules : RankedChecks) (env : CheckEnv) (entry : Visit × Nat) : Option Json :=
+  let (v, index) := entry
+  let hits := rules.filterMap (SyntaxCheck.issue env v)
+  if hits.isEmpty then none else
+    some (.arr #[toJson index, toJson (env.atNode v.node).length, toJson (hits.map issueJson)])
+
 private def result (active : CheckMask) (fixture : Bool) (src : Source) (kind : FileKind) : IO Json := do
   let .ok file := parseFile src kind | return .str "parse error"
   let all := candidates syntaxChecks file.env file.tree
-  let enabled := indexedIssues (rankedChecks active) file.env file.tree
+  let rules := rankedChecks active
+  let enabled := indexedIssues rules file.env file.tree
+  let visits := file.tree.visits []
   let hints := sourceHints file.first
   let trace := file.trace.tokens.map fun t => (t.goal.name, t.row)
   let details := if fixture then
@@ -64,7 +72,8 @@ private def result (active : CheckMask) (fixture : Bool) (src : Source) (kind : 
     else []
   return .mkObj ([("suite", answers all file.stackCheck),
     ("active", answers enabled (checkActive active file.env file.tree)),
-    ("visits", toJson ((file.tree.visits []).map visitJson)),
+    ("visits", toJson (visits.map visitJson)),
+    ("groups", toJson (visits.zipIdx.filterMap (perVisit rules file.env))),
     ("indicator", toJson (file.indicator.map spanJson)),
     ("hints", toJson (hints.dynamic, hints.importMeta)),
     ("reparsed", toJson (needsReparse file.first)), ("trace", toJson trace)] ++ details)

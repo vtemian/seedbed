@@ -4,13 +4,50 @@ use std::sync::{Mutex, PoisonError};
 
 use seedbed_typescript::full;
 use seedbed_typescript::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
-use seedbed_typescript::full::checked::{ENUM_MEMBER_PRIVATE_NAME, Suite};
+use seedbed_typescript::full::checked::{
+    ANGLE_ARROW, ANGLE_ASSERTION, Candidates, ENUM_MEMBER_PRIVATE_NAME, JSX_COMMA_EXPRESSION,
+    JSX_EMPTY_ATTRIBUTE, JSX_REPEATED_NAME, OPERATOR_COALESCING, OPERATOR_DELETE_OPERAND,
+    OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG, Suite, TUPLE_MISPLACED_REST,
+    TUPLE_OPTIONAL_AFTER_REST, TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST, TUPLE_REQUIRED,
+    TUPLE_TRAILING_OPTIONAL, merge_local,
+};
 use seedbed_typescript::{Mode, Span};
 
-const ENUM_ID: &str = "enum_member_check.private_name";
+const CHECKS: [(&str, usize); 25] = [
+    ("operator_check.coalescing", OPERATOR_COALESCING),
+    ("operator_check.optional_tag", OPERATOR_OPTIONAL_TAG),
+    ("operator_check.delete_operand", OPERATOR_DELETE_OPERAND),
+    ("operator_check.delete_private", OPERATOR_DELETE_PRIVATE),
+    ("tuple_check.required", TUPLE_REQUIRED),
+    ("tuple_check.repeated_rest", TUPLE_REPEATED_REST),
+    ("tuple_check.optional_after_rest", TUPLE_OPTIONAL_AFTER_REST),
+    ("tuple_check.optional_rest", TUPLE_OPTIONAL_REST),
+    ("tuple_check.trailing_optional", TUPLE_TRAILING_OPTIONAL),
+    ("tuple_check.misplaced_rest", TUPLE_MISPLACED_REST),
+    ("index_check.modifier", 200),
+    ("index_check.arity", 201),
+    ("index_check.trailing_comma", 202),
+    ("index_check.rest", 203),
+    ("index_check.parameter_modifier", 204),
+    ("index_check.optional", 205),
+    ("index_check.initializer", 206),
+    ("index_check.untyped", 207),
+    ("index_check.result", 208),
+    ("enum_member_check.private_name", ENUM_MEMBER_PRIVATE_NAME),
+    ("duplicate_jsx_attribute.repeated_name", JSX_REPEATED_NAME),
+    ("jsx_check.empty_attribute", JSX_EMPTY_ATTRIBUTE),
+    ("jsx_check.comma_expression", JSX_COMMA_EXPRESSION),
+    ("angle_check.assertion", ANGLE_ASSERTION),
+    ("angle_check.arrow", ANGLE_ARROW),
+];
 
 pub(super) fn registry() -> String {
-    format!(r#"[["{ENUM_ID}",{ENUM_MEMBER_PRIVATE_NAME}]]"#)
+    let rows = CHECKS
+        .iter()
+        .map(|(id, rank)| format!(r#"["{id}",{rank}]"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("[{rows}]")
 }
 
 fn issue(hit: Issue) -> io::Result<String> {
@@ -18,10 +55,11 @@ fn issue(hit: Issue) -> io::Result<String> {
         priority,
         span: Span { start, stop },
     } = hit;
-    if priority != ENUM_MEMBER_PRIVATE_NAME {
-        return Err(io::Error::other("unregistered syntax check priority"));
-    }
-    Ok(format!(r#"["{ENUM_ID}",[{start},{stop}],{priority}]"#))
+    let (id, _) = CHECKS
+        .iter()
+        .find(|(_, rank)| *rank == priority)
+        .ok_or_else(|| io::Error::other("unregistered syntax check priority"))?;
+    Ok(format!(r#"["{id}",[{start},{stop}],{priority}]"#))
 }
 
 fn span(file: &full::SourceFile, node: Handle) -> io::Result<String> {
@@ -46,28 +84,59 @@ fn position(file: &full::SourceFile, node: Handle, path: &Stack) -> io::Result<S
 #[derive(Default)]
 struct Log {
     hits: Vec<Issue>,
+    groups: Vec<String>,
     visits: Vec<io::Result<String>>,
 }
 
-struct Recording<'a, V> {
+impl Log {
+    fn record(&mut self, values: &Candidates) {
+        let before = self.hits.len();
+        let op = &values.operators;
+        let tuple = &values.tuples;
+        for (priority, span) in [
+            (OPERATOR_COALESCING, op.coalescing),
+            (OPERATOR_OPTIONAL_TAG, op.optional_tag),
+            (OPERATOR_DELETE_OPERAND, op.delete_operand),
+            (OPERATOR_DELETE_PRIVATE, op.delete_private),
+            (TUPLE_REQUIRED, tuple.required),
+            (TUPLE_REPEATED_REST, tuple.repeated),
+            (TUPLE_OPTIONAL_AFTER_REST, tuple.after_rest),
+            (TUPLE_OPTIONAL_REST, tuple.optional_rest),
+            (TUPLE_TRAILING_OPTIONAL, tuple.trailing),
+            (TUPLE_MISPLACED_REST, tuple.misplaced),
+        ] {
+            if let Some(span) = span {
+                self.hits.push(Issue { priority, span });
+            }
+        }
+        self.hits.extend(values.indices.first);
+        self.hits.extend(values.indices.second);
+        self.hits.extend(values.dialect);
+        let count = self.hits.len() - before;
+        if count != 0 {
+            self.groups.push(format!("[{},{count}]", self.visits.len()));
+        }
+    }
+}
+
+struct Recording<'a> {
     file: &'a full::SourceFile,
-    suite: &'a V,
+    suite: Suite<'a>,
     log: Mutex<Log>,
 }
 
-impl<V: View> View for Recording<'_, V> {
+impl View for Recording<'_> {
     fn next(&self, parent: Handle, cursor: Cursor) -> Option<Edge> {
         self.suite.next(parent, cursor)
     }
 
     fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
+        let hits = self.suite.candidates(node, path);
         let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
+        log.record(&hits);
         log.visits.push(position(self.file, node, path));
-        if let Some(hit) = self.suite.visit(node, path, None) {
-            log.hits.push(hit);
-        }
         drop(log);
-        self.suite.visit(node, path, best)
+        merge_local(&hits, best)
     }
 }
 
@@ -88,10 +157,9 @@ pub(super) fn row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
     {
         return Err(io::Error::other("checked file changed suffix or mode"));
     }
-    let suite = Suite::new(src, &parsed);
     let probe = Recording {
         file: &parsed,
-        suite: &suite,
+        suite: Suite::new(src, &parsed),
         log: Mutex::default(),
     };
     let best = walk(&probe, usize::MAX)
@@ -127,6 +195,7 @@ pub(super) fn row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
         .map(issue)
         .collect::<io::Result<Vec<_>>>()?
         .join(",");
+    let groups = log.groups.join(",");
     let visits = log
         .visits
         .into_iter()
@@ -137,7 +206,7 @@ pub(super) fn row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
     let dynamic = parsed.possibly_contains_dynamic_import();
     let meta = parsed.possibly_contains_import_meta();
     let mut row = format!(
-        "{{\"first\":{first},\"all\":[{all}],\"visits\":[{visits}],\
+        "{{\"first\":{first},\"all\":[{all}],\"groups\":[{groups}],\"visits\":[{visits}],\
          \"reparsed\":{reparsed},\"indicator\":{indicator},\"hints\":[{dynamic},{meta}]}}"
     );
     super::super::append_trace(&mut row, parsed.trace())?;
