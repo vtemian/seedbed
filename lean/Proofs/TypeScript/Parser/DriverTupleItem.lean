@@ -7,18 +7,18 @@ namespace seedbed_typescript.parser.driver.compound
 
 open Spec.TypeScript
 
-abbrev tupleChild (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth .tuple_element ctx
+abbrev tupleChild (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth .tuple_element ctx
 
-private theorem close_items (src : Slice U8) (s t : full.Parser) (head : list.Head)
+private theorem close_items (src : reader.Input) (s t : full.Parser) (head : list.Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (depth : Nat) (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t items)
+    (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     close src t (.Tuple, head.context) head.start head.items ⦃ next u =>
       Delivers src (depth + 1) (nodePost src s (Initial.prependReply first
-        (Full.compoundClose .tuple (specSource src) ctx head.start.val items items.span.stop)))
+        (Full.compoundClose .tuple src.spec ctx head.start.val items items.span.stop)))
         next u ⦄ := by
   rw [show items.span.stop = head.items.span.stop.val from congrArg Span.stop valid.rel.span]
   apply WP.spec_mono (close_spec src t .Tuple head.context head.start head.items ctx hm hc
@@ -28,40 +28,40 @@ private theorem close_items (src : Slice U8) (s t : full.Parser) (head : list.He
   exact dispatch.StagePost.prepend ext ht Full.compoundClose_committed
     Full.compoundClose_settled closed
 
-def TupleLoop (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
+def TupleLoop (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
     (depth fuel : Nat) : Prop :=
   ∀ (t : full.Parser) (head : list.Head) (items : Initial.Items Full.Node)
     (first : Initial.Derivation), head.context = full.project ctx → head.depth.val = depth →
-    head.saved = s.log.live → full.Extends s t → head.Valid (specSource src) t items →
+    head.saved = s.log.live → full.Extends s t → head.Valid src.spec t items →
     t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens →
-    (specSource src).length - items.span.stop < fuel →
+    src.spec.bytes.length - items.span.stop < fuel →
     tuple src t head ⦃ next u => Delivers src (depth + 1) (nodePost src s
-      (Initial.prependReply first (Full.tupleTail (specSource src) ctx (tupleChild src ctx depth)
+      (Initial.prependReply first (Full.tupleTail src.spec ctx (tupleChild src ctx depth)
         head.start.val items))) next u ⦄
 
-theorem element_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
+theorem element_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (depth fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)
     (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t items)
+    (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - items.span.stop < fuel + 1)
+    (bound : src.spec.bytes.length - items.span.stop < fuel + 1)
     (recur : TupleLoop src s ctx depth fuel) :
     Delivers src (depth + 1) (nodePost src s (Initial.prependReply first
-      (Initial.bindReply (Full.tupleRead (specSource src) ctx (tupleChild src ctx depth) items)
-        (Full.compoundClose .tuple (specSource src) ctx head.start.val))))
+      (Initial.bindReply (Full.tupleRead src.spec ctx (tupleChild src ctx depth) items)
+        (Full.compoundClose .tuple src.spec ctx head.start.val))))
       (.Call (.Node .TupleElement) ⟨head.items.span.stop, head.depth, head.context⟩
         (.Types (.TupleItem head))) t := by
   let q : full.Request := ⟨head.items.span.stop, head.depth, head.context⟩
   have cursor : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
-  have hi : items.span.stop ≤ (specSource src).length := by rw [cursor]; exact valid.rel.bounds.2
-  have progress : Full.ArrayProgress (specSource src) (tupleChild src ctx depth) :=
+  have hi : items.span.stop ≤ src.spec.bytes.length := by rw [cursor]; exact valid.rel.bounds.2
+  have progress : Full.ArrayProgress src.spec (tupleChild src ctx depth) :=
     Full.tupleElementProgress
   have room : q.depth.val < depth + 1 := Nat.lt_succ_of_le hd.le
   apply Delivers.call room (ih t q (.Node .TupleElement) ctx hd hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.items.span.stop.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec head.items.span.stop.val) t r u
     (tupleChild src ctx head.depth.val head.items.span.stop.val) at post
   rw [hd, ← cursor] at post
   obtain ⟨more, reply⟩ := post

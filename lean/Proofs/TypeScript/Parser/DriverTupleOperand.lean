@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.tuple
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {pre : Full.TuplePrefix} {first : Nat → Initial.Derivation}
 
 private theorem request_eq : request head =
@@ -28,7 +28,7 @@ private theorem Ready.request_spec (a : Ready src s t head ctx pre first) :
   apply Delivers.call (Nat.lt_succ_self _)
     (a.children.cursorNode (q := head.inner) head.shape.rule plain a.mode a.context a.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.inner.pos.val) t r u (read src head ctx) at post
+  change dispatch.StagePost (dispatch.CursorValue src.spec head.inner.pos.val) t r u (read src head ctx) at post
   obtain ⟨more, reply⟩ := post
   have grow := a.ext.trans more
   rw [resume, resume_type]
@@ -61,7 +61,7 @@ private theorem Ready.missing_spec (a : Ready src s t head ctx pre first) :
         (.hit (Full.Node.missingType ctx head.inner.pos.val) head.inner.pos.val {}))) next u ⦄ := by
   let pos := head.inner.pos
   let hole : full.Node := ⟨⟨pos, pos⟩, head.inner.context, .MissingTypeReference⟩
-  have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+  have decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       hole = some (Full.Node.missingType ctx pos.val) := by
     rw [full.decodeNode, ite_eq_left (And.intro (Nat.le_refl _) a.bounds.2)]
     simp only [hole, a.context]
@@ -81,7 +81,7 @@ private theorem Ready.missing_spec (a : Ready src s t head ctx pre first) :
 theorem Ready.operand_spec (a : Ready src s t head ctx pre first) :
     operand src t head ⦃ next u => Delivers src (head.inner.depth.val + 1)
       (cursorPost src head.inner.pos.val s (pre.apply ctx head.inner.pos.val first (Full.tupleOperandReply
-        (specSource src) ctx head.inner.pos.val (read src head ctx)))) next u ⦄ := by
+        src.spec ctx head.inner.pos.val (read src head ctx)))) next u ⦄ := by
   have probe : head.inner.context.type_probe = ctx.flags.typeProbe := by rw [a.context]; rfl
   rw [operand, Full.tupleOperandReply, probe]
   cases ctx.flags.typeProbe with
@@ -90,7 +90,7 @@ theorem Ready.operand_spec (a : Ready src s t head ctx pre first) :
     exact a.request_spec
   | true =>
     simp only [↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src head.inner.pos .Normal t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src head.inner.pos .Normal t.mode)
     intro item hs
     simp only [specGoal, ← a.mode] at hs
     rw [← hs]
@@ -106,14 +106,14 @@ theorem Ready.operand_spec (a : Ready src s t head ctx pre first) :
       · simp only [request_eq, Std.bind_ok, WP.spec_ok]
         exact a.request_spec
 
-theorem rest_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem rest_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     rest src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .rest_type ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_rest_type _ rfl, Full.restReply, rest]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -122,7 +122,7 @@ theorem rest_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok x =>
-    have bounds := primary.scanned_bounds (x := x) hs.symm
+    have bounds := reader.scanned_bounds (x := x) hs.symm
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show specTokenKind .Ellipsis = .ellipsis by rfl]
@@ -142,6 +142,6 @@ theorem rest_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         fun _ => by simp [ht, Full.restPrefix]⟩
     apply WP.spec_mono ready.operand_spec
     rintro ⟨next, t⟩ started
-    exact started.weaken_cursor (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
+    exact started.weaken_cursor (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
 
 end seedbed_typescript.parser.driver.tuple

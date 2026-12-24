@@ -45,8 +45,8 @@ private def mark (ctx : Initial.Context) (t : Token) :=
 private theorem first_pos_eq (l : Label) : first_pos l = ok (firstPos l.dots l.name) := by
   cases hl : l.dots <;> simp only [first_pos, firstPos, hl]
 
-theorem prefix_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
-    (ctx : Initial.Context) (l : Label) (valid : l.Valid (specSource src))
+theorem prefix_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (l : Label) (valid : l.Valid src.spec)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     «prefix» s q l ⦃ r out => (r = .Err .TooLarge ∧ full.Extends s out ∧
@@ -54,8 +54,8 @@ theorem prefix_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       ∃ head, r = .Ok head ∧ head.inner = {q with pos := l.colon.span.stop} ∧
         head.shape.rule = .TupleElementType ∧
         tuple.Ready src s out head ctx (l.decode.nodes ctx) (l.decode.prefix q.pos.val) ⦄ := by
-  have dots : ∀ t, l.dots = some t → full.decodeNode (specSource src)
-      (full.decode (specSource src) s.nodes.val) ⟨t.span, full.project ctx, .DotDotDotToken⟩ =
+  have dots : ∀ t, l.dots = some t → full.decodeNode src.spec
+      (full.decode src.spec s.nodes.val) ⟨t.span, full.project ctx, .DotDotDotToken⟩ =
         some (dot ctx (specToken t)) := by
     intro t eq
     erw [full.decodeNode, ite_eq_left (valid.1 t eq)]
@@ -67,7 +67,7 @@ theorem prefix_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact ⟨ext, size⟩
-  have labelToken : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+  have labelToken : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       ⟨l.name.span, full.project ctx, .Identifier⟩ =
         some (Full.Node.inContext ctx (specToken l.name).span .identifier (.derived .nil)) := by
     erw [full.decodeNode, ite_eq_left valid.2.1]
@@ -78,8 +78,8 @@ theorem prefix_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rcases result with ⟨rfl, size⟩ | ⟨n, rfl, hn, tn⟩
   · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact ⟨grow, size⟩
-  have question : ∀ t, l.question = some t → full.decodeNode (specSource src)
-      (full.decode (specSource src) u.nodes.val) ⟨t.span, full.project ctx, .QuestionToken⟩ =
+  have question : ∀ t, l.question = some t → full.decodeNode src.spec
+      (full.decode src.spec u.nodes.val) ⟨t.span, full.project ctx, .QuestionToken⟩ =
         some (mark ctx (specToken t)) := by
     intro t eq
     erw [full.decodeNode, ite_eq_left (valid.2.2.1 t eq)]

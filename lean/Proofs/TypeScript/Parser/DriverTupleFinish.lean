@@ -27,7 +27,7 @@ def Matches (src : Source) (s : full.Parser) (start : Usize) :
     (d.getD n).span.start = start.val
   | _, _ => False
 
-structure Ready (src : Slice U8) (s t : full.Parser) (head : Head)
+structure Ready (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (pre : Full.TuplePrefix) (first : Nat → Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : head.inner.context = full.project ctx
@@ -36,14 +36,14 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head)
   children : Children src head.inner.depth.val
   ext : full.Extends s t
   saved : head.saved = s.log.live
-  bounds : head.start.val ≤ head.inner.pos.val ∧ head.inner.pos.val ≤ (specSource src).length
-  fields : Matches (specSource src) t head.start head.shape pre
+  bounds : head.start.val ≤ head.inner.pos.val ∧ head.inner.pos.val ≤ src.spec.bytes.length
+  fields : Matches src.spec t head.start head.shape pre
   tokens : ∀ stop, t.log.tokens.map specToken = s.log.tokens.map specToken ++ (first stop).tokens
 
-abbrev read (src : Slice U8) (head : Head) (ctx : Initial.Context) :=
-  nodeRun (specSource src) head.inner.depth.val head.shape.rule ctx head.inner.pos.val
+abbrev read (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
+  nodeRun src.spec head.inner.depth.val head.shape.rule ctx head.inner.pos.val
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {pre : Full.TuplePrefix} {first : Nat → Initial.Derivation}
 
 private theorem matches_decode {a : Source} {start : Usize} {shape : Shape} {p : full.Parsed}
@@ -74,7 +74,7 @@ private theorem finish_eq (t : full.Parser) (head : Head) (p : full.Parsed) :
 
 theorem Ready.finish_spec (a : Ready src s t head ctx pre first)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node) (tr : Initial.Derivation)
-    (more : full.Extends t u) (rel : full.NodeRel (specSource src) u item value item.span.stop.val)
+    (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
     (advance : head.inner.pos.val ≤ item.span.stop.val)
     (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     finish u head item ⦃ next out => Delivers src (head.inner.depth.val + 1)
@@ -93,7 +93,7 @@ theorem Ready.finish_spec (a : Ready src s t head ctx pre first)
 theorem Ready.finish_cursor_spec (a : Ready src s t head ctx pre first)
     (u : full.Parser) (item : cursor.Read) (value : Full.Node) (tr : Initial.Derivation)
     (more : full.Extends t u) {stop : Nat}
-    (valid : item.Valid (specSource src) head.inner.pos.val u value stop)
+    (valid : item.Valid src.spec head.inner.pos.val u value stop)
     (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     (do let (next, out) ← finish u head item.node
         let k ← cursor.carry next item.stop

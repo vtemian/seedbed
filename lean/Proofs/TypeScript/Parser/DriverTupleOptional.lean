@@ -7,18 +7,18 @@ namespace seedbed_typescript.parser.driver.tuple
 
 open Spec.TypeScript
 
-theorem optional_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem optional_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← optional q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)
-      (cursorPost src q.pos.val s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (cursorPost src q.pos.val s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .optional_type ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_optional_type _ rfl]
   simp only [optional, Std.bind_ok, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .«Type») ctx rfl hm hc h)
   intro r t answer
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src)
+  change dispatch.StagePost (dispatch.CursorValue src.spec q.pos.val) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .type ctx q.pos.val) at answer
   obtain ⟨ext, post⟩ := answer
   rw [resume, resume_type]
@@ -54,7 +54,7 @@ theorem optional_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     | some node =>
       obtain ⟨v, eq, decode, cursorEq⟩ := spec
       rw [eq]
-      apply WP.spec_bind (scanner.scan_correct src child.stop .Normal t.mode)
+      apply WP.spec_bind (reader.scan_doc_spec src child.stop .Normal t.mode)
       intro item hs
       simp only [specGoal, ext.1, ← hm] at hs
       rw [← hs]
