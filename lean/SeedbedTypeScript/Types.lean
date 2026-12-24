@@ -837,6 +837,24 @@ structure parser.full.Context where
   async_modifier : Bool
   class_member : Option parser.full.ClassMemberFlags
 
+/-- [seedbed_typescript::parser::reader::Input]
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 8:0-11:1 -/
+structure parser.reader.Input where
+  src : Slice Std.U8
+  entry : Option Std.Usize
+
+/-- [seedbed_typescript::parser::reader::Packet]
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 19:0-22:1 -/
+structure parser.reader.Packet where
+  star : Option token.Token
+  raw : token.Token
+
+/-- [seedbed_typescript::parser::reader::Reader]
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 14:0-17:1 -/
+structure parser.reader.Reader where
+  mode : token.Mode
+  entry : Option Std.Usize
+
 /-- [seedbed_typescript::parser::full::Items]
     Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 144:0-148:1
     Visibility: public -/
@@ -1870,24 +1888,6 @@ inductive parser.dispatch.Value where
 | Access : parser.full.Suffix → parser.dispatch.Value
 | Chain : parser.full.Chain → parser.dispatch.Value
 | Terminator : parser.terminator.Terminator → parser.dispatch.Value
-
-/-- [seedbed_typescript::parser::reader::Packet]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 19:0-22:1 -/
-structure parser.reader.Packet where
-  star : Option token.Token
-  raw : token.Token
-
-/-- [seedbed_typescript::parser::reader::Reader]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 14:0-17:1 -/
-structure parser.reader.Reader where
-  mode : token.Mode
-  entry : Option Std.Usize
-
-/-- [seedbed_typescript::parser::reader::Input]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 8:0-11:1 -/
-structure parser.reader.Input where
-  src : Slice Std.U8
-  entry : Option Std.Usize
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::Lead]
     Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 13:0-18:1 -/
