@@ -21,7 +21,7 @@ theorem member_rest_loop_spec (src : reader.Input) (s : full.Parser) (q : full.R
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (rel : full.NodeRel (specSource src.src) s head node head.span.stop.val)
     (bound : src.spec.length - head.span.stop.val < fuel) :
-    member_rest_loop src s q head ⦃ r out => full.NodePost (specSource src.src) s r out
+    member_rest_loop src.src src.entry s q head ⦃ r out => full.NodePost (specSource src.src) s r out
       (Full.Read.jsxMemberRest src.spec ctx head.span.stop.val q.depth.val node fuel) ⦄ := by
   induction fuel generalizing s head node with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)

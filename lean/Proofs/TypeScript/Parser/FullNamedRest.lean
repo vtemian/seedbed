@@ -17,7 +17,7 @@ theorem named_rest_loop_spec (src : reader.Input) (s : full.Parser) (q : full.Re
     (nt : items.trailing_comma = false)
     (len : items.values.val.length ≤ items.span.stop.val)
     (bound : (specSource src.src).length - items.span.stop.val < fuel) :
-    named_rest_loop src s q importing items ⦃ r out => full.ItemsPost (specSource src.src) s r out
+    named_rest_loop src.src src.entry s q importing items ⦃ r out => full.ItemsPost (specSource src.src) s r out
       (Full.Read.namedRest src.spec ctx items.span.stop.val q.depth.val importing
         items.span.start.val values fuel) ⦄ := by
   induction fuel generalizing s items values with
