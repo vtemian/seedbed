@@ -19,12 +19,15 @@ def strings():
         trigger = ("inl", "inr (inl", "inr (inr")[n]
         present = test(n, "way")
         hint = f"{trigger} ({present})" + (")" if n else "")
-        result = f"""inl ({present}, elim (ready ({hint})) [
-                | inl cached ↦ known.parse_strings.ensures.lookup cached
-                | inr plain ↦ known.parse_strings.ensures.strings (λ n budget fresh blocked. elim plain [
-                    | inl isolated ↦ absurd (blocked isolated)
-                    | inr run ↦ inl (λ _. run.0, λ _. run.1)
-                  ])
+        result = f"""inl ({present}, elim ready [
+                | inl basic ↦ elim (basic ({hint})) [
+                    | inl cached ↦ known.parse_strings.ensures.lookup cached
+                    | inr plain ↦ known.parse_strings.ensures.strings (λ n budget fresh blocked. elim plain [
+                        | inl isolated ↦ absurd (blocked isolated)
+                        | inr run ↦ inl (λ _. run.0, λ _. run.1)
+                      ])
+                  ]
+                | inr full ↦ known.parse_strings.ensures.strings (full ({hint}))
               ])"""
         for k in reversed(range(n)):
             result = f"inr ({test(k, 'way')}, {result})"
@@ -47,17 +50,17 @@ def strings():
 
 def literal_strings(target, paths, args):
     facts = strings()
-    paths(target, "parser/pattern", "literal_strings", signature("literal_strings"), "AtomGate",
+    paths(target, "parser/pattern", "literal_strings", signature("literal_strings"), "StringEntry",
           "Literal", "literal_strings_model", tuple(k for k in facts if k), args,
           recursive=True, evidence=facts, label="gate")
 
 
 def guards(target, paths, args):
-    def link(name, model, proof, facts):
-        paths(target, "parser/expression", name, signature(name), "AtomGate", model, proof,
+    def link(name, model, proof, facts, module="AtomGate"):
+        paths(target, "parser/expression", name, signature(name), module, model, proof,
               tuple(k for k in facts if k), args, recursive=True, evidence=facts, label="gate")
 
-    link("atom_strings", "Strings", "atom_strings_model", strings())
+    link("atom_strings", "Atom", "atom_strings_model", strings(), "StringEntry")
     for name, result, choices in (
         ("atom_parenthesized", "Parens", 3),
         ("atom_bracketed", "Brackets", 2),
@@ -95,7 +98,7 @@ def atom(target, paths, header, args, choice, *, display=False):
     children = ("atom_strings", "atom_parenthesized", "atom_bracketed", "atom_braced")
 
     def attempt(n, rest):
-        needed = "ready.0"
+        needed = "ready.0" if display else "(inl ready.0)"
         if n:
             frames = ", ".join(f"known.{name}-found.ensures.frame.0" for name in children[:n])
             needed = f"(grind only (ready.{n}, {frames}))"

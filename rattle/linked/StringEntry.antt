@@ -4,11 +4,12 @@ from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
 from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Init.Prelude use Bool-not, Bool-beq
+from ml.Proofs.Parser.LiteralPatternTotal use literal-strings-eq_def
 from ml.Proofs.Parser.StringsStep use strings_dispatch_eq, parse-strings-eq
-from ml.Proofs.Parser.TotalA use strings-raw-eq_def
+from ml.Proofs.Parser.TotalA use strings-raw-eq_def, atom-strings-eq_def
 from ml.SeedbedPython.FunsPart001 use single-string, parse-string, seedbed_python-parser-at as at, closed-07836c1086ad as one
 from ml.SeedbedPython.FunsPart023 use parse-strings
-from ml.SeedbedPython.FunsPart024 use strings-raw, strings_full
+from ml.SeedbedPython.FunsPart024 use strings-raw, strings_full, atom-strings, literal-strings
 from ml.SeedbedPython.Types use Memoized-strings-con as key, TokenKind-String-con as plain, TokenKind-fstring_start-con as fs
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -17,7 +18,7 @@ use Rattle.seedbed_python.specs.FreshMemo as memo
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep, follow
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.AtomGate use Clear, Alone
+from Rattle.seedbed_python.specs.AtomGate use Clear, Alone, Start, Supported, token, stop
 from Rattle.seedbed_python.specs.ChildNode use Exact
 from Rattle.seedbed_python.specs.ColdMemo use Saved
 from Rattle.seedbed_python.specs.Conditions use unless, absent
@@ -25,7 +26,7 @@ from Rattle.seedbed_python.specs.Guarded use Domain, Claim
 from Rattle.seedbed_python.specs.Lookahead use Test, Run, done, probe, consume, settle
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
-from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Ordered use Evidence, Plan, leaf, prove
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Steps use Passed
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
@@ -121,3 +122,27 @@ Strings = memo.Parse key P parse-strings
 pub strings_entry_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     (memo.entry key P).2 xs old new i d r → Strings xs old new i d r
 strings_entry_model = memo.parse key P parse-strings parse-strings-eq
+
+abbrev pub Active : Domain
+Active xs old i d = Supported old i d ⊎ (Start old i → Enabled xs old i d)
+
+abbrev strings : Plan
+strings = token model.TokenKind-String-con (leaf parse-strings)
+    (token model.TokenKind-fstring_start-con (leaf parse-strings)
+      (token model.TokenKind-tstring_start-con (leaf parse-strings) stop))
+
+abbrev pub Atom : Evidence
+Atom xs old new i d r = Active xs old i d → Exact atom-strings xs old new i d r
+
+pub atom_strings_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Active xs old i d → strings.1 xs old new i d r) → Atom xs old new i d r
+atom_strings_model xs old new i d r h ready =
+    prove atom-strings strings (λ j src s p b. atom-strings-eq_def src s p b j) xs old new i d r (h ready)
+
+abbrev pub Literal : Evidence
+Literal xs old new i d r = Active xs old i d → Exact literal-strings xs old new i d r
+
+pub literal_strings_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Active xs old i d → strings.1 xs old new i d r) → Literal xs old new i d r
+literal_strings_model xs old new i d r h ready =
+    prove literal-strings strings (λ j src s p b. literal-strings-eq_def src s p b j) xs old new i d r (h ready)

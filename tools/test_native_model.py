@@ -961,7 +961,8 @@ class ImplementationLinks(unittest.TestCase):
         miss = proof.split("literal_strings-returns-then-not-at-clause-gate known =", 1)[1].split("\n\n", 1)[0]
         self.assertNotIn("known.parse_strings", miss)
         self.assertEqual(proof.count("known.parse_strings.ensures.lookup cached"), 3)
-        self.assertEqual(proof.count("known.parse_strings.ensures.strings"), 3)
+        self.assertEqual(proof.count("known.parse_strings.ensures.strings (full "), 3)
+        self.assertEqual(proof.count("known.parse_strings.ensures.strings (λ n budget"), 3)
         self.assertEqual(proof.count("inr run ↦ inl (λ _. run.0, λ _. run.1)"), 3)
 
     def test_atom_helpers_check_all_three_string_starts_and_each_delimiter(self):
@@ -973,7 +974,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known.parse_strings.ensures.lookup cached"), 3)
-        self.assertEqual(proof.count("known.parse_strings.ensures.strings"), 3)
+        self.assertEqual(proof.count("known.parse_strings.ensures.strings (full "), 3)
+        self.assertEqual(proof.count("known.parse_strings.ensures.strings (λ n budget"), 3)
         self.assertEqual(proof.count("inr run ↦ inl (λ _. run.0, λ _. run.1)"), 3)
         self.assertIn("way.at-then-not-at-2.ensures.value", proof)
         self.assertEqual(proof.count(" = parens_model "), 6)
@@ -1452,7 +1454,7 @@ class ImplementationLinks(unittest.TestCase):
         for case in ("add_name-node", "add_constant", "add_number", "add_constant-then-at-3"):
             self.assertIn(f"known.{case}.ensures.model", proof)
         self.assertIn("known.in-Some-found-3.field-0", proof)
-        self.assertIn("known.atom_strings-found.ensures.gate ready.0", proof)
+        self.assertIn("known.atom_strings-found.ensures.gate (inl ready.0)", proof)
         self.assertIn("way.parse_atom.ensures.atom", proof)
 
     def test_display_choices_reach_atom_and_primary_and_retry_patterns_on_a_miss(self):
@@ -1471,6 +1473,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertEqual(proof.count(" = display_atom "), 17)
         self.assertIn("way.parse_atom.ensures.display", proof)
+        self.assertIn("known.atom_strings-found.ensures.gate ready.0", proof)
         self.assertIn("known.atom_parenthesized-found.ensures.display (ready.1", proof)
         self.assertIn("known.atom_bracketed-found.ensures.display (ready.2", proof)
         self.assertIn("known.atom_braced-found.ensures.display (ready.3", proof)

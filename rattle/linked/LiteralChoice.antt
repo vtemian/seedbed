@@ -14,7 +14,6 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use Finish, Match, NativeStep, match_code
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.AtomGate use Supported
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Rule, Found, Hit, Exact
 from Rattle.seedbed_python.specs.FileTail use hit
@@ -23,7 +22,7 @@ from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, chain, passed
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
-from Rattle.seedbed_python.specs.StringEntry use Enabled
+from Rattle.seedbed_python.specs.StringEntry use Enabled, Active
 from RattleGenerated.Prelude use List, Ok, Option, Some, None, inl, inr
 from std.Path use refl, subst, ◌≡◌
 
@@ -105,7 +104,7 @@ abbrev expression : Node
 expression =
     let next = alt word_code project.tree-NodeId in
     depth word_code project.tree-NodeId (next signed_number_alone any (next parse-complex_number any
-        (next literal-strings (λ xs old i d. Supported old i d) (constants constant_fn))))
+        (next literal-strings Active (constants constant_fn))))
 
 abbrev pub PatternInput : Domain
 PatternInput = pattern.1

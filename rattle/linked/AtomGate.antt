@@ -1,8 +1,7 @@
 from Prim.Native.Nat use ℕ, ◌+◌
-from ml.Proofs.Parser.LiteralPatternTotal use literal-strings-eq_def
-from ml.Proofs.Parser.TotalA use atom-strings-eq_def, atom_parenthesized-eq_def, atom_bracketed-eq_def, atom_braced-eq_def
-from ml.SeedbedPython.FunsPart023 use parse-strings, atom_parenthesized
-from ml.SeedbedPython.FunsPart024 use atom-strings, literal-strings, atom_bracketed, atom_braced, parse-tuple, parse-group,
+from ml.Proofs.Parser.TotalA use atom_parenthesized-eq_def, atom_bracketed-eq_def, atom_braced-eq_def
+from ml.SeedbedPython.FunsPart023 use atom_parenthesized
+from ml.SeedbedPython.FunsPart024 use atom_bracketed, atom_braced, parse-tuple, parse-group,
     parse-genexp, parse-list, parse-listcomp, parse-dict, parse-set, parse-dictcomp, parse-setcomp
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -55,11 +54,6 @@ abbrev pub stop : Plan
 stop = (λ src s p d. miss s, λ xs old new i d r. Miss old new r,
     λ xs old new i d r h src s p b bytes same pos budget. absent s new r (h.0, h.1 ∙ same))
 
-abbrev strings : Plan
-strings = token model.TokenKind-String-con (leaf parse-strings)
-    (token model.TokenKind-fstring_start-con (leaf parse-strings)
-      (token model.TokenKind-tstring_start-con (leaf parse-strings) stop))
-
 abbrev pub Start : Parser → ℕ → Type 0
 Start s i = Has s.tokens i rt.token-TokenKind.String ⊎ Has s.tokens i rt.token-TokenKind.FstringStart ⊎
     Has s.tokens i rt.token-TokenKind.TstringStart
@@ -73,22 +67,6 @@ Alone old i = Has old.tokens i rt.String × Clear old (i + 1)
 abbrev pub Supported : Parser → ℕ → ℕ → Type 0
 Supported s i d = Start s i → Ready s i d model.Memoized-strings-con ⊎
     Alone s i ⊎ (Ordinary s i × (¬ Has s.tokens i rt.TstringStart))
-
-abbrev pub Strings : Evidence
-Strings xs old new i d r = Supported old i d → Exact atom-strings xs old new i d r
-
-pub atom_strings_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Supported old i d → strings.1 xs old new i d r) → Strings xs old new i d r
-atom_strings_model xs old new i d r h ready =
-    prove atom-strings strings (λ j src s p b. atom-strings-eq_def src s p b j) xs old new i d r (h ready)
-
-abbrev pub Literal : Evidence
-Literal xs old new i d r = Supported old i d → Exact literal-strings xs old new i d r
-
-pub literal_strings_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Supported old i d → strings.1 xs old new i d r) → Literal xs old new i d r
-literal_strings_model xs old new i d r h ready =
-    prove literal-strings strings (λ j src s p b. literal-strings-eq_def src s p b j) xs old new i d r (h ready)
 
 mod _ (k : model.TokenKind) (f : Rule) where
   abbrev Away : Parser → ℕ → Type 0

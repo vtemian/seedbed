@@ -1383,13 +1383,16 @@ The set rule requires an element. A missing closer never stores a
 list. On success the context and the end after the closing delimiter
 agree with the extracted action.
 
-`linked/AtomGate.antt` compares `atom_strings` and `literal_strings`
-with the same opening test. Both allow a run of ordinary strings
-on an empty cache when the next token is not an f-string opener.
-Other string starts retain the existing cache or depth condition
-for `parse_strings`. Each of the three
-delimiter helpers returns a miss without changing the state when
-its opening delimiter is absent.
+`linked/AtomGate.antt` defines the common string opening test.
+Each of the three delimiter helpers returns a miss without
+changing the state when its opening delimiter is absent.
+
+`linked/StringEntry.antt` compares `atom_strings` and `literal_strings`
+at each of the three openers. Both accept the ordinary run condition
+or a proof for the complete `parse_strings` path at that cursor.
+The display and literal expression proofs can therefore use nested
+fields on an empty cache. The basic atom proof keeps its original
+token condition.
 
 `linked/DisplayChoice.antt` follows a matching parenthesis or square
 bracket through `parse_atom` and the first primary round. The tuple

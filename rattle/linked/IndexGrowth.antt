@@ -79,7 +79,7 @@ mod _ (n : ℕ) (xs : List ℕ) where
   pub lift : (i d : ℕ) (s : Parser) → nested.Allowed (inputs n) n xs s i d → Allowed xs s i d
   lift i d s h b depth =
       let a = h b depth in
-      (a.0, λ mid eq. parens mid i b (a.1 mid eq),
+      (inl a.0, λ mid eq. parens mid i b (a.1 mid eq),
         (λ mid eq seen.
           let u = a.2 mid eq seen in
           (λ m e opener. names mid (i + 1) m (u.0 m e opener), λ t miss. (n, u.1 t miss))),
@@ -89,7 +89,7 @@ mod _ (xs : List ℕ) (i d : ℕ) where
   allow : (s : Parser) → Basic xs s i d → Allowed xs s i d
   allow s h b depth =
       let a = h b depth in
-      (a.0, λ mid eq seen. absurd (a.1 (grind only (eq, seen))),
+      (inl a.0, λ mid eq seen. absurd (a.1 (grind only (eq, seen))),
           λ mid eq seen. absurd (a.2 (grind only (eq, seen))),
           λ mid eq seen. absurd (a.3 (grind only (eq, seen))))
 

@@ -12,7 +12,6 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.Atom use Paths, parse_given, first, round_given
-from Rattle.seedbed_python.specs.AtomGate use Supported
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
 use Rattle.seedbed_python.specs.Comprehension as comp
 use Rattle.seedbed_python.specs.DictDisplay as dictionary
@@ -25,6 +24,7 @@ from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.StringEntry use Active
 from Rattle.seedbed_python.specs.TokenChoice use choose
 from RattleGenerated.Prelude use List, inl, inr
 from std.Path use refl, ◌≡◌
@@ -112,7 +112,7 @@ choose_sequence C = prove word_code project.tree-NodeId parse_sequence_pattern (
     (λ j src s p b. parse_sequence_pattern-eq_def src s p b j)
 
 abbrev pub Allowed : Domain
-Allowed xs old i d = (n : ℕ) → n + 1 ≡ d → Supported old i n ×
+Allowed xs old i d = (n : ℕ) → n + 1 ≡ d → Active xs old i n ×
     ((mid : Parser) → mid.tokens ≡ old.tokens → parens.1 xs mid i n) ×
     ((mid : Parser) → mid.tokens ≡ old.tokens → brackets.1 xs mid i n) ×
     ((mid : Parser) → mid.tokens ≡ old.tokens → braces.1 xs mid i n)
