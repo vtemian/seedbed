@@ -1,10 +1,10 @@
 use crate::error::{ParseError, cut};
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
-use crate::parser::named::{parse_module_export_name, property_word};
-use crate::parser::primary::{parse_identifier_reference, permits_reference};
+use crate::parser::named::{property_word, read_module_export_name};
+use crate::parser::primary::{permits_reference, read_identifier_reference};
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -23,6 +23,15 @@ pub(super) fn namespace_name(
     request: Request,
     exporting: bool,
 ) -> Result<Parsed, ParseError> {
+    read_namespace_name(Input { src, entry: None }, state, request, exporting)
+}
+
+pub(super) fn read_namespace_name(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+    exporting: bool,
+) -> Result<Parsed, ParseError> {
     let next = match scan(src, request.pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -33,15 +42,15 @@ pub(super) fn namespace_name(
         });
     }
     let name = if exporting {
-        parse_module_export_name(src, state, request)
+        read_module_export_name(src, state, request)
     } else {
-        parse_identifier_reference(src, state, request)
+        read_identifier_reference(src, state, request)
     };
     cut(name, request.pos)
 }
 
 fn namespace_word(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     exporting: bool,
@@ -81,7 +90,7 @@ fn namespace_word(
     };
     state.log.push(star)?;
     state.log.push(keyword)?;
-    let name = namespace_name(src, state, inner, exporting)?;
+    let name = read_namespace_name(src, state, inner, exporting)?;
     let kind = if exporting {
         Kind::NamespaceExport(name.id)
     } else {
@@ -102,11 +111,27 @@ pub fn parse_namespace_import(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
+    read_namespace_import(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_namespace_import(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     namespace_word(src, state, request, false)
 }
 
 pub fn parse_namespace_export(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_namespace_export(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_namespace_export(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -239,6 +264,62 @@ mod tests {
         assert!(matches!(
             parse_namespace_export(b"* as   ", &mut state, request(4)),
             Err(ParseError::SyntaxError { offset: 4 })
+        ));
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn logical_star_is_distinct_from_the_skipped_prefix() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let q = Request {
+                pos: 1,
+                ..request(4)
+            };
+            let src = b"x\n* *\n* as\n* 'p'";
+            let Ok(item) = super::read_namespace_export(active(src), &mut state, q) else {
+                panic!("expected a namespace export")
+            };
+            assert_eq!((item.span.start, item.span.stop), (4, src.len()));
+            assert_eq!(state.log.checkpoint(), 3);
+            for (index, start) in [(0, 4), (1, 8), (2, 13)] {
+                let t = state.log.token(index).unwrap();
+                assert_eq!(t.span.start, start);
+                assert!(t.preceding_line_break());
+            }
+            let input = active(b"x\n* *\n* as\n* Name");
+            assert!(super::read_namespace_import(input, &mut state, q).is_ok());
+            assert_eq!(state.log.checkpoint(), 6);
+            let input = active(b"x\n* *\n* from");
+            assert!(matches!(
+                super::read_namespace_export(input, &mut state, q),
+                Err(ParseError::Miss)
+            ));
+            assert!(matches!(
+                super::read_namespace_import(input, &mut state, q),
+                Err(ParseError::SyntaxError { offset: 8 })
+            ));
+            assert_eq!(state.log.checkpoint(), 6);
+        }
+    }
+
+    #[test]
+    fn an_entry_star_is_never_skipped_and_lookahead_precedes_depth() {
+        let mut state = Parser::empty(Mode::Ts);
+        let q = request(1);
+        assert!(matches!(
+            super::read_namespace_import(active(b"\n* as\n* #p"), &mut state, q),
+            Err(ParseError::SyntaxError { offset: 8 })
+        ));
+        assert!(matches!(
+            super::read_namespace_import(active(b"\n* as\n* value"), &mut state, q),
+            Err(ParseError::Exhausted)
         ));
     }
 }
