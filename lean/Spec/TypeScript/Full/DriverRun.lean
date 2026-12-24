@@ -94,6 +94,9 @@ def driverRules : Rule → Bool
   | .parameter => true
   | .this_parameter => true
   | .type_or_predicate => true
+  | .assert_clause => true
+  | .module_attributes => true
+  | .module_specifier => true
   | .attribute_entry => true
   | .import_attributes => true
   | .import_type_attributes => true

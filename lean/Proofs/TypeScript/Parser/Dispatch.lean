@@ -157,6 +157,7 @@ theorem Listed.bounded {src : Source} {out : full.Parser} {items : full.Items}
 
 def EntryRel (src : Source) (pos : Nat) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
+  | .module_specifier => CursorValue src pos
   | .attribute_entry => CursorValue src pos
   | .binding_property => CursorValue src pos
   | .spread_element | .property | .argument => CursorValue src pos

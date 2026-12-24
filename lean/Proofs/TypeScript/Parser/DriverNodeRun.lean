@@ -44,6 +44,7 @@ def plainNode : rule.NodeRule → Bool
   | .Initializer => false
   | .SpreadElement | .Property | .Argument => false
   | .BindingProperty => false
+  | .ModuleSpecifier => false
   | .AttributeEntry => false
   | k => nodeLike k
 

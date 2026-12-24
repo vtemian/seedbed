@@ -100,6 +100,7 @@ mod mapped_body;
 mod mapped_parameter;
 mod member;
 mod member_look;
+mod module_attributes;
 mod named_signature;
 mod object_binding;
 mod object_data;
@@ -791,6 +792,9 @@ fn enter_types(
         Rule::Node(NodeRule::Parameter) => groups::start(state, inner),
         Rule::Node(NodeRule::ThisParameter) => this_parameter::start(src, state, inner),
         Rule::Node(NodeRule::TypeOrPredicate) => predicate::start(src, state, inner),
+        Rule::Node(NodeRule::AssertClause) => module_attributes::assertion(src, state, inner),
+        Rule::Node(NodeRule::ModuleAttributes) => module_attributes::start(src, state, inner),
+        Rule::Node(NodeRule::ModuleSpecifier) => module_attributes::specifier(src, state, inner),
         Rule::Node(NodeRule::AttributeEntry) => attribute_entry::start(src, state, inner),
         Rule::Node(NodeRule::ImportAttributes) => import_attributes::start(src, state, inner),
         Rule::Node(NodeRule::ImportTypeAttributes) => import_options::start(src, state, inner),
