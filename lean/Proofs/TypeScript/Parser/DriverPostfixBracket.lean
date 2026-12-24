@@ -113,7 +113,7 @@ theorem Ready.index_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨index, _, tr, hit, ok, seen⟩ := reply
-    have bounds := Full.incremental_progress (r := .type) rfl progress.2 hit
+    have bounds := Full.Read.incremental_progress (r := .type) rfl progress.2 hit
     obtain ⟨item, unpacked, valid⟩ := driver.cursor.unpack_spec ok bounds.1.le
     rw [valid.end_eq] at bounds
     rw [hit, valid.end_eq]

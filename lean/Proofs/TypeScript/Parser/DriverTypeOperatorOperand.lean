@@ -13,7 +13,7 @@ theorem boundary_eq (k : token.TokenKind) (s : Full.TypeSeries) :
       ok (Full.constituentBoundary s (specTokenKind k)) := by
   cases s <;> cases k <;> simp only [boundary, annotation.boundary_eq, kind_eq, Std.bind_ok] <;> rfl
 
-structure Prefix (src : Slice U8) (s t : full.Parser) (q : full.Request)
+structure Prefix (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (x : token.Token) : Prop where
   mode : ctx.mode = specMode t.mode
   context : q.context = full.project ctx
@@ -23,23 +23,23 @@ structure Prefix (src : Slice U8) (s t : full.Parser) (q : full.Request)
   ext : full.Extends s t
   tokens : t.log.tokens = s.log.tokens ++ [x]
   lower : q.pos.val ≤ x.span.stop.val
-  bounds : x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ (specSource src).length
+  bounds : x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length
 
 def header (s : full.Parser) (q : full.Request) (x : token.Token)
     (op : full.TypeOperator) : Head := ⟨q.context, s.log.live, x.span, op⟩
 
 abbrev child (q : full.Request) (x : token.Token) := { q with pos := x.span.stop }
 
-abbrev read (src : Slice U8) (q : full.Request) (ctx : Initial.Context) (x : token.Token) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+abbrev read (src : reader.Input) (q : full.Request) (ctx : Initial.Context) (x : token.Token) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
     .type_operator ctx x.span.stop.val
 
-variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {x : token.Token}
 
 theorem Prefix.finish_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator)
     (u : full.Parser) (item : cursor.Read) (value : Full.Node) (tr : Initial.Derivation)
-    (more : full.Extends t u) (ok : item.Valid (specSource src) x.span.stop.val u value item.stop.val)
+    (more : full.Extends t u) (ok : item.Valid src.spec x.span.stop.val u value item.stop.val)
     (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     finish u (header s q x op) item ⦃ next out => Delivers src (q.depth.val + 1)
       (cursorPost src q.pos.val s (Full.typeOperatorFinish ctx q.pos.val op.decode (specToken x)
@@ -51,10 +51,10 @@ theorem Prefix.finish_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator)
   have limits := rel.2.2.bounds
   rw [rel.2.1] at limits
   have bounds : node.span.start.val ≤ node.span.stop.val ∧
-      node.span.stop.val ≤ (specSource src).length := ⟨a.bounds.1.trans ok.lo, limits.2⟩
+      node.span.stop.val ≤ src.spec.bytes.length := ⟨a.bounds.1.trans ok.lo, limits.2⟩
   have means := rel.2.2
   unfold full.Means at means
-  have decode : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val) node =
+  have decode : full.decodeNode src.spec (full.decode src.spec u.nodes.val) node =
       some result := by
     rw [full.decodeNode, ite_eq_left bounds]
     simp only [node, a.context, means]
@@ -78,7 +78,7 @@ theorem Prefix.request_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator
   apply Delivers.call (Nat.lt_succ_self _)
     (a.children t (child q x) (.Node .TypeOperator) ctx rfl a.mode a.context a.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) x.span.stop.val) t r u (read src q ctx x) at post
+  change dispatch.StagePost (dispatch.CursorValue src.spec x.span.stop.val) t r u (read src q ctx x) at post
   obtain ⟨more, reply⟩ := post
   have grow := a.ext.trans more
   rw [resume, resume_type]
@@ -98,7 +98,7 @@ theorem Prefix.request_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨v, _, tr, hit, ok, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .type_operator) rfl a.bounds.2 hit
+    have progress := Full.Read.incremental_progress (r := .type_operator) rfl a.bounds.2 hit
     obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec ok progress.1.le
     rw [hit, valid.end_eq]
     simp only [after_operand, unpacked, Std.bind_ok]
@@ -108,7 +108,7 @@ theorem Prefix.request_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator
 theorem Prefix.operand_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator) :
     operand src t (header s q x op) (child q x) ⦃ next out => Delivers src (q.depth.val + 1)
       (cursorPost src q.pos.val s (Full.typeOperatorFinish ctx q.pos.val op.decode (specToken x)
-        (Full.constituentReply (specSource src) ctx x.span.stop.val .intersection
+        (Full.constituentReply src.spec ctx x.span.stop.val .intersection
           (read src q ctx x)))) next out ⦄ := by
   have probe : (child q x).context.type_probe = ctx.flags.typeProbe := by
     simp only [a.context]
@@ -120,7 +120,7 @@ theorem Prefix.operand_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator
     exact a.request_spec op
   | true =>
     simp only [↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src x.span.stop .TypeDelimiter t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src x.span.stop .TypeDelimiter t.mode)
     intro item hs
     simp only [specGoal, ← a.mode] at hs
     rw [← hs]
@@ -140,7 +140,7 @@ theorem Prefix.operand_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator
         exact a.request_spec op
       | true =>
         simp only [↓reduceIte]
-        apply WP.spec_bind (annotation.missing_spec (specSource src) t (child q x)
+        apply WP.spec_bind (annotation.missing_spec src.spec t (child q x)
           ctx a.context a.ext.2.1 a.wide a.bounds.2)
         rintro ⟨result, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
         · erw [WP.spec_ok]

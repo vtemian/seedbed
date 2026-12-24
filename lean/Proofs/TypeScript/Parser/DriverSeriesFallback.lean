@@ -5,12 +5,12 @@ namespace seedbed_typescript.parser.driver.type_series
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {depth start : Nat} {pos : Usize} {done : NReply → NReply}
 
-abbrev alternative (src : Slice U8) (head : Head) (ctx : Initial.Context) (depth : Nat)
+abbrev alternative (src : reader.Input) (head : Head) (ctx : Initial.Context) (depth : Nat)
     (pos : Usize) : NReply :=
-  Full.constituentReply (specSource src) ctx pos.val head.level.spec
+  Full.constituentReply src.spec ctx pos.val head.level.spec
     (head.level.spec.read (calls src depth) ctx pos.val)
 
 theorem Ready.fallback_spec (h : Ready src s t head ctx depth start pos done) :
@@ -25,7 +25,7 @@ theorem Ready.fallback_spec (h : Ready src s t head ctx depth start pos done) :
     exact h.member_spec
   | true =>
     simp only [↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src pos .TypeDelimiter t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src pos .TypeDelimiter t.mode)
     intro item hs
     simp only [specGoal, ← h.mode] at hs
     rw [← hs]
@@ -42,7 +42,7 @@ theorem Ready.fallback_spec (h : Ready src s t head ctx depth start pos done) :
         exact h.member_spec
       | true =>
         simp only [↓reduceIte]
-        apply WP.spec_bind (annotation.missing_spec (specSource src) t (child head pos)
+        apply WP.spec_bind (annotation.missing_spec src.spec t (child head pos)
           ctx h.context h.ext.2.1 h.wide h.bound)
         rintro ⟨result, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
         · erw [WP.spec_ok]
@@ -65,7 +65,7 @@ theorem Ready.callable (h : Ready src s t head ctx depth start pos done)
       retry src u head phase ⦃ next out => Goal src s depth start
         (done (Initial.cutReply pos.val other)) next out ⦄) :
     Goal src s depth start (done (tryCallable ctx pos.val other
-      (nodeRun (specSource src) depth k ctx pos.val))) (ask head pos k phase) t := by
+      (nodeRun src.spec depth k ctx pos.val))) (ask head pos k phase) t := by
   apply h.launch k phase plain strict (tryCallable ctx pos.val other)
   · intro why ne
     cases why <;> first | rfl | contradiction

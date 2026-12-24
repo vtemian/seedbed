@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.type_series
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {depth start : Nat} {pos : Usize} {done : NReply → NReply}
 
 theorem Ready.launch (h : Ready src s t head ctx depth start pos done) (k : rule.NodeRule)
@@ -14,19 +14,19 @@ theorem Ready.launch (h : Ready src s t head ctx depth start pos done) (k : rule
     (miss : ∀ u, full.Extends t u → u.log.tokens = t.log.tokens →
       retry src u head phase ⦃ next out => Goal src s depth start (done (result (.fail .miss))) next out ⦄)
     (hit : ∀ (u : full.Parser) (item : cursor.Read) (v : Full.Node) (tr : Initial.Derivation),
-      full.Extends t u → item.Valid (specSource src) pos.val u v item.stop.val →
+      full.Extends t u → item.Valid src.spec pos.val u v item.stop.val →
       pos.val ≤ item.stop.val →
       u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens →
       accept src u head phase item ⦃ next out =>
         Goal src s depth start (done (result (.hit v item.stop.val tr))) next out ⦄) :
-    Goal src s depth start (done (result (nodeRun (specSource src) depth k ctx pos.val)))
+    Goal src s depth start (done (result (nodeRun src.spec depth k ctx pos.val)))
       (ask head pos k phase) t := by
   have ih : Children src (child head pos).depth.val := h.level.symm ▸ h.children
   apply Delivers.call (Nat.lt_succ_of_le h.level.le)
     (ih.cursorNode (q := child head pos) k plain h.mode h.context h.ext.2.1)
   intro answer u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t answer u
-    (nodeRun (specSource src) head.list.depth.val k ctx pos.val) at post
+  change dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t answer u
+    (nodeRun src.spec head.list.depth.val k ctx pos.val) at post
   rw [h.level] at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more

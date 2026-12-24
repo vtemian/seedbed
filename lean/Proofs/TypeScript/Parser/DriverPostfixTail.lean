@@ -11,7 +11,7 @@ theorem Ready.tail_step (h : p.Ready t) (recur : p.Recur) :
     tail p.src t p.head p.item ⦃ next u =>
       p.sends (Full.postfixStep p.source p.ctx p.read p.cursor) next u ⦄ := by
   rw [tail, tail_loop, Full.postfixStep]
-  apply WP.spec_bind (scanner.scan_correct p.src p.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec p.src p.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
@@ -20,8 +20,8 @@ theorem Ready.tail_step (h : p.Ready t) (recur : p.Recur) :
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨h.ext, rfl⟩
   | Ok x =>
-    have scan : Initial.scan p.source p.cursor .normal p.ctx.mode = .ok (specToken x) := hs.symm
-    have hi := (Initial.scan_valid scan).1.1.bounds.2
+    have scan : Initial.Doc.Reader.scan ⟨p.ctx.mode, p.source.entry⟩ p.source.bytes p.cursor .normal = .ok (specToken x) := hs.symm
+    have hi := (reader.scan_valid scan).1.1.bounds.2
     simp only [specScan, p.context]
     apply WP.spec_bind (route_spec p.src t.mode p.ctx x h.mode hi)
     intro routeResult hr
@@ -71,17 +71,17 @@ namespace seedbed_typescript.parser.driver.type_postfix
 
 open Spec.TypeScript
 
-theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (left : cursor.Read) (a : Full.Node) (first : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (rel : left.Valid (specSource src) head.inner.pos.val t a left.stop.val)
+    (rel : left.Valid src.spec head.inner.pos.val t a left.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (fuel : Nat) (enough : (specSource src).length - left.stop.val < fuel) :
+    (fuel : Nat) (enough : src.spec.bytes.length - left.stop.val < fuel) :
     tail src t head left ⦃ next u => Delivers src (head.inner.depth.val + 1) (cursorPost src head.inner.pos.val s
-      (Initial.prependReply first (Full.postfixRest (specSource src) ctx
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.inner.depth.val)
+      (Initial.prependReply first (Full.postfixRest src.spec ctx
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec head.inner.depth.val)
         a left.stop.val fuel))) next u ⦄ := by
   induction fuel generalizing t left a first with
   | zero => exact False.elim (Nat.not_lt_zero _ enough)

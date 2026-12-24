@@ -10,8 +10,8 @@ namespace seedbed_typescript.parser.driver.type_series
 open Spec.TypeScript
 
 abbrev NReply := Initial.Reply Full.Node
-abbrev calls (src : Slice U8) (depth : Nat) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth
+abbrev calls (src : reader.Input) (depth : Nat) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth
 
 def Level.spec : Level → Full.TypeSeries
   | .Intersection => .intersection
@@ -38,8 +38,8 @@ theorem Level.plain (l : Level) : nodeLike l.child = true := by cases l <;> rfl
 theorem Level.strict (l : Level) : Full.ranks.strict (rule.decode (.Node l.child)) = true := by
   cases l <;> rfl
 
-theorem read_eq (l : Level) (src : Slice U8) (depth : Nat) (ctx : Initial.Context) (pos : Nat) :
-    l.spec.read (calls src depth) ctx pos = nodeRun (specSource src) depth l.child ctx pos := by
+theorem read_eq (l : Level) (src : reader.Input) (depth : Nat) (ctx : Initial.Context) (pos : Nat) :
+    l.spec.read (calls src depth) ctx pos = nodeRun src.spec depth l.child ctx pos := by
   cases l <;> rfl
 
 def child (head : Head) (pos : Usize) : full.Request :=
@@ -51,10 +51,10 @@ def ask (head : Head) (pos : Usize) (k : rule.NodeRule) (phase : Phase) : Step :
 theorem request_eq (head : Head) (pos : Usize) (k : rule.NodeRule) (phase : Phase) :
     request head pos k phase = ok (ask head pos k phase) := rfl
 
-abbrev Goal (src : Slice U8) (s : full.Parser) (depth start : Nat) (answer : NReply) :=
+abbrev Goal (src : reader.Input) (s : full.Parser) (depth start : Nat) (answer : NReply) :=
   Delivers src (depth + 1) (cursorPost src start s answer)
 
-structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (depth start : Nat) (pos : Usize) (done : NReply → NReply) : Prop where
   valid : s.log.Valid
   wide : U32.max < Usize.max
@@ -64,15 +64,15 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   level : head.list.depth.val = depth
   saved : head.list.saved = s.log.live
   ext : full.Extends s t
-  bound : pos.val ≤ (specSource src).length
+  bound : pos.val ≤ src.spec.bytes.length
   failure : ∀ why, done (.fail why) = .fail why
   next : ∀ (u : full.Parser) (item : cursor.Read) (v : Full.Node) (tr : Initial.Derivation),
-    full.Extends t u → item.Valid (specSource src) pos.val u v item.stop.val →
+    full.Extends t u → item.Valid src.spec pos.val u v item.stop.val →
     pos.val ≤ item.stop.val →
     u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens →
     advance src u head item ⦃ k out => Goal src s depth start (done (.hit v item.stop.val tr)) k out ⦄
 
-theorem Ready.grow {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+theorem Ready.grow {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
     {depth start : Nat} {pos : Usize} {done : NReply → NReply} (h : Ready src s t head ctx depth start pos done)
     (more : full.Extends t u) (same : u.log.tokens = t.log.tokens) :
     Ready src s u head ctx depth start pos done := by

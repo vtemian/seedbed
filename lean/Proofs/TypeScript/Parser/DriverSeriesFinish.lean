@@ -26,14 +26,14 @@ private theorem wrap_spec (src : Source) (s : full.Parser) (level : Level) (xs :
   have proof := publish_spec h wide hd hs
   cases level <;> simp only [wrap, Std.bind_ok] <;> exact proof
 
-theorem finish_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (depth start : Nat) (prior : List Full.Node) (item : cursor.Read) (v : Full.Node)
     (first : Initial.Derivation) (wide : U32.max < Usize.max)
     (hc : head.list.context = full.project ctx) (ext : full.Extends s t)
-    (valid : head.list.Valid (specSource src) t
+    (valid : head.list.Valid src.spec t
       ⟨⟨start, head.list.items.span.stop.val⟩, prior, false⟩)
     (lo : ∀ a, head.start = some a → a.val ≤ item.stop.val)
-    (rel : item.Valid (specSource src) start t v item.stop.val)
+    (rel : item.Valid src.spec start t v item.stop.val)
     (lt : head.list.items.span.stop.val < item.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     finish t head item ⦃ next u => Goal src s depth start (Initial.prependReply first
@@ -53,7 +53,7 @@ theorem finish_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : In
     simp only [finish, anchor]
     step with list.append_spec src t head.list item.node item.stop false valid rel.node_rel.2.2 lt hi
       as ⟨xs, _, _, _, context, _, ok⟩
-    apply WP.spec_mono (wrap_spec (specSource src) t head.level xs ctx left item.stop
+    apply WP.spec_mono (wrap_spec src.spec t head.level xs ctx left item.stop
       start (prior ++ [v]) ext.2.1 wide (context.trans hc) (lo left anchor) hi ok)
     rintro ⟨next, u⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
     · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩

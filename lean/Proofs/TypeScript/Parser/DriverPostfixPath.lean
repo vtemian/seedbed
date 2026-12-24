@@ -10,7 +10,7 @@ namespace seedbed_typescript.parser.driver.type_postfix
 open Spec.TypeScript
 
 structure Path where
-  src : Slice U8
+  src : reader.Input
   s : full.Parser
   head : Head
   ctx : Initial.Context
@@ -25,16 +25,16 @@ structure Path where
   mode : ctx.mode = specMode s.mode
   context : head.inner.context = full.project ctx
   saved : head.saved = s.log.live
-  enough : (specSource src).length - stop.val < fuel + 1
+  enough : src.spec.bytes.length - stop.val < fuel + 1
 
 namespace Path
 
-abbrev source (p : Path) := specSource p.src
+abbrev source (p : Path) := p.src.spec
 abbrev depth (p : Path) := p.head.inner.depth.val
 abbrev cursor (p : Path) := p.stop.val
 abbrev item (p : Path) : driver.cursor.Read := ⟨p.left, p.stop⟩
 abbrev input (p : Path) : Prefix := ⟨p.head, p.left⟩
-abbrev read (p : Path) := Initial.run (Full.incremental Full.driverRules) p.source p.depth
+abbrev read (p : Path) := Full.Read.run (Full.incremental Full.driverRules) p.source p.depth
 
 structure Ready (p : Path) (t : full.Parser) : Prop where
   ext : full.Extends p.s t
