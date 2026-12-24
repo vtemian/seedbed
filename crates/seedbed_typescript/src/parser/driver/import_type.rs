@@ -37,6 +37,10 @@ fn prefixed(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
 
 pub(super) fn after_plain(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
     match reply {
+        Ok(item) => {
+            state.log.imported();
+            Step::Done(Ok(item))
+        }
         Err(StageError::Parse(ParseError::Miss)) => prefixed(src, state, q),
         other => Step::Done(other),
     }
@@ -50,17 +54,20 @@ pub(super) fn after_of(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(body)) => publish(
-            state,
-            Node {
-                span: Span {
-                    start,
-                    stop: body.span.stop,
+        Ok(Value::Node(body)) => {
+            state.log.imported();
+            publish(
+                state,
+                Node {
+                    span: Span {
+                        start,
+                        stop: body.span.stop,
+                    },
+                    context,
+                    kind: Kind::TypeOfImport(body.id),
                 },
-                context,
-                kind: Kind::TypeOfImport(body.id),
-            },
-        ),
+            )
+        }
         Err(StageError::Parse(ParseError::Miss)) => {
             state.log.rewind(saved);
             failed(ParseError::Miss)

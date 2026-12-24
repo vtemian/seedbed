@@ -204,6 +204,7 @@ fn advance(
         Ok(hit) => hit,
         Err(e) => return Err(failure(cursor.prior, e, span.start)),
     };
+    state.log.seal();
     let tokens = Span {
         start,
         stop: state.log.checkpoint(),
@@ -300,6 +301,33 @@ mod tests {
             assert!(matches!(token.kind, TokenKind::Eof));
             assert!(matches!(token.goal, Goal::Normal));
             assert_eq!(token.leading.is_empty(), src.is_empty());
+        }
+    }
+
+    #[test]
+    fn only_committed_heads_suffixes_and_import_types_set_marks() {
+        let src = "f.x!; type T = import('m').N; type U = typeof import('m');";
+        for kind in [FileKind::Ts, FileKind::Tsx] {
+            let pass = read(src, kind);
+            let [call, plain, prefixed] = pass.entries.as_slice() else {
+                panic!("expected three statements");
+            };
+            let log = &pass.state.log;
+            assert_eq!(call.tokens.stop, 5);
+            for i in 0..log.checkpoint() {
+                let slot = log.slot(i).unwrap();
+                assert_eq!(slot.left, i == 0 || i == 2 || i == 3);
+                assert_eq!(
+                    slot.imported,
+                    i + 2 == plain.tokens.stop || i + 2 == prefixed.tokens.stop
+                );
+                assert_eq!(
+                    slot.boundary,
+                    i + 1 == call.tokens.stop
+                        || i + 1 == plain.tokens.stop
+                        || i + 1 == prefixed.tokens.stop
+                );
+            }
         }
     }
 

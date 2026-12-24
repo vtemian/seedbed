@@ -149,6 +149,13 @@ fn tail(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
     }
 }
 
+fn entered(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
+    if matches!(prefix.head.owner, Owner::Left) {
+        state.log.left();
+    }
+    tail(src, state, prefix)
+}
+
 pub(super) fn after_head(
     src: Input<'_>,
     state: &mut Parser,
@@ -157,7 +164,7 @@ pub(super) fn after_head(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(left)) => tail(src, state, Prefix { head, left }),
+        Ok(Value::Node(left)) => entered(src, state, Prefix { head, left }),
         Err(StageError::Parse(ParseError::Miss)) => retry(src, state.mode, head, choice),
         other => Step::Done(other),
     }
@@ -173,7 +180,7 @@ fn append(src: Input<'_>, state: &mut Parser, prefix: Prefix, stop: usize, kind:
         kind,
     };
     match state.push(node) {
-        Ok(left) => tail(src, state, Prefix { left, ..prefix }),
+        Ok(left) => entered(src, state, Prefix { left, ..prefix }),
         Err(e) => failed(e),
     }
 }
@@ -427,7 +434,7 @@ pub(super) fn after_chain(
     match reply {
         Ok(Value::Chain(parts)) => {
             match chain::apply(state, prefix.head.inner.context, prefix.left, parts) {
-                Ok(left) => tail(src, state, Prefix { left, ..prefix }),
+                Ok(left) => entered(src, state, Prefix { left, ..prefix }),
                 Err(e) => failed(e),
             }
         }
