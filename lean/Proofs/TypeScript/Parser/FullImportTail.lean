@@ -48,6 +48,6 @@ theorem default_tail_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
       simp [error.cut, core.result.Result.Insts.CoreOpsTry.branch, found, Initial.cutReply]
       refine ⟨ext.trans more, some v, stop, first.append rest, rfl,
         ⟨rel.1, congrArg (Option.map some) rel.2.2⟩, ?_⟩
-      simp [last, tokens, Initial.Derivation.append]
+      simp [last, tokens]
 
 end seedbed_typescript.parser.clause

@@ -49,7 +49,7 @@ theorem named_list_spec (src : reader.Input) (s : full.Parser) (q : full.Request
       simp only [ite_eq_left hl, Bool.false_eq_true, ↓reduceIte]
       step as ⟨i, he⟩
       rw [show d = i.val by scalar_tac]
-      step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+      step with trace.Trace.push_entries s.log left h as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]

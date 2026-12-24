@@ -28,7 +28,7 @@ theorem clause_body_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
     show (specToken first).span.stop = first.span.stop.val by rfl]
   step as ⟨saved, eq⟩
   subst saved
-  step with trace.Trace.trace_push_spec s.log first h as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries s.log first h as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
@@ -43,7 +43,7 @@ theorem clause_body_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
   | Err e =>
     cases e <;> simp
     case Miss =>
-      step with trace.Trace.rollback h grow.2.1 grow.2.2.2 as ⟨l, vl, _, trace⟩
+      step with trace.Trace.rollback_entries h grow.2.1 grow.2.2.2 as ⟨l, vl, _, trace⟩
       exact ⟨⟨grow.1, vl, grow.2.2.1, by simp [trace]⟩, trace, by rw [post.2]; rfl⟩
     case TooLarge => exact ⟨grow, post⟩
     all_goals exact ⟨grow, by rw [post]; rfl⟩

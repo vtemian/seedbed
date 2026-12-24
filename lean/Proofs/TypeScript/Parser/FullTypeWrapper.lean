@@ -35,7 +35,7 @@ theorem literal_wrapper_spec {src : Source} {s t : full.Parser} {ctx : Initial.C
     {child : full.Parsed} {v : Full.Node} {stop : Nat} {tr : Initial.Derivation}
     (rel : full.NodeRel src t child v stop) (grow : full.Extends s t)
     (h32 : U32.max < Usize.max)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     literal_wrapper t (full.project ctx) child ⦃ r out => full.NodePost src s r out
       (.hit (Full.Node.inContext ctx v.span .literalType (.child v .nil)) stop tr) ⦄ := by
   obtain ⟨rfl, hv, id⟩ := rel

@@ -68,6 +68,6 @@ theorem import_bindings_spec (src : reader.Input) (s : full.Parser) (q : full.Re
       have key := child.grow (b := out) more.2.2.1
       refine ⟨ext.trans more, (some v, names), stop, first.append rest, rfl,
         ⟨rel.1, congrArg (Option.map some) key, rel.2⟩, ?_⟩
-      simp [last, tokens, Initial.Derivation.append]
+      simp [last, tokens]
 
 end seedbed_typescript.parser.clause

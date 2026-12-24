@@ -50,7 +50,7 @@ private theorem negative_hit_spec {src : Source} {s : full.Parser} {ctx : Initia
           full.Parsed (core.convert.FromSame error.ParseError) residual
         ok (e, { s with log })) ⦃ r out => full.NodePost src s r out
           (Full.negativeTypeHit ctx pos (specToken minus) (specToken x) label v) ⦄ := by
-  step with trace.Trace.trace_push_spec s.log minus h as ⟨r, l, hl⟩
+  step with trace.Trace.push_entries s.log minus h as ⟨r, l, hl⟩
   rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
@@ -89,7 +89,7 @@ private theorem negative_hit_spec {src : Source} {s : full.Parser} {ctx : Initia
       change (⟨minus.span.start.val, x.span.stop.val⟩ : Span) = _
       rw [rel.1]
       rfl
-    have htr : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens := by
+    have htr : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed := by
       simpa [ht, tr] using tokens
     apply WP.spec_bind (full.push_node_spec (tr := tr) grow h32 decode hu htr)
     rintro ⟨r, out⟩ ⟨extendsState, post⟩
