@@ -13,7 +13,7 @@ from Rattle.seedbed_typescript.specs.Goals use Goal
 use Rattle.seedbed_typescript.specs.Goals as goals
 use Rattle.seedbed_typescript.specs.CompilerStatements as ts
 use Rattle.seedbed_typescript.specs.VariableLookahead as variables
-use Rattle.seedbed_typescript.specs.VariableBoundary cap as boundary
+use Rattle.seedbed_typescript.specs.VariableResult as checked
 use Rattle.seedbed_typescript.specs.DeclarationLookahead as decl
 
 abbrev pub Variable : Parser → Type 0
@@ -97,8 +97,8 @@ pub data Choice (file : Bool) (a b : Parser) (r : Step) : Type 0 where
         Run (goals.import-statement (mark a) a b r) → Choice file a b r
     definition : Misplaced a false → Declaration a → Run (goals.declaration a b r) → Choice file a b r
     constant : Misplaced a false → Declaration a → a.token.kind ≡ 87 → NonEnum a →
-        boundary.Statement a b r → Choice file a b r
-    binding : Misplaced a false → Variable a → boundary.Statement a b r → Choice file a b r
+        checked.Whole cap a b r → Choice file a b r
+    binding : Misplaced a false → Variable a → checked.Whole cap a b r → Choice file a b r
     plain : Misplaced a false → Expression a → Run (goals.expression a b r) → Choice file a b r
 
 pub choose : (file : Bool) (a b : Parser) (r : Step) → (d : Branch file a b r) →
@@ -118,9 +118,9 @@ choose _ a _ _ (inl (inr (inr (inr d)))) calls =
     let split : (a.token.kind ≡ 87) ⊎ ts.VariableStatement a.token.kind ⊎ ts.Binding a.token.kind =
         grind only (d.0.1) in
     elim split [
-      | inl h ↦ constant d.0.0 (direct a (inl h)) h d.0.2 (boundary.forward (calls _ refl))
-      | inr (inl h) ↦ binding d.0.0 (inl h) (boundary.forward (calls _ refl))
-      | inr (inr h) ↦ binding d.0.0 (inr (h, (variables.result d.0.3).0 refl)) (boundary.forward (calls _ refl))
+      | inl h ↦ constant d.0.0 (direct a (inl h)) h d.0.2 (checked.statement (calls _ refl))
+      | inr (inl h) ↦ binding d.0.0 (inl h) (checked.statement (calls _ refl))
+      | inr (inr h) ↦ binding d.0.0 (inr (h, (variables.result d.0.3).0 refl)) (checked.statement (calls _ refl))
     ]
 choose _ _ _ _ (inr d) calls = plain d.0 (ordinary d) (calls _ refl)
 

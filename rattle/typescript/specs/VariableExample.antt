@@ -24,7 +24,7 @@ forced h (pick.definition _ decl _) = absurd (grind only (h, decl))
 forced h (pick.constant _ _ k _ _) = absurd (grind only (h, k))
 forced h (pick.static-import _ _ k _) = absurd (grind only (h, k))
 forced h (pick.plain _ exp _) = absurd (grind only (h, exp))
-forced _ (pick.binding _ _ d) = boundary.reverse d
+forced _ (pick.binding _ _ d) = boundary.reverse d.0.0.0
 
 realize : {a b y : Parser} {s : List ℕ} {ys : List Node} {r : Step} → a.depth ≡ 0 → a.token.kind ≡ 115 →
     Run (statement true a b r) → Run (variable-statement (enter a) y (Ok tt)) →

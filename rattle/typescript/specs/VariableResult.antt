@@ -1,7 +1,7 @@
-from RattleGenerated.Prelude use ℕ, Bool, Ok, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, Ok, inl, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use binding-variable, variables
+from Rattle.seedbed_typescript.specs.Goals use binding-variable, variables, variable-statement
 from Rattle.seedbed_typescript.specs.Derivations use Run
 from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready
 from Rattle.seedbed_typescript.specs.CompilerLookahead use VariableHead
@@ -16,6 +16,11 @@ use Rattle.seedbed_typescript.specs.VariableListProduction as list
 use Rattle.seedbed_typescript.specs.VariableAgreement as trees
 use Rattle.seedbed_typescript.specs.VariableFields as fields
 use Rattle.seedbed_typescript.specs.VariableListFields as groups
+use Rattle.seedbed_typescript.specs.VariableStatementFields as whole
+use Rattle.seedbed_typescript.specs.VariableBoundary as boundary
+use Rattle.seedbed_typescript.specs.LoopSlots as slots
+use Rattle.seedbed_typescript.specs.StatementBudget as dispatch
+use Rattle.seedbed_typescript.specs.DispatchAt as branch
 
 abbrev pub Item : Bool → Parser → Rule
 Item allow a cap = item.Meaning cap allow a
@@ -81,3 +86,37 @@ total allow loop a cur =
     ((d.0, d.1, d.3, persist (Item allow a) (unique allow a) (move allow a) d.2 d.3),
      λ k. let l = answer-list loop a (bound a) (k, (cur, grind)) in
         (l.0, l.1, l.3, persist (List loop a) (unique-list loop a) (move-list loop a) l.2 l.3))
+
+abbrev pub Statement : Parser → Rule
+Statement a cap = boundary.Statement cap a
+
+unique-statement : (a : Parser) → Determined (Statement a)
+unique-statement a cap b r d c s other =
+    induction.agreement cap (boundary.reverse cap d) c s (boundary.reverse cap other)
+
+move-statement : (a : Parser) → Replay (Statement a)
+move-statement a cap hi b r d clear le =
+    boundary.forward hi ((stable (boundary.reverse cap d) clear).1 hi le).0
+
+answer-statement : (a : Parser) (cap : ℕ) → VariableHead a.token.kind × Ready cap 6 a →
+    Answer (Statement a) cap
+answer-statement a cap cur =
+    let d = dispatch.branch cap branch.introduced a ((head cap {a = a}).1 cur.0) cur.1 in
+    (d.0, d.1, boundary.forward cap (d.2.1 cap (grind)).0, d.2.0)
+
+abbrev pub Whole : ℕ → Parser → Parser → Step → Type 0
+Whole cap a b r =
+    Verified (Statement a) cap b r (VariableHead a.token.kind × Ready cap 6 a) ×
+    (r ≡ Ok tt → slots.Ready a → whole.Meaning cap a b)
+
+pub statement : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (variable-statement a b r) → Whole cap a b r
+statement {cap} {a} {b} d =
+    (actual (Statement a) (unique-statement a) (move-statement a)
+        (boundary.forward cap d) (answer-statement a cap),
+     λ ok. whole.derive cap a b (inl (rw ok at d)))
+
+pub settled : (a : Parser) → VariableHead a.token.kind → State a → Settled (Statement a) a
+settled a h cur =
+    let d = answer-statement a (bound a) (h, (cur, grind)) in
+    (d.0, d.1, d.3, persist (Statement a) (unique-statement a) (move-statement a) d.2 d.3)
