@@ -3728,6 +3728,30 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_mapping_rest_records_the_capture_before_the_trailing_comma(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.pattern_rest(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+        for rule, suffix in (("mapping_rest_only", ""), ("mapping_items_rest", "-2")):
+            def clause(path):
+                key = f"{rule}-returns{path}-clause-model known ="
+                return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+            if suffix:
+                self.assertNotIn("parse_double_star_pattern", clause("-then-not-at"))
+            for path in ("-in_err-found", "-else-found", "-then-not-at", ""):
+                term = clause(path + suffix if path else "")
+                self.assertIn("known.parse_double_star_pattern-found.ensures.model", term)
+                self.assertEqual("known.optional-end.ensures.model" in term, path in ("-then-not-at", ""))
+                self.assertEqual("known.node_range-name.ensures.model" in term, not path)
+                self.assertEqual("known.mapping_node.ensures.model" in term, not path)
+                self.assertEqual("known.empty_pairs.ensures.model" in term, not path and not suffix)
+
     def test_mapping_items_only_uses_the_optional_comma_before_the_brace(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()

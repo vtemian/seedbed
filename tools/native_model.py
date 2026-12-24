@@ -4841,6 +4841,40 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_rest(target):
+    for mixed in (False, True):
+        stored = "grind only (pos, items, known.mapping_node.ensures.model)" if mixed else (
+            "(known.empty_pairs.result, known.empty_pairs.ensures.model, "
+            "grind only (pos, known.mapping_node.ensures.model))")
+        suffix = "-2" if mixed else ""
+        close = "(λ x value e end. (known.optional-end.result, known.optional-end.ensures.model, "
+        finish = {
+            "-then-not-at" + suffix: close + "inr (grind default_tactic)))",
+            "": close + f"""inl (grind default_tactic, (known.node_range-name.result, grind default_tactic,
+                grind only (end, known.node_range-name.ensures.model),
+                {stored}))))""",
+        }
+        calls = {}
+        for path, outcome in hit_outcomes(finish, repeat=mixed).items():
+            if path == "-else-found":
+                path += suffix
+            calls[path] = f"""(known.borrow-parse_double_star_pattern.new,
+            known.parse_double_star_pattern-found.result, (λ _. known.parse_double_star_pattern-found.ensures.model),
+            {outcome})"""
+        if mixed:
+            tail = {k: f"(λ v items. inl (grind default_tactic, {term}))" for k, term in calls.items()}
+            tail["-then-not-at"] = "(λ v items. inr (grind default_tactic))"
+            calls = child_call("parse_items_pattern", tail)
+            name, result, proof = "mapping_items_rest", "Mixed", "mapping_mixed_model"
+            header = pattern_signature(name).removeprefix("pub(super) ")
+        else:
+            name, result, proof = "mapping_rest_only", "RestOnly", "mapping_rest_model"
+            header = native_atoms.signature(name)
+        paths(target, "parser/pattern", name, header, "PatternRest", result, proof,
+              tuple(k for k in calls if k), MEMO_ARGS[:-1], recursive=mixed,
+              evidence={k: f"(λ p pos. (known.requires, {v}))" for k, v in calls.items()})
+
+
 def pattern_end(target):
     optional = "(λ v items. (known.optional-end.result, known.optional-end.ensures.model, "
     finish = {
@@ -6762,7 +6796,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
-               "PatternMapping", "PatternEnd", "RadixDigits", "NumberGroups", "NumberWords",
+               "PatternMapping", "PatternEnd", "PatternRest", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6955,6 +6989,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_gather(target)
     pattern_mapping(target)
     pattern_end(target)
+    pattern_rest(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

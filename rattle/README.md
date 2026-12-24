@@ -2909,6 +2909,11 @@ and no rest capture. It starts one token past the opening brace,
 accepts an optional comma and requires the closing brace before
 building the node. Its start position remains the opening brace.
 
+`linked/PatternRest.antt` compares both mapping alternatives with
+a `**rest` capture. The parser takes the name from the last token
+of the capture, before any trailing comma. The mapping ends after
+the closing brace. Only the rest-only form creates empty lists.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public
