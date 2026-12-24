@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.jsx_box
 
 open Spec.TypeScript
 
-open jsx
+open seedbed_typescript.parser.driver.jsx
 
 def Form.afterLeft (src : Source) (ctx : Initial.Context) (call : Initial.Call Full.Value)
     (form : Form) (left : Token) (pos : Nat) : Initial.Reply Full.Node :=
@@ -21,22 +21,21 @@ private theorem attribute_spec (src : Slice U8) (s t : full.Parser) (q : full.Re
     (ext : full.Extends s t) (seen : Trace s t tr) (low : start.val ≤ q.pos.val) :
     (do let (r, u) ← marker src t q .Attribute
         match r with
-        | .Err e => do let k ← failed e; ok (k, u)
-        | .Ok (m, pos) =>
+        | .Ok pair =>
+          let (m, pos) := pair
           let head : Head := ⟨s.log.live, start, { q with pos := pos }, m⟩
-          ok (.Call (.Node .Expression)
+          ok (Step.Call (.Node .Expression)
             { q with pos := pos, context := { q.context with jsx_entry := .Expression } }
-            (.Jsx (.Container head)), u))
+            (.Jsx (.Container head)), u)
+        | .Err e => do let k ← failed e; ok (k, u))
       ⦃ next u => jsx.Goal src s q.depth.val (Initial.prependReply tr
         (Full.jsxSpreadHead (specSource src) ctx (Run src q.depth.val) false start.val q.pos.val))
         next u ⦄ := by
-  simp only [marker, Full.jsxSpreadHead, Bool.false_eq_true, ↓reduceIte]
+  simp only [marker, Std.bind_assoc, Full.jsxSpreadHead, Bool.false_eq_true, ↓reduceIte]
   apply WP.spec_bind (import_token.take_spec src t q.pos .Ellipsis .Required ctx hm ext.2.1 trivial)
   rintro ⟨r, u⟩ ⟨more, result⟩
   have grow := ext.trans more
   simp only [import_token.Mode.read, show specTokenKind .Ellipsis = .ellipsis by rfl] at result
-  simp only [core.result.Result.Insts.CoreOpsTry.branch,
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
   cases r with
   | Err e =>
     simp [core.result.Result.Insts.CoreOpsTry.branch,
@@ -49,8 +48,7 @@ private theorem attribute_spec (src : Slice U8) (s t : full.Parser) (q : full.Re
     all_goals rw [result]; rfl
   | Ok span =>
     obtain ⟨_, _, tail, hit, ⟨_, rfl, _, gt, _⟩, tokens⟩ := result
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok,
-      hit, Full.import_bind_hit, Full.prependReply_append, hc]
+    simp [core.result.Result.Insts.CoreOpsTry.branch, hit, Full.import_bind_hit, Full.prependReply_append, hc]
     exact request_spec src s u ⟨s.log.live, start, { q with pos := span.stop, context := full.project ctx },
       .Attribute⟩ ctx (tr.append tail) (some none) (hm.trans (congrArg specMode more.1.symm))
       rfl h wide ih rfl grow (concat seen tokens) (low.trans gt) trivial
@@ -64,12 +62,13 @@ private theorem child_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
       item.kind = .ellipsis) :
     (do let (r, u) ← marker src t q .Child
         match r with
-        | .Err e => do let k ← failed e; ok (k, u)
-        | .Ok (m, pos) =>
+        | .Ok pair =>
+          let (m, pos) := pair
           let head : Head := ⟨s.log.live, start, { q with pos := pos }, m⟩
-          ok (.Call (.Node .Expression)
+          ok (Step.Call (.Node .Expression)
             { q with pos := pos, context := { q.context with jsx_entry := .Expression } }
-            (.Jsx (.Container head)), u))
+            (.Jsx (.Container head)), u)
+        | .Err e => do let k ← failed e; ok (k, u))
       ⦃ next u => jsx.Goal src s q.depth.val (Initial.prependReply tr
         (Full.jsxSpreadHead (specSource src) ctx (Run src q.depth.val) true start.val q.pos.val))
         next u ⦄ := by
@@ -90,7 +89,7 @@ private theorem child_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
         ⟨x.span, q.context, .DotDotDotToken⟩ = some value := by
       rw [full.decodeNode, ite_eq_left bounds, hc]
       rfl
-    simp only [marker, eq, Std.bind_ok, kind_eq, dots, show specTokenKind .Ellipsis = .ellipsis by rfl,
+    simp only [marker, eq, Std.bind_ok, Std.bind_assoc, kind_eq, dots, decide_eq_true_eq, show specTokenKind .Ellipsis = .ellipsis by rfl,
       ↓reduceIte, Full.jsxSpreadHead, Full.importToken, scan, kind, Full.import_bind_hit,
       Full.prependReply_append]
     apply WP.spec_bind (primary.record_spec (x := x) (marks := []) ext.2.1 wide dec rfl)
@@ -100,15 +99,17 @@ private theorem child_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
     | Err e =>
       simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, failed]
-      cases e <;> try contradiction
-      exact Delivers.done ⟨grow, post⟩
+      cases e
+      case Miss => exact False.elim (by cases post.2)
+      case TooLarge => exact Delivers.done ⟨grow, post⟩
+      all_goals contradiction
     | Ok p =>
       obtain ⟨_, _, _, hit, ⟨cursor, _, means⟩, tokens⟩ := post
       cases hit
-      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok,
+      simp [core.result.Result.Insts.CoreOpsTry.branch,
         show (specToken x).span.stop = x.span.stop.val by rfl, cursor, hc, child_marker]
-      exact request_spec src s u ⟨s.log.live, start, { q with pos := p.span.stop,
-        context := full.project ctx }, .Child p.id⟩ ctx _ (some (some value))
+      exact request_spec src s u ⟨s.log.live, start,
+        { q with pos := p.span.stop, context := full.project ctx }, .Child p.id⟩ ctx _ (some (some value))
         (hm.trans (congrArg specMode more.1.symm)) rfl h wide ih rfl grow
         (concat seen (last := ⟨[specToken x], []⟩) tokens)
         (low.trans (advance.1.trans cursor.le)) means
@@ -124,7 +125,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (form :
   rintro ⟨r, t⟩ ⟨ext, result⟩
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp [failed]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -135,17 +136,18 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (form :
     obtain ⟨left, _, first, hit, ⟨spanEq, rfl, lo, _⟩, seen⟩ := result
     have mode := hm.trans (congrArg specMode ext.1.symm)
     let inner := { q with pos := span.stop }
-    rw [hit, Full.import_bind_hit, Form.afterLeft]
+    rw [hit, Full.import_bind_hit]
     cases form with
     | Attribute =>
-      rw [spanEq]
+      rw [Form.afterLeft, spanEq]
       exact attribute_spec src s t inner ctx span.start first mode hc h wide ih ext seen lo
     | Child =>
-      rw [spanEq]
+      rw [Form.afterLeft, spanEq]
       exact child_spec src s t inner ctx span.start first mode hc h wide ih ext seen lo
         (Form.read_child hit)
     | Container =>
-      simp only [marker, Std.bind_ok, WP.spec_ok, hc, spanEq]
+      simp only [Form.afterLeft, marker, Std.bind_ok, hc, spanEq]
+      erw [WP.spec_ok]
       exact request_spec src s t ⟨s.log.live, span.start, { inner with context := full.project ctx },
         .None⟩ ctx first none mode rfl h wide ih rfl ext seen lo trivial
 

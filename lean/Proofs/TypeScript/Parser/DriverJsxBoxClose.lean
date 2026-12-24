@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.jsx_box
 
 open Spec.TypeScript
 
-open jsx
+open seedbed_typescript.parser.driver.jsx
 
 abbrev Dots := Option (Option Full.Node)
 
@@ -19,8 +19,8 @@ def Tag.Valid (src : Source) (s : full.Parser) (m : Tag) (dots : Dots) : Prop :=
 
 theorem Tag.Valid.grow {src : Source} {s t : full.Parser} {m : Tag} {dots : Dots}
     (h : Tag.Valid src s m dots) (ext : full.Extends s t) : Tag.Valid src t m dots := by
-  rcases dots with _ | (_ | v) <;> cases m <;> first | exact h | contradiction
-  exact full.Means.grow h ext.2.2.1
+  rcases dots with _ | (_ | v) <;> cases m <;>
+    first | exact h | exact full.Means.grow h ext.2.2.1
 
 def doneKind (m : Tag) (item : full.NodeId) : full.Kind :=
   match m with
@@ -59,7 +59,7 @@ private theorem close_spec (src : Slice U8) (s t : full.Parser) (head : Head)
   simp only [import_token.Mode.read, show specTokenKind .RightBrace = .rightBrace by rfl] at reply
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp [failed]
     apply Delivers.done
     refine ⟨grow, ?_⟩
     cases e
@@ -70,6 +70,12 @@ private theorem close_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     obtain ⟨right, _, last, hit, ⟨span, rfl, _, lo, hi⟩, tokens⟩ := reply
     refine publish_node wide grow (concat seen tokens) (decode u sp.stop more lo hi) ?_
     simp [hit, span, Initial.bindReply, Initial.prependReply, Initial.Derivation.append, specSpan]
+
+private theorem finish_ok (src : Slice U8) (s : full.Parser) (head : Head)
+    (x : dispatch.Value) (p : cursor.Read) (read : cursor.unpack x = ok (some p)) :
+    finish src s head (.Ok x) = close src s head p.stop (doneKind head.marker p.node.id) := by
+  obtain ⟨saved, start, q, m⟩ := head
+  cases m <;> simp only [finish, read, Std.bind_ok, doneKind] <;> rfl
 
 theorem request_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (first : Initial.Derivation) (dots : Dots) (hm : ctx.mode = specMode t.mode)
@@ -90,9 +96,10 @@ theorem request_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : I
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
   have mode := hm.trans (congrArg specMode more.1.symm)
-  simp only [resume, resume_jsx, finish]
+  simp only [resume, resume_jsx]
   cases r with
   | Err err =>
+    simp only [finish]
     cases err with
     | Pending target =>
       rw [saved]
@@ -106,7 +113,7 @@ theorem request_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : I
         cases dots with
         | none =>
           have marker : head.marker = .None := by
-            cases e : head.marker <;> rw [e] at valid <;> first | rfl | contradiction
+            cases e : head.marker <;> rw [e] at valid <;> contradiction
           rw [marker, ResultAt, Full.jsxContainerRead, reply.2]
           simp only [Initial.optReply, Full.import_bind_hit, Full.prependReply_append]
           apply close_spec src s u head ctx _ _ _ _ mode wide grow
@@ -124,19 +131,18 @@ theorem request_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : I
             apply missing (ctx := inner) mode grow
             rw [ResultAt, Full.jsxSpreadFinish, Full.jsxSpreadRead, Full.recoverExpression,
               reply.2, Initial.choiceReply]
-            unfold Full.missingExpressionReply
-            split <;> rfl
+            rw [missing_bind]
+            rfl
       all_goals rw [WP.spec_ok]; apply Delivers.done; refine ⟨grow, ?_⟩
       case TooLarge => exact reply
       all_goals
-        cases dots <;> simp [ResultAt, Full.jsxContainerRead, Full.jsxSpreadFinish, Full.jsxSpreadRead,
-          Full.recoverExpression, reply, Initial.choiceReply, Initial.prependReply,
-          Initial.optReply, Initial.bindReply]
+        cases dots <;> simp only [ResultAt, Full.jsxContainerRead, Full.jsxSpreadFinish,
+          Full.jsxSpreadRead, Full.recoverExpression] <;> rw [reply] <;> rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := reply
     obtain ⟨p, read, good⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
     have order := low.trans (good.lo.trans good.gap)
-    rw [read, Std.bind_ok]
+    rw [finish_ok src u head x p read]
     rw [good.end_eq] at hit
     have result := close_spec src s u head ctx (first.append tr) p.stop (doneKind head.marker p.node.id)
       (built ctx head.start.val dots v) mode wide grow (concat seen tokens)
@@ -152,15 +158,15 @@ theorem request_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : I
       have key := valid.grow (more.trans after)
       unfold full.Means at means
       rw [full.decodeNode, ite_eq_left hb]
-      rcases dots with _ | (_ | marker) <;> cases e : head.marker <;> rw [e] at key <;> try contradiction
+      rcases dots with _ | (_ | marker) <;> cases e : head.marker <;> rw [e] at key <;>
+        simp only [Tag.Valid, full.Means] at key
       all_goals
         simp [doneKind, built, hc, full.fullFlags_project, Full.jsxBoxNode,
-          Full.jsxSpreadNode, Full.Node.inContext, full.resolveOptional, specSpan, means] <;> exact key
+          Full.jsxSpreadNode, Full.Node.inContext, full.resolveOptional, specSpan, means, key]
     specialize result dec
-    rcases dots with _ | (_ | marker) <;> cases e : head.marker <;> rw [e] at valid <;> try contradiction
-    all_goals
-      simpa [ResultAt, Full.jsxContainerRead, Full.jsxSpreadFinish, Full.jsxSpreadRead,
+    rcases dots with _ | (_ | marker) <;>
+      simpa only [ResultAt, Full.jsxContainerRead, Full.jsxSpreadFinish, Full.jsxSpreadRead,
         Full.recoverExpression, hit, Initial.choiceReply, Initial.optReply, Full.import_bind_hit,
-        Full.prependReply_append, doneKind, built, e] using result
+        Full.prependReply_append] using! result
 
 end seedbed_typescript.parser.driver.jsx_box

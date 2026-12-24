@@ -26,11 +26,15 @@ private theorem read_eq (src : Source) (ctx : Initial.Context) (pos : Nat) (f : 
             if (f.goal ctx == .jsxChild && Full.jsxDotsAhead src ctx t.span.stop != f.isChild) then
               .fail .miss else .hit t t.span.stop {tokens := [t]}
           else .fail .miss := by
-  cases f <;> simp only [Form.read, Form.goal, Form.isChild, Full.jsxLeft, Full.jsxToken,
-    Full.importToken, ↓reduceIte]
-  all_goals split <;> try rfl
-  all_goals split <;> try rfl
-  all_goals split <;> rfl
+  cases hs : Initial.scan src pos (f.goal ctx) ctx.mode with
+  | error =>
+    cases f <;> simp only [Form.goal] at hs <;>
+      simp [Form.read, Full.jsxLeft, Full.jsxToken, Full.importToken, hs, Initial.bindReply]
+  | ok t =>
+    by_cases brace : t.kind = .leftBrace <;> cases f <;> simp only [Form.goal] at hs <;>
+      simp [Form.read, Full.jsxLeft, Full.jsxToken, Full.importToken, hs, brace,
+        Form.goal, Form.isChild, Full.import_bind_hit]
+    all_goals first | rfl | split <;> rfl
 
 theorem Form.read_child {src : Source} {ctx : Initial.Context} {pos stop : Nat} {left : Token}
     {tr : Initial.Derivation} (hit : Form.read src ctx pos .Child = .hit left stop tr) :
@@ -58,25 +62,40 @@ private theorem accepts_eq (src : Slice U8) (s : full.Parser) (pos : Usize) (f :
   obtain ⟨word, scan, hs⟩ := file.result_of_spec (scanner.scan_correct src pos .Normal s.mode)
   simp only [specGoal, ← hm] at hs
   rw [← eq, Full.jsxDotsAhead, ← hs]
-  cases goal <;> try rfl
-  cases f <;> cases word <;>
-    simp [accepts, scan, kind_eq, specScan, specGoal, Form.goal, Form.isChild, specToken,
-      show specTokenKind .Ellipsis = .ellipsis by rfl] at *
+  cases f <;> cases goal <;> simp [accepts, specGoal, Form.goal] at eq ⊢
+  all_goals
+    cases word with
+    | Err => simp [scan, specScan, Form.isChild]
+    | Ok item =>
+      by_cases dots : specTokenKind item.kind = .ellipsis <;>
+        simp [scan, kind_eq, specScan, Form.isChild, specToken, dots,
+          show specTokenKind .Ellipsis = .ellipsis by rfl]
+
+private theorem chosen {α : Type} {x : Result α} {v : α}
+    (eq : x = ok v) : x ⦃ z => z = v ⦄ := by
+  rw [eq, WP.spec_ok]
 
 theorem left_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (form : Form)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) :
     left src s q form ⦃ r out => full.Post (import_token.Rel (specSource src) q.pos.val) s r out
       (form.read (specSource src) ctx q.pos.val) ⦄ := by
-  obtain ⟨g, eq, hg⟩ : ∃ goal, (match form with
-    | .Container => jsx_delimiter.entry_goal q.context.jsx_entry
-    | .Attribute => ok token.Goal.Normal
-    | .Child => ok token.Goal.JsxChild) = ok goal ∧ specGoal goal = form.goal ctx := by
+  obtain ⟨g, eq, hg⟩ : ∃ goal, (match (generalizing := false) form with
+    | .Container => do
+      let g ← jsx_delimiter.entry_goal q.context.jsx_entry
+      ok (q, g)
+    | .Attribute => ok (q, token.Goal.Normal)
+    | .Child => ok (q, token.Goal.JsxChild)) = ok (q, goal) ∧ specGoal goal = form.goal ctx := by
     cases form with
-    | Container => rw [hc]; exact jsx_delimiter.entry_goal_eq ctx.flags.jsxEntry
+    | Container =>
+      obtain ⟨g, hg, he⟩ := jsx_delimiter.entry_goal_eq ctx.flags.jsxEntry
+      refine ⟨g, ?_, he⟩
+      simp [hc, full.project, hg]
     | Attribute | Child => exact ⟨_, rfl, rfl⟩
   unfold left
-  rw [eq, Std.bind_ok, read_eq]
+  apply WP.spec_bind (chosen eq)
+  rintro _ rfl
+  rw [read_eq]
   apply WP.spec_bind (scanner.scan_correct src q.pos g s.mode)
   intro x hs
   rw [hg, ← hm] at hs
@@ -93,10 +112,13 @@ theorem left_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (form : 
     case neg =>
       simp [brace]
       exact ⟨.refl h, rfl, rfl⟩
-    simp only [ite_eq_left brace, accepts_eq src s x.span.stop form ctx g hm hg, Std.bind_ok,
-      Bool.not_not]
-    split
-    · rw [WP.spec_ok]; exact ⟨.refl h, rfl, rfl⟩
+    simp only [ite_eq_left brace, accepts_eq src s x.span.stop form ctx g hm hg, Std.bind_ok]
+    cases (form.goal ctx == .jsxChild &&
+        Full.jsxDotsAhead (specSource src) ctx x.span.stop.val != form.isChild)
+    case true =>
+      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+      exact ⟨.refl h, rfl, rfl⟩
+    simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte]
     step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
