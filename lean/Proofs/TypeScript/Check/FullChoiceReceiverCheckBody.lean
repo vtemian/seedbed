@@ -12,13 +12,24 @@ private abbrev Found := Reports Full.ChoiceReceiverCheck.group
 
 private theorem restricted_spec (tag : Tag) (s : text.Span) :
     restricted tag s ⦃ r => Found r (Full.Signatures.restricted (specSpan s) tag.view) ⦄ := by
-  cases tag <;> first | exact (WP.spec_ok _).mpr .none |
-    exact (WP.spec_ok _).mpr (.hit (by decide) rfl)
+  cases tag <;> simp only [restricted, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    first
+    | exact (WP.spec_ok _).mpr .none
+    | (apply WP.spec_bind (marks.emit_constructor_spec s _ rfl)
+       intro _ rel
+       exact (WP.spec_ok _).mpr rel)
+    | (apply WP.spec_bind (marks.emit_arrow_spec s _ rfl)
+       intro _ rel
+       exact (WP.spec_ok _).mpr rel)
+    | (apply WP.spec_bind (marks.emit_accessor_spec s _ rfl)
+       intro _ rel
+       exact (WP.spec_ok _).mpr rel)
 
 private theorem placed_spec (a b : text.Span) :
     placed a b ⦃ r => r = (specSpan a == specSpan b) ⦄ := by
   rw [placed]
-  split <;> simp [WP.spec_ok, specSpan, UScalar.eq_equiv, Bool.eq_iff_iff, Span.mk.injEq] <;>
+  split <;> apply (WP.spec_ok _).mpr <;> apply Bool.eq_iff_iff.mpr <;>
+    simp only [beq_iff_eq, specSpan, Span.mk.injEq, decide_eq_true_eq, Bool.false_eq_true] <;>
     scalar_tac
 
 private theorem owner_issue_spec {src : Source} {x : SourceFile}
@@ -40,7 +51,7 @@ private theorem owner_issue_spec {src : Source} {x : SourceFile}
     | some present =>
       apply WP.spec_bind (all.header present)
       rintro _ ⟨info, rfl, hdr⟩
-      simp only [signature_eq, hdr.tag, Std.bind_ok, Option.bind_some]
+      simp only [signature_eq, hdr.tag, Std.bind_ok, Option.bind_eq_bind, Option.bind_some]
       cases a.parent.kind.signature with
       | false => exact (WP.spec_ok _).mpr .none
       | true =>
@@ -55,11 +66,16 @@ private theorem owner_issue_spec {src : Source} {x : SourceFile}
           rw [ok.span, he] at eq
           subst b
           simp only [Option.bind_some, bne]
-          cases p.span == n.span
-          · exact (WP.spec_ok _).mpr (.hit (by decide) he)
+          by_cases same : (p.span == n.span) = true
           · have emit := restricted_spec info.tag span
             rw [hdr.tag, he] at emit
+            simp only [same]
             exact emit
+          · have diff := Bool.eq_false_iff.mpr same
+            simp only [diff]
+            apply WP.spec_bind (marks.emit_placement_spec _ _ he)
+            intro _ rel
+            exact (WP.spec_ok _).mpr rel
 
 private theorem parameter_eq (tag : Tag) : parameter tag = ok (tag.view == .parameter) := by
   cases tag <;> rfl

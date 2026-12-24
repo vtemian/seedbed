@@ -33,8 +33,10 @@ private theorem binding_spec (all : Complete src x) (incoming : At src x h n)
       | @some owner v present =>
         apply WP.spec_bind (all.header present)
         rintro _ ⟨info, rfl, hdr⟩
-        simp only [signature_eq, hdr.tag, Std.bind_ok, Bool.true_and, Bool.not_false,
-          Option.bind_some]
+        change _ ⦃ r => Found r (do
+          guard (v.kind.signature && !(v.hasRole "body"))
+          return (⟨"bodyless_default", by decide⟩, (← n.atRole "name").span)) ⦄
+        simp only [signature_eq, hdr.tag, Std.bind_ok]
         cases v.kind.signature with
         | false => exact (WP.spec_ok _).mpr .none
         | true =>
@@ -48,7 +50,10 @@ private theorem binding_spec (all : Complete src x) (incoming : At src x h n)
             generalize n.atRole "name" = key at rel ⊢
             cases rel with
             | none => exact (WP.spec_ok _).mpr .none
-            | some ok => exact (WP.spec_ok _).mpr (.hit (by decide) ok.span)
+            | some hdr =>
+              apply WP.spec_bind (marks.emit_bodyless_default_spec _ _ hdr.span)
+              intro _ rel
+              exact (WP.spec_ok _).mpr rel
 
 private theorem under_spec (all : Complete src x) (incoming : At src x h n)
     (path : (projection src x).Path s fs) (span : text.Span) (he : specSpan span = n.span) :
@@ -66,7 +71,7 @@ private theorem under_spec (all : Complete src x) (incoming : At src x h n)
     | some present =>
       apply WP.spec_bind (all.header present)
       rintro _ ⟨info, rfl, hdr⟩
-      simp only [signature_eq, hdr.tag, Std.bind_ok, Option.bind_some]
+      simp only [signature_eq, hdr.tag, Std.bind_ok, Option.bind_eq_bind, Option.bind_some]
       cases a.parent.kind.signature with
       | false => exact (WP.spec_ok _).mpr .none
       | true =>
@@ -77,7 +82,9 @@ private theorem under_spec (all : Complete src x) (incoming : At src x h n)
         cases n.hasRole "initializer" with
         | true =>
           cases a.parent.hasRole "body"
-          · exact (WP.spec_ok _).mpr (.hit (by decide) he)
+          · apply WP.spec_bind (marks.emit_bodyless_default_spec _ _ he)
+            intro _ rel
+            exact (WP.spec_ok _).mpr rel
           · exact (WP.spec_ok _).mpr .none
         | false =>
           cases a.parent.hasRole "body" with
@@ -97,7 +104,9 @@ private theorem under_spec (all : Complete src x) (incoming : At src x h n)
                 simp only [pattern_eq, vk.tag, Std.bind_ok, Option.bind_some]
                 cases v.kind.bindingPattern
                 · exact (WP.spec_ok _).mpr .none
-                · exact (WP.spec_ok _).mpr (.hit (by decide) he)
+                · apply WP.spec_bind (marks.emit_binding_optional_spec _ _ he)
+                  intro _ rel
+                  exact (WP.spec_ok _).mpr rel
 
 theorem check_parameter_check_ready {src : Slice U8} {file : SourceFile}
     (all : Complete (specSource src) file) {h : Handle} {n : Full.Node}
