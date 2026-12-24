@@ -92,5 +92,5 @@ pub(crate) fn check_method_check(
 }
 
 #[cfg(test)]
-#[path = "method_tests.rs"]
+#[path = "../../tests/unit/check/method_tests.rs"]
 mod tests;

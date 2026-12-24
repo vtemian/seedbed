@@ -112,5 +112,5 @@ pub(crate) fn check_operator_check(
 }
 
 #[cfg(test)]
-#[path = "operator_tests.rs"]
+#[path = "../../tests/unit/check/operator_tests.rs"]
 mod tests;

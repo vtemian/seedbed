@@ -60,5 +60,5 @@ pub(super) fn starts_receiver(src: &[u8], file: &SourceFile, node: Handle) -> bo
 }
 
 #[cfg(test)]
-#[path = "signature_tests.rs"]
+#[path = "../../tests/unit/check/signature_tests.rs"]
 mod tests;

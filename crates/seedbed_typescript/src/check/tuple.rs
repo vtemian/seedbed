@@ -243,5 +243,5 @@ pub(crate) fn check_tuple_check(file: &SourceFile, node: Handle) -> Hits {
 }
 
 #[cfg(test)]
-#[path = "tuple_tests.rs"]
+#[path = "../../tests/unit/check/tuple_tests.rs"]
 mod tests;
