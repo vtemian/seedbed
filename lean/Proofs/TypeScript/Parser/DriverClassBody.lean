@@ -9,19 +9,19 @@ namespace seedbed_typescript.parser.driver.class_body
 
 open Spec.TypeScript
 
-private abbrev goal (src : Slice U8) (s : full.Parser) (depth : Nat) (first : Initial.Derivation)
+private abbrev goal (src : reader.Input) (s : full.Parser) (depth : Nat) (first : Initial.Derivation)
     (answer : Initial.Reply Full.Delimited) :=
-  Delivers src (depth + 1) (relatedPost (dispatch.DelimitedValue (specSource src)) s
+  Delivers src (depth + 1) (relatedPost (dispatch.DelimitedValue src.spec) s
     (Initial.prependReply first answer))
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {head : list.Head} {depth : Nat} {first : Initial.Derivation}
 
 private theorem close_spec {items : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode)
-    (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
+    (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     close src t head ⦃ next u => goal src s depth first
-      (Full.classClose (specSource src) ctx head.start.val items head.items.span.stop.val) next u ⦄ := by
+      (Full.classClose src.spec ctx head.start.val items head.items.span.stop.val) next u ⦄ := by
   rw [close, Full.classClose]
   apply WP.spec_bind (type_close.required_spec src t head.items.span.stop .RightBrace ctx hm ext.2.1)
   rintro ⟨r, out⟩ ⟨more, post⟩
@@ -49,23 +49,23 @@ private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src de
     {inside pos : Nat} {values : List Full.Node} (hm : ctx.mode = specMode t.mode)
     (hc : head.context = full.project ctx) (hd : head.depth.val = depth)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t ⟨⟨inside, pos⟩, values, false⟩)
+    (valid : head.Valid src.spec t ⟨⟨inside, pos⟩, values, false⟩)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - pos < fuel) :
+    (bound : src.spec.bytes.length - pos < fuel) :
     member head ⦃ next => goal src s depth first
-      (Full.classMembersRest (specSource src) ctx
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) depth)
+      (Full.classMembersRest src.spec ctx
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec depth)
         head.start.val inside pos values fuel) next t ⦄ := by
   induction fuel generalizing t head pos values first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
     have cursor : pos = head.items.span.stop.val := congrArg Span.stop valid.rel.span
-    have hi : pos ≤ (specSource src).length := cursor.symm ▸ valid.rel.bounds.2
-    let read := Initial.run (Full.incremental Full.driverRules) (specSource src) depth
+    have hi : pos ≤ src.spec.bytes.length := cursor.symm ▸ valid.rel.bounds.2
+    let read := Full.Read.run (Full.incremental Full.driverRules) src.spec depth
     have progress : ∀ {node p trace}, read .class_element ctx pos =
         .hit node p trace → pos < p := by
       intro node p trace hit
-      exact (Full.incremental_progress (r := .class_element) rfl hi hit).1
+      exact (Full.Read.incremental_progress (r := .class_element) rfl hi hit).1
     rw [Full.classMembersRest, Full.decoratorRest_succ _ _ _ _ _ progress, member, WP.spec_ok]
     dsimp only [read]
     let child : full.Request := ⟨head.items.span.stop, head.depth, head.context⟩
@@ -73,8 +73,8 @@ private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src de
       rw [show child.depth = head.depth from rfl, hd]; exact Nat.lt_succ_self _)
       (ih t child (.Node .ClassElement) ctx hd hm hc ext.2.1)
     intro r out post
-    change dispatch.StagePost (NodeValue (specSource src)) t r out
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) head.depth.val
+    change dispatch.StagePost (NodeValue src.spec) t r out
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec head.depth.val
         .class_element ctx head.items.span.stop.val) at post
     rw [← cursor, hd] at post
     obtain ⟨more, reply⟩ := post
@@ -103,7 +103,7 @@ private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src de
         all_goals rw [reply]; rfl
     | Ok x =>
       obtain ⟨node, _, tr, hit, ⟨item, rfl, rfl, _, means⟩, seen⟩ := reply
-      have advance := Full.incremental_progress (r := .class_element) rfl hi hit
+      have advance := Full.Read.incremental_progress (r := .class_element) rfl hi hit
       have remaining := Full.access_remaining bound advance.1 advance.2
       rw [hit]
       simp only [Full.bind_prepend, Full.prependReply_append]
@@ -118,12 +118,12 @@ private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src de
       rw [WP.spec_ok]
       exact result
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (_h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1)
-      (relatedPost (dispatch.DelimitedValue (specSource src)) s
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (relatedPost (dispatch.DelimitedValue src.spec) s
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) .class_body ctx q.pos.val)) next t ⦄ := by
   simp only [start, trace.Trace.checkpoint, Std.bind_ok,
     Full.run_incremental_class_body (extra := Full.driverRules) _ rfl, Full.classBodyReply]
@@ -140,7 +140,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
   | Ok span =>
     obtain ⟨kw, _, tr, hit, ⟨value, rfl, lo, _, hi⟩, seen⟩ := post
     have mode := hm.trans (congrArg specMode ext.1.symm)
-    have valid := list.Head.Valid.initial (specSource src) t s.log.live span.start q.depth
+    have valid := list.Head.Valid.initial src.spec t s.log.live span.start q.depth
       q.context span.stop lo hi
     simp only [list.begin_eq, Std.bind_ok, hit, Full.import_bind_hit, value, specSpan]
     apply WP.spec_bind (member_spec _ h ih mode hc rfl rfl ext valid seen (Nat.lt_succ_self _))

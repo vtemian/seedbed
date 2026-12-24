@@ -6,12 +6,12 @@ namespace seedbed_typescript.parser.driver.class_definition
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {header : Header} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {header : Header} {ctx : Initial.Context}
   {v : Full.ClassLead} {pos stop : Nat} {first tr : Initial.Derivation}
   {bases : Option (Initial.Items Full.Node)}
 
 private theorem selected {head : list.Head} {start : Nat} {values : List Full.Node}
-    (valid : head.Valid (specSource src) t ⟨⟨start, pos⟩, values, false⟩) :
+    (valid : head.Valid src.spec t ⟨⟨start, pos⟩, values, false⟩) :
     Related src t (if values.isEmpty then none else some head.items)
       (Full.optionalHeritage ⟨⟨start, pos⟩, values, false⟩) := by
   cases values with
@@ -20,10 +20,10 @@ private theorem selected {head : list.Head} {start : Nat} {values : List Full.No
 
 theorem rest_spec {start : Nat} {values : List Full.Node} (fuel : Nat)
     (h : Ready src s t header ctx v pos first) {head : list.Head}
-    (valid : head.Valid (specSource src) t ⟨⟨start, pos⟩, values, false⟩)
-    (bound : (specSource src).length - pos < fuel) :
+    (valid : head.Valid src.spec t ⟨⟨start, pos⟩, values, false⟩)
+    (bound : src.spec.bytes.length - pos < fuel) :
     request header head values.isEmpty ⦃ next => Delivers src (header.lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.classHeritage (specSource src) ctx
+      (nodePost src s (Initial.prependReply first (Full.classHeritage src.spec ctx
         (calls src header.lead) v start pos values fuel))) next t ⦄ := by
   induction fuel generalizing t head pos values first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
@@ -32,14 +32,14 @@ theorem rest_spec {start : Nat} {values : List Full.Node} (fuel : Nat)
     have progress : ∀ {node p trace}, calls src header.lead .heritage_clause (Full.classScope ctx) pos =
         .hit node p trace → pos < p := by
       intro node p trace hit
-      exact (Full.incremental_progress (r := .heritage_clause) rfl h.hi hit).1
+      exact (Full.Read.incremental_progress (r := .heritage_clause) rfl h.hi hit).1
     rw [Full.classHeritage, Full.decoratorRest_succ _ _ _ _ _ progress]
     simp only [request, h.context, body_context_eq, Std.bind_ok, WP.spec_ok]
     let child : full.Request := ⟨head.items.span.stop, header.lead.q.depth, full.project (Full.classScope ctx)⟩
     apply Delivers.call (Nat.lt_succ_self _)
       (h.children t child (.Node .HeritageClause) (Full.classScope ctx) rfl h.mode rfl h.ext.2.1)
     intro r out post
-    change dispatch.StagePost (NodeValue (specSource src)) t r out
+    change dispatch.StagePost (NodeValue src.spec) t r out
       (calls src header.lead .heritage_clause (Full.classScope ctx) head.items.span.stop.val) at post
     rw [← cursor] at post
     obtain ⟨more, reply⟩ := post
@@ -65,7 +65,7 @@ theorem rest_spec {start : Nat} {values : List Full.Node} (fuel : Nat)
             let k ← members src out header clauses head.items.span.stop
             ok (k, out)) ⦃ next u =>
               Delivers src (header.lead.q.depth.val + 1) (nodePost src s (Initial.prependReply first
-                (Full.classMembers (specSource src) ctx head.items.span.stop.val
+                (Full.classMembers src.spec ctx head.items.span.stop.val
                   (calls src header.lead) v (Full.optionalHeritage
                     ⟨⟨start, head.items.span.stop.val⟩, values, false⟩)))) next u ⦄
           cases he : values.isEmpty <;> simp only [he, Bool.false_eq_true, ↓reduceIte,
@@ -76,7 +76,7 @@ theorem rest_spec {start : Nat} {values : List Full.Node} (fuel : Nat)
         all_goals rw [reply]; rfl
     | Ok x =>
       obtain ⟨node, _, tr, hit, ⟨item, rfl, rfl, _, means⟩, seen⟩ := reply
-      have advance := Full.incremental_progress (r := .heritage_clause) rfl h.hi hit
+      have advance := Full.Read.incremental_progress (r := .heritage_clause) rfl h.hi hit
       have remaining := Full.access_remaining bound advance.1 advance.2
       have current := h.push (tr := tr) more advance.1.le advance.2 seen
       rw [hit]

@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.class_definition
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {kw : Token} {mods : Option (Initial.Items Full.Node)} {first : Initial.Derivation}
   {«name» : Option full.NodeId} {id : Option Full.Node} {pos : Usize}
 
@@ -13,23 +13,23 @@ private theorem clauses_spec (h : Started src s t lead ctx mods kw pos.val first
     (key : Ident src t «name» id) (params : Option full.Items) (ps : Option Full.Delimited)
     (related : Related src t params (ps.map Full.Delimited.items)) :
     clauses lead «name» params pos ⦃ next => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.classHeritage (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.classHeritage src.spec
         ctx (calls src lead) ⟨lead.expression, mods, kw, lead.q.pos.val, id, ps⟩
-        pos.val pos.val [] ((specSource src).length - pos.val + 1)))) next t ⦄ := by
+        pos.val pos.val [] (src.spec.bytes.length - pos.val + 1)))) next t ⦄ := by
   let header : Header := ⟨lead, «name», params⟩
   let v : Full.ClassLead := ⟨lead.expression, mods, kw, lead.q.pos.val, id, ps⟩
   have ready : Ready src s t header ctx v pos.val first := ⟨h, rfl, rfl, key, related⟩
-  have valid := list.Head.Valid.initial (specSource src) t lead.saved pos lead.q.depth
+  have valid := list.Head.Valid.initial src.spec t lead.saved pos lead.q.depth
     lead.q.context pos (Nat.le_refl _) h.hi
   simp only [clauses, list.begin_eq, Std.bind_ok]
   exact rest_spec _ ready valid (Nat.lt_succ_self _)
 
 private theorem after_parameters_spec (h : Started src s t lead ctx mods kw pos.val first)
     (key : Ident src t «name» id) (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+    (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src lead .type_parameters ctx pos.val)) :
     after_parameters u lead «name» pos r ⦃ next out => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.classParameters (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.classParameters src.spec
         ctx pos.val (calls src lead) lead.expression mods kw lead.q.pos.val id))) next out ⦄ := by
   obtain ⟨more, post⟩ := answer
   have grow := h.ext.trans more
@@ -56,7 +56,7 @@ private theorem after_parameters_spec (h : Started src s t lead ctx mods kw pos.
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨ps, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := post
-    have low := (Initial.run_hit_le hit).trans rel.cursor.le
+    have low := (Full.Read.run_hit_le hit).trans rel.cursor.le
     have current := h.push (tr := tr) more low rel.bound seen
     have params : Related src u (some items) ((some ps).map Full.Delimited.items) :=
       Option.map_eq_some_iff.mpr ⟨ps.items, rel.inner.2, rfl⟩
@@ -71,7 +71,7 @@ private theorem after_parameters_spec (h : Started src s t lead ctx mods kw pos.
 theorem parameters_spec (h : Started src s t lead ctx mods kw pos.val first)
     (key : Ident src t «name» id) :
     parameters lead «name» pos ⦃ next => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.classParameters (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.classParameters src.spec
         ctx pos.val (calls src lead) lead.expression mods kw lead.q.pos.val id))) next t ⦄ := by
   rw [parameters, WP.spec_ok]
   let child := {lead.q with pos}

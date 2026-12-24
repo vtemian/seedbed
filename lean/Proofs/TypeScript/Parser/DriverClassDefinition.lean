@@ -13,13 +13,13 @@ private theorem empty_prepend (a : Initial.Reply Full.Node) :
   | hit _ _ tr => cases tr; rfl
   | fail => rfl
 
-private abbrev after (src : Slice U8) (q : full.Request) (ctx : Initial.Context)
+private abbrev after (src : reader.Input) (q : full.Request) (ctx : Initial.Context)
     (answer : Initial.Reply (Option (Initial.Items Full.Node))) :=
   Initial.bindReply answer fun mods p =>
-    Full.classCoreReply (specSource src) (Full.classExpressionScope ctx mods) p
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val) true mods
+    Full.classCoreReply src.spec (Full.classExpressionScope ctx mods) p
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val) true mods
 
-private theorem empty_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem empty_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens) :
@@ -34,7 +34,7 @@ private theorem empty_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
   simp only [after_groups, hc, Std.bind_ok, after, Initial.bindReply_pure]
   exact read
 
-private theorem grouped (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem grouped (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let k ← groups.begin ⟨s.log.live, q, .ClassExpression⟩
@@ -69,11 +69,11 @@ private theorem grouped (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [eq]
     exact pending_spec h ext rfl
 
-theorem declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem declaration_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     declaration src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .class_declaration ctx q.pos.val)) next t ⦄ := by
   have start := keyword_spec src s s q ctx false none none {} hm hc h h32 ih (.refl h)
     (by simp [groups.recorded]) trivial (by intro; rfl)
@@ -84,15 +84,15 @@ theorem declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rintro ⟨next, t⟩ result
   exact Delivers.tagged _ _ _ result
 
-theorem expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem expression_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     expression src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .class_expression ctx q.pos.val)) next t ⦄ := by
   simp only [expression, trace.Trace.checkpoint, Std.bind_ok,
     Full.run_incremental_class_expression (extra := Full.driverRules) _ rfl, Full.classExpressionReply, Full.classDecorators]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]

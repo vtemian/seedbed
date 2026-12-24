@@ -14,17 +14,17 @@ def Prefix (src : Source) (s : full.Parser) (pos : Nat)
     full.ItemsRel src s a v a.span.stop.val ∧ ∃ p, v.values.head?.map (·.span.start) = some p ∧ p ≤ pos
   | _, _ => False
 
-theorem keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem keyword_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (expression : Bool) (ids : Option full.Items)
     (mods : Option (Initial.Items Full.Node)) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : groups.recorded s t first)
-    (front : Prefix (specSource src) t q.pos.val ids mods)
+    (front : Prefix src.spec t q.pos.val ids mods)
     (declared : expression = false → mods = none) :
     keyword src t q s.log.live (expression, ids) ⦃ next u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.classCoreReply (specSource src) ctx
-        q.pos.val (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.classCoreReply src.spec ctx
+        q.pos.val (Full.Read.run (Full.incremental Full.driverRules) src.spec
           q.depth.val) expression mods))) next u ⦄ := by
   rw [keyword, Full.classCoreReply]
   apply WP.spec_bind (import_token.take_spec src t q.pos .KwClass (.Word q.context) ctx hm ext.2.1 hc)

@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.class_definition
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {header : Header} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {header : Header} {ctx : Initial.Context}
   {v : Full.ClassLead} {pos stop : Nat} {first tr : Initial.Derivation}
   {bases : Option (Initial.Items Full.Node)}
 
@@ -21,15 +21,15 @@ private def node (a : Header) (clauses : Option full.Items) (members : full.Item
 private theorem published {clauses : Option full.Items} {members : full.Items}
     {body : Full.Delimited} {last : Usize} (h : Ready src s t header ctx v last.val first)
     (related : Related src t clauses bases) (bodyEnd : body.span.stop = last.val)
-    (ms : full.ItemsRel (specSource src) t members body.items members.span.stop.val) :
+    (ms : full.ItemsRel src.spec t members body.items members.span.stop.val) :
     let n := node header clauses members last
     let a := v.node ctx bases body
-    full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val) n = some a ∧
+    full.decodeNode src.spec (full.decode src.spec t.nodes.val) n = some a ∧
       a.span = specSpan n.span := by
   dsimp only
   have limits : (node header clauses members last).span.start.val ≤
       (node header clauses members last).span.stop.val ∧
-      (node header clauses members last).span.stop.val ≤ (specSource src).length :=
+      (node header clauses members last).span.stop.val ≤ src.spec.bytes.length :=
     ⟨h.lo, h.hi⟩
   have front := h.front
   have ident := h.ident
@@ -63,7 +63,7 @@ private theorem published {clauses : Option full.Items} {members : full.Items}
 private theorem finish_spec {clauses : Option full.Items}
     (h : Ready src s t header ctx v pos first) (related : Related src t clauses bases)
     (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+    (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src header.lead .class_body (Full.classScope ctx) pos)) :
     finish u header clauses r ⦃ next out => Delivers src (header.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
@@ -86,7 +86,7 @@ private theorem finish_spec {clauses : Option full.Items}
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨body, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := post
-    have low := (Initial.run_hit_le hit).trans rel.cursor.le
+    have low := (Full.Read.run_hit_le hit).trans rel.cursor.le
     have current := h.push (tr := tr) more low rel.bound seen
     have endAt : body.span.stop = span.stop.val := congrArg Span.stop rel.outer
     obtain ⟨hd, hs⟩ := published current
@@ -110,9 +110,9 @@ theorem members_spec {pos : Usize} {items : Option full.Items}
     (clauses : Related src t items bases) :
     members src t header items pos ⦃ next => Delivers src (header.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.classMembers
-        (specSource src) ctx pos.val (calls src header.lead) v bases))) next t ⦄ := by
+        src.spec ctx pos.val (calls src header.lead) v bases))) next t ⦄ := by
   rw [members, Full.classMembers, Full.classGate]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   have hm : (Full.classScope ctx).mode = specMode t.mode := h.mode
   simp only [specGoal, ← hm] at hs

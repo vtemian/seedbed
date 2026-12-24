@@ -11,10 +11,10 @@ private theorem property_eq (k : token.TokenKind) :
   obtain ⟨_, eq, rfl⟩ := file.result_of_spec (name_role.NameRole.accepts_spec .Property k)
   exact eq
 
-theorem implements_eq (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
+theorem implements_eq (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode s.mode) :
-    implements src s pos = ok (Full.classImplements (specSource src) ctx pos.val) := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src pos .Normal s.mode)
+    implements src s pos = ok (Full.classImplements src.spec ctx pos.val) := by
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal s.mode)
   simp only [specGoal, ← hm] at hs
   simp only [implements, eq, Std.bind_ok, Full.classImplements, ← hs]
   cases item with
@@ -25,7 +25,7 @@ theorem implements_eq (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
     by_cases follows : specTokenKind x.kind = .kwImplements
     case neg => simp [follows]
     obtain ⟨second, after, seen⟩ :=
-      file.result_of_spec (scanner.scan_correct src x.span.stop .Normal s.mode)
+      file.result_of_spec (reader.scan_doc_spec src x.span.stop .Normal s.mode)
     simp only [specGoal, ← hm] at seen
     simp only [follows, ↓reduceIte, after, Std.bind_ok, ← seen,
       show (specToken x).span.stop = x.span.stop.val by rfl]
@@ -33,18 +33,18 @@ theorem implements_eq (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
     | Err => rfl
     | Ok y => exact property_eq y.kind
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {kw : Token} {mods : Option (Initial.Items Full.Node)} {first : Initial.Derivation}
 
 private theorem after_name_spec (h : Started src s t lead ctx mods kw lead.q.pos.val first)
     (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (NodeValue (specSource src)) t r u
+    (answer : dispatch.StagePost (NodeValue src.spec) t r u
       (calls src lead .binding_identifier ctx lead.q.pos.val)) :
     after_name u lead r ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
         (Initial.bindReply (Initial.optReply lead.q.pos.val
           (calls src lead .binding_identifier ctx lead.q.pos.val)) fun id p =>
-          Full.classParameters (specSource src) ctx p (calls src lead)
+          Full.classParameters src.spec ctx p (calls src lead)
             lead.expression mods kw lead.q.pos.val id))) next out ⦄ := by
   obtain ⟨more, post⟩ := answer
   have grow := h.ext.trans more
@@ -71,7 +71,7 @@ private theorem after_name_spec (h : Started src s t lead ctx mods kw lead.q.pos
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨item, rfl, rfl, _, means⟩, seen⟩ := post
-    have advance := Full.incremental_progress (r := .binding_identifier) rfl h.hi hit
+    have advance := Full.Read.incremental_progress (r := .binding_identifier) rfl h.hi hit
     have current := h.push (tr := tr) more advance.1.le advance.2 seen
     have key : Ident src u (some item.id) (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, means, rfl⟩
@@ -83,7 +83,7 @@ private theorem after_name_spec (h : Started src s t lead ctx mods kw lead.q.pos
 
 theorem name_spec (h : Started src s t lead ctx mods kw lead.q.pos.val first) :
     «name» src t lead ⦃ next => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.classNamed (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.classNamed src.spec
         ctx lead.q.pos.val (calls src lead) lead.expression mods kw))) next t ⦄ := by
   simp only [«name», implements_eq src t ctx _ h.mode, Std.bind_ok, Full.classNamed,
     Full.classOptionalName]
