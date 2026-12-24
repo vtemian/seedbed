@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ConstituentRun
 
 namespace Spec.TypeScript.Full.TypeSeries
@@ -28,9 +30,9 @@ def marked (s : TypeSeries) (label : String) (pos stop : Nat) (lead : Option Tok
     (tr : Derivation) : Derivation :=
   ⟨lead.toList ++ tr.tokens, ⟨s.owner, label, pos, stop⟩ :: tr.marks⟩
 
-def step (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value)
+def step (s : TypeSeries) (src : Read.Input) (ctx : Context) (call : Call Value)
     (pos : Nat) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = s.token then
@@ -50,18 +52,18 @@ theorem operand_committed : s.operand src ctx call pos ≠ .fail .miss := by
     | hit => simp [cutReply]
   exact h _
 
-theorem eval_next (h : ∀ p, eval src call ctx p member = s.read call ctx p)
-    (hs : scan src pos .normal ctx.mode = .ok t) (hk : t.kind = s.token) :
-    eval src call ctx pos (s.next member) =
+theorem eval_next {src : Read.Input} (h : ∀ p, Doc.eval src.entry src.bytes call ctx p member = s.read call ctx p)
+    (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) (hk : t.kind = s.token) :
+    Doc.eval src.entry src.bytes call ctx pos (s.next member) =
       match s.operand src ctx call t.span.stop with
       | .fail why => .fail why
       | .hit n stop tr => .hit (t, n) stop { tr with tokens := t :: tr.tokens } := by
   have ht : t.kind = s.token ∧ t.kind ≠ .eof := ⟨hk, by rw [hk]; cases s <;> decide⟩
-  rw [TypeSeries.next, eval, tok, eval, hs]
-  simp only [ite_eq_left ht, eval_cut, eval_choice, ungroupedCallable_result]
+  rw [TypeSeries.next, Doc.eval, tok, Doc.eval, hs]
+  simp only [ite_eq_left ht, Doc.eval_cut, Doc.eval_choice, ungroupedCallable_result]
   have gap := eval_constituentReply (src := src) (call := call) (ctx := ctx)
     (pos := t.span.stop) s member
-  rw [eval_choice, h] at gap
+  rw [Doc.eval_choice, h] at gap
   rw [h, gap]
   unfold operand checked
   cases cutReply t.span.stop (choiceReply
@@ -70,16 +72,16 @@ theorem eval_next (h : ∀ p, eval src call ctx p member = s.read call ctx p)
     | .hit n q tr => if ctx.flags.typeProbe then Reply.hit n q tr else Reply.fail (.syntaxError t.span.stop))
     (constituentReply src ctx t.span.stop s (s.read call ctx t.span.stop))) <;> rfl
 
-theorem eval_next_miss (hs : scan src pos .normal ctx.mode = .ok t) (hk : t.kind ≠ s.token) :
-    eval src call ctx pos (s.next member) = .fail .miss := by
-  simp [TypeSeries.next, eval, tok, hs, hk]
+theorem eval_next_miss {src : Read.Input} (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) (hk : t.kind ≠ s.token) :
+    Doc.eval src.entry src.bytes call ctx pos (s.next member) = .fail .miss := by
+  simp [TypeSeries.next, Doc.eval, tok, hs, hk]
 
-theorem eval_tail (more : Alternative s.owner) (enabledMore : enabled _ more ctx = true)
-    (label : more.val = "more") (h : ∀ p, eval src call ctx p member = s.read call ctx p) :
-    eval src call ctx pos (s.tail more member) = s.step src ctx call pos := by
-  rw [TypeSeries.tail, eval_tag, ite_eq_left enabledMore, label, eval, step]
-  cases hs : scan src pos .normal ctx.mode with
-  | error => simp [TypeSeries.next, eval, tok, hs, markReply]
+theorem eval_tail {src : Read.Input} (more : Alternative s.owner) (enabledMore : enabled _ more ctx = true)
+    (label : more.val = "more") (h : ∀ p, Doc.eval src.entry src.bytes call ctx p member = s.read call ctx p) :
+    Doc.eval src.entry src.bytes call ctx pos (s.tail more member) = s.step src ctx call pos := by
+  rw [TypeSeries.tail, Doc.eval_tag, ite_eq_left enabledMore, label, Doc.eval, step]
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
+  | error => simp [TypeSeries.next, Doc.eval, tok, hs, markReply]
   | ok x =>
     by_cases hk : x.kind = s.token
     · simp only [eval_next h hs hk, ite_eq_left hk]

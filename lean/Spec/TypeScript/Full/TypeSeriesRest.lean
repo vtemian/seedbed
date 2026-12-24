@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.TypeSeriesStep
 
 namespace Spec.TypeScript.Full.TypeSeries
@@ -43,9 +44,9 @@ def initial (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value)
     prependReply (s.marked (if lead.isSome then "leading" else "first") pos q lead first)
       (s.rest src ctx call pos (lead.map (·.span.start)) [] item q (src.length - q + 1))
 
-def reply (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) :
+def reply (s : TypeSeries) (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat) :
     Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = s.token then s.initial src ctx call pos (some t) (s.operand src ctx call t.span.stop)
@@ -54,16 +55,16 @@ def reply (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value) (p
 variable {src : Source} {call : Call Value} {ctx : Context} {pos start fuel : Nat}
   {s : TypeSeries} {anchor : Option Nat} {prior : List Node} {item : Node}
 
-theorem rest_succ :
+theorem rest_succ {src : Read.Input} :
     s.rest src ctx call start anchor prior item pos (fuel + 1) =
-      match scan src pos .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok t =>
         if t.kind = s.token then
           s.later src ctx call start anchor prior item pos fuel t (s.operand src ctx call t.span.stop)
         else .hit (s.complete ctx start anchor prior item pos) pos {} := by
   rw [rest, gather, step]
-  cases hs : scan src pos .normal ctx.mode with
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = s.token

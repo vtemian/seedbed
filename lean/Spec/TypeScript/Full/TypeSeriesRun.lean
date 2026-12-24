@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.TypeSeriesRest
 import Spec.TypeScript.EvalScope
 
@@ -5,7 +8,7 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
 
 namespace TypeSeries
 
@@ -21,13 +24,13 @@ private def afterStart (s : TypeSeries) (src : Source) (ctx : Context)
 
 private theorem eval_afterStart (a : enabled _ first ctx = true)
     (b : enabled _ leading ctx = true) (lab : first.val = "first") (pre : leading.val = "leading")
-    (h : ∀ p, eval src call ctx p member = s.read call ctx p) :
-    s.afterStart src ctx call pos (eval src call ctx pos (s.start first leading member)) =
+    (h : ∀ p, Doc.eval src.entry src.bytes call ctx p member = s.read call ctx p) :
+    s.afterStart src ctx call pos (Doc.eval src.entry src.bytes call ctx pos (s.start first leading member)) =
       s.reply src ctx call pos := by
-  rw [TypeSeries.start, eval_choice, eval_tag, eval_tag, ite_eq_left a, ite_eq_left b,
-    lab, pre, eval, eval, h, reply]
-  cases hs : scan src pos .normal ctx.mode with
-  | error => simp [TypeSeries.next, eval, tok, hs, markReply, choiceReply, afterStart]
+  rw [TypeSeries.start, Doc.eval_choice, Doc.eval_tag, Doc.eval_tag, ite_eq_left a, ite_eq_left b,
+    lab, pre, Doc.eval, Doc.eval, h, reply]
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
+  | error => simp [TypeSeries.next, Doc.eval, tok, hs, markReply, choiceReply, afterStart]
   | ok t =>
     by_cases hk : t.kind = s.token
     · simp only [eval_next h hs hk, ite_eq_left hk]
@@ -47,34 +50,34 @@ theorem eval_reply (s : TypeSeries) (first leading more : Alternative s.owner)
     (member : Body s.owner Node)
     (a : enabled _ first ctx = true) (b : enabled _ leading ctx = true) (c : enabled _ more ctx = true)
     (lab : first.val = "first") (pre : leading.val = "leading") (post : more.val = "more")
-    (h : ∀ p, eval src call ctx p member = s.read call ctx p) :
-    eval src call ctx pos (typeSeries s first leading more member) = s.reply src ctx call pos := by
-  rw [← eval_afterStart a b lab pre h, typeSeries, eval_mapWithContext]
-  simp only [eval_seq, eval_here, eval_many, eval_tail more c post h, bindReply_pure]
-  cases eval src call ctx pos (s.start first leading member) with
+    (h : ∀ p, Doc.eval src.entry src.bytes call ctx p member = s.read call ctx p) :
+    Doc.eval src.entry src.bytes call ctx pos (typeSeries s first leading more member) = s.reply src ctx call pos := by
+  rw [← eval_afterStart a b lab pre h, typeSeries, Doc.eval_mapWithContext]
+  simp only [Doc.eval_seq, Doc.eval_here, Doc.eval_many, eval_tail more c post h, bindReply_pure]
+  cases Doc.eval src.entry src.bytes call ctx pos (s.start first leading member) with
   | fail => rfl
   | hit pair q tr =>
     obtain ⟨lead, head⟩ := pair
     simp only [afterStart, rest, bindReply]
-    cases gather (s.step src ctx call) q (src.length - q + 1) <;>
+    cases gather (s.step src ctx call) q (src.bytes.length - q + 1) <;>
       simp [prependReply, built, Derivation.append]
 
 end TypeSeries
 
 theorem run_incremental_intersection_type (d : Nat) (on : extra .intersection_type = true) :
-    run (incremental extra) src (d + 1) .intersection_type ctx pos =
-      TypeSeries.reply .intersection src ctx (run (incremental extra) src d) pos := by
-  rw [run, incremental_step (body := intersectionType) on rfl]
+    Read.run (incremental extra) src (d + 1) .intersection_type ctx pos =
+      TypeSeries.reply .intersection src ctx (Read.run (incremental extra) src d) pos := by
+  rw [Read.incremental_step (body := intersectionType) on rfl (by decide), Read.eval]
   exact TypeSeries.eval_reply .intersection ⟨"first", by decide⟩ ⟨"leading", by decide⟩
     ⟨"more", by decide⟩ (.ref .type_operator) rfl rfl rfl rfl rfl rfl
-    (fun p => eval_ref src (run (incremental extra) src d) ctx p .type_operator)
+    (fun p => Doc.eval_ref src (Read.run (incremental extra) src d) ctx p .type_operator)
 
 theorem run_incremental_union_type (d : Nat) (on : extra .union_type = true) :
-    run (incremental extra) src (d + 1) .union_type ctx pos =
-      TypeSeries.reply .union src ctx (run (incremental extra) src d) pos := by
-  rw [run, incremental_step (body := unionType) on rfl]
+    Read.run (incremental extra) src (d + 1) .union_type ctx pos =
+      TypeSeries.reply .union src ctx (Read.run (incremental extra) src d) pos := by
+  rw [Read.incremental_step (body := unionType) on rfl (by decide), Read.eval]
   exact TypeSeries.eval_reply .union ⟨"first", by decide⟩ ⟨"leading", by decide⟩
     ⟨"more", by decide⟩ (.ref .intersection_type) rfl rfl rfl rfl rfl rfl
-    (fun p => eval_ref src (run (incremental extra) src d) ctx p .intersection_type)
+    (fun p => Doc.eval_ref src (Read.run (incremental extra) src d) ctx p .intersection_type)
 
 end Spec.TypeScript.Full
