@@ -104,7 +104,9 @@ mod mapped_parameter;
 mod member;
 mod member_look;
 mod module_attributes;
+mod module_import;
 mod module_path;
+mod module_source;
 mod module_statement;
 mod named_signature;
 mod object_binding;
@@ -219,6 +221,8 @@ enum Next {
 }
 
 enum ModuleFrame {
+    Source(module_source::Head, usize),
+    Attributes(module_source::Source),
     ImportEquals(import_equals::Target),
     Reference(Request),
     External(module_statement::Lead, usize),
@@ -814,6 +818,7 @@ fn enter_types(
         Rule::Node(NodeRule::ExternalModuleReference) => external::start(src, state, inner),
         Rule::Node(NodeRule::ModuleReference) => module_path::start(inner),
         Rule::Node(NodeRule::ImportEqualsDeclaration) => import_equals::start(src, state, inner),
+        Rule::Node(NodeRule::ImportDeclaration) => module_import::start(src, state, inner),
         Rule::Node(NodeRule::AttributeEntry) => attribute_entry::start(src, state, inner),
         Rule::Node(NodeRule::ImportAttributes) => import_attributes::start(src, state, inner),
         Rule::Node(NodeRule::ImportTypeAttributes) => import_options::start(src, state, inner),
@@ -1159,6 +1164,8 @@ fn resume_member(src: &[u8], state: &mut Parser, frame: MemberFrame, reply: Repl
 
 fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Reply) -> Step {
     match frame {
+        ModuleFrame::Source(head, pos) => module_source::after_source(src, state, head, pos, reply),
+        ModuleFrame::Attributes(source) => module_source::after_attrs(src, state, source, reply),
         ModuleFrame::ImportEquals(target) => import_equals::resume(src, state, target, reply),
         ModuleFrame::Reference(q) => module_path::resume(src, state, q, reply),
         ModuleFrame::External(lead, pos) => external::resume(src, state, lead, pos, reply),
