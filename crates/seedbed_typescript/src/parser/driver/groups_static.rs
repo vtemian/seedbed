@@ -1,32 +1,66 @@
 use crate::parser::full::{Items, Kind, NodeId, Parser};
 use crate::token::TokenKind;
 
-fn selected(state: &Parser, id: NodeId, asynchronous: bool) -> bool {
+#[derive(Clone, Copy)]
+pub(super) enum Query {
+    Static,
+    Async,
+    Declare,
+    Export,
+    Default,
+    Accessor,
+    Identifier,
+}
+
+fn async_keyword(kind: &Kind) -> bool {
+    matches!(kind, Kind::AsyncKeyword)
+}
+
+fn identifier(kind: &Kind) -> bool {
+    matches!(kind, Kind::Identifier)
+}
+
+pub(super) fn selected(state: &Parser, id: NodeId, find: Query) -> bool {
     let Some(node) = state.node(id) else {
         return false;
     };
-    if matches!(node.kind, Kind::AsyncKeyword) {
-        return asynchronous;
+    if async_keyword(&node.kind) {
+        return matches!(find, Query::Async);
+    }
+    if identifier(&node.kind) {
+        return matches!(find, Query::Identifier);
     }
     let Kind::Modifier(k) = node.kind else {
         return false;
     };
-    if asynchronous {
-        k == TokenKind::KwAsync
-    } else {
-        k == TokenKind::KwStatic
+    match find {
+        Query::Static => k == TokenKind::KwStatic,
+        Query::Async => k == TokenKind::KwAsync,
+        Query::Declare => k == TokenKind::KwDeclare,
+        Query::Export => k == TokenKind::KwExport,
+        Query::Default => k == TokenKind::KwDefault,
+        Query::Accessor => k == TokenKind::KwAccessor,
+        Query::Identifier => false,
     }
 }
 
-pub(super) fn search(state: &Parser, items: &Items, asynchronous: bool) -> bool {
+pub(super) fn any(state: &Parser, items: &Items, find: Query) -> bool {
     let mut i = 0;
     while i < items.values.len() {
-        if selected(state, items.values[i], asynchronous) {
+        if selected(state, items.values[i], find) {
             return true;
         }
         i += 1;
     }
     false
+}
+
+pub(super) fn search(state: &Parser, items: &Items, asynchronous: bool) -> bool {
+    if asynchronous {
+        any(state, items, Query::Async)
+    } else {
+        any(state, items, Query::Static)
+    }
 }
 
 pub(super) fn contains(state: &Parser, items: &Items) -> bool {
@@ -35,7 +69,7 @@ pub(super) fn contains(state: &Parser, items: &Items) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{contains, search};
+    use super::{Query, any, contains, search};
     use crate::Mode;
     use crate::full::{Context, Parser, Request, parse_modifier_list};
 
@@ -52,6 +86,28 @@ mod tests {
                 panic!("expected modifiers")
             };
             assert_eq!(search(&s, &mods, true), expected);
+        }
+    }
+
+    #[test]
+    fn class_modifiers_are_separate_from_the_following_name() {
+        let q = Request {
+            pos: 0,
+            depth: 2,
+            context: Context::root(),
+        };
+        for (src, present, absent) in [
+            ("declare accessor", Query::Declare, Query::Accessor),
+            ("accessor value", Query::Accessor, Query::Declare),
+            ("export default class", Query::Default, Query::Identifier),
+            ("export class", Query::Export, Query::Default),
+        ] {
+            let mut state = Parser::empty(Mode::Ts);
+            let Ok(items) = parse_modifier_list(src.as_bytes(), &mut state, q) else {
+                panic!("expected modifiers in {src}")
+            };
+            assert!(any(&state, &items, present), "{src}");
+            assert!(!any(&state, &items, absent), "{src}");
         }
     }
 
