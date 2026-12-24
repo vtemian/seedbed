@@ -8,19 +8,19 @@ open Spec.TypeScript
 
 open function_signature
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {n : Name} {first : Initial.Derivation}
 
 private theorem resume_spec (h : Ready src s t n.lead ctx n.anchor first)
     (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
+    (answer : dispatch.StagePost (dispatch.NodeValue src.spec) t r u
       (calls src n.lead.q .binding_identifier ((n.value ctx).nameContext ctx) n.anchor.val)) :
     let l := n.lead
     resume u n r ⦃ next out => delivers src s l.q
       (Initial.prependReply first (Initial.bindReply
         (Initial.optReply n.anchor.val
           (calls src l.q .binding_identifier ((n.value ctx).nameContext ctx) n.anchor.val))
-        fun ident p => Full.functionTypes (specSource src) ((n.value ctx).inner ctx)
+        fun ident p => Full.functionTypes src.spec ((n.value ctx).inner ctx)
           p l.q.depth.val (calls src l.q) (n.value ctx).kind
           n.anchor.val ((n.value ctx).exported ctx) ((n.value ctx).build ctx ident))) next out ⦄ := by
   dsimp only
@@ -50,7 +50,7 @@ private theorem resume_spec (h : Ready src s t n.lead ctx n.anchor first)
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨item, rfl, rel⟩, seen⟩ := post
-    have advance := (Initial.run_hit_le hit).trans rel.1.le
+    have advance := (Full.Read.run_hit_le hit).trans rel.1.le
     rw [hit, rel.1, Initial.optReply, signature.prepend_bind]
     simp only [resume]
     apply WP.spec_bind (signature_spec h (id := some item.id) (v := some v) (pos := item.span.stop)
@@ -82,7 +82,7 @@ theorem request_spec (h : Ready src s t n.lead ctx n.anchor first) :
       (Initial.prependReply first (Initial.bindReply
         (Initial.optReply n.anchor.val
           (calls src l.q .binding_identifier ((n.value ctx).nameContext ctx) n.anchor.val))
-        fun ident p => Full.functionTypes (specSource src) ((n.value ctx).inner ctx)
+        fun ident p => Full.functionTypes src.spec ((n.value ctx).inner ctx)
           p l.q.depth.val (calls src l.q) (n.value ctx).kind
           n.anchor.val ((n.value ctx).exported ctx) ((n.value ctx).build ctx ident))) next t ⦄ := by
   dsimp only

@@ -19,13 +19,13 @@ private theorem permits_eq (ctx : Initial.Context) (k : token.TokenKind) :
     cases value <;> simp only [permits, full.project, he, eq, Bool.false_eq_true,
       ↓reduceIte, Std.bind_ok] <;> rfl
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {n : Name} {first : Initial.Derivation}
 
 theorem name_spec (h : Ready src s t n.lead ctx n.anchor first) :
     let l := n.lead
     «name» src t.mode n ⦃ next => delivers src s l.q
-      (Initial.prependReply first (Full.functionTailReply (specSource src) ctx n.anchor.val
+      (Initial.prependReply first (Full.functionTailReply src.spec ctx n.anchor.val
         l.q.depth.val (calls src l.q) (n.value ctx))) next t ⦄ := by
   dsimp only
   rw [«name», Full.functionTailReply, Full.functionNameReply]
@@ -38,7 +38,7 @@ theorem name_spec (h : Ready src s t n.lead ctx n.anchor first) :
     exact target
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, Full.functionNameCheck]
-    apply WP.spec_bind (scanner.scan_correct src n.anchor .Normal t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src n.anchor .Normal t.mode)
     intro item hs
     simp only [specGoal, ← h.mode] at hs
     rw [← hs]
@@ -61,7 +61,7 @@ theorem name_spec (h : Ready src s t n.lead ctx n.anchor first) :
 theorem tagged_name (h : Ready src s t n.lead ctx n.anchor first) :
     let l := n.lead
     «name» src t.mode n ⦃ next => delivers src s l.q
-      (Initial.prependReply first (Full.functionTagged (specSource src) ctx l.q.pos.val
+      (Initial.prependReply first (Full.functionTagged src.spec ctx l.q.pos.val
         l.q.depth.val (calls src l.q) l.expression l.isAsync n.star.isSome
         l.start.val (n.value ctx).modifiers (n.value ctx).star n.anchor.val)) next t ⦄ := by
   dsimp only

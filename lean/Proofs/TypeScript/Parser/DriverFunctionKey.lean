@@ -47,7 +47,7 @@ theorem Name.owner_valid {src : Source} {t : full.Parser} {n : Name} {id : Optio
   · exact .declaration hn
   · exact .expression hn
 
-structure Ready (src : Slice U8) (s t : full.Parser) (l : Lead) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (l : Lead) (ctx : Initial.Context)
     (pos : Usize) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : l.q.context = full.project ctx
@@ -60,7 +60,7 @@ structure Ready (src : Slice U8) (s t : full.Parser) (l : Lead) (ctx : Initial.C
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
   unmarked : first.marks = []
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {n : Name} {first : Initial.Derivation}
 
 theorem signature_spec (h : Ready src s t n.lead ctx n.anchor first)
@@ -68,9 +68,9 @@ theorem signature_spec (h : Ready src s t n.lead ctx n.anchor first)
     {pos : Usize} {tr : Initial.Derivation} (more : full.Extends t u)
     (ht : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
     (lo : n.anchor.val ≤ pos.val)
-    (hn : full.resolveOptional (full.decode (specSource src) u.nodes.val) id = some v) :
+    (hn : full.resolveOptional (full.decode src.spec u.nodes.val) id = some v) :
     signature n id pos ⦃ next => delivers src s n.lead.q
-      (Initial.prependReply tr (Full.functionTypes (specSource src) ((n.value ctx).inner ctx)
+      (Initial.prependReply tr (Full.functionTypes src.spec ((n.value ctx).inner ctx)
         pos.val n.lead.q.depth.val (calls src n.lead.q) (n.value ctx).kind
         n.anchor.val ((n.value ctx).exported ctx) ((n.value ctx).build ctx v))) next u ⦄ := by
   let key := n.key id pos

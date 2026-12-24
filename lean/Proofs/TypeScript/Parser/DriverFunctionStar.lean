@@ -11,11 +11,11 @@ open function_signature
 def Lead.modifiers (l : Lead) (ctx : Initial.Context) :=
   full.functionModifiers (full.project (l.inner ctx)) l.q.pos l.modifier
 
-abbrev starAt (src : Slice U8) (l : Lead) (ctx : Initial.Context) (pos : Usize) :=
-  Full.functionStarRead (specSource src) ctx l.q.pos.val l.q.depth.val
+abbrev starAt (src : reader.Input) (l : Lead) (ctx : Initial.Context) (pos : Usize) :=
+  Full.functionStarRead src.spec ctx l.q.pos.val l.q.depth.val
     (calls src l.q) l.expression l.isAsync l.start.val (l.modifiers ctx) pos.val
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {l : Lead} {pos : Usize} {first : Initial.Derivation}
 
 theorem star_spec (h : Ready src s t l ctx pos first) :
@@ -26,7 +26,7 @@ theorem star_spec (h : Ready src s t l ctx pos first) :
   have hm : (if l.expression then ctx.enter .expression else ctx).mode = specMode t.mode := by
     split <;> exact h.mode
   have noneSpec := tagged_name (n := ⟨l, none, pos⟩) h
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -38,7 +38,7 @@ theorem star_spec (h : Ready src s t l ctx pos first) :
     rw [WP.spec_ok]
     exact done
   | Ok x =>
-    have bounds := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds
+    have bounds := (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds
     simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show specTokenKind .Star = .star by rfl]

@@ -52,7 +52,7 @@ theorem Key.scope_mode (key : Key) (ctx : Initial.Context) :
   unfold scope
   split <;> exact key.inner_mode ctx
 
-structure Before (src : Slice U8) (s t : full.Parser) (key : Key) (ctx : Initial.Context)
+structure Before (src : reader.Input) (s t : full.Parser) (key : Key) (ctx : Initial.Context)
     (kind : Initial.FunctionKind) (build : Full.FunctionBuilder) (first : Initial.Derivation) :
     Prop where
   mode : ctx.mode = specMode t.mode
@@ -66,9 +66,9 @@ structure Before (src : Slice U8) (s t : full.Parser) (key : Key) (ctx : Initial
   lo : key.start.val ≤ key.q.pos.val
   gen : key.generator = kind.isGenerator
   isAsync : key.is_async = kind.isAsync
-  own : Owner.Valid (specSource src) t ctx key.start key.owner build
+  own : Owner.Valid src.spec t ctx key.start key.owner build
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context} {key : Key}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context} {key : Key}
   {kind : Initial.FunctionKind} {build : Full.FunctionBuilder} {first : Initial.Derivation}
 
 theorem Before.advance (h : Before src s t key ctx kind build first)
@@ -76,12 +76,12 @@ theorem Before.advance (h : Before src s t key ctx kind build first)
     {tr : Initial.Derivation}
     (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
     {items : Option full.Items} {ts : Option Full.Delimited}
-    (rel : full.resolveOptionalItems (specSource src) (full.decode (specSource src) u.nodes.val)
+    (rel : full.resolveOptionalItems src.spec (full.decode src.spec u.nodes.val)
       items = some (ts.map Full.Delimited.items)) :
     (do let head ← make_head key items pos
         let k ← parameters src u.mode head pos
         ok (k, u)) ⦃ next out => delivers src s key.q
-          (Initial.prependReply tr (Full.functionParams (specSource src) (key.scope ctx) pos.val
+          (Initial.prependReply tr (Full.functionParams src.spec (key.scope ctx) pos.val
             key.q.depth.val (calls src key.q) kind (if key.exported ctx then pos.val else key.anchor.val)
             (build ts))) next out ⦄ := by
   let head : Head := ⟨key, items, full.project (key.scope ctx), key.boundary ctx pos⟩
@@ -89,7 +89,7 @@ theorem Before.advance (h : Before src s t key ctx kind build first)
     ⟨(key.scope_mode ctx).trans (h.mode.trans (congrArg specMode more.1.symm)),
       h.context, rfl, h.log, h.width, h.children, h.saved, h.ext.trans more,
       h.gen, h.isAsync, h.lo.trans lo, tokens⟩
-  have valid : head.Valid (specSource src) u ctx build ts := ⟨h.own.grow more.2.2.1, rel⟩
+  have valid : head.Valid src.spec u ctx build ts := ⟨h.own.grow more.2.2.1, rel⟩
   rw [make_head_eq _ ctx _ _ h.context, Std.bind_ok]
   apply WP.spec_bind (parameters_spec ready valid)
   intro k done

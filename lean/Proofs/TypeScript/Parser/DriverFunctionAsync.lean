@@ -8,16 +8,16 @@ open Spec.TypeScript
 
 open function_signature
 
-theorem asynchronous_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem asynchronous_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (same : t.log.tokens = s.log.tokens) :
     asynchronous src t q s.log.live ⦃ next u => delivers src s q
-      (Full.functionRoute (specSource src) ctx q.pos.val q.depth.val (calls src q) true true
-        (Full.functionAsyncStart (specSource src) (ctx.enter .expression) q.pos.val)) next u ⦄ := by
+      (Full.functionRoute src.spec ctx q.pos.val q.depth.val (calls src q) true true
+        (Full.functionAsyncStart src.spec (ctx.enter .expression) q.pos.val)) next u ⦄ := by
   rw [asynchronous, async_ahead_eq src _ _ (ctx.enter .expression) hm, Std.bind_ok,
     Full.functionRoute, Full.functionAsyncStart]
-  cases ahead : Full.functionAsyncAhead (specSource src) (ctx.enter .expression) q.pos.val with
+  cases ahead : Full.functionAsyncAhead src.spec (ctx.enter .expression) q.pos.val with
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨ext, same, rfl⟩
@@ -30,8 +30,8 @@ theorem asynchronous_spec (src : Slice U8) (s t : full.Parser) (q : full.Request
     have grow := ext.trans more
     simp only [import_token.Mode.read, show specTokenKind .KwAsync = .kwAsync by rfl] at post
     have a1 (p : Nat) (k : TokenKind) :
-        Full.importWord (specSource src) (ctx.enter .expression) p k =
-        Full.importWord (specSource src) ctx p k := rfl
+        Full.importWord src.spec (ctx.enter .expression) p k =
+        Full.importWord src.spec ctx p k := rfl
     simp only [a1]
     cases r with
     | Err e =>
