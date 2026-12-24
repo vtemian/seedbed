@@ -18,6 +18,8 @@ use seedbed_typescript::{
 
 use super::{identifier_value, numeric_flags, spelling, string_units};
 
+mod checked;
+
 fn flags(
     ctx: full::Context,
     optional: bool,
@@ -3323,6 +3325,12 @@ fn source_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
     {
         return Err(io::Error::other("source file changed suffix or mode"));
     }
+    source_snapshot(src, &parsed)
+}
+
+fn source_snapshot(src: &[u8], parsed: &full::SourceFile) -> io::Result<String> {
+    let kind = parsed.kind();
+    let state = parsed.state();
     let mut ctx = full::Context::root();
     ctx.ambient = kind.ambient();
     let hints = (
@@ -3424,6 +3432,12 @@ fn first_pass_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
 
 pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
     let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
+    if name == "check_registry" && scope == "ts" && pos == 0 && src.is_empty() {
+        return Ok(checked::registry());
+    }
+    if name == "checks" && pos == 0 {
+        return checked::row(src, mode, scope);
+    }
     if name == "first_pass" && pos == 0 {
         return first_pass_row(src, mode, scope);
     }
