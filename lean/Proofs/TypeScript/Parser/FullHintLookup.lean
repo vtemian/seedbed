@@ -17,7 +17,8 @@ private theorem imported_steps (log : trace.Trace) (i : Usize) (valid : log.Vali
     rintro r rfl
     rw [List.getElem?_eq_getElem hi, List.drop_eq_getElem_cons hi]
     cases mark : log.entries[i.val].imported with
-    | true => simp [trace.report, mark]
+    | true =>
+      simp only [mark, ↓reduceIte, WP.spec_ok, trace.report, List.any_cons, Bool.true_or]
     | false =>
       simp only [mark, Bool.false_eq_true, ↓reduceIte]
       step as ⟨j, hj⟩
@@ -55,7 +56,7 @@ private theorem dot_steps (log : trace.Trace) (stop pos i : Usize) (prev : Bool)
   · have more : i.val < stop.val := by scalar_tac
     apply WP.spec_bind (remaining_step log stop i valid bound more)
     rintro r ⟨x, rfl, stepEq⟩
-    rw [stepEq, at_dot_eq, Std.bind_ok]
+    simp only [stepEq, at_dot_eq, Std.bind_ok]
     simp only [trace.report, List.map_cons, Full.seenDot]
     split
     next found => rw [found, Bool.true_or, WP.spec_ok]

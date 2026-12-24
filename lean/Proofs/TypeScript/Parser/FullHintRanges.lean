@@ -67,7 +67,7 @@ private theorem candidates_steps (log : trace.Trace) (stop i : Usize) (a b : Boo
   · have more : i.val < stop.val := by scalar_tac
     apply WP.spec_bind (remaining_step log stop i valid bound more)
     rintro r ⟨x, rfl, stepEq⟩
-    rw [add_kind_eq, Std.bind_ok]
+    simp only [add_kind_eq, Std.bind_ok]
     step as ⟨j, hj⟩
     apply WP.spec_mono (candidates_steps log stop j _ _ valid bound)
     intro r eq
