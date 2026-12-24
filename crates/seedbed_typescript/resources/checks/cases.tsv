@@ -31,6 +31,10 @@ parameter/parameter_check__29.ts	ts	function_declaration.ordinary	parameter_chec
 parameter/parameter_check__30.ts	ts	function_declaration.ordinary	parameter_check.bodyless_default	pass
 parameter/parameter_check__31.tsx	tsx	function_declaration.ordinary	parameter_check.bodyless_default	19:28
 parameter/parameter_check__32.tsx	tsx	function_declaration.ordinary	parameter_check.bodyless_default	pass
+receiver/receiver_check__1.ts	ts	parameter_list.parameters	receiver_check.placement	22:29
+receiver/receiver_check__2.ts	ts	parameter_list.parameters	receiver_check.placement	pass
+receiver/receiver_check__3.tsx	tsx	parameter_list.parameters	receiver_check.placement	22:29
+receiver/receiver_check__4.tsx	tsx	parameter_list.parameters	receiver_check.placement	pass
 jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
 jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
 jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
