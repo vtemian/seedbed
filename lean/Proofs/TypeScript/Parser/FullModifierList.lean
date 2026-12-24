@@ -46,7 +46,8 @@ theorem read_modifier_list_spec (src : reader.Input) (s : full.Parser) (q : full
       have size : ids.val.length ≤ item.span.stop.val := by
         rw [hid]
         exact Nat.lt_of_le_of_lt (Nat.zero_le _) progress.1
-      apply WP.spec_bind (read_modifier_rest_spec src t inner items [v] ctx _
+      apply WP.spec_bind (read_modifier_rest_spec src t inner items [v] ctx
+        (src.spec.length - item.span.stop.val + 1)
         (by rw [ext.1, hm]) hc ext.2.1 h32 kids progress.1.le progress.2 rfl size
         (Nat.lt_succ_self _))
       rintro ⟨r, u⟩ rest
