@@ -3,7 +3,8 @@ use super::{Frame, Reply, Step, failed, groups_static, list, parameter, paramete
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Items, Parser, Request};
-use crate::parser::modifier_list::{modifier_rest, parse_modifier_list};
+use crate::parser::modifier_list::{read_modifier_list, read_modifier_rest};
+use crate::parser::reader::Input;
 use crate::parser::rule::{ItemsRule, Rule};
 
 pub(super) enum Target {
@@ -60,7 +61,7 @@ pub(super) fn begin(head: Head) -> Step {
     )
 }
 
-fn complete(src: &[u8], s: &mut Parser, h: Head, mods: Option<Items>) -> Step {
+fn complete(src: Input<'_>, s: &mut Parser, h: Head, mods: Option<Items>) -> Step {
     match h.target {
         Target::Probe(list) => parameter_probe::after_groups(src, s, list, mods),
         Target::Declaration(exported) => {
@@ -75,8 +76,14 @@ fn complete(src: &[u8], s: &mut Parser, h: Head, mods: Option<Items>) -> Step {
     }
 }
 
-fn keywords(src: &[u8], state: &mut Parser, head: Head, pos: usize, front: Option<Items>) -> Step {
-    let words = match parse_modifier_list(src, state, head.at(pos)) {
+fn keywords(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: Head,
+    pos: usize,
+    front: Option<Items>,
+) -> Step {
+    let words = match read_modifier_list(src, state, head.at(pos)) {
         Ok(words) => words,
         Err(ParseError::Miss) => return complete(src, state, head, front),
         Err(e) => return failed(e),
@@ -94,7 +101,7 @@ fn keywords(src: &[u8], state: &mut Parser, head: Head, pos: usize, front: Optio
     )
 }
 
-pub(super) fn first(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn first(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Items(leading)) => keywords(src, state, head, leading.span.stop, Some(leading)),
         Err(StageError::Parse(ParseError::Miss)) => {
@@ -106,9 +113,9 @@ pub(super) fn first(src: &[u8], state: &mut Parser, head: Head, reply: Reply) ->
     }
 }
 
-fn last(src: &[u8], state: &mut Parser, head: Head, items: Items) -> Step {
+fn last(src: Input<'_>, state: &mut Parser, head: Head, items: Items) -> Step {
     let child = head.at(items.span.stop);
-    let all = match parse_modifier_list(src, state, child) {
+    let all = match read_modifier_list(src, state, child) {
         Ok(words) => join(items, &words),
         Err(ParseError::Miss) => items,
         Err(e) => return failed(e),
@@ -116,7 +123,7 @@ fn last(src: &[u8], state: &mut Parser, head: Head, items: Items) -> Step {
     complete(src, state, head, Some(all))
 }
 
-pub(super) fn trailing(src: &[u8], state: &mut Parser, middle: Middle, reply: Reply) -> Step {
+pub(super) fn trailing(src: Input<'_>, state: &mut Parser, middle: Middle, reply: Reply) -> Step {
     let head = middle.head;
     let more = match reply {
         Ok(Value::Items(more)) => more,
@@ -128,7 +135,7 @@ pub(super) fn trailing(src: &[u8], state: &mut Parser, middle: Middle, reply: Re
     };
     let child = head.at(more.span.stop);
     let prefix = join(middle.items, &more);
-    let items = match modifier_rest(src, state, child, prefix) {
+    let items = match read_modifier_rest(src, state, child, prefix) {
         Ok(items) => items,
         Err(e) => return failed(e),
     };

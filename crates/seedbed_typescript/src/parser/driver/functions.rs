@@ -5,8 +5,8 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
@@ -93,7 +93,7 @@ fn permits(outer: Context, kind: TokenKind) -> bool {
     matches!(outer.declaration_export, Some(true)) || NameRole::Ordinary.accepts(kind)
 }
 
-fn name(src: &[u8], mode: Mode, head: Name) -> Step {
+fn name(src: Input<'_>, mode: Mode, head: Name) -> Step {
     if !head.lead.expression {
         let t = match scan(src, head.anchor, Goal::Normal, mode) {
             Ok(t) => t,
@@ -108,7 +108,7 @@ fn name(src: &[u8], mode: Mode, head: Name) -> Step {
     request(head)
 }
 
-fn star(src: &[u8], state: &mut Parser, lead: Lead, pos: usize) -> Step {
+fn star(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize) -> Step {
     if let Ok(t) = scan(src, pos, Goal::Normal, state.mode)
         && t.kind == TokenKind::Star
     {
@@ -137,7 +137,7 @@ fn star(src: &[u8], state: &mut Parser, lead: Lead, pos: usize) -> Step {
     )
 }
 
-fn async_ahead(src: &[u8], mode: Mode, pos: usize) -> bool {
+fn async_ahead(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     let Ok(kw) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -150,7 +150,7 @@ fn async_ahead(src: &[u8], mode: Mode, pos: usize) -> bool {
     t.kind == TokenKind::KwFunction && !t.preceding_line_break()
 }
 
-fn asynchronous(src: &[u8], state: &mut Parser, q: Request, saved: usize) -> Step {
+fn asynchronous(src: Input<'_>, state: &mut Parser, q: Request, saved: usize) -> Step {
     if !async_ahead(src, state.mode, q.pos) {
         return failed(ParseError::Miss);
     }
@@ -173,7 +173,7 @@ fn asynchronous(src: &[u8], state: &mut Parser, q: Request, saved: usize) -> Ste
     star(src, state, lead, function.stop)
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request, expression: bool) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request, expression: bool) -> Step {
     let saved = state.log.checkpoint();
     let keyword = match take(
         src,

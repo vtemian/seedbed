@@ -2,8 +2,8 @@ use super::{Frame, Reply, Step, failed, missing_expression, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -27,7 +27,7 @@ pub(super) fn expression(inner: Request) -> Step {
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -53,7 +53,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     )
 }
 
-pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_>, state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(child)) => publish(
             state,

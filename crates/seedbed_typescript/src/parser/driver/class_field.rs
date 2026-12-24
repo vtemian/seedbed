@@ -4,8 +4,8 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::jump;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -57,7 +57,7 @@ fn field(head: Head, phase: Phase) -> Step {
 }
 
 pub(super) fn after_name(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     saved: usize,
     q: Request,
@@ -88,7 +88,7 @@ pub(super) fn after_name(
 }
 
 fn advance(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     mut head: Head,
     phase: Phase,
@@ -108,7 +108,7 @@ fn advance(
 }
 
 pub(super) fn after_field(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     mut head: Head,
     phase: Phase,
@@ -148,7 +148,7 @@ fn issue(state: &Parser, head: &Head, init: Option<NodeId>, next: &Token) -> Opt
     None
 }
 
-fn finish(src: &[u8], state: &mut Parser, head: &Head, init: Option<NodeId>) -> Step {
+fn finish(src: Input<'_>, state: &mut Parser, head: &Head, init: Option<NodeId>) -> Step {
     let next = match scan(src, head.q.pos, Goal::Normal, state.mode) {
         Ok(next) => next,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -156,7 +156,7 @@ fn finish(src: &[u8], state: &mut Parser, head: &Head, init: Option<NodeId>) -> 
     if let Some(offset) = issue(state, head, init, &next) {
         return failed(ParseError::SyntaxError { offset });
     }
-    let stop = match jump::checked_stop(src, state, head.q) {
+    let stop = match jump::read_checked_stop(src, state, head.q) {
         Ok(stop) => stop,
         Err(e) => return failed(e),
     };

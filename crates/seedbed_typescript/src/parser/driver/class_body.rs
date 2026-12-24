@@ -4,6 +4,7 @@ use super::{ClassFrame, Frame, Reply, Step, failed, pending, type_close};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Parser, Request};
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
@@ -21,7 +22,7 @@ fn member(head: Head) -> Step {
     )
 }
 
-fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
+fn close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     let stop = match type_close::required(src, state, head.items.span.stop, TokenKind::RightBrace) {
         Ok(stop) => stop,
         Err(e) => return failed(e),
@@ -33,7 +34,7 @@ fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
     Step::Done(Ok(Value::Delimited(span, head.items)))
 }
 
-pub(super) fn after_member(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_member(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(n)) => member(list::append(head, n, n.span.stop, false)),
         Err(StageError::Parse(ParseError::Miss)) => close(src, state, head),
@@ -42,7 +43,7 @@ pub(super) fn after_member(src: &[u8], state: &mut Parser, head: Head, reply: Re
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let left = match import_token::take(src, state, q.pos, TokenKind::LeftBrace, Mode::Token) {
         Ok(span) => span,

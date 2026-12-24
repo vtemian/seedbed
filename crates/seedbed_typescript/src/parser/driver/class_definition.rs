@@ -6,8 +6,8 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -66,7 +66,13 @@ fn finish(state: &mut Parser, header: Header, clauses: Option<Items>, reply: Rep
     )
 }
 
-fn members(src: &[u8], state: &Parser, header: Header, clauses: Option<Items>, pos: usize) -> Step {
+fn members(
+    src: Input<'_>,
+    state: &Parser,
+    header: Header,
+    clauses: Option<Items>,
+    pos: usize,
+) -> Step {
     let left = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -103,7 +109,7 @@ fn request(header: Header, head: list::Head, empty: bool) -> Step {
 }
 
 fn after_clause(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     header: Header,
     group: (list::Head, bool),
@@ -168,7 +174,7 @@ fn after_name(state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     }
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Name(lead) => after_name(state, lead, reply),
         Phase::Parameters(lead, name, pos) => after_parameters(state, lead, name, pos, reply),
@@ -179,7 +185,7 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
     }
 }
 
-fn implements(src: &[u8], state: &Parser, pos: usize) -> bool {
+fn implements(src: Input<'_>, state: &Parser, pos: usize) -> bool {
     let Ok(word) = scan(src, pos, Goal::Normal, state.mode) else {
         return false;
     };
@@ -192,7 +198,7 @@ fn implements(src: &[u8], state: &Parser, pos: usize) -> bool {
     }
 }
 
-fn name(src: &[u8], state: &Parser, lead: Lead) -> Step {
+fn name(src: Input<'_>, state: &Parser, lead: Lead) -> Step {
     if implements(src, state, lead.q.pos) {
         let pos = lead.q.pos;
         return parameters(lead, None, pos);
@@ -205,7 +211,7 @@ fn name(src: &[u8], state: &Parser, lead: Lead) -> Step {
 }
 
 fn keyword(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     saved: usize,
@@ -243,7 +249,7 @@ pub(super) fn exported(state: &Parser, items: &Items) -> Option<bool> {
 }
 
 pub(super) fn after_groups(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     mut q: Request,
     saved: usize,
@@ -260,7 +266,7 @@ pub(super) fn after_groups(
     keyword(src, state, q, saved, (true, mods))
 }
 
-pub(super) fn expression(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn expression(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let t = match scan(src, q.pos, Goal::Normal, state.mode) {
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -277,7 +283,7 @@ pub(super) fn expression(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn declaration(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn declaration(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     keyword(src, state, q, saved, (false, None))
 }
