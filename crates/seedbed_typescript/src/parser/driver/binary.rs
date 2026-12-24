@@ -1,5 +1,5 @@
 use super::cursor::{self, Read};
-use super::{Frame, Reply, Step, failed, missing_expression, pending};
+use super::{BinaryFrame, Frame, Reply, Step, failed, missing_expression, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
@@ -110,7 +110,7 @@ pub(super) fn start(state: &Parser, inner: Request, level: Level) -> Step {
     Step::Call(
         Rule::Node(operand(level)),
         Request { context, ..inner },
-        Frame::BinaryFirst(head),
+        Frame::Binary(BinaryFrame::First(head)),
     )
 }
 
@@ -165,12 +165,12 @@ fn fallback(state: &mut Parser, head: Head, left: Read, item: Token) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Type),
         child,
-        Frame::Assertion(Cast {
+        Frame::Binary(BinaryFrame::Assertion(Cast {
             head,
             left: left.node,
             kind,
             pos: child.pos,
-        }),
+        })),
     )
 }
 
@@ -200,11 +200,11 @@ fn tail(src: Input<'_>, state: &mut Parser, head: Head, left: Read) -> Step {
     Step::Call(
         Rule::Node(operand(head.level)),
         child,
-        Frame::BinaryRight(Prefix {
+        Frame::Binary(BinaryFrame::Right(Prefix {
             head,
             left: left.node,
             operator,
-        }),
+        })),
     )
 }
 
@@ -248,11 +248,11 @@ fn after_type(src: Input<'_>, state: &mut Parser, head: Head, left: Read) -> Ste
     Step::Call(
         Rule::Node(child),
         q,
-        Frame::AfterType(Prefix {
+        Frame::Binary(BinaryFrame::AfterType(Prefix {
             head,
             left: left.node,
             operator,
-        }),
+        })),
     )
 }
 

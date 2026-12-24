@@ -454,6 +454,13 @@ enum BindingFrame {
     PropertyTarget(binding_property::Head, Parsed, usize),
 }
 
+enum BinaryFrame {
+    First(binary::Head),
+    Right(binary::Prefix),
+    Assertion(binary::Cast),
+    AfterType(binary::Prefix),
+}
+
 enum Frame {
     Bindings(BindingFrame),
     Jsx(JsxFrame),
@@ -467,10 +474,7 @@ enum Frame {
     Forward,
     Cut(usize, usize),
     Retry(Request, Next),
-    BinaryFirst(binary::Head),
-    BinaryRight(binary::Prefix),
-    Assertion(binary::Cast),
-    AfterType(binary::Prefix),
+    Binary(BinaryFrame),
     ConditionalTest(usize, Request),
     ConditionalTrue(conditional::Middle),
     ConditionalFalse(conditional::Right),
@@ -1347,6 +1351,15 @@ fn resume_binding(src: Input<'_>, state: &mut Parser, frame: BindingFrame, reply
     }
 }
 
+fn resume_binary(src: Input<'_>, state: &mut Parser, frame: BinaryFrame, reply: Reply) -> Step {
+    match frame {
+        BinaryFrame::First(head) => binary::first(src, state, head, reply),
+        BinaryFrame::Right(prefix) => binary::right(src, state, prefix, reply, false),
+        BinaryFrame::Assertion(cast) => binary::cast(src, state, cast, reply),
+        BinaryFrame::AfterType(prefix) => binary::right(src, state, prefix, reply, true),
+    }
+}
+
 fn resume(src: Input<'_>, state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Bindings(kind) => resume_binding(src, state, kind, reply),
@@ -1369,10 +1382,7 @@ fn resume(src: Input<'_>, state: &mut Parser, frame: Frame, reply: Reply) -> Ste
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),
             other => Step::Done(other),
         },
-        Frame::BinaryFirst(head) => binary::first(src, state, head, reply),
-        Frame::BinaryRight(prefix) => binary::right(src, state, prefix, reply, false),
-        Frame::Assertion(cast) => binary::cast(src, state, cast, reply),
-        Frame::AfterType(prefix) => binary::right(src, state, prefix, reply, true),
+        Frame::Binary(kind) => resume_binary(src, state, kind, reply),
         Frame::ConditionalTest(saved, inner) => {
             conditional::after_test(src, state, saved, inner, reply)
         }
