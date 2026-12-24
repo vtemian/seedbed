@@ -19,7 +19,7 @@ structure Hits.Rel (r : Hits) (env : Full.CheckEnv) (v : Full.Visit) : Prop wher
 private theorem initial_spec {src : Source} {x : SourceFile} {h : Handle} {n : Full.Node}
     (all : Complete src x) (node : At src x h n) {info : Header} (hdr : HeaderRel info n) :
     initial x h info ⦃ r => ChildView src x r (Full.LoopCheck.initial n) ⦄ := by
-  simp only [initial, reference.iteration_eq, hdr.tag, flow.ambient_eq hdr, Std.bind_ok,
+  rw [initial, reference.iteration_eq, hdr.tag, flow.ambient_eq hdr, Std.bind_ok,
     Full.LoopCheck.initial, Full.LoopCheck.enabled]
   cases n.kind.iterationBinding with
   | false => exact (WP.spec_ok _).mpr .none

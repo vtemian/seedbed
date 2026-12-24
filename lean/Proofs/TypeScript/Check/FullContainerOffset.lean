@@ -10,13 +10,14 @@ open parser.full.check_stack parser.full.check_view parser.full.source_file
 variable {src : Source} {x : SourceFile} {s : Stack} {fs : List Full.CheckCursor.Frame}
 
 theorem scoped_eq (t : Tag) : «scoped» t = ok (Full.ContainerPath.containerKind t.view) := by
+  rw [«scoped».eq_def, flow.is_boundary_eq, Std.bind_ok]
   cases t <;> rfl
 
 theorem selected_eq (t : Tag) (arrows : Bool) :
     selected t arrows = ok (Full.ContainerPath.selected arrows t.view) := by
-  rw [selected, scoped_eq, Std.bind_ok, Full.ContainerPath.selected]
+  rw [selected.eq_def, scoped_eq, Std.bind_ok, Full.ContainerPath.selected]
   cases Full.ContainerPath.containerKind t.view <;> cases arrows <;>
-    first | rfl | cases t <;> rfl
+    first | rfl | cases t <;> simp only [Std.bind_ok] <;> rfl
 
 theorem owner_spec (all : Complete src x) (path : (projection src x).Path s fs) (i : Usize) :
     owner x s i ⦃ r => r.map Tag.view =
@@ -80,10 +81,28 @@ private theorem after_decorator_spec (all : Complete src x)
     rw [List.drop_eq_nil_of_le (by scalar_tac)]
     exact (WP.spec_ok _).mpr rfl
 
+private theorem offset_eq (x : SourceFile) (s : Stack) (i : Usize) (tag : Tag) :
+    offset x s i tag =
+      if tag.view == .computedPropertyName then ok 2#usize
+      else if tag.view == .decorator then after_decorator x s i else ok 0#usize := by
+  rw [offset.eq_def]
+  cases tag <;> simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;> rfl
+
+private theorem offset_case (k : Full.Kind) (xs : List Full.Ancestor) :
+    Full.ContainerPath.offset k xs =
+      if k == .computedPropertyName then 2
+      else if k == .decorator then Full.ContainerPath.offset .decorator xs else 0 := by
+  cases k <;> rfl
+
 theorem offset_spec (all : Complete src x)
     (path : (projection src x).Path s fs) (i : Usize) (tag : Tag) :
     offset x s i tag ⦃ r => r.val =
       Full.ContainerPath.offset tag.view ((Full.CheckCursor.path fs).drop i.val) ⦄ := by
-  cases tag <;> first | exact (WP.spec_ok _).mpr rfl | exact after_decorator_spec all path i
+  rw [offset_eq, offset_case]
+  split
+  · exact (WP.spec_ok _).mpr rfl
+  · split
+    · exact after_decorator_spec all path i
+    · exact (WP.spec_ok _).mpr rfl
 
 end seedbed_typescript.check.container

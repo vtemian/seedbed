@@ -47,7 +47,10 @@ private theorem restricted_spec (all : Complete src x) (path : (projection src x
     simp only [SourceFile.indicator, Std.bind_ok, Bool.false_eq_true, ↓reduceIte,
       Bool.not_false, Bool.true_and]
     cases x.external with
-    | none => exact (WP.spec_ok _).mpr rfl
+    | none =>
+      simp only [core.option.Option.is_some, Option.isSome, Bool.false_eq_true, ↓reduceIte,
+        Std.bind_ok]
+      exact (WP.spec_ok _).mpr rfl
     | some =>
       apply WP.spec_bind (container.top_level_spec all path n)
       rintro _ rfl
@@ -72,21 +75,21 @@ theorem waiting_spec (all : Complete src x) (node : At src x h n)
           if Full.LoopCheck.inside v.path == true && (true || Full.LoopCheck.restricted env v)
           then some word.span else none else none) :
       r.Rel env v := ⟨a, b⟩
-  simp only [waiting, for_of_eq, hdr.tag, flow.ambient_eq hdr, await_eq hdr,
-    Std.bind_ok, Full.LoopCheck.ofLoop] at result ⊢
+  rw [waiting, for_of_eq, hdr.tag, flow.ambient_eq hdr, await_eq hdr, Std.bind_ok]
   cases on : n.kind == .forOfStatement with
   | false =>
-    rw [on] at result
+    have disabled : Full.LoopCheck.ofLoop n = false := by simp [Full.LoopCheck.ofLoop, on]
+    rw [disabled] at result
     exact (WP.spec_ok _).mpr (result _ rfl rfl)
   | true =>
-    rw [on] at result
     cases off : n.flags.ambient with
     | true =>
-      rw [off] at result
+      have disabled : Full.LoopCheck.ofLoop n = false := by simp [Full.LoopCheck.ofLoop, off]
+      rw [disabled] at result
       exact (WP.spec_ok _).mpr (result _ rfl rfl)
     | false =>
-      rw [off] at result
-      simp only [Bool.not_false, Bool.true_and, ↓reduceIte] at result ⊢
+      have active : Full.LoopCheck.ofLoop n = true := by simp [Full.LoopCheck.ofLoop, on, off]
+      rw [active] at result
       apply WP.spec_bind (roles.read_spec (key := 27#usize) (role := "awaitModifier")
         all node rfl)
       intro keyword found

@@ -9,53 +9,60 @@ open parser.full.check_stack parser.full.check_view parser.full.source_file
 variable {src : Source} {x : SourceFile} {s : Stack} {fs : List Full.CheckCursor.Frame}
 
 private theorem nearest_loop_spec (all : Complete src x) (path : (projection src x).Path s fs)
-    (arrows : Bool) (i skip : Usize) :
+    (arrows : Bool) (fuel : Nat) (i skip : Usize)
+    (room : (Full.CheckCursor.path fs).length - i.val < fuel) :
     nearest_loop x s arrows i skip ⦃ r => r.map Tag.view =
       Full.nearestContainer arrows skip.val ((Full.CheckCursor.path fs).drop i.val) ⦄ := by
-  rw [nearest_loop]
-  apply WP.spec_bind path.depth
-  intro size bound
-  split
-  next =>
-    have inside : i.val < (Full.CheckCursor.path fs).length := by scalar_tac
-    rw [List.drop_eq_getElem_cons inside]
-    step as ⟨j, hj⟩
+  induction fuel generalizing i skip with
+  | zero => exact False.elim (Nat.not_lt_zero _ room)
+  | succ fuel ih =>
+    rw [nearest_loop]
+    apply WP.spec_bind path.depth
+    intro size bound
     split
     next =>
-      step as ⟨k, hk⟩
-      have count : skip.val = k.val + 1 := by scalar_tac
-      rw [count, Full.ContainerPath.skip, ← hj]
-      exact nearest_loop_spec all path arrows j k
+      have inside : i.val < (Full.CheckCursor.path fs).length := by scalar_tac
+      rw [List.drop_eq_getElem_cons inside]
+      step as ⟨j, hj⟩
+      have less : (Full.CheckCursor.path fs).length - j.val < fuel := by
+        rw [hj, ← Nat.sub_sub]
+        exact Nat.lt_of_lt_of_le (Nat.sub_one_lt (Nat.ne_of_gt (Nat.sub_pos_of_lt inside)))
+          (Nat.le_of_lt_succ room)
+      split
+      next =>
+        step as ⟨k, hk⟩
+        have count : skip.val = k.val + 1 := by scalar_tac
+        rw [count, Full.ContainerPath.skip, ← hj]
+        exact ih j k less
+      next =>
+        have zero : skip.val = 0 := by scalar_tac
+        rw [zero, Full.ContainerPath.seek]
+        apply WP.spec_bind (owner_spec all path i)
+        intro parent eq
+        rw [List.drop_eq_getElem_cons inside] at eq
+        cases parent with
+        | none => cases eq
+        | some t =>
+          have tag : t.view = (Full.CheckCursor.path fs)[i.val].parent.kind := Option.some.inj eq
+          rw [← tag, ← hj]
+          simp only [selected_eq, Std.bind_ok]
+          cases Full.ContainerPath.selected arrows t.view with
+          | true => exact (WP.spec_ok _).mpr rfl
+          | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte]
+            apply WP.spec_bind (offset_spec all path j t)
+            intro count he
+            rw [← he]
+            exact ih j count less
     next =>
-      have zero : skip.val = 0 := by scalar_tac
-      rw [zero, Full.ContainerPath.seek]
-      apply WP.spec_bind (owner_spec all path i)
-      intro parent eq
-      rw [List.drop_eq_getElem_cons inside] at eq
-      cases parent with
-      | none => cases eq
-      | some t =>
-        have tag : t.view = (Full.CheckCursor.path fs)[i.val].parent.kind := Option.some.inj eq
-        rw [← tag, ← hj, selected_eq, Std.bind_ok]
-        cases Full.ContainerPath.selected arrows t.view with
-        | true => exact (WP.spec_ok _).mpr rfl
-        | false =>
-          simp only [Bool.false_eq_true, ↓reduceIte]
-          apply WP.spec_bind (offset_spec all path j t)
-          intro count he
-          rw [← he]
-          exact nearest_loop_spec all path arrows j count
-  next =>
-    rw [List.drop_eq_nil_of_le (by scalar_tac), Full.ContainerPath.empty]
-    exact (WP.spec_ok _).mpr rfl
-termination_by (Full.CheckCursor.path fs).length - i.val
-decreasing_by scalar_decr_tac
+      rw [List.drop_eq_nil_of_le (by scalar_tac), Full.ContainerPath.empty]
+      exact (WP.spec_ok _).mpr rfl
 
 theorem nearest_spec (all : Complete src x) (path : (projection src x).Path s fs)
     (arrows : Bool) (i : Usize) :
     nearest x s arrows i ⦃ r => r.map Tag.view =
       Full.nearestContainer arrows 0 ((Full.CheckCursor.path fs).drop i.val) ⦄ :=
-  nearest_loop_spec all path arrows i 0#usize
+  nearest_loop_spec all path arrows _ i 0#usize (Nat.lt_succ_self _)
 
 private theorem name_code {r : Role} {key : String} (hr : RoleRel r key) :
     r = 4#usize ↔ key = "name" := by
@@ -78,6 +85,8 @@ private theorem start_spec (all : Complete src x) (path : (projection src x).Pat
   rw [start]
   apply WP.spec_bind (path.ancestor 0#usize)
   intro got hv
+  change (projection src x).Parent got (Full.CheckCursor.path fs)[0]? at hv
+  rw [← List.head?_eq_getElem?] at hv
   generalize Full.CheckCursor.path fs = xs at hv ⊢
   cases xs with
   | nil =>
@@ -89,6 +98,7 @@ private theorem start_spec (all : Complete src x) (path : (projection src x).Pat
     | some present hr =>
       have nameKey := name_code (key := key) hr
       rw [Full.ContainerPath.start]
+      dsimp only
       split
       next eq =>
         have hit := nameKey.mp eq

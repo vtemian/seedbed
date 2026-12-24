@@ -36,7 +36,7 @@ private theorem single_spec (all : Complete (specSource src) x)
   cases hv with
   | none =>
     apply (WP.spec_ok _).mpr
-    apply result _ rfl <;> simp [no_declarations]
+    apply result _ rfl <;> simp
   | some hdr =>
     apply WP.spec_bind (roles.first_spec (key := 7#usize) (role := "initializer") all node rfl)
     intro init found
@@ -54,8 +54,7 @@ private theorem single_spec (all : Complete (specSource src) x)
       cases observed with
       | none => exact (WP.spec_ok _).mpr (result _ rfl rfl rfl)
       | some =>
-        simp only [no_declarations, Std.bind_ok, core.option.Option.is_some, Option.isSome,
-          ↓reduceIte]
+        simp only [no_declarations, Std.bind_ok, ↓reduceIte]
         exact (WP.spec_ok _).mpr (result _ rfl rfl (congrArg some hdr.span))
 
 private theorem inspect_spec (all : Complete (specSource src) x)
@@ -95,7 +94,7 @@ theorem declarations_spec (all : Complete (specSource src) x) (owner : Full.Node
     {init : Option Handle} (found : ChildView (specSource src) x init (Full.LoopCheck.initial owner))
     (env : Full.CheckEnv) (bytes : env.src = specSource src) (kind : x.source_kind.spec = env.kind) :
     declarations src x init ⦃ r => r.Rel env (Full.LoopCheck.declarations owner) ⦄ := by
-  rw [declarations]
+  rw [declarations.eq_def]
   generalize eq : Full.LoopCheck.initial owner = value at found
   cases found with
   | none =>
