@@ -151,6 +151,10 @@ generic/generic_parameter__33.ts	ts	type_parameters.list	generic_parameter.order
 generic/generic_parameter__34.ts	ts	type_parameters.list	generic_parameter.order	pass
 generic/generic_parameter__35.tsx	tsx	type_parameters.list	generic_parameter.order	12:14
 generic/generic_parameter__36.tsx	tsx	type_parameters.list	generic_parameter.order	pass
+type_name/reserved_type_name__1.ts	ts	class_declaration.class	reserved_type_name.class	6:9
+type_name/reserved_type_name__2.ts	ts	class_declaration.class	reserved_type_name.class	pass
+type_name/reserved_type_name__3.tsx	tsx	class_declaration.class	reserved_type_name.class	6:9
+type_name/reserved_type_name__4.tsx	tsx	class_declaration.class	reserved_type_name.class	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
