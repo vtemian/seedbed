@@ -19,6 +19,7 @@ private theorem roots_steps (xs : Items) (i : Usize) (prior : Option NodeId)
       r.map (resolve (decode src s.nodes.val)) =
         selectedIndicator src (prior.map (resolve (decode src s.nodes.val))) ns ⦄ := by
   unfold roots_loop
+  simp only []
   split
   · have hi : i.val < xs.values.val.length := by scalar_tac
     rw [List.drop_eq_getElem_cons hi] at read
@@ -27,20 +28,18 @@ private theorem roots_steps (xs : Items) (i : Usize) (prior : Option NodeId)
     rw [← hid] at head
     rw [get_eq, Std.bind_ok, selectedIndicator_cons, ← seen id v head]
     simp only [Row.view]
-    cases (lookup t id).explicit with
-    | true =>
-      simp only [↓reduceIte, WP.spec_ok, Option.map_some, head]
-    | false =>
-      simp only [Bool.false_eq_true, ↓reduceIte, first_eq, Std.bind_ok]
+    by_cases h : (lookup t id).explicit = true
+    · simp only [h, ↓reduceIte, WP.spec_ok, Option.map_some, head]
+    · simp only [ite_eq_right h, first_eq, Std.bind_ok]
       step as ⟨j, hj⟩
       rw [← hj] at tail
       apply WP.spec_mono (roots_steps xs j (prior <|> (lookup t id).tree.meta) seen tail)
       intro result eq
-      rw [eq, view_first]
-      rfl
+      rw [view_first] at eq
+      simpa [h, Flow.view] using eq
   · rw [List.drop_eq_nil_of_le (by scalar_tac)] at read
     cases read
-    rw [WP.spec_ok, selectedIndicator_nil]
+    simp only [WP.spec_ok, List.reverse_nil, selectedIndicator_nil]
 termination_by xs.values.val.length - i.val
 decreasing_by scalar_decr_tac
 

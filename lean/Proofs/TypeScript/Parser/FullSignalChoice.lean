@@ -13,6 +13,7 @@ private theorem choose_steps (xs : Slice file.FirstElement) (a : Accumulator) (i
     {es : List (Full.FirstElement src kind)} (eq : file.Entries src s (xs.val.drop i.val) es) :
     choose_loop t xs a i ⦃ b => b.view src s = (a.view src s).append (selectFirst es) ⦄ := by
   unfold choose_loop
+  simp only []
   split
   · have hi : i.val < xs.val.length := by scalar_tac
     rw [List.drop_eq_getElem_cons hi] at eq
@@ -27,7 +28,8 @@ private theorem choose_steps (xs : Slice file.FirstElement) (a : Accumulator) (i
       rw [← hj] at tail
       apply WP.spec_mono (choose_steps xs b j seen size tail)
       intro c hc
-      rw [hc, hb, Full.FileSignal.Choice.append_assoc, ← selectFirst_append] <;> rfl
+      rw [hc, hb, Full.FileSignal.Choice.append_assoc, ← selectFirst_append]
+      rfl
   · rw [List.drop_eq_nil_of_le (by scalar_tac)] at eq
     cases eq
     rw [WP.spec_ok]

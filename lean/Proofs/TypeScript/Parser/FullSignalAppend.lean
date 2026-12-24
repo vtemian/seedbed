@@ -30,7 +30,7 @@ private theorem extended_view (src : Source) (s : Parser) (a : Accumulator)
         (r.view (decode src s.nodes.val)) retry) := by
   simp only [Accumulator.view, extended, view_first, pushed, Full.FileSignal.Choice.append,
     mark, Row.view, Flow.view, Full.FileSignal.Row.child, Bool.or_assoc]
-  cases r.explicit <;> rfl
+  by_cases h : r.explicit = true <;> simp only [h, ↓reduceIte] <;> rfl
 
 private theorem append_eq (t : Table) (a : Accumulator) (x : file.FirstElement) :
     append a t x = (do
@@ -40,9 +40,13 @@ private theorem append_eq (t : Table) (a : Accumulator) (x : file.FirstElement) 
       ok (extended a r x.item.id retry cs)) := by
   rw [append, get_eq, Std.bind_ok]
   generalize lookup t x.item.id = r
-  simp only [first_eq, Std.bind_ok]
-  cases x.diagnostic <;> cases r.explicit <;> cases a.possible <;> cases r.passes <;>
-    cases r.tree.possible <;> rfl
+  have retry : core.option.Option.is_some x.diagnostic = x.diagnostic.isSome := by
+    cases x.diagnostic <;> rfl
+  simp only [first_eq, Std.bind_ok, extended, retry]
+  by_cases h : r.explicit = true <;> simp only [h, ↓reduceIte, Std.bind_ok]
+  all_goals
+    cases x.diagnostic.isSome <;> cases a.possible <;> cases r.passes <;>
+      cases r.tree.possible <;> simp [Std.bind_ok]
 
 variable {src : Source} {s : Parser} {t : Table} {kind : Spec.TypeScript.FileKind}
 
