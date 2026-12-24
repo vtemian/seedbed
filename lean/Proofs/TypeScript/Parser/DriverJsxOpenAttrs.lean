@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.jsx_open
 
 open Spec.TypeScript
 
-open jsx
+open seedbed_typescript.parser.driver.jsx
 
 structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (left : Token) (first : Initial.Derivation) (pos : Usize) : Prop where
@@ -50,10 +50,12 @@ private theorem Ready.end_spec (h : Ready src s t lead ctx left first pos)
       types = some (args.map Full.Delimited.items)) :
     (do let (r, u) ← «end» src t pos
         match r with
-        | .Err e => do let k ← failed e; ok (k, u)
-        | .Ok (closed, stop) =>
-          publish u ⟨⟨lead.start, stop⟩, lead.q.context,
-            if closed then .JsxSelfClosingElement «name» types attrs else .JsxOpeningElement «name» types attrs⟩)
+        | .Ok pair =>
+          let (closed, stop) := pair
+          if closed then
+            publish u ⟨⟨lead.start, stop⟩, lead.q.context, .JsxSelfClosingElement «name» types attrs⟩
+          else publish u ⟨⟨lead.start, stop⟩, lead.q.context, .JsxOpeningElement «name» types attrs⟩
+        | .Err e => do let k ← failed e; ok (k, u))
       ⦃ next u => jsx.Goal src s lead.q.depth.val (Initial.prependReply first
         (Full.jsxFinishHead (specSource src) ctx (left, key, args, value) pos.val)) next u ⦄ := by
   apply WP.spec_bind (jsx_open.end_spec src t pos ctx h.mode h.ext.2.1)
@@ -78,10 +80,22 @@ private theorem Ready.end_spec (h : Ready src s t lead ctx left first pos)
     have attrsMeans := valueId.grow (b := u) grow.2.2.1
     have argsMeans := full.resolveOptionalItems_grow (t := u) resolved grow.2.2.1
     unfold full.Means at keyMeans attrsMeans
-    apply publish_node (v := Full.jsxOpenNode ctx lead.start.val stop.val key args value closed)
+    have render :
+        (if flag then
+          publish u ⟨⟨lead.start, stop⟩, lead.q.context, .JsxSelfClosingElement «name» types attrs⟩
+        else publish u ⟨⟨lead.start, stop⟩, lead.q.context, .JsxOpeningElement «name» types attrs⟩) =
+        publish u ⟨⟨lead.start, stop⟩, lead.q.context,
+          if flag then .JsxSelfClosingElement «name» types attrs else .JsxOpeningElement «name» types attrs⟩ := by
+      cases flag <;> rfl
+    dsimp only at e hit
+    change (if flag then
+      publish u ⟨⟨lead.start, stop⟩, lead.q.context, .JsxSelfClosingElement «name» types attrs⟩
+    else publish u ⟨⟨lead.start, stop⟩, lead.q.context, .JsxOpeningElement «name» types attrs⟩) ⦃_⦄
+    rw [render]
+    apply publish_node (v := Full.jsxOpenNode ctx lead.start.val stop.val key args value flag)
       h.wide ext (concat h.seen (last := last) trace)
     · rw [full.decodeNode, ite_eq_left bounds]
-      cases closed <;> simp [h.context, keyMeans, argsMeans, attrsMeans, Full.jsxOpenNode,
+      cases flag <;> simp [h.context, keyMeans, argsMeans, attrsMeans, Full.jsxOpenNode,
         full.fullFlags_project, Full.Node.inContext, specSpan]
     · simp [hit, Initial.bindReply, Initial.prependReply, Initial.Derivation.append, h.start, e]
 
@@ -122,7 +136,9 @@ theorem Ready.attrs_spec (h : Ready src s t lead ctx left first pos)
       p.span.stop.val⟩ :: both.marks }
     have ready : Ready src s u lead ctx left marked p.span.stop :=
       { next with seen := by simpa [marked, both, Trace, Initial.Derivation.append] using next.seen }
-    rw [hit, Initial.bindReply, Initial.prependReply, Initial.markReply, Full.import_bind_hit]
+    rw [hit, Full.import_bind_hit]
+    simp only [Initial.prependReply, Initial.markReply]
+    rw [Full.import_bind_hit]
     exact ready.end_spec «name» p.id types key value args (keyId.grow more.2.2.1) means
       (full.resolveOptionalItems_grow resolved more.2.2.1)
 

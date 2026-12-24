@@ -1,11 +1,12 @@
 import Proofs.TypeScript.Parser.DriverJsxOpenAttrs
+import Proofs.TypeScript.Parser.FullJsxDelimiter
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.jsx_open
 
 open Spec.TypeScript
 
-open jsx
+open seedbed_typescript.parser.driver.jsx
 
 variable {src : Slice U8} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {left : Token} {first : Initial.Derivation}

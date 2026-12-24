@@ -49,10 +49,10 @@ theorem end_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (ctx : Initial
       all_goals rw [result]; rfl
     | Ok sp =>
       obtain ⟨_, _, tr, hit, ⟨_, rfl, _, le, _⟩, seen⟩ := result
-      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, hit, Full.import_bind_hit,
+      simp only [core.result.Result.Insts.CoreOpsTry.branch, hit, Full.import_bind_hit,
         Full.jsxTagRight]
-      apply WP.spec_bind (scanner.scan_correct src sp.stop .JsxTag t.mode)
-      intro y sy
+      obtain ⟨y, eq, sy⟩ := file.result_of_spec (scanner.scan_correct src sp.stop .JsxTag t.mode)
+      simp [eq]
       simp only [specGoal, ext.1, ← hm] at sy
       rw [← sy]
       cases y with
@@ -65,10 +65,9 @@ theorem end_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (ctx : Initial
         simp only [ite_eq_left last, Bool.false_eq_true, ↓reduceIte]
         step with trace.Trace.trace_push_spec t.log right ext.2.1 as ⟨r, log, hp⟩
         rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
-        · simp [core.result.Result.Insts.CoreOpsTry.branch,
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+        · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
           exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
-        simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
+        simp only [Std.bind_ok, WP.spec_ok]
         have bounds := (Initial.scan_valid (t := specToken right) sy.symm).1.1.bounds
         refine ⟨ext.trans (.append_log hv ht), _, _, _, rfl, ⟨rfl, rfl, rfl, le.trans bounds.1,
           bounds.2⟩, ?_⟩
