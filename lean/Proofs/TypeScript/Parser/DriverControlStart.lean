@@ -25,7 +25,8 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (cont : ∀ (t : full.Parser) (lead : Lead) (tr : Initial.Derivation),
       Ready src s t lead ctx tr →
       «begin» src t lead entry ⦃ next u => Goal src s lead tr
-        (rest (read src lead) lead.start.val lead.q.pos.val) next u ⦄) :
+        (rest (read src lead) lead.start.val lead.q.pos.val) next u ⦄)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     start src s q entry ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.markReply owner label q.pos.val (Initial.bindReply
         (Full.importWord src.spec ctx q.pos.val (specTokenKind entry.word))
@@ -53,6 +54,6 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     rw [hit, Full.import_bind_hit, show kw.span.start = span.start.val from congrArg Span.start hs]
     apply WP.spec_mono (cont t lead tr ready)
     rintro ⟨k, u⟩ go
-    exact Delivers.tagged _ _ _ go
+    exact Delivers.tagged _ _ _ go quiet
 
 end seedbed_typescript.parser.driver.control
