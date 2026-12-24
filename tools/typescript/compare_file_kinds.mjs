@@ -87,6 +87,10 @@ for (const name of ['module.ts', 'module.tsx']) {
     ['import.defer<<T>()=>T>("m")', 0], ['import.defer< <T>()=>T>("m")', dynamic],
     ['import < x', dynamic], ['import.defer < x', dynamic],
     ['x < import.meta', dynamic | meta, 'import.meta'], ['x < import.defer', dynamic],
+    ['x++ < import.meta', meta, 'import.meta'], ['(x++) < import.meta', dynamic | meta, 'import.meta'],
+    ['x < T; y > import.meta', meta, 'import.meta'],
+    ['x.y<T>() < import.meta', dynamic | meta, 'import.meta'],
+    ['x<typeof import("m").T>()', dynamic], ['import.meta; import("m")', dynamic | meta, 'import.meta'],
     ['import.meta; export {}', meta, 'export {}'],
   ]) {
     const file = parse(name, text)
