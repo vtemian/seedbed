@@ -2,7 +2,7 @@ import Spec.TypeScript.Full.CheckField
 
 namespace Spec.TypeScript.Full
 
-private def firstMemberSpan (env : CheckEnv) (owner : Node) : Option Span := do
+def firstMemberSpan (env : CheckEnv) (owner : Node) : Option Span := do
   let member ← owner.atRole "members"
   match member.kind with
   | .propertyDeclaration | .propertySignature | .methodDeclaration | .getAccessor | .setAccessor =>
@@ -13,7 +13,7 @@ private def firstMemberSpan (env : CheckEnv) (owner : Node) : Option Span := do
     return ⟨member.span.start, t.span.stop⟩
   | _ => return member.span
 
-private def typeContextIssue (env : CheckEnv) (v : Visit) :
+def typeContextIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .type_context × Span) := do
   match v.node.kind with
   | .mappedType => return (⟨"mapped_member", by decide⟩, ← firstMemberSpan env v.node)

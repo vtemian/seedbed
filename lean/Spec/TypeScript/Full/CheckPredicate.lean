@@ -2,19 +2,19 @@ import Spec.TypeScript.Full.CheckGeneric
 
 namespace Spec.TypeScript.Full
 
-private def predicateOwner : Kind → Bool
+def predicateOwner : Kind → Bool
   | .arrowFunction | .callSignature | .functionDeclaration | .functionExpression
   | .functionType | .methodDeclaration | .methodSignature => true
   | _ => false
 
-private def bindsElement (src : Source) (key : List Nat) (p : Node) : Bool :=
+def bindsElement (src : Source) (key : List Nat) (p : Node) : Bool :=
   (p.atRole "name").any fun name =>
     name.kind.bindingPattern && (name.visits []).any fun v =>
       v.node.decodedName src == some key &&
         v.path.all fun a => (a.parent.kind.bindingPattern && a.role == "elements") ||
           (a.parent.kind == .bindingElement && a.role == "name")
 
-private def predicateIssue (env : CheckEnv) (v : Visit) :
+def predicateIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .predicate_check × Span) := do
   let n := v.node
   guard (n.kind == .typePredicate)

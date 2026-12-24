@@ -2,7 +2,7 @@ import Spec.TypeScript.Full.CheckAccessor
 
 namespace Spec.TypeScript.Full
 
-private def uniqueOwner (span : Span) (path : List Ancestor) :
+def uniqueOwner (span : Span) (path : List Ancestor) :
     Option (Alternative .type_operator_check × Span) := do
   let a :: outer := path.dropWhile (·.parent.kind == .parenthesizedType) | none
   let owner := a.parent
@@ -23,7 +23,7 @@ private def uniqueOwner (span : Span) (path : List Ancestor) :
     return (⟨"property", by decide⟩, (← owner.atRole "name").span)
   | _ => return (⟨"placement", by decide⟩, span)
 
-private def typeOperatorIssue (env : CheckEnv) (v : Visit) :
+def typeOperatorIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .type_operator_check × Span) := do
   let .mk span .typeOperator (.token op _ (.child ty .nil)) _ := v.node | none
   if op == .kwReadonly then
