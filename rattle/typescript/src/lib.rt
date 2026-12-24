@@ -6,10 +6,12 @@ pub mod kind;
 mod lexer;
 mod literal;
 mod name;
+mod origin;
 mod parser;
 mod punctuation;
 mod unicode;
 
 pub use check::{check, parse_checked, parse_declaration_file_checked};
 pub use lexer::{Token, tokenize};
+pub use origin::compiler_start;
 pub use parser::{Diagnostic, Node, parse, parse_declaration_file};

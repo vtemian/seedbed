@@ -15,6 +15,8 @@ from Rattle.seedbed_typescript.crate.given use
     ascii-scan_digits-given, ascii-scan_part-given, ascii-scan_space-given
 from Rattle.seedbed_typescript.specs.Ascii use Prefix, digit, part, space
 from native.List use length
+use Rattle.seedbed_typescript.specs.Origin as origin
+from Rattle.seedbed_typescript.crate.given use origin-in_doc_function-given, origin-leading-given
 from Rattle.seedbed_typescript.crate.given use check-spans-given, check-children-given
 from Rattle.seedbed_typescript.specs.ForestCheck use Remaining
 from Rattle.seedbed_typescript.crate.given use parser-external-marker_child-given, parser-external-module_declarations-given,
@@ -125,6 +127,18 @@ abbrev pub parser-external-module_declarations {𝓁} : parser-external-module_d
 parser-external-module_declarations = record {
   loop-pos = λ now. siblings.Remaining indicator.Declaration now.nodes.now 0 now.hi now.pos;
   loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub origin-in_doc_function {𝓁} : origin-in_doc_function-given {𝓁, _}
+origin-in_doc_function = record {
+  loop-j = λ now. origin.Without now.nodes.now now.i now.j;
+  loop-j-measure = λ now. length now.nodes - now.j;
+}
+
+abbrev pub origin-leading {𝓁} : origin-leading-given {𝓁, _}
+origin-leading = record {
+  loop-i = λ now. origin.Pending now.source.now now.comments now.stars now.start now.from now.i now.first;
+  loop-i-measure = λ now. length now.source - now.i;
 }
 
 abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
