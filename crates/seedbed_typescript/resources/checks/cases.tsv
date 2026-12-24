@@ -46,3 +46,7 @@ tuple/tuple_check__9.ts	ts	tuple_type.brackets	tuple_check.optional_after_rest	2
 tuple/tuple_check__10.ts	ts	tuple_type.brackets	tuple_check.optional_after_rest	pass
 tuple/tuple_check__11.tsx	tsx	tuple_type.brackets	tuple_check.optional_after_rest	23:32
 tuple/tuple_check__12.tsx	tsx	tuple_type.brackets	tuple_check.optional_after_rest	pass
+tuple/tuple_check__13.ts	ts	tuple_type.brackets	tuple_check.optional_rest	8:23
+tuple/tuple_check__14.ts	ts	tuple_type.brackets	tuple_check.optional_rest	pass
+tuple/tuple_check__15.tsx	tsx	tuple_type.brackets	tuple_check.optional_rest	8:22
+tuple/tuple_check__16.tsx	tsx	tuple_type.brackets	tuple_check.optional_rest	pass
