@@ -23,7 +23,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     (bound : (specSource src).length - items.span.stop < fuel) :
     Delivers src (depth + 1) (nodePost src s (Initial.prependReply first
       (Full.objectBindingTail (specSource src) ctx head.start.val items (properties src ctx depth))))
-      (.Call (.Node .BindingProperty) (child head) (.ObjectBinding head)) t := by
+      (.Call (.Node .BindingProperty) (child head) (.Bindings (.ObjectBinding head))) t := by
   induction fuel generalizing t head items first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
@@ -51,7 +51,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     | Err err =>
       cases err with
       | Pending d =>
-        simp only [resume, after_property, saved]
+        simp only [resume, resume_binding, after_property, saved]
         apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
         rintro log ⟨ok, _, tokens⟩
         rw [WP.spec_ok]
@@ -64,7 +64,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
           exact close_delivers (first := first) mode' hc h32 grow (valid.grow more)
             (by rw [reply.1]; exact ht)
         all_goals
-          simp only [resume, after_property, WP.spec_ok]
+          simp only [resume, resume_binding, after_property, WP.spec_ok]
           apply Delivers.done
           refine ⟨grow, ?_⟩
         case TooLarge => exact reply
@@ -75,7 +75,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
       obtain ⟨item, unpack, validItem⟩ := cursor.unpack_spec hv step.1.le
       rw [validItem.end_eq] at step hit
       rw [hit]
-      simp only [resume, after_property, unpack, Std.bind_ok, separator]
+      simp only [resume, resume_binding, after_property, unpack, Std.bind_ok, separator]
       step with list.comma_at_spec src u head item.node item.stop ctx mode' grow.2.1
         (valid.grow more) validItem.node_rel (itemEnd ▸ step.1) step.2 as ⟨result, out, answer⟩
       obtain ⟨advanced, post⟩ := answer

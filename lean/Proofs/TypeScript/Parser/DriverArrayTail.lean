@@ -30,7 +30,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     (bound : (specSource src).length - items.span.stop < fuel) :
     Delivers src (depth + 1) (nodePost src s (Initial.prependReply first
       (Full.arrayBindingTail (specSource src) ctx head.start.val items (elements src ctx depth) fuel)))
-      (.Call (.Node .BindingElement) (child head) (.ArrayBinding head)) t := by
+      (.Call (.Node .BindingElement) (child head) (.Bindings (.ArrayBinding head))) t := by
   induction fuel generalizing t head items first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
@@ -57,7 +57,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     | Err err =>
       cases err with
       | Pending d =>
-        simp only [resume, after_element, saved]
+        simp only [resume, resume_binding, after_element, saved]
         apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
         rintro log ⟨ok, _, tokens⟩
         rw [WP.spec_ok]
@@ -74,7 +74,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
           exact dispatch.StagePost.prepend (first := first) grow (by rw [reply.1]; exact ht)
             Full.arrayBindingFinish_committed finish_settled result
         all_goals
-          simp only [resume, after_element, WP.spec_ok]
+          simp only [resume, resume_binding, after_element, WP.spec_ok]
           apply Delivers.done
           refine ⟨grow, ?_⟩
         case TooLarge => exact reply

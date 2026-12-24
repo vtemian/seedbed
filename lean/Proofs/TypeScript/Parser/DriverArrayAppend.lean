@@ -7,11 +7,11 @@ open Spec.TypeScript
 open list (Head child)
 
 theorem element_eq (head : Head) :
-    element head = ok (.Call (.Node .BindingElement) (child head) (.ArrayBinding head)) := rfl
+    element head = ok (.Call (.Node .BindingElement) (child head) (.Bindings (.ArrayBinding head))) := rfl
 
 def Owner.request (owner : Owner) (head : Head) : Step :=
   match owner with
-  | .Binding => .Call (.Node .BindingElement) (child head) (.ArrayBinding head)
+  | .Binding => .Call (.Node .BindingElement) (child head) (.Bindings (.ArrayBinding head))
   | .Elements => .Call (.Node .ArrayElement)
       ⟨head.items.span.stop, head.depth, head.context⟩ (.ArrayElements head)
 

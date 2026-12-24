@@ -11,7 +11,7 @@ open Spec.TypeScript
 open list (Head child)
 
 theorem property_eq (head : Head) :
-    property head = ok (.Call (.Node .BindingProperty) (child head) (.ObjectBinding head)) := rfl
+    property head = ok (.Call (.Node .BindingProperty) (child head) (.Bindings (.ObjectBinding head))) := rfl
 
 theorem close_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx : Initial.Context)
     {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode)
