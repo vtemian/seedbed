@@ -28,11 +28,11 @@ private theorem postfix_eq (q : full.Request) (ctx : Initial.Context)
   simp only [«postfix», hc]
   rfl
 
-private theorem base_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem base_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.typeOperatorBase ctx q.pos.val
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)))
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)))
       (.Call (.Node .InferType) q (.Retry q .TypePostfix)) s := by
   rw [Full.typeOperatorBase]
   apply Delivers.choice (ih.cursorNode (q := q) .InferType rfl hm hc h)
@@ -43,14 +43,14 @@ private theorem base_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   exact Delivers.forward (ih t { q with context := full.project (ctx.enter .conditionalArm) }
     (.Node .PostfixType) (ctx.enter .conditionalArm) rfl mode rfl ext.2.1)
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .type_operator ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_type_operator _ rfl, Full.typeOperatorReply, start]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -59,7 +59,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok x =>
-    have bounds := primary.scanned_bounds (x := x) hs.symm
+    have bounds := reader.scanned_bounds (x := x) hs.symm
     simp only [specScan, show (specToken x).kind = specTokenKind x.kind by rfl]
     apply WP.spec_bind (select_eq x.kind)
     intro selected eq
@@ -83,7 +83,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
         exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
-      have lower := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
+      have lower := (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
       have ready : Prefix src s { s with log } q ctx x :=
         ⟨hm, hc, h, h32, ih, full.Extends.append_log hv ht, ht, lower, bounds⟩
       exact ready.operand_spec op
