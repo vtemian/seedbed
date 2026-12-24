@@ -120,7 +120,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       ⟨hm.trans (congrArg specMode ext.1.symm), hc, h, h32, ih, rfl, ext, lo, hi, tokens⟩
     apply WP.spec_mono (marker_spec ready equals)
     rintro ⟨next, u⟩ result
-    exact result.tagged _ _ _
+    exact result.tagged _ _ _ (by cases equals <;> decide)
 
 theorem assignment_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

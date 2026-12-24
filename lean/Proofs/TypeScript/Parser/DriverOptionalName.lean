@@ -104,6 +104,6 @@ theorem name_spec (p : Plan) (pos : Usize) (first : Bool)
       simp only [ite_eq_right priv, Initial.prependReply, Initial.markReply] at go
       refine go.hit grow ?_ ?_ rfl
       · exact Option.map_eq_some_iff.mpr ⟨_, means, rfl⟩
-      · simp [seen, tokens]
+      · cases p.site <;> simp [seen, tokens, Full.OptionalSite.rule, Initial.Derivation.append]
 
 end seedbed_typescript.parser.driver.optional.Plan

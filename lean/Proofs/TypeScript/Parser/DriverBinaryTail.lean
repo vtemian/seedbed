@@ -126,7 +126,10 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
                 left.stop.val, p.stop.val⟩ :: tr.marks⟩
             have history : trace.view final.log.entries =
                 trace.view s.log.entries ++ (first.append last).observed := by
-              simp [same, tokens, recorded, ht, last]
+              have quiet : rule.decode (.Node head.level.rule) ≠ .left_hand_side ∧
+                  rule.decode (.Node head.level.rule) ≠ .import_type := by
+                cases head.level <;> decide
+              simp [same, tokens, recorded, ht, last, quiet.1, quiet.2]
             rw [rhs.end_eq] at remaining
             exact recur final ⟨node, p.stop⟩ _ (first.append last) (all.trans bigger)
               (rhs.normalized.replace root valid) history remaining

@@ -42,9 +42,9 @@ theorem Returning.publish (h : Returning src s t tail ctx origin types ps cursor
   · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩
   apply Delivers.done
   refine ⟨ext.trans grow, _, _, _, rfl, Or.inl ⟨item, rfl, built⟩, ?_⟩
-  change trace.view out.log.entries =
-    trace.view s.log.entries ++ (first.observed ++ last.observed)
-  simp [same, tokens, h.tokens]
+  have quiet : origin.owner ≠ .left_hand_side ∧ origin.owner ≠ .import_type := by
+    cases origin <;> simp [Full.CallableOrigin.owner]
+  simp [same, tokens, h.tokens, quiet.1, quiet.2]
 
 theorem Returning.resume_spec (h : Returning src s t tail ctx origin types ps cursor first pos)
     (anchor : Usize) (a : Initial.Reply Full.Node) {r : Reply}
@@ -85,9 +85,9 @@ theorem Returning.resume_spec (h : Returning src s t tail ctx origin types ps cu
     rw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, built, ?_⟩
-    change trace.view out.log.entries =
-      trace.view s.log.entries ++ (first.observed ++ last.observed)
-    simp [same, tokens, h.tokens]
+    have quiet : origin.owner ≠ .left_hand_side ∧ origin.owner ≠ .import_type := by
+      cases origin <;> simp [Full.CallableOrigin.owner]
+    simp [same, tokens, h.tokens, quiet.1, quiet.2]
 
 theorem Returning.strict (h : Returning src s t tail ctx origin types ps cursor first pos)
     (a : Initial.Reply Full.Node) :

@@ -119,7 +119,7 @@ private theorem enclosed_spec (src : reader.Input) (s : full.Parser) (q : full.R
     intro k started
     rw [WP.spec_ok]
     exact started.mono fun _ _ result => dispatch.StagePost.tagged result
-      p.form.rule p.form.label q.pos.val
+      p.form.rule p.form.label q.pos.val (by cases p <;> decide)
 
 theorem arguments_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

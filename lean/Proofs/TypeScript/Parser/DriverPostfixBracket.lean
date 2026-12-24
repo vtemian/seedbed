@@ -60,7 +60,7 @@ theorem Ready.bracket_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
       (tr.marks ++ last.marks)
     let trace : Initial.Derivation := ⟨specToken x :: (tr.tokens ++ last.tokens), marks⟩
     have log : seedbed_typescript.trace.view v.log.entries = seedbed_typescript.trace.view t.log.entries ++ trace.observed := by
-      simp [seen, tokens, trace]
+      simp [seen, tokens, trace, marks]
     rw [hit, Full.postfixClose, ending]
     cases item with
     | none =>

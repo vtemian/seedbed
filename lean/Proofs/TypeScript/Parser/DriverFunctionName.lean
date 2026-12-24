@@ -73,6 +73,6 @@ theorem tagged_name (h : Ready src s t n.lead ctx n.anchor first) :
   rw [switch]
   apply WP.spec_mono (name_spec h)
   intro k done
-  exact Delivers.tagged _ _ _ done (by cases l.expression <;> decide)
+  exact Delivers.tagged _ _ _ done (by cases n.lead.expression <;> decide)
 
 end seedbed_typescript.parser.driver.functions

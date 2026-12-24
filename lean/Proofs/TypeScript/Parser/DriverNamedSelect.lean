@@ -25,7 +25,7 @@ private theorem selected {d : Nat} {answer : Initial.Reply Full.Node} {k : Step}
       obtain ⟨n, stop, last, hit, rel, tokens⟩ := post
       cases hit
       exact ⟨v, q, first.append { tr with marks := ⟨.named_signature, label, pos, q⟩ :: tr.marks },
-        rfl, rel, tokens⟩
+        rfl, rel, by simpa using tokens⟩
     | Err err =>
       cases err with
       | Pending => cases post.2
