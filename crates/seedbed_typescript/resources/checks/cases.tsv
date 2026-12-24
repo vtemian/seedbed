@@ -278,6 +278,8 @@ flow/loop_head__9.ts	ts	for_statement.head	loop_head.await_context	4:9
 flow/loop_head__10.ts	ts	for_statement.head	loop_head.await_context	pass
 flow/loop_head__11.ts	ts	for_statement.head	loop_head.static_await	19:24
 flow/loop_head__12.ts	ts	for_statement.head	loop_head.static_await	pass
+flow/loop_head__13.ts	ts	for_statement.head	loop_head.destructured_in	8:11
+flow/loop_head__14.ts	ts	for_statement.head	loop_head.destructured_in	pass
 flow/loop_head__1.tsx	tsx	for_statement.head	loop_head.multiple_declarations	10:11
 flow/loop_head__2.tsx	tsx	for_statement.head	loop_head.multiple_declarations	pass
 flow/loop_head__3.tsx	tsx	for_statement.head	loop_head.initializer	8:11
@@ -290,3 +292,5 @@ flow/loop_head__9.tsx	tsx	for_statement.head	loop_head.await_context	4:9
 flow/loop_head__10.tsx	tsx	for_statement.head	loop_head.await_context	pass
 flow/loop_head__11.tsx	tsx	for_statement.head	loop_head.static_await	19:24
 flow/loop_head__12.tsx	tsx	for_statement.head	loop_head.static_await	pass
+flow/loop_head__13.tsx	tsx	for_statement.head	loop_head.destructured_in	8:11
+flow/loop_head__14.tsx	tsx	for_statement.head	loop_head.destructured_in	pass
