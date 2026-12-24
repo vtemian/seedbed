@@ -27,11 +27,13 @@ theorem run_incremental_declaration {src : Source} {ctx : Context} {pos : Nat}
     run (incremental extra) src (d + 1) .declaration ctx pos = declarationReply src ctx pos d extra := by
   rw [run, incremental_step (body := declaration) on rfl]
   change eval src (run (incremental extra) src d) ctx pos declaration = _
-  rw [declaration, eval_tag, if_pos (by rfl), eval_map, eval_seq, eval_declarationStart,
+  rw [declaration, eval_tag, ite_eq_left (by rfl), eval_map, eval_seq, eval_declarationStart,
     declarationReply]
   cases declarationAhead src ctx pos
   · rfl
   simp only [declarationCheck, ↓reduceIte, bindReply_pure, eval_choice, eval_ref,
-    eval_declarationWorker ⟨none, false, false⟩, eval_localGroups, localDeclarationReply, keep_declaration]
+    eval_declarationWorker ⟨none, false, false⟩, eval_localGroups, localDeclarationReply]
+  rw [bindReply_assoc]
+  simp only [bindReply_pure, keep_declaration]
 
 end Spec.TypeScript.Full

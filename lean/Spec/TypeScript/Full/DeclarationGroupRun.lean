@@ -40,16 +40,18 @@ private theorem guarded_hit (style : DeclarationStyle) (ms : Items Node)
           (declarationStyle ms).isAsync = style.isAsync then
         declarationSelected src call ctx ms pos tr
       else .fail .miss := by
-  simp only [beq_iff_eq, Bool.and_eq_true, and_assoc, declarationStyle]
+  simp only [beq_iff_eq, Bool.and_eq_true, and_assoc]
   split
   next ok =>
     have same : declarationStyle ms = style := by
       simp only [declarationStyle, ok.1, ok.2.1, ok.2.2]
-    rw [declarationSelected, same]
+    rw [same, ite_eq_left (by exact ⟨rfl, rfl, rfl⟩), declarationSelected, same]
     simp only [bindReply, h]
     cases declarationApply ms style.ambient pos
         (declarationWork src call (style.scope ctx) pos style) <;> rfl
-  · rfl
+  next no =>
+    rw [ite_eq_right (by exact no)]
+    rfl
 
 private theorem eval_modifiedOne (ex : Option Bool) (amb asy : Bool) :
     eval (owner := r) src (run (incremental extra) src d) ctx pos
@@ -121,7 +123,7 @@ theorem eval_localGroups :
   cases modifierGroupsReply src d extra ctx pos with
   | fail => rfl
   | hit ms q tr =>
-    unfold pickDeclaration declarationGroups
+    simp only [pickDeclaration, declarationGroups]
     cases (declarationStyle ms).exported <;> rfl
 
 theorem run_incremental_exported_declaration (d : Nat)
@@ -131,18 +133,17 @@ theorem run_incremental_exported_declaration (d : Nat)
         (modifierGroupsReply src d extra ctx pos) := by
   rw [run, incremental_step (body := exportedDeclaration) on rfl]
   change eval src (run (incremental extra) src d) ctx pos exportedDeclaration = _
-  rw [exportedDeclaration, eval_choice, eval_tag, if_pos (by rfl), eval_tag, if_pos (by rfl),
+  rw [exportedDeclaration, eval_choice, eval_tag, ite_eq_left (by rfl), eval_tag, ite_eq_left (by rfl),
     eval_modifiedStatement, eval_modifiedStatement]
   cases modifierGroupsReply src d extra ctx pos with
   | fail why => cases why <;> rfl
   | hit ms q tr =>
-    unfold pickDeclaration declarationGroups
+    simp only [pickDeclaration, declarationGroups]
     cases (declarationStyle ms).exported with
     | none => rfl
     | some isDefault =>
       cases isDefault
       · rfl
-      simp only [reduceCtorEq, Option.isSome_some, ↓reduceIte]
       cases declarationSelected src (run (incremental extra) src d) ctx ms q tr with
       | fail why => cases why <;> rfl
       | hit => rfl

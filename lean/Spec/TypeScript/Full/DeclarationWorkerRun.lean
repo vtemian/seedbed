@@ -106,7 +106,7 @@ theorem eval_declarationWorker (style : DeclarationStyle) :
         DeclarationPart.read, DeclarationPart.scope, decl_last]
       rfl
     by_cases cls : t.kind = .kwClass <;>
-      simp only [ite_eq_right fn, cls, ↓reduceIte, DeclarationPart.common,
+      simp only [ite_eq_right fn, cls, reduceCtorEq, ↓reduceIte, DeclarationPart.common,
         DeclarationPart.steps, DeclarationPart.read, DeclarationPart.scope, decl_last] <;> rfl
 
 end Spec.TypeScript.Full

@@ -67,5 +67,6 @@ theorem declarationModifiers_names (h : bareDeclaration n = true) :
       refine ⟨rfl, ?_⟩
       erw [Node.completeNames_mk, Node.completeNames_mk]
       simp [Fields.children, same]
+      rfl
 
 end Spec.TypeScript.Full
