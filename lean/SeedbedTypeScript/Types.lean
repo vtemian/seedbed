@@ -1888,7 +1888,7 @@ inductive parser.driver.member.Choice where
 | Primary : parser.driver.member.Choice
 
 /-- [seedbed_typescript::parser::driver::MemberFrame]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 318:0-326:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 319:0-327:1 -/
 @[discriminant isize]
 inductive parser.driver.MemberFrame where
 | Head :
@@ -3435,7 +3435,7 @@ structure parser.driver.array.Spread where
   context : parser.full.Context
 
 /-- [seedbed_typescript::parser::driver::Frame]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 328:0-386:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 329:0-387:1 -/
 @[discriminant isize]
 inductive parser.driver.Frame where
 | Members : parser.driver.MemberFrame → parser.driver.Frame
@@ -3531,7 +3531,7 @@ inductive parser.driver.Frame where
 | YieldOperand : parser.driver.yield_expression.Head → parser.driver.Frame
 
 /-- [seedbed_typescript::parser::driver::Step]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 419:0-422:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 420:0-423:1 -/
 @[discriminant isize]
 inductive parser.driver.Step where
 | Call :
@@ -3717,7 +3717,7 @@ inductive parser.driver.type_postfix.Form where
 | NonNullable : parser.driver.type_postfix.Form
 
 /-- [seedbed_typescript::parser::driver::Stack]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 388:0-391:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 389:0-392:1 -/
 structure parser.driver.Stack where
   slots : alloc.vec.Vec parser.driver.Frame
   live : Std.Usize
