@@ -18,7 +18,8 @@ theorem inspect_total : InspectTotal := by
   intro src t id n
   obtain ⟨span, ctx, kind⟩ := n
   cases kind <;>
-      simp only [inspect, module_alias, module_reference, binding_single, binding_param,
+      simp only [inspect, module_alias, module_reference] <;>
+      simp only [binding_single, binding_param,
         binding_this, binding_doc, binding_modified, module_row, function_row, function_tail, method_tail,
         typed_children, signature, parts, get_eq, at_optional_items, at_optional_body, at_optional_name, at_optional,
         at_name, at_body, at_child, at_items, access_eq, identifier_eq, token_eq, meta_property_eq,
