@@ -1,0 +1,62 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from ml.Base.Data use Bool, true, false
+from ml.SeedbedPython.FunsPart023 use parse-fstring_full_format_spec
+from ml.SeedbedPython.FunsPart024 use parse-tstring_full_format_spec
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.FullFormat use plan as format
+from Rattle.seedbed_python.specs.Guarded use Domain, leaf
+from Rattle.seedbed_python.specs.NodeRun use every
+from Rattle.seedbed_python.specs.RepeatStep use Program
+from Rattle.seedbed_python.specs.Replacement use rhs, plan, formatted, format_t, middle_t
+from Rattle.seedbed_python.specs.StringChoice use Formatted, Template
+from Rattle.seedbed_python.specs.StringEntry use Enabled
+from Rattle.seedbed_python.specs.StringPieces use f_format, t_format, f_middle, t_middle
+from Rattle.seedbed_python.specs.StringRuns use parts, templates
+from RattleGenerated.Prelude use List, inr
+
+mod _ (xs : List ℕ) (d : ℕ) (below : (s : Parser) (i b : ℕ) → b < d → rhs xs s i b) where
+  abbrev All : Domain → ℕ → Type 0
+  All P b = (s : Parser) (i : ℕ) → P xs s i b
+
+  field : (t : Bool) (k : Program) (P : Domain) (rule : Rule) (b : ℕ) → b ≤ d →
+      ((m : ℕ) → m < b → All P m) → All (plan t (leaf word_code project.tree-NodeId rule (format k P).1)).1 b
+  field t k P rule b bound pieces s i e down p pos seen =
+      (below s (i + 1) e (grind only (bound, down)), λ mid h found x value end at debug j test skipped.
+        (tt, λ new conversion done c correct.
+          (λ m depth colon. every k P xs m (pieces m (grind only (down, depth))) new _,
+           λ last spec saved z same. tt)))
+
+  abbrev Pieces : ℕ → ℕ → Type 0
+  Pieces n b = All (formatted n) b × All (format_t n) b × All (middle_t n) b
+
+  fields : (n b : ℕ) → b ≤ n → b ≤ d → Pieces n b
+  fields zero b limit bound =
+      (λ _ _ m eq. absurd (grind only (limit, eq)),
+       λ _ _ m eq. absurd (grind only (limit, eq)),
+       λ _ _ m eq. absurd (grind only (limit, eq)))
+  fields (suc n) b limit bound =
+      let prior = λ (m : ℕ) (lt : m < b). fields n m (grind only (limit, lt)) (grind only (bound, lt)) in
+      (λ s i e eq. field false f_format (formatted n) parse-fstring_full_format_spec e (grind only (bound, eq))
+          (λ m lt. (prior m (grind only (eq, lt))).0) s i,
+       λ s i e eq. field false t_format (format_t n) parse-tstring_full_format_spec e (grind only (bound, eq))
+          (λ m lt. (prior m (grind only (eq, lt))).1) s i,
+       λ s i e eq. field true t_format (format_t n) parse-tstring_full_format_spec e (grind only (bound, eq))
+          (λ m lt. (prior m (grind only (eq, lt))).1) s i)
+
+  ordinary : (b : ℕ) → b ≤ d → All Formatted b
+  ordinary b bound s i =
+      (d, λ m eq seen. every f_middle (formatted d) xs m
+          (fields d m (grind only (bound, eq)) (grind only (bound, eq))).0 s (i + 1))
+
+  template : (b : ℕ) → b ≤ d → All Template b
+  template b bound s i =
+      (d, λ m eq seen. every t_middle (middle_t d) xs m
+          (fields d m (grind only (bound, eq)) (grind only (bound, eq))).2 s (i + 1))
+
+  pub cover : (s : Parser) (i : ℕ) → Enabled xs s i d
+  cover s i b eq fresh blocked =
+      inr (every parts Formatted xs b (ordinary b (grind only eq)) s i,
+        λ mid q done stop. every templates Template xs b (template b (grind only eq)) mid i)

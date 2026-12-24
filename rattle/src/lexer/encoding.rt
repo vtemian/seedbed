@@ -3,6 +3,7 @@ use crate::lexer::ascii::{ASCII_BLOCK_WIDTH, ascii_block};
 use crate::lexer::cursor::{FORM_FEED, byte_at, is_digit, is_name_start};
 use crate::lexer::name::decode;
 
+ghost { use Rattle.seedbed_python.specs.Declaration as encoding };
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
 ghost { from native.List use get_or };
 
@@ -93,7 +94,10 @@ fn text_character_end(source: &[u8], pos: usize) -> Result<usize, LexError>
     }
 }
 
-fn in_run(byte: u8, run: Run) -> bool {
+#[total]
+fn in_run(byte: u8, run: Run) -> bool
+    ensures { (result ≡ true) ↔ encoding.Matches run byte }
+{
     match run {
         Run::LineBlank => byte == b' ' || byte == b'\t' || byte == FORM_FEED,
         Run::SpaceOrTab => byte == b' ' || byte == b'\t',
@@ -102,7 +106,11 @@ fn in_run(byte: u8, run: Run) -> bool {
     }
 }
 
-fn scan_run(source: &[u8], start: usize, run: Run) -> usize {
+#[total]
+fn scan_run(source: &[u8], start: usize, run: Run) -> usize
+    requires { start ≤ length source.now }
+    ensures { encoding.Scanned source.now run start result }
+{
     let mut pos = start;
     while pos < source.len() && in_run(source[pos], run) {
         pos += 1;
@@ -110,7 +118,16 @@ fn scan_run(source: &[u8], start: usize, run: Run) -> usize {
     pos
 }
 
-pub(crate) fn check_declaration(source: &[u8], start: usize, marked: bool) -> Result<(), LexError> {
+#[total]
+pub(crate) fn check_declaration(source: &[u8], start: usize, marked: bool) -> Result<(), LexError>
+    requires { start ≤ length source.now }
+    ensures selection { encoding.Checked source.now start marked result }
+    ensures {
+        (e : types.error-LexError) → result ≡ Err e →
+            (i j : ℕ) × (e ≡ types.UnsupportedEncoding i) × start ≤ i × i < j × j ≤ length source.now ×
+            encoding.Scanned source.now types.EncodingName i j × ¬ encoding.Accepted source.now i j marked
+    }
+{
     let first_end = scan_run(source, start, Run::LineText);
     let found = match declared_name(source, start, first_end) {
         Some(name) => Some(name),
@@ -122,7 +139,13 @@ pub(crate) fn check_declaration(source: &[u8], start: usize, marked: bool) -> Re
     }
 }
 
-fn second_line_name(source: &[u8], start: usize, first_end: usize) -> Option<(usize, usize)> {
+#[total]
+fn second_line_name(source: &[u8], start: usize, first_end: usize) -> Option<(usize, usize)>
+    requires { start ≤ first_end × first_end ≤ length source.now }
+    ensures selection { encoding.Second source.now start first_end result }
+    ensures { (p : ℕ × ℕ) → result ≡ Some p → start ≤ p.0 × p.0 < p.1 × p.1 ≤ length source.now }
+    ensures name { (p : ℕ × ℕ) → result ≡ Some p → encoding.Scanned source.now types.EncodingName p.0 p.1 }
+{
     if !blank_or_comment(source, start) || first_end >= source.len() {
         return None;
     }
@@ -131,13 +154,23 @@ fn second_line_name(source: &[u8], start: usize, first_end: usize) -> Option<(us
     declared_name(source, second, second_end)
 }
 
-fn blank_or_comment(source: &[u8], start: usize) -> bool {
+#[total]
+fn blank_or_comment(source: &[u8], start: usize) -> bool
+    requires { start ≤ length source.now }
+    ensures { encoding.OnlyComment source.now start result }
+{
     let pos = scan_run(source, start, Run::LineBlank);
     let byte = byte_at(source, pos);
     pos >= source.len() || byte == b'#' || byte == b'\r' || byte == b'\n'
 }
 
-fn declared_name(source: &[u8], start: usize, end: usize) -> Option<(usize, usize)> {
+#[total]
+fn declared_name(source: &[u8], start: usize, end: usize) -> Option<(usize, usize)>
+    requires { start ≤ end × end ≤ length source.now }
+    ensures selection { encoding.Line source.now start end result }
+    ensures { (p : ℕ × ℕ) → result ≡ Some p → start ≤ p.0 × p.0 < p.1 × p.1 ≤ length source.now }
+    ensures name { (p : ℕ × ℕ) → result ≡ Some p → encoding.Scanned source.now types.EncodingName p.0 p.1 }
+{
     let hash = scan_run(source, start, Run::LineBlank);
     if hash >= end || source[hash] != b'#' {
         return None;
@@ -156,7 +189,11 @@ fn declared_name(source: &[u8], start: usize, end: usize) -> Option<(usize, usiz
     None
 }
 
-fn at_coding(source: &[u8], pos: usize) -> bool {
+#[total]
+fn at_coding(source: &[u8], pos: usize) -> bool
+    requires { pos ≤ length source.now }
+    ensures { (result ≡ true) ↔ encoding.Coding source.now pos }
+{
     if source.len() - pos < 7 {
         return false;
     }
@@ -170,7 +207,16 @@ fn at_coding(source: &[u8], pos: usize) -> bool {
         && (mark == b':' || mark == b'=')
 }
 
-fn check_name(source: &[u8], begin: usize, end: usize, marked: bool) -> Result<(), LexError> {
+#[total]
+fn check_name(source: &[u8], begin: usize, end: usize, marked: bool) -> Result<(), LexError>
+    requires { begin ≤ end × end ≤ length source.now }
+    ensures {
+        elim result [
+          | Ok _ ↦ encoding.Accepted source.now begin end marked
+          | Err e ↦ ¬ encoding.Accepted source.now begin end marked × (e ≡ types.UnsupportedEncoding begin)
+        ]
+    }
+{
     if names_utf_8(source, begin, end) || (!marked && names_utf8(source, begin, end)) {
         Ok(())
     } else {
@@ -178,17 +224,28 @@ fn check_name(source: &[u8], begin: usize, end: usize, marked: bool) -> Result<(
     }
 }
 
-fn either(byte: u8, lower: u8, upper: u8) -> bool {
+#[total]
+fn either(byte: u8, lower: u8, upper: u8) -> bool
+    ensures { (result ≡ true) ↔ encoding.Either byte lower upper }
+{
     byte == lower || byte == upper
 }
 
-fn starts_utf(source: &[u8], begin: usize) -> bool {
+#[total]
+fn starts_utf(source: &[u8], begin: usize) -> bool
+    requires { begin + 2 ≤ length source.now }
+    ensures { (result ≡ true) ↔ encoding.Utf source.now begin }
+{
     either(byte_at(source, begin), b'u', b'U')
         && either(byte_at(source, begin + 1), b't', b'T')
         && either(byte_at(source, begin + 2), b'f', b'F')
 }
 
-fn names_utf_8(source: &[u8], begin: usize, end: usize) -> bool {
+#[total]
+fn names_utf_8(source: &[u8], begin: usize, end: usize) -> bool
+    requires { begin ≤ end × end ≤ length source.now }
+    ensures { (result ≡ true) ↔ encoding.Normal source.now begin end }
+{
     let width = end - begin;
     width >= 5
         && starts_utf(source, begin)
@@ -197,7 +254,11 @@ fn names_utf_8(source: &[u8], begin: usize, end: usize) -> bool {
         && (width == 5 || either(byte_at(source, begin + 5), b'-', b'_'))
 }
 
-fn names_utf8(source: &[u8], begin: usize, end: usize) -> bool {
+#[total]
+fn names_utf8(source: &[u8], begin: usize, end: usize) -> bool
+    requires { begin ≤ end × end ≤ length source.now }
+    ensures { (result ≡ true) ↔ encoding.Alias source.now begin end }
+{
     end - begin == 4 && starts_utf(source, begin) && byte_at(source, begin + 3) == b'8'
 }
 

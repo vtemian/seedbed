@@ -1,0 +1,147 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Data use Bool, ℕ_coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-add, Nat-beq
+from ml.Base.NatLaws use Nat-beq_native
+from ml.Init.Control.Except use Except-map
+from ml.Init.Data.List.BasicAux use List-get_d
+from ml.Init.Prelude use List as LeanList, Except-coded, Except-ok-con as ok, Except-error-con as bad,
+    ite, inst_decidable_eq_bool
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length
+from ml.Proofs.Lexical.LineIndent use Proofs-Lexical-Lines-lead_step as step, scan_step_eq, lead_res
+from ml.Proofs.Lexical.LineMap use lead_of
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use scan_step
+from ml.SeedbedPython.Types use closed-d19d6e79c153 as Output, seedbed_python-lexer-indentation-Scan as Scan,
+    seedbed_python-lexer-indentation-Scan-coded as scan_code
+from ml.Spec.Lexical.Basic use Spec-LexError-coded, closed-0084bfa0097e as End, Spec-LexError-indent_too_wide-con
+from ml.Spec.Lexical.LineStructure use closed-27fa6ad8b734 as Status, Spec-Leading as Leading, Spec-Leading-coded,
+    Spec-line_joining, Spec-next-column, Spec-too_wide
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Blanks as blanks
+use Rattle.seedbed_python.specs.Columns as columns
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use source, read
+from Rattle.seedbed_python.specs.Comments use project_bytes, byte_code
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Lines use line_joining
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Spelling use sum
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count
+from Rattle.seedbed_python.specs.TextCheck use error
+from Rattle.seedbed_python.specs.TextStatus use native_error
+from Rattle.seedbed_python.specs.TokenErrors use code
+from RattleGenerated.Prelude use List, Result, Ok, Err, cond, eqb, length
+from native.List use get_or
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Cursor : Type 0
+Cursor = rt.lexer-indentation-Scan
+
+abbrev pub Native : Type 0
+Native = Result Cursor rt.error-LexError
+
+abbrev pub view : Output → Native
+view = result project.lexer-indentation-Scan project.error-LexError
+
+abbrev pub status_code : Coded Status
+status_code = Except-coded ⦃cε = Spec-LexError-coded⦄ ⦃cα = Spec-Leading-coded⦄
+
+abbrev pub cursor : Leading → Cursor
+cursor l = record { end = l.stop; line = l.line; column = columns.project_column l.column; joined = l.cont_line_col }
+
+abbrev pub observe : Status → Native
+observe (ok l) = Ok (cursor l)
+observe (bad e) = Err (native_error e)
+
+pub agree : (v : Output) → observe (lead_res v) ≡ view v
+agree (success _) = refl
+agree (failure e) = ap Err (error e)
+
+abbrev join : Cursor → blanks.Native → Native
+join v (Ok n) = Ok (record v {
+    end = n; line = n; joined = cond (eqb v.joined 0) v.column.tab_to_eight v.joined
+})
+join v (Err e) = Err e
+
+abbrev count_column : Cursor → columns.Native → Native
+count_column v (Ok c) = Ok (record v { end = v.end + 1; column = c })
+count_column v (Err e) = Err e
+
+abbrev next : List ℕ → Cursor → Native
+next xs v =
+    let b = get_or xs v.end 0 in
+    cond (eqb b 92) (join v (line_joining xs v.end)) (count_column v (columns.change v.column b v.end))
+
+abbrev moved : Leading → ℕ → Leading
+moved l n =
+    let b = Nat-beq l.cont_line_col 0 in
+    record l { stop = n; line = n; cont_line_col =
+        ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ l.column.tab_to_eight l.cont_line_col }
+
+joined : (l : Leading) (r : End) →
+    join (cursor l) (blanks.observe r) ≡ observe (Except-map (moved l) r)
+joined l (bad _) = refl
+joined l (ok n) =
+    let d = l.cont_line_col in
+    let eq = ap (λ b. cond b l.column.tab_to_eight d) (sym (Nat-beq_native d 0)) ∙
+        columns.choice (λ (i : ℕ). i) (Nat-beq d 0) l.column.tab_to_eight d in
+    λ j. Ok (record (cursor l) { end = n; line = n; joined = eq j })
+
+abbrev choose : Bool → Status → Status → Status
+choose b x y = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ x y
+
+abbrev normal : Leading → ℕ → Bool → Status
+normal l b w = choose w (bad (Spec-LexError-indent_too_wide-con l.stop))
+    (ok (record l { stop = Nat-add l.stop 1; column = Spec-next-column l.column b }))
+
+counted : (l : Leading) (b : ℕ) (w : Bool) → Spec-too_wide l.column ≡ w →
+    count_column (cursor l) (columns.observe (columns.expected l.column b l.stop)) ≡ observe (normal l b w)
+counted l b true h = grind only h
+counted l b false h = grind only (h, sum l.stop 1)
+
+select : (b : Bool) (x y : Native) (u v : Status) → (b ≡ true → x ≡ observe u) → y ≡ observe v →
+    cond b x y ≡ observe (choose b u v)
+select true x y u v h _ = h refl
+select false x y u v _ h = h
+
+abbrev pub at : LeanList ℕ → Leading → Status
+at s l = step s l (List-get_d ⦃cα = ℕ_coded⦄ s l.stop 0)
+
+compare : (s : LeanList ℕ) (l : Leading) → next (project_bytes s) (cursor l) ≡ observe (at s l)
+compare s l =
+    let v = cursor l in
+    let xs = project_bytes s in
+    let i = l.stop in
+    let b = get_or xs i 0 in
+    let y = List-get_d ⦃cα = ℕ_coded⦄ s i 0 in
+    let u = Except-map (moved l) (Spec-line_joining s i) in
+    let p = normal l y (Spec-too_wide l.column) in
+    let proceed = ap (λ n. columns.change v.column n i) (read s i) ∙ columns.update l.column y i in
+    let eq = select (eqb b 92) (join v (line_joining xs i)) (count_column v (columns.change v.column b i)) u p
+        (λ h. ap (join v) (blanks.join s i h) ∙ joined l (Spec-line_joining s i))
+        (ap (count_column v) proceed ∙ counted l y (Spec-too_wide l.column) refl) in
+    eq ∙ ap (λ t. observe (choose t u p)) (ap (λ n. eqb n 92) (read s i) ∙ sym (Nat-beq_native y 92))
+
+unfoldable pub Step : List ℕ → Cursor → Native → Type 0
+Step xs v r = (src : Bytes) (m : Scan) → xs ≡ source src → v ≡ project.lexer-indentation-Scan m →
+    Returns (code scan_code) view (scan_step src m) r
+
+pub step_model : (xs : List ℕ) (v : Cursor) (r : Native) → v.end < length xs → r ≡ next xs v → Step xs v r
+unfolding Step
+step_model xs v r lt eq src m same scan =
+    let s = spec_src src in
+    let n = Slice-length ⦃cα = byte_code⦄ src in
+    let len = ap length same ∙ size (λ (x : ℕ). x) s ∙ spec_src-length src in
+    let h = to_lt (count m.end) n (grind only (lt, len, scan)) in
+    let goal = at s (lead_of m) in
+    let a = complete (code scan_code) (scan_step src m) (λ x. Eqᵖ Status (lead_res x) goal)
+        (scan_step_eq src m (record { out = h })) in
+    let out = ≡ᵖ_elim Status status_code (lead_res a.0) goal a.2 in
+    (a.0, a.1, eq ∙ (λ j. next (same j) (scan j)) ∙ compare s (lead_of m) ∙ sym (ap observe out) ∙ agree a.0)

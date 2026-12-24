@@ -1,0 +1,52 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation
+from ml.Aeneas.Std.Scalar.Core use UScalar-of_nat_core, UScalarTy-U8-con
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-pow
+from ml.Base.Notation use ◌<◌
+from ml.Init.Prelude use inst_lt_nat
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte
+from Rattle.seedbed_python.specs.Results use Agrees, Returns
+from Rattle.seedbed_python.specs.Setup use from_lt
+from RattleGenerated.Prelude use inl, inr
+from native.Nat use le-suc_iff
+from std.Path use ap, subst, ◌∙◌, ◌≡◌
+
+abbrev Bound : ℕ → Type 0
+Bound n = ◌<◌ {α = ℕ} ⦃i = inst_lt_nat⦄ n (Nat-pow 2 8)
+
+abbrev make : (n : ℕ) → Bound n → Byte
+make n h = UScalar-of_nat_core {ty = UScalarTy-U8-con} n h
+
+abbrev Cases : (Byte → Type 0) → ℕ → Type 0
+Cases P zero = Unit {0}
+Cases P (suc n) = ((h : Bound n) → P (make n h)) × Cases P n
+
+get : (P : Byte → Type 0) (n i : ℕ) → Cases P n → suc i ≤ n → (h : Bound i) → P (make i h)
+get P zero i _ lt = absurd (grind only lt)
+get P (suc n) i cases lt = elim ((le-suc_iff {m = suc i} {n = n}).0 lt) [
+  | inl smaller ↦ get P n i cases.1 smaller
+  | inr last ↦ subst (λ j. (h : Bound j) → P (make j h)) {x = n} {y = i} (grind only last) cases.0
+]
+
+mod _ {A : Type 0} (f g : Byte → A) where
+  abbrev pub Equal : Type 0
+  Equal = Cases (λ x. f x ≡ g x) 256
+
+  pub ext : Equal → f ≡ g
+  ext h = λ i. λ b. get (λ x. f x ≡ g x) 256 (byte b) h
+      (from_lt (byte b) 256 b.bv.to_fin.is_lt.out) b.bv.to_fin.is_lt i
+
+mod _ {A B : Type 0} (c : Coded A) (project : A → B) (op : Byte → Computation A ⦃cα = c⦄) where
+  unfoldable pub Linked : ℕ → B → Type 0
+  Linked = Agrees c byte project op
+
+  abbrev pub Table : (ℕ → B) → Type 0
+  Table f = Cases (λ x. Returns c project (op x) (f (byte x))) 256
+
+  pub link : (f : ℕ → B) → Table f → (i : ℕ) (v : B) → (i ≤ 255) × (v ≡ f i) → Linked i v
+  unfolding Linked
+  link f table i v h x eq =
+      let bound : suc (byte x) ≤ 256 = grind only (h.0, eq) in
+      let r = get (λ b. Returns c project (op b) (f (byte b))) 256 (byte x) table bound x.bv.to_fin.is_lt in
+      (r.0, r.1, h.1 ∙ ap f eq ∙ r.2)

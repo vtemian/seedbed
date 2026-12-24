@@ -1,0 +1,200 @@
+from Prim.Native.Nat use ℕ, suc, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-val, Vec-len, Vec-len_val, Vec-push, Vec-push_spec
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-coded as Returned-coded,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Casts use UScalar-cast, UScalar-cast-InBounds_spec
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalarTy-U32-con, UScalar-coded, UScalar-max,
+    UScalar-max-UScalarTy-U32-eq, U32-max-eq, Usize-max, Usize-max_def, Usize-num_bits, Usize-num_bits_def,
+    UScalarTy-Usize-num_bits-eq
+from ml.Aeneas.Std.Scalar.CoreConvertNum use try_from
+from ml.Aeneas.Std.WP use WP-spec_ok
+from ml.Base.Data use Prod-coded, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.NatLaws use ble_of_le, le_of_ble, Nat-sub-nat_eq, Nat-pow-nat_eq
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use PUnit, PUnit-coded, Unit-unit, get_num_bits, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true,
+    Nat-ble-eq_true_of_le, List as LeanList, List-length, List-nil-con, List-cons-con, List-append, List-coded
+from ml.SeedbedPython.FunsPart001 use Tree-push
+from ml.SeedbedPython.Types use seedbed_python-tree-Tree as Tree, seedbed_python-tree-Tree-coded as Tree-coded,
+    seedbed_python-tree-Node as Node, seedbed_python-tree-Node-coded as Node-coded, ParseError, ParseError-coded,
+    ParseError-too_large-con
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.Results use Word, word, Returns, result
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use Result, Ok, Err
+from native.List use length
+from native.Nat use not-le_of_lt
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub word_code : Coded Word
+word_code = UScalar-coded {ty = UScalarTy-U32-con}
+
+abbrev pub limit : ℕ
+limit = UScalar-max UScalarTy-U32-con
+
+pub max32 : limit ≡ 4294967295
+max32 = UScalar-max-UScalarTy-U32-eq ∙ U32-max-eq
+
+bits : Usize-num_bits ≡ 64
+unfolding get_num_bits
+bits = Usize-num_bits_def ∙ UScalarTy-Usize-num_bits-eq
+
+pub max64 : Usize-max ≡ 18446744073709551615
+max64 = Usize-max_def ∙ (λ i. Nat-sub-nat_eq i (Nat-pow-nat_eq i 2 (bits i)) 1)
+
+abbrev pub Conversion : Type 0
+Conversion = Returned Word (PUnit {0})
+
+abbrev pub conversion : Coded Conversion
+conversion = Returned-coded ⦃cT = word_code⦄ ⦃cE = PUnit-coded {0}⦄
+
+abbrev pub Attempt : Type 0
+Attempt = Computation Conversion ⦃cα = conversion⦄
+
+abbrev pub cast : Count → Word
+cast = UScalar-cast {src_ty = UScalarTy-Usize-con} UScalarTy-U32-con
+
+abbrev pub accepted : Count → Attempt
+accepted n = returned ⦃cα = conversion⦄ (success (cast n))
+
+abbrev pub too_large : Attempt
+too_large = returned ⦃cα = conversion⦄ (failure Unit-unit)
+
+pub fits : (n : Count) → count n ≤ limit → (try_from n ≡ accepted n) × (word (cast n) ≡ count n)
+fits n small =
+    let h = Nat-le_of_ble-eq_true (count n) limit (ble_of_le small) in
+    let eq = (WP-spec_ok Word word_code (λ v. Eqᵖ ℕ (word v) (count n)) (cast n)).0
+        (UScalar-cast-InBounds_spec UScalarTy-Usize-con UScalarTy-U32-con n h) in
+    (ite-eq_left (Nat-Leᵖ (count n) limit) (Nat-dec_le (count n) limit) h.out Attempt
+        (Aeneas-Std-Result-coded ⦃cα = conversion⦄) (accepted n) too_large,
+        ≡ᵖ_elim ℕ ℕ_coded (word (cast n)) (count n) eq)
+
+pub over : (n : Count) → limit < count n → try_from n ≡ too_large
+over n big = ite-eq_right (Nat-Leᵖ (count n) limit) (Nat-dec_le (count n) limit)
+    (λ h. not-le_of_lt big (le_of_ble (count n) limit (Nat-ble-eq_true_of_le (count n) limit (record { out = h }))))
+    Attempt (Aeneas-Std-Result-coded ⦃cα = conversion⦄) (accepted n) too_large
+
+abbrev pub vector : {A B : Type 0} → Coded A → (A → B) → Vec A → List B
+vector a f v = project.many f (Vec-val ⦃cα = a⦄ v)
+
+pub size : {A B : Type 0} (f : A → B) (xs : LeanList A) → length (project.many f xs) ≡ List-length xs
+size f List-nil-con = refl
+size f (List-cons-con x xs) = ap suc (size f xs)
+
+pub vector_size : {A B : Type 0} (a : Coded A) (f : A → B) (v : Vec A) →
+    length (vector a f v) ≡ count (Vec-len ⦃cα = a⦄ v)
+vector_size {A} a f v = size f (Vec-val ⦃cα = a⦄ v) ∙ sym (Vec-len_val A a v)
+
+abbrev pub snoc : {A : Type 0} → Coded A → LeanList A → A → LeanList A
+snoc a xs x = List-append ⦃cα = a⦄ xs (List-cons-con x List-nil-con)
+
+snoc_eq : {A B : Type 0} (a : Coded A) (f : A → B) (xs : LeanList A) (x : A) →
+    project.many f xs ++ [ f x ] ≡ project.many f (snoc a xs x)
+snoc_eq a f List-nil-con x = refl
+snoc_eq a f (List-cons-con t xs) x = ap (λ rest. f t ∷ rest) (snoc_eq a f xs x)
+
+append_value : {A : Type 0} (a : Coded A) (v : Vec A) (x : A) → count (Vec-len ⦃cα = a⦄ v) < Usize-max →
+    Returns (Vec-coded ⦃cα = a⦄) (Vec-val ⦃cα = a⦄) (Vec-push ⦃cα = a⦄ v x) (snoc a (Vec-val ⦃cα = a⦄ v) x)
+append_value {A} a v x small =
+    let xs = Vec-val ⦃cα = a⦄ v in
+    let eq = Vec-len_val A a v in
+    let room : List-length xs < Usize-max = grind only (small, eq) in
+    let bound = Nat-le_of_ble-eq_true (suc (List-length xs)) Usize-max (ble_of_le room) in
+    let ys = snoc a xs x in
+    let r = complete (Vec-coded ⦃cα = a⦄) (Vec-push ⦃cα = a⦄ v x)
+        (λ w. Eqᵖ (LeanList A) (Vec-val ⦃cα = a⦄ w) ys) (Vec-push_spec A a v x (record { out = bound.out })) in
+    (r.0, r.1, sym (≡ᵖ_elim (LeanList A) (List-coded ⦃cα = a⦄) (Vec-val ⦃cα = a⦄ r.0) ys r.2))
+
+pub append_room : {A B : Type 0} (a : Coded A) (f : A → B) (v : Vec A) (x : A) →
+    count (Vec-len ⦃cα = a⦄ v) < Usize-max →
+    Returns (Vec-coded ⦃cα = a⦄) (vector a f) (Vec-push ⦃cα = a⦄ v x) (vector a f v ++ [ f x ])
+append_room a f v x small =
+    let r = append_value a v x small in
+    (r.0, r.1, snoc_eq a f (Vec-val ⦃cα = a⦄ v) x ∙ ap (project.many f) r.2)
+
+pub append_eq : {A B : Type 0} (a : Coded A) (f : A → B) (v : Vec A) (x : A) →
+    count (Vec-len ⦃cα = a⦄ v) ≤ limit →
+    Returns (Vec-coded ⦃cα = a⦄) (vector a f) (Vec-push ⦃cα = a⦄ v x) (vector a f v ++ [ f x ])
+append_eq a f v x small = append_room a f v x (grind only (small, max32, max64))
+
+abbrev len : Vec Node → Count
+len = Vec-len ⦃cα = Node-coded⦄
+
+abbrev VecCode : Coded (Vec Node)
+VecCode = Vec-coded ⦃cα = Node-coded⦄
+
+abbrev append : Vec Node → Node → Computation (Vec Node) ⦃cα = VecCode⦄
+append = Vec-push ⦃cα = Node-coded⦄
+
+abbrev pub IdResult : Type 0
+IdResult = Returned Word ParseError
+
+abbrev pub id_code : Coded IdResult
+id_code = Returned-coded ⦃cT = word_code⦄ ⦃cE = ParseError-coded⦄
+
+abbrev pub Native : Type 0
+Native = Result rt.tree-NodeId rt.error-ParseError
+
+abbrev pub output : IdResult → Native
+output = result project.tree-NodeId project.error-ParseError
+
+abbrev pub code : Coded (IdResult × Tree)
+code = Prod-coded IdResult ⦃cα = id_code⦄ Tree ⦃cβ = Tree-coded⦄
+
+abbrev Run : Type 0
+Run = Computation (IdResult × Tree) ⦃cα = code⦄
+
+abbrev added : Tree → Word → Vec Node → Run
+added t i v = returned ⦃cα = code⦄ (success i, record t { nodes = v })
+
+abbrev insert : Tree → Node → Conversion → Run
+insert t x (success i) = bind ⦃cα = VecCode⦄ ⦃cβ = code⦄ (append t.nodes x) (added t i)
+insert t x (failure e) = returned ⦃cα = code⦄ (failure ParseError-too_large-con, t)
+
+abbrev Evidence : rt.tree-Tree → rt.tree-Tree → rt.tree-Node → Native → Type 0
+Evidence old new node (Ok id) =
+    (id.field-0 ≡ length old.nodes) × (length old.nodes < 4294967296) ×
+    (new ≡ record old { nodes = old.nodes ++ [ node ] })
+Evidence old new node (Err e) =
+    (e ≡ rt.error-ParseError.TooLarge) × (4294967296 ≤ length old.nodes) × (new ≡ old)
+
+unfoldable pub Push : rt.tree-Tree → rt.tree-Tree → rt.tree-Node → Native → Type 0
+Push old new node r = (t : Tree) (x : Node) → old ≡ project.tree-Tree t → node ≡ project.tree-Node x →
+    Returns {B = Native × rt.tree-Tree} code (λ z. (output z.0, project.tree-Tree z.1)) (Tree-push t x) (r, new)
+
+index : (old : rt.tree-Tree) (t : Tree) → old ≡ project.tree-Tree t → length old.nodes ≡ count (len t.nodes)
+index old t same =
+    ap (λ z. length z.nodes) same ∙ vector_size Node-coded project.tree-Node t.nodes
+
+pub push_model : (old new : rt.tree-Tree) (node : rt.tree-Node) (r : Native) →
+    Evidence old new node r → Push old new node r
+unfolding Push
+push_model old new node (Err e) h t x same kind =
+    let n = len t.nodes in
+    let big : limit < count n = grind only (h.1, index old t same, max32) in
+    ((failure ParseError-too_large-con, t),
+        advance conversion code (try_from n) (failure Unit-unit) (insert t x) (over n big),
+        λ i. (Err (h.0 i), (h.2 ∙ same) i))
+push_model old new node (Ok id) h t x same kind =
+    let n = len t.nodes in
+    let eq = index old t same in
+    let small : count n ≤ limit = grind only (h.1, eq, max32) in
+    let c = fits n small in
+    let r = append_eq Node-coded project.tree-Node t.nodes x small in
+    let id_eq = h.0 ∙ eq ∙ sym c.1 in
+    let before : new ≡ record (project.tree-Tree t) { nodes = vector Node-coded project.tree-Node t.nodes ++ [ project.tree-Node x ] } =
+        h.2 ∙ (λ i. record (same i) { nodes = (same i).nodes ++ [ kind i ] }) in
+    let after : new ≡ project.tree-Tree (record t { nodes = r.0 }) =
+        before ∙ (λ i. record (project.tree-Tree t) { nodes = r.2 i }) in
+    ((success (cast n), record t { nodes = r.0 }),
+        advance conversion code (try_from n) (success (cast n)) (insert t x) c.0 ∙
+        advance VecCode code (append t.nodes x) r.0 (added t (cast n)) r.1,
+        λ i. (Ok record { field-0 = id_eq i }, after i))

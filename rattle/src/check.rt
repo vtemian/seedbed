@@ -1,5 +1,6 @@
 #![dialect(Rust)]
 
+use crate::PartialEq;
 use crate::error::ParseError;
 use crate::lexer::{byte_at, is_digit, is_quote};
 use crate::parser::action::widen;
@@ -10,6 +11,13 @@ use crate::tree::{
     ExceptHandler, Expr, Literal, LiteralKind, MatchCase, Mod, NodeId, NodeKind, NodeList,
     Operator, Pattern, Stmt, Tree, UnaryOperator,
 };
+
+ghost { from native.List use get_elem?, set };
+ghost { use Rattle.seedbed_python.specs.Future as future };
+ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
+ghost { use Rattle.seedbed_python.specs.Marks as reach };
+ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+ghost { use Rattle.seedbed_python.specs.Statements as statements };
 
 const MAX_INT_DIGITS: usize = 4300;
 
@@ -78,19 +86,38 @@ enum Digits {
     Decimal { count: usize, nonzero: bool },
 }
 
-pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
+#[total]
+pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
+    ensures entry { input.Entry tokens.now result }
+    ensures root {
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena arena.root
+    }
+    ensures span {
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.FileSpan tokens.now arena
+    }
+    ensures digit_limit {
+        (arena : types.tree-Tree) → result ≡ Ok arena →
+            digits.Valid source.now tokens.now (length tokens.now)
+    }
+{
     let arena = parse(source, tokens)?;
     check(source, tokens, &arena)?;
     Ok(arena)
 }
 
-pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError> {
+#[total]
+pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>
+    ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+{
     check_tokens(source, tokens)?;
     check_future_imports(source, arena)?;
     check_complex_parts(source, arena)
 }
 
-fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+#[total]
+fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+{
     if let Ok(()) = check_stream(source, tokens) {
         return Ok(());
     }
@@ -100,7 +127,10 @@ fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     check_int_digits(source, tokens)
 }
 
-fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool {
+#[total]
+fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool
+    ensures digit_limit { kind ≡ types.Number → result ≡ true }
+{
     run.open
         || run.bytes
         || bang.waiting
@@ -118,7 +148,10 @@ fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool {
         )
 }
 
-fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+#[total]
+fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+{
     let mut run = Run {
         open: false,
         bytes: false,
@@ -150,10 +183,14 @@ fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     Ok(())
 }
 
-fn refuse(offset: usize) -> ParseError {
+#[total]
+fn refuse(offset: usize) -> ParseError
+    ensures { result ≡ types.InvalidSyntax offset }
+{
     ParseError::InvalidSyntax { offset }
 }
 
+#[total]
 fn byte_plus(source: &[u8], pos: usize, offset: usize) -> u8 {
     if offset < source.len() && pos < source.len() - offset {
         source[pos + offset]
@@ -162,6 +199,7 @@ fn byte_plus(source: &[u8], pos: usize, offset: usize) -> u8 {
     }
 }
 
+#[total]
 fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix {
     let mut pos = start;
     let mut raw = false;
@@ -183,18 +221,27 @@ fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix {
     }
 }
 
+#[total]
 fn is_string_start(kind: TokenKind) -> bool {
-    kind == TokenKind::String || kind == TokenKind::FstringStart || kind == TokenKind::TstringStart
+    PartialEq::eq(&kind, &TokenKind::String)
+        || PartialEq::eq(&kind, &TokenKind::FstringStart)
+        || PartialEq::eq(&kind, &TokenKind::TstringStart)
 }
 
+#[total]
 fn is_string_end(kind: TokenKind) -> bool {
-    kind == TokenKind::String || kind == TokenKind::FstringEnd || kind == TokenKind::TstringEnd
+    PartialEq::eq(&kind, &TokenKind::String)
+        || PartialEq::eq(&kind, &TokenKind::FstringEnd)
+        || PartialEq::eq(&kind, &TokenKind::TstringEnd)
 }
 
+#[total]
 fn is_bytes_literal(source: &[u8], tok: Token) -> bool {
-    tok.kind == TokenKind::String && string_prefix(source, tok.range.start, tok.range.end).bytes
+    PartialEq::eq(&tok.kind, &TokenKind::String)
+        && string_prefix(source, tok.range.start, tok.range.end).bytes
 }
 
+#[total]
 fn mixed_step(source: &[u8], tok: Token, run: Run) -> Result<Run, ParseError> {
     if !is_significant(tok.kind) {
         return Ok(run);
@@ -209,6 +256,7 @@ fn mixed_step(source: &[u8], tok: Token, run: Run) -> Result<Run, ParseError> {
     })
 }
 
+#[total]
 fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut run = Run {
         open: false,
@@ -222,11 +270,26 @@ fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> 
     Ok(())
 }
 
-fn all_ascii(source: &[u8], start: usize, end: usize) -> bool {
-    let stop = end.min(source.len());
-    start >= stop || source[start..stop].is_ascii()
+#[total]
+fn is_hex_digit(byte: u8) -> bool {
+    matches!(byte, b'0'..=b'9' | b'a'..=b'f' | b'A'..=b'F')
 }
 
+#[total]
+fn all_ascii(source: &[u8], start: usize, end: usize) -> bool
+    ensures { (result ≡ true) ↔ future.AsciiSpan source.now start end }
+{
+    let mut pos = start;
+    while pos < end && pos < source.len() {
+        if byte_at(source, pos) >= 0x80 {
+            return false;
+        }
+        pos += 1;
+    }
+    true
+}
+
+#[total]
 fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
     let start = tok.range.start;
     if !all_ascii(source, start, tok.range.end) {
@@ -238,10 +301,14 @@ fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
         && (letter == b's' || letter == b'r' || letter == b'a')
 }
 
+#[total]
 fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool {
-    tok.kind == TokenKind::Name && tok.range.start == bang.stop && conversion_name_ok(source, tok)
+    PartialEq::eq(&tok.kind, &TokenKind::Name)
+        && tok.range.start == bang.stop
+        && conversion_name_ok(source, tok)
 }
 
+#[total]
 fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseError> {
     if !is_significant(tok.kind) {
         return Ok(bang);
@@ -255,7 +322,7 @@ fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseE
             stop: 0,
         });
     }
-    if tok.kind == TokenKind::Exclamation {
+    if PartialEq::eq(&tok.kind, &TokenKind::Exclamation) {
         return Ok(Bang {
             waiting: true,
             stop: tok.range.end,
@@ -264,6 +331,7 @@ fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseE
     Ok(bang)
 }
 
+#[total]
 fn check_conversions(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut bang = Bang {
         waiting: false,
@@ -280,11 +348,14 @@ fn check_conversions(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> 
     Ok(())
 }
 
-fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool {
+#[total]
+fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool
+    ensures { result ≡ true → 0 < count → from + count ≤ end }
+{
     let mut pos = from;
     let mut offset = 0;
     while offset < count {
-        if pos >= end || !byte_at(source, pos).is_ascii_hexdigit() {
+        if pos >= end || !is_hex_digit(byte_at(source, pos)) {
             return false;
         }
         pos += 1;
@@ -293,6 +364,7 @@ fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool {
     true
 }
 
+#[total]
 fn unicode_range_ok(source: &[u8], from: usize) -> bool {
     let third = byte_plus(source, from, 2);
     byte_at(source, from) == b'0'
@@ -300,7 +372,10 @@ fn unicode_range_ok(source: &[u8], from: usize) -> bool {
         && (third == b'0' || (third == b'1' && byte_plus(source, from, 3) == b'0'))
 }
 
-fn named_escape(source: &[u8], from: usize, end: usize) -> Escape {
+#[total]
+fn named_escape(source: &[u8], from: usize, end: usize) -> Escape
+    ensures { (n : ℕ) → result ≡ types.Next n → from < n × n ≤ end }
+{
     if from >= end || byte_at(source, from) != b'{' {
         return Escape::Invalid;
     }
@@ -315,7 +390,11 @@ fn named_escape(source: &[u8], from: usize, end: usize) -> Escape {
     }
 }
 
-fn fixed_escape(ok: bool, from: usize, width: usize) -> Escape {
+#[total]
+fn fixed_escape(ok: bool, from: usize, width: usize) -> Escape
+    requires { ok ≡ true → from + width < 18446744073709551616 }
+    ensures { result ≡ cond ok (types.Next (from + width)) types.Invalid }
+{
     if ok {
         Escape::Next(from + width)
     } else {
@@ -323,12 +402,19 @@ fn fixed_escape(ok: bool, from: usize, width: usize) -> Escape {
     }
 }
 
-fn wide_escape(source: &[u8], from: usize, end: usize) -> Escape {
+#[total]
+fn wide_escape(source: &[u8], from: usize, end: usize) -> Escape
+    ensures { (n : ℕ) → result ≡ types.Next n → (n ≡ from + 8) × n ≤ end }
+{
     let ok = hex_run(source, from, end, 8) && unicode_range_ok(source, from);
     fixed_escape(ok, from, 8)
 }
 
-fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape {
+#[total]
+fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape
+    requires { at < end }
+    ensures { (n : ℕ) → result ≡ types.Next n → at < n × n ≤ end }
+{
     if end <= at || end - at == 1 {
         return Escape::Next(end);
     }
@@ -352,6 +438,7 @@ fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape {
     Escape::Next(from)
 }
 
+#[total]
 fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
     let mut pos = start;
     while pos < end {
@@ -367,7 +454,10 @@ fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
     Scan::Clean
 }
 
-fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize {
+#[total]
+fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize
+    ensures { quote_at < end → quote_at + result ≤ end }
+{
     let quote = byte_at(source, quote_at);
     if end >= 6
         && quote_at <= end - 6
@@ -380,6 +470,7 @@ fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize {
     }
 }
 
+#[total]
 fn scan_result(found: Scan) -> Result<(), ParseError> {
     match found {
         Scan::Clean => Ok(()),
@@ -387,6 +478,7 @@ fn scan_result(found: Scan) -> Result<(), ParseError> {
     }
 }
 
+#[total]
 fn string_escapes(source: &[u8], tok: Token) -> Result<(), ParseError> {
     let prefix = string_prefix(source, tok.range.start, tok.range.end);
     if prefix.raw {
@@ -405,7 +497,11 @@ fn string_escapes(source: &[u8], tok: Token) -> Result<(), ParseError> {
     scan_result(scan_escapes(source, start, end, prefix.bytes))
 }
 
-fn enter_string(source: &[u8], tok: Token, nest: &mut Nest) {
+#[total]
+fn enter_string(source: &[u8], tok: Token, nest: &mut Nest)
+    requires { nest.old.depth < 18446744073709551615 }
+    ensures { nest.new.depth ≤ nest.old.depth + 1 }
+{
     let raw = string_prefix(source, tok.range.start, tok.range.end).raw;
     if nest.depth < nest.raws.len() {
         nest.raws[nest.depth] = raw;
@@ -415,16 +511,21 @@ fn enter_string(source: &[u8], tok: Token, nest: &mut Nest) {
     nest.depth += 1;
 }
 
-fn leave_string(nest: &mut Nest) {
+#[total]
+fn leave_string(nest: &mut Nest)
+    ensures { nest.new.depth ≤ nest.old.depth }
+{
     if nest.depth > 0 {
         nest.depth -= 1;
     }
 }
 
+#[total]
 fn top_is_raw(nest: &Nest) -> bool {
     nest.depth > 0 && nest.depth <= nest.raws.len() && nest.raws[nest.depth - 1]
 }
 
+#[total]
 fn middle_escapes(source: &[u8], tok: Token, nest: &Nest) -> Result<(), ParseError> {
     if top_is_raw(nest) {
         return Ok(());
@@ -432,25 +533,36 @@ fn middle_escapes(source: &[u8], tok: Token, nest: &Nest) -> Result<(), ParseErr
     scan_result(scan_escapes(source, tok.range.start, tok.range.end, false))
 }
 
-fn escape_token(source: &[u8], tok: Token, nest: &mut Nest) -> Result<(), ParseError> {
+#[total]
+fn escape_token(source: &[u8], tok: Token, nest: &mut Nest) -> Result<(), ParseError>
+    requires { nest.old.depth < 18446744073709551615 }
+    ensures { nest.new.depth ≤ nest.old.depth + 1 }
+{
     let kind = tok.kind;
-    if kind == TokenKind::String {
+    if PartialEq::eq(&kind, &TokenKind::String) {
         return string_escapes(source, tok);
     }
-    if kind == TokenKind::FstringStart || kind == TokenKind::TstringStart {
+    if PartialEq::eq(&kind, &TokenKind::FstringStart)
+        || PartialEq::eq(&kind, &TokenKind::TstringStart)
+    {
         enter_string(source, tok, nest);
         return Ok(());
     }
-    if kind == TokenKind::FstringEnd || kind == TokenKind::TstringEnd {
+    if PartialEq::eq(&kind, &TokenKind::FstringEnd)
+        || PartialEq::eq(&kind, &TokenKind::TstringEnd)
+    {
         leave_string(nest);
         return Ok(());
     }
-    if kind == TokenKind::FstringMiddle || kind == TokenKind::TstringMiddle {
+    if PartialEq::eq(&kind, &TokenKind::FstringMiddle)
+        || PartialEq::eq(&kind, &TokenKind::TstringMiddle)
+    {
         return middle_escapes(source, tok, nest);
     }
     Ok(())
 }
 
+#[total]
 fn check_escapes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut nest = Nest {
         raws: Vec::new(),
@@ -464,7 +576,10 @@ fn check_escapes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     Ok(())
 }
 
-fn scan_digits(source: &[u8], start: usize, end: usize) -> Digits {
+#[total]
+fn scan_digits(source: &[u8], start: usize, end: usize) -> Digits
+    ensures { digits.Scan source.now start end result }
+{
     let mut pos = start;
     let mut count = 0;
     let mut nonzero = false;
@@ -481,8 +596,16 @@ fn scan_digits(source: &[u8], start: usize, end: usize) -> Digits {
     Digits::Decimal { count, nonzero }
 }
 
-fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError> {
-    if tok.kind != TokenKind::Number {
+#[total]
+fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError>
+    ensures {
+        elim result [
+          | Ok _ ↦ ¬ digits.TooLong source.now tok
+          | Err e ↦ digits.TooLong source.now tok × (e ≡ types.InvalidSyntax tok.range.start)
+        ]
+    }
+{
+    if !matches!(tok.kind, TokenKind::Number) {
         return Ok(());
     }
     match scan_digits(source, tok.range.start, tok.range.end) {
@@ -497,7 +620,16 @@ fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError> {
     }
 }
 
-fn check_int_digits(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+#[total]
+fn check_int_digits(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures accepted { (result ≡ Ok tt) ↔ digits.Valid source.now tokens.now (length tokens.now) }
+    ensures {
+        elim result [
+          | Ok _ ↦ digits.Valid source.now tokens.now (length tokens.now)
+          | Err e ↦ digits.First source.now tokens.now e
+        ]
+    }
+{
     let mut index = 0;
     while index < tokens.len() {
         int_digits_step(source, tokens[index])?;
@@ -506,7 +638,15 @@ fn check_int_digits(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     Ok(())
 }
 
-fn kind_at_index(arena: &Tree, index: usize) -> Option<&NodeKind> {
+#[total]
+fn kind_at_index(arena: &Tree, index: usize) -> Option<&NodeKind>
+    ensures {
+        elim (get_elem? arena.now.nodes index) [
+          | Some node ↦ result ≡ Some (record { now = node.kind })
+          | None ↦ result ≡ None
+        ]
+    }
+{
     if index < arena.nodes.len() {
         Some(&arena.nodes[index].kind)
     } else {
@@ -514,11 +654,27 @@ fn kind_at_index(arena: &Tree, index: usize) -> Option<&NodeKind> {
     }
 }
 
-fn kind_at(arena: &Tree, id: NodeId) -> Option<&NodeKind> {
+#[total]
+fn kind_at(arena: &Tree, id: NodeId) -> Option<&NodeKind>
+    ensures {
+        elim (get_elem? arena.now.nodes id.field-0) [
+          | Some node ↦ result ≡ Some (record { now = node.kind })
+          | None ↦ result ≡ None
+        ]
+    }
+{
     kind_at_index(arena, widen(id.0))
 }
 
-fn start_at(arena: &Tree, id: NodeId) -> usize {
+#[total]
+fn start_at(arena: &Tree, id: NodeId) -> usize
+    ensures {
+        elim (get_elem? arena.now.nodes id.field-0) [
+          | Some node ↦ result ≡ node.range.start
+          | None ↦ result ≡ 0
+        ]
+    }
+{
     let index = widen(id.0);
     if index < arena.nodes.len() {
         arena.nodes[index].range.start
@@ -527,7 +683,15 @@ fn start_at(arena: &Tree, id: NodeId) -> usize {
     }
 }
 
-fn range_at(arena: &Tree, id: NodeId) -> TextRange {
+#[total]
+fn range_at(arena: &Tree, id: NodeId) -> TextRange
+    ensures {
+        elim (get_elem? arena.now.nodes id.field-0) [
+          | Some node ↦ result ≡ node.range
+          | None ↦ result ≡ record { start = 0; end = 0 }
+        ]
+    }
+{
     let index = widen(id.0);
     if index < arena.nodes.len() {
         arena.nodes[index].range
@@ -536,7 +700,13 @@ fn range_at(arena: &Tree, id: NodeId) -> TextRange {
     }
 }
 
-fn list_item(arena: &Tree, list: NodeList, offset: usize) -> Option<NodeId> {
+#[total]
+fn list_item(arena: &Tree, list: NodeList, offset: usize) -> Option<NodeId>
+    ensures {
+        (list.len ≤ offset → result ≡ None) ×
+        (offset < list.len → result ≡ get_elem? arena.now.lists (list.start + offset))
+    }
+{
     if offset >= widen(list.len) {
         return None;
     }
@@ -548,7 +718,10 @@ fn list_item(arena: &Tree, list: NodeList, offset: usize) -> Option<NodeId> {
     }
 }
 
-fn is_future_feature(source: &[u8], name: TextRange) -> bool {
+#[total]
+fn is_future_feature(source: &[u8], name: TextRange) -> bool
+    ensures { (result ≡ true) ↔ future.Feature source.now name }
+{
     same_text(source, name, b"nested_scopes")
         || same_text(source, name, b"generators")
         || same_text(source, name, b"division")
@@ -561,10 +734,14 @@ fn is_future_feature(source: &[u8], name: TextRange) -> bool {
         || same_text(source, name, b"annotations")
 }
 
-fn feature_name_ok(source: &[u8], name: TextRange) -> bool {
+#[total]
+fn feature_name_ok(source: &[u8], name: TextRange) -> bool
+    ensures { (result ≡ true) ↔ future.Allowed source.now name }
+{
     !all_ascii(source, name.start, name.end) || is_future_feature(source, name)
 }
 
+#[total]
 fn module_body(arena: &Tree) -> Option<NodeList> {
     match kind_at(arena, arena.root) {
         Some(NodeKind::Mod(Mod::Module { body, .. })) => Some(*body),
@@ -590,6 +767,7 @@ fn module_body(arena: &Tree) -> Option<NodeList> {
     }
 }
 
+#[total]
 fn stmt_view_of(stmt: &Stmt) -> StmtView {
     match stmt {
         Stmt::Expr { value } => StmtView::Expression(*value),
@@ -631,6 +809,7 @@ fn stmt_view_of(stmt: &Stmt) -> StmtView {
     }
 }
 
+#[total]
 fn stmt_view(arena: &Tree, id: NodeId) -> StmtView {
     match kind_at(arena, id) {
         Some(NodeKind::Stmt(stmt)) => stmt_view_of(stmt),
@@ -653,6 +832,7 @@ fn stmt_view(arena: &Tree, id: NodeId) -> StmtView {
     }
 }
 
+#[total]
 fn is_add_or_subtract(op: Operator) -> bool {
     match op {
         Operator::Add | Operator::Sub => true,
@@ -670,6 +850,7 @@ fn is_add_or_subtract(op: Operator) -> bool {
     }
 }
 
+#[total]
 fn is_negation(op: UnaryOperator) -> bool {
     match op {
         UnaryOperator::USub => true,
@@ -677,6 +858,7 @@ fn is_negation(op: UnaryOperator) -> bool {
     }
 }
 
+#[total]
 fn is_string_kind(kind: LiteralKind) -> bool {
     match kind {
         LiteralKind::Str => true,
@@ -691,6 +873,7 @@ fn is_string_kind(kind: LiteralKind) -> bool {
     }
 }
 
+#[total]
 fn is_number_kind(kind: LiteralKind) -> bool {
     match kind {
         LiteralKind::Int | LiteralKind::Float | LiteralKind::Complex => true,
@@ -703,6 +886,7 @@ fn is_number_kind(kind: LiteralKind) -> bool {
     }
 }
 
+#[total]
 fn expr_view_of(expr: &Expr, start: usize) -> ExprView {
     match expr {
         Expr::Constant { value, .. } => ExprView::Constant(*value),
@@ -753,6 +937,7 @@ fn expr_view_of(expr: &Expr, start: usize) -> ExprView {
     }
 }
 
+#[total]
 fn expr_view(arena: &Tree, id: NodeId) -> ExprView {
     match kind_at(arena, id) {
         Some(NodeKind::Expr(expr)) => expr_view_of(expr, start_at(arena, id)),
@@ -775,6 +960,7 @@ fn expr_view(arena: &Tree, id: NodeId) -> ExprView {
     }
 }
 
+#[total]
 fn is_docstring(arena: &Tree, id: NodeId) -> bool {
     match stmt_view(arena, id) {
         StmtView::Expression(value) => match expr_view(arena, value) {
@@ -785,13 +971,22 @@ fn is_docstring(arena: &Tree, id: NodeId) -> bool {
     }
 }
 
-fn is_future_module(source: &[u8], module: Option<TextRange>, level: Option<u32>) -> bool {
+#[total]
+fn is_future_module(source: &[u8], module: Option<TextRange>, level: Option<u32>) -> bool
+    ensures {
+        (result ≡ true) ↔ ((level ≡ Some 0) × elim «module» [
+          | Some name ↦ future.ModuleName source.now name
+          | None ↦ ⊥
+        ])
+    }
+{
     match (module, level) {
         (Some(name), Some(0)) => same_text(source, name, b"__future__"),
         (Some(..) | None, Some(..) | None) => false,
     }
 }
 
+#[total]
 fn alias_name(arena: &Tree, id: NodeId) -> Option<TextRange> {
     match kind_at(arena, id) {
         Some(NodeKind::Alias(alias)) => Some(alias.name),
@@ -814,6 +1009,7 @@ fn alias_name(arena: &Tree, id: NodeId) -> Option<TextRange> {
     }
 }
 
+#[total]
 fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError> {
     match alias_name(arena, id) {
         Some(name) => {
@@ -827,6 +1023,7 @@ fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError
     }
 }
 
+#[total]
 fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), ParseError> {
     let mut offset = 0;
     while offset < widen(names.len) {
@@ -838,6 +1035,7 @@ fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), Par
     Ok(())
 }
 
+#[total]
 fn future_import_step(source: &[u8], arena: &Tree, id: NodeId) -> Result<bool, ParseError> {
     match stmt_view(arena, id) {
         StmtView::FromImport {
@@ -855,6 +1053,7 @@ fn future_import_step(source: &[u8], arena: &Tree, id: NodeId) -> Result<bool, P
     }
 }
 
+#[total]
 fn future_prefix_start(arena: &Tree, body: NodeList) -> usize {
     match list_item(arena, body, 0) {
         Some(id) if is_docstring(arena, id) => 1,
@@ -862,6 +1061,7 @@ fn future_prefix_start(arena: &Tree, body: NodeList) -> usize {
     }
 }
 
+#[total]
 fn scan_future_imports(
     source: &[u8],
     arena: &Tree,
@@ -882,6 +1082,7 @@ fn scan_future_imports(
     Ok(())
 }
 
+#[total]
 fn check_future_imports(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
     match module_body(arena) {
         Some(body) => scan_future_imports(source, arena, body, future_prefix_start(arena, body)),
@@ -889,12 +1090,20 @@ fn check_future_imports(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
     }
 }
 
-fn is_imaginary(source: &[u8], range: TextRange) -> bool {
+#[total]
+fn is_imaginary(source: &[u8], range: TextRange) -> bool
+    ensures {
+        (result ≡ true) ↔ (range.start < range.end × range.end ≤ length source.now ×
+            ((get_elem? source.now (range.end - 1) ≡ Some 106) ⊎
+             (get_elem? source.now (range.end - 1) ≡ Some 74)))
+    }
+{
     range.end > range.start
         && range.end <= source.len()
         && (source[range.end - 1] == b'j' || source[range.end - 1] == b'J')
 }
 
+#[total]
 fn is_number_with(source: &[u8], arena: &Tree, id: NodeId, imaginary: bool) -> bool {
     match expr_view(arena, id) {
         ExprView::Constant(literal) => {
@@ -904,6 +1113,7 @@ fn is_number_with(source: &[u8], arena: &Tree, id: NodeId, imaginary: bool) -> b
     }
 }
 
+#[total]
 fn is_real_part(source: &[u8], arena: &Tree, id: NodeId) -> bool {
     match expr_view(arena, id) {
         ExprView::Negated(operand) => is_number_with(source, arena, operand, false),
@@ -912,6 +1122,7 @@ fn is_real_part(source: &[u8], arena: &Tree, id: NodeId) -> bool {
     }
 }
 
+#[total]
 fn check_complex_value(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError> {
     match expr_view(arena, id) {
         ExprView::Sum { left, right, start } => {
@@ -925,6 +1136,7 @@ fn check_complex_value(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), Pa
     }
 }
 
+#[total]
 fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(), ParseError> {
     let mut offset = 0;
     while offset < widen(keys.len) {
@@ -936,20 +1148,33 @@ fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(),
     Ok(())
 }
 
-fn mark(marks: &mut [bool], id: NodeId) {
+#[total]
+fn mark(marks: &mut [bool], id: NodeId)
+    ensures keeps { reach.Keeps marks.old marks.new }
+    ensures effect {
+        (id.field-0 < length marks.old → marks.new ≡ set marks.old id.field-0 true) ×
+        (length marks.old ≤ id.field-0 → marks.new ≡ marks.old)
+    }
+{
     let index = widen(id.0);
     if index < marks.len() {
         marks[index] = true;
     }
 }
 
-fn mark_optional(marks: &mut [bool], id: Option<NodeId>) {
+#[total]
+fn mark_optional(marks: &mut [bool], id: Option<NodeId>)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     if let Some(node) = id {
         mark(marks, node);
     }
 }
 
-fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList) {
+#[total]
+fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     let mut offset = 0;
     while offset < widen(list.len) {
         if let Some(id) = list_item(arena, list, offset) {
@@ -959,19 +1184,28 @@ fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList) {
     }
 }
 
-fn mark_module(arena: &Tree, marks: &mut [bool], module: &Mod) {
+#[total]
+fn mark_module(arena: &Tree, marks: &mut [bool], module: &Mod)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match module {
         Mod::Module { body, .. } | Mod::Interactive { body } => mark_list(arena, marks, *body),
         Mod::Expression { .. } | Mod::FunctionType { .. } => {}
     }
 }
 
-fn mark_branches(arena: &Tree, marks: &mut [bool], body: NodeList, orelse: NodeList) {
+#[total]
+fn mark_branches(arena: &Tree, marks: &mut [bool], body: NodeList, orelse: NodeList)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     mark_list(arena, marks, body);
     mark_list(arena, marks, orelse);
 }
 
-fn mark_statement(arena: &Tree, marks: &mut [bool], stmt: &Stmt) {
+#[total]
+fn mark_statement(arena: &Tree, marks: &mut [bool], stmt: &Stmt)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match stmt {
         Stmt::FunctionDef { body, .. }
         | Stmt::AsyncFunctionDef { body, .. }
@@ -1019,23 +1253,32 @@ fn mark_statement(arena: &Tree, marks: &mut [bool], stmt: &Stmt) {
     }
 }
 
-fn mark_case(arena: &Tree, marks: &mut [bool], case: &MatchCase) {
+#[total]
+fn mark_case(arena: &Tree, marks: &mut [bool], case: &MatchCase)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     mark(marks, case.pattern);
     mark_list(arena, marks, case.body);
 }
 
-fn mark_handler(arena: &Tree, marks: &mut [bool], handler: &ExceptHandler) {
+#[total]
+fn mark_handler(arena: &Tree, marks: &mut [bool], handler: &ExceptHandler)
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match handler {
         ExceptHandler::ExceptHandler { body, .. } => mark_list(arena, marks, *body),
     }
 }
 
+#[total]
 fn visit_pattern(
     source: &[u8],
     arena: &Tree,
     marks: &mut [bool],
     pattern: &Pattern,
-) -> Result<(), ParseError> {
+) -> Result<(), ParseError>
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match pattern {
         Pattern::MatchValue { value } => check_complex_value(source, arena, *value),
         Pattern::MatchMapping { keys, patterns, .. } => {
@@ -1063,12 +1306,15 @@ fn visit_pattern(
     }
 }
 
+#[total]
 fn visit_kind(
     source: &[u8],
     arena: &Tree,
     marks: &mut [bool],
     kind: &NodeKind,
-) -> Result<(), ParseError> {
+) -> Result<(), ParseError>
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match kind {
         NodeKind::Mod(module) => mark_module(arena, marks, module),
         NodeKind::Stmt(stmt) => mark_statement(arena, marks, stmt),
@@ -1088,19 +1334,26 @@ fn visit_kind(
     Ok(())
 }
 
+#[total]
 fn visit_marked(
     source: &[u8],
     arena: &Tree,
     marks: &mut [bool],
     index: usize,
-) -> Result<(), ParseError> {
+) -> Result<(), ParseError>
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     match kind_at_index(arena, index) {
         Some(kind) => visit_kind(source, arena, marks, kind),
         None => Ok(()),
     }
 }
 
-fn fresh_marks(count: usize) -> Vec<bool> {
+#[total]
+fn fresh_marks(count: usize) -> Vec<bool>
+    ensures { length result ≡ count }
+    ensures empty { reach.Empty result }
+{
     let mut marks = Vec::new();
     let mut index = 0;
     while index < count {
@@ -1110,7 +1363,11 @@ fn fresh_marks(count: usize) -> Vec<bool> {
     marks
 }
 
-fn count_marked(marks: &[bool]) -> usize {
+#[total]
+fn count_marked(marks: &[bool]) -> usize
+    ensures { result ≡ reach.tally marks.now }
+    ensures bound { result ≤ length marks.now }
+{
     let mut count = 0;
     let mut index = 0;
     while index < marks.len() {
@@ -1122,7 +1379,11 @@ fn count_marked(marks: &[bool]) -> usize {
     count
 }
 
-fn scan_marked(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError> {
+#[total]
+fn scan_marked(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError>
+    ensures keeps { reach.Keeps marks.old marks.new }
+    ensures grows { reach.tally marks.old ≤ reach.tally marks.new }
+{
     let mut index = marks.len();
     while index > 0 {
         index -= 1;
@@ -1133,7 +1394,10 @@ fn scan_marked(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), Pa
     Ok(())
 }
 
-fn grow_marks(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError> {
+#[total]
+fn grow_marks(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError>
+    ensures keeps { reach.Keeps marks.old marks.new }
+{
     let mut before = count_marked(marks);
     let mut changed = true;
     while changed {
@@ -1145,6 +1409,7 @@ fn grow_marks(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), Par
     Ok(())
 }
 
+#[total]
 fn has_pattern(arena: &Tree) -> bool {
     let mut index = 0;
     while index < arena.nodes.len() {
@@ -1156,6 +1421,7 @@ fn has_pattern(arena: &Tree) -> bool {
     false
 }
 
+#[total]
 fn check_complex_parts(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
     if !has_pattern(arena) {
         return Ok(());
@@ -1320,6 +1586,19 @@ mod tests {
             text.push_str("j\n");
             text
         }));
+    }
+
+    #[test]
+    fn decimal_limit_ignores_separators_and_reports_the_first_long_number() {
+        let mut text = digits(4299, '1');
+        text.push_str("_2\n");
+        assert!(accepted(&text));
+        let start = text.len() + 4;
+        text.push_str(&digits(4300, '1'));
+        text.push_str("_2\n");
+        text.push_str(&digits(4301, '1'));
+        text.push('\n');
+        assert!(refused_at(&text, start));
     }
 
     #[test]

@@ -1,0 +1,156 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌+◌, ◌-◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Init.Prelude use Option-none-con as none
+from ml.SeedbedPython.FunsPart001 use debug-pair, debug-end, after, add-literal, singleton_seq, seq-insert_in_front,
+    add-list, add_with_range, closed-07836c1086ad as one
+from ml.SeedbedPython.Types use LiteralKind-str-con as str
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser, Goal, Store
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, Literal, Ranged
+from Rattle.seedbed_python.specs.Arena use word_code, Native
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Constants use done, accept, accepted, next_token
+from Rattle.seedbed_python.specs.Extend use Front, code as ids
+from Rattle.seedbed_python.specs.FieldInfo use End, After
+from Rattle.seedbed_python.specs.FileTail use values, deref, hit
+from Rattle.seedbed_python.specs.Items use access, vector_item, decrement
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.Singletons use Nodes as Single
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringTrim use before, taken, skipped
+from Rattle.seedbed_python.specs.Trace use Run as Pure
+from RattleGenerated.Prelude use List, Some, None, length
+from native.Decide use dec_lt
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev pub Return : Type 0
+Return = Word → model.Parser → Run match_code
+
+abbrev left : Count → model.TextRange → model.TextRange
+left n t = record { start = t.start; end = n }
+
+abbrev cut : Count → Pure index_code
+cut n = before index_code 0 (count n) (UScalar-sub {ty = UScalarTy-Usize-con} n one)
+    (returned ⦃cα = index_code⦄ n)
+
+cut_value : (n : Count) → Returns index_code count (cut n) (count n - 1)
+cut_value n =
+    let l = UScalar-sub {ty = UScalarTy-Usize-con} n one in
+    let r = returned ⦃cα = index_code⦄ n in
+    elim (dec_lt 0 (count n)) [
+      | yes more ↦
+          let a = decrement n more in
+          (a.0, taken index_code 0 (count n) l r more ∙ a.1, a.2)
+      | no zero ↦ (n, skipped index_code 0 (count n) l r zero, grind only (zero))
+    ]
+
+mod _ (k : Return) (y : Word) (range : model.TextRange) where
+  abbrev join : model.NodeList → model.Parser → Run match_code
+  join l s = attempt word_code match_code k
+      (add_with_range s (model.NodeKind-Expr-con (model.Expr-joined_str-con l)) range)
+
+  abbrev save : model.Parser → Vec Word → Run match_code
+  save s w = attempt model.NodeList-coded match_code join (add-list s (Vec-deref ⦃cT = word_code⦄ w))
+
+  abbrev push : Word → model.Parser → Vec Word → Run match_code
+  push x s v = bind ⦃cα = ids⦄ ⦃cβ = state_code step_code⦄
+      (seq-insert_in_front x (Vec-deref ⦃cT = word_code⦄ v)) (save s)
+
+  abbrev pair : Word → model.Parser → Run match_code
+  pair x s = bind ⦃cα = ids⦄ ⦃cβ = state_code step_code⦄ (singleton_seq y) (push x s)
+
+  abbrev make : model.Parser → Count → Count → Run match_code
+  make s e p = attempt word_code match_code pair
+      (add-literal s (record { range = record { start = p; end = e }; kind = str }) none)
+
+mod _ (k : Return) (src : Bytes) (s : model.Parser) (y : Word) where
+  abbrev text : Count → model.Token → Count → Run match_code
+  text n t e = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+      (after src t.range.start) (make k y (left n t.range) s e)
+
+  abbrev read : Count → model.Token → Run match_code
+  read n t = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (cut n) (text n t)
+
+  abbrev at : Count → Count → Run match_code
+  at p n = bind ⦃cα = model.Token-coded⦄ ⦃cβ = state_code step_code⦄ (access model.Token-coded s.tokens p) (read n)
+
+  abbrev pub run : Count → Count → model.Field → Run match_code
+  run p q v = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (debug-end src s q v) (at p)
+
+abbrev Last : ℕ → rt.text-TextRange → rt.tree-NodeList → Goal
+Last j span l old new r = (out : Native) × Ranged old new (rt.tree-NodeKind.Expr (rt.tree-Expr.JoinedStr l)) span out ×
+    Passed (done r (j + 1)) r new new out
+
+abbrev Both : Parser → Parser → ℕ → rt.text-TextRange → Id → NativeStep → Id → Type 0
+Both mid new j span id r x = (v : Nodes) × Single id v × (w : Nodes) × Front x v w × Store w (Last j span) mid new r
+
+abbrev pub Debug : List ℕ → Parser → Parser → ℕ → ℕ → rt.parser-string-Field → Id → NativeStep → Type 0
+Debug xs old new i j field id r = (n : ℕ) × End xs old j field n × (t : rt.token-Token) ×
+    (get_elem? old.tokens i ≡ Some t) × (p : ℕ) × After xs t.range.start p × (mid : Parser) × (out : Native) ×
+    Literal old mid (record { range = record { start = p; end = n - 1 }; kind = rt.tree-LiteralKind.Str }) None out ×
+    Passed (Both mid new j (record { start = t.range.start; end = n }) id r) r new mid out
+
+pub compare : (xs : List ℕ) (old new : Parser) (i j : ℕ) (field : rt.parser-string-Field) (id : Id) (r : NativeStep) →
+    Debug xs old new i j field id r → (src : Bytes) (s : model.Parser) (y : Word) (p q : Count) (v : model.Field) →
+    xs ≡ source src → old ≡ project.parser-Parser s → id ≡ project.tree-NodeId y → i ≡ count p → j ≡ count q →
+    field ≡ project.parser-string-Field v → (k : Return) →
+    ((x : Word) (u : model.Parser) → new ≡ project.parser-Parser u → done r (j + 1) (project.tree-NodeId x) →
+        Agrees match_code hit (k x u) r new) → Agrees match_code hit (run k src s y p q v) r new
+unfolding Literal Add Ranged
+compare xs old new i j field id r h src s y p q v bytes same key pos end eq k next =
+    let f = project.tree-NodeId in
+    let tok = vector_item model.Token-coded project.token-Token s.tokens p
+        (grind only (get_elem?-eq-none, same, pos, h.3)) in
+    with_value index_code count match_code hit _ (at k src s y p) h.0 r new (h.1 src s q v bytes same end eq) (λ n stop.
+      with_value model.Token-coded project.token-Token match_code hit _ (read k src s y n) h.2 r new
+          (tok.0, tok.1, grind only (tok.2, pos, same, h.3)) (λ t token.
+        let span : rt.text-TextRange = record { start = h.2.range.start; end = h.0 } in
+        let range = left n t.range in
+        let range_eq : span ≡ project.text-TextRange range = λ u. record { start = (token u).range.start; end = stop u } in
+        with_value index_code count match_code hit (cut n) (text k src s y n t) (h.0 - 1) r new
+            (subst (Returns index_code count (cut n)) (λ u. sym stop u - 1) (cut_value n)) (λ e last.
+          with_value index_code count match_code hit (after src t.range.start) (make k y range s e) h.4 r new
+              (h.5 src t.range.start bytes (λ u. (token u).range.start)) (λ b start.
+            let lit : model.seedbed_python-tree-Literal = record { range = record { start = b; end = e }; kind = str } in
+            chain word_code match_code (pair k y range) f hit h.6 new r (Both h.6 new j span id r)
+                (add-literal s lit none) h.7 (h.8 s lit none same
+                    (λ u. record { range = record { start = start u; end = last u }; kind = rt.tree-LiteralKind.Str }) refl)
+                h.9 (λ x a mid z.
+              with_value ids values match_code hit (singleton_seq y) (push k y range x a)
+                  z.0 r new (z.1.1 y key) (λ rest names.
+                let vs = Vec-deref ⦃cT = word_code⦄ rest in
+                with_value ids values match_code hit (seq-insert_in_front x vs) (save k y range a)
+                    z.2 r new (z.3.1 x vs refl (names ∙ deref rest)) (λ w list.
+                  let c = z.4 in
+                  let ys = Vec-deref ⦃cT = word_code⦄ w in
+                  chain model.NodeList-coded match_code (join k y range) project.tree-NodeList hit c.0 new r
+                      (λ l. Last j span l c.0 new r) (add-list a ys) c.1 (c.2 a ys mid (list ∙ deref w)) c.3
+                      (λ l d state joined.
+                        let kind = model.NodeKind-Expr-con (model.Expr-joined_str-con l) in
+                        chain word_code match_code k f hit new new r (done r (j + 1)) (add_with_range d kind range)
+                            joined.0 (joined.1 d kind range state refl range_eq) joined.2 next))))))))
+
+abbrev pub Pair : List ℕ → Parser → Parser → rt.parser-string-Template → Id → NativeStep → Type 0
+Pair xs old new t id r = (src : Bytes) (s : model.Parser) (v : model.Template) (y : Word) → xs ≡ source src →
+    old ≡ project.parser-Parser s → t ≡ project.parser-string-Template v → id ≡ project.tree-NodeId y →
+    Agrees match_code hit (debug-pair src s v y) r new
+
+pub debug_pair_model : (xs : List ℕ) (old new : Parser) (t : rt.parser-string-Template) (id : Id) (r : NativeStep) →
+    t.close < length old.tokens → Debug xs old new t.«open» t.close t.field id r → Pair xs old new t id r
+debug_pair_model xs old new t id r bound h src s v y bytes same eq key =
+    let step = next_token s v.close (grind only (bound, same, eq)) in
+    compare xs old new t.«open» t.close t.field id r h src s y v.open' v.close v.field bytes same key
+        (λ u. (eq u).«open») (λ u. (eq u).close) (λ u. (eq u).field) (accept v.close one)
+        (accepted v.close one (t.close + 1) r new (step.0, step.1, grind only (eq, step.2)))

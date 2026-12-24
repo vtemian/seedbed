@@ -5,10 +5,52 @@ import sys
 from pathlib import Path
 
 import gen_dispatch
+import gen_parser_frames
 import gen_tree
 import gen_xid
 
 ROOT = Path(__file__).resolve().parent.parent / "rattle"
+
+
+def list_contract(tree: str, method: str, field: str) -> str:
+    start = tree.index(f"    pub fn push_{method}(")
+    body = tree.index(" {", start)
+    return f"""{tree[:start]}    #[total]
+{tree[start:body]}
+        ensures {{
+            let n = length self.old.{field} in
+            elim result [
+              | Ok span ↦ (span.start ≡ n) × (span.len ≡ length items.now) ×
+                  (n + length items.now < 4294967296) ×
+                  (self.new ≡ record self.old {{ {field} = self.old.{field} ++ items.now }})
+              | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ n + length items.now) ×
+                  (self.new ≡ record self.old {{
+                      {field} = self.old.{field} ++ take (4294967296 - n) items.now
+                  }})
+            ]
+        }}
+    {{{tree[body + 2:]}"""
+
+
+def tree_contracts(tree: str) -> str:
+    tree = list_contract(tree, "list", "lists")
+    tree = list_contract(tree, "identifiers", "identifiers")
+    tree = list_contract(tree, "optional_list", "optional_lists")
+    tree = list_contract(tree, "cmp_operators", "cmp_operators")
+    push = "    pub fn push(&mut self, node: Node) -> Result<NodeId, ParseError>"
+    before, after = tree.split(push + " {")
+    return f"""{before}    #[total]
+{push}
+        ensures {{
+            elim result [
+              | Ok id ↦ (id.field-0 ≡ length self.old.nodes) ×
+                  (length self.old.nodes < 4294967296) ×
+                  (self.new ≡ record self.old {{ nodes = self.old.nodes ++ [ node ] }})
+              | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ length self.old.nodes) ×
+                  (self.new ≡ self.old)
+            ]
+        }}
+    {{{after}"""
 
 
 def outputs() -> dict[Path, str]:
@@ -16,11 +58,15 @@ def outputs() -> dict[Path, str]:
     tree = gen_tree.Renderer(definitions).render("#![dialect(Rust)]")
     fields = gen_tree.FieldsRenderer(definitions).render(set())
     dispatch = ROOT / "src/parser/dispatch.rt"
+    dispatch_text, _, _ = gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))
     return {
-        ROOT / "src/lexer/xid.rt": gen_xid.render(),
-        ROOT / "src/tree.rt": gen_tree.format_rust(tree),
+        ROOT / "src/lexer/xid.rt": gen_xid.render().replace("pub(super) fn ", "#[total]\npub(super) fn "),
+        ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
-        dispatch: gen_dispatch.generate(dispatch),
+        dispatch: dispatch_text.replace(
+            gen_parser_frames.CLAUSE,
+            gen_parser_frames.CLAUSE + "\n        total_if { ⊤ }\n        " + gen_parser_frames.GUARD,
+        ),
     }
 
 

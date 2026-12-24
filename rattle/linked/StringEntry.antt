@@ -1,0 +1,148 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Prelude use Bool-not, Bool-beq
+from ml.Proofs.Parser.LiteralPatternTotal use literal-strings-eq_def
+from ml.Proofs.Parser.StringsStep use strings_dispatch_eq, parse-strings-eq
+from ml.Proofs.Parser.TotalA use strings-raw-eq_def, atom-strings-eq_def
+from ml.SeedbedPython.FunsPart001 use single-string, parse-string, seedbed_python-parser-at as at, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use parse-strings
+from ml.SeedbedPython.FunsPart024 use strings-raw, strings_full, atom-strings, literal-strings
+from ml.SeedbedPython.Types use Memoized-strings-con as key, TokenKind-String-con as plain, TokenKind-fstring_start-con as fs
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.AtomGate use Clear, Alone, Start, Supported, token, stop
+from Rattle.seedbed_python.specs.ChildNode use Exact
+from Rattle.seedbed_python.specs.ColdMemo use Saved
+from Rattle.seedbed_python.specs.Conditions use unless, absent
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done, probe, consume, settle
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.Ordered use Evidence, Plan, leaf, prove
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Steps use Passed
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringFallback use Full, Input
+from Rattle.seedbed_python.specs.TokenChoice use choose, chosen, rejected, resolve
+from RattleGenerated.Prelude use List, Ok, ◌⊎◌, inl, inr
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev ahead : model.Parser → Count → Run
+ahead s p = choose Bool-coded s p plain (done false)
+    (bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (at s p fs) (λ b. done (Bool-not (Bool-beq b true))))
+
+isolated : (s : model.Parser) (p : Count) → Test (single-string s p) (Alone (project.parser-Parser s) (count p))
+isolated s p =
+    let old = project.parser-Parser s in
+    let i = count p in
+    let step = UScalar-add {ty = UScalarTy-Usize-con} p one in
+    let tail = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ step (ahead s) in
+    let split : Has old.tokens i rt.String ⊎ ¬ Has old.tokens i rt.String = grind in
+    elim split [
+      | inl seen ↦
+          let q = consume s p plain seen in
+          let a = unless (probe s q.0 plain) (absent (probe s q.0 fs)) in
+          let next = subst (λ n. (a.0 ≡ true) ↔ Clear old n) (sym q.2) a.2 in
+          (a.0, chosen Bool-coded s p plain tail (done false) seen ∙
+              follow index_code Bool-coded step q.0 (ahead s) a.0 q.1 a.1,
+           (λ h. (seen, next.0 h), λ h. next.1 h.1))
+      | inr away ↦ (false, rejected Bool-coded s p plain tail (done false) away, grind only away)
+    ]
+
+abbrev pub Single : Parser → ℕ → Bool → Type 0
+Single old i b = ((b ≡ true) ↔ Alone old i) × ((s : model.Parser) (p : Count) →
+    old ≡ project.parser-Parser s → i ≡ count p → single-string s p ≡ done b)
+
+pub single_string_model : (old : Parser) (i : ℕ) (b : Bool) → ((b ≡ true) ↔ Alone old i) → Single old i b
+single_string_model old i b h = (h, λ s p same pos.
+    let a = isolated s p in
+    let iff = subst (λ P. P) (λ j. (b ≡ true) ↔ Alone (same j) (pos j)) h in
+    let v = settle a b iff in v.1 ∙ ap done (sym v.2))
+
+abbrev P : Domain
+P xs old i d = ¬ Alone old i → Input xs old i d
+
+abbrev pub Raw : Evidence
+Raw = Claim word_code project.tree-NodeId strings-raw P
+
+pub strings_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) (b : Bool) →
+    Single old i b → ((b ≡ true) × Exact parse-string xs old new i d r) ⊎
+    ((b ≡ false) × Full xs old new i d r) → Raw xs old new i d r
+strings_raw_model xs old new i d r b check h ready src s p k text same pos budget =
+    let c = state_code step_code in
+    let branch = resolve c (single-string s p) (parse-string src s p k) (strings_full src s p k)
+        {P = b ≡ true} (b, check.1 s p same pos, grind) in
+    let eq = strings-raw-eq_def src s p k in
+    elim h [
+      | inl fast ↦
+          let a = fast.1 src s p k text same pos budget in
+          (a.0, eq ∙ branch true (grind only fast.0) ∙ a.1, a.2)
+      | inr slow ↦
+          let input = ready (λ alone. absurd (grind only (check.0.1 alone, slow.0))) in
+          let a = slow.1 input src s p k text same pos budget in
+          (a.0, eq ∙ branch false (grind only slow.0) ∙ a.1, a.2)
+    ]
+
+abbrev pub Dispatch : memo.Contract
+Dispatch = memo.Dispatch key P
+
+pub dispatch_strings : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
+    (r : NativeStep) → (name ≡ project.parser-Memoized key → Raw xs old new i d r) →
+    Dispatch xs old new i d name r
+dispatch_strings = memo.dispatch key P strings-raw (λ j src s p b. strings_dispatch_eq src s p b j)
+
+abbrev pub Lookup : memo.Contract
+Lookup = memo.Lookup key P
+
+pub lookup_strings : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e →
+    ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+        Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
+lookup_strings = memo.lookup key P
+
+abbrev pub Enabled : Domain
+Enabled = memo.Enabled key P
+
+abbrev pub Strings : Evidence
+Strings = memo.Parse key P parse-strings
+
+pub strings_entry_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (memo.entry key P).2 xs old new i d r → Strings xs old new i d r
+strings_entry_model = memo.parse key P parse-strings parse-strings-eq
+
+abbrev pub Active : Domain
+Active xs old i d = Supported old i d ⊎ (Start old i → Enabled xs old i d)
+
+abbrev strings : Plan
+strings = token model.TokenKind-String-con (leaf parse-strings)
+    (token model.TokenKind-fstring_start-con (leaf parse-strings)
+      (token model.TokenKind-tstring_start-con (leaf parse-strings) stop))
+
+abbrev pub Atom : Evidence
+Atom xs old new i d r = Active xs old i d → Exact atom-strings xs old new i d r
+
+pub atom_strings_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Active xs old i d → strings.1 xs old new i d r) → Atom xs old new i d r
+atom_strings_model xs old new i d r h ready =
+    prove atom-strings strings (λ j src s p b. atom-strings-eq_def src s p b j) xs old new i d r (h ready)
+
+abbrev pub Literal : Evidence
+Literal xs old new i d r = Active xs old i d → Exact literal-strings xs old new i d r
+
+pub literal_strings_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Active xs old i d → strings.1 xs old new i d r) → Literal xs old new i d r
+literal_strings_model xs old new i d r h ready =
+    prove literal-strings strings (λ j src s p b. literal-strings-eq_def src s p b j) xs old new i d r (h ready)

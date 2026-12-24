@@ -1,0 +1,99 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use shape_of, template-list
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.NodeText use Read, exact
+from Rattle.seedbed_python.specs.Results use Word, Widen, Returns
+from Rattle.seedbed_python.specs.Storage use index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use Option, Some, None
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Shape : Type 0
+Shape = rt.parser-action-Shape
+
+abbrev shape : rt.text-TextRange → rt.tree-NodeKind → Shape
+shape range (rt.tree-NodeKind.Expr (rt.tree-Expr.Constant x y)) =
+    rt.parser-action-Shape.Constant (record { range = range; kind = x.kind }) y
+shape _ (rt.tree-NodeKind.Expr (rt.tree-Expr.JoinedStr xs)) = rt.parser-action-Shape.Joined xs
+shape _ _ = rt.parser-action-Shape.Other
+
+abbrev pick : model.TextRange → model.NodeKind → Run model.Shape-coded
+pick range (model.NodeKind-Expr-con (model.Expr-Constant-con x y)) =
+    returned ⦃cα = model.Shape-coded⦄ (model.Shape-Constant-con (record { range = range; kind = x.kind }) y)
+pick _ (model.NodeKind-Expr-con (model.Expr-joined_str-con xs)) = returned ⦃cα = model.Shape-coded⦄ (model.Shape-joined-con xs)
+pick _ _ = returned ⦃cα = model.Shape-coded⦄ model.Shape-other-con
+
+on_kind : (r : model.TextRange) (k : model.NodeKind) → Returns model.Shape-coded project.parser-action-Shape
+    (pick r k) (shape (project.text-TextRange r) (project.tree-NodeKind k))
+on_kind r (model.NodeKind-Expr-con (model.Expr-Constant-con x y)) =
+    (model.Shape-Constant-con (record { range = r; kind = x.kind }) y, refl, refl)
+on_kind _ (model.NodeKind-Expr-con (model.Expr-joined_str-con xs)) = (model.Shape-joined-con xs, refl, refl)
+on_kind _ _ = (model.Shape-other-con, refl, refl)
+
+abbrev Check : rt.tree-Node → Shape → Type 0
+Check x out = out ≡ shape x.range x.kind
+
+abbrev Translated : rt.parser-Parser → rt.tree-NodeId → Shape → Type 0
+Translated old id out = (s : model.Parser) (x : Word) → old ≡ project.parser-Parser s → id ≡ project.tree-NodeId x →
+    Returns model.Shape-coded project.parser-action-Shape (shape_of s x) out
+
+translate : (old : rt.parser-Parser) (id : rt.tree-NodeId) (out : Shape) (i : ℕ) →
+    Widen id.field-0 i → Read rt.parser-action-Shape.Other Check old.arena.nodes i out → Translated old id out
+translate old id out i wide h s x same key =
+    let j = wide x (λ k. (key k).field-0) in
+    let a = exact model.Shape-coded model.Shape-other-con (λ n. pick n.range n.kind) s project.parser-action-Shape Check
+        (λ n _ eq. let z = on_kind n.range n.kind in (z.0, z.1, eq ∙ z.2)) j.0 out
+        (subst (λ P. P) (λ k. Read rt.parser-action-Shape.Other Check (same k).arena.nodes (j.2 k) out) h) in
+    (a.0, follow index_code model.Shape-coded _ j.0 _ a.0 j.1 a.1, a.2)
+
+abbrev pub Classify : rt.parser-Parser → rt.tree-NodeId → Shape → Type 0
+Classify old id out = Translated old id out × Read rt.parser-action-Shape.Other Check old.arena.nodes id.field-0 out
+
+pub shape_model : (old : rt.parser-Parser) (id : rt.tree-NodeId) (out : Shape) (i : ℕ) →
+    Widen id.field-0 i → i ≡ id.field-0 → Read rt.parser-action-Shape.Other Check old.arena.nodes i out →
+    Classify old id out
+shape_model old id out i wide eq h = (translate old id out i wide h,
+    subst (λ j. Read rt.parser-action-Shape.Other Check old.arena.nodes j out) eq h)
+
+abbrev code : Coded (Maybe model.NodeList)
+code = Option-coded ⦃cα = model.NodeList-coded⦄
+
+abbrev Lists : Type 0
+Lists = Option rt.tree-NodeList
+
+abbrev view : Maybe model.NodeList → Lists
+view = project.optional project.tree-NodeList
+
+abbrev template : rt.tree-NodeKind → Lists
+template (rt.tree-NodeKind.Expr (rt.tree-Expr.TemplateStr xs)) = Some xs
+template _ = None
+
+abbrev select : model.NodeKind → Run code
+select (model.NodeKind-Expr-con (model.Expr-template_str-con xs)) = returned ⦃cα = code⦄ (some xs)
+select _ = returned ⦃cα = code⦄ none
+
+on_template : (k : model.NodeKind) → Returns code view (select k) (template (project.tree-NodeKind k))
+on_template (model.NodeKind-Expr-con (model.Expr-template_str-con xs)) = (some xs, refl, refl)
+on_template _ = (none, refl, refl)
+
+abbrev Found : rt.tree-Node → Lists → Type 0
+Found x out = out ≡ template x.kind
+
+abbrev pub Template : rt.parser-Parser → rt.tree-NodeId → Lists → Type 0
+Template old id out = (s : model.Parser) (x : Word) → old ≡ project.parser-Parser s → id ≡ project.tree-NodeId x →
+    Returns code view (template-list s x) out
+
+pub template_model : (old : rt.parser-Parser) (id : rt.tree-NodeId) (out : Lists) (i : ℕ) →
+    Widen id.field-0 i → Read None Found old.arena.nodes i out → Template old id out
+template_model old id out i wide h s x same key =
+    let j = wide x (λ k. (key k).field-0) in
+    let a = exact code none (λ n. select n.kind) s view Found
+        (λ n _ eq. let z = on_template n.kind in (z.0, z.1, eq ∙ z.2)) j.0 out
+        (subst (λ P. P) (λ k. Read None Found (same k).arena.nodes (j.2 k) out) h) in
+    (a.0, follow index_code code _ j.0 _ a.0 j.1 a.1, a.2)

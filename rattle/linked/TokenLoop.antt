@@ -1,0 +1,99 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con as next, ControlFlow-break-con as stop
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded,
+    Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Init.Core use ite-eq_left
+from ml.Init.Prelude use PUnit-coded, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart023 use lex_step, close-field-match_1
+from ml.SeedbedPython.FunsPart024 use tokenize, tokenize-loop, tokenize-loop-eq_def
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, closed-73eb0929e304 as Pair,
+    closed-00febc3eacdf as Output, closed-a41e48a479dd as Flow, closed-61a308bdb7f1 as flow
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+use Rattle.seedbed_python.specs.LexStep as step
+from Rattle.seedbed_python.specs.ByteTests use source, byte
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Declaration use Initial
+from Rattle.seedbed_python.specs.Finish use end
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.Items use slice_size
+from Rattle.seedbed_python.specs.Restore use Fits
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Storage use count
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.TokenErrors use Native, Run, tokens, observe, residual, error, passed
+from Rattle.seedbed_python.specs.Trace use split, unique, OnReturn
+from RattleGenerated.Prelude use List, Ok, Err, length
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev pub History : ℕ → List ℕ → State → Type 0
+History zero xs s = Initial xs s
+History (suc n) xs t = (s : State) × History n xs s × Fits s × s.pos < length xs × s.pos < t.pos ×
+    step.Step xs s t (Ok tt)
+
+abbrev pub Covered : List ℕ → Type 0
+Covered xs = (n : ℕ) (s : State) → History n xs s → Fits s → s.pos < length xs → step.Covered xs s
+
+abbrev pub Live : List ℕ → State → Type 0
+Live xs s = (n : ℕ) × History n xs s × ((src : Bytes) → xs ≡ source src → (z : Output) →
+    tokenize src ≡ returned ⦃cα = tokens⦄ z →
+    (x : model.Lexer) × (s ≡ project.lexer-Lexer x) × (tokenize-loop src x ≡ returned ⦃cα = tokens⦄ z))
+
+abbrev pub Match : List ℕ → Native → Type 0
+Match xs r = (src : Bytes) → xs ≡ source src → OnReturn tokens observe (tokenize src) r
+
+abbrev branch : Bytes → model.Lexer → Flow → Run
+branch src s cf = close-field-match_1 (λ _. Run) cf (λ _. tokenize-loop src s)
+    (Result-from_residual _ ⦃cT = model.closed-edbd47e961e3⦄ ⦃cF = model.LexError-coded⦄ model.closed-4bf015ba2bdc)
+
+abbrev after : Bytes → Pair → Run
+after src v = bind ⦃cα = flow⦄ ⦃cβ = tokens⦄
+    (Result-branch ⦃cT = PUnit-coded {0}⦄ ⦃cE = model.LexError-coded⦄ v.0) (branch src v.1)
+
+abbrev body : Bytes → model.Lexer → Run
+body src x = bind ⦃cα = code⦄ ⦃cβ = tokens⦄ (lex_step src x) (after src)
+
+enter : (src : Bytes) (x : model.Lexer) → count x.pos < count (end src) → tokenize-loop src x ≡ body src x
+enter src x lt =
+    let i = count x.pos in
+    let j = count (end src) in
+    tokenize-loop-eq_def src x ∙ ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j)
+        (to_lt i j lt) Run (Aeneas-Std-Result-coded ⦃cα = tokens⦄) (body src x) _
+
+iteration : (xs : List ℕ) (s t : State) (r : checked.Native) → Live xs s → Fits s → s.pos < length xs →
+    step.Step xs s t r → (src : Bytes) → xs ≡ source src → (z : Output) →
+    tokenize src ≡ returned ⦃cα = tokens⦄ z →
+    (q : Pair) × ((r, t) ≡ view q) × (after src q ≡ returned ⦃cα = tokens⦄ z)
+unfolding step.Match
+iteration xs s t r live fits inside call src same z path =
+    let a = live.2 src same z path in
+    let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+    let eq = enter src a.0 (grind only (a.1, size, inside)) in
+    let q = split code tokens (lex_step src a.0) (after src) z (sym eq ∙ a.2) in
+    (q.0, call.1 fits src a.0 same a.1 q.0 q.1, q.2)
+
+pub advance : (xs : List ℕ) (s t : State) → Live xs s → Fits s → s.pos < length xs → s.pos < t.pos →
+    step.Step xs s t (Ok tt) → Live xs t
+advance xs s t live fits inside moved call =
+    (suc live.0, (s, live.1, fits, inside, moved, call), λ src same z path.
+        let q = iteration xs s t (Ok tt) live fits inside call src same z path in
+        let hit = passed q.0.0 (λ i. (q.1 i).0) in
+        let eq = ap (λ v. after src (v, q.0.1)) hit.1 ∙
+            bind_tc_ok Flow flow Output tokens (next hit.0) (branch src q.0.1) in
+        (q.0.1, (λ i. (q.1 i).1), sym eq ∙ q.2))
+
+pub failed : (xs : List ℕ) (s t : State) (e : rt.error-LexError) → Live xs s → Fits s → s.pos < length xs →
+    step.Step xs s t (Err e) → Match xs (Err e)
+failed xs s t e live fits inside call src same z path =
+    let q = iteration xs s t (Err e) live fits inside call src same z path in
+    let bad = error q.0.0 e (λ i. (q.1 i).0) in
+    let eq = ap (λ v. after src (v, q.0.1)) bad.1 ∙
+        bind_tc_ok Flow flow Output tokens (stop (failure bad.0)) (branch src q.0.1) ∙ residual bad.0 in
+    ap Err bad.2 ∙ ap observe (unique tokens (failure bad.0) z (sym eq ∙ q.2))

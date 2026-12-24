@@ -1,0 +1,97 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Core use Aeneas-Std-core-option-Option-is_some as present
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Data use Bool, Bool-coded, true, false, Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con
+from ml.SeedbedPython.FunsPart001 use parse_t_lookahead, followed_by_lookahead, parse-lambda-kwds,
+    seedbed_python-parser-lambda-optional-kwds as optional
+from ml.SeedbedPython.Types use closed-cbb5373f4fed as Found
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.LambdaFollow use Kwds
+from Rattle.seedbed_python.specs.LookaheadRules use Look, Native, found, view
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Option, Some, None, Result, Ok
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Cases : {A B : Type 0} → Result B rt.error-ParseError → B → (A → B) → Option A → Type 0
+Cases {A} r absent f x = (x ≡ None → r ≡ Ok absent) × ((v : A) → x ≡ Some v → r ≡ Ok (f v))
+
+abbrev Flag : Type 0
+Flag = Result Bool rt.error-ParseError
+
+abbrev test : Found → model.Parser → Run Bool-coded
+test x s = returned ⦃cα = state_code (code Bool-coded)⦄ (success (present x), s)
+
+flag : (r : Flag) (new : Parser) (x : Found) (s : model.Parser) →
+    new ≡ project.parser-Parser s → Cases r false (λ _. true) (view x) →
+    Agrees Bool-coded (λ b. b) (test x s) r new
+flag r new Option-none-con s same h = ((success false, s), refl, λ j. (h.0 refl j, same j))
+flag r new (Option-some-con v) s same h =
+    ((success true, s), refl, λ j. (h.1 (project.parser-Hit (λ _. tt) v) refl j, same j))
+
+abbrev pub Follow : Parser → Parser → ℕ → ℕ → Flag → Type 0
+Follow old new i d r = (src : Bytes) (s : model.Parser) (p b : Count) →
+    old ≡ project.parser-Parser s → i ≡ count p → d ≡ count b →
+    Agrees Bool-coded (λ x. x) (followed_by_lookahead src s p b) r new
+
+pub follow_model : (old new : Parser) (i d : ℕ) (r : Flag) (v : Native) → Look old new i d v →
+    Passed (Cases r false (λ _. true)) r new new v → Follow old new i d r
+follow_model old new i d r v look h src s p b same pos budget =
+    chain found Bool-coded test view (λ x. x) new new r (Cases r false (λ _. true)) (parse_t_lookahead src s p b) v
+        (look src s p b same pos budget) h (flag r new)
+
+abbrev pub Value : Type 0
+Value = Option rt.tree-NodeId × ℕ
+
+abbrev pub Output : Type 0
+Output = Result Value rt.error-ParseError
+
+abbrev pub pair : Coded (Maybe Word × Count)
+pair = Prod-coded (Maybe Word) ⦃cα = Option-coded ⦃cα = word_code⦄⦄ Count ⦃cβ = index_code⦄
+
+abbrev pub project_pair : Maybe Word × Count → Value
+project_pair x = (project.optional project.tree-NodeId x.0, count x.1)
+
+abbrev pub take : rt.parser-Hit rt.tree-NodeId → Value
+take h = (Some h.value, h.end)
+
+abbrev pub resume : Count → Match → model.Parser → Run pair
+resume p x s = elim x [
+  | Option-none-con ↦ returned ⦃cα = state_code (code pair)⦄ (success (Option-none-con, p), s)
+  | Option-some-con h ↦ returned ⦃cα = state_code (code pair)⦄ (success (Option-some-con h.value, h.end), s)
+]
+
+pub value : (i : ℕ) (p : Count) (r : Output) (new : Parser) → i ≡ count p →
+    (x : Match) (s : model.Parser) → new ≡ project.parser-Parser s → Cases r (None, i) take (hit x) →
+    Agrees pair project_pair (resume p x s) r new
+value i p r new pos Option-none-con s same h =
+    ((success (Option-none-con, p), s), refl, λ j. ((h.0 refl ∙ (λ t. Ok (None, pos t))) j, same j))
+value i p r new pos (Option-some-con x) s same h =
+    ((success (Option-some-con x.value, x.end), s), refl,
+        λ j. (h.1 (project.parser-Hit project.tree-NodeId x) refl j, same j))
+
+abbrev pub Keywords : List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
+Keywords xs old new i d r = (src : Bytes) (s : model.Parser) (p b : Count) →
+    xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → d ≡ count b →
+    Agrees pair project_pair (optional src s p b) r new
+
+pub optional_kwds_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) (v : NativeStep) →
+    Kwds xs old new i d v → Passed (Cases r (None, i) take) r new new v → Keywords xs old new i d r
+optional_kwds_model xs old new i d r v kwds h src s p b bytes same pos budget =
+    chain match_code pair (resume p) hit project_pair new new r (Cases r (None, i) take)
+        (parse-lambda-kwds src s p b) v (kwds src s p b bytes same pos budget) h (value i p r new pos)

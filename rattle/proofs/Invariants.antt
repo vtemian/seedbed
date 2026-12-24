@@ -1,13 +1,310 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use ℕ, min, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+use Rattle.seedbed_python.crate.given as parser_frames
 from Rattle.seedbed_python.crate.given use
+    tree-impl-Tree-push_list-given, tree-impl-Tree-push_identifiers-given,
+    tree-impl-Tree-push_optional_list-given, tree-impl-Tree-push_cmp_operators-given,
+    parser-significant_tokens-given, parser-same_text-given, parser-last_solid_end-given,
+    lexer-tokenize-given, lexer-ascii-ascii_block-given,
+    check-scan_digits-given, check-check_int_digits-given, check-check_stream-given,
     lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
+from Rattle.seedbed_python.specs.Names use Window
+from Rattle.seedbed_python.specs.Numbers use Digits, GroupPrefix, Zeros
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
+from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
+from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready
+from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
+from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
-from native.List use length
+from Rattle.seedbed_python.specs.Strings use Prefix as StringPrefix
+from Rattle.seedbed_python.specs.ParserInput use SamePrefix, filtered, loopIdx
+from Rattle.seedbed_python.specs use BlockPrefix, Dedents, Preserves
+from native.List use length, take
+from std.Bool use cond
+from std.List use List, ◌++◌
+from std.Path use ◌≡◌
+
+abbrev Copied : {A : Type 0} → List A → List A → List A → ℕ → Type 0
+Copied old items new i =
+    i ≤ length items × (length new ≡ length old + i) × length new ≤ 4294967296 ×
+    (new ≡ old ++ take i items)
+
+abbrev pub tree-impl-Tree-push_list {𝓁} : tree-impl-Tree-push_list-given {𝓁, _}
+tree-impl-Tree-push_list = record {
+  loop-index = λ now.
+      Copied now.args.self.old.lists now.items.now now.self.old.lists now.index;
+  loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub tree-impl-Tree-push_identifiers {𝓁} : tree-impl-Tree-push_identifiers-given {𝓁, _}
+tree-impl-Tree-push_identifiers = record {
+  loop-index = λ now.
+      Copied now.args.self.old.identifiers now.items.now now.self.old.identifiers now.index;
+  loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub tree-impl-Tree-push_optional_list {𝓁} : tree-impl-Tree-push_optional_list-given {𝓁, _}
+tree-impl-Tree-push_optional_list = record {
+  loop-index = λ now.
+      Copied now.args.self.old.optional_lists now.items.now now.self.old.optional_lists now.index;
+  loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub tree-impl-Tree-push_cmp_operators {𝓁} : tree-impl-Tree-push_cmp_operators-given {𝓁, _}
+tree-impl-Tree-push_cmp_operators = record {
+  loop-index = λ now.
+      Copied now.args.self.old.cmp_operators now.items.now now.self.old.cmp_operators now.index;
+  loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub parser-last_solid_end {𝓁} : parser-last_solid_end-given {𝓁, _}
+parser-last_solid_end = record {
+  loop-index = λ now.
+      let xs = now.state.now.tokens in
+      now.index ≤ length xs × (loopIdx xs now.index ≡ loopIdx xs (min now.args.end (length xs)));
+  loop-index-measure = λ now. now.index;
+}
+
+abbrev pub parser-same_text {𝓁} : parser-same_text-given {𝓁, _}
+parser-same_text = record {
+  loop-index = λ now. now.index ≤ length now.word.now ×
+      SamePrefix now.source.now now.range.start now.word.now now.index;
+  loop-index-measure = λ now. length now.word - now.index;
+}
+
+abbrev pub parser-significant_tokens {𝓁} : parser-significant_tokens-given {𝓁, _}
+parser-significant_tokens = record {
+  loop-index = λ now. now.index ≤ length now.tokens.now × length now.kept ≤ now.index ×
+      (now.kept ≡ filtered (take now.index now.tokens.now));
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-scan_digits {𝓁} : check-scan_digits-given {𝓁, _}
+check-scan_digits = record {
+  loop-pos = λ now. now.args.start ≤ now.pos × now.count ≤ now.pos - now.args.start ×
+      (now.args.start < now.pos → now.pos ≤ now.args.end) ×
+      Prefix now.source.now now.args.start now.pos now.count now.nonzero;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-check_int_digits {𝓁} : check-check_int_digits-given {𝓁, _}
+check-check_int_digits = record {
+  loop-index = λ now. now.index ≤ length now.tokens.now ×
+      DigitLimit now.source.now now.tokens.now now.index;
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-check_stream {𝓁} : check-check_stream-given {𝓁, _}
+check-check_stream = record {
+  loop-index = λ now. now.index ≤ length now.tokens.now ×
+      DigitLimit now.source.now now.tokens.now now.index × now.nest.depth ≤ now.index;
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-string_prefix {𝓁} : parser_frames.check-string_prefix-given {𝓁, _}
+check-string_prefix = record {
+  loop-pos = λ _. Unit {0};
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-check_mixed_bytes {𝓁} : parser_frames.check-check_mixed_bytes-given {𝓁, _}
+check-check_mixed_bytes = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-all_ascii {𝓁} : parser_frames.check-all_ascii-given {𝓁, _}
+check-all_ascii = record {
+  loop-pos = λ now. now.args.start ≤ now.pos × AsciiSpan now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-check_conversions {𝓁} : parser_frames.check-check_conversions-given {𝓁, _}
+check-check_conversions = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-hex_run {𝓁} : parser_frames.check-hex_run-given {𝓁, _}
+check-hex_run = record {
+  loop-offset = λ now. (now.pos ≡ now.args.from + now.offset) × now.offset ≤ now.args.count ×
+      (0 < now.offset → now.pos ≤ now.args.end);
+  loop-offset-measure = λ now. now.args.count - now.offset;
+}
+
+abbrev pub check-named_escape {𝓁} : parser_frames.check-named_escape-given {𝓁, _}
+check-named_escape = record {
+  loop-pos = λ _. Unit {0};
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-scan_escapes {𝓁} : parser_frames.check-scan_escapes-given {𝓁, _}
+check-scan_escapes = record {
+  loop-pos = λ _. Unit {0};
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-check_escapes {𝓁} : parser_frames.check-check_escapes-given {𝓁, _}
+check-check_escapes = record {
+  loop-index = λ now. now.nest.depth ≤ now.index;
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-check_aliases {𝓁} : parser_frames.check-check_aliases-given {𝓁, _}
+check-check_aliases = record {
+  loop-offset = λ _. Unit {0};
+  loop-offset-measure = λ now. now.args.names.len - now.offset;
+}
+
+abbrev pub check-scan_future_imports {𝓁} : parser_frames.check-scan_future_imports-given {𝓁, _}
+check-scan_future_imports = record {
+  loop-more = λ _. Unit {0};
+  loop-more-measure = λ now. cond now.more (now.args.body.len - now.index + 1) 0;
+}
+
+abbrev pub check-check_complex_keys {𝓁} : parser_frames.check-check_complex_keys-given {𝓁, _}
+check-check_complex_keys = record {
+  loop-offset = λ _. Unit {0};
+  loop-offset-measure = λ now. now.args.keys.len - now.offset;
+}
+
+abbrev pub check-mark_list {𝓁} : parser_frames.check-mark_list-given {𝓁, _}
+check-mark_list = record {
+  loop-offset = λ now. Keeps now.args.marks.old now.marks.old;
+  loop-offset-measure = λ now. now.args.list.len - now.offset;
+}
+
+abbrev pub check-fresh_marks {𝓁} : parser_frames.check-fresh_marks-given {𝓁, _}
+check-fresh_marks = record {
+  loop-index = λ now. now.index ≤ now.args.count × (length now.marks ≡ now.index) × Empty now.marks;
+  loop-index-measure = λ now. now.args.count - now.index;
+}
+
+abbrev pub check-count_marked {𝓁} : parser_frames.check-count_marked-given {𝓁, _}
+check-count_marked = record {
+  loop-index = λ now. now.index ≤ length now.marks.now × now.count ≤ now.index ×
+      (now.count ≡ marked now.marks.now now.index);
+  loop-index-measure = λ now. length now.marks - now.index;
+}
+
+abbrev pub check-scan_marked {𝓁} : parser_frames.check-scan_marked-given {𝓁, _}
+check-scan_marked = record {
+  loop-index = λ now. now.index ≤ length now.marks.old × Keeps now.args.marks.old now.marks.old;
+  loop-index-measure = λ now. now.index;
+}
+
+abbrev pub check-grow_marks {𝓁} : parser_frames.check-grow_marks-given {𝓁, _}
+check-grow_marks = record {
+  loop-changed = λ now. Keeps now.args.marks.old now.marks.old ×
+      (now.before ≡ tally now.marks.old) × now.before ≤ length now.marks.old;
+  loop-changed-measure = λ now. cond now.changed (length now.marks + 1 - now.before) 0;
+}
+
+abbrev pub check-has_pattern {𝓁} : parser_frames.check-has_pattern-given {𝓁, _}
+check-has_pattern = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.arena.nodes - now.index;
+}
+
+abbrev pub lexer-encoding-scan_run {𝓁} : parser_frames.lexer-encoding-scan_run-given {𝓁, _}
+lexer-encoding-scan_run = record {
+  loop-pos = λ now. RunPrefix now.source.now now.args.run now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-encoding-declared_name {𝓁} : parser_frames.lexer-encoding-declared_name-given {𝓁, _}
+lexer-encoding-declared_name = record {
+  loop-pos = λ now. now.hash < now.pos × now.pos ≤ now.args.end × Skipped now.source.now now.hash now.pos;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub lexer-indentation-scan_indentation {𝓁} : parser_frames.lexer-indentation-scan_indentation-given {𝓁, _}
+lexer-indentation-scan_indentation = record {
+  loop-scan = λ now. now.args.start ≤ now.scan.line × now.scan.line ≤ now.scan.end ×
+      (now.args.start ≤ length now.source.now → now.scan.end ≤ length now.source.now);
+  loop-scan-measure = λ now. length now.source - now.scan.end;
+}
+
+abbrev pub lexer-indentation-lex_dedents {𝓁} : parser_frames.lexer-indentation-lex_dedents-given {𝓁, _}
+lexer-indentation-lex_dedents = record {
+  loop-state = λ now. Dedents now.args.state.old.tokens now.state.old.tokens now.args.at ×
+      (now.state.old.pos ≡ now.args.state.old.pos) × now.state.old.levels ≤ now.args.state.old.levels ×
+      (now.args.state.old.levels ≤ length now.args.state.old.outer_indents →
+        now.state.old.levels ≤ length now.state.old.outer_indents);
+  loop-state-measure = λ now. now.state.levels + min now.state.indent.tab_to_eight 1;
+}
+
+abbrev pub lexer-keywords-word_is {𝓁} : parser_frames.lexer-keywords-word_is-given {𝓁, _}
+lexer-keywords-word_is = record {
+  loop-index = λ now. now.index ≤ length now.word.now ×
+      SamePrefix now.source.now now.args.start now.word.now now.index;
+  loop-index-measure = λ now. length now.word - now.index;
+}
+
+abbrev pub lexer-name-scan_name {𝓁} : parser_frames.lexer-name-scan_name-given {𝓁, _}
+lexer-name-scan_name = record {
+  loop-pos = λ now. now.args.start ≤ now.pos ×
+      (now.args.start ≤ length now.source.now → now.pos ≤ length now.source.now);
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-name-in_ranges {𝓁} : parser_frames.lexer-name-in_ranges-given {𝓁, _}
+lexer-name-in_ranges = record {
+  loop-low = λ now. Window now.ranges.now now.args.code now.low now.high;
+  loop-low-measure = λ now. now.high - now.low;
+}
+
+abbrev pub lexer-number-scan_radix {𝓁} : parser_frames.lexer-number-scan_radix-given {𝓁, _}
+lexer-number-scan_radix = record {
+  loop-pos = λ now. Digits now.source.now now.args.radix now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-number-scan_groups {𝓁} : parser_frames.lexer-number-scan_groups-given {𝓁, _}
+lexer-number-scan_groups = record {
+  loop-pos = λ now. GroupPrefix now.source.now now.args.radix now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-number-only_zeros {𝓁} : parser_frames.lexer-number-only_zeros-given {𝓁, _}
+lexer-number-only_zeros = record {
+  loop-pos = λ now. now.args.start ≤ now.pos × Zeros now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub lexer-number-starts_with {𝓁} : parser_frames.lexer-number-starts_with-given {𝓁, _}
+lexer-number-starts_with = record {
+  loop-index = λ now. now.index ≤ length now.word.now ×
+      SamePrefix now.source.now now.args.pos now.word.now now.index;
+  loop-index-measure = λ now. length now.word - now.index;
+}
+
+abbrev pub lexer-string-scan_prefix {𝓁} : parser_frames.lexer-string-scan_prefix-given {𝓁, _}
+lexer-string-scan_prefix = record {
+  loop-pos = λ now. StringPrefix now.source.now now.args.start now.pos now.seen;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-string-scan_single {𝓁} : parser_frames.lexer-string-scan_single-given {𝓁, _}
+lexer-string-scan_single = record {
+  loop-pos = λ now. now.args.quote_at + 1 ≤ now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-string-scan_triple {𝓁} : parser_frames.lexer-string-scan_triple-given {𝓁, _}
+lexer-string-scan_triple = record {
+  loop-pos = λ now. now.args.quote_at + 3 ≤ now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-interpolated_string-scan_text {𝓁} : parser_frames.lexer-interpolated_string-scan_text-given {𝓁, _}
+lexer-interpolated_string-scan_text = record {
+  loop-pos = λ now. now.args.start ≤ now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
 
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}
 lexer-cursor-scan_blanks = record {
@@ -33,3 +330,1418 @@ lexer-encoding-check_text = record {
   loop-pos = λ now. Valid now.source.now 0 now.pos;
   loop-pos-measure = λ now. length now.source - now.pos;
 }
+
+abbrev pub lexer-ascii-ascii_block {𝓁} : lexer-ascii-ascii_block-given {𝓁, _}
+lexer-ascii-ascii_block = record {
+  loop-index = λ now. BlockPrefix now.source.now now.args.pos now.index now.valid;
+  loop-index-measure = λ now. 32 - now.index;
+}
+
+abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
+lexer-tokenize = record {
+  loop-state = λ now. Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
+      now.state.levels ≤ length now.state.outer_indents;
+  loop-state-measure = λ now. length now.source - now.state.pos;
+}
+
+abbrev pub parser-argument-repeat_keywords {𝓁} : parser_frames.parser-argument-repeat_keywords-given {𝓁, _}
+parser-argument-repeat_keywords = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-compound-repeat_decorator {𝓁} : parser_frames.parser-compound-repeat_decorator-given {𝓁, _}
+parser-compound-repeat_decorator = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-compound-repeat_except_block {𝓁} : parser_frames.parser-compound-repeat_except_block-given {𝓁, _}
+parser-compound-repeat_except_block = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-compound-repeat_except_star_block {𝓁} : parser_frames.parser-compound-repeat_except_star_block-given {𝓁, _}
+parser-compound-repeat_except_star_block = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-comprehension-repeat_for_if_clause {𝓁} : parser_frames.parser-comprehension-repeat_for_if_clause-given {𝓁, _}
+parser-comprehension-repeat_for_if_clause = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-comprehension-repeat_if_condition {𝓁} : parser_frames.parser-comprehension-repeat_if_condition-given {𝓁, _}
+parser-comprehension-repeat_if_condition = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-display-repeat_pairs {𝓁} : parser_frames.parser-display-repeat_pairs-given {𝓁, _}
+parser-display-repeat_pairs = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-expression-binary_more {𝓁} : parser_frames.parser-expression-binary_more-given {𝓁, _}
+parser-expression-binary_more = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 4294967296 - length now.state.arena.nodes;
+}
+
+abbrev pub parser-expression-repeat_compare_pair {𝓁} : parser_frames.parser-expression-repeat_compare_pair-given {𝓁, _}
+parser-expression-repeat_compare_pair = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.pairs.end;
+}
+
+abbrev pub parser-expression-repeat_star_named_expression {𝓁} : parser_frames.parser-expression-repeat_star_named_expression-given {𝓁, _}
+parser-expression-repeat_star_named_expression = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-grow {𝓁} : parser_frames.parser-grow-given {𝓁, _}
+parser-grow = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 18446744073709551616 - now.best_end;
+}
+
+abbrev pub parser-lambda-repeat_param_maybe_default {𝓁} : parser_frames.parser-lambda-repeat_param_maybe_default-given {𝓁, _}
+parser-lambda-repeat_param_maybe_default = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-lambda-repeat_param_no_default {𝓁} : parser_frames.parser-lambda-repeat_param_no_default-given {𝓁, _}
+parser-lambda-repeat_param_no_default = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-lambda-repeat_param_with_default {𝓁} : parser_frames.parser-lambda-repeat_param_with_default-given {𝓁, _}
+parser-lambda-repeat_param_with_default = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-parameter-repeat_param_maybe_default {𝓁} : parser_frames.parser-parameter-repeat_param_maybe_default-given {𝓁, _}
+parser-parameter-repeat_param_maybe_default = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-parameter-repeat_param_no_default {𝓁} : parser_frames.parser-parameter-repeat_param_no_default-given {𝓁, _}
+parser-parameter-repeat_param_no_default = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-parameter-repeat_param_with_default {𝓁} : parser_frames.parser-parameter-repeat_param_with_default-given {𝓁, _}
+parser-parameter-repeat_param_with_default = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-pattern-repeat_case_block {𝓁} : parser_frames.parser-pattern-repeat_case_block-given {𝓁, _}
+parser-pattern-repeat_case_block = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-pattern-repeat_maybe_star_pattern {𝓁} : parser_frames.parser-pattern-repeat_maybe_star_pattern-given {𝓁, _}
+parser-pattern-repeat_maybe_star_pattern = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-pattern-repeat_pair_item {𝓁} : parser_frames.parser-pattern-repeat_pair_item-given {𝓁, _}
+parser-pattern-repeat_pair_item = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-pattern-repeat_positional_pattern {𝓁} : parser_frames.parser-pattern-repeat_positional_pattern-given {𝓁, _}
+parser-pattern-repeat_positional_pattern = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-repeat_separated {𝓁} : parser_frames.parser-repeat_separated-given {𝓁, _}
+parser-repeat_separated = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-statement-repeat_assigned_target {𝓁} : parser_frames.parser-statement-repeat_assigned_target-given {𝓁, _}
+parser-statement-repeat_assigned_target = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 18446744073709551616 - length now.sequence.items;
+}
+
+abbrev pub parser-statement-repeat_statement {𝓁} : parser_frames.parser-statement-repeat_statement-given {𝓁, _}
+parser-statement-repeat_statement = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-string-fill_lists {𝓁} : parser_frames.parser-string-fill_lists-given {𝓁, _}
+parser-string-fill_lists = record {
+  loop-index = λ now. Preserves now.args.state.old now.state.old;
+  loop-index-measure = λ now. now.count - now.index;
+}
+
+abbrev pub parser-string-flatten_parts {𝓁} : parser_frames.parser-string-flatten_parts-given {𝓁, _}
+parser-string-flatten_parts = record {
+  loop-index = λ now. Preserves now.args.state.old now.state.old;
+  loop-index-measure = λ now. length now.parts - now.index;
+}
+
+abbrev pub parser-string-fold_items {𝓁} : parser_frames.parser-string-fold_items-given {𝓁, _}
+parser-string-fold_items = record {
+  loop-index = λ now. Preserves now.args.state.old now.state.old;
+  loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub parser-string-joined_values {𝓁} : parser_frames.parser-string-joined_values-given {𝓁, _}
+parser-string-joined_values = record {
+  loop-index = λ now. Preserves now.args.state.old now.state.old;
+  loop-index-measure = λ now. length now.nodes - now.index;
+}
+
+abbrev pub parser-string-repeat_format_spec {𝓁} : parser_frames.parser-string-repeat_format_spec-given {𝓁, _}
+parser-string-repeat_format_spec = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-string-repeat_fstring_middle {𝓁} : parser_frames.parser-string-repeat_fstring_middle-given {𝓁, _}
+parser-string-repeat_fstring_middle = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-string-repeat_string_part {𝓁} : parser_frames.parser-string-repeat_string_part-given {𝓁, _}
+parser-string-repeat_string_part = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-string-repeat_tstring {𝓁} : parser_frames.parser-string-repeat_tstring-given {𝓁, _}
+parser-string-repeat_tstring = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-string-repeat_tstring_format_spec {𝓁} : parser_frames.parser-string-repeat_tstring_format_spec-given {𝓁, _}
+parser-string-repeat_tstring_format_spec = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-string-repeat_tstring_middle {𝓁} : parser_frames.parser-string-repeat_tstring_middle-given {𝓁, _}
+parser-string-repeat_tstring_middle = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
+  loop-found-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-string-template_items {𝓁} : parser_frames.parser-string-template_items-given {𝓁, _}
+parser-string-template_items = record {
+  loop-index = λ now. Preserves now.args.state.old now.state.old;
+  loop-index-measure = λ now. length now.parts - now.index;
+}
+
+abbrev pub parser-target-repeat_del_target {𝓁} : parser_frames.parser-target-repeat_del_target-given {𝓁, _}
+parser-target-repeat_del_target = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-target-repeat_star_target {𝓁} : parser_frames.parser-target-repeat_star_target-given {𝓁, _}
+parser-target-repeat_star_target = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
+  loop-state-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-action-has_float_mark {𝓁} : parser_frames.parser-action-has_float_mark-given {𝓁, _}
+parser-action-has_float_mark = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. now.end - now.index;
+}
+
+abbrev pub parser-action-list_items {𝓁} : parser_frames.parser-action-list_items-given {𝓁, _}
+parser-action-list_items = record {
+  loop-offset = λ _. Unit {0};
+  loop-offset-measure = λ now. now.count - now.offset;
+}
+
+abbrev pub parser-action-pair_defaults {𝓁} : parser_frames.parser-action-pair_defaults-given {𝓁, _}
+parser-action-pair_defaults = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.pairs - now.index;
+}
+
+abbrev pub parser-action-pair_names {𝓁} : parser_frames.parser-action-pair_names-given {𝓁, _}
+parser-action-pair_names = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.pairs - now.index;
+}
+
+abbrev pub parser-action-pair_optional_defaults {𝓁} : parser_frames.parser-action-pair_optional_defaults-given {𝓁, _}
+parser-action-pair_optional_defaults = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.pairs - now.index;
+}
+
+abbrev pub parser-action-seq_extend {𝓁} : parser_frames.parser-action-seq_extend-given {𝓁, _}
+parser-action-seq_extend = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.more - now.index;
+}
+
+abbrev pub parser-import-skip_dots {𝓁} : parser_frames.parser-import-skip_dots-given {𝓁, _}
+parser-import-skip_dots = record {
+  loop-state = λ _. Unit {0};
+  loop-state-measure = λ now. 18446744073709551616 - now.at_pos;
+}
+
+abbrev pub parser-pattern-keyword_ranges {𝓁} : parser_frames.parser-pattern-keyword_ranges-given {𝓁, _}
+parser-pattern-keyword_ranges = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.keys - now.index;
+}
+
+abbrev pub parser-pattern-present_nodes {𝓁} : parser_frames.parser-pattern-present_nodes-given {𝓁, _}
+parser-pattern-present_nodes = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub parser-statement-no_assignment_marker {𝓁} : parser_frames.parser-statement-no_assignment_marker-given {𝓁, _}
+parser-statement-no_assignment_marker = record {
+  loop-i = λ now. now.args.pos ≤ now.i;
+  loop-i-measure = λ now. length now.state.tokens - now.i;
+}
+
+abbrev pub parser-statement-repeat_name {𝓁} : parser_frames.parser-statement-repeat_name-given {𝓁, _}
+parser-statement-repeat_name = record {
+  loop-state = λ _. Unit {0};
+  loop-state-measure = λ now. 18446744073709551616 - now.sequence.end;
+}
+
+abbrev pub parser-string-all_empty {𝓁} : parser_frames.parser-string-all_empty-given {𝓁, _}
+parser-string-all_empty = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. now.to - now.index;
+}
+
+abbrev pub parser-string-any_joined {𝓁} : parser_frames.parser-string-any_joined-given {𝓁, _}
+parser-string-any_joined = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.parts - now.index;
+}
+
+abbrev pub parser-string-enclosing_raw {𝓁} : parser_frames.parser-string-enclosing_raw-given {𝓁, _}
+parser-string-enclosing_raw = record {
+  loop-index = λ now. now.depth + now.index ≤ now.args.pos;
+  loop-index-measure = λ now. now.index;
+}
+
+abbrev pub parser-string-last_pair_end {𝓁} : parser_frames.parser-string-last_pair_end-given {𝓁, _}
+parser-string-last_pair_end = record {
+  loop-scan = λ _. Unit {0};
+  loop-scan-measure = λ now. now.range.end - now.scan.index;
+}
+
+abbrev pub parser-string-nodes_items {𝓁} : parser_frames.parser-string-nodes_items-given {𝓁, _}
+parser-string-nodes_items = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.nodes - now.index;
+}
+
+abbrev pub parser-string-piece_count {𝓁} : parser_frames.parser-string-piece_count-given {𝓁, _}
+parser-string-piece_count = record {
+  loop-scan = λ _. Unit {0};
+  loop-scan-measure = λ now. now.range.end - now.scan.index;
+}
+
+abbrev pub parser-string-prefix_end {𝓁} : parser_frames.parser-string-prefix_end-given {𝓁, _}
+parser-string-prefix_end = record {
+  loop-index = λ now. now.args.range.start ≤ now.index ×
+      (now.args.range.start < now.index → now.index ≤ length now.source.now);
+  loop-index-measure = λ now. now.range.end - now.index;
+}
+
+abbrev pub parser-string-prefix_has {𝓁} : parser_frames.parser-string-prefix_has-given {𝓁, _}
+parser-string-prefix_has = record {
+  loop-index = λ now. now.args.range.start ≤ now.index;
+  loop-index-measure = λ now. now.end - now.index;
+}
+
+abbrev pub parser-string-run_end_loop {𝓁} : parser_frames.parser-string-run_end_loop-given {𝓁, _}
+parser-string-run_end_loop = record {
+  loop-end = λ now. now.args.from ≤ now.end × now.end ≤ length now.items.now;
+  loop-end-measure = λ now. length now.items - now.end;
+}
+
+abbrev pub parser-string-text_is_empty {𝓁} : parser_frames.parser-string-text_is_empty-given {𝓁, _}
+parser-string-text_is_empty = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. now.range.end - now.index;
+}
+
+abbrev pub parser-string-text_pieces {𝓁} : parser_frames.parser-string-text_pieces-given {𝓁, _}
+parser-string-text_pieces = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.nodes - now.index;
+}
+
+abbrev pub parser-compound-block_indented-size {𝓁} : parser_frames.parser-compound-block_indented-size-type {𝓁}
+parser-compound-block_indented-size _ _ _ budget = 4 * budget + 1
+
+abbrev pub parser-compound-branch-size {𝓁} : parser_frames.parser-compound-branch-size-type {𝓁}
+parser-compound-branch-size _ _ _ budget _ = 4 * budget + 1
+
+abbrev pub parser-compound-except_bare-size {𝓁} : parser_frames.parser-compound-except_bare-size-type {𝓁}
+parser-compound-except_bare-size _ _ _ budget = 4 * budget + 2
+
+abbrev pub parser-compound-except_named-size {𝓁} : parser_frames.parser-compound-except_named-size-type {𝓁}
+parser-compound-except_named-size _ _ _ budget = 4 * budget + 3
+
+abbrev pub parser-compound-except_star_named-size {𝓁} : parser_frames.parser-compound-except_star_named-size-type {𝓁}
+parser-compound-except_star_named-size _ _ _ budget = 4 * budget + 3
+
+abbrev pub parser-compound-except_star_type-size {𝓁} : parser_frames.parser-compound-except_star_type-size-type {𝓁}
+parser-compound-except_star_type-size _ _ _ budget = 4 * budget + 3
+
+abbrev pub parser-compound-except_star_types-size {𝓁} : parser_frames.parser-compound-except_star_types-size-type {𝓁}
+parser-compound-except_star_types-size _ _ _ budget = 4 * budget + 3
+
+abbrev pub parser-compound-except_type-size {𝓁} : parser_frames.parser-compound-except_type-size-type {𝓁}
+parser-compound-except_type-size _ _ _ budget = 4 * budget + 3
+
+abbrev pub parser-compound-except_types-size {𝓁} : parser_frames.parser-compound-except_types-size-type {𝓁}
+parser-compound-except_types-size _ _ _ budget = 4 * budget + 3
+
+abbrev pub parser-compound-handler_body-size {𝓁} : parser_frames.parser-compound-handler_body-size-type {𝓁}
+parser-compound-handler_body-size _ _ _ budget _ = 4 * budget + 1
+
+abbrev pub parser-compound-if_chain-size {𝓁} : parser_frames.parser-compound-if_chain-size-type {𝓁}
+parser-compound-if_chain-size _ _ _ budget _ = 4 * budget + 2
+
+abbrev pub parser-compound-named_clause-size {𝓁} : parser_frames.parser-compound-named_clause-size-type {𝓁}
+parser-compound-named_clause-size _ _ _ budget _ = 4 * budget + 2
+
+abbrev pub parser-compound-parse_block-size {𝓁} : parser_frames.parser-compound-parse_block-size-type {𝓁}
+parser-compound-parse_block-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-parse_elif_stmt-size {𝓁} : parser_frames.parser-compound-parse_elif_stmt-size-type {𝓁}
+parser-compound-parse_elif_stmt-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-parse_else_block-size {𝓁} : parser_frames.parser-compound-parse_else_block-size-type {𝓁}
+parser-compound-parse_else_block-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-parse_except_block-size {𝓁} : parser_frames.parser-compound-parse_except_block-size-type {𝓁}
+parser-compound-parse_except_block-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-parse_except_star_block-size {𝓁} : parser_frames.parser-compound-parse_except_star_block-size-type {𝓁}
+parser-compound-parse_except_star_block-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-parse_finally_block-size {𝓁} : parser_frames.parser-compound-parse_finally_block-size-type {𝓁}
+parser-compound-parse_finally_block-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-parse_for_stmt-size {𝓁} : parser_frames.parser-compound-parse_for_stmt-size-type {𝓁}
+parser-compound-parse_for_stmt-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-parse_if_stmt-size {𝓁} : parser_frames.parser-compound-parse_if_stmt-size-type {𝓁}
+parser-compound-parse_if_stmt-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-parse_try_stmt-size {𝓁} : parser_frames.parser-compound-parse_try_stmt-size-type {𝓁}
+parser-compound-parse_try_stmt-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-parse_while_stmt-size {𝓁} : parser_frames.parser-compound-parse_while_stmt-size-type {𝓁}
+parser-compound-parse_while_stmt-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-parse_with_stmt-size {𝓁} : parser_frames.parser-compound-parse_with_stmt-size-type {𝓁}
+parser-compound-parse_with_stmt-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-compound-repeat_except_block-size {𝓁} : parser_frames.parser-compound-repeat_except_block-size-type {𝓁}
+parser-compound-repeat_except_block-size _ _ budget _ = 4 * budget + 1
+
+abbrev pub parser-compound-repeat_except_star_block-size {𝓁} : parser_frames.parser-compound-repeat_except_star_block-size-type {𝓁}
+parser-compound-repeat_except_star_block-size _ _ budget _ = 4 * budget + 1
+
+abbrev pub parser-compound-try_tail-size {𝓁} : parser_frames.parser-compound-try_tail-size-type {𝓁}
+parser-compound-try_tail-size _ _ budget _ = 4 * budget + 1
+
+abbrev pub parser-compound-type_clause-size {𝓁} : parser_frames.parser-compound-type_clause-size-type {𝓁}
+parser-compound-type_clause-size _ _ _ budget _ = 4 * budget + 2
+
+abbrev pub parser-compound-types_clause-size {𝓁} : parser_frames.parser-compound-types_clause-size-type {𝓁}
+parser-compound-types_clause-size _ _ _ budget _ = 4 * budget + 2
+
+abbrev pub parser-compound-with_clauses-size {𝓁} : parser_frames.parser-compound-with_clauses-size-type {𝓁}
+parser-compound-with_clauses-size _ _ _ budget = 4 * budget + 1
+
+abbrev pub parser-definition-class_with_decorators-size {𝓁} : parser_frames.parser-definition-class_with_decorators-size-type {𝓁}
+parser-definition-class_with_decorators-size _ _ _ budget _ = 4 * budget + 1
+
+abbrev pub parser-definition-function_parameters-size {𝓁} : parser_frames.parser-definition-function_parameters-size-type {𝓁}
+parser-definition-function_parameters-size _ _ budget _ _ = 4 * budget + 2
+
+abbrev pub parser-definition-function_tail-size {𝓁} : parser_frames.parser-definition-function_tail-size-type {𝓁}
+parser-definition-function_tail-size _ _ budget _ _ = 4 * budget + 1
+
+abbrev pub parser-definition-function_with_decorators-size {𝓁} : parser_frames.parser-definition-function_with_decorators-size-type {𝓁}
+parser-definition-function_with_decorators-size _ _ _ budget _ = 4 * budget + 3
+
+abbrev pub parser-definition-parse_class_def-size {𝓁} : parser_frames.parser-definition-parse_class_def-size-type {𝓁}
+parser-definition-parse_class_def-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-definition-parse_class_def_raw-size {𝓁} : parser_frames.parser-definition-parse_class_def_raw-size-type {𝓁}
+parser-definition-parse_class_def_raw-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-definition-parse_function_def-size {𝓁} : parser_frames.parser-definition-parse_function_def-size-type {𝓁}
+parser-definition-parse_function_def-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-definition-parse_function_def_raw-size {𝓁} : parser_frames.parser-definition-parse_function_def_raw-size-type {𝓁}
+parser-definition-parse_function_def_raw-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-pattern-parse_case_block-size {𝓁} : parser_frames.parser-pattern-parse_case_block-size-type {𝓁}
+parser-pattern-parse_case_block-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-pattern-parse_match_stmt-size {𝓁} : parser_frames.parser-pattern-parse_match_stmt-size-type {𝓁}
+parser-pattern-parse_match_stmt-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-pattern-repeat_case_block-size {𝓁} : parser_frames.parser-pattern-repeat_case_block-size-type {𝓁}
+parser-pattern-repeat_case_block-size _ _ budget _ = 4 * budget + 1
+
+abbrev pub parser-statement-compound_class_def-size {𝓁} : parser_frames.parser-statement-compound_class_def-size-type {𝓁}
+parser-statement-compound_class_def-size _ _ _ budget = 4 * budget + 1
+
+abbrev pub parser-statement-compound_for-size {𝓁} : parser_frames.parser-statement-compound_for-size-type {𝓁}
+parser-statement-compound_for-size _ _ _ budget = 4 * budget + 1
+
+abbrev pub parser-statement-compound_function_def-size {𝓁} : parser_frames.parser-statement-compound_function_def-size-type {𝓁}
+parser-statement-compound_function_def-size _ _ _ budget = 4 * budget + 1
+
+abbrev pub parser-statement-compound_if-size {𝓁} : parser_frames.parser-statement-compound_if-size-type {𝓁}
+parser-statement-compound_if-size _ _ _ budget = 4 * budget + 1
+
+abbrev pub parser-statement-compound_try-size {𝓁} : parser_frames.parser-statement-compound_try-size-type {𝓁}
+parser-statement-compound_try-size _ _ _ budget = 4 * budget + 1
+
+abbrev pub parser-statement-compound_while-size {𝓁} : parser_frames.parser-statement-compound_while-size-type {𝓁}
+parser-statement-compound_while-size _ _ _ budget = 4 * budget + 1
+
+abbrev pub parser-statement-compound_with-size {𝓁} : parser_frames.parser-statement-compound_with-size-type {𝓁}
+parser-statement-compound_with-size _ _ _ budget = 4 * budget + 1
+
+abbrev pub parser-statement-parse_compound_stmt-size {𝓁} : parser_frames.parser-statement-parse_compound_stmt-size-type {𝓁}
+parser-statement-parse_compound_stmt-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-statement-parse_statements-size {𝓁} : parser_frames.parser-statement-parse_statements-size-type {𝓁}
+parser-statement-parse_statements-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-statement-repeat_statement-size {𝓁} : parser_frames.parser-statement-repeat_statement-size-type {𝓁}
+parser-statement-repeat_statement-size _ _ budget _ = 4 * budget + 1
+
+abbrev pub parser-statement-statement_batch-size {𝓁} : parser_frames.parser-statement-statement_batch-size-type {𝓁}
+parser-statement-statement_batch-size _ _ _ budget = 4 * budget + 0
+
+abbrev pub parser-argument-argument_item-size {𝓁} : parser_frames.parser-argument-argument_item-size-type {𝓁}
+parser-argument-argument_item-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-argument-comma_keyword_item-size {𝓁} : parser_frames.parser-argument-comma_keyword_item-size-type {𝓁}
+parser-argument-comma_keyword_item-size _ _ _ budget _ = 11 * budget + 2
+
+abbrev pub parser-argument-double_starred_after-size {𝓁} : parser_frames.parser-argument-double_starred_after-size-type {𝓁}
+parser-argument-double_starred_after-size _ _ budget _ = 11 * budget + 5
+
+abbrev pub parser-argument-keyword_gather-size {𝓁} : parser_frames.parser-argument-keyword_gather-size-type {𝓁}
+parser-argument-keyword_gather-size _ _ _ budget _ = 11 * budget + 4
+
+abbrev pub parser-argument-keyword_item-size {𝓁} : parser_frames.parser-argument-keyword_item-size-type {𝓁}
+parser-argument-keyword_item-size _ _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-argument-keywords_only-size {𝓁} : parser_frames.parser-argument-keywords_only-size-type {𝓁}
+parser-argument-keywords_only-size _ _ _ budget _ = 11 * budget + 5
+
+abbrev pub parser-argument-named_keyword-size {𝓁} : parser_frames.parser-argument-named_keyword-size-type {𝓁}
+parser-argument-named_keyword-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-argument-named_or_plain_expression-size {𝓁} : parser_frames.parser-argument-named_or_plain_expression-size-type {𝓁}
+parser-argument-named_or_plain_expression-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-argument-parse_args-size {𝓁} : parser_frames.parser-argument-parse_args-size-type {𝓁}
+parser-argument-parse_args-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-argument-parse_kwarg_or_double_starred-size {𝓁} : parser_frames.parser-argument-parse_kwarg_or_double_starred-size-type {𝓁}
+parser-argument-parse_kwarg_or_double_starred-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-argument-parse_kwarg_or_starred-size {𝓁} : parser_frames.parser-argument-parse_kwarg_or_starred-size-type {𝓁}
+parser-argument-parse_kwarg_or_starred-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-argument-parse_kwargs-size {𝓁} : parser_frames.parser-argument-parse_kwargs-size-type {𝓁}
+parser-argument-parse_kwargs-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-argument-parse_starred_expression-size {𝓁} : parser_frames.parser-argument-parse_starred_expression-size-type {𝓁}
+parser-argument-parse_starred_expression-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-argument-positional_arguments-size {𝓁} : parser_frames.parser-argument-positional_arguments-size-type {𝓁}
+parser-argument-positional_arguments-size _ _ _ budget = 11 * budget + 5
+
+abbrev pub parser-argument-repeat_keywords-size {𝓁} : parser_frames.parser-argument-repeat_keywords-size-type {𝓁}
+parser-argument-repeat_keywords-size _ _ budget _ _ = 11 * budget + 3
+
+abbrev pub parser-argument-starred_then_double_starred-size {𝓁} : parser_frames.parser-argument-starred_then_double_starred-size-type {𝓁}
+parser-argument-starred_then_double_starred-size _ _ _ budget = 11 * budget + 6
+
+abbrev pub parser-argument-trailing_keywords-size {𝓁} : parser_frames.parser-argument-trailing_keywords-size-type {𝓁}
+parser-argument-trailing_keywords-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-compound-parse_with_item-size {𝓁} : parser_frames.parser-compound-parse_with_item-size-type {𝓁}
+parser-compound-parse_with_item-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-compound-with_item_target-size {𝓁} : parser_frames.parser-compound-with_item_target-size-type {𝓁}
+parser-compound-with_item_target-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-comprehension-clause_after_for-size {𝓁} : parser_frames.parser-comprehension-clause_after_for-size-type {𝓁}
+parser-comprehension-clause_after_for-size _ _ _ budget _ = 11 * budget + 2
+
+abbrev pub parser-comprehension-parse_for_if_clause-size {𝓁} : parser_frames.parser-comprehension-parse_for_if_clause-size-type {𝓁}
+parser-comprehension-parse_for_if_clause-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-comprehension-parse_for_if_clauses-size {𝓁} : parser_frames.parser-comprehension-parse_for_if_clauses-size-type {𝓁}
+parser-comprehension-parse_for_if_clauses-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-comprehension-repeat_for_if_clause-size {𝓁} : parser_frames.parser-comprehension-repeat_for_if_clause-size-type {𝓁}
+parser-comprehension-repeat_for_if_clause-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-comprehension-repeat_if_condition-size {𝓁} : parser_frames.parser-comprehension-repeat_if_condition-size-type {𝓁}
+parser-comprehension-repeat_if_condition-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-display-comma_pair-size {𝓁} : parser_frames.parser-display-comma_pair-size-type {𝓁}
+parser-display-comma_pair-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-display-optional_expression-size {𝓁} : parser_frames.parser-display-optional_expression-size-type {𝓁}
+parser-display-optional_expression-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-display-parse_double_starred_kvpair-size {𝓁} : parser_frames.parser-display-parse_double_starred_kvpair-size-type {𝓁}
+parser-display-parse_double_starred_kvpair-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-display-parse_double_starred_kvpairs-size {𝓁} : parser_frames.parser-display-parse_double_starred_kvpairs-size-type {𝓁}
+parser-display-parse_double_starred_kvpairs-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-display-parse_kvpair-size {𝓁} : parser_frames.parser-display-parse_kvpair-size-type {𝓁}
+parser-display-parse_kvpair-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-display-parse_slice-size {𝓁} : parser_frames.parser-display-parse_slice-size-type {𝓁}
+parser-display-parse_slice-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-display-repeat_pairs-size {𝓁} : parser_frames.parser-display-repeat_pairs-size-type {𝓁}
+parser-display-repeat_pairs-size _ _ budget _ = 11 * budget + 2
+
+abbrev pub parser-display-slice_range-size {𝓁} : parser_frames.parser-display-slice_range-size-type {𝓁}
+parser-display-slice_range-size _ _ _ budget = 11 * budget + 3
+
+abbrev pub parser-display-slice_step-size {𝓁} : parser_frames.parser-display-slice_step-size-type {𝓁}
+parser-display-slice_step-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-display-unpacked_pair-size {𝓁} : parser_frames.parser-display-unpacked_pair-size-type {𝓁}
+parser-display-unpacked_pair-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-atom_braced-size {𝓁} : parser_frames.parser-expression-atom_braced-size-type {𝓁}
+parser-expression-atom_braced-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-atom_bracketed-size {𝓁} : parser_frames.parser-expression-atom_bracketed-size-type {𝓁}
+parser-expression-atom_bracketed-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-atom_parenthesized-size {𝓁} : parser_frames.parser-expression-atom_parenthesized-size-type {𝓁}
+parser-expression-atom_parenthesized-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-atom_strings-size {𝓁} : parser_frames.parser-expression-atom_strings-size-type {𝓁}
+parser-expression-atom_strings-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-attribute-size {𝓁} : parser_frames.parser-expression-attribute-size-type {𝓁}
+parser-expression-attribute-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-await_primary_raw-size {𝓁} : parser_frames.parser-expression-await_primary_raw-size-type {𝓁}
+parser-expression-await_primary_raw-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-expression-awaited-size {𝓁} : parser_frames.parser-expression-awaited-size-type {𝓁}
+parser-expression-awaited-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-binary_more-size {𝓁} : parser_frames.parser-expression-binary_more-size-type {𝓁}
+parser-expression-binary_more-size _ _ _ budget _ = 11 * budget + 2
+
+abbrev pub parser-expression-binary_right-size {𝓁} : parser_frames.parser-expression-binary_right-size-type {𝓁}
+parser-expression-binary_right-size _ _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-expression-bitwise_or_raw-size {𝓁} : parser_frames.parser-expression-bitwise_or_raw-size-type {𝓁}
+parser-expression-bitwise_or_raw-size _ _ _ budget = 11 * budget + 3
+
+abbrev pub parser-expression-bool_op-size {𝓁} : parser_frames.parser-expression-bool_op-size-type {𝓁}
+parser-expression-bool_op-size _ _ _ budget _ = 11 * budget + 5
+
+abbrev pub parser-expression-bool_operand-size {𝓁} : parser_frames.parser-expression-bool_operand-size-type {𝓁}
+parser-expression-bool_operand-size _ _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-expression-call-size {𝓁} : parser_frames.parser-expression-call-size-type {𝓁}
+parser-expression-call-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-call_with_generator-size {𝓁} : parser_frames.parser-expression-call_with_generator-size-type {𝓁}
+parser-expression-call_with_generator-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-compare-size {𝓁} : parser_frames.parser-expression-compare-size-type {𝓁}
+parser-expression-compare-size _ _ _ budget = 11 * budget + 3
+
+abbrev pub parser-expression-compare_pair-size {𝓁} : parser_frames.parser-expression-compare_pair-size-type {𝓁}
+parser-expression-compare_pair-size _ _ _ budget _ = 11 * budget + 0
+
+abbrev pub parser-expression-compare_tail-size {𝓁} : parser_frames.parser-expression-compare_tail-size-type {𝓁}
+parser-expression-compare_tail-size _ _ _ budget _ = 11 * budget + 2
+
+abbrev pub parser-expression-conditional-size {𝓁} : parser_frames.parser-expression-conditional-size-type {𝓁}
+parser-expression-conditional-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-conditional_body-size {𝓁} : parser_frames.parser-expression-conditional_body-size-type {𝓁}
+parser-expression-conditional_body-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-conjunction_raw-size {𝓁} : parser_frames.parser-expression-conjunction_raw-size-type {𝓁}
+parser-expression-conjunction_raw-size _ _ _ budget = 11 * budget + 6
+
+abbrev pub parser-expression-disjunction_raw-size {𝓁} : parser_frames.parser-expression-disjunction_raw-size-type {𝓁}
+parser-expression-disjunction_raw-size _ _ _ budget = 11 * budget + 6
+
+abbrev pub parser-expression-expression_full-size {𝓁} : parser_frames.parser-expression-expression_full-size-type {𝓁}
+parser-expression-expression_full-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-expression_raw-size {𝓁} : parser_frames.parser-expression-expression_raw-size-type {𝓁}
+parser-expression-expression_raw-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-expression-expression_without_walrus-size {𝓁} : parser_frames.parser-expression-expression_without_walrus-size-type {𝓁}
+parser-expression-expression_without_walrus-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-factor_raw-size {𝓁} : parser_frames.parser-expression-factor_raw-size-type {𝓁}
+parser-expression-factor_raw-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-genexp_element-size {𝓁} : parser_frames.parser-expression-genexp_element-size-type {𝓁}
+parser-expression-genexp_element-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-expression-group_inner-size {𝓁} : parser_frames.parser-expression-group_inner-size-type {𝓁}
+parser-expression-group_inner-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-inversion_raw-size {𝓁} : parser_frames.parser-expression-inversion_raw-size-type {𝓁}
+parser-expression-inversion_raw-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_arguments-size {𝓁} : parser_frames.parser-expression-parse_arguments-size-type {𝓁}
+parser-expression-parse_arguments-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_assignment_expression-size {𝓁} : parser_frames.parser-expression-parse_assignment_expression-size-type {𝓁}
+parser-expression-parse_assignment_expression-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_atom-size {𝓁} : parser_frames.parser-expression-parse_atom-size-type {𝓁}
+parser-expression-parse_atom-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_await_primary-size {𝓁} : parser_frames.parser-expression-parse_await_primary-size-type {𝓁}
+parser-expression-parse_await_primary-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_bitwise_and-size {𝓁} : parser_frames.parser-expression-parse_bitwise_and-size-type {𝓁}
+parser-expression-parse_bitwise_and-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_bitwise_or-size-type {𝓁}
+parser-expression-parse_bitwise_or-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_bitwise_xor-size {𝓁} : parser_frames.parser-expression-parse_bitwise_xor-size-type {𝓁}
+parser-expression-parse_bitwise_xor-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_compare_op_bitwise_or_pair-size {𝓁} : parser_frames.parser-expression-parse_compare_op_bitwise_or_pair-size-type {𝓁}
+parser-expression-parse_compare_op_bitwise_or_pair-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_comparison-size {𝓁} : parser_frames.parser-expression-parse_comparison-size-type {𝓁}
+parser-expression-parse_comparison-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_conjunction-size {𝓁} : parser_frames.parser-expression-parse_conjunction-size-type {𝓁}
+parser-expression-parse_conjunction-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_dict-size {𝓁} : parser_frames.parser-expression-parse_dict-size-type {𝓁}
+parser-expression-parse_dict-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_dictcomp-size {𝓁} : parser_frames.parser-expression-parse_dictcomp-size-type {𝓁}
+parser-expression-parse_dictcomp-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_disjunction-size {𝓁} : parser_frames.parser-expression-parse_disjunction-size-type {𝓁}
+parser-expression-parse_disjunction-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_eq_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_eq_bitwise_or-size-type {𝓁}
+parser-expression-parse_eq_bitwise_or-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_expression-size {𝓁} : parser_frames.parser-expression-parse_expression-size-type {𝓁}
+parser-expression-parse_expression-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_factor-size {𝓁} : parser_frames.parser-expression-parse_factor-size-type {𝓁}
+parser-expression-parse_factor-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_genexp-size {𝓁} : parser_frames.parser-expression-parse_genexp-size-type {𝓁}
+parser-expression-parse_genexp-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_group-size {𝓁} : parser_frames.parser-expression-parse_group-size-type {𝓁}
+parser-expression-parse_group-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_gt_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_gt_bitwise_or-size-type {𝓁}
+parser-expression-parse_gt_bitwise_or-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_gte_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_gte_bitwise_or-size-type {𝓁}
+parser-expression-parse_gte_bitwise_or-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_in_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_in_bitwise_or-size-type {𝓁}
+parser-expression-parse_in_bitwise_or-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_inversion-size {𝓁} : parser_frames.parser-expression-parse_inversion-size-type {𝓁}
+parser-expression-parse_inversion-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_is_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_is_bitwise_or-size-type {𝓁}
+parser-expression-parse_is_bitwise_or-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_isnot_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_isnot_bitwise_or-size-type {𝓁}
+parser-expression-parse_isnot_bitwise_or-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_lambdef-size {𝓁} : parser_frames.parser-expression-parse_lambdef-size-type {𝓁}
+parser-expression-parse_lambdef-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_list-size {𝓁} : parser_frames.parser-expression-parse_list-size-type {𝓁}
+parser-expression-parse_list-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_listcomp-size {𝓁} : parser_frames.parser-expression-parse_listcomp-size-type {𝓁}
+parser-expression-parse_listcomp-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_lt_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_lt_bitwise_or-size-type {𝓁}
+parser-expression-parse_lt_bitwise_or-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_lte_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_lte_bitwise_or-size-type {𝓁}
+parser-expression-parse_lte_bitwise_or-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_named_expression-size {𝓁} : parser_frames.parser-expression-parse_named_expression-size-type {𝓁}
+parser-expression-parse_named_expression-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_noteq_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_noteq_bitwise_or-size-type {𝓁}
+parser-expression-parse_noteq_bitwise_or-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_notin_bitwise_or-size {𝓁} : parser_frames.parser-expression-parse_notin_bitwise_or-size-type {𝓁}
+parser-expression-parse_notin_bitwise_or-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-parse_power-size {𝓁} : parser_frames.parser-expression-parse_power-size-type {𝓁}
+parser-expression-parse_power-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_primary-size {𝓁} : parser_frames.parser-expression-parse_primary-size-type {𝓁}
+parser-expression-parse_primary-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_set-size {𝓁} : parser_frames.parser-expression-parse_set-size-type {𝓁}
+parser-expression-parse_set-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_setcomp-size {𝓁} : parser_frames.parser-expression-parse_setcomp-size-type {𝓁}
+parser-expression-parse_setcomp-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_shift_expr-size {𝓁} : parser_frames.parser-expression-parse_shift_expr-size-type {𝓁}
+parser-expression-parse_shift_expr-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_slices-size {𝓁} : parser_frames.parser-expression-parse_slices-size-type {𝓁}
+parser-expression-parse_slices-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_star_expression-size {𝓁} : parser_frames.parser-expression-parse_star_expression-size-type {𝓁}
+parser-expression-parse_star_expression-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_star_expressions-size {𝓁} : parser_frames.parser-expression-parse_star_expressions-size-type {𝓁}
+parser-expression-parse_star_expressions-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_star_named_expression-size {𝓁} : parser_frames.parser-expression-parse_star_named_expression-size-type {𝓁}
+parser-expression-parse_star_named_expression-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_star_named_expressions-size {𝓁} : parser_frames.parser-expression-parse_star_named_expressions-size-type {𝓁}
+parser-expression-parse_star_named_expressions-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_sum-size {𝓁} : parser_frames.parser-expression-parse_sum-size-type {𝓁}
+parser-expression-parse_sum-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_term-size {𝓁} : parser_frames.parser-expression-parse_term-size-type {𝓁}
+parser-expression-parse_term-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_tuple-size {𝓁} : parser_frames.parser-expression-parse_tuple-size-type {𝓁}
+parser-expression-parse_tuple-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-parse_yield_expr-size {𝓁} : parser_frames.parser-expression-parse_yield_expr-size-type {𝓁}
+parser-expression-parse_yield_expr-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-expression-power_operator-size {𝓁} : parser_frames.parser-expression-power_operator-size-type {𝓁}
+parser-expression-power_operator-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-primary_raw-size {𝓁} : parser_frames.parser-expression-primary_raw-size-type {𝓁}
+parser-expression-primary_raw-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-expression-repeat_compare_pair-size {𝓁} : parser_frames.parser-expression-repeat_compare_pair-size-type {𝓁}
+parser-expression-repeat_compare_pair-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-expression-repeat_star_named_expression-size {𝓁} : parser_frames.parser-expression-repeat_star_named_expression-size-type {𝓁}
+parser-expression-repeat_star_named_expression-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-expression-single_slice-size {𝓁} : parser_frames.parser-expression-single_slice-size-type {𝓁}
+parser-expression-single_slice-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-slice_or_starred-size {𝓁} : parser_frames.parser-expression-slice_or_starred-size-type {𝓁}
+parser-expression-slice_or_starred-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-slices_tuple-size {𝓁} : parser_frames.parser-expression-slices_tuple-size-type {𝓁}
+parser-expression-slices_tuple-size _ _ _ budget = 11 * budget + 5
+
+abbrev pub parser-expression-star_expression_raw-size {𝓁} : parser_frames.parser-expression-star_expression_raw-size-type {𝓁}
+parser-expression-star_expression_raw-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-expression-star_expressions_body-size {𝓁} : parser_frames.parser-expression-star_expressions_body-size-type {𝓁}
+parser-expression-star_expressions_body-size _ _ _ budget = 11 * budget + 5
+
+abbrev pub parser-expression-starred-size {𝓁} : parser_frames.parser-expression-starred-size-type {𝓁}
+parser-expression-starred-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-subscript-size {𝓁} : parser_frames.parser-expression-subscript-size-type {𝓁}
+parser-expression-subscript-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-tuple_items-size {𝓁} : parser_frames.parser-expression-tuple_items-size-type {𝓁}
+parser-expression-tuple_items-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-unary-size {𝓁} : parser_frames.parser-expression-unary-size-type {𝓁}
+parser-expression-unary-size _ _ _ budget _ = 11 * budget + 0
+
+abbrev pub parser-expression-yield_from-size {𝓁} : parser_frames.parser-expression-yield_from-size-type {𝓁}
+parser-expression-yield_from-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-expression-yield_value-size {𝓁} : parser_frames.parser-expression-yield_value-size-type {𝓁}
+parser-expression-yield_value-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-first_round-size {𝓁} : parser_frames.parser-first_round-size-type {𝓁}
+parser-first_round-size _ _ _ budget _ = 11 * budget + 8
+
+abbrev pub parser-grow-size {𝓁} : parser_frames.parser-grow-size-type {𝓁}
+parser-grow-size _ _ _ budget _ = 11 * budget + 9
+
+abbrev pub parser-import-dotted_name_extend-size {𝓁} : parser_frames.parser-import-dotted_name_extend-size-type {𝓁}
+parser-import-dotted_name_extend-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-import-dotted_name_raw-size {𝓁} : parser_frames.parser-import-dotted_name_raw-size-type {𝓁}
+parser-import-dotted_name_raw-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-import-import_from_dots-size {𝓁} : parser_frames.parser-import-import_from_dots-size-type {𝓁}
+parser-import-import_from_dots-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-import-import_from_module-size {𝓁} : parser_frames.parser-import-import_from_module-size-type {𝓁}
+parser-import-import_from_module-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-import-parse_dotted_as_name-size {𝓁} : parser_frames.parser-import-parse_dotted_as_name-size-type {𝓁}
+parser-import-parse_dotted_as_name-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-import-parse_dotted_as_names-size {𝓁} : parser_frames.parser-import-parse_dotted_as_names-size-type {𝓁}
+parser-import-parse_dotted_as_names-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-import-parse_dotted_name-size {𝓁} : parser_frames.parser-import-parse_dotted_name-size-type {𝓁}
+parser-import-parse_dotted_name-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-import-parse_import_from-size {𝓁} : parser_frames.parser-import-parse_import_from-size-type {𝓁}
+parser-import-parse_import_from-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-import-parse_import_from_as_names-size {𝓁} : parser_frames.parser-import-parse_import_from_as_names-size-type {𝓁}
+parser-import-parse_import_from_as_names-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-import-parse_import_from_targets-size {𝓁} : parser_frames.parser-import-parse_import_from_targets-size-type {𝓁}
+parser-import-parse_import_from_targets-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-import-parse_import_name-size {𝓁} : parser_frames.parser-import-parse_import_name-size-type {𝓁}
+parser-import-parse_import_name-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-import-targets_parenthesised-size {𝓁} : parser_frames.parser-import-targets_parenthesised-size-type {𝓁}
+parser-import-targets_parenthesised-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-import-targets_plain-size {𝓁} : parser_frames.parser-import-targets_plain-size-type {𝓁}
+parser-import-targets_plain-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-lambda-defaulted_parameters-size {𝓁} : parser_frames.parser-lambda-defaulted_parameters-size-type {𝓁}
+parser-lambda-defaulted_parameters-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-lambda-optional_star_etc-size {𝓁} : parser_frames.parser-lambda-optional_star_etc-size-type {𝓁}
+parser-lambda-optional_star_etc-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-lambda-param_default_then-size {𝓁} : parser_frames.parser-lambda-param_default_then-size-type {𝓁}
+parser-lambda-param_default_then-size _ _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-lambda-param_maybe_default_then-size {𝓁} : parser_frames.parser-lambda-param_maybe_default_then-size-type {𝓁}
+parser-lambda-param_maybe_default_then-size _ _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-lambda-parameters_tail-size {𝓁} : parser_frames.parser-lambda-parameters_tail-size-type {𝓁}
+parser-lambda-parameters_tail-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-lambda-parse_lambda_param_maybe_default-size {𝓁} : parser_frames.parser-lambda-parse_lambda_param_maybe_default-size-type {𝓁}
+parser-lambda-parse_lambda_param_maybe_default-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-lambda-parse_lambda_param_with_default-size {𝓁} : parser_frames.parser-lambda-parse_lambda_param_with_default-size-type {𝓁}
+parser-lambda-parse_lambda_param_with_default-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-lambda-parse_lambda_parameters-size {𝓁} : parser_frames.parser-lambda-parse_lambda_parameters-size-type {𝓁}
+parser-lambda-parse_lambda_parameters-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-lambda-parse_lambda_params-size {𝓁} : parser_frames.parser-lambda-parse_lambda_params-size-type {𝓁}
+parser-lambda-parse_lambda_params-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-lambda-parse_lambda_slash_with_default-size {𝓁} : parser_frames.parser-lambda-parse_lambda_slash_with_default-size-type {𝓁}
+parser-lambda-parse_lambda_slash_with_default-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-lambda-parse_lambda_star_etc-size {𝓁} : parser_frames.parser-lambda-parse_lambda_star_etc-size-type {𝓁}
+parser-lambda-parse_lambda_star_etc-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-lambda-plain_parameters-size {𝓁} : parser_frames.parser-lambda-plain_parameters-size-type {𝓁}
+parser-lambda-plain_parameters-size _ _ _ budget = 11 * budget + 3
+
+abbrev pub parser-lambda-repeat_param_maybe_default-size {𝓁} : parser_frames.parser-lambda-repeat_param_maybe_default-size-type {𝓁}
+parser-lambda-repeat_param_maybe_default-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-lambda-repeat_param_with_default-size {𝓁} : parser_frames.parser-lambda-repeat_param_with_default-size-type {𝓁}
+parser-lambda-repeat_param_with_default-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-lambda-slash_no_default_parameters-size {𝓁} : parser_frames.parser-lambda-slash_no_default_parameters-size-type {𝓁}
+parser-lambda-slash_no_default_parameters-size _ _ _ budget = 11 * budget + 3
+
+abbrev pub parser-lambda-slash_with_default_parameters-size {𝓁} : parser_frames.parser-lambda-slash_with_default_parameters-size-type {𝓁}
+parser-lambda-slash_with_default_parameters-size _ _ _ budget = 11 * budget + 3
+
+abbrev pub parser-lambda-slash_with_default_then-size {𝓁} : parser_frames.parser-lambda-slash_with_default_then-size-type {𝓁}
+parser-lambda-slash_with_default_then-size _ _ _ budget _ = 11 * budget + 2
+
+abbrev pub parser-lambda-star_parameters-size {𝓁} : parser_frames.parser-lambda-star_parameters-size-type {𝓁}
+parser-lambda-star_parameters-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-lambda-star_with_name-size {𝓁} : parser_frames.parser-lambda-star_with_name-size-type {𝓁}
+parser-lambda-star_with_name-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-lambda-star_without_name-size {𝓁} : parser_frames.parser-lambda-star_without_name-size-type {𝓁}
+parser-lambda-star_without_name-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-left_recursive-size {𝓁} : parser_frames.parser-left_recursive-size-type {𝓁}
+parser-left_recursive-size _ _ _ budget _ = 11 * budget + 10
+
+abbrev pub parser-memo_dispatch-size {𝓁} : parser_frames.parser-memo_dispatch-size-type {𝓁}
+parser-memo_dispatch-size _ _ _ budget _ = 11 * budget + 7
+
+abbrev pub parser-memoized-size {𝓁} : parser_frames.parser-memoized-size-type {𝓁}
+parser-memoized-size _ _ _ budget _ = 11 * budget + 8
+
+abbrev pub parser-parameter-parse_default-size {𝓁} : parser_frames.parser-parameter-parse_default-size-type {𝓁}
+parser-parameter-parse_default-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-attr_raw-size {𝓁} : parser_frames.parser-pattern-attr_raw-size-type {𝓁}
+parser-pattern-attr_raw-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-pattern-bracket_sequence-size {𝓁} : parser_frames.parser-pattern-bracket_sequence-size-type {𝓁}
+parser-pattern-bracket_sequence-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-pattern-class_head-size {𝓁} : parser_frames.parser-pattern-class_head-size-type {𝓁}
+parser-pattern-class_head-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-pattern-class_keywords-size {𝓁} : parser_frames.parser-pattern-class_keywords-size-type {𝓁}
+parser-pattern-class_keywords-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-pattern-class_positional-size {𝓁} : parser_frames.parser-pattern-class_positional-size-type {𝓁}
+parser-pattern-class_positional-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-pattern-class_positional_keywords-size {𝓁} : parser_frames.parser-pattern-class_positional_keywords-size-type {𝓁}
+parser-pattern-class_positional_keywords-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-pattern-class_without_arguments-size {𝓁} : parser_frames.parser-pattern-class_without_arguments-size-type {𝓁}
+parser-pattern-class_without_arguments-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-pattern-closed_pattern_raw-size {𝓁} : parser_frames.parser-pattern-closed_pattern_raw-size-type {𝓁}
+parser-pattern-closed_pattern_raw-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-pattern-gather_pairs-size {𝓁} : parser_frames.parser-pattern-gather_pairs-size-type {𝓁}
+parser-pattern-gather_pairs-size _ _ _ budget _ = 11 * budget + 3
+
+abbrev pub parser-pattern-key_literal_or_attr-size {𝓁} : parser_frames.parser-pattern-key_literal_or_attr-size-type {𝓁}
+parser-pattern-key_literal_or_attr-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-pattern-literal_strings-size {𝓁} : parser_frames.parser-pattern-literal_strings-size-type {𝓁}
+parser-pattern-literal_strings-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-pattern-mapping_items_only-size {𝓁} : parser_frames.parser-pattern-mapping_items_only-size-type {𝓁}
+parser-pattern-mapping_items_only-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-pattern-mapping_items_rest-size {𝓁} : parser_frames.parser-pattern-mapping_items_rest-size-type {𝓁}
+parser-pattern-mapping_items_rest-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-pattern-parenthesized_sequence-size {𝓁} : parser_frames.parser-pattern-parenthesized_sequence-size-type {𝓁}
+parser-pattern-parenthesized_sequence-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-pattern-parse_as_pattern-size {𝓁} : parser_frames.parser-pattern-parse_as_pattern-size-type {𝓁}
+parser-pattern-parse_as_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_attr-size {𝓁} : parser_frames.parser-pattern-parse_attr-size-type {𝓁}
+parser-pattern-parse_attr-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_class_pattern-size {𝓁} : parser_frames.parser-pattern-parse_class_pattern-size-type {𝓁}
+parser-pattern-parse_class_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_closed_pattern-size {𝓁} : parser_frames.parser-pattern-parse_closed_pattern-size-type {𝓁}
+parser-pattern-parse_closed_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_group_pattern-size {𝓁} : parser_frames.parser-pattern-parse_group_pattern-size-type {𝓁}
+parser-pattern-parse_group_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_items_pattern-size {𝓁} : parser_frames.parser-pattern-parse_items_pattern-size-type {𝓁}
+parser-pattern-parse_items_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_key_value_pattern-size {𝓁} : parser_frames.parser-pattern-parse_key_value_pattern-size-type {𝓁}
+parser-pattern-parse_key_value_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_keyword_pattern-size {𝓁} : parser_frames.parser-pattern-parse_keyword_pattern-size-type {𝓁}
+parser-pattern-parse_keyword_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_keyword_patterns-size {𝓁} : parser_frames.parser-pattern-parse_keyword_patterns-size-type {𝓁}
+parser-pattern-parse_keyword_patterns-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_literal_expr-size {𝓁} : parser_frames.parser-pattern-parse_literal_expr-size-type {𝓁}
+parser-pattern-parse_literal_expr-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_literal_pattern-size {𝓁} : parser_frames.parser-pattern-parse_literal_pattern-size-type {𝓁}
+parser-pattern-parse_literal_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_mapping_pattern-size {𝓁} : parser_frames.parser-pattern-parse_mapping_pattern-size-type {𝓁}
+parser-pattern-parse_mapping_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_maybe_sequence_pattern-size {𝓁} : parser_frames.parser-pattern-parse_maybe_sequence_pattern-size-type {𝓁}
+parser-pattern-parse_maybe_sequence_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_maybe_star_pattern-size {𝓁} : parser_frames.parser-pattern-parse_maybe_star_pattern-size-type {𝓁}
+parser-pattern-parse_maybe_star_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_name_or_attr-size {𝓁} : parser_frames.parser-pattern-parse_name_or_attr-size-type {𝓁}
+parser-pattern-parse_name_or_attr-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_open_sequence_pattern-size {𝓁} : parser_frames.parser-pattern-parse_open_sequence_pattern-size-type {𝓁}
+parser-pattern-parse_open_sequence_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_or_pattern-size {𝓁} : parser_frames.parser-pattern-parse_or_pattern-size-type {𝓁}
+parser-pattern-parse_or_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_pair_item-size {𝓁} : parser_frames.parser-pattern-parse_pair_item-size-type {𝓁}
+parser-pattern-parse_pair_item-size _ _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-pattern-parse_pattern-size {𝓁} : parser_frames.parser-pattern-parse_pattern-size-type {𝓁}
+parser-pattern-parse_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_positional_patterns-size {𝓁} : parser_frames.parser-pattern-parse_positional_patterns-size-type {𝓁}
+parser-pattern-parse_positional_patterns-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_sequence_pattern-size {𝓁} : parser_frames.parser-pattern-parse_sequence_pattern-size-type {𝓁}
+parser-pattern-parse_sequence_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-parse_value_pattern-size {𝓁} : parser_frames.parser-pattern-parse_value_pattern-size-type {𝓁}
+parser-pattern-parse_value_pattern-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-pattern-repeat_maybe_star_pattern-size {𝓁} : parser_frames.parser-pattern-repeat_maybe_star_pattern-size-type {𝓁}
+parser-pattern-repeat_maybe_star_pattern-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-pattern-repeat_pair_item-size {𝓁} : parser_frames.parser-pattern-repeat_pair_item-size-type {𝓁}
+parser-pattern-repeat_pair_item-size _ _ budget _ _ = 11 * budget + 2
+
+abbrev pub parser-pattern-repeat_positional_pattern-size {𝓁} : parser_frames.parser-pattern-repeat_positional_pattern-size-type {𝓁}
+parser-pattern-repeat_positional_pattern-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-repeat_separated-size {𝓁} : parser_frames.parser-repeat_separated-size-type {𝓁}
+parser-repeat_separated-size _ _ budget _ _ = 11 * budget + 4
+
+abbrev pub parser-separated_item-size {𝓁} : parser_frames.parser-separated_item-size-type {𝓁}
+parser-separated_item-size _ _ _ budget _ = 11 * budget + 3
+
+abbrev pub parser-statement-annotated_name-size {𝓁} : parser_frames.parser-statement-annotated_name-size-type {𝓁}
+parser-statement-annotated_name-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-statement-annotated_target-size {𝓁} : parser_frames.parser-statement-annotated_target-size-type {𝓁}
+parser-statement-annotated_target-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-statement-annotation_value-size {𝓁} : parser_frames.parser-statement-annotation_value-size-type {𝓁}
+parser-statement-annotation_value-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-statement-assert_message-size {𝓁} : parser_frames.parser-statement-assert_message-size-type {𝓁}
+parser-statement-assert_message-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-statement-assignment_full-size {𝓁} : parser_frames.parser-statement-assignment_full-size-type {𝓁}
+parser-statement-assignment_full-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-statement-augmented_assignment-size {𝓁} : parser_frames.parser-statement-augmented_assignment-size-type {𝓁}
+parser-statement-augmented_assignment-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-statement-chained_assignment-size {𝓁} : parser_frames.parser-statement-chained_assignment-size-type {𝓁}
+parser-statement-chained_assignment-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-statement-expression_statement-size {𝓁} : parser_frames.parser-statement-expression_statement-size-type {𝓁}
+parser-statement-expression_statement-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-statement-keyword_statement-size {𝓁} : parser_frames.parser-statement-keyword_statement-size-type {𝓁}
+parser-statement-keyword_statement-size _ _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-statement-keyword_statements-size {𝓁} : parser_frames.parser-statement-keyword_statements-size-type {𝓁}
+parser-statement-keyword_statements-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-statement-parenthesized_single_target-size {𝓁} : parser_frames.parser-statement-parenthesized_single_target-size-type {𝓁}
+parser-statement-parenthesized_single_target-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-statement-parse_annotated_rhs-size {𝓁} : parser_frames.parser-statement-parse_annotated_rhs-size-type {𝓁}
+parser-statement-parse_annotated_rhs-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-statement-parse_assert_stmt-size {𝓁} : parser_frames.parser-statement-parse_assert_stmt-size-type {𝓁}
+parser-statement-parse_assert_stmt-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-statement-parse_assignment-size {𝓁} : parser_frames.parser-statement-parse_assignment-size-type {𝓁}
+parser-statement-parse_assignment-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-statement-parse_del_stmt-size {𝓁} : parser_frames.parser-statement-parse_del_stmt-size-type {𝓁}
+parser-statement-parse_del_stmt-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-statement-parse_import_stmt-size {𝓁} : parser_frames.parser-statement-parse_import_stmt-size-type {𝓁}
+parser-statement-parse_import_stmt-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-statement-parse_raise_stmt-size {𝓁} : parser_frames.parser-statement-parse_raise_stmt-size-type {𝓁}
+parser-statement-parse_raise_stmt-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-statement-parse_return_stmt-size {𝓁} : parser_frames.parser-statement-parse_return_stmt-size-type {𝓁}
+parser-statement-parse_return_stmt-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-statement-parse_simple_stmt-size {𝓁} : parser_frames.parser-statement-parse_simple_stmt-size-type {𝓁}
+parser-statement-parse_simple_stmt-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-statement-parse_type_alias-size {𝓁} : parser_frames.parser-statement-parse_type_alias-size-type {𝓁}
+parser-statement-parse_type_alias-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-statement-parse_yield_stmt-size {𝓁} : parser_frames.parser-statement-parse_yield_stmt-size-type {𝓁}
+parser-statement-parse_yield_stmt-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-statement-raise_cause-size {𝓁} : parser_frames.parser-statement-raise_cause-size-type {𝓁}
+parser-statement-raise_cause-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-statement-raise_with_exception-size {𝓁} : parser_frames.parser-statement-raise_with_exception-size-type {𝓁}
+parser-statement-raise_with_exception-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-statement-repeat_assigned_target-size {𝓁} : parser_frames.parser-statement-repeat_assigned_target-size-type {𝓁}
+parser-statement-repeat_assigned_target-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-statement-simple_stmt_raw-size {𝓁} : parser_frames.parser-statement-simple_stmt_raw-size-type {𝓁}
+parser-statement-simple_stmt_raw-size _ _ _ budget = 11 * budget + 3
+
+abbrev pub parser-statement-type_alias_statement-size {𝓁} : parser_frames.parser-statement-type_alias_statement-size-type {𝓁}
+parser-statement-type_alias_statement-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-string-parse_fstring-size {𝓁} : parser_frames.parser-string-parse_fstring-size-type {𝓁}
+parser-string-parse_fstring-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_fstring_format_spec-size {𝓁} : parser_frames.parser-string-parse_fstring_format_spec-size-type {𝓁}
+parser-string-parse_fstring_format_spec-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_fstring_full_format_spec-size {𝓁} : parser_frames.parser-string-parse_fstring_full_format_spec-size-type {𝓁}
+parser-string-parse_fstring_full_format_spec-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_fstring_middle-size {𝓁} : parser_frames.parser-string-parse_fstring_middle-size-type {𝓁}
+parser-string-parse_fstring_middle-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_fstring_replacement_field-size {𝓁} : parser_frames.parser-string-parse_fstring_replacement_field-size-type {𝓁}
+parser-string-parse_fstring_replacement_field-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_strings-size {𝓁} : parser_frames.parser-string-parse_strings-size-type {𝓁}
+parser-string-parse_strings-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_tstring-size {𝓁} : parser_frames.parser-string-parse_tstring-size-type {𝓁}
+parser-string-parse_tstring-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_tstring_format_spec-size {𝓁} : parser_frames.parser-string-parse_tstring_format_spec-size-type {𝓁}
+parser-string-parse_tstring_format_spec-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_tstring_format_spec_replacement_field-size {𝓁} : parser_frames.parser-string-parse_tstring_format_spec_replacement_field-size-type {𝓁}
+parser-string-parse_tstring_format_spec_replacement_field-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_tstring_full_format_spec-size {𝓁} : parser_frames.parser-string-parse_tstring_full_format_spec-size-type {𝓁}
+parser-string-parse_tstring_full_format_spec-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_tstring_middle-size {𝓁} : parser_frames.parser-string-parse_tstring_middle-size-type {𝓁}
+parser-string-parse_tstring_middle-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-parse_tstring_replacement_field-size {𝓁} : parser_frames.parser-string-parse_tstring_replacement_field-size-type {𝓁}
+parser-string-parse_tstring_replacement_field-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-string-repeat_format_spec-size {𝓁} : parser_frames.parser-string-repeat_format_spec-size-type {𝓁}
+parser-string-repeat_format_spec-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-string-repeat_fstring_middle-size {𝓁} : parser_frames.parser-string-repeat_fstring_middle-size-type {𝓁}
+parser-string-repeat_fstring_middle-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-string-repeat_string_part-size {𝓁} : parser_frames.parser-string-repeat_string_part-size-type {𝓁}
+parser-string-repeat_string_part-size _ _ budget _ = 11 * budget + 2
+
+abbrev pub parser-string-repeat_tstring-size {𝓁} : parser_frames.parser-string-repeat_tstring-size-type {𝓁}
+parser-string-repeat_tstring-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-string-repeat_tstring_format_spec-size {𝓁} : parser_frames.parser-string-repeat_tstring_format_spec-size-type {𝓁}
+parser-string-repeat_tstring_format_spec-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-string-repeat_tstring_middle-size {𝓁} : parser_frames.parser-string-repeat_tstring_middle-size-type {𝓁}
+parser-string-repeat_tstring_middle-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-string-string_part-size {𝓁} : parser_frames.parser-string-string_part-size-type {𝓁}
+parser-string-string_part-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-string-strings_full-size {𝓁} : parser_frames.parser-string-strings_full-size-type {𝓁}
+parser-string-strings_full-size _ _ _ budget = 11 * budget + 3
+
+abbrev pub parser-string-strings_raw-size {𝓁} : parser_frames.parser-string-strings_raw-size-type {𝓁}
+parser-string-strings_raw-size _ _ _ budget = 11 * budget + 4
+
+abbrev pub parser-string-template_strings-size {𝓁} : parser_frames.parser-string-template_strings-size-type {𝓁}
+parser-string-template_strings-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-string-tstring_raw-size {𝓁} : parser_frames.parser-string-tstring_raw-size-type {𝓁}
+parser-string-tstring_raw-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-target-attribute_target-size {𝓁} : parser_frames.parser-target-attribute_target-size-type {𝓁}
+parser-target-attribute_target-size _ _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-target-del_list-size {𝓁} : parser_frames.parser-target-del_list-size-type {𝓁}
+parser-target-del_list-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-del_parenthesized-size {𝓁} : parser_frames.parser-target-del_parenthesized-size-type {𝓁}
+parser-target-del_parenthesized-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-del_target_raw-size {𝓁} : parser_frames.parser-target-del_target_raw-size-type {𝓁}
+parser-target-del_target_raw-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-target-del_tuple-size {𝓁} : parser_frames.parser-target-del_tuple-size-type {𝓁}
+parser-target-del_tuple-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-list_target-size {𝓁} : parser_frames.parser-target-list_target-size-type {𝓁}
+parser-target-list_target-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-parenthesized_target-size {𝓁} : parser_frames.parser-target-parenthesized_target-size-type {𝓁}
+parser-target-parenthesized_target-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-parse_del_t_atom-size {𝓁} : parser_frames.parser-target-parse_del_t_atom-size-type {𝓁}
+parser-target-parse_del_t_atom-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_del_target-size {𝓁} : parser_frames.parser-target-parse_del_target-size-type {𝓁}
+parser-target-parse_del_target-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_del_targets-size {𝓁} : parser_frames.parser-target-parse_del_targets-size-type {𝓁}
+parser-target-parse_del_targets-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_single_subscript_attribute_target-size {𝓁} : parser_frames.parser-target-parse_single_subscript_attribute_target-size-type {𝓁}
+parser-target-parse_single_subscript_attribute_target-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_single_target-size {𝓁} : parser_frames.parser-target-parse_single_target-size-type {𝓁}
+parser-target-parse_single_target-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_star_atom-size {𝓁} : parser_frames.parser-target-parse_star_atom-size-type {𝓁}
+parser-target-parse_star_atom-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_star_target-size {𝓁} : parser_frames.parser-target-parse_star_target-size-type {𝓁}
+parser-target-parse_star_target-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_star_targets-size {𝓁} : parser_frames.parser-target-parse_star_targets-size-type {𝓁}
+parser-target-parse_star_targets-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_star_targets_list_seq-size {𝓁} : parser_frames.parser-target-parse_star_targets_list_seq-size-type {𝓁}
+parser-target-parse_star_targets_list_seq-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_star_targets_tuple_seq-size {𝓁} : parser_frames.parser-target-parse_star_targets_tuple_seq-size-type {𝓁}
+parser-target-parse_star_targets_tuple_seq-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_t_primary-size {𝓁} : parser_frames.parser-target-parse_t_primary-size-type {𝓁}
+parser-target-parse_t_primary-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-parse_target_with_star_atom-size {𝓁} : parser_frames.parser-target-parse_target_with_star_atom-size-type {𝓁}
+parser-target-parse_target_with_star_atom-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-target-repeat_del_target-size {𝓁} : parser_frames.parser-target-repeat_del_target-size-type {𝓁}
+parser-target-repeat_del_target-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-target-repeat_star_target-size {𝓁} : parser_frames.parser-target-repeat_star_target-size-type {𝓁}
+parser-target-repeat_star_target-size _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-target-single_star_target-size {𝓁} : parser_frames.parser-target-single_star_target-size-type {𝓁}
+parser-target-single_star_target-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-single_target_group-size {𝓁} : parser_frames.parser-target-single_target_group-size-type {𝓁}
+parser-target-single_target_group-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-star_target_raw-size {𝓁} : parser_frames.parser-target-star_target_raw-size-type {𝓁}
+parser-target-star_target_raw-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-target-star_targets_one_comma-size {𝓁} : parser_frames.parser-target-star_targets_one_comma-size-type {𝓁}
+parser-target-star_targets_one_comma-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-star_targets_several-size {𝓁} : parser_frames.parser-target-star_targets_several-size-type {𝓁}
+parser-target-star_targets_several-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-target-star_targets_tuple-size {𝓁} : parser_frames.parser-target-star_targets_tuple-size-type {𝓁}
+parser-target-star_targets_tuple-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-target-starred_target-size {𝓁} : parser_frames.parser-target-starred_target-size-type {𝓁}
+parser-target-starred_target-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-subscript_target-size {𝓁} : parser_frames.parser-target-subscript_target-size-type {𝓁}
+parser-target-subscript_target-size _ _ _ budget _ = 11 * budget + 1
+
+abbrev pub parser-target-t_primary_atom-size {𝓁} : parser_frames.parser-target-t_primary_atom-size-type {𝓁}
+parser-target-t_primary_atom-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-t_primary_attribute-size {𝓁} : parser_frames.parser-target-t_primary_attribute-size-type {𝓁}
+parser-target-t_primary_attribute-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-t_primary_call-size {𝓁} : parser_frames.parser-target-t_primary_call-size-type {𝓁}
+parser-target-t_primary_call-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-t_primary_generator-size {𝓁} : parser_frames.parser-target-t_primary_generator-size-type {𝓁}
+parser-target-t_primary_generator-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-t_primary_raw-size {𝓁} : parser_frames.parser-target-t_primary_raw-size-type {𝓁}
+parser-target-t_primary_raw-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-target-t_primary_subscript-size {𝓁} : parser_frames.parser-target-t_primary_subscript-size-type {𝓁}
+parser-target-t_primary_subscript-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-target-target_with_star_atom_raw-size {𝓁} : parser_frames.parser-target-target_with_star_atom_raw-size-type {𝓁}
+parser-target-target_with_star_atom_raw-size _ _ _ budget = 11 * budget + 2
+
+abbrev pub parser-target-tuple_target-size {𝓁} : parser_frames.parser-target-tuple_target-size-type {𝓁}
+parser-target-tuple_target-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-type_param-param_spec-size {𝓁} : parser_frames.parser-type_param-param_spec-size-type {𝓁}
+parser-type_param-param_spec-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-type_param-parse_type_param-size {𝓁} : parser_frames.parser-type_param-parse_type_param-size-type {𝓁}
+parser-type_param-parse_type_param-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-type_param-parse_type_param_bound-size {𝓁} : parser_frames.parser-type_param-parse_type_param_bound-size-type {𝓁}
+parser-type_param-parse_type_param_bound-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-type_param-parse_type_param_default-size {𝓁} : parser_frames.parser-type_param-parse_type_param_default-size-type {𝓁}
+parser-type_param-parse_type_param_default-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-type_param-parse_type_param_seq-size {𝓁} : parser_frames.parser-type_param-parse_type_param_seq-size-type {𝓁}
+parser-type_param-parse_type_param_seq-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-type_param-parse_type_param_starred_default-size {𝓁} : parser_frames.parser-type_param-parse_type_param_starred_default-size-type {𝓁}
+parser-type_param-parse_type_param_starred_default-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-type_param-parse_type_params-size {𝓁} : parser_frames.parser-type_param-parse_type_params-size-type {𝓁}
+parser-type_param-parse_type_params-size _ _ _ budget = 11 * budget + 0
+
+abbrev pub parser-type_param-type_var-size {𝓁} : parser_frames.parser-type_param-type_var-size-type {𝓁}
+parser-type_param-type_var-size _ _ _ budget = 11 * budget + 1
+
+abbrev pub parser-type_param-type_var_tuple-size {𝓁} : parser_frames.parser-type_param-type_var_tuple-size-type {𝓁}
+parser-type_param-type_var_tuple-size _ _ _ budget = 11 * budget + 1

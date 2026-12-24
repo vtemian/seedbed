@@ -1,0 +1,201 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1, UScalar-eq_of_val_eq
+from ml.Aeneas.Std.Slice use Slice-len
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use pair_step, last-pair-end, last-pair-end-loop as loop, trimmed_range,
+    trimmed_literal, text_is_empty
+from ml.SeedbedPython.FunsPart024 use last-pair-end-loop-eq_def as unroll
+from ml.SeedbedPython.Types use PairScan as Scan, PairScan-coded as code, TextRange as Range, TextRange-coded as span,
+    closed-1fa6b84fc448 as literal, seedbed_python-tree-Literal as Literal
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use byte, source
+from Rattle.seedbed_python.specs.Comments use raw as bytes, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.EmptyText use Empty
+from Rattle.seedbed_python.specs.Items use slice_size
+from Rattle.seedbed_python.specs.PairScan use Step
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use decide, resolve
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, length, Option, Some, None, eqb, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+mod _ {A : Type 0} (a : Coded A) (i j : ℕ) (x y : Run a) where
+  abbrev pub before : Run a
+  before = ite (Nat-Ltᵖ i j) ⦃h = Nat-dec_lt i j⦄ x y
+
+  pub taken : i < j → before ≡ x
+  taken h = ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j) (to_lt i j h) (Run a)
+      (Aeneas-Std-Result-coded ⦃cα = a⦄) x y
+
+  pub skipped : ¬ i < j → before ≡ y
+  skipped h = ite-eq_right (Nat-Ltᵖ i j) (Nat-dec_lt i j) (λ q. h (from_lt i j q)) (Run a)
+      (Aeneas-Std-Result-coded ⦃cα = a⦄) x y
+
+mod _ {A : Type 0} (a : Coded A) (src : Bytes) (p e : Count) (x y : Run a) where
+  abbrev inner : Run a
+  inner =
+      let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+      ite (Nat-Leᵖ (count e) n) ⦃h = Nat-dec_le (count e) n⦄ x y
+
+  abbrev pub guarded : Run a
+  guarded = before a (count p) (count e) inner y
+
+  pub proceed : (count p < count e) × (count e ≤ length (source src)) → guarded ≡ x
+  proceed h =
+      let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+      let size = ap length (bytes src) ∙ slice_size byte_code byte src in
+      taken a (count p) (count e) inner y h.0 ∙
+        ite-eq_left (Nat-Leᵖ (count e) n) (Nat-dec_le (count e) n) ((le (count e) n).2.1 (grind only (h.1, size)))
+          (Run a) (Aeneas-Std-Result-coded ⦃cα = a⦄) x y
+
+  pub halt : ¬ ((count p < count e) × (count e ≤ length (source src))) → guarded ≡ y
+  halt bad =
+      let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+      let size = ap length (bytes src) ∙ slice_size byte_code byte src in
+      elim (dec_lt (count p) (count e)) [
+        | no stop ↦ skipped a (count p) (count e) inner y stop
+        | yes lt ↦ taken a (count p) (count e) inner y lt ∙
+            ite-eq_right (Nat-Leᵖ (count e) n) (Nat-dec_le (count e) n)
+              (λ q. bad (lt, grind only (size, (le (count e) n).2.0 q))) (Run a)
+              (Aeneas-Std-Result-coded ⦃cα = a⦄) x y
+      ]
+
+abbrev State : Type 0
+State = rt.parser-string-PairScan
+
+abbrev Span : Type 0
+Span = rt.text-TextRange
+
+abbrev advance_scan : Bytes → Count → Bool → Scan → Run index_code
+advance_scan src e raw q = bind ⦃cα = code⦄ ⦃cβ = index_code⦄ (pair_step src e raw q) (loop src e raw)
+
+abbrev trim : Bytes → Range → Bool → Count → Run span
+trim src q raw p = decide span (text_is_empty src (record { start = p; end = q.end }) raw)
+    (returned ⦃cα = span⦄ (record { start = q.start; end = p })) (returned ⦃cα = span⦄ q)
+
+abbrev check : Bytes → Range → Bool → Count → Run span
+check src q raw p =
+    let full = returned ⦃cα = span⦄ q in
+    before span (count q.start) (count p) (before span (count p) (count q.end) (trim src q raw p) full) full
+
+mod _ (xs : List ℕ) (range : Span) (raw : Bool) where
+  abbrev pub Track : State → Type 0
+  Track s = (src : Bytes) (q : Range) → xs ≡ source src → range ≡ project.text-TextRange q →
+      (v : Scan) × (s ≡ project.parser-string-PairScan v) × (last-pair-end src q raw ≡ loop src q.end raw v)
+
+  pub begin_last : Track (record { index = range.start; named = false; last = range.start })
+  begin_last src q same key = (record { index = q.start; named = false; last = q.start },
+      (λ i. record { index = (key i).start; named = false; last = (key i).start }), refl)
+
+  abbrev Inside : State → Type 0
+  Inside s = (s.index < range.end) × (range.end ≤ length xs)
+
+  pub keep_last : (s r : State) → Track s → Inside s → Step xs range.end raw s r → Track r
+  keep_last s r track inside step src q same key =
+      let v = track src q same key in
+      let z = step src q.end v.0 same (λ u. (key u).end) v.1 in
+      (z.0, z.2, v.2 ∙ unroll src q.end raw v.0 ∙
+          proceed index_code src v.0.index q.end (advance_scan src q.end raw v.0)
+              (returned ⦃cα = index_code⦄ v.0.last) (grind only (same, key, v.1, inside)) ∙
+          advance code index_code _ z.0 (loop src q.end raw) z.1)
+
+  abbrev pub Last : ℕ → Type 0
+  Last n = (src : Bytes) (q : Range) → xs ≡ source src → range ≡ project.text-TextRange q →
+      Returns index_code count (last-pair-end src q raw) n
+
+  pub last_pair_model : (n : ℕ) (s : State) → Track s → ¬ Inside s → n ≡ s.last → Last n
+  last_pair_model n s track outside result src q same key =
+      let v = track src q same key in
+      (v.0.last, v.2 ∙ unroll src q.end raw v.0 ∙
+          halt index_code src v.0.index q.end (advance_scan src q.end raw v.0)
+              (returned ⦃cα = index_code⦄ v.0.last) (grind only (same, key, v.1, outside)),
+       result ∙ (λ i. (v.1 i).last))
+
+  abbrev pub Trim : Span → Type 0
+  Trim r = (src : Bytes) (q : Range) → xs ≡ source src → range ≡ project.text-TextRange q →
+      Returns span project.text-TextRange (trimmed_range src q raw) r
+
+  abbrev Cases : ℕ → Span → Type 0
+  Cases n r = ((¬ (range.start < n)) × (r ≡ range)) ⊎ ((range.start < n) ×
+      (((¬ (n < range.end)) × (r ≡ range)) ⊎ ((n < range.end) × (b : Bool) ×
+          Empty xs (record { start = n; end = range.end }) raw b ×
+          ((b ≡ true → r ≡ record { start = range.start; end = n }) × (b ≡ false → r ≡ range)))))
+
+  pub trim_model : (r : Span) (n : ℕ) → Last n → Cases n r → Trim r
+  trim_model r n last h src q same key =
+      let a = last src q same key in
+      let p = a.0 in
+      let x = count q.start in
+      let y = count q.end in
+      let z = count p in
+      let full = returned ⦃cα = span⦄ q in
+      let cut : Range = record { start = q.start; end = p } in
+      let test = trim src q raw p in
+      let upper = before span z y test full in
+      let init = advance index_code span _ p (check src q raw) a.1 in
+      elim h [
+        | inl early ↦ (q, init ∙ skipped span x z upper full (grind only (early.0, key, a.2)), early.1 ∙ key)
+        | inr rest ↦
+            let next = init ∙ taken span x z upper full (grind only (rest.0, key, a.2)) in
+            elim rest.1 [
+              | inl late ↦ (q, next ∙ skipped span z y test full (grind only (late.0, key, a.2)), late.1 ∙ key)
+              | inr mid ↦
+                  let op = text_is_empty src (record { start = p; end = q.end }) raw in
+                  let eq = mid.2 src (record { start = p; end = q.end }) same
+                      (λ u. record { start = a.2 u; end = (key u).end }) in
+                  let go = next ∙ taken span z y test full (grind only (mid.0, key, a.2)) in
+                  let route = resolve span op (returned ⦃cα = span⦄ cut) full {P = mid.1 ≡ true}
+                      (mid.1, eq, grind) in
+                  elim mid.1 as (λ b. mid.1 ≡ b → Returns span project.text-TextRange (trimmed_range src q raw) r) [
+                    | true ↦ λ b. (cut, go ∙ route true (grind only b), grind only (mid.3.0 b, key, a.2))
+                    | false ↦ λ b. (q, go ∙ route false (grind only b), mid.3.1 b ∙ key)
+                  ] refl
+            ]
+      ]
+
+abbrev emit : Literal → Range → Run literal
+emit v q = ite (Eqᵖ Count q.end v.range.end)
+    ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end v.range.end⦄
+    (returned ⦃cα = literal⦄ none) (returned ⦃cα = literal⦄ (some (record { range = q; kind = v.kind })))
+
+abbrev pub Changed : List ℕ → rt.tree-Literal → Bool → Option rt.tree-Literal → Type 0
+Changed xs t raw r = (src : Bytes) (v : Literal) → xs ≡ source src → t ≡ project.tree-Literal v →
+    Returns literal (project.optional project.tree-Literal) (trimmed_literal src v raw) r
+
+pub changed_model : (xs : List ℕ) (t : rt.tree-Literal) (raw : Bool) (r : Option rt.tree-Literal) (range : Span) →
+    Trim xs t.range raw range → (range.end ≡ t.range.end → r ≡ None) →
+    (¬ (range.end ≡ t.range.end) → r ≡ Some (record { range = range; kind = t.kind })) → Changed xs t raw r
+changed_model xs t raw r range h same_end changed src v same key =
+    let a = h src v.range same (λ i. (key i).range) in
+    let q = a.0 in
+    let lit : Literal = record { range = q; kind = v.kind } in
+    let init = advance span literal _ q (emit v) a.1 in
+    let prop = Eqᵖ Count q.end v.range.end in
+    let dec = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end v.range.end in
+    let c = Aeneas-Std-Result-coded ⦃cα = literal⦄ in
+    let left = returned ⦃cα = literal⦄ none in
+    let right = returned ⦃cα = literal⦄ (some lit) in
+    elim (eqb (count q.end) (count v.range.end)) as (λ b. eqb (count q.end) (count v.range.end) ≡ b →
+        Returns literal (project.optional project.tree-Literal) (trimmed_literal src v raw) r) [
+      | true ↦ λ b.
+          let equal = UScalar-eq_of_val_eq UScalarTy-Usize-con q.end v.range.end (grind only b) in
+          (none, init ∙ ite-eq_left prop dec (≡ᵖ_intro Count q.end v.range.end equal) (Run literal) c left right,
+            same_end (grind only (b, a.2, key)))
+      | false ↦ λ b.
+          let some_lit = changed (grind only (b, a.2, key)) in
+          (some lit, init ∙ ite-eq_right prop dec
+              (λ e. absurd (grind only (b, ap count (≡ᵖ_elim Count index_code q.end v.range.end e))))
+              (Run literal) c left right, grind only (some_lit, key, a.2))
+    ] refl

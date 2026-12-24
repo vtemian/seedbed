@@ -1,0 +1,109 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.LoopTryTotal use parse_for_stmt-eq_def
+from ml.SeedbedPython.FunsPart022 use flavor_at, after-keyword, for_header, finish_for
+from ml.SeedbedPython.FunsPart023 use parse-block, parse_for_stmt
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes
+from Rattle.seedbed_python.specs.Actions use NativeStep, match_code, state_code, step_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Blocks use Input as Block
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.FlavorProbe use At, Shape, After, position, code, view, Kind
+from Rattle.seedbed_python.specs.ForHeader use pair, view as header_view, Input as Header
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use followed
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.WhileLoop use start, Node, closing
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Option, Some, None
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+mod _ (k : model.TokenKind) (g : model.Flavor → Node) where
+  abbrev resume : Bytes → model.Parser → Count → Count → Maybe model.Flavor → Run match_code
+  resume src s p d o = elim o [
+    | none ↦ miss s
+    | some f ↦ bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (after-keyword p f) (λ q. (g f).0 src s q d)
+  ]
+
+  abbrev rule : Rule
+  rule src s p d = bind ⦃cα = code⦄ ⦃cβ = state_code step_code⦄ (flavor_at s p k) (resume src s p d)
+
+  abbrev Need : Domain
+  Need xs old i d = (f : model.Flavor) →
+      Shape old i (project.token-TokenKind k) (Some (project.parser-compound-Flavor f)) →
+      (g f).1 xs old (position i (project.parser-compound-Flavor f)) d
+
+  abbrev Cases : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Option Kind → Type 0
+  Cases xs old new i d r None = Miss old new r
+  Cases xs old new i d r (Some f) = (j : ℕ) × After i f j ×
+      ((u : model.Flavor) → f ≡ project.parser-compound-Flavor u → (g u).2 xs old new j d r)
+
+  abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+  Calls xs old new i d r = (v : Option Kind) × At old i (project.token-TokenKind k) v ×
+      (w : Option Kind) × (v ≡ w) × Cases xs old new i d r w
+
+  next : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) → Need xs old i d →
+      (src : Bytes) (s : model.Parser) (p b : Count) → xs ≡ source src → old ≡ project.parser-Parser s →
+      i ≡ count p → d ≡ count b → (x : Maybe model.Flavor) → Cases xs old new i d r (view x) →
+      Shape old i (project.token-TokenKind k) (view x) → Agrees match_code hit (resume src s p b x) r new
+  next xs old new i d r ready src s p b bytes same pos budget none a seen =
+      absent s new r (a.0, a.1 ∙ same)
+  next xs old new i d r ready src s p b bytes same pos budget (some f) a seen =
+      with_value index_code count match_code hit (after-keyword p f) (λ q. (g f).0 src s q b) a.0 r new
+          (a.1.1 p f pos refl) (λ q step. (g f).3 xs old new a.0 d r (a.2 f refl)
+              (subst (λ j. (g f).1 xs old j d) (sym a.1.0) (ready f seen)) src s q b bytes same step budget)
+
+  pub flavored_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId rule Need xs old new i d r
+  flavored_model xs old new i d r h ready src s p b bytes same pos budget =
+      with_value code view match_code hit (flavor_at s p k) (resume src s p b) h.0 r new (h.1.1 s p k same pos refl)
+          (λ x v. next xs old new i d r ready src s p b bytes same pos budget x
+              (subst (Cases xs old new i d r) (sym h.3 ∙ v) h.4)
+              (subst (Shape old i (project.token-TokenKind k)) v h.1.0))
+
+  abbrev pub flavored : Node
+  flavored = (rule, Need, Calls, flavored_model)
+
+abbrev parts : rt.tree-NodeId × rt.tree-NodeId → Nodes → Kind → rt.parser-compound-ForParts
+parts h body kind = record { target = h.0; iter = h.1; body = body; flavor = kind }
+
+pub pack_for : (z : Word × Word) (xs : Vec Word) (f : model.Flavor)
+    {h : rt.tree-NodeId × rt.tree-NodeId} {body : Nodes} {kind : Kind} →
+    h ≡ header_view z → body ≡ values xs → kind ≡ project.parser-compound-Flavor f →
+    parts h body kind ≡
+        project.parser-compound-ForParts record { target = z.0; iter = z.1; body = xs; flavor = f }
+pack_for z xs f same items tag = λ j. parts (same j) (items j) (tag j)
+
+abbrev plan : Domain → Node
+plan L =
+    let a = word_code in
+    let f = project.tree-NodeId in
+    let header = leaf pair header_view for_header Header in
+    let body = leaf vector values parse-block (Block L) in
+    depth a f (start a f (λ p. flavored model.TokenKind-kw_for-con (λ kind.
+        followed a f pair header_view header (λ z. followed a f vector values body (λ xs.
+            closing project.parser-compound-ForParts L finish_for p
+                record { target = z.0; iter = z.1; body = xs; flavor = kind })))))
+
+abbrev pub Input : Domain → Domain
+Input L = (plan L).1
+
+abbrev pub Parse : Domain → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Parse L = Claim word_code project.tree-NodeId parse_for_stmt (Input L)
+
+pub for_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (plan L).2 xs old new i d r → Parse L xs old new i d r
+for_model L = prove word_code project.tree-NodeId parse_for_stmt (plan L)
+    (λ j src s p b. parse_for_stmt-eq_def src s p b j)

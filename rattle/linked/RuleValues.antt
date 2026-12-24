@@ -1,0 +1,220 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con, PUnit-coded
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.SeedbedPython.FunsPart001 use matched, seedbed_python-parser-no_match' as miss
+from ml.SeedbedPython.FunsPart023 use from_node, from_nodes, from_pairs, from_arguments
+from ml.SeedbedPython.FunsPart024 use from_lookahead, from_operator, from_parameter, from_slash-defaults,
+    from_star-parameters, from_comparison, from_pair
+from ml.SeedbedPython.Types use closed-4c3c02e4a4fe as Found, closed-c5df1833842a as found_code,
+    closed-52e6e0567938 as Answer, closed-9138fac4a1f8 as answer_code, closed-dcd695ac226e as Run
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow, state_code
+from Rattle.seedbed_python.specs.Arena use word_code, vector
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Early use flow, code
+from Rattle.seedbed_python.specs.Results use Agrees, Returns, result, transport, Word
+from RattleGenerated.Prelude use Result, Ok, Err, Option, Some, None, List
+from std.Path use refl, subst, sym, ◌≡◌
+
+abbrev Step : Type 0 → Type 0
+Step X = Result (Option (rt.parser-Hit X)) rt.error-ParseError
+
+abbrev Input : Type 0 → Type 0
+Input A = Returned (Maybe (model.seedbed_python-parser-Hit A)) model.ParseError
+
+abbrev view : {A X : Type 0} → (A → X) → Input A → Step X
+view f = result (project.optional (project.parser-Hit f)) project.error-ParseError
+
+abbrev pub Out : Type 0
+Out = Step rt.parser-RuleValue
+
+abbrev pub output : Answer → Out
+output = view project.parser-RuleValue
+
+abbrev Link : {A X : Type 0} → (A → X) → (Input A → Run) → Step X → Out → Type 0
+Link f = Agrees answer_code (view f) output
+
+abbrev convert : {X : Type 0} → (X → rt.parser-RuleValue) → Step X → Out
+convert tag (Err e) = Err e
+convert tag (Ok None) = Ok None
+convert tag (Ok (Some z)) = Ok (Some record { value = tag z.value; end = z.end })
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) (wrap : A → model.RuleValue) (tag : X → rt.parser-RuleValue)
+    (same : (x : A) → tag (f x) ≡ project.parser-RuleValue (wrap x)) where
+  abbrev c : Coded (Maybe (model.seedbed_python-parser-Hit A))
+  c = Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = a⦄⦄
+
+  abbrev apply : Input A → Run
+  apply v = bind ⦃cα = flow c⦄ ⦃cβ = answer_code⦄
+      (Result-branch ⦃cT = c⦄ ⦃cE = model.ParseError-coded⦄ v) (λ cf. elim cf [
+        | ControlFlow-continue-con val ↦ elim val [
+            | Option-none-con ↦ miss model.RuleValue ⦃cT = model.RuleValue-coded⦄
+            | Option-some-con z ↦ matched ⦃cT = model.RuleValue-coded⦄ (wrap z.value) z.end ]
+        | ControlFlow-break-con e ↦ Result-from_residual Found ⦃cT = found_code⦄
+              ⦃cF = model.ParseError-coded⦄ model.closed-8cfc50d0bc15 e ])
+
+  exact : (v : Input A) → Returns answer_code output (apply v) (convert tag (view f v))
+  exact (failure e) = (failure e, follow (flow c) answer_code _ (ControlFlow-break-con (failure e)) _ _ refl
+      (bind_tc_ok model.ParseError model.ParseError-coded Answer answer_code e
+          (λ err. returned ⦃cα = answer_code⦄ (failure err))), refl)
+  exact (success Option-none-con) = (success Option-none-con,
+      follow (flow c) answer_code _ (ControlFlow-continue-con Option-none-con) _ _ refl refl, refl)
+  exact (success (Option-some-con z)) =
+      (success (Option-some-con record { value = wrap z.value; end = z.end }),
+          follow (flow c) answer_code _ (ControlFlow-continue-con (Option-some-con z)) _ _ refl refl,
+          λ i. Ok (Some record { value = same z.value i; end = (project.parser-Hit f z).end }))
+
+  certify : (x : Step X) (r : Out) → r ≡ convert tag x → Link f apply x r
+  certify = transport answer_code (view f) output apply (convert tag) exact
+
+abbrev Maps : {X : Type 0} → (X → rt.parser-RuleValue) → (Step X → Out → Type 0) → Type 0
+Maps {X} tag link = (x : Step X) (r : Out) → r ≡ convert tag x → link x r
+
+abbrev pub Node : Step rt.tree-NodeId → Out → Type 0
+Node = Link project.tree-NodeId from_node
+
+pub from_node_model : Maps rt.parser-RuleValue.Node Node
+from_node_model = certify word_code project.tree-NodeId model.RuleValue-Node-con rt.parser-RuleValue.Node (λ _. refl)
+
+abbrev pub Lookahead : Step (Unit {0}) → Out → Type 0
+Lookahead = Link (λ _. tt) from_lookahead
+
+pub from_lookahead_model : Maps (λ _. rt.parser-RuleValue.Lookahead) Lookahead
+from_lookahead_model = certify (PUnit-coded {0}) (λ _. tt) (λ _. model.RuleValue-lookahead-con)
+    (λ _. rt.parser-RuleValue.Lookahead) (λ _. refl)
+
+abbrev pub Operator : Step rt.tree-Operator → Out → Type 0
+Operator = Link project.tree-Operator from_operator
+
+pub from_operator_model : Maps rt.parser-RuleValue.Operator Operator
+from_operator_model = certify model.Operator-coded project.tree-Operator model.RuleValue-Operator-con
+    rt.parser-RuleValue.Operator (λ _. refl)
+
+abbrev pub Parameter : Step rt.parser-NameDefaultPair → Out → Type 0
+Parameter = Link project.parser-NameDefaultPair from_parameter
+
+pub from_parameter_model : Maps rt.parser-RuleValue.Parameter Parameter
+from_parameter_model = certify model.NameDefaultPair-coded project.parser-NameDefaultPair model.RuleValue-parameter-con
+    rt.parser-RuleValue.Parameter (λ _. refl)
+
+abbrev pub SlashDefaults : Step rt.parser-SlashWithDefault → Out → Type 0
+SlashDefaults = Link project.parser-SlashWithDefault from_slash-defaults
+
+pub from_slash_defaults_model : Maps rt.parser-RuleValue.SlashDefaults SlashDefaults
+from_slash_defaults_model = certify model.SlashWithDefault-coded project.parser-SlashWithDefault
+    model.RuleValue-slash_defaults-con rt.parser-RuleValue.SlashDefaults (λ _. refl)
+
+abbrev pub StarParameters : Step rt.parser-StarEtc → Out → Type 0
+StarParameters = Link project.parser-StarEtc from_star-parameters
+
+pub from_star_parameters_model : Maps rt.parser-RuleValue.StarParameters StarParameters
+from_star_parameters_model = certify model.StarEtc-coded project.parser-StarEtc model.RuleValue-star_parameters-con
+    rt.parser-RuleValue.StarParameters (λ _. refl)
+
+abbrev Ids : Type 0
+Ids = List rt.tree-NodeId
+
+abbrev ids : Vec Word → Ids
+ids = vector word_code project.tree-NodeId
+
+abbrev ids_code : Coded (Vec Word)
+ids_code = Vec-coded ⦃cα = word_code⦄
+
+abbrev pub Nodes : Step Ids → Out → Type 0
+Nodes = Link ids from_nodes
+
+pub from_nodes_model : Maps rt.parser-RuleValue.Nodes Nodes
+from_nodes_model = certify ids_code ids model.RuleValue-nodes-con rt.parser-RuleValue.Nodes (λ _. refl)
+
+abbrev product : {A B : Type 0} → Coded A → Coded B → Coded (A × B)
+product {A} {B} a b = Prod-coded A ⦃cα = a⦄ B ⦃cβ = b⦄
+
+abbrev pair : {A B X Y : Type 0} → (A → X) → (B → Y) → A × B → X × Y
+pair f g p = (f p.0, g p.1)
+
+abbrev both : {A B X : Type 0} → (A → B → X) → A × B → X
+both tag p = tag p.0 p.1
+
+abbrev pub Arguments : Step (Ids × Ids) → Out → Type 0
+Arguments = Link (pair ids ids) from_arguments
+
+pub from_arguments_model : Maps (both rt.parser-RuleValue.Arguments) Arguments
+from_arguments_model = certify (product ids_code ids_code) (pair ids ids) (both model.RuleValue-Arguments-con)
+    (both rt.parser-RuleValue.Arguments) (λ _. refl)
+
+abbrev pub Comparison : Step (rt.tree-CmpOperator × rt.tree-NodeId) → Out → Type 0
+Comparison = Link (pair project.tree-CmpOperator project.tree-NodeId) from_comparison
+
+pub from_comparison_model : Maps (both rt.parser-RuleValue.Comparison) Comparison
+from_comparison_model = certify (product model.CmpOperator-coded word_code) (pair project.tree-CmpOperator project.tree-NodeId)
+    (both model.RuleValue-comparison-con) (both rt.parser-RuleValue.Comparison) (λ _. refl)
+
+abbrev key : Maybe Word → Option rt.tree-NodeId
+key = project.optional project.tree-NodeId
+
+abbrev key_code : Coded (Maybe Word)
+key_code = Option-coded ⦃cα = word_code⦄
+
+abbrev pub Pair : Step (Option rt.tree-NodeId × rt.tree-NodeId) → Out → Type 0
+Pair = Link (pair key project.tree-NodeId) from_pair
+
+pub from_pair_model : Maps (both rt.parser-RuleValue.Pair) Pair
+from_pair_model = certify (product key_code word_code) (pair key project.tree-NodeId)
+    (both model.RuleValue-pair-con) (both rt.parser-RuleValue.Pair) (λ _. refl)
+
+abbrev pub Pairs : Step (List (Option rt.tree-NodeId) × Ids) → Out → Type 0
+Pairs = Link (pair (vector key_code key) ids) from_pairs
+
+pub from_pairs_model : Maps (both rt.parser-RuleValue.Pairs) Pairs
+from_pairs_model = certify (product (Vec-coded ⦃cα = key_code⦄) ids_code) (pair (vector key_code key) ids)
+    (both model.RuleValue-pairs-con) (both rt.parser-RuleValue.Pairs) (λ _. refl)
+
+abbrev pub Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Domain : Type 1
+Domain = List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+
+abbrev pub Free : Domain
+Free _ _ _ _ _ _ = Unit {0}
+
+abbrev pub Call : PairFnT model.RuleValue ⦃cT = model.RuleValue-coded⦄ → Domain
+Call = Model model.RuleValue-coded project.parser-RuleValue
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) (op : Input A → Run) (child : PairFnT A ⦃cT = a⦄) where
+  abbrev c_step : Coded (Input A)
+  c_step = code (Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = a⦄⦄)
+
+  abbrev finish : Input A × model.Parser → model.closed-0b0de682a308
+  finish pair = bind ⦃cα = answer_code⦄ ⦃cβ = state_code answer_code⦄ (op pair.0)
+      (λ v. returned ⦃cα = state_code answer_code⦄ (v, pair.1))
+
+  abbrev lift : PairFnT model.RuleValue ⦃cT = model.RuleValue-coded⦄
+  lift src s p d = bind ⦃cα = state_code c_step⦄ ⦃cβ = state_code answer_code⦄ (child src s p d) finish
+
+  pub dispatch : (xs : List ℕ) (old new : Parser) (i d : ℕ) (v : Step X) (r : Out) →
+      Model a f child xs old new i d v → Link f op v r → Call lift xs old new i d r
+  dispatch xs old new i d v r parsed linked src s p depth bytes same pos budget =
+      let a = parsed src s p depth bytes same pos budget in
+      let b = linked a.0.0 (λ u. (a.2 u).0) in
+      let c = state_code answer_code in
+      ((b.0, a.0.1), follow (state_code c_step) c (child src s p depth) a.0 finish _ a.1
+          (follow answer_code c (op a.0.0) b.0 _ _ b.1 refl), λ u. (b.2 u, (a.2 u).1))
+
+abbrev pub Cases : {K : Type 0} → (K → Domain) → Type 0
+Cases {K} rule = (k : K) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    ((arm : K) × (v : Out) × (k ≡ arm) × (r ≡ v) × rule arm xs old new i d v) → rule k xs old new i d r
+
+pub select : {K : Type 0} (rule : K → Domain) → Cases rule
+select rule k xs old new i d r h =
+    subst (λ u. u) (λ u. rule (sym h.2 u) xs old new i d (sym h.3 u)) h.4

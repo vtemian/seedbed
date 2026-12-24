@@ -1,0 +1,80 @@
+from Prim.Native.Nat use ℕ, ◌+◌, suc
+from ml.Proofs.Parser.StarTargetTotal use starred-target-eq_def, star-target-raw-eq_def
+from ml.SeedbedPython.FunsPart023 use parse-star-target
+from ml.SeedbedPython.FunsPart024 use starred-target, star-target-raw
+from ml.SeedbedPython.Types use TokenKind-star-con as op
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, update, step, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BuildNode use Kind, act, built, good
+from Rattle.seedbed_python.specs.ChildNode use Rule, Call, wrap, apply_call
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
+from Rattle.seedbed_python.specs.TargetFinal use inputs, Need, raw
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+from std.Path use refl, ◌∙◌
+
+abbrev kind : Kind
+kind = (λ x. model.NodeKind-Expr-con (model.Expr-starred-con x model.ExprContext-store-con),
+    λ x. rt.tree-NodeKind.Expr (rt.tree-Expr.Starred x rt.tree-ExprContext.Store), λ x. refl)
+
+abbrev body : Rule
+body src s p b = read s p op (λ j.
+    choose (state_code step_code) s j op (miss s) (wrap parse-star-target (act kind p) src s j b))
+
+abbrev After : Evidence
+After xs old new i d r = (Has old.tokens (i + 1) rt.Star × Miss old new r) ⊎
+    ((¬ Has old.tokens (i + 1) rt.Star) × Call parse-star-target xs old new (i + 1) d r (built kind i new r))
+
+abbrev Prefix : Domain → Evidence
+Prefix F xs old new i d r = Need F xs old i d → Cases old new i rt.Star r (After xs old new i d r)
+
+pub prefix : (F : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Prefix F xs old new i d r → Claim word_code project.tree-NodeId body (Need F) xs old new i d r
+prefix F xs old new i d r h ready src s p b bytes same pos budget =
+    scan old new i rt.Star r (After xs old new i d r) (h ready) s p op
+        (λ j. choose (state_code step_code) s j op (miss s) (wrap parse-star-target (act kind p) src s j b))
+        same pos refl (λ cases j start.
+          pick (state_code step_code) s j op (miss s) (wrap parse-star-target (act kind p) src s j b)
+              (update step) (r, new)
+              (λ seen. elim cases [
+                | inl a ↦ absent s new r (a.1.0, a.1.1 ∙ same)
+                | inr a ↦ absurd (a.0 (grind only (same, start, seen)))
+              ])
+              (λ away. elim cases [
+                | inl a ↦ absurd (away (grind only (same, start, a.0)))
+                | inr a ↦ apply_call parse-star-target (act kind p) (built kind i new r)
+                    xs old new (i + 1) d r a.1 (good kind p i new r pos) src s j b bytes same start budget
+              ]))
+
+abbrev pub roll : ℕ → Domain
+roll n = (inputs n).2
+
+abbrev pub choice : ℕ → Plan word_code project.tree-NodeId
+choice n = raw (roll n) (inputs (suc n)).0
+
+abbrev marked : ℕ → Plan word_code project.tree-NodeId
+marked n = (body, Need (roll n), Prefix (roll n), prefix (roll n))
+
+abbrev pub Marked : Evidence
+Marked = Indexed starred-target marked
+
+pub starred_target : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths starred-target marked xs old new i d r → Marked xs old new i d r
+starred_target = via starred-target marked (λ n j src s p b. starred-target-eq_def src s p b j)
+
+abbrev pub Raw : Evidence
+Raw = Indexed star-target-raw choice
+
+pub star_target_choice : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths star-target-raw choice xs old new i d r → Raw xs old new i d r
+star_target_choice = via star-target-raw choice (λ n j src s p b. star-target-raw-eq_def src s p b j)

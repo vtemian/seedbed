@@ -1,0 +1,109 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌+◌, ◌-◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Aeneas-Std-core-num-U32-max as cap
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Nat-Leᵖ, Nat-dec_le, ite, Unit-unit, PUnit, PUnit-coded
+from ml.SeedbedPython.FunsPart001 use room_for, fill_lists, widen
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FillLists use Fill, Out, Op, view, ok, fail
+from Rattle.seedbed_python.specs.Items use difference
+from Rattle.seedbed_python.specs.Results use Word, widen as wider
+from Rattle.seedbed_python.specs.Steps use Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use Ok, Err, ◌⊎◌, inl, inr
+from native.Decide use dec_le
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev stop : PUnit {0} → model.Parser → Op
+stop _ s = fail s
+
+abbrev second : Word → Count → PUnit {0} → model.Parser → Op
+second x e _ s = attempt (PUnit-coded {0}) (PUnit-coded {0}) stop (fill_lists s x e)
+
+abbrev overflow : model.Parser → Word → Count → Count → Op
+overflow s x p e = attempt (PUnit-coded {0}) (PUnit-coded {0}) (second x e) (fill_lists s x p)
+
+abbrev test : Count → Count → Op → Op → Op
+test x y a b = ite (Nat-Leᵖ (count x) (count y)) ⦃h = Nat-dec_le (count x) (count y)⦄ a b
+
+mod _ (x y : Count) (a b : Op) where
+  left : count x ≤ count y → test x y a b ≡ a
+  left h = ite-eq_left (Nat-Leᵖ (count x) (count y)) (Nat-dec_le (count x) (count y))
+      ((le (count x) (count y)).2.1 h) Op (Aeneas-Std-Result-coded ⦃cα = state_code (code (PUnit-coded {0}))⦄) a b
+
+  right : ¬ (count x ≤ count y) → test x y a b ≡ b
+  right h = ite-eq_right (Nat-Leᵖ (count x) (count y)) (Nat-dec_le (count x) (count y))
+      (λ bad. h ((le (count x) (count y)).2.0 bad)) Op
+      (Aeneas-Std-Result-coded ⦃cα = state_code (code (PUnit-coded {0}))⦄) a b
+
+too_many : (n k c : ℕ) → ¬ (k ≤ c) → 4294967295 ≡ c → 4294967295 < n + k
+too_many n k c over cap_eq = grind only (over, cap_eq)
+
+bounds : (n k c d : ℕ) → k ≤ c → 4294967295 ≡ c → c - k ≡ d →
+    (n ≤ d → n + k ≤ 4294967295) × (¬ (n ≤ d) → 4294967295 < n + k)
+bounds n k c d fit cap_eq sub = (λ room. grind only (fit, cap_eq, sub, room), λ over. grind only (fit, cap_eq, sub, over))
+
+mod _ (s : model.Parser) (x : Word) (p e : Count) where
+  abbrev check : Count → Op
+  check n = test p n (ok s) (overflow s x p e)
+
+  abbrev reduce : Count → Op
+  reduce n = bind ⦃cα = index_code⦄ ⦃cβ = state_code (code (PUnit-coded {0}))⦄
+      (UScalar-sub {ty = UScalarTy-Usize-con} n e) check
+
+  abbrev select : Count → Op
+  select n = test e n (reduce n) (overflow s x p e)
+
+  boundary : (a : Op) → (count p + count e ≤ 4294967295 → ok s ≡ a) →
+      (4294967295 < count p + count e → overflow s x p e ≡ a) → room_for s x p e ≡ a
+  boundary a small big =
+      let c = state_code (code (PUnit-coded {0})) in
+      let v = wider 4294967295 4294967295 refl cap refl in
+      let n = v.0 in
+      let bad = overflow s x p e in
+      advance index_code c (widen cap) n select v.1 ∙
+      elim (dec_le (count e) (count n)) [
+        | no over ↦ right e n (reduce n) bad over ∙ big (too_many (count p) (count e) (count n) over v.2)
+        | yes fit ↦
+            let d = difference n e fit in
+            let sum = bounds (count p) (count e) (count n) (count d.0) fit v.2 d.2 in
+            left e n (reduce n) bad fit ∙ advance index_code c _ d.0 check d.1 ∙
+            elim (dec_le (count p) (count d.0)) [
+              | yes room ↦ left p d.0 (ok s) bad room ∙ small (sum.0 room)
+              | no over ↦ right p d.0 (ok s) bad over ∙ big (sum.1 over)
+            ]
+      ]
+
+mod _ (old new : Parser) (id : rt.tree-NodeId) (n k : ℕ) (r : Out) where
+  abbrev Last : Parser → Unit {0} → Type 0
+  Last mid _ = (out : Out) × Fill mid id k new out × Passed (λ _. r ≡ Err rt.error-ParseError.TooLarge) r new new out
+
+  abbrev Evidence : Type 0
+  Evidence = ((n + k ≤ 4294967295) × (r ≡ Ok tt) × (new ≡ old)) ⊎
+      ((4294967295 < n + k) × (mid : Parser) × (out : Out) × Fill old id n mid out × Passed (Last mid) r new mid out)
+
+  abbrev pub Room : Type 0
+  Room = (s : model.Parser) (x : Word) (p e : Count) → old ≡ project.parser-Parser s →
+      id ≡ project.tree-NodeId x → n ≡ count p → k ≡ count e → Agrees (PUnit-coded {0}) view (room_for s x p e) r new
+
+  pub room_for_model : Evidence → Room
+  room_for_model (inl a) s x p e same key size extra =
+      ((success Unit-unit, s), boundary s x p e (ok s) (λ _. refl) (λ big. absurd (grind only (a.0, size, extra, big))),
+        λ u. (a.1 u, (a.2 ∙ same) u))
+  room_for_model (inr a) s x p e same key size extra =
+      let u = PUnit-coded {0} in
+      let z = chain u u (second x e) view view a.1 new r (Last a.1) (fill_lists s x p) a.2
+          (a.3 s x p same key size) a.4 (λ _ b mid h.
+            chain u u stop view view new new r (λ _. r ≡ Err rt.error-ParseError.TooLarge) (fill_lists b x e) h.0
+                (h.1 b x e mid key extra) h.2 (λ _ c end error.
+                  ((failure model.ParseError-too_large-con, c), refl, λ j. (error j, end j)))) in
+      (z.0, boundary s x p e (overflow s x p e) (λ small. absurd (grind only (a.0, size, extra, small))) (λ _. refl) ∙ z.1, z.2)

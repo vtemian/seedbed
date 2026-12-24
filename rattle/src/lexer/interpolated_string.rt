@@ -4,6 +4,8 @@ use crate::lexer::string::{Literal, character_end};
 use crate::lexer::{Lexer, close, emit, open, with_equal};
 use crate::token::TokenKind;
 
+ghost { from native.List use get_elem?, get_or, set };
+
 const MAX_NESTED_STRINGS: usize = 149;
 const MAX_NESTED_FIELDS: usize = 3;
 
@@ -33,56 +35,101 @@ pub(crate) struct Context {
     part: Part,
 }
 
-fn start_kind(interpolation: Interpolation) -> TokenKind {
+#[total]
+fn start_kind(interpolation: Interpolation) -> TokenKind
+    ensures {
+        result ≡ elim interpolation [
+          | types.Format ↦ types.FstringStart
+          | types.Template ↦ types.TstringStart
+        ]
+    }
+{
     match interpolation {
         Interpolation::Format => TokenKind::FstringStart,
         Interpolation::Template => TokenKind::TstringStart,
     }
 }
 
-fn middle_kind(interpolation: Interpolation) -> TokenKind {
+#[total]
+fn middle_kind(interpolation: Interpolation) -> TokenKind
+    ensures {
+        result ≡ elim interpolation [
+          | types.Format ↦ types.FstringMiddle
+          | types.Template ↦ types.TstringMiddle
+        ]
+    }
+{
     match interpolation {
         Interpolation::Format => TokenKind::FstringMiddle,
         Interpolation::Template => TokenKind::TstringMiddle,
     }
 }
 
-fn end_kind(interpolation: Interpolation) -> TokenKind {
+#[total]
+fn end_kind(interpolation: Interpolation) -> TokenKind
+    ensures {
+        result ≡ elim interpolation [
+          | types.Format ↦ types.FstringEnd
+          | types.Template ↦ types.TstringEnd
+        ]
+    }
+{
     match interpolation {
         Interpolation::Format => TokenKind::FstringEnd,
         Interpolation::Template => TokenKind::TstringEnd,
     }
 }
 
-fn is_text(context: Context) -> bool {
+#[total]
+fn is_text(context: Context) -> bool
+    ensures { (result ≡ true) ↔ (context.part ≡ types.lexer-interpolated_string-Part.Text) }
+{
     match context.part {
         Part::Text => true,
         Part::Field | Part::Spec | Part::ResumedSpec => false,
     }
 }
 
-fn is_spec(context: Context) -> bool {
+#[total]
+fn is_spec(context: Context) -> bool
+    ensures {
+        (result ≡ true) ↔ ((context.part ≡ types.lexer-interpolated_string-Part.Spec) ⊎
+            (context.part ≡ types.lexer-interpolated_string-Part.ResumedSpec))
+    }
+{
     match context.part {
         Part::Spec | Part::ResumedSpec => true,
         Part::Text | Part::Field => false,
     }
 }
 
-fn is_field(context: Context) -> bool {
+#[total]
+fn is_field(context: Context) -> bool
+    ensures { (result ≡ true) ↔ (context.part ≡ types.lexer-interpolated_string-Part.Field) }
+{
     match context.part {
         Part::Field => true,
         Part::Text | Part::Spec | Part::ResumedSpec => false,
     }
 }
 
-fn doubles_braces(context: Context) -> bool {
+#[total]
+fn doubles_braces(context: Context) -> bool
+    ensures {
+        (result ≡ true) ↔ ((context.part ≡ types.lexer-interpolated_string-Part.Text) ⊎
+            (context.part ≡ types.lexer-interpolated_string-Part.ResumedSpec))
+    }
+{
     match context.part {
         Part::Text | Part::ResumedSpec => true,
         Part::Field | Part::Spec => false,
     }
 }
 
-fn with_part(context: Context, depth: usize, fields: usize, part: Part) -> Context {
+#[total]
+fn with_part(context: Context, depth: usize, fields: usize, part: Part) -> Context
+    ensures { result ≡ record context { depth = depth; fields = fields; part = part } }
+{
     let mut next = context;
     next.depth = depth;
     next.fields = fields;
@@ -90,13 +137,22 @@ fn with_part(context: Context, depth: usize, fields: usize, part: Part) -> Conte
     next
 }
 
-fn unterminated(context: Context) -> LexError {
+#[total]
+fn unterminated(context: Context) -> LexError
+    ensures { result ≡ types.UnexpectedByte context.opening }
+{
     LexError::UnexpectedByte {
         offset: context.opening,
     }
 }
 
-pub(crate) fn top(state: &Lexer) -> Option<Context> {
+#[total]
+pub(crate) fn top(state: &Lexer) -> Option<Context>
+    ensures {
+        result ≡ cond (eqb state.now.context_levels 0) None
+            (get_elem? state.now.contexts (state.now.context_levels - 1))
+    }
+{
     let level = state.context_levels;
     if level == 0 || level > state.contexts.len() {
         return None;
@@ -104,14 +160,34 @@ pub(crate) fn top(state: &Lexer) -> Option<Context> {
     Some(state.contexts[level - 1])
 }
 
-fn replace_top(state: &mut Lexer, context: Context) {
+#[total]
+fn replace_top(state: &mut Lexer, context: Context)
+    ensures {
+        state.new ≡ record state.old {
+            contexts = cond (ltb 0 state.old.context_levels &&
+                ltb (state.old.context_levels - 1) (length state.old.contexts))
+                (set state.old.contexts (state.old.context_levels - 1) context) state.old.contexts
+        }
+    }
+{
     let level = state.context_levels;
     if level > 0 && level <= state.contexts.len() {
         state.contexts[level - 1] = context;
     }
 }
 
-fn save_context(state: &mut Lexer, context: Context) {
+#[total]
+fn save_context(state: &mut Lexer, context: Context)
+    requires { state.old.context_levels < 149 }
+    ensures {
+        state.new ≡ record state.old {
+            context_levels = state.old.context_levels + 1;
+            contexts = cond (ltb state.old.context_levels (length state.old.contexts))
+                (set state.old.contexts state.old.context_levels context)
+                (state.old.contexts ++ [ context ])
+        }
+    }
+{
     if state.context_levels < state.contexts.len() {
         state.contexts[state.context_levels] = context;
     } else {
@@ -120,12 +196,18 @@ fn save_context(state: &mut Lexer, context: Context) {
     state.context_levels += 1;
 }
 
-fn drop_context(state: &mut Lexer) {
+#[total]
+fn drop_context(state: &mut Lexer)
+    ensures {
+        state.new ≡ record state.old { context_levels = state.old.context_levels - 1 }
+    }
+{
     if state.context_levels > 0 {
         state.context_levels -= 1;
     }
 }
 
+#[total]
 pub(crate) fn text_context(state: &Lexer) -> Option<Context> {
     match top(state) {
         Some(context) => outside_field(context),
@@ -133,7 +215,13 @@ pub(crate) fn text_context(state: &Lexer) -> Option<Context> {
     }
 }
 
-fn outside_field(context: Context) -> Option<Context> {
+#[total]
+fn outside_field(context: Context) -> Option<Context>
+    ensures {
+        (context.part ≡ types.lexer-interpolated_string-Part.Field → result ≡ None) ×
+        (¬ (context.part ≡ types.lexer-interpolated_string-Part.Field) → result ≡ Some context)
+    }
+{
     if is_field(context) {
         None
     } else {
@@ -141,6 +229,7 @@ fn outside_field(context: Context) -> Option<Context> {
     }
 }
 
+#[total]
 fn field_context(state: &Lexer) -> Option<Context> {
     match top(state) {
         Some(context) => at_field_level(context, state.depth),
@@ -148,7 +237,13 @@ fn field_context(state: &Lexer) -> Option<Context> {
     }
 }
 
-fn at_field_level(context: Context, depth: usize) -> Option<Context> {
+#[total]
+fn at_field_level(context: Context, depth: usize) -> Option<Context>
+    ensures {
+        let active = (context.part ≡ types.lexer-interpolated_string-Part.Field) × (context.depth ≡ depth) in
+        (active → result ≡ Some context) × (¬ active → result ≡ None)
+    }
+{
     if is_field(context) && context.depth == depth {
         Some(context)
     } else {
@@ -156,6 +251,7 @@ fn at_field_level(context: Context, depth: usize) -> Option<Context> {
     }
 }
 
+#[total]
 pub(crate) fn strings_closed(state: &Lexer) -> Result<(), LexError> {
     match top(state) {
         Some(context) => Err(unterminated(context)),
@@ -169,7 +265,19 @@ pub(crate) fn lex_string_start(
     quote_at: usize,
     interpolation: Interpolation,
     raw: bool,
-) -> Result<(), LexError> {
+) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { length source.now ≤ quote_at }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → quote_at < state.new.pos }
+    ensures level { result ≡ Ok tt → state.new.context_levels ≡ state.old.context_levels + 1 }
+    ensures limit {
+        149 ≤ state.old.context_levels →
+            (result ≡ Err (types.TooManyNestedStrings state.old.pos)) × (state.new ≡ state.old)
+    }
+{
     if state.context_levels >= MAX_NESTED_STRINGS {
         return Err(LexError::TooManyNestedStrings { offset: state.pos });
     }
@@ -191,7 +299,14 @@ pub(crate) fn lex_string_start(
     Ok(())
 }
 
-pub(crate) fn lex_text(source: &[u8], state: &mut Lexer, context: Context) -> Result<(), LexError> {
+pub(crate) fn lex_text(source: &[u8], state: &mut Lexer, context: Context) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { length source.now ≤ state.old.pos }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     let pos = state.pos;
     if closes(source, pos, context) {
         return lex_string_end(state, context);
@@ -210,22 +325,54 @@ pub(crate) fn lex_text(source: &[u8], state: &mut Lexer, context: Context) -> Re
     Ok(())
 }
 
-fn closes(source: &[u8], pos: usize, context: Context) -> bool {
+fn closes(source: &[u8], pos: usize, context: Context) -> bool
+    total_if { ⊤ }
+    panics_only_if { length source.now ≤ pos }
+    ensures {
+        (result ≡ true) ↔ ((get_or source.now pos 0 ≡ context.quote) ×
+            ((context.triple ≡ true) → (get_or source.now (pos + 1) 0 ≡ context.quote) ×
+                (get_or source.now (pos + 2) 0 ≡ context.quote)))
+    }
+{
     let quote = context.quote;
     byte_at(source, pos) == quote
         && (!context.triple
             || (byte_at(source, pos + 1) == quote && byte_at(source, pos + 2) == quote))
 }
 
-fn opens_field(source: &[u8], pos: usize, context: Context) -> bool {
+fn opens_field(source: &[u8], pos: usize, context: Context) -> bool
+    total_if { ⊤ }
+    panics_only_if { length source.now ≤ pos }
+    ensures {
+        (result ≡ true) ↔ ((get_or source.now pos 0 ≡ 123) ×
+            (((context.part ≡ types.lexer-interpolated_string-Part.Text) ⊎
+              (context.part ≡ types.lexer-interpolated_string-Part.ResumedSpec)) →
+                ¬ (get_or source.now (pos + 1) 0 ≡ 123)))
+    }
+{
     byte_at(source, pos) == b'{' && !(doubles_braces(context) && byte_at(source, pos + 1) == b'{')
 }
 
-fn closes_spec(source: &[u8], pos: usize, context: Context) -> bool {
+#[total]
+fn closes_spec(source: &[u8], pos: usize, context: Context) -> bool
+    ensures {
+        (result ≡ true) ↔ ((get_or source.now pos 0 ≡ 125) ×
+            ((context.part ≡ types.lexer-interpolated_string-Part.Spec) ⊎
+             (context.part ≡ types.lexer-interpolated_string-Part.ResumedSpec)))
+    }
+{
     byte_at(source, pos) == b'}' && is_spec(context)
 }
 
-fn lex_string_end(state: &mut Lexer, context: Context) -> Result<(), LexError> {
+fn lex_string_end(state: &mut Lexer, context: Context) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { 18446744073709551616 ≤ state.old.pos + 3 }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+    ensures level { result ≡ Ok tt → state.new.context_levels ≡ state.old.context_levels - 1 }
+{
     match context.part {
         Part::Text => {
             let width = if context.triple { 3 } else { 1 };
@@ -240,7 +387,18 @@ fn lex_string_end(state: &mut Lexer, context: Context) -> Result<(), LexError> {
     }
 }
 
-fn open_field(state: &mut Lexer, context: Context) -> Result<(), LexError> {
+fn open_field(state: &mut Lexer, context: Context) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+    ensures limit {
+        3 ≤ context.fields →
+            (result ≡ Err (types.TooManyNestedFields state.old.pos)) × (state.new ≡ state.old)
+    }
+{
     if context.fields >= MAX_NESTED_FIELDS {
         return Err(LexError::TooManyNestedFields { offset: state.pos });
     }
@@ -251,7 +409,14 @@ fn open_field(state: &mut Lexer, context: Context) -> Result<(), LexError> {
     Ok(())
 }
 
-fn close_field(state: &mut Lexer, context: Context) -> Result<(), LexError> {
+fn close_field(state: &mut Lexer, context: Context) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     close(state, TokenKind::Rbrace, b'}')?;
     let depth = state.depth;
     if context.fields <= 1 {
@@ -263,7 +428,10 @@ fn close_field(state: &mut Lexer, context: Context) -> Result<(), LexError> {
     Ok(())
 }
 
-fn scan_text(source: &[u8], start: usize, context: Context) -> Result<usize, LexError> {
+#[total]
+fn scan_text(source: &[u8], start: usize, context: Context) -> Result<usize, LexError>
+    ensures { (end : ℕ) → result ≡ Ok end → start ≤ end × end < length source.now }
+{
     let mut pos = start;
     let mut named = false;
     while pos < source.len() {
@@ -275,18 +443,25 @@ fn scan_text(source: &[u8], start: usize, context: Context) -> Result<usize, Lex
     Err(unterminated(context))
 }
 
-fn text_stops(source: &[u8], pos: usize, context: Context, named: bool) -> bool {
+#[total]
+fn text_stops(source: &[u8], pos: usize, context: Context, named: bool) -> bool
+    requires { pos < length source.now }
+{
     closes(source, pos, context)
         || opens_field(source, pos, context)
         || (!named && closes_spec(source, pos, context))
 }
 
+#[total]
 fn skip_text_character(
     source: &[u8],
     pos: usize,
     context: Context,
     named: bool,
-) -> Result<(usize, bool), LexError> {
+) -> Result<(usize, bool), LexError>
+    requires { pos < length source.now }
+    ensures { (p : ℕ × Bool) → result ≡ Ok p → pos < p.0 × p.0 ≤ length source.now }
+{
     let byte = source[pos];
     if byte == b'}' && named {
         return Ok((pos + 1, false));
@@ -305,6 +480,7 @@ fn skip_text_character(
     Ok((end, named))
 }
 
+#[total]
 fn line_end_error(pos: usize, context: Context) -> LexError {
     if is_text(context) {
         unterminated(context)
@@ -313,7 +489,11 @@ fn line_end_error(pos: usize, context: Context) -> LexError {
     }
 }
 
-fn skip_doubled_brace(source: &[u8], pos: usize, context: Context) -> Result<usize, LexError> {
+#[total]
+fn skip_doubled_brace(source: &[u8], pos: usize, context: Context) -> Result<usize, LexError>
+    requires { pos < length source.now × (0 < get_or source.now pos 0) }
+    ensures { (end : ℕ) → result ≡ Ok end → (end ≡ pos + 2) × end ≤ length source.now }
+{
     if doubles_braces(context) && byte_at(source, pos + 1) == source[pos] {
         Ok(pos + 2)
     } else {
@@ -321,12 +501,16 @@ fn skip_doubled_brace(source: &[u8], pos: usize, context: Context) -> Result<usi
     }
 }
 
+#[total]
 fn skip_escape(
     source: &[u8],
     pos: usize,
     context: Context,
     named: bool,
-) -> Result<(usize, bool), LexError> {
+) -> Result<(usize, bool), LexError>
+    requires { pos < length source.now }
+    ensures { (p : ℕ × Bool) → result ≡ Ok p → pos < p.0 × p.0 ≤ length source.now }
+{
     let next = pos + 1;
     if next >= source.len() {
         return Err(unterminated(context));
@@ -343,7 +527,14 @@ fn skip_escape(
 }
 
 #[inline]
-pub(crate) fn lex_colon(source: &[u8], state: &mut Lexer) {
+pub(crate) fn lex_colon(source: &[u8], state: &mut Lexer)
+    total_if { ⊤ }
+    panics_only_if { length source.now ≤ state.old.pos }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { state.old.pos < state.new.pos }
+{
     let start = state.pos;
     let Some(context) = field_context(state) else {
         let (kind, width) = with_equal(
@@ -362,7 +553,14 @@ pub(crate) fn lex_colon(source: &[u8], state: &mut Lexer) {
     );
 }
 
-pub(crate) fn lex_exclamation(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+pub(crate) fn lex_exclamation(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { length source.now ≤ state.old.pos }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     let start = state.pos;
     if byte_at(source, start + 1) == b'=' {
         emit(state, TokenKind::NotEqual, start + 2);
@@ -376,7 +574,14 @@ pub(crate) fn lex_exclamation(source: &[u8], state: &mut Lexer) -> Result<(), Le
 }
 
 #[inline]
-pub(crate) fn lex_closing_brace(state: &mut Lexer) -> Result<(), LexError> {
+pub(crate) fn lex_closing_brace(state: &mut Lexer) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     match field_context(state) {
         Some(context) => close_field(state, context),
         None => close(state, TokenKind::Rbrace, b'}'),
@@ -388,7 +593,14 @@ pub(crate) fn lex_closing_bracket(
     state: &mut Lexer,
     kind: TokenKind,
     closing: u8,
-) -> Result<(), LexError> {
+) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     match field_context(state) {
         Some(_) => Err(LexError::UnmatchedBracket { offset: state.pos }),
         None => close(state, kind, closing),

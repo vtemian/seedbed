@@ -1,0 +1,158 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option as Maybe, Option-none-con
+from ml.Proofs.Parser.TotalA use optional-expression-eq_def, slice_step-eq_def, slice-range-eq_def
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart024 use optional-expression, slice_step, slice-range
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact as NodeExact
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.ExpressionEntry use roll, Expression
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.OptionalMatch use Value, Output, pair, project_pair, Cases, take, resume, value
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word, result
+from Rattle.seedbed_python.specs.SingleNode use Cases as boundary, read, scan
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, chain, attempt
+from Rattle.seedbed_python.specs.SliceInput use Reader, Exact, Need, Post, Before, stride, upper, Required
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use pick
+from RattleGenerated.Prelude use ⊤, List, Ok, Err, None, ◌⊎◌, inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Contract : Type 1
+Contract = List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
+
+abbrev pub Bound : Contract
+Bound xs old new i d r = (n : ℕ) → roll n xs old i d → Exact optional-expression xs old new i d r
+
+pub bound_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) (v : NativeStep) →
+    Expression xs old new i d v → Passed (Cases r (None, i) take) r new new v → Bound xs old new i d r
+bound_model xs old new i d r v h cases n ready src s p b bytes same pos budget =
+    let a = chain match_code pair (resume p) hit project_pair new new r (Cases r (None, i) take)
+        (parse-expression src s p b) v (h n ready src s p b bytes same pos budget) cases (value i p r new pos) in
+    (a.0, optional-expression-eq_def src s p b ∙ a.1, a.2)
+
+abbrev pub Stride : Contract
+Stride xs old new i d r = (n : ℕ) → Need (roll n) xs old i d → Exact slice_step xs old new i d r
+
+pub stride_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) →
+    (Has old.tokens i rt.token-TokenKind.Colon × Bound xs old new (i + 1) d r) ⊎
+    ((¬ Has old.tokens i rt.token-TokenKind.Colon) × (r ≡ Ok (None, i)) × (new ≡ old)) → Stride xs old new i d r
+stride_model xs old new i d r h n ready src s p b bytes same pos budget =
+    let c = state_code (code pair) in
+    let k = model.TokenKind-colon-con in
+    let read = λ (j : Count). optional-expression src s j b in
+    let start = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) read in
+    let end = returned ⦃cα = c⦄ (success (Option-none-con, p), s) in
+    let v = pick c s p k start end (update (result project_pair project.error-ParseError)) (r, new)
+        (λ seen. elim h [
+          | inl a ↦
+              let j = consume s p k seen in
+              let z = a.1 n (ready a.0) src s j.0 b bytes same (ap (λ i. i + 1) pos ∙ j.2) budget in
+              (z.0, follow index_code c _ j.0 read _ j.1 z.1, z.2)
+          | inr a ↦ absurd (a.0 (grind only (same, pos, seen)))
+        ])
+        (λ away. elim h [
+          | inl a ↦ absurd (away (grind only (same, pos, a.0)))
+          | inr a ↦ ((success (Option-none-con, p), s), refl,
+              λ u. ((a.1 ∙ (λ t. Ok (None, pos t))) u, (a.2 ∙ same) u))
+        ]) in
+    (v.0, slice_step-eq_def src s p b ∙ v.1, v.2)
+
+abbrev Pair : Type 0
+Pair = Maybe Word × Count
+
+mod _ (f : Reader) (E : Domain) (xs : List ℕ) (old : Parser) (i d : ℕ) where
+  mod _ (new : Parser) (r : NativeStep) (Q : Post) where
+    abbrev pub Call : Type 0
+    Call = (mid : Parser) × (v : Output) × (E xs old i d → Exact f xs old mid i d v) ×
+        (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+        ((x : Value) × (v ≡ Ok x) × Q mid x))
+
+    pub read_bound : (R : Post) → Before f E xs old i d R → Call → (src : Bytes) (s : model.Parser) (p b : Count) →
+        xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → d ≡ count b →
+        (k : Pair → model.Parser → Run match_code) →
+        ((mid : Parser) (x : Pair) (t : model.Parser) → mid ≡ project.parser-Parser t →
+          Q mid (project_pair x) → R mid (project_pair x) → Agrees match_code hit (k x t) r new) →
+        Agrees match_code hit (attempt pair match_code k (f src s p b)) r new
+    read_bound R ready h src s p b bytes same pos budget k next =
+        let proof = h.2 ready.0 in
+        let post = λ (x : Value). Q h.0 x × R h.0 x in
+        let pass = Passed post r new h.0 in
+        let a : pass h.1 = elim h.3 [
+          | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+          | inr ok ↦ subst pass (sym ok.1)
+              (ok.2, ready.1 h.0 ok.0 (subst (Exact f xs old h.0 i d) ok.1 proof))
+        ] in
+        chain pair match_code k project_pair hit h.0 new r post (f src s p b) h.1
+            (proof src s p b bytes same pos budget) a (λ x t eq y. next h.0 x t eq y.0 y.1)
+
+abbrev done : Post
+done mid x = ⊤
+
+mod _ (xs : List ℕ) (new : Parser) (i d : ℕ) (r : NativeStep) where
+  abbrev build : Value → Value → Post
+  build x y last z = Finish last new (rt.tree-NodeKind.Expr (rt.tree-Expr.Slice x.0 y.0 z.0)) i z.1 r
+
+  abbrev step : Domain → Value → Post
+  step E x mid y = Call slice_step (Need E) xs mid y.1 d new r (build x y)
+
+  abbrev after : Domain → Post
+  after E mid x = boundary mid new x.1 rt.token-TokenKind.Colon r
+      (Call optional-expression E xs mid (x.1 + 1) d new r (step E x))
+
+abbrev save : Count → Pair → Pair → Pair → model.Parser → Run match_code
+save p x y z s = finish s (model.NodeKind-Expr-con (model.Expr-Slice-con x.0 y.0 z.0)) p z.1
+
+abbrev read_step : Bytes → Count → Count → Pair → Pair → model.Parser → Run match_code
+read_step src p b x y s = attempt pair match_code (save p x y) (slice_step src s y.1 b)
+
+abbrev read_upper : Bytes → Count → Count → Pair → model.Parser → Count → Run match_code
+read_upper src p b x s j = attempt pair match_code (read_step src p b x) (optional-expression src s j b)
+
+abbrev colon : Bytes → Count → Count → Pair → model.Parser → Run match_code
+colon src p b x s = read s x.1 model.TokenKind-colon-con (read_upper src p b x s)
+
+abbrev pub Range : Evidence
+Range xs old new i d r = (n : ℕ) → Required (roll n) xs old i d →
+    NodeExact slice-range xs old new i d r
+
+pub slice_range_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → Call optional-expression (roll n) xs old i d new r (after xs new i d r (roll n))) →
+    Range xs old new i d r
+unfolding Finish
+slice_range_model xs old new i d r h n ready src s p b bytes same pos budget =
+    let E = roll n in
+    let a = read_bound optional-expression E xs old i d new r (after xs new i d r E) (upper E xs d)
+        ready (h n) src s p b bytes same pos budget (colon src p b) (λ mid x t eq left allowed.
+          let lower = project_pair x in
+          let Q = step xs new i d r E lower in
+          let C = Call optional-expression E xs mid (count x.1 + 1) d new r Q in
+          scan mid new (count x.1) rt.token-TokenKind.Colon r (Has mid.tokens (count x.1) rt.token-TokenKind.Colon × C)
+              (elim left [ | inl yes_hit ↦ inl (yes_hit.0, yes_hit) | inr miss ↦ inr miss ])
+              t x.1 model.TokenKind-colon-con (read_upper src p b x t) eq refl refl (λ child j start.
+                read_bound optional-expression E xs mid (count x.1 + 1) d new r Q (stride E xs d)
+                    (allowed child.0) child.1 src t j b bytes eq start budget (read_step src p b x)
+                    (λ next y u eq2 rest stride_ok.
+                      read_bound slice_step (Need E) xs next (count y.1) d new r
+                          (build xs new i d r lower (project_pair y)) done (stride_ok, λ _ _ _. tt)
+                          rest src u y.1 b bytes eq2 refl budget (save p x y) (λ last z w eq3 finish_ok _.
+                            finish_ok w (model.NodeKind-Expr-con (model.Expr-Slice-con x.0 y.0 z.0))
+                                p z.1 eq3 refl pos refl)))) in
+    (a.0, slice-range-eq_def src s p b ∙ a.1, a.2)

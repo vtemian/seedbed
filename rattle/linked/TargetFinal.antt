@@ -1,0 +1,133 @@
+from Prim.Native.Nat use ℕ, zero, suc
+from ml.Proofs.Parser.StarTargetTotal use target_with_star-atom-raw-eq_def, parse-star-atom-eq_def, parenthesized_target-eq_def
+from ml.Proofs.Parser.TargetTotal use del_target-raw-eq_def, parse-single-subscript-attribute-target-eq_def,
+    parse_del_t_atom-eq_def, del_parenthesized-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-single-subscript-attribute-target
+from ml.SeedbedPython.FunsPart023 use parenthesized_target, parse_del_t_atom, target_with_star-atom-raw
+from ml.SeedbedPython.FunsPart024 use del_parenthesized, parse-star-atom, del_target-raw,
+    parse-target_with_star-atom, starred-target
+from ml.SeedbedPython.Types use ExprContext, ExprContext-store-con as store, ExprContext-del-con as del
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.ExpressionEntry use layers
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, alt, depth, leaf
+from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.TargetInput use elements, Family, Need as Prefix
+use Rattle.seedbed_python.specs.TargetAtom as atom
+from Rattle.seedbed_python.specs.TargetAttribute use end_rule as attribute
+from Rattle.seedbed_python.specs.TargetGrowth use Input
+from Rattle.seedbed_python.specs.TargetSubscript use end_rule as subscript, Required
+from RattleGenerated.Prelude use List
+from std.Path use ◌≡◌
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+abbrev pub single : ℕ → Node
+single n = depth word_code project.tree-NodeId
+    (alt word_code project.tree-NodeId (attribute store) (Input n)
+      (leaf word_code project.tree-NodeId (subscript store) (Required n)))
+
+abbrev pub members : ExprContext → Rule → Domain → ℕ → Node
+members ctx f F n = alt word_code project.tree-NodeId (attribute ctx) (Input n)
+    (alt word_code project.tree-NodeId (subscript ctx) (Required n)
+      (leaf word_code project.tree-NodeId f F))
+
+abbrev pub Need : Domain → Domain
+Need = Prefix
+
+abbrev pub raw : Domain → Domain → Node
+raw S W = alt word_code project.tree-NodeId starred-target (Need S)
+    (leaf word_code project.tree-NodeId parse-target_with_star-atom W)
+
+abbrev pub inputs : ℕ → Family
+inputs n = (layers n).1
+
+abbrev pub starred : ℕ → Domain
+starred n = elements n (inputs n)
+
+abbrev pub write : ℕ → Node
+write n = members store parse-star-atom (atom.star (inputs n).0 (starred n)).1 n
+
+abbrev pub remove : ℕ → Node
+remove n = members del parse_del_t_atom (atom.deletion (inputs n).1).1 n
+
+abbrev writing : ℕ → Node
+writing n = atom.writing (inputs n).0
+
+abbrev deleting : ℕ → Node
+deleting n = atom.deleting (inputs n).1
+
+mod _ (f : Rule) (plan : ℕ → Node) where
+  abbrev Split : Evidence
+  Split xs old new i d r = (plan zero).2 xs old new i d r × ((n : ℕ) → (plan (suc n)).2 xs old new i d r)
+
+  join : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Split xs old new i d r → Paths f plan xs old new i d r
+  join xs old new i d r h zero = h.0
+  join xs old new i d r h (suc n) = h.1 n
+
+  pub enclosed : ((n : ℕ) → f ≡ (plan n).0) → (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Split xs old new i d r → Indexed f plan xs old new i d r
+  enclosed eq xs old new i d r h = via f plan eq xs old new i d r (join xs old new i d r h)
+
+abbrev pub StoredGroup : Evidence
+StoredGroup = Indexed parenthesized_target writing
+
+pub store_group : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Split parenthesized_target writing xs old new i d r → StoredGroup xs old new i d r
+store_group = enclosed parenthesized_target writing (λ n j src s p b. parenthesized_target-eq_def src s p b j)
+
+abbrev pub DeletedGroup : Evidence
+DeletedGroup = Indexed del_parenthesized deleting
+
+pub delete_group : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Split del_parenthesized deleting xs old new i d r → DeletedGroup xs old new i d r
+delete_group = enclosed del_parenthesized deleting (λ n j src s p b. del_parenthesized-eq_def src s p b j)
+
+abbrev star : ℕ → Node
+star n = atom.star (inputs n).0 (starred n)
+
+abbrev deletion : ℕ → Node
+deletion n = atom.deletion (inputs n).1
+
+abbrev pub Star : Evidence
+Star = Indexed parse-star-atom star
+
+abbrev pub Delete : Evidence
+Delete = Indexed parse_del_t_atom deletion
+
+pub star_atom : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths parse-star-atom star xs old new i d r → Star xs old new i d r
+star_atom = via parse-star-atom star (λ n j src s p b. parse-star-atom-eq_def src s p b j)
+
+pub delete_atom : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths parse_del_t_atom deletion xs old new i d r → Delete xs old new i d r
+delete_atom = via parse_del_t_atom deletion (λ n j src s p b. parse_del_t_atom-eq_def src s p b j)
+
+abbrev pub Single : Evidence
+Single = Indexed parse-single-subscript-attribute-target single
+
+abbrev pub Write : Evidence
+Write = Indexed target_with_star-atom-raw write
+
+abbrev pub Remove : Evidence
+Remove = Indexed del_target-raw remove
+
+pub single_member : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (single n).2 xs old new i d r) → Single xs old new i d r
+single_member = via parse-single-subscript-attribute-target single
+    (λ n j src s p b. parse-single-subscript-attribute-target-eq_def src s p b j)
+
+pub write_target : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (write n).2 xs old new i d r) → Write xs old new i d r
+write_target = via target_with_star-atom-raw write (λ n j src s p b. target_with_star-atom-raw-eq_def src s p b j)
+
+pub remove_target : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (remove n).2 xs old new i d r) → Remove xs old new i d r
+remove_target = via del_target-raw remove (λ n j src s p b. del_target-raw-eq_def src s p b j)

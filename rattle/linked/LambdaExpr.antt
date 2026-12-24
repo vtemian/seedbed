@@ -1,0 +1,217 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.Expression use expression_full-eq_def
+from ml.Proofs.Parser.LambdaTotal use parse-lambdef-eq_def
+from ml.SeedbedPython.FunsPart001 use empty-arguments, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart024 use parse-lambda-params, parse-lambdef, conditional, expression_full
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use Finish, Match, NativeStep, match_code, state_code, step_code
+from Rattle.seedbed_python.specs.Arena use Native, word_code
+from Rattle.seedbed_python.specs.BuildArguments use Empty
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Act, Exact, Found, Good, Hit, Outcome, Post, Rule, apply_call, wrap
+from Rattle.seedbed_python.specs.Conditional use Enabled as CanTry
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Claim, Domain, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run as Pure
+from RattleGenerated.Prelude use List, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev view : Maybe Word → Option Id
+view = project.optional project.tree-NodeId
+
+abbrev build : Count → Found → Word → model.Parser → Run match_code
+build p body a s = finish s (model.NodeKind-Expr-con (model.Expr-lambda-con a body.value)) p body.end
+
+abbrev make : Count → Count → Maybe Word → Act
+make p q x s body = elim x as (λ _. Run match_code) [
+  | none ↦ attempt word_code match_code (build p body) (empty-arguments s q)
+  | some a ↦ build p body a s
+]
+
+abbrev Built : ℕ → Hit → Parser → NativeStep → Parser → Id → Type 0
+Built i body new r mid a = Finish mid new (rt.tree-NodeKind.Expr (rt.tree-Expr.Lambda a body.value)) i body.end r
+
+abbrev Required : ℕ → Option Id → Parser → NativeStep → Post
+Required i None new r mid body = (last : Parser) × (v : Native) × Empty mid last (i + 1) v ×
+    Passed (Built i body new r last) r new last v
+Required i (Some a) new r mid body = Built i body new r mid a
+
+abbrev Action : ℕ → Option Id → Parser → NativeStep → Post
+Action i x new r mid z = (y : Option Id) × (x ≡ y) × Required i y new r mid z
+
+construct : (i : ℕ) (p q : Count) → i ≡ count p → i + 1 ≡ count q → (x : Maybe Word) (new : Parser)
+    (r : NativeStep) → Good (make p q x) (Action i (view x) new r) new r
+unfolding Finish
+construct i p q pos start none new r mid s body same h =
+    let kind = λ (a : Word). model.NodeKind-Expr-con (model.Expr-lambda-con a body.value) in
+    let h = subst (λ y. Required i y new r mid (project.parser-Hit project.tree-NodeId body)) (sym h.1) h.2 in
+    chain word_code match_code (build p body) project.tree-NodeId hit h.0 new r
+        (Built i (project.parser-Hit project.tree-NodeId body) new r h.0) (empty-arguments s q) h.1
+        (h.2 s q same start) h.3 (λ a t eq finish_node. finish_node t (kind a) p body.end eq refl pos refl)
+construct i p q pos start (some a) new r mid s body same h =
+    let h = subst (λ y. Required i y new r mid (project.parser-Hit project.tree-NodeId body)) (sym h.1) h.2 in
+    h s (model.NodeKind-Expr-con (model.Expr-lambda-con a body.value)) p body.end same refl pos refl
+
+abbrev pub Fields : Type 0
+Fields = Maybe Word × Count
+
+abbrev pub code : Coded Fields
+code = Prod-coded (Maybe Word) ⦃cα = Option-coded ⦃cα = word_code⦄⦄ Count ⦃cβ = index_code⦄
+
+abbrev pub fields : Fields → Option Id × ℕ
+fields f = (view f.0, count f.1)
+
+abbrev pub split : Count → Match → Pure code
+split q v = elim v as (λ _. Pure code) [
+  | none ↦ returned ⦃cα = code⦄ (none, q)
+  | some z ↦ returned ⦃cα = code⦄ (some z.value, z.end)
+]
+
+abbrev pub parts : ℕ → Option Hit → Option Id × ℕ
+parts i None = (None, i)
+parts i (Some z) = (Some z.value, z.end)
+
+pub pair : (i : ℕ) (q : Count) → i ≡ count q → (v : Match) → Returns code fields (split q v) (parts i (hit v))
+pair i q start none = ((none, q), refl, λ j. (None, start j))
+pair i q start (some z) = ((some z.value, z.end), refl, refl)
+
+abbrev colon : model.TokenKind
+colon = model.TokenKind-colon-con
+
+abbrev keyword : model.TokenKind
+keyword = model.TokenKind-kw_lambda-con
+
+abbrev run_body : Bytes → model.Parser → Count → Count → Count → Fields → Run match_code
+run_body src s p q b args = read s args.1 colon (λ j. wrap parse-expression (make p q args.0) src s j b)
+
+abbrev resume : Bytes → Count → Count → Count → Match → model.Parser → Run match_code
+resume src p q b v s = bind ⦃cα = code⦄ ⦃cβ = state_code step_code⦄ (split q v) (run_body src s p q b)
+
+abbrev raw : Rule
+raw src s p b = read s p keyword (λ q.
+    attempt match_code match_code (resume src p q b) (parse-lambda-params src s q b))
+
+abbrev Body : Domain → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → (Option Id × ℕ) → Type 0
+Body F xs mid new i d r a =
+    (last : Parser) × (v : NativeStep) × Claim word_code project.tree-NodeId parse-expression F xs mid last (a.1 + 1) d v ×
+        Outcome (Action i a.0 new r) last new r v
+
+abbrev Param : List ℕ → Parser → Parser → ℕ → ℕ → Option Hit → Type 0
+Param xs old mid i d v = Exact parse-lambda-params xs old mid (i + 1) d (Ok v)
+
+abbrev Allowed : Domain → Domain
+Allowed F xs old i d = d ≤ 1 × ((mid : Parser) (v : Option Hit) → Param xs old mid i d v →
+    Has mid.tokens (parts (i + 1) v).1 rt.token-TokenKind.Colon →
+    F xs mid ((parts (i + 1) v).1 + 1) d)
+
+abbrev Need : Domain → Domain
+Need F xs old i d = Has old.tokens i (project.token-TokenKind keyword) → Allowed F xs old i d
+
+abbrev Tail : Domain → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Option Hit → Type 0
+Tail F xs mid new i d r v = (a : Option Id × ℕ) × (a ≡ parts (i + 1) v) ×
+    Cases mid new a.1 rt.token-TokenKind.Colon r (Body F xs mid new i d r a)
+
+abbrev Args : Domain → Evidence
+Args F xs old new i d r = (mid : Parser) × (v : NativeStep) ×
+    (d ≤ 1 → Exact parse-lambda-params xs old mid (i + 1) d v) ×
+    (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+        ((m : Option Hit) × (v ≡ Ok m) × Tail F xs mid new i d r m))
+
+abbrev Branch : Domain → Evidence
+Branch F xs old new i d r = Need F xs old i d → Cases old new i (project.token-TokenKind keyword) r
+    (Allowed F xs old i d × Args F xs old new i d r)
+
+after : (F : Domain) (xs : List ℕ) (old mid new : Parser) (i d : ℕ) (r : NativeStep) (src : Bytes) (p q b : Count) →
+    xs ≡ source src → i ≡ count p → i + 1 ≡ count q → d ≡ count b → Allowed F xs old i d →
+    (v : Match) (t : model.Parser) → mid ≡ project.parser-Parser t →
+    Param xs old mid i d (hit v) × Tail F xs mid new i d r (hit v) →
+    Agrees match_code hit (resume src p q b v t) r new
+after F xs old mid new i d r src p q b bytes pos start budget permits v t same h =
+    let a = h.1.0 in
+    let B = Body F xs mid new i d r in
+    let ready = λ (seen : Has mid.tokens a.1 rt.token-TokenKind.Colon).
+        let j : a.1 ≡ (parts (i + 1) (hit v)).1 = λ u. (h.1.1 u).1 in
+        let bound = permits.1 mid (hit v) h.0 (subst (λ n. Has mid.tokens n rt.token-TokenKind.Colon) j seen) in
+        coe 1 0 (u. F xs mid (j u + 1) d) bound in
+    let C = λ (x : Option Id × ℕ). Cases mid new x.1 rt.token-TokenKind.Colon r
+        (F xs mid (x.1 + 1) d × B x) in
+    let cases : C a = elim h.1.2 [
+      | inl present ↦ inl (present.0, (ready present.0, present.1))
+      | inr missing ↦ inr missing
+    ] in
+    with_value code fields match_code hit (split q v) (run_body src t p q b) (parts (i + 1) (hit v)) r new
+        (pair (i + 1) q start v) (λ args eq.
+          let y = fields args in
+          let act = make p q args.0 in
+          scan mid new y.1 rt.token-TokenKind.Colon r
+              (F xs mid (y.1 + 1) d × B y)
+              (subst C (h.1.1 ∙ eq) cases) t args.1 colon (λ j. wrap parse-expression act src t j b) same refl refl
+              (λ child j index.
+                let a = child.1 in
+                apply_call parse-expression act (Action i y.0 new r) xs mid new (y.1 + 1) d r
+                    (a.0, a.1, a.2 child.0, a.3) (construct i p q pos start args.0 new r)
+                    src t j b bytes same index budget))
+
+pub parse_params : (F : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Branch F xs old new i d r → Claim word_code project.tree-NodeId raw (Need F) xs old new i d r
+parse_params F xs old new i d r h ready src s p b bytes same pos budget =
+    scan old new i (project.token-TokenKind keyword) r (Allowed F xs old i d × Args F xs old new i d r) (h ready)
+        s p keyword (λ q. attempt match_code match_code (resume src p q b) (parse-lambda-params src s q b))
+        same pos refl (λ child q start.
+          let a = child.1 in
+          let eq = a.2 child.0.0 in
+          let C = λ (m : Option Hit). Param xs old a.0 i d m × Tail F xs a.0 new i d r m in
+          let pass = Passed C r new a.0 in
+          let ok : pass a.1 = elim a.3 [
+            | inl failure ↦ subst pass (sym failure.1) (failure.2, failure.3)
+            | inr found ↦ subst pass (sym found.1) (subst (Exact parse-lambda-params xs old a.0 (i + 1) d) found.1 eq,
+                found.2)
+          ] in
+          chain match_code match_code (resume src p q b) hit hit a.0 new r C (parse-lambda-params src s q b) a.1
+              (eq src s q b bytes same start budget) ok
+              (after F xs old a.0 new i d r src p q b bytes pos start budget child.0))
+
+mod _ (F : Domain) where
+  abbrev pub entry : Plan word_code project.tree-NodeId
+  entry = depth word_code project.tree-NodeId (raw, Need F, Branch F, parse_params F)
+
+  abbrev pub Lambda : Evidence
+  Lambda = Claim word_code project.tree-NodeId parse-lambdef entry.1
+
+  pub lambda_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      entry.2 xs old new i d r → Lambda xs old new i d r
+  lambda_model = prove word_code project.tree-NodeId parse-lambdef entry (λ j src s p b. parse-lambdef-eq_def src s p b j)
+
+  abbrev pub full : Plan word_code project.tree-NodeId
+  full = alt word_code project.tree-NodeId conditional (CanTry F)
+      (leaf word_code project.tree-NodeId parse-lambdef entry.1)
+
+  abbrev pub Enabled : Domain
+  Enabled = full.1
+
+  abbrev pub Full : Evidence
+  Full = Claim word_code project.tree-NodeId expression_full Enabled
+
+  pub full_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      full.2 xs old new i d r → Full xs old new i d r
+  full_model = prove word_code project.tree-NodeId expression_full full (λ j src s p b. expression_full-eq_def src s p b j)

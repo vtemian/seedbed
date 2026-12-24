@@ -3,6 +3,9 @@ use crate::lexer::cursor::{byte_at, is_line_end};
 use crate::lexer::interpolated_string::Interpolation;
 use crate::lexer::name::decode;
 
+ghost { use Rattle.seedbed_python.specs.Strings as strings };
+ghost { from native.List use get_or };
+
 const BYTES: u8 = 1;
 const RAW: u8 = 2;
 const UNICODE: u8 = 4;
@@ -18,11 +21,18 @@ pub(crate) enum Literal {
     Bytes,
 }
 
-pub(crate) fn is_quote(byte: u8) -> bool {
+#[total]
+pub(crate) fn is_quote(byte: u8) -> bool
+    ensures { (result ≡ true) ↔ ((byte ≡ 39) ⊎ (byte ≡ 34)) }
+{
     byte == b'\'' || byte == b'"'
 }
 
-pub(crate) fn scan_prefix(source: &[u8], start: usize) -> (usize, u8) {
+#[total]
+pub(crate) fn scan_prefix(source: &[u8], start: usize) -> (usize, u8)
+    ensures { strings.Prefix source.now start result.0 result.1 }
+    ensures stop { ¬ strings.Fresh source.now start result.0 }
+{
     let mut pos = start;
     let mut seen = 0;
     while pos < source.len() {
@@ -36,7 +46,10 @@ pub(crate) fn scan_prefix(source: &[u8], start: usize) -> (usize, u8) {
     (pos, seen)
 }
 
-pub(super) fn prefix_letter(byte: u8) -> u8 {
+#[total]
+pub(super) fn prefix_letter(byte: u8) -> u8
+    ensures { result ≡ strings.letter byte }
+{
     match byte {
         b'b' | b'B' => BYTES,
         b'r' | b'R' => RAW,
@@ -47,7 +60,10 @@ pub(super) fn prefix_letter(byte: u8) -> u8 {
     }
 }
 
-fn literal(prefix: u8) -> Option<Literal> {
+#[total]
+fn literal(prefix: u8) -> Option<Literal>
+    ensures { result ≡ strings.literal prefix }
+{
     if prefix == 0 || prefix == RAW || prefix == UNICODE {
         Some(Literal::Text)
     } else if prefix == BYTES || prefix == BYTES_RAW {
@@ -57,7 +73,10 @@ fn literal(prefix: u8) -> Option<Literal> {
     }
 }
 
-pub(crate) fn interpolation(prefix: u8) -> Option<(Interpolation, bool)> {
+#[total]
+pub(crate) fn interpolation(prefix: u8) -> Option<(Interpolation, bool)>
+    ensures { result ≡ strings.interpolation prefix }
+{
     if prefix == FORMAT {
         Some((Interpolation::Format, false))
     } else if prefix == FORMAT_RAW {
@@ -76,7 +95,21 @@ pub(crate) fn lex_string(
     start: usize,
     quote_at: usize,
     prefix: u8,
-) -> Result<usize, LexError> {
+) -> Result<usize, LexError>
+    total_if { ⊤ }
+    panics_only_if { length source.now ≤ quote_at }
+    ensures progress {
+        (end : ℕ) → result ≡ Ok end → quote_at < end ×
+          (0 < get_or source.now quote_at 0 → end ≤ length source.now)
+    }
+    ensures prefix {
+        strings.literal prefix ≡ None → result ≡ Err (types.UnexpectedByte start)
+    }
+    ensures closing {
+        (end : ℕ) → result ≡ Ok end →
+            strings.Closing source.now quote_at (strings.width source.now quote_at) end
+    }
+{
     let Some(kind) = literal(prefix) else {
         return Err(LexError::UnexpectedByte { offset: start });
     };
@@ -88,11 +121,18 @@ pub(crate) fn lex_string(
     }
 }
 
-fn unterminated(quote_at: usize) -> LexError {
+#[total]
+fn unterminated(quote_at: usize) -> LexError
+    ensures { result ≡ types.UnexpectedByte quote_at }
+{
     LexError::UnexpectedByte { offset: quote_at }
 }
 
-fn scan_single(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError> {
+#[total]
+fn scan_single(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError>
+    requires { quote_at < length source.now }
+    ensures { (end : ℕ) → result ≡ Ok end → strings.Closing source.now quote_at 1 end }
+{
     let quote = source[quote_at];
     let mut pos = quote_at + 1;
     while pos < source.len() {
@@ -108,7 +148,11 @@ fn scan_single(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, L
     Err(unterminated(quote_at))
 }
 
-fn scan_triple(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError> {
+#[total]
+fn scan_triple(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError>
+    requires { quote_at < length source.now }
+    ensures { (end : ℕ) → result ≡ Ok end → strings.Closing source.now quote_at 3 end }
+{
     let quote = source[quote_at];
     let mut pos = quote_at + 3;
     while pos < source.len() {
@@ -123,12 +167,20 @@ fn scan_triple(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, L
     Err(unterminated(quote_at))
 }
 
+#[total]
 fn skip_character(
     source: &[u8],
     pos: usize,
     quote_at: usize,
     kind: Literal,
-) -> Result<usize, LexError> {
+) -> Result<usize, LexError>
+    requires { pos < length source.now }
+    ensures progress { (end : ℕ) → result ≡ Ok end → pos < end × end ≤ length source.now }
+    ensures escape {
+        get_or source.now pos 0 ≡ 92 → length source.now ≡ pos + 1 →
+            result ≡ Err (types.UnexpectedByte quote_at)
+    }
+{
     if source[pos] != b'\\' {
         return character_end(source, pos, kind);
     }
@@ -139,7 +191,12 @@ fn skip_character(
     character_end(source, next, kind)
 }
 
-pub(crate) fn character_end(source: &[u8], pos: usize, kind: Literal) -> Result<usize, LexError> {
+pub(crate) fn character_end(source: &[u8], pos: usize, kind: Literal) -> Result<usize, LexError>
+    total_if { ⊤ }
+    panics_only_if { length source.now ≤ pos }
+    ensures progress { (end : ℕ) → result ≡ Ok end → pos < end × end ≤ length source.now }
+    ensures character { strings.Character source.now pos kind result }
+{
     let byte = source[pos];
     if byte == b'\r' && byte_at(source, pos + 1) == b'\n' {
         return Ok(pos + 2);

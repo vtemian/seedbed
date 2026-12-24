@@ -1,0 +1,51 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.ChildNode use Hit
+from Rattle.seedbed_python.specs.ExpressionEntry use roll, inputs as shared
+from Rattle.seedbed_python.specs.ForClause use Input, Clause
+from Rattle.seedbed_python.specs.ForClauses use program
+from Rattle.seedbed_python.specs.Guarded use Domain
+use Rattle.seedbed_python.specs.NamedExpr as expr
+use Rattle.seedbed_python.specs.NodeRun as run
+from Rattle.seedbed_python.specs.Repeat use Exit
+use Rattle.seedbed_python.specs.SliceChoice as choice
+from Rattle.seedbed_python.specs.SliceInput use Element, Named
+from Rattle.seedbed_python.specs.TargetList use Enabled
+from RattleGenerated.Prelude use Ok, Some, List, length, ◌++◌, ◌∷◌, []
+from std.Path use ◌≡◌
+
+abbrev pub inputs : ℕ → Domain × Domain
+inputs = shared
+
+pub element : (n : ℕ) (xs : List ℕ) (old : Parser) (i d : ℕ) →
+    Element (roll n) xs old i d → expr.element.1 xs old i d
+element = choice.element
+
+pub named : (n : ℕ) (xs : List ℕ) (old : Parser) (i d : ℕ) →
+    Named (roll n) xs old i d → expr.Enabled xs old i d
+named = choice.named
+
+mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+  abbrev pub Track : Parser → Seq → Type 0
+  Track mid q = (n : ℕ) → run.Track program (Input (Enabled n)) xs old d seed mid q
+
+  pub begin_clauses : Track old seed
+  begin_clauses n = run.begin_run program (Input (Enabled n)) xs old d seed
+
+  pub keep_clauses : (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) → Track mid q →
+      ((n : ℕ) → Clause (Enabled n) xs mid new q.end d found) → (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
+      q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
+      Track new (record { items = items; end = h.end })
+  keep_clauses mid q new found inv child h items ok more pushed room n =
+      run.keep_run program (Input (Enabled n)) xs old d seed mid q new found (inv n) (child n) h items ok more pushed room
+
+  abbrev pub Repeat : Parser → Answer → Type 0
+  Repeat new out = (n : ℕ) → run.Repeat program (Input (Enabled n)) xs old d seed new out
+
+  pub end_clauses : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
+      Track mid q → ((n : ℕ) → Clause (Enabled n) xs mid after q.end d found) → new ≡ after →
+      ((v : NativeStep) × (found ≡ v) × Exit q v out) → Repeat new out
+  end_clauses new out mid q after found inv child final exit n =
+      run.end_run program (Input (Enabled n)) xs old d seed new out mid q after found (inv n) (child n) final exit

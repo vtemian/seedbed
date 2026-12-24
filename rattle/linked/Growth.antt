@@ -1,0 +1,158 @@
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.Grow use seedbed_python-parser-grow-eq_def as start
+from ml.SeedbedPython.FunsPart001 use memo_put, stop_growth
+from ml.SeedbedPython.FunsPart023 use grow-loop
+from ml.SeedbedPython.FunsPart024 use first_round, memo_dispatch, seedbed_python-parser-grow as grow
+from ml.SeedbedPython.Types use Memoized, Memoized-dotted_name-con, Memoized-attr-con, Parser, Parser-coded,
+    seedbed_python-parser-Memo as Memo, Memo-matched-con as matched, Memo-no_match-con as miss
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Projection use parser-Parser as state, parser-Memoized as rule, parser-Memo as entry
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Step, step, NativeStep, follow
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Cached use Call, replay
+from Rattle.seedbed_python.specs.ChildNode use Hit
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.GrowthStep use Selected, First, stopped, failed, missed, stalled, improved
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoWrite use Put
+from Rattle.seedbed_python.specs.RepeatStep use recover
+from Rattle.seedbed_python.specs.Results use memo_found as found_model
+from Rattle.seedbed_python.specs.Steps use Agrees
+from Rattle.seedbed_python.specs.StopGrowth use Stop
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use Ok, Err, None, Some, List, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+pub data Supported : Memoized → Type 0 where
+  dotted : Supported Memoized-dotted_name-con
+  attribute : Supported Memoized-attr-con
+
+abbrev Native : Type 0
+Native = rt.parser-Parser
+
+abbrev Policy : Type 1
+Policy = Memoized → Type 0
+
+abbrev Inputs : Policy → List ℕ → Native → ℕ → ℕ → rt.parser-Memoized →
+    (Bytes → Parser → Count → Count → Memoized → Type 0) → Type 0
+Inputs S xs old i d name P = (src : Bytes) (s : Parser) (p depth : Count) (w : Memoized) →
+    S w → xs ≡ source src → old ≡ state s → i ≡ count p → d ≡ count depth → name ≡ rule w → P src s p depth w
+
+abbrev pub Using : Policy → Call → List ℕ → Native → Native → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Using S f xs old new i d name r = Inputs S xs old i d name (λ src s p depth w.
+    Agrees match_code hit (f src s p depth w) r new)
+
+abbrev pub Model : Call → List ℕ → Native → Native → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Model = Using Supported
+
+abbrev pub Dispatch : List ℕ → Native → Native → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Dispatch = Model memo_dispatch
+
+abbrev pub Round : List ℕ → Native → Native → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Round = Model first_round
+
+abbrev pub Grow : List ℕ → Native → Native → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Grow = Model grow
+
+abbrev pub Child : Policy → List ℕ → Native → Native → ℕ → ℕ → rt.parser-Memoized → ℕ → NativeStep → Type 0
+Child S xs old new i d name j v = (First i d j × Using S first_round xs old new i d name v) ⊎
+    ((¬ First i d j) × Using S memo_dispatch xs old new i d name v)
+
+called : (S : Policy) (xs : List ℕ) (old new : Native) (i d : ℕ) (name : rt.parser-Memoized) (j : ℕ) (v : NativeStep) →
+    Child S xs old new i d name j v → (e : Count) → j ≡ count e → Inputs S xs old i d name (λ src t p depth w.
+        (r : Step) × (u : Parser) × Selected p depth e (first_round src t p depth w) (memo_dispatch src t p depth w) r u ×
+        (v ≡ step r) × (new ≡ state u))
+called S xs old new i d name j v child e end src t p depth w ok bytes st pos budget tag =
+    elim child [
+      | inl a ↦
+          let b = a.1 src t p depth w ok bytes st pos budget tag in
+          (b.0.0, b.0.1, inl (coe 0 1 (k. First (pos k) (budget k) (end k)) a.0, b.1),
+              (λ k. (b.2 k).0), λ k. (b.2 k).1)
+      | inr a ↦
+          let b = a.1 src t p depth w ok bytes st pos budget tag in
+          (b.0.0, b.0.1, inr (coe 0 1 (k. ¬ First (pos k) (budget k) (end k)) a.0, b.1),
+              (λ k. (b.2 k).0), λ k. (b.2 k).1)
+    ]
+
+answer : (t : Parser) (m : Memo) (new : Native) (r : NativeStep) → new ≡ state t → r ≡ Ok (found (entry m)) →
+    Agrees match_code hit (replay t m) r new
+answer t m new r same eq =
+    let a = found_model (entry m) r eq m refl in
+    let code = state_code step_code in
+    ((a.0, t), follow step_code code _ a.0 (λ v. returned ⦃cα = code⦄ (v, t)) _ a.1 refl, λ k. (a.2 k, same k))
+
+abbrev pub Exit : rt.parser-Memo → ℕ → NativeStep → NativeStep → Type 0
+Exit best j out (Err err) = out ≡ Err err
+Exit best j out (Ok None) = out ≡ Ok (found best)
+Exit best j out (Ok (Some h)) = (h.end ≤ j) × (out ≡ Ok (found best))
+
+mod _ (src : Bytes) (s : Parser) (p d : Count) (w : Memoized) (m : Memo) (e : Count) (t : Parser)
+    (put : memo_put s p w m ≡ returned ⦃cα = Parser-coded⦄ t)
+    (go : stop_growth t w p e ≡ returned ⦃cα = Bool-coded⦄ false)
+    (u : Parser) (new : Native) (out : NativeStep) where
+  finish : (r : Step) → Selected p d e (first_round src t p d w) (memo_dispatch src t p d w) r u →
+      new ≡ state u → Exit (entry m) (count e) out (step r) → Agrees match_code hit (grow-loop src s p d w m e) out new
+  finish (failure err) eq same h =
+      ((failure err, u), failed src s p d w m e t put go u err eq, λ k. (h k, same k))
+  finish (success none) eq same h =
+      let a = answer u m new out same h in
+      (a.0, missed src s p d w m e t put go u eq ∙ a.1, a.2)
+  finish (success (some z)) eq same h =
+      let a = answer u m new out same h.1 in
+      (a.0, stalled src s p d w m e t put go u z eq h.0 ∙ a.1, a.2)
+
+mod _ (S : Policy) (xs : List ℕ) (old : Native) (i d : ℕ) (name : rt.parser-Memoized) where
+  abbrev pub Track : Native → rt.parser-Memo → ℕ → Type 0
+  Track mid best j = Inputs S xs old i d name (λ src s p depth w.
+      (t : Parser) × (m : Memo) × (e : Count) × (mid ≡ state t) × (best ≡ entry m) × (j ≡ count e) ×
+      (grow src s p depth w ≡ grow-loop src t p depth w m e))
+
+  pub begin_growth : Track old rt.NoMatch i
+  begin_growth src s p depth w _ _ same pos _ _ = (s, miss, p, same, refl, pos, start src s p depth w)
+
+  mod _ (mid : Native) (best : rt.parser-Memo) (j : ℕ) (t : Native)
+      (track : Track mid best j) (put : Put mid t i name best) where
+    pub stop_early : (new : Native) (out : NativeStep) → Stop t name i j true →
+        new ≡ t → out ≡ Ok (found best) → Using S grow xs old new i d name out
+    stop_early new out test same result src s p depth w ok bytes st pos budget tag =
+        let a = track src s p depth w ok bytes st pos budget tag in
+        let b = put a.0 p w a.1 a.3 pos tag a.4 in
+        let check = test.0 b.0 w p a.2 b.2 tag pos a.5 in
+        let eq = check.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym check.2) in
+        let end = answer b.0 a.1 new out (same ∙ b.2) (result ∙ ap (λ m. Ok (found m)) a.4) in
+        (end.0, a.6 ∙ stopped src a.0 p depth w a.1 a.2 b.0 b.1 eq ∙ end.1, end.2)
+
+    mod _ (test : Stop t name i j false) (next : Native) (v : NativeStep)
+        (child : Child S xs t next i d name j v) where
+      pub keep_growth : (h : Hit) → v ≡ Ok (Some h) → j < h.end → Track next (rt.Matched h.value h.end) h.end
+      keep_growth h success_hit more src s p depth w ok bytes st pos budget tag =
+          let a = track src s p depth w ok bytes st pos budget tag in
+          let b = put a.0 p w a.1 a.3 pos tag a.4 in
+          let check = test.0 b.0 w p a.2 b.2 tag pos a.5 in
+          let go = check.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym check.2) in
+          let r = called S xs t next i d name j v child a.2 a.5 src b.0 p depth w ok bytes b.2 pos budget tag in
+          let z = recover r.0 h (sym success_hit ∙ r.3) in
+          let gt : count a.2 < count z.0.end = subst (λ P. P) (λ k. a.5 k < (z.2 k).end) more in
+          let proof = subst (λ f. Selected p depth a.2 (first_round src b.0 p depth w)
+              (memo_dispatch src b.0 p depth w) f r.1) z.1 r.2 in
+          let eq = improved src a.0 p depth w a.1 a.2 b.0 b.1 go r.1 z.0 proof gt in
+          (r.1, matched z.0.value z.0.end, z.0.end, r.4, (λ k. rt.Matched (z.2 k).value (z.2 k).end),
+              (λ k. (z.2 k).end), a.6 ∙ eq)
+
+      pub end_growth : (new : Native) (out : NativeStep) → new ≡ next →
+          ((r : NativeStep) × (v ≡ r) × Exit best j out r) → Using S grow xs old new i d name out
+      end_growth new out same done src s p depth w ok bytes st pos budget tag =
+          let a = track src s p depth w ok bytes st pos budget tag in
+          let b = put a.0 p w a.1 a.3 pos tag a.4 in
+          let check = test.0 b.0 w p a.2 b.2 tag pos a.5 in
+          let go = check.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym check.2) in
+          let r = called S xs t next i d name j v child a.2 a.5 src b.0 p depth w ok bytes b.2 pos budget tag in
+          let eq = sym done.1 ∙ r.3 in
+          let end = finish src a.0 p depth w a.1 a.2 b.0 b.1 go r.1 new out r.0 r.2 (same ∙ r.4)
+              (subst (λ P. P) (λ k. Exit (a.4 k) (a.5 k) out (eq k)) done.2) in
+          (end.0, a.6 ∙ end.1, end.2)

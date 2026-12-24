@@ -21,14 +21,30 @@ struct Scan {
     joined: usize,
 }
 
-pub(crate) fn zero_column() -> Column {
+#[total]
+pub(crate) fn zero_column() -> Column
+    ensures { result ≡ record { tab_to_eight = 0; tab_as_one = 0 } }
+{
     Column {
         tab_to_eight: 0,
         tab_as_one: 0,
     }
 }
 
-fn advance(column: Column, byte: u8, pos: usize) -> Result<Column, LexError> {
+#[total]
+fn advance(column: Column, byte: u8, pos: usize) -> Result<Column, LexError>
+    ensures {
+        elim result [
+          | Err e ↦ ((2147483647 < column.tab_to_eight) ⊎ (2147483647 < column.tab_as_one)) ×
+              (e ≡ types.IndentTooWide pos)
+          | Ok c ↦ column.tab_to_eight ≤ 2147483647 × column.tab_as_one ≤ 2147483647 ×
+              (byte ≡ 12 → (c.tab_to_eight ≡ 0) × (c.tab_as_one ≡ 0)) ×
+              (¬ (byte ≡ 12) → (c.tab_as_one ≡ column.tab_as_one + 1) ×
+                  (byte ≡ 9 → c.tab_to_eight ≡ column.tab_to_eight + 8 - column.tab_to_eight % 8) ×
+                  (¬ (byte ≡ 9) → c.tab_to_eight ≡ column.tab_to_eight + 1))
+        ]
+    }
+{
     if column.tab_to_eight > MAX_COLUMN || column.tab_as_one > MAX_COLUMN {
         return Err(LexError::IndentTooWide { offset: pos });
     }
@@ -46,7 +62,15 @@ fn advance(column: Column, byte: u8, pos: usize) -> Result<Column, LexError> {
     })
 }
 
-fn scan_step(source: &[u8], scan: Scan) -> Result<Scan, LexError> {
+#[total]
+fn scan_step(source: &[u8], scan: Scan) -> Result<Scan, LexError>
+    requires { scan.end < length source.now }
+    ensures {
+        (next : types.lexer-indentation-Scan) → result ≡ Ok next →
+            scan.end < next.end × next.end ≤ length source.now ×
+            (scan.line ≤ scan.end → scan.line ≤ next.line × next.line ≤ next.end)
+    }
+{
     let pos = scan.end;
     if source[pos] == b'\\' {
         let end = continuation_end(source, pos)?;
@@ -71,7 +95,14 @@ fn scan_step(source: &[u8], scan: Scan) -> Result<Scan, LexError> {
     })
 }
 
-fn scan_indentation(source: &[u8], start: usize) -> Result<Scan, LexError> {
+#[total]
+fn scan_indentation(source: &[u8], start: usize) -> Result<Scan, LexError>
+    ensures {
+        (next : types.lexer-indentation-Scan) → result ≡ Ok next →
+            start ≤ next.line × next.line ≤ next.end ×
+            (start ≤ length source.now → next.end ≤ length source.now)
+    }
+{
     let mut scan = Scan {
         end: start,
         line: start,
@@ -84,7 +115,13 @@ fn scan_indentation(source: &[u8], start: usize) -> Result<Scan, LexError> {
     Ok(scan)
 }
 
-fn final_column(scan: Scan) -> Column {
+#[total]
+fn final_column(scan: Scan) -> Column
+    ensures {
+        (scan.joined ≡ 0 → result ≡ scan.column) ×
+        (0 < scan.joined → (result.tab_to_eight ≡ scan.joined) × (result.tab_as_one ≡ scan.joined))
+    }
+{
     if scan.joined == 0 {
         scan.column
     } else {
@@ -95,7 +132,18 @@ fn final_column(scan: Scan) -> Column {
     }
 }
 
-pub(crate) fn lex_line_start(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+pub(crate) fn lex_line_start(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { length state.old.outer_indents < state.old.levels }
+    ensures tokens { specs.Retained state.old.tokens state.new.tokens }
+    ensures levels {
+        state.old.levels ≤ length state.old.outer_indents → state.new.levels ≤ length state.new.outer_indents
+    }
+    ensures progress {
+        result ≡ Ok tt → state.old.pos ≤ state.new.pos ×
+            (state.old.pos ≤ length source.now → state.new.pos ≤ length source.now)
+    }
+{
     let scan = scan_indentation(source, state.pos)?;
     let next = byte_at(source, scan.end);
     if scan.end >= source.len() || is_line_end(next) || next == b'#' {
@@ -110,7 +158,25 @@ pub(crate) fn lex_line_start(source: &[u8], state: &mut Lexer) -> Result<(), Lex
     lex_dedents(state, column, scan.end)
 }
 
-fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Result<(), LexError> {
+#[total]
+fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Result<(), LexError>
+    ensures levels {
+        state.old.levels ≤ length state.old.outer_indents → state.new.levels ≤ length state.new.outer_indents
+    }
+    ensures {
+        elim result [
+          | Ok _ ↦ (state.new.pos ≡ end) × (state.new.indent ≡ column) ×
+              (state.new.levels ≡ state.old.levels + 1) ×
+              (state.new.tokens ≡ state.old.tokens ++ [
+                record { kind = types.Indent; range = record { start = start; end = end } }
+              ])
+          | Err e ↦ (state.new ≡ state.old) ×
+              ((99 ≤ state.old.levels × (e ≡ types.TooManyIndentLevels end)) ⊎
+               (state.old.levels < 99 × column.tab_as_one ≤ state.old.indent.tab_as_one ×
+                (e ≡ types.InconsistentTabs end)))
+        ]
+    }
+{
     if state.levels >= MAX_LEVELS {
         return Err(LexError::TooManyIndentLevels { offset: end });
     }
@@ -124,7 +190,24 @@ fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Re
     Ok(())
 }
 
-pub(crate) fn lex_dedents(state: &mut Lexer, column: Column, at: usize) -> Result<(), LexError> {
+pub(crate) fn lex_dedents(state: &mut Lexer, column: Column, at: usize) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { length state.old.outer_indents < state.old.levels }
+    ensures tokens { specs.Dedents state.old.tokens state.new.tokens at }
+    ensures levels {
+        state.old.levels ≤ length state.old.outer_indents → state.new.levels ≤ length state.new.outer_indents
+    }
+    ensures {
+        (state.new.pos ≡ state.old.pos) × state.new.levels ≤ state.old.levels ×
+        elim result [
+          | Ok _ ↦ state.new.indent ≡ column
+          | Err e ↦ (state.new.indent.tab_to_eight < column.tab_to_eight ×
+                      (e ≡ types.InconsistentDedent at)) ⊎
+              ((state.new.indent.tab_to_eight ≡ column.tab_to_eight) ×
+               ¬ (state.new.indent.tab_as_one ≡ column.tab_as_one) × (e ≡ types.InconsistentTabs at))
+        ]
+    }
+{
     while state.indent.tab_to_eight > column.tab_to_eight {
         restore_indent(state);
         push(state, TokenKind::Dedent, at, at);
@@ -138,7 +221,15 @@ pub(crate) fn lex_dedents(state: &mut Lexer, column: Column, at: usize) -> Resul
     Ok(())
 }
 
-fn save_indent(state: &mut Lexer) {
+#[total]
+fn save_indent(state: &mut Lexer)
+    requires { state.old.levels < 99 }
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures {
+        (state.new.levels ≡ state.old.levels + 1) ×
+        (state.old.levels ≤ length state.old.outer_indents → state.new.levels ≤ length state.new.outer_indents)
+    }
+{
     if state.levels < state.outer_indents.len() {
         state.outer_indents[state.levels] = state.indent;
     } else {
@@ -147,7 +238,18 @@ fn save_indent(state: &mut Lexer) {
     state.levels += 1;
 }
 
-fn restore_indent(state: &mut Lexer) {
+fn restore_indent(state: &mut Lexer)
+    total_if { ⊤ }
+    panics_only_if { length state.old.outer_indents < state.old.levels }
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures levels {
+        state.old.levels ≤ length state.old.outer_indents → state.new.levels ≤ length state.new.outer_indents
+    }
+    ensures {
+        (state.new.pos ≡ state.old.pos) × (state.new.levels ≡ state.old.levels - 1) ×
+        (state.old.levels ≡ 0 → state.new.indent.tab_to_eight ≡ 0)
+    }
+{
     if state.levels == 0 {
         state.indent = zero_column();
         return;

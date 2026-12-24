@@ -1,0 +1,60 @@
+from Prim.Native.Nat use ℕ
+from ml.Init.Prelude use Option-none-con as none
+from ml.Proofs.Parser.KvPair use parse-kvpair-eq
+from ml.Proofs.Parser.KvPair2 use parse_dskv_eq
+from ml.Proofs.Parser.TotalA use unpacked_pair-eq_def, comma_pair-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart024 use parse-bitwise_or, unpacked_pair, parse-kvpair, parse_double_starred-kvpair, comma_pair
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.OperandMemo use Available
+from Rattle.seedbed_python.specs.PairRun use pair, ids, Out, Proof, entry as keyed
+from Rattle.seedbed_python.specs.Series use done, prefix, followed
+from RattleGenerated.Prelude use List
+
+abbrev unpack : Plan pair ids
+unpack = prefix pair ids model.TokenKind-double_star-con (followed pair ids word_code project.tree-NodeId
+    (leaf word_code project.tree-NodeId parse-bitwise_or Available) (λ y. done pair ids (none, y)))
+
+abbrev pub Unpacked : Proof
+Unpacked = Claim pair ids unpacked_pair unpack.1
+
+pub unpacked_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    unpack.2 xs old new i d r → Unpacked xs old new i d r
+unpacked_model = prove pair ids unpacked_pair unpack (λ j src s p d. unpacked_pair-eq_def src s p d j)
+
+mod _ (F : Domain) where
+  abbrev pub entry : Plan pair ids
+  entry =
+      let expr = leaf word_code project.tree-NodeId parse-expression F in
+      keyed expr expr
+
+  abbrev pub Entry : Proof
+  Entry = Claim pair ids parse-kvpair entry.1
+
+  pub kvpair_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      entry.2 xs old new i d r → Entry xs old new i d r
+  kvpair_model = prove pair ids parse-kvpair entry parse-kvpair-eq
+
+  abbrev pub item : Plan pair ids
+  item = depth pair ids (alt pair ids unpacked_pair unpack.1 (leaf pair ids parse-kvpair entry.1))
+
+  abbrev pub Item : Proof
+  Item = Claim pair ids parse_double_starred-kvpair item.1
+
+  pub dict_item_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      item.2 xs old new i d r → Item xs old new i d r
+  dict_item_model = prove pair ids parse_double_starred-kvpair item parse_dskv_eq
+
+  abbrev pub next : Plan pair ids
+  next = prefix pair ids model.TokenKind-comma-con (leaf pair ids parse_double_starred-kvpair item.1)
+
+  abbrev pub Comma : Proof
+  Comma = Claim pair ids comma_pair next.1
+
+  pub comma_pair_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      next.2 xs old new i d r → Comma xs old new i d r
+  comma_pair_model = prove pair ids comma_pair next (λ j src s p d. comma_pair-eq_def src s p d j)

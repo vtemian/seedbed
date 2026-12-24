@@ -535,7 +535,18 @@ pub struct Tree {
 }
 
 impl Tree {
-    pub fn push(&mut self, node: Node) -> Result<NodeId, ParseError> {
+    #[total]
+    pub fn push(&mut self, node: Node) -> Result<NodeId, ParseError>
+        ensures {
+            elim result [
+              | Ok id ↦ (id.field-0 ≡ length self.old.nodes) ×
+                  (length self.old.nodes < 4294967296) ×
+                  (self.new ≡ record self.old { nodes = self.old.nodes ++ [ node ] })
+              | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ length self.old.nodes) ×
+                  (self.new ≡ self.old)
+            ]
+        }
+    {
         let Ok(index) = u32::try_from(self.nodes.len()) else {
             return Err(ParseError::TooLarge);
         };
@@ -543,7 +554,21 @@ impl Tree {
         Ok(NodeId(index))
     }
 
-    pub fn push_list(&mut self, items: &[NodeId]) -> Result<NodeList, ParseError> {
+    #[total]
+    pub fn push_list(&mut self, items: &[NodeId]) -> Result<NodeList, ParseError>
+        ensures {
+            let n = length self.old.lists in
+            elim result [
+              | Ok span ↦ (span.start ≡ n) × (span.len ≡ length items.now) ×
+                  (n + length items.now < 4294967296) ×
+                  (self.new ≡ record self.old { lists = self.old.lists ++ items.now })
+              | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ n + length items.now) ×
+                  (self.new ≡ record self.old {
+                      lists = self.old.lists ++ take (4294967296 - n) items.now
+                  })
+            ]
+        }
+    {
         let Ok(start) = u32::try_from(self.lists.len()) else {
             return Err(ParseError::TooLarge);
         };
@@ -564,7 +589,21 @@ impl Tree {
         })
     }
 
-    pub fn push_identifiers(&mut self, items: &[TextRange]) -> Result<IdentifierList, ParseError> {
+    #[total]
+    pub fn push_identifiers(&mut self, items: &[TextRange]) -> Result<IdentifierList, ParseError>
+        ensures {
+            let n = length self.old.identifiers in
+            elim result [
+              | Ok span ↦ (span.start ≡ n) × (span.len ≡ length items.now) ×
+                  (n + length items.now < 4294967296) ×
+                  (self.new ≡ record self.old { identifiers = self.old.identifiers ++ items.now })
+              | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ n + length items.now) ×
+                  (self.new ≡ record self.old {
+                      identifiers = self.old.identifiers ++ take (4294967296 - n) items.now
+                  })
+            ]
+        }
+    {
         let Ok(start) = u32::try_from(self.identifiers.len()) else {
             return Err(ParseError::TooLarge);
         };
@@ -585,10 +624,24 @@ impl Tree {
         })
     }
 
+    #[total]
     pub fn push_optional_list(
         &mut self,
         items: &[Option<NodeId>],
-    ) -> Result<OptionalNodeList, ParseError> {
+    ) -> Result<OptionalNodeList, ParseError>
+        ensures {
+            let n = length self.old.optional_lists in
+            elim result [
+              | Ok span ↦ (span.start ≡ n) × (span.len ≡ length items.now) ×
+                  (n + length items.now < 4294967296) ×
+                  (self.new ≡ record self.old { optional_lists = self.old.optional_lists ++ items.now })
+              | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ n + length items.now) ×
+                  (self.new ≡ record self.old {
+                      optional_lists = self.old.optional_lists ++ take (4294967296 - n) items.now
+                  })
+            ]
+        }
+    {
         let Ok(start) = u32::try_from(self.optional_lists.len()) else {
             return Err(ParseError::TooLarge);
         };
@@ -609,10 +662,24 @@ impl Tree {
         })
     }
 
+    #[total]
     pub fn push_cmp_operators(
         &mut self,
         items: &[CmpOperator],
-    ) -> Result<CmpOperatorList, ParseError> {
+    ) -> Result<CmpOperatorList, ParseError>
+        ensures {
+            let n = length self.old.cmp_operators in
+            elim result [
+              | Ok span ↦ (span.start ≡ n) × (span.len ≡ length items.now) ×
+                  (n + length items.now < 4294967296) ×
+                  (self.new ≡ record self.old { cmp_operators = self.old.cmp_operators ++ items.now })
+              | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ n + length items.now) ×
+                  (self.new ≡ record self.old {
+                      cmp_operators = self.old.cmp_operators ++ take (4294967296 - n) items.now
+                  })
+            ]
+        }
+    {
         let Ok(start) = u32::try_from(self.cmp_operators.len()) else {
             return Err(ParseError::TooLarge);
         };

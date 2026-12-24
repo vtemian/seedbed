@@ -1,0 +1,61 @@
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use ite, inst_decidable_eq_bool
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-at as at
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Lookahead use Test, probe, done, settle
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use Run
+from std.Bool use true≢false
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Seen : model.Parser → Count → model.TokenKind → Type 0
+Seen s p k = Has (project.parser-Parser s).tokens (count p) (project.token-TokenKind k)
+
+mod _ {A : Type 0} (a : Coded A) (op : Run Bool-coded) (yes no : Run a) where
+  abbrev branch : Bool → Run a
+  branch b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ yes no
+
+  abbrev pub decide : Run a
+  decide = bind ⦃cα = Bool-coded⦄ ⦃cβ = a⦄ op branch
+
+  pub resolve : {P : Type 0} → Test op P → (v : Bool) → ((v ≡ true) ↔ P) → decide ≡ branch v
+  resolve t v iff =
+      let r = settle t v iff in
+      advance Bool-coded a op v branch (r.1 ∙ ap done (sym r.2))
+
+  mod _ {X : Type 0} (view : A → X) (x : X) (P : Type 0) where
+    selected : (b : Bool) → op ≡ done b → ((b ≡ true) ↔ P) →
+        (P → Returns a view yes x) → (¬ P → Returns a view no x) → Returns a view decide x
+    selected true eq iff hit miss =
+        let q = hit (iff.0 refl) in
+        (q.0, follow Bool-coded a op true branch q.0 eq q.1, q.2)
+    selected false eq iff hit miss =
+        let q = miss (λ h. true≢false (sym (iff.1 h))) in
+        (q.0, follow Bool-coded a op false branch q.0 eq q.1, q.2)
+
+    pub tested : Test op P → (P → Returns a view yes x) → (¬ P → Returns a view no x) → Returns a view decide x
+    tested q = selected q.0 q.1 q.2
+
+mod _ {A : Type 0} (a : Coded A) (s : model.Parser) (p : Count) (k : model.TokenKind) (yes no : Run a) where
+  abbrev pub choose : Run a
+  choose = decide a (at s p k) yes no
+
+  pub chosen : Seen s p k → choose ≡ yes
+  chosen h = resolve a (at s p k) yes no (probe s p k) true (λ _. h, λ _. refl)
+
+  pub rejected : ¬ Seen s p k → choose ≡ no
+  rejected h = resolve a (at s p k) yes no (probe s p k) false
+      (λ eq. absurd (true≢false (sym eq)), λ seen. absurd (h seen))
+
+  pub pick : {X : Type 0} (view : A → X) (x : X) → (Seen s p k → Returns a view yes x) →
+      (¬ Seen s p k → Returns a view no x) → Returns a view choose x
+  pick view x = tested a (at s p k) yes no view x (Seen s p k) (probe s p k)

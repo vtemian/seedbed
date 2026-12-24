@@ -17,6 +17,7 @@ mod string;
 mod target;
 mod type_param;
 
+use crate::PartialEq;
 use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
@@ -24,6 +25,10 @@ use crate::tree::{CmpOperator, NodeId, Operator, Tree};
 use dispatch::Rule;
 
 ghost { from native.List use get_elem? };
+ghost { use Rattle.seedbed_python.specs.Memo as memo };
+ghost { from Rattle.seedbed_python.specs.Memo use Located };
+ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+ghost { use Rattle.seedbed_python.specs.Statements as statements };
 
 const MAX_DEPTH: usize = 800;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -150,7 +155,21 @@ pub struct RuleMatch {
     pub end: usize,
 }
 
-fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
+#[total]
+fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>
+    ensures completed {
+        (end : ℕ) → input.Completed tokens.now end → input.Prepared tokens.now end result
+    }
+    ensures {
+        elim result [
+          | Ok state ↦ input.Started tokens.now state
+          | Err e ↦ input.Rejected tokens.now e
+        ]
+    }
+    ensures valid {
+        (state : types.parser-Parser) → result ≡ Ok state → specs.ValidMemo state
+    }
+{
     let significant = significant_tokens(tokens);
     if significant.len() > MAX_TOKENS {
         return Err(ParseError::TooLarge);
@@ -174,7 +193,16 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
     })
 }
 
-pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
+#[total]
+pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
+    ensures entry { input.Entry tokens.now result }
+    ensures root {
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena arena.root
+    }
+    ensures span {
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.FileSpan tokens.now arena
+    }
+{
     let mut state = start_parser(tokens)?;
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
     match found {
@@ -187,7 +215,11 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
     }
 }
 
-fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError> {
+fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let found = statement::parse_statements(source, state, 0, MAX_DEPTH)?;
     let consumed = match found {
         Some(hit) => hit.end,
@@ -198,11 +230,14 @@ fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError> 
     })
 }
 
+#[total]
 pub fn parse_rule(
     source: &[u8],
     tokens: &[Token],
     rule: Rule,
-) -> Result<Option<RuleMatch>, ParseError> {
+) -> Result<Option<RuleMatch>, ParseError>
+    ensures entry { input.Entry tokens.now result }
+{
     let mut state = start_parser(tokens)?;
     let found = rule.parse(source, &mut state, 0, MAX_DEPTH)?;
     match found {
@@ -218,6 +253,7 @@ pub fn parse_rule(
     }
 }
 
+#[total]
 fn from_node(step: Step<NodeId>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Node(hit.value), hit.end),
@@ -225,6 +261,7 @@ fn from_node(step: Step<NodeId>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_lookahead(step: Step<()>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Lookahead, hit.end),
@@ -232,6 +269,7 @@ fn from_lookahead(step: Step<()>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_operator(step: Step<Operator>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Operator(hit.value), hit.end),
@@ -239,6 +277,7 @@ fn from_operator(step: Step<Operator>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_nodes(step: Step<Vec<NodeId>>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Nodes(hit.value), hit.end),
@@ -246,6 +285,7 @@ fn from_nodes(step: Step<Vec<NodeId>>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_comparison(step: Step<(CmpOperator, NodeId)>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Comparison(hit.value.0, hit.value.1), hit.end),
@@ -253,6 +293,7 @@ fn from_comparison(step: Step<(CmpOperator, NodeId)>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_arguments(step: Step<(Vec<NodeId>, Vec<NodeId>)>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Arguments(hit.value.0, hit.value.1), hit.end),
@@ -260,6 +301,7 @@ fn from_arguments(step: Step<(Vec<NodeId>, Vec<NodeId>)>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_pair(step: Step<(Option<NodeId>, NodeId)>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Pair(hit.value.0, hit.value.1), hit.end),
@@ -267,6 +309,7 @@ fn from_pair(step: Step<(Option<NodeId>, NodeId)>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_pairs(step: Step<(Vec<Option<NodeId>>, Vec<NodeId>)>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Pairs(hit.value.0, hit.value.1), hit.end),
@@ -274,6 +317,7 @@ fn from_pairs(step: Step<(Vec<Option<NodeId>>, Vec<NodeId>)>) -> Step<RuleValue>
     }
 }
 
+#[total]
 fn from_parameter(step: Step<NameDefaultPair>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Parameter(hit.value), hit.end),
@@ -281,6 +325,7 @@ fn from_parameter(step: Step<NameDefaultPair>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_slash_defaults(step: Step<SlashWithDefault>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::SlashDefaults(hit.value), hit.end),
@@ -288,6 +333,7 @@ fn from_slash_defaults(step: Step<SlashWithDefault>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_star_parameters(step: Step<StarEtc>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::StarParameters(hit.value), hit.end),
@@ -295,18 +341,28 @@ fn from_star_parameters(step: Step<StarEtc>) -> Step<RuleValue> {
     }
 }
 
-pub(crate) fn is_significant(kind: TokenKind) -> bool {
-    kind != TokenKind::Comment
-        && kind != TokenKind::NonLogicalNewline
-        && kind != TokenKind::ByteOrderMark
+#[total]
+pub(crate) fn is_significant(kind: TokenKind) -> bool
+    ensures { result ≡ input.significant kind }
+{
+    PartialEq::ne(&kind, &TokenKind::Comment)
+        && PartialEq::ne(&kind, &TokenKind::NonLogicalNewline)
+        && PartialEq::ne(&kind, &TokenKind::ByteOrderMark)
 }
 
-fn ends_with_end_of_file(tokens: &[Token]) -> bool {
+#[total]
+fn ends_with_end_of_file(tokens: &[Token]) -> bool
+    ensures { (result ≡ true) ↔ input.Ends tokens.now }
+{
     let count = tokens.len();
-    count > 0 && tokens[count - 1].kind == TokenKind::EndOfFile
+    count > 0 && PartialEq::eq(&tokens[count - 1].kind, &TokenKind::EndOfFile)
 }
 
-fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
+#[total]
+fn significant_tokens(tokens: &[Token]) -> Vec<Token>
+    ensures { result ≡ input.filtered tokens.now }
+    ensures size { length result ≤ length tokens.now }
+{
     let mut kept = Vec::with_capacity(tokens.len());
     let mut index = 0;
     while index < tokens.len() {
@@ -318,21 +374,31 @@ fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
     kept
 }
 
-fn empty_row() -> MemoRow {
+#[total]
+fn empty_row() -> MemoRow
+    ensures { result ≡ memo.empty_row }
+{
     MemoRow {
         slots: [EMPTY_SLOT; 2],
         extra: 0,
     }
 }
 
-fn empty_memo(count: usize) -> MemoTable {
+#[total]
+fn empty_memo(count: usize) -> MemoTable
+    ensures { memo.Initial count result }
+    ensures size { length result.rows ≡ count }
+{
     MemoTable {
         rows: vec![empty_row(); count],
         extra: Vec::with_capacity(count / 4),
     }
 }
 
-fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool {
+#[total]
+fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool
+    ensures { result ≡ true → 32 < budget × pos < length state.now.tokens }
+{
     if budget <= 32 || pos >= state.tokens.len() {
         return false;
     }
@@ -360,19 +426,48 @@ fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool {
     )
 }
 
-fn at(state: &Parser, pos: usize, kind: TokenKind) -> bool {
-    pos < state.tokens.len() && state.tokens[pos].kind == kind
+#[total]
+fn at(state: &Parser, pos: usize, kind: TokenKind) -> bool
+    ensures { (result ≡ true) ↔ input.Has state.now.tokens pos kind }
+    ensures bound { result ≡ true → pos < length state.now.tokens }
+{
+    pos < state.tokens.len() && PartialEq::eq(&state.tokens[pos].kind, &kind)
 }
 
-fn optional(state: &Parser, pos: usize, kind: TokenKind) -> usize {
+#[total]
+fn optional(state: &Parser, pos: usize, kind: TokenKind) -> usize
+    ensures lower { pos ≤ result }
+    ensures {
+        (input.Has state.now.tokens pos kind → result ≡ pos + 1) ×
+        (¬ input.Has state.now.tokens pos kind → result ≡ pos)
+    }
+{
     if at(state, pos, kind) { pos + 1 } else { pos }
 }
 
-pub(crate) fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool {
-    source.get(range.start..range.end) == Some(word)
+#[total]
+pub(crate) fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool
+    ensures { (result ≡ true) ↔ input.SameText source.now range word.now }
+{
+    if range.end < range.start || range.end > source.len() || range.end - range.start != word.len()
+    {
+        return false;
+    }
+    let mut index = 0;
+    while index < word.len() {
+        if source[range.start + index] != word[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
 }
 
-fn at_soft_keyword(source: &[u8], state: &Parser, pos: usize, word: &[u8]) -> bool {
+#[total]
+fn at_soft_keyword(source: &[u8], state: &Parser, pos: usize, word: &[u8]) -> bool
+    ensures { (result ≡ true) ↔ input.SoftKeyword source.now state.now.tokens pos word.now }
+    ensures bound { result ≡ true → pos < length state.now.tokens }
+{
     at(state, pos, TokenKind::Name) && same_text(source, state.tokens[pos].range, word)
 }
 
@@ -392,7 +487,10 @@ fn start_offset(state: &Parser, pos: usize) -> usize
     }
 }
 
-fn end_offset(state: &Parser, start: usize, end: usize) -> usize {
+#[total]
+fn end_offset(state: &Parser, start: usize, end: usize) -> usize
+    ensures { input.EndOffset state.now.tokens start end result }
+{
     if start < end && end <= state.tokens.len() {
         state.tokens[end - 1].range.end
     } else {
@@ -400,14 +498,20 @@ fn end_offset(state: &Parser, start: usize, end: usize) -> usize {
     }
 }
 
-fn is_layout(kind: TokenKind) -> bool {
-    kind == TokenKind::EndOfFile
-        || kind == TokenKind::Newline
-        || kind == TokenKind::Indent
-        || kind == TokenKind::Dedent
+#[total]
+fn is_layout(kind: TokenKind) -> bool
+    ensures { result ≡ input.layout kind }
+{
+    PartialEq::eq(&kind, &TokenKind::EndOfFile)
+        || PartialEq::eq(&kind, &TokenKind::Newline)
+        || PartialEq::eq(&kind, &TokenKind::Indent)
+        || PartialEq::eq(&kind, &TokenKind::Dedent)
 }
 
-fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize {
+#[total]
+fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize
+    ensures { input.Solid state.now.tokens start end result }
+{
     let mut index = if end <= state.tokens.len() {
         end
     } else {
@@ -423,7 +527,16 @@ fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize {
     }
 }
 
-fn forced(state: &Parser, pos: usize, kind: TokenKind) -> Result<usize, ParseError> {
+#[total]
+fn forced(state: &Parser, pos: usize, kind: TokenKind) -> Result<usize, ParseError>
+    ensures {
+        (input.Has state.now.tokens pos kind → result ≡ Ok (pos + 1)) ×
+        (¬ input.Has state.now.tokens pos kind → elim (get_elem? state.now.tokens pos) [
+          | Some t ↦ result ≡ Err (types.InvalidSyntax t.range.start)
+          | None ↦ result ≡ Err (types.InvalidSyntax 0)
+        ])
+    }
+{
     if at(state, pos, kind) {
         Ok(pos + 1)
     } else {
@@ -454,11 +567,17 @@ fn descend(state: &Parser, pos: usize, budget: usize) -> Result<usize, ParseErro
     }
 }
 
-fn no_match<T>() -> Step<T> {
+#[total]
+fn no_match<T>() -> Step<T>
+    ensures { result ≡ Ok None }
+{
     Ok(None)
 }
 
-fn matched<T>(value: T, end: usize) -> Step<T> {
+#[total]
+fn matched<T>(value: T, end: usize) -> Step<T>
+    ensures { result ≡ Ok (Some record { value = value; end = end }) }
+{
     Ok(Some(Hit { value, end }))
 }
 
@@ -466,6 +585,7 @@ fn matched<T>(value: T, end: usize) -> Step<T> {
 #[total]
 fn memo_index(rule: Memoized) -> usize
     ensures { result < 14 }
+    ensures slot { result ≡ memo.index rule }
 {
     match rule {
         Memoized::Primary => 0,
@@ -488,6 +608,7 @@ fn memo_index(rule: Memoized) -> usize
 #[inline]
 #[total]
 fn encode_memo(entry: Memo) -> MemoSlot
+    ensures exact { result ≡ memo.encode entry }
     ensures {
         elim entry [
           | types.Unknown ↦ result.end ≡ 4294967295
@@ -514,14 +635,7 @@ fn encode_memo(entry: Memo) -> MemoSlot
 #[inline]
 #[total]
 fn decode_memo(slot: MemoSlot) -> Memo
-    ensures {
-        elim result [
-          | types.Unknown ↦ slot.end ≡ 4294967295
-          | types.NoMatch ↦ slot.end ≡ types.parser-NO_MATCH
-          | types.Matched node end ↦
-              (node ≡ slot.node) × (end ≡ slot.end) × (end < types.parser-NO_MATCH)
-        ]
-    }
+    ensures { memo.Decodes slot result }
 {
     match slot.end {
         u32::MAX => Memo::Unknown,
@@ -535,7 +649,10 @@ fn decode_memo(slot: MemoSlot) -> Memo
 
 #[inline]
 #[total]
-fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
+fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo
+    ensures { memo.Reads state.now.memo pos rule result }
+    ensures outside { length state.now.memo.rows ≤ pos → result ≡ types.Unknown }
+{
     let memo = &state.memo;
     if pos >= memo.rows.len() {
         return Memo::Unknown;
@@ -553,7 +670,12 @@ fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
 }
 
 #[inline]
-fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize> {
+fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize>
+    requires { pos < length memo.old.rows }
+    ensures { Located memo.old memo.new pos result }
+    total_if { ⊤ }
+    panics_only_if { 4294967295 < length memo.old.extra }
+{
     let extra = memo.rows[pos].extra;
     if extra != 0 {
         return Some(action::widen(extra) - 1);
@@ -570,7 +692,15 @@ fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize> {
 }
 
 #[inline]
-fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo) {
+fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo)
+    ensures { memo.Writes state.old state.new pos rule entry }
+    total_if { ⊤ }
+    panics_only_if {
+        ((length state.old.memo.extra < (memo.row state.old.memo pos).extra) ⊎
+            (4294967295 < length state.old.memo.extra)) × ¬ (specs.ValidMemo state.old)
+    }
+    ensures frame { specs.Preserves state.old state.new }
+{
     let memo = &mut state.memo;
     if pos >= memo.rows.len() {
         return;
@@ -590,7 +720,16 @@ fn remember(
     pos: usize,
     rule: Memoized,
     found: Option<Hit<NodeId>>,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    ensures result_hit { result ≡ Ok found }
+    ensures write { memo.Writes state.old state.new pos rule (memo.recorded found) }
+    total_if { ⊤ }
+    panics_only_if {
+        ((length state.old.memo.extra < (memo.row state.old.memo pos).extra) ⊎
+            (4294967295 < length state.old.memo.extra)) × ¬ (specs.ValidMemo state.old)
+    }
+{
     let Some(hit) = found else {
         memo_put(state, pos, rule, Memo::NoMatch);
         return no_match();
@@ -604,7 +743,10 @@ fn remember(
 }
 
 #[inline]
-fn memo_found(entry: Memo) -> Step<NodeId> {
+#[total]
+fn memo_found(entry: Memo) -> Step<NodeId>
+    ensures { result ≡ Ok (memo.found entry) }
+{
     match entry {
         Memo::Matched { node, end } => matched(node, end),
         Memo::NoMatch | Memo::Unknown => no_match(),
@@ -618,7 +760,11 @@ fn memoized(
     pos: usize,
     budget: usize,
     rule: Memoized,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     match memo_get(state, pos, rule) {
         Memo::Unknown => {
             let found = memo_dispatch(source, state, pos, budget, rule)?;
@@ -635,7 +781,11 @@ fn left_recursive(
     pos: usize,
     budget: usize,
     rule: Memoized,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     match memo_get(state, pos, rule) {
         Memo::Unknown => grow(source, state, pos, budget, rule),
         entry @ (Memo::NoMatch | Memo::Matched { .. }) => memo_found(entry),
@@ -648,7 +798,11 @@ fn grow(
     pos: usize,
     budget: usize,
     rule: Memoized,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let mut best = Memo::NoMatch;
     let mut best_end = pos;
     loop {
@@ -680,7 +834,11 @@ fn first_round(
     pos: usize,
     budget: usize,
     rule: Memoized,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     match rule {
         Memoized::Primary => expression::parse_atom(source, state, pos, budget),
         Memoized::TPrimary => target::t_primary_atom(source, state, pos, budget),
@@ -699,6 +857,7 @@ fn first_round(
     }
 }
 
+#[total]
 fn stop_growth(state: &Parser, rule: Memoized, pos: usize, end: usize) -> bool {
     if end == pos {
         return false;
@@ -732,7 +891,11 @@ fn memo_dispatch(
     pos: usize,
     budget: usize,
     rule: Memoized,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     match rule {
         Memoized::SimpleStmt => statement::simple_stmt_raw(source, state, pos, budget),
         Memoized::StarExpression => expression::star_expression_raw(source, state, pos, budget),
@@ -753,6 +916,7 @@ fn memo_dispatch(
     }
 }
 
+#[total]
 fn separator(which: Separated) -> TokenKind {
     match which {
         Separated::CommaStarExpression | Separated::CommaExpression => TokenKind::Comma,
@@ -775,7 +939,11 @@ fn separated_item(
     pos: usize,
     budget: usize,
     which: Separated,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     if !at(state, pos, separator(which)) {
         return no_match();
     }
@@ -800,6 +968,7 @@ fn separated_item(
     }
 }
 
+#[total]
 fn first_item(value: NodeId, end: usize) -> Sequence {
     Sequence {
         items: action::singleton_seq(value),
@@ -813,7 +982,11 @@ fn repeat_separated(
     budget: usize,
     which: Separated,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let mut sequence = sequence;
     loop {
         let found = separated_item(source, state, sequence.end, budget, which)?;
@@ -830,15 +1003,17 @@ fn repeat_separated(
 #[cfg(test)]
 mod tests {
     use super::action::widen;
-    use super::dispatch::{ExpressionRule1, ExpressionRule2, Rule, TargetRule};
+    use super::dispatch::{ExpressionRule1, ExpressionRule2, Rule, StatementRule, TargetRule};
     use super::{
-        ExtraRow, MAX_DEPTH, MAX_TOKENS, Memo, MemoRow, MemoSlot, Memoized, end_offset, grow,
+        ExtraRow, MAX_DEPTH, MAX_TOKENS, Memo, MemoRow, MemoSlot, Memoized, at_soft_keyword,
+        end_offset, forced, grow, optional,
         decode_memo, descend, encode_memo, memo_get, memo_put, parse, parse_rule, same_text,
         start_parser,
     };
     use crate::error::ParseError;
     use crate::lexer::tokenize;
     use crate::text::TextRange;
+    use crate::token::{Token, TokenKind};
     use crate::tree::{
         BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
         NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
@@ -858,6 +1033,33 @@ mod tests {
         assert!(!same_text(source, TextRange { start: 1, end: 7 }, b"match"));
         assert!(!same_text(source, TextRange { start: 1, end: 0 }, b""));
         assert!(!same_text(source, TextRange { start: 3, end: 8 }, b"match"));
+        assert!(same_text(source, TextRange { start: 7, end: 7 }, b""));
+        assert!(!same_text(source, TextRange { start: 1, end: 6 }, b"matcH"));
+    }
+
+    #[test]
+    fn token_lookups_handle_missing_and_wrong_kinds() {
+        let source = b"match case:\n";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("expected tokens");
+        };
+        let Ok(state) = start_parser(&tokens) else {
+            panic!("expected a parser");
+        };
+        assert!(at_soft_keyword(source, &state, 0, b"match"));
+        assert!(!at_soft_keyword(source, &state, 2, b":"));
+        assert!(!at_soft_keyword(source, &state, usize::MAX, b""));
+        assert_eq!(optional(&state, 2, TokenKind::Colon), 3);
+        assert_eq!(optional(&state, usize::MAX, TokenKind::Name), usize::MAX);
+        assert!(matches!(forced(&state, 2, TokenKind::Colon), Ok(3)));
+        assert!(matches!(
+            forced(&state, 1, TokenKind::Colon),
+            Err(ParseError::InvalidSyntax { offset: 6 })
+        ));
+        assert!(matches!(
+            forced(&state, usize::MAX, TokenKind::Colon),
+            Err(ParseError::InvalidSyntax { offset: 0 })
+        ));
     }
 
     #[test]
@@ -1337,6 +1539,50 @@ mod tests {
     #[test]
     fn pass_statement() {
         assert_eq!(dump("pass"), "Module([Pass@0..4])");
+    }
+
+    #[test]
+    fn keyword_statements_append_only_on_a_match() {
+        let source = b"pass; break; continue";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        let Ok(mut state) = start_parser(&tokens) else {
+            panic!("parser error");
+        };
+        assert!(matches!(
+            super::statement::parse_pass_stmt(source, &mut state, 2, 0),
+            Err(ParseError::TooDeep { offset: 6 })
+        ));
+        assert!(matches!(
+            super::statement::parse_break_stmt(source, &mut state, 0, 1),
+            Ok(None)
+        ));
+        assert!(matches!(
+            super::statement::parse_continue_stmt(source, &mut state, usize::MAX, 1),
+            Ok(None)
+        ));
+        assert!(state.arena.nodes.is_empty());
+        assert!(matches!(
+            super::statement::parse_pass_stmt(source, &mut state, 0, 1),
+            Ok(Some(super::Hit { value: NodeId(0), end: 1 }))
+        ));
+        assert!(matches!(
+            super::statement::parse_break_stmt(source, &mut state, 2, 1),
+            Ok(Some(super::Hit { value: NodeId(1), end: 3 }))
+        ));
+        assert!(matches!(
+            super::statement::parse_continue_stmt(source, &mut state, 4, 1),
+            Ok(Some(super::Hit { value: NodeId(2), end: 5 }))
+        ));
+        assert_eq!(state.arena.nodes.len(), 3);
+        assert!(matches!(state.arena.nodes[0].kind, NodeKind::Stmt(Stmt::Pass)));
+        assert!(matches!(state.arena.nodes[1].kind, NodeKind::Stmt(Stmt::Break)));
+        assert!(matches!(state.arena.nodes[2].kind, NodeKind::Stmt(Stmt::Continue)));
+        for (index, start, end) in [(0, 0, 4), (1, 6, 11), (2, 13, 21)] {
+            assert_eq!(state.arena.nodes[index].range.start, start);
+            assert_eq!(state.arena.nodes[index].range.end, end);
+        }
     }
 
     #[test]
@@ -1965,6 +2211,31 @@ mod tests {
     }
 
     #[test]
+    fn filtering_preserves_tokens_in_order_and_checks_the_last_kept_kind() {
+        let tokens = [
+            Token { kind: TokenKind::ByteOrderMark, range: TextRange { start: 0, end: 3 } },
+            Token { kind: TokenKind::Name, range: TextRange { start: 3, end: 5 } },
+            Token { kind: TokenKind::Comment, range: TextRange { start: 6, end: 9 } },
+            Token { kind: TokenKind::Newline, range: TextRange { start: 9, end: 11 } },
+            Token { kind: TokenKind::EndOfFile, range: TextRange { start: 11, end: 11 } },
+            Token { kind: TokenKind::NonLogicalNewline, range: TextRange { start: 11, end: 12 } },
+        ];
+        let Ok(state) = start_parser(&tokens) else {
+            panic!("expected a final significant EOF");
+        };
+        assert_eq!(state.tokens.len(), 3);
+        assert!(state.tokens[0].kind == TokenKind::Name);
+        assert_eq!(state.tokens[0].range.start, 3);
+        assert_eq!(state.tokens[0].range.end, 5);
+        assert!(state.tokens[1].kind == TokenKind::Newline);
+        assert!(state.tokens[2].kind == TokenKind::EndOfFile);
+        assert!(matches!(
+            start_parser(&tokens[..3]),
+            Err(ParseError::InvalidSyntax { offset: 0 })
+        ));
+    }
+
+    #[test]
     fn empty_token_list_is_refused() {
         assert!(matches!(
             parse(b"", &[]),
@@ -2010,6 +2281,91 @@ mod tests {
     #[test]
     fn refusal_of_an_unusable_token_list_names_offset_zero() {
         assert_eq!(truncated_offset("x\n", 2), Some(0));
+    }
+
+    #[test]
+    fn tree_lists_append_items_and_return_their_spans() {
+        let Ok(tokens) = tokenize(b"") else {
+            panic!("expected tokens");
+        };
+        let Ok(state) = start_parser(&tokens) else {
+            panic!("expected an empty arena");
+        };
+        let mut tree = state.arena;
+        let Ok(first) = tree.push_list(&[NodeId(5)]) else {
+            panic!("expected the first list");
+        };
+        let Ok(next) = tree.push_list(&[NodeId(2), NodeId(9)]) else {
+            panic!("expected the second list");
+        };
+        let Ok(empty) = tree.push_list(&[]) else {
+            panic!("expected an empty list");
+        };
+        assert_eq!((first.start, first.len), (0, 1));
+        assert_eq!((next.start, next.len), (1, 2));
+        assert_eq!((empty.start, empty.len), (3, 0));
+        assert_eq!(tree.lists[0].0, 5);
+        assert_eq!(tree.lists[1].0, 2);
+        assert_eq!(tree.lists[2].0, 9);
+        let Ok(ids) = tree.push_identifiers(&[TextRange { start: 5, end: 9 }]) else {
+            panic!("expected an identifier");
+        };
+        let Ok(opts) = tree.push_optional_list(&[None, Some(NodeId(7))]) else {
+            panic!("expected optional nodes");
+        };
+        let Ok(ops) = tree.push_cmp_operators(&[CmpOperator::Lt, CmpOperator::In]) else {
+            panic!("expected comparison operators");
+        };
+        assert_eq!((ids.start, ids.len), (0, 1));
+        assert_eq!(tree.identifiers[0].end, 9);
+        assert_eq!((opts.start, opts.len), (0, 2));
+        assert!(matches!(tree.optional_lists[0], None));
+        assert!(matches!(tree.optional_lists[1], Some(NodeId(7))));
+        assert_eq!((ops.start, ops.len), (0, 2));
+        assert!(matches!(tree.cmp_operators[0], CmpOperator::Lt));
+        assert!(matches!(tree.cmp_operators[1], CmpOperator::In));
+        assert_eq!(tree.lists.len(), 3);
+    }
+
+    #[test]
+    fn checked_file_returns_its_last_node_as_the_module_root() {
+        let source = b"def f(x):\n    return x\n\nf(1)\n";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("expected tokens");
+        };
+        let Ok(tree) = crate::parse_checked(source, &tokens) else {
+            panic!("expected a checked module");
+        };
+        let root = widen(tree.root.0);
+        assert_eq!(root + 1, tree.nodes.len());
+        assert_eq!(tree.nodes[root].range.start, 0);
+        assert_eq!(tree.nodes[root].range.end, source.len());
+        let NodeKind::Mod(Mod::Module { body, type_ignores }) = &tree.nodes[root].kind else {
+            panic!("expected a module");
+        };
+        assert_eq!(body.len, 2);
+        assert_eq!(widen(body.start) + widen(body.len), tree.lists.len());
+        assert_eq!(widen(type_ignores.start), tree.lists.len());
+        assert_eq!(type_ignores.len, 0);
+    }
+
+    #[test]
+    fn every_entry_point_rejects_a_significant_token_after_eof() {
+        let tokens = [
+            Token { kind: TokenKind::EndOfFile, range: TextRange { start: 0, end: 0 } },
+            Token { kind: TokenKind::Name, range: TextRange { start: 0, end: 1 } },
+            Token { kind: TokenKind::Comment, range: TextRange { start: 1, end: 2 } },
+        ];
+        let rule = Rule::Statement(StatementRule::File);
+        assert!(matches!(parse(b"x#", &tokens), Err(ParseError::InvalidSyntax { offset: 0 })));
+        assert!(matches!(
+            parse_rule(b"x#", &tokens, rule),
+            Err(ParseError::InvalidSyntax { offset: 0 })
+        ));
+        assert!(matches!(
+            crate::parse_checked(b"x#", &tokens),
+            Err(ParseError::InvalidSyntax { offset: 0 })
+        ));
     }
 
     fn truncated_offset(source: &str, keep: usize) -> Option<usize> {
@@ -2752,5 +3108,9 @@ mod tests {
         assert_eq!(end_offset(&state, 3, 3), 3);
         assert_eq!(end_offset(&state, 4, 4), 3);
         assert_eq!(end_offset(&state, 2, 3), 3);
+        assert_eq!(end_offset(&state, 0, usize::MAX), 3);
+        assert_eq!(end_offset(&state, usize::MAX, 0), 0);
+        assert_eq!(end_offset(&state, 2, 0), 2);
+        assert_eq!(end_offset(&state, 0, 4), 4);
     }
 }

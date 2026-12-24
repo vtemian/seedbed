@@ -1,0 +1,95 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Slice use Slice-is_empty, Slice-length, Slice-index_usize
+from ml.Aeneas.Std.SliceDef use Slice, Slice-val
+from ml.Base.Data use Prod-coded, true
+from ml.Base.Iter use Coded
+from ml.Base.NatLaws use Nat-beq_native
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none
+from ml.SeedbedPython.FunsPart001 use first_constant, shape_of, closed-4008483fc0ee as first
+from ml.SeedbedPython.Types use closed-1fa6b84fc448 as marker_code, seedbed_python-tree-Literal as Literal
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use word_code, size
+from Rattle.seedbed_python.specs.Items use item, slice
+from Rattle.seedbed_python.specs.Lookahead use Test, done
+from Rattle.seedbed_python.specs.NodeShape use Classify
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.TokenChoice use tested
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use Option, Some, None, length, eqb, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Pair : Type 0
+Pair = model.LiteralKind × Maybe Literal
+
+abbrev pub code : Coded Pair
+code = Prod-coded model.LiteralKind ⦃cα = model.LiteralKind-coded⦄ (Maybe Literal) ⦃cβ = marker_code⦄
+
+abbrev pub Output : Type 0
+Output = rt.tree-LiteralKind × Option rt.tree-Literal
+
+abbrev pub view : Pair → Output
+view x = (project.tree-LiteralKind x.0, project.optional project.tree-Literal x.1)
+
+abbrev Shape : Type 0
+Shape = rt.parser-action-Shape
+
+abbrev fallback : Pair
+fallback = (model.LiteralKind-str-con, none)
+
+abbrev read : model.Shape → Run code
+read v = elim v [
+  | model.Shape-Constant-con x y ↦ returned ⦃cα = code⦄ (x.kind, y)
+  | model.Shape-joined-con _ ↦ returned ⦃cα = code⦄ fallback
+  | model.Shape-other-con ↦ returned ⦃cα = code⦄ fallback
+]
+
+abbrev pick : Shape → Output
+pick (rt.parser-action-Shape.Constant x y) = (x.kind, y)
+pick _ = (rt.tree-LiteralKind.Str, None)
+
+inspect : (v : model.Shape) → Returns code view (read v) (pick (project.parser-action-Shape v))
+inspect (model.Shape-Constant-con x y) = ((x.kind, y), refl, refl)
+inspect (model.Shape-joined-con _) = (fallback, refl, refl)
+inspect model.Shape-other-con = (fallback, refl, refl)
+
+empty : (v : Slice Word) → Test (Slice-is_empty ⦃cT = word_code⦄ v) (length (slice word_code project.tree-NodeId v) ≡ 0)
+empty v =
+    let n = Slice-length ⦃cα = word_code⦄ v in
+    let eq = size project.tree-NodeId (Slice-val ⦃cα = word_code⦄ v) in
+    (eqb n 0, ap done (Nat-beq_native n 0), grind only eq)
+
+abbrev Facts : Parser → Nodes → Output → Type 0
+Facts old xs r = ((length xs ≡ 0) × (r ≡ (rt.tree-LiteralKind.Str, None))) ⊎
+    ((id : rt.tree-NodeId) × (0 < length xs) × (get_elem? xs 0 ≡ Some id) ×
+      (v : Shape) × Classify old id v × (r ≡ pick v))
+
+abbrev pub First : Parser → Nodes → Output → Type 0
+First old xs r = (s : model.Parser) (v : Slice Word) → old ≡ project.parser-Parser s →
+    xs ≡ slice word_code project.tree-NodeId v → Returns code view (first_constant s v) r
+
+pub first_constant_model : (old : Parser) (xs : Nodes) (r : Output) → Facts old xs r → First old xs r
+first_constant_model old xs r h s v same parts =
+    let f = project.tree-NodeId in
+    let inspect_id = λ (x : Word). bind ⦃cα = model.Shape-coded⦄ ⦃cβ = code⦄ (shape_of s x) read in
+    tested code (Slice-is_empty ⦃cT = word_code⦄ v) (returned ⦃cα = code⦄ fallback)
+        (bind ⦃cα = word_code⦄ ⦃cβ = code⦄ (Slice-index_usize ⦃cα = word_code⦄ v first) inspect_id)
+        view r (length (slice word_code f v) ≡ 0) (empty v)
+        (λ zero. elim h [
+          | inl a ↦ (fallback, refl, a.1)
+          | inr a ↦ absurd (grind only (parts, zero, a.1))
+        ])
+        (λ nonempty. elim h [
+          | inl a ↦ absurd (nonempty (sym (ap length parts) ∙ a.0))
+          | inr a ↦
+              let b = item word_code f v first (grind only (parts, a.1)) in
+              let c = a.4.0 s b.0 same (grind only (parts, a.2, b.2)) in
+              let d = inspect c.0 in
+              (d.0, follow word_code code _ b.0 inspect_id d.0 b.1
+                  (follow model.Shape-coded code _ c.0 read d.0 c.1 d.1), a.5 ∙ ap pick c.2 ∙ d.2)
+        ])

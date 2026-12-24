@@ -1,0 +1,129 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Array.Array use Array-make, Array-make_val, Array-val
+from ml.Aeneas.Std.Array.ArraySlice use Array-to_slice, Array-to_slice-proof_2
+from ml.Aeneas.Std.SliceDef use Slice-from_val
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Prop use El-prop
+from ml.Init.Prelude use List as LeanList, List-length, List-cons-con as cons, List-nil-con as nil,
+    Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.MatchTotal use parse_case_block-eq_def, repeat_case_block-eq_def
+from ml.SeedbedPython.FunsPart001 use closed-7e3e49fe0ab6 as n, closed-d31b149748e2 as a97, closed-dcb83852d1a0 as e101
+from ml.SeedbedPython.FunsPart022 use closed-9babe7272cc1 as c99, closed-dfc7520a96c3 as s115,
+    parse_case_block-proof_2 as size, parse-patterns, parse-guard
+from ml.SeedbedPython.FunsPart023 use parse-block, parse_case_block
+from ml.SeedbedPython.FunsPart024 use repeat_case_block, repeat_case_block-loop, repeat_case_block-loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Goal, Plan, Solid, Store, solid
+from Rattle.seedbed_python.specs.Actions use NativeStep, FinishSolid
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.Blocks use Input as Block
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.CompoundActions use vector
+from Rattle.seedbed_python.specs.EdgeRules use parse_guard-plan
+from Rattle.seedbed_python.specs.Extend use code
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.GatherLoop use Program, Comparison
+from Rattle.seedbed_python.specs.Guarded use Node, Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.OptionalChild use optional
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PatternEnd use advance
+from Rattle.seedbed_python.specs.PatternEntry use layer
+from Rattle.seedbed_python.specs.PatternSequence use Input as Patterns
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, followed, prefix
+from Rattle.seedbed_python.specs.SoftPrefix use soft
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, [], ◌∷◌, Option, Some, None
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev letters : List ℕ
+letters = 99 ∷ 97 ∷ 115 ∷ 101 ∷ []
+
+abbrev bytes : LeanList Byte
+bytes = cons c99 (cons a97 (cons s115 (cons e101 nil)))
+
+abbrev word : Bytes
+word = Array-to_slice ⦃cα = byte_code⦄ {n = n} (Array-make ⦃cα = byte_code⦄ n bytes size)
+
+pub spelling : letters ≡ source word
+spelling =
+    let a = Array-make ⦃cα = byte_code⦄ n bytes size in
+    let v = Array-val ⦃cα = byte_code⦄ {n = n} a in
+    let eq = ≡ᵖ_elim ℕ ℕ_coded (List-length bytes) (count n) size in
+    let proof = El-prop (Eqᵖ ℕ (List-length bytes) (count n)) size (≡ᵖ_intro ℕ (List-length bytes) (count n) eq) in
+    let cast : v ≡ bytes =
+        ap (λ h. Array-val ⦃cα = byte_code⦄ {n = n} (Array-make ⦃cα = byte_code⦄ n bytes h)) proof ∙
+        Array-make_val Byte byte_code n bytes eq in
+    let read = Slice-from_val Byte byte_code v (Array-to_slice-proof_2 Byte byte_code n a) in
+    sym (raw word ∙ ap (project.many byte) (read ∙ cast))
+
+abbrev Enabled : Domain
+Enabled xs old i d = (level : ℕ) × Patterns (layer level) xs old i d
+
+abbrev view : Maybe Word → Option rt.tree-NodeId
+view = project.optional project.tree-NodeId
+
+abbrev finish : ℕ → rt.tree-NodeId → Option rt.tree-NodeId → ℕ → rt.tree-NodeList → Goal
+finish i x y j ids = Solid (rt.tree-NodeKind.MatchCase record { «pattern» = x; guard = y; body = ids }) i j
+
+abbrev Calls : ℕ → rt.tree-NodeId → Option rt.tree-NodeId → Nodes → ℕ → Goal
+Calls i x y ids j = Store ids (finish i x y j)
+
+mod _ (p : Count) (x : Word) (y : Maybe Word) (v : Vec Word) where
+  abbrev make : (e : Count) → Plan (Calls (count p) (project.tree-NodeId x) (view y) (values v) (count e))
+  make e = vector v (finish (count p) (project.tree-NodeId x) (view y) (count e)) (λ ids.
+      solid (model.NodeKind-MatchCase-con record { pattern' = x; guard = y; body = ids }) p e)
+
+  abbrev Save : Evidence
+  Save src old new i d r = (start : ℕ) × (a : rt.tree-NodeId) × (b : Option rt.tree-NodeId) × (ids : Nodes) ×
+      (start ≡ count p) × (a ≡ project.tree-NodeId x) × (b ≡ view y) × (ids ≡ values v) ×
+      Calls start a b ids i old new r
+
+  abbrev build : Node
+  build = ((λ _ s e _. (make e).0 s), (λ _ _ _ _. Unit {0}), Save,
+      λ src old new i d r h ready bytes s e b text same pos budget.
+          (make e).1 s old new r same (subst (λ P. P)
+              (λ t. Calls (h.4 t) (h.5 t) (h.6 t) (h.7 t) (pos t) old new r) h.8))
+
+mod _ (L : Domain) where
+  abbrev tail : Count → Word → Node
+  tail p x =
+      let f = project.tree-NodeId in
+      let body = leaf code values parse-block (Block L) in
+      optional word_code f (Option-coded ⦃cα = word_code⦄) view none None refl some Some (λ _. refl)
+          word_code f (leaf word_code f parse-guard parse_guard-plan.1) (λ y. prefix word_code f model.TokenKind-colon-con
+              (followed word_code f code values body (build p x y)))
+
+  abbrev plan : Node
+  plan =
+      let f = project.tree-NodeId in
+      depth word_code f (capture word_code f (λ p. soft letters word spelling
+          (advance (followed word_code f word_code f (leaf word_code f parse-patterns Enabled) (tail p)))))
+
+  abbrev pub Input : Domain
+  Input = plan.1
+
+  abbrev pub Case : Evidence
+  Case = Claim word_code project.tree-NodeId parse_case_block Input
+
+  pub case_block_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Case xs old new i d r
+  unfolding Add FinishSolid
+  case_block_model = prove word_code project.tree-NodeId parse_case_block plan
+      (λ j src s p d. parse_case_block-eq_def src s p d j)
+
+abbrev pub program : Program
+program = (parse_case_block, repeat_case_block, repeat_case_block-loop,
+    (λ j src s b q. repeat_case_block-eq_def src s b q j),
+    λ j src s b q. repeat_case_block-loop-eq_def src s b q j)
+
+abbrev pub Many : Domain → List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+Many L = Comparison program (Input L)

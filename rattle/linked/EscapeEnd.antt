@@ -1,0 +1,156 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use escape-end, closed-07836c1086ad as one, closed-2b3e25d67008 as two,
+    closed-fea9af04348d as right, escape-end-proof_2
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw as bytes, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.Newlines use add
+from Rattle.seedbed_python.specs.QuoteStart use add as sum
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TextCursor use pair, project
+from Rattle.seedbed_python.specs.TextEscape use brace
+from Rattle.seedbed_python.specs.TextStops use left
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, Some, eqb, ltb, cond, ◌&&◌, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from native.List use get_elem?, get_elem?-eq-get_or, get_or
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run pair
+
+abbrev done : Bool → Count → Op
+done b i = returned ⦃cα = pair⦄ (i, b)
+
+abbrev move : Count → Count → Bool → Op
+move i w b = bind ⦃cα = index_code⦄ ⦃cβ = pair⦄ (sum i w) (done b)
+
+abbrev read : Bytes → Count → (Byte → Op) → Op
+read src i k = bind ⦃cα = byte_code⦄ ⦃cβ = pair⦄ (Slice-index_usize ⦃cα = byte_code⦄ src i) k
+
+abbrev letter : Byte
+letter = U8-of_nat 78 escape-end-proof_2
+
+abbrev choose : Bool → Op → Op → Op
+choose b x y = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ x y
+
+choose_eq : (b : Bool) (x y : Op) → choose b x y ≡ cond b x y
+choose_eq true x y = refl
+choose_eq false x y = refl
+
+abbrev tail : Count → Bool → Count → Byte → Op
+tail i b j x = select pair x [ left ] (move i two true) (done b j)
+
+abbrev peek : Bytes → Count → Count → Bool → Count → Op
+peek src e i b j = ite (Nat-Ltᵖ (count j) (count e)) ⦃h = Nat-dec_lt (count j) (count e)⦄
+    (read src j (tail i b j)) (done b j)
+
+abbrev look : Bytes → Count → Count → Bool → Op
+look src e i b = bind ⦃cα = index_code⦄ ⦃cβ = pair⦄ (sum i one) (peek src e i b)
+
+abbrev next : Bytes → Count → Bool → Bool → Count → Byte → Op
+next src e raw b i x =
+    let rest = move i one b in
+    select pair x (left ∷ right ∷ []) (done b i)
+        (choose raw rest (select pair x [ letter ] (look src e i b) rest))
+
+abbrev check : Bytes → Count → Bool → Bool → Count → Op
+check src e raw b i = ite (Nat-Leᵖ (count e) (count i)) ⦃h = Nat-dec_le (count e) (count i)⦄
+    (done b e) (read src i (next src e raw b i))
+
+abbrev opening : List ℕ → ℕ → ℕ → Bool
+opening xs j end = ltb j end && eqb (get_or xs j 0) 123
+
+peek_eq : (src : Bytes) (e i : Count) (b : Bool) (j : Count) (xs : List ℕ) (k end : ℕ) →
+    xs ≡ source src → k ≡ count j → end ≡ count e → end ≤ length xs →
+    peek src e i b j ≡ cond (opening xs k end) (move i two true) (done b j)
+peek_eq src e i b j xs k end same at stop bound =
+    let p = Nat-Ltᵖ (count j) (count e) in
+    let d = Nat-dec_lt (count j) (count e) in
+    let c = Aeneas-Std-Result-coded ⦃cα = pair⦄ in
+    let body = read src j (tail i b j) in
+    elim (dec_lt k end) [
+      | no bad ↦ ite-eq_right p d (λ h. absurd (grind only (bad, at, stop, from_lt (count j) (count e) h)))
+          Op c body (done b j) ∙ (grind only bad)
+      | yes inside ↦
+          let small : k < length xs = grind only (inside, bound) in
+          let ys = same ∙ bytes src in
+          let x = item byte_code byte src j (grind only (ys, small, at)) in
+          let eq : get_or xs k 0 ≡ byte x.0 = grind only (x.2, ys, at, get_elem?-eq-get_or xs 0 small) in
+          ite-eq_left p d (to_lt (count j) (count e) (grind only (at, stop, inside))) Op c body (done b j) ∙
+            advance byte_code pair _ x.0 (tail i b j) x.1 ∙
+            select_eq pair x.0 [ left ] (move i two true) (done b j) ∙ (grind only (inside, eq))
+    ]
+
+abbrev special : List ℕ → ℕ → ℕ → Bool → ℕ → Bool
+special xs j end raw n = cond raw false (eqb n 78 && opening xs (j + 1) end)
+
+abbrev Cases : List ℕ → ℕ → ℕ → Bool → Bool → ℕ × Bool → Type 0
+Cases xs j end raw b r = ((end ≤ j) × (r ≡ (end, b))) ⊎
+    ((j < end) × (n : ℕ) × (get_elem? xs j ≡ Some n) × (((brace n ≡ true) × (r ≡ (j, b))) ⊎
+        ((brace n ≡ false) × (((special xs j end raw n ≡ true) × (r ≡ (j + 2, true))) ⊎
+                              ((special xs j end raw n ≡ false) × (r ≡ (j + 1, b)))))))
+
+abbrev pub Escape : List ℕ → ℕ → ℕ → Bool → Bool → ℕ × Bool → Type 0
+Escape xs index end raw b r = (src : Bytes) (p e : Count) → xs ≡ source src → index ≡ count p → end ≡ count e →
+    Returns pair project (escape-end src p e raw b) r
+
+pub escape_end_model : (xs : List ℕ) (index end : ℕ) (raw b : Bool) (r : ℕ × Bool) →
+    (index < end) × (end ≤ length xs) → Cases xs (index + 1) end raw b r → Escape xs index end raw b r
+escape_end_model xs index end raw b r h cases src p e same pos stop =
+    let j = index + 1 in
+    let i = add src p one (grind only (same, pos, h)) in
+    let at : j ≡ count i.0 = grind only (pos, i.2) in
+    let start = advance index_code pair _ i.0 (check src e raw b) i.1 in
+    let u = Nat-Leᵖ (count e) (count i.0) in
+    let v = Nat-dec_le (count e) (count i.0) in
+    let c = Aeneas-Std-Result-coded ⦃cα = pair⦄ in
+    let body = read src i.0 (next src e raw b i.0) in
+    let op = escape-end src p e raw b in
+    elim cases [
+      | inl out ↦
+          let eq = ite-eq_left u v ((le (count e) (count i.0)).2.1 (grind only (at, stop, out.0))) Op c (done b e) body in
+          ((e, b), start ∙ eq, grind only (out.1, stop))
+      | inr hit ↦
+          let eq = ite-eq_right u v (λ w. absurd (grind only (at, stop, hit.0, (le (count e) (count i.0)).2.0 w)))
+              Op c (done b e) body in
+          let ys = same ∙ bytes src in
+          let x = item byte_code byte src i.0 (grind only (ys, at, hit.0, h.1)) in
+          let val : hit.1 ≡ byte x.0 = grind only (ys, at, hit.2, x.2) in
+          let rest = move i.0 one b in
+          let other = select pair x.0 [ letter ] (look src e i.0 b) rest in
+          let first = start ∙ eq ∙ advance byte_code pair _ x.0 (next src e raw b i.0) x.1 ∙
+              select_eq pair x.0 (left ∷ right ∷ []) (done b i.0) (choose raw rest other) in
+          elim hit.3 [
+            | inl escaped ↦ ((i.0, b), first ∙ (grind only (escaped.0, val)), grind only (at, escaped.1))
+            | inr more ↦
+                let t = add src i.0 one (grind only (same, at, hit.0, h.1)) in
+                let step : j + 1 ≡ count t.0 = grind only (at, t.2) in
+                let found = advance index_code pair _ t.0 (peek src e i.0 b) t.1 ∙
+                    peek_eq src e i.0 b t.0 xs (j + 1) end same step stop h.1 in
+                let skip = advance index_code pair _ t.0 (done b) t.1 in
+                let route : op ≡ cond (special xs j end raw hit.1) (move i.0 two true) (done b t.0) =
+                    first ∙ (grind only (val, more.0, choose_eq raw rest other,
+                        select_eq pair x.0 [ letter ] (look src e i.0 b) rest, found, skip)) in
+                elim more.1 [
+                  | inl named ↦
+                      let z = add src i.0 two (grind only (at, same, h.1, named.0)) in
+                      let a : op ≡ move i.0 two true = route ∙ (grind only named.0) in
+                      ((z.0, true), a ∙ advance index_code pair _ z.0 (done true) z.1, grind only (named.1, at, z.2))
+                  | inr plain ↦ ((t.0, b), route ∙ (grind only plain.0), grind only (plain.1, step))
+                ]
+          ]
+    ]

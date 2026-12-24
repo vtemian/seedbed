@@ -1,0 +1,93 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Convert use Result-branch
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-coded, ControlFlow-break-con, ControlFlow-continue-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-coded as Returned-coded,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-bind as bind, bind_tc_ok, Never, Never-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use PUnit, PUnit-coded
+from ml.SeedbedPython.FunsPart024 use check-text, tokenize
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Inputs use view, values
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from RattleGenerated.Prelude use Ok, Err, List, Result
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Native : Type 0
+Native = Result (List rt.token-Token) rt.error-LexError
+
+abbrev pub code : {A : Type 0} → Coded A → Coded (Returned A model.LexError)
+code a = Returned-coded ⦃cT = a⦄ ⦃cE = model.LexError-coded⦄
+
+abbrev pub tokens : Coded model.closed-00febc3eacdf
+tokens = code model.closed-edbd47e961e3
+
+abbrev pub observe : model.closed-00febc3eacdf → Native
+observe = result (λ v. view (values v)) project.error-LexError
+
+unfoldable pub Exact : List ℕ → Native → Type 0
+Exact xs r = (src : Bytes) → xs ≡ source src → Returns tokens observe (tokenize src) r
+
+abbrev Residual : Type 0
+Residual = Returned Never model.LexError
+
+abbrev pub flow : {A : Type 0} → Coded A → Coded (ControlFlow Residual A)
+flow a = ControlFlow-coded ⦃cB = code Never-coded⦄ ⦃cC = a⦄
+
+abbrev pub Run : Type 0
+Run = Computation model.closed-00febc3eacdf ⦃cα = tokens⦄
+
+abbrev pub failed : model.LexError → Run
+failed e = returned ⦃cα = tokens⦄ (failure e)
+
+pub propagate : {A : Type 0} (a : Coded A) (op : Computation (Returned A model.LexError) ⦃cα = code a⦄)
+    (e : model.LexError) (k : ControlFlow Residual A → Run) →
+    op ≡ returned ⦃cα = code a⦄ (failure e) → k (ControlFlow-break-con (failure e)) ≡ failed e →
+    bind ⦃cα = code a⦄ ⦃cβ = tokens⦄ op (λ r. bind ⦃cα = flow a⦄ ⦃cβ = tokens⦄
+      (Result-branch ⦃cT = a⦄ ⦃cE = model.LexError-coded⦄ r) k) ≡ failed e
+propagate {A} a op e k eq done =
+    advance (code a) tokens op (failure e) (λ r. bind ⦃cα = flow a⦄ ⦃cβ = tokens⦄
+        (Result-branch ⦃cT = a⦄ ⦃cE = model.LexError-coded⦄ r) k) eq ∙
+      bind_tc_ok (ControlFlow Residual A) (flow a) model.closed-00febc3eacdf tokens
+        (ControlFlow-break-con (failure e)) k ∙ done
+
+pub proceed : {A : Type 0} (a : Coded A) (op : Computation (Returned A model.LexError) ⦃cα = code a⦄)
+    (x : A) (k : ControlFlow Residual A → Run) (out : Run) →
+    op ≡ returned ⦃cα = code a⦄ (success x) → k (ControlFlow-continue-con x) ≡ out →
+    bind ⦃cα = code a⦄ ⦃cβ = tokens⦄ op (λ r. bind ⦃cα = flow a⦄ ⦃cβ = tokens⦄
+      (Result-branch ⦃cT = a⦄ ⦃cE = model.LexError-coded⦄ r) k) ≡ out
+proceed {A} a op x k out eq done =
+    advance (code a) tokens op (success x) (λ r. bind ⦃cα = flow a⦄ ⦃cβ = tokens⦄
+        (Result-branch ⦃cT = a⦄ ⦃cE = model.LexError-coded⦄ r) k) eq ∙
+      bind_tc_ok (ControlFlow Residual A) (flow a) model.closed-00febc3eacdf tokens
+        (ControlFlow-continue-con x) k ∙ done
+
+pub residual : (e : model.LexError) →
+    bind ⦃cα = model.LexError-coded⦄ ⦃cβ = tokens⦄ (returned ⦃cα = model.LexError-coded⦄ e) failed ≡ failed e
+residual e = bind_tc_ok model.LexError model.LexError-coded model.closed-00febc3eacdf tokens e failed
+
+pub passed : (v : model.closed-71a32647a847) → Ok tt ≡ checked.view v → (u : PUnit {0}) × (v ≡ success u)
+passed (success u) eq = (u, refl)
+passed (failure _) eq = absurd (grind only eq)
+
+pub error : (r : model.closed-71a32647a847) (e : rt.error-LexError) → Err e ≡ checked.view r →
+    (x : model.LexError) × (r ≡ failure x) × (e ≡ project.error-LexError x)
+error (success _) e eq = absurd (grind only eq)
+error (failure x) e eq = (x, refl, grind only eq)
+
+pub text_failure : (xs : List ℕ) (e : rt.error-LexError) (r : Result (Unit {0}) rt.error-LexError) →
+    checked.Exact xs r → r ≡ Err e → Exact xs (Err e)
+unfolding checked.Exact Exact
+text_failure xs e r check eq src same =
+    let hit = check src same in
+    let x = error hit.0 e (sym eq ∙ hit.2) in
+    let step = hit.1 ∙ ap (returned ⦃cα = model.closed-1c7c9a184e81⦄) x.1 in
+    (failure x.0, propagate (PUnit-coded {0}) (check-text src) x.0 _ step (residual x.0), ap Err x.2)

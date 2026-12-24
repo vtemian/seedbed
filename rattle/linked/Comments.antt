@@ -1,0 +1,135 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U8-con, UScalar-coded
+from ml.Aeneas.Std.SliceDef use Slice-val
+from ml.Base.Data use Bool, ℕ_coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-add
+from ml.Base.NatLaws use Nat-add_native, Nat-beq_native
+from ml.Init.Data.List.Basic use List-take_while, List-drop
+from ml.Init.Data.List.TakeDrop use List-take_while-cons_of_pos, List-take_while-cons_of_neg
+from ml.Init.Prelude use Bool-not, Bool-or, List as LeanList, List-length, List-nil-con as nil, List-cons-con as cons,
+    List-map
+from ml.Proofs.Lexical.LineTokens use scan-comment-loop-eq
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use scan-comment, lex-comment
+from ml.Spec.Lexical.Strings use Spec-line-end
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Emission use Room, Push, added
+from Rattle.seedbed_python.specs.Items use slice, increment
+from Rattle.seedbed_python.specs.Lines use line_end, CommentEnd
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, eqb, length, ◌∷◌, ◌||◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub project_bytes : LeanList ℕ → List ℕ
+project_bytes = project.many (λ n. n)
+
+map_bytes : (xs : LeanList Byte) →
+    project_bytes (List-map ⦃cβ = ℕ_coded⦄ byte xs) ≡ project.many byte xs
+map_bytes nil = refl
+map_bytes (cons x xs) = ap (λ rest. byte x ∷ rest) (map_bytes xs)
+
+abbrev pub byte_code : Coded Byte
+byte_code = UScalar-coded {ty = UScalarTy-U8-con}
+
+pub raw : (src : Bytes) → source src ≡ slice byte_code byte src
+raw src = map_bytes (Slice-val ⦃cα = byte_code⦄ src)
+
+pub either : (a b : Bool) → (a || b) ≡ Bool-or a b
+either false b = refl
+either true b = refl
+
+pub end_path : (x : ℕ) → line_end x ≡ Spec-line-end x
+end_path x = either (eqb x 10) (eqb x 13) ∙ sym (λ i. Bool-or (Nat-beq_native x 10 i) (Nat-beq_native x 13 i))
+
+abbrev part : ℕ → Bool
+part x = Bool-not (Spec-line-end x)
+
+abbrev run : LeanList ℕ → ℕ
+run xs = List-length (List-take_while ⦃cα = ℕ_coded⦄ part xs)
+
+abbrev skip : LeanList ℕ → ℕ → ℕ
+skip xs i = run (List-drop ⦃cα = ℕ_coded⦄ i xs)
+
+tail : (x : ℕ) (xs : List ℕ) (i j n : ℕ) → i ≤ suc j → j ≤ n →
+    CommentEnd (x ∷ xs) i (suc n) → CommentEnd xs j n
+tail x xs i j n start small h =
+    ((small, λ lt. let bound = h.0.1 (grind only (lt, start)) in grind only bound,
+      λ k l r. h.0.2 (suc k) (grind only (l, start)) (grind only r)),
+     λ inside. h.1 (grind only inside))
+
+stop : (xs : LeanList ℕ) (i n : ℕ) → CommentEnd (project_bytes xs) i n → n ≡ i + skip xs i
+stop nil zero n h = grind only (h.0.0, h.0.1)
+stop nil (suc i) n h = grind only (h.0.0, h.0.1)
+stop (cons x xs) zero zero h =
+    let yes = sym (end_path x) ∙ h.1 (grind) in
+    let eq = List-take_while-cons_of_neg ℕ ℕ_coded part x xs (λ bad. absurd (grind only (yes, bad))) in
+    sym (ap (λ ys. 0 + List-length ys) eq)
+stop (cons x xs) zero (suc n) h =
+    let no = sym (end_path x) ∙ h.0.2 0 (grind) (grind) in
+    let eq = List-take_while-cons_of_pos ℕ ℕ_coded part x xs (ap Bool-not no) in
+    let next = stop xs 0 n (tail x (project_bytes xs) 0 0 n (grind) (grind) h) in
+    let len = ap List-length eq in
+    grind only (next, len)
+stop (cons x xs) (suc i) zero h = absurd (grind only (h.0.0))
+stop (cons x xs) (suc i) (suc n) h =
+    let next = stop xs i n (tail x (project_bytes xs) (suc i) i n (grind) (grind only (h.0.0)) h) in
+    grind only next
+
+unfoldable pub Scan : List ℕ → ℕ → ℕ → Type 0
+Scan xs i n = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
+    Returns index_code count (scan-comment src p) n
+
+pub scan_model : (xs : List ℕ) (i n : ℕ) → CommentEnd xs i n → Scan xs i n
+unfolding Scan
+scan_model xs i n h src p same pos =
+    let s = spec_src src in
+    let k = count p in
+    let end = Nat-add k (skip s k) in
+    let r = complete index_code (scan-comment src p) (λ v. Eqᵖ ℕ (count v) end) (scan-comment-loop-eq src p) in
+    let w = subst (λ j. CommentEnd (source src) j n) pos (subst (λ ys. CommentEnd ys i n) same h) in
+    let sum : k + skip s k ≡ end = grind only (Nat-add_native k (skip s k)) in
+    (r.0, r.1, stop s k n w ∙ sum ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count r.0) end r.2))
+
+unfoldable pub Lex : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Lex xs old new = Room old → (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    Returns model.Lexer-coded project.lexer-Lexer (lex-comment src s) new
+
+compare : (xs : List ℕ) (old new : rt.lexer-Lexer) (end : ℕ) (after : rt.lexer-Lexer) →
+    old.pos < length xs → Scan xs (old.pos + 1) end → Push old after rt.Comment old.pos end →
+    new ≡ record after { pos = end } → Lex xs old new
+unfolding Lex Scan Push
+compare xs old new end after inside scan push eq room src s same state =
+    let pos = ap (λ (a : rt.lexer-Lexer). a.pos) state in
+    let len = ap length (same ∙ raw src) in
+    let a = increment byte_code byte src s.pos (grind only (pos, len, inside)) in
+    let b = scan src a.0 same (ap (λ i. i + 1) pos ∙ a.2) in
+    let p = push room s model.TokenKind-comment-con s.pos b.0 state refl pos b.2 in
+    (record p.0 { pos = b.0 },
+        follow index_code model.Lexer-coded _ a.0 _ _ a.1
+          (follow index_code model.Lexer-coded _ b.0 _ _ b.1
+            (follow model.Lexer-coded model.Lexer-coded _ p.0 _ _ p.1 refl)),
+        eq ∙ (λ i. record (p.2 i) { pos = b.2 i }))
+
+abbrev pub Effect : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Effect xs old new = (j : ℕ) × CommentEnd xs (old.pos + 1) j ×
+    (new ≡ record (added old rt.Comment old.pos j) { pos = j })
+
+abbrev pub Checked : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Checked xs old new = Lex xs old new × Effect xs old new
+
+pub lex_comment_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (end : ℕ) (after : rt.lexer-Lexer) →
+    old.pos < length xs → Scan xs (old.pos + 1) end → Push old after rt.Comment old.pos end →
+    ((new ≡ record after { pos = end }) × CommentEnd xs (old.pos + 1) end ×
+        (after ≡ added old rt.Comment old.pos end)) → Checked xs old new
+lex_comment_model xs old new end after inside scan push h =
+    (compare xs old new end after inside scan push h.0,
+        (end, h.1, h.0 ∙ (λ i. record (h.2 i) { pos = end })))

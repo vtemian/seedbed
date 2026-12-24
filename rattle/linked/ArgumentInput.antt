@@ -1,0 +1,38 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.SeedbedPython.FunsPart023 use comma_keyword_item
+from ml.SeedbedPython.FunsPart024 use named-keyword, parse-starred-expression, keyword_item
+from ml.SeedbedPython.Types use KeywordItem-or_starred-con as first, KeywordItem-or_double_starred-con as second
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.NodeRun use Remaining
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.SliceInput use Element, choice as before, descent as descend, open_at
+
+abbrev star : Domain → Domain
+star F = descend (open_at rt.Star F)
+
+abbrev pub Arg : Domain → Domain
+Arg F = before parse-starred-expression (star F) (Element F)
+
+abbrev named : Domain → Domain
+named F xs old i d = (Has old.tokens i rt.Name × Has old.tokens (i + 1) rt.Equal) → F xs old (i + 2) d
+
+abbrev fallback : model.KeywordItem → Domain → Domain
+fallback first F = star F
+fallback second F = open_at rt.DoubleStar F
+
+abbrev pub Input : model.KeywordItem → Domain → Domain
+Input k F = descend (before named-keyword (named F) (fallback k F))
+
+abbrev pub rule : model.KeywordItem → Rule
+rule k src s p d = keyword_item src s p d k
+
+abbrev pub comma : model.KeywordItem → Rule
+comma k src s p d = comma_keyword_item src s p d k
+
+abbrev pub Rest : model.KeywordItem → Domain → Domain
+Rest k F = Remaining word_code project.tree-NodeId (comma k) (open_at rt.Comma (Input k F))

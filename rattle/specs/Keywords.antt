@@ -1,0 +1,107 @@
+from Prim.Native.Char use code
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Prim.Native.String use String, [] as empty, ◌∷◌ as cons
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+from Rattle.seedbed_python.types use token-TokenKind as TokenKind, Name,
+    KwFalse, KwNone, KwTrue, KwAnd, KwAs, KwAssert, KwAsync, KwAwait, KwBreak, KwClass,
+    KwContinue, KwDef, KwDel, KwElif, KwElse, KwExcept, KwFinally, KwFor, KwFrom, KwGlobal,
+    KwIf, KwImport, KwIn, KwIs, KwLambda, KwNonlocal, KwNot, KwOr, KwPass, KwRaise,
+    KwReturn, KwTry, KwWhile, KwWith, KwYield
+from Rattle.seedbed_python.specs.ParserInput use SameText
+from RattleGenerated.Prelude use eqb
+from native.List use drop, elements, ext_get_or, get_elem?-eq-get_or, get_or, length, lengths, take
+from std.Bool use Bool, cond, true
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌↔◌, ◌⊎◌
+from std.Path use refl, ◌≡◌
+
+abbrev pub codes : String → List ℕ
+codes empty = []
+codes (cons c rest) = code c ∷ codes rest
+
+abbrev pub name : TokenKind
+name = Name
+
+abbrev pub Table : Type 0
+Table = List (List ℕ × TokenKind)
+
+abbrev pub keywords : Table
+keywords = [
+    (codes "False", KwFalse), (codes "None", KwNone), (codes "True", KwTrue),
+    (codes "and", KwAnd), (codes "as", KwAs), (codes "assert", KwAssert),
+    (codes "async", KwAsync), (codes "await", KwAwait), (codes "break", KwBreak),
+    (codes "class", KwClass), (codes "continue", KwContinue), (codes "def", KwDef),
+    (codes "del", KwDel), (codes "elif", KwElif), (codes "else", KwElse),
+    (codes "except", KwExcept), (codes "finally", KwFinally), (codes "for", KwFor),
+    (codes "from", KwFrom), (codes "global", KwGlobal), (codes "if", KwIf),
+    (codes "import", KwImport), (codes "in", KwIn), (codes "is", KwIs),
+    (codes "lambda", KwLambda), (codes "nonlocal", KwNonlocal), (codes "not", KwNot),
+    (codes "or", KwOr), (codes "pass", KwPass), (codes "raise", KwRaise),
+    (codes "return", KwReturn), (codes "try", KwTry), (codes "while", KwWhile),
+    (codes "with", KwWith), (codes "yield", KwYield)
+]
+
+abbrev pub text : List ℕ → ℕ → ℕ → List ℕ
+text s start end = take (end - start) (drop start s)
+
+abbrev pub matches : List ℕ → ℕ → ℕ → List ℕ → Bool
+matches s start end word = text_eq word (text s start end)
+
+abbrev pub lookup : Table → List ℕ → TokenKind
+lookup [] _ = Name
+lookup ((word, kind) ∷ rest) xs = cond (text_eq word xs) kind (lookup rest xs)
+
+abbrev pub group : ℕ → Table → Table
+group _ [] = []
+group c (pair ∷ rest) =
+    let tail = group c rest in
+    cond (eqb (get_or pair.0 0 0) c) (pair ∷ tail) tail
+
+unfoldable pub kind_of : List ℕ → TokenKind
+kind_of xs = lookup keywords xs
+
+abbrev pub by_head : ℕ → List ℕ → ℕ → ℕ → TokenKind
+by_head c s start end = lookup (group c keywords) (text s start end)
+
+pub matches_iff : (s : List ℕ) (start end : ℕ) (word : List ℕ) →
+    start ≤ end → end ≤ length s →
+    (matches s start end word ≡ true) ↔ SameText s (record { start = start; end = end }) word
+matches_iff s start end word ordered within =
+    let bytes = text s start end in
+    let eq = text_eq-eq word bytes in
+    let size : length bytes ≡ end - start = grind lengths in
+    (λ h.
+        let same = eq.0 h in
+        (ordered, within, grind only (same, size),
+         λ i inside. grind (lengths, elements, get_elem?-eq-get_or word 0, get_elem?-eq-get_or s 0)),
+     λ yes. eq.1 (ext_get_or 0 word bytes (grind only (yes.2, size)) λ i inside.
+         grind (lengths, elements, yes.3 i inside, get_elem?-eq-get_or word 0, get_elem?-eq-get_or s 0)))
+
+lookup_group : (c : ℕ) (table : Table) (xs : List ℕ) → get_or xs 0 0 ≡ c →
+    lookup table xs ≡ lookup (group c table) xs
+lookup_group c [] xs head = refl
+lookup_group c ((word, tag) ∷ rest) xs head =
+    grind only (head, text_eq-eq word xs, lookup_group c rest xs head)
+
+pub dispatch : (s : List ℕ) (start end c : ℕ) → start < end → end ≤ length s →
+    get_or s start 0 ≡ c → kind_of (text s start end) ≡ by_head c s start end
+unfolding kind_of
+dispatch s start end c inside within byte =
+    lookup_group c keywords (text s start end) (grind (lengths, elements))
+
+abbrev Widths : Table → Type 0
+Widths [] = Unit {0}
+Widths ((word, _) ∷ rest) = 2 ≤ length word × length word ≤ 8 × Widths rest
+
+skip : (table : Table) (xs : List ℕ) → Widths table →
+    (length xs < 2 ⊎ 8 < length xs) → lookup table xs ≡ Name
+skip [] xs _ _ = refl
+skip ((word, tag) ∷ rest) xs widths outside =
+    grind only (widths.0, widths.1, outside, text_eq-eq word xs, skip rest xs widths.2 outside)
+
+pub outside : (s : List ℕ) (start end : ℕ) → start ≤ end → end ≤ length s →
+    (end - start < 2 ⊎ 8 < end - start) → kind_of (text s start end) ≡ Name
+unfolding kind_of
+outside s start end ordered within width =
+    skip keywords (text s start end) (grind) (grind lengths)

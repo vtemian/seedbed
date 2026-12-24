@@ -1,0 +1,62 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref, Vec-val, Vec-property
+from ml.Aeneas.Std.SliceDef use Slice-from_val
+from ml.Init.Prelude use Option as Maybe
+from ml.SeedbedPython.FunsPart001 use mapping_node, seedbed_python-parser-action-finish as finish
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Goal, Plan, Parser, Nodes, Store
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Finish, follow
+from Rattle.seedbed_python.specs.ArgumentValues use Keys, NativeKeys, keys, optional
+from Rattle.seedbed_python.specs.Collect use Present
+from Rattle.seedbed_python.specs.CompoundActions use vector
+from Rattle.seedbed_python.specs.Extend use code
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Agrees
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use Option
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Rest : Type 0
+Rest = Option rt.text-TextRange
+
+abbrev close : ℕ → ℕ → Rest → rt.tree-NodeList → rt.tree-NodeList → Goal
+close i j rest ks vs old new r = Finish old new
+    (rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchMapping ks vs rest)) i j r
+
+abbrev save : ℕ → ℕ → Rest → Nodes → Nodes → Goal
+save i j rest ks vs = Store ks (λ a. Store vs (close i j rest a))
+
+abbrev build : (p e : Count) (x : Maybe model.TextRange) (ks vs : Vec Word) →
+    Plan (save (count p) (count e) (project.optional project.text-TextRange x) (values ks) (values vs))
+unfolding Finish
+build p e x ks vs =
+    let k = close (count p) (count e) (project.optional project.text-TextRange x) in
+    vector ks (λ a. Store (values vs) (k a)) (λ a.
+        vector vs (k (project.tree-NodeList a)) (λ b.
+            let kind = model.NodeKind-Pattern-con (model.Pattern-match_mapping-con a b x) in
+            (λ s. finish s kind p e, λ s old new r st h. h s kind p e st refl refl refl)))
+
+pub keys_slice : (v : Keys) → (keys v).0 ≡
+    slice optional (project.optional project.tree-NodeId) (Vec-deref ⦃cT = optional⦄ v.0)
+keys_slice v = sym (ap (project.many (project.optional project.tree-NodeId))
+    (Slice-from_val (Maybe Word) optional (Vec-val ⦃cα = optional⦄ v.0) (Vec-property (Maybe Word) optional v.0)))
+
+abbrev pub Mapping : Parser → Parser → ℕ → ℕ → NativeKeys → Rest → NativeStep → Type 0
+Mapping old new i j items rest r = (s : model.Parser) (p e : Count) (v : Keys) (x : Maybe model.TextRange) →
+    old ≡ project.parser-Parser s → i ≡ count p → j ≡ count e → items ≡ keys v →
+    rest ≡ project.optional project.text-TextRange x → Agrees match_code hit (mapping_node s p e v x) r new
+
+pub mapping_node_model : (old new : Parser) (i j : ℕ) (items : NativeKeys) (rest : Rest) (r : NativeStep) →
+    (ks : Nodes) → Present items.0 ks → save i j rest ks items.1 old new r → Mapping old new i j items rest r
+unfolding Add Finish
+mapping_node_model old new i j items rest r ks present calls s p e v x same start end pairs tag =
+    let a = present (Vec-deref ⦃cT = optional⦄ v.0) ((λ u. (pairs u).0) ∙ keys_slice v) in
+    let k = λ (ys : Vec Word). (build p e x ys v.1).0 s in
+    let b = (build p e x a.0 v.1).1 s old new r same
+        (subst (λ P. P) (λ u. save (start u) (end u) (tag u) (a.2 u) (pairs u).1 old new r) calls) in
+    (b.0, follow code (state_code step_code) _ a.0 k _ a.1 b.1, b.2)

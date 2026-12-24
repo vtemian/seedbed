@@ -1,0 +1,150 @@
+from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌<◌
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart022 use parse-simple_stmt, simple_stmts_gathered
+from ml.SeedbedPython.Types use Separated-semi_simple_stmt-con as tag
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use Match, match_code, NativeStep
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Cases use Model-separator
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.Gathered use LoopResult, resume, finish_line
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.ImportNames use Out, view, returned_list
+from Rattle.seedbed_python.specs.OperandCursor use item, Need, Rest
+from Rattle.seedbed_python.specs.PatternEntry use Both, layer, select_closed
+from Rattle.seedbed_python.specs.Repeat use separated, Trace, begin, keep, stop, Compare, Exit
+from Rattle.seedbed_python.specs.Separated use Selected, run_item, next as step
+from Rattle.seedbed_python.specs.SingleNode use Cases
+from Rattle.seedbed_python.specs.Singletons use First
+from Rattle.seedbed_python.specs.StatementEntry use Enabled, Statement
+from Rattle.seedbed_python.specs.Steps use Agrees, Outcome, passed, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.WithItem use Item as With, Input as Context
+from RattleGenerated.Prelude use List, Result, Ok, Option, Some, None, inl, inr, length
+from std.List use ◌∷◌, [], ◌++◌
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Kind : Type 0
+Kind = rt.parser-Separated
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+pub data Rule : model.Separated → Type 0 where
+  line : Rule tag
+  contexts : Rule model.Separated-comma_with_item-con
+  bar : ℕ → Rule model.Separated-vbar_closed_pattern-con
+
+abbrev Required : (k : model.Separated) → Rule k → Domain
+Required _ line = Enabled
+Required _ contexts = Context
+Required _ (bar n) = layer n
+
+abbrev Chosen : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Chosen rt.parser-Separated.SemiSimpleStmt = Statement
+Chosen rt.parser-Separated.CommaWithItem = With
+Chosen rt.parser-Separated.VbarClosedPattern = Both
+Chosen _ = λ _ _ _ _ _ _. Unit {0}
+
+invoke : (k : model.Separated) (u : Rule k) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Chosen (project.parser-Separated k) xs old new i d r → Required k u xs old i d →
+    Exact (λ src s p b. step k src s b p) xs old new i d r
+invoke _ line xs old new i d r h = h
+invoke _ contexts xs old new i d r h = h
+invoke _ (bar n) xs old new i d r h = select_closed xs old new i d r h n
+
+abbrev pub Item : List ℕ → Parser → Parser → ℕ → ℕ → Kind → NativeStep → Type 0
+Item xs old new i d w r = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) →
+    Need k (Required k u) xs old i d → Exact (item k) xs old new i d r
+
+pub statement_item : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Kind) (r : NativeStep)
+    (t : rt.token-TokenKind) → Model-separator w t →
+    Cases old new i t r (Selected Chosen w xs old new i d r t) → Item xs old new i d w r
+statement_item xs old new i d w r t checked cases k eq u ready =
+    run_item Chosen xs old new i d w r t checked cases k eq (λ seen h.
+        invoke k u xs old new (i + 1) d r (subst (λ z. Chosen z xs old new (i + 1) d r) eq h)
+            (ready t (subst (λ z. Model-separator z t) eq checked) seen))
+
+mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (w : Kind) (seed : Seq) where
+  abbrev pub Track : Parser → Seq → Type 0
+  Track mid current = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) →
+      Rest k (Required k u) xs old seed.end d →
+      Trace (separated k) xs old d seed mid current × Rest k (Required k u) xs mid current.end d
+
+  pub begin_lines : Track old seed
+  begin_lines k eq u ready = (begin (separated k) xs old d seed, ready)
+
+  pub keep_lines : (mid : Parser) (current : Seq) (new : Parser) (found : NativeStep) → Track mid current →
+      Item xs mid new current.end d w found → (h : Hit) (items : List rt.tree-NodeId) → found ≡ Ok (Some h) →
+      current.end < h.end → items ≡ current.items ++ [ h.value ] → length current.items < 18446744073709551615 →
+      Track new (record { items = items; end = h.end })
+  keep_lines mid current new found track call h items ok more pushed room k eq u ready =
+      let a = track k eq u ready in
+      let proof = call k eq u (a.1 1).0 in
+      (keep (separated k) xs old d seed mid current new found a.0 proof h items ok more pushed room,
+        λ j. (a.1 (suc j)).1 new h (subst (Exact (item k) xs mid new current.end d) ok proof) more)
+
+  abbrev pub Repeat : Parser → Answer → Type 0
+  Repeat new out = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) →
+      Rest k (Required k u) xs old seed.end d → Compare (separated k) xs old d seed new out
+
+  pub end_lines : (new : Parser) (out : Answer) (mid : Parser) (current : Seq) (after : Parser) (found : NativeStep) →
+      Track mid current → Item xs mid after current.end d w found → new ≡ after →
+      ((v : NativeStep) × (found ≡ v) × Exit current v out) → Repeat new out
+  end_lines new out mid current after found track call final exit k eq u ready =
+      let a = track k eq u ready in
+      stop (separated k) xs old d seed new out mid current after found a.0 (call k eq u (a.1 1).0) final exit
+
+abbrev Tail : Domain
+Tail = Rest tag Enabled
+
+abbrev pub Input : Domain
+Input xs old i d = Enabled xs old i d × ((mid : Parser) (h : Hit) →
+    Exact parse-simple_stmt xs old mid i d (Ok (Some h)) → Tail xs mid h.end d)
+
+abbrev pub Group : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Group = Claim vector values simple_stmts_gathered Input
+
+mod _ (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) where
+  abbrev After : Option Hit → Type 0
+  After None = (r ≡ Ok None) × (new ≡ mid)
+  After (Some h) = (q : Seq) × (out : Answer) × (last : Parser) × First h.value h.end q ×
+      Repeat xs mid d rt.parser-Separated.SemiSimpleStmt q last out × LoopResult last r out × (new ≡ last)
+
+  abbrev Next : Option Hit → Type 0
+  Next None = After None
+  Next (Some h) = After (Some h) × Tail xs mid h.end d
+
+  next : (src : Bytes) (n : Count) → xs ≡ source src → d ≡ count n →
+      (v : Match) (s : model.Parser) → mid ≡ project.parser-Parser s → Next (hit v) →
+      Agrees lists view (resume src n v s) r new
+  next src n bytes budget none s same a = returned_list none s new r a.0 (a.1 ∙ same)
+  next src n bytes budget (some h) s same a =
+      let q = a.0 in
+      let ready = subst (λ j. Tail xs mid j d) (λ j. (sym q.3.0 j).end) a.1 in
+      finish_line xs mid new d r src n bytes budget h s same q.0 q.1 q.2 q.3 (q.4 tag refl line ready) q.5 q.6
+
+pub statement_group : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (mid : Parser) (v : NativeStep) →
+    Statement xs old mid i d v → Outcome mid new r (After xs mid new d r) v → Group xs old new i d r
+statement_group xs old new i d r mid v child h ready src s p b bytes same pos budget =
+    let first = child ready.0 in
+    let Q = Next xs mid new d r in
+    let more : Outcome mid new r Q v = elim h [
+      | inl bad ↦ inl bad
+      | inr rest ↦ inr (elim rest [
+          | inl missed ↦ inl missed
+          | inr found ↦ inr (found.0, found.1, (found.2,
+              ready.1 mid found.0 (subst (Exact parse-simple_stmt xs old mid i d) found.1 first)))
+        ])
+    ] in
+    chain match_code lists (resume src b) hit view mid new r Q (parse-simple_stmt src s p b)
+        v (first src s p b bytes same pos budget) (passed mid new r Q v more) (next xs mid new d r src b bytes budget)

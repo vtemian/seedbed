@@ -1,0 +1,49 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Base.Iter use Coded
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.SeedbedPython.FunsPart022 use parse-param_no_default,
+    seedbed_python-parser-parameter-repeat-param_no_default as entry,
+    seedbed_python-parser-parameter-repeat-param_no_default-loop as loop
+from ml.SeedbedPython.FunsPart024 use seedbed_python-parser-parameter-repeat-param_no_default-loop-eq_def as equation
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.ChildNode use Hit
+use Rattle.seedbed_python.specs.NodeRun as run
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.ParameterFollow use Plain, PlainInput
+from Rattle.seedbed_python.specs.Repeat use Exit
+from Rattle.seedbed_python.specs.RepeatStep use Program
+from RattleGenerated.Prelude use Ok, Some, List, length, ◌++◌, ◌∷◌, []
+from std.Path use refl, ◌≡◌
+
+abbrev pub Remaining : {A X : Type 0} (a : Coded A) → (A → X) → PairFnT A ⦃cT = a⦄ → Domain → Domain
+Remaining = run.Remaining
+
+abbrev params : Program
+params = (parse-param_no_default, entry, loop, refl, λ j src s d q. equation src s d q j)
+
+abbrev pub Input : Domain
+Input = run.Input params PlainInput
+
+mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+  abbrev pub Track : Parser → Seq → Type 0
+  Track = run.Track params PlainInput xs old d seed
+
+  pub begin_plain_run : Track old seed
+  begin_plain_run = run.begin_run params PlainInput xs old d seed
+
+  pub keep_plain_run : (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) → Track mid q →
+      Plain xs mid new q.end d found → (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
+      q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
+      Track new (record { items = items; end = h.end })
+  keep_plain_run = run.keep_run params PlainInput xs old d seed
+
+  abbrev pub Repeat : Parser → Answer → Type 0
+  Repeat = run.Repeat params PlainInput xs old d seed
+
+  pub end_plain_run : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
+      Track mid q → Plain xs mid after q.end d found → new ≡ after →
+      ((v : NativeStep) × (found ≡ v) × Exit q v out) → Repeat new out
+  end_plain_run = run.end_run params PlainInput xs old d seed

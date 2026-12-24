@@ -1,0 +1,106 @@
+from Prim.Native.Nat use zero, suc, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalar-val, UScalarTy-U8-con, UScalarTy-Usize-con
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Nat use Nat-ble, Nat-beq
+from ml.Base.NatLaws use Nat-ble_native, Nat-beq_native
+from ml.Init.Prelude use Bool-and, Bool-or, cond as lean_cond, List as LeanList,
+    List-cons-con, List-length, List-nil-con
+from ml.NativeAscii use read_byte, source_bytes
+from ml.NativeLines use ReadsComment, ReadsWidth, blank, comment_at, NativeLines-ends as ends, NativeLines-is_blank as is_blank,
+    NativeLines-starts_gap as starts_gap, width, width_at
+from ml.SeedbedPython.Funs use seedbed_python-lexer-cursor-is_blank as rust_blank, seedbed_python-lexer-cursor-starts_gap as rust_gap
+from native.Bool use eqb, leb-eq-true_iff
+from native.List use get_or, length
+from Rattle.seedbed_python.specs.NativeAscii use Matches, and_same, bound, or_path, project, project_read
+use Rattle.seedbed_python.specs.Lines as lines
+from std.Bool use Bool, cond, true, false, ◌&&◌, ◌||◌
+from std.List use List
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub IsBlank : ℕ → Bool → Type 0
+IsBlank = Matches rust_blank
+
+abbrev pub StartsGap : ℕ → Bool → Type 0
+StartsGap = Matches rust_gap
+
+pub blank_path : (n : ℕ) → lines.whitespace n ≡ blank n
+blank_path n = or_path (or_path (sym (Nat-beq_native n 32)) (sym (Nat-beq_native n 9)))
+    (sym (Nat-beq_native n 12))
+
+pub blank_model : (n : ℕ) (v : Bool) → n ≤ 255 → v ≡ lines.whitespace n → IsBlank n v
+blank_model n v b same =
+    (bound n b, is_blank n (bound n b) v (same ∙ blank_path n))
+
+pub gap_model : (n : ℕ) (v : Bool) → n ≤ 255 → v ≡ lines.starts_gap n → StartsGap n v
+gap_model n v b same =
+    (bound n b, starts_gap n (bound n b) v
+      (same ∙ or_path (blank_path n) (sym (Nat-beq_native n 92))))
+
+abbrev At : (Slice (UScalar UScalarTy-U8-con) → UScalar UScalarTy-Usize-con → ℕ → Type 0) →
+    List ℕ → ℕ → ℕ → Type 0
+At reads bytes i v =
+    (source : Slice (UScalar UScalarTy-U8-con)) (pos : UScalar UScalarTy-Usize-con) →
+    bytes ≡ project (source_bytes source) → i ≡ UScalar-val {ty = UScalarTy-Usize-con} pos →
+    reads source pos v
+
+abbrev pub LineEndWidth : List ℕ → ℕ → ℕ → Type 0
+LineEndWidth = At ReadsWidth
+
+abbrev pub ScanComment : List ℕ → ℕ → ℕ → Type 0
+ScanComment = At ReadsComment
+
+end_path : (n : ℕ) → lines.line_end n ≡ ends n
+end_path n = or_path (sym (Nat-beq_native n 10)) (sym (Nat-beq_native n 13))
+
+pub cond_same : (x : Bool) (a b : ℕ) → cond x a b ≡ lean_cond x a b
+cond_same true a b = refl
+cond_same false a b = refl
+
+width_path : (a b : ℕ) →
+    cond (eqb a 13 && eqb b 10) 2 (cond (lines.line_end a) 1 0) ≡ width a b
+width_path a b =
+    let c = eqb a 13 && eqb b 10 in
+    let pair = and_same (eqb a 13) (eqb b 10) ∙
+      sym (λ j. Bool-and (Nat-beq_native a 13 j) (Nat-beq_native b 10 j)) in
+    let one = cond_same (lines.line_end a) 1 0 ∙ (λ j. lean_cond (end_path a j) 1 0) in
+    cond_same c 2 (cond (lines.line_end a) 1 0) ∙ λ j. lean_cond (pair j) 2 (one j)
+
+pub project_width : (s : LeanList ℕ) (i : ℕ) →
+    lines.newline (project s) i ≡ width (read_byte s i) (read_byte s (suc i))
+project_width s i =
+    let next : i + 1 ≡ suc i = grind in
+    let first = project_read s i in
+    let second = (λ j. get_or (project s) (next j) 0) ∙ project_read s (suc i) in
+    width_path (get_or (project s) i 0) (get_or (project s) (i + 1) 0)
+      ∙ λ j. width (first j) (second j)
+
+pub width_model : (bytes : List ℕ) (i v : ℕ) → v ≡ lines.newline bytes i → LineEndWidth bytes i v
+width_model bytes i v same source pos srcEq posEq =
+    width_at source pos v
+      (same ∙ (λ j. lines.newline (srcEq j) (posEq j)) ∙ project_width (source_bytes source) (UScalar-val pos))
+
+pub project_length : (s : LeanList ℕ) → length (project s) ≡ List-length s
+project_length List-nil-con = refl
+project_length (List-cons-con x xs) = ap suc (project_length xs)
+
+pub to_le : (m n : ℕ) → Nat-ble m n ≡ true → m ≤ n
+to_le m n h = (leb-eq-true_iff m n).0 (sym (Nat-ble_native m n) ∙ h)
+
+pub of_le : (m n : ℕ) → m ≤ n → Nat-ble m n ≡ true
+of_le m n h = Nat-ble_native m n ∙ (leb-eq-true_iff m n).1 h
+
+line_path : (s : LeanList ℕ) (i : ℕ) → ends (read_byte s i) ≡ lines.line_end (get_or (project s) i 0)
+line_path s i = sym (end_path (get_or (project s) i 0) ∙ ap ends (project_read s i))
+
+pub comment_model : (bytes : List ℕ) (i v : ℕ) → lines.CommentEnd bytes i v → ScanComment bytes i v
+comment_model bytes i v witness source pos srcEq posEq =
+    let s = source_bytes source in
+    let p = UScalar-val {ty = UScalarTy-Usize-con} pos in
+    let w : lines.CommentEnd (project s) p v =
+      subst (λ x. lines.CommentEnd (project s) x v) posEq
+        (subst (λ xs. lines.CommentEnd xs i v) srcEq witness) in
+    let len = project_length s in
+    comment_at source pos v (of_le p v w.0.0)
+      (λ h. of_le v (List-length s) (grind only (len, w.0.1 (grind only (to_le (suc p) v h)))))
+      (λ j lower upper. line_path s j ∙ w.0.2 j (to_le p j lower) (grind only (to_le (suc j) v upper)))
+      (λ h. line_path s v ∙ w.1 (grind only (len, to_le (suc v) (List-length s) h)))

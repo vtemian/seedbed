@@ -1,0 +1,143 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Proofs.Parser.FirstRound use first_round-eq_def
+from ml.Proofs.Parser.TotalB use parse-atom-eq_def
+from ml.SeedbedPython.FunsPart001 use add-name, add-constant, add_number, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use atom_parenthesized
+from ml.SeedbedPython.FunsPart024 use parse-atom, atom-strings, atom_bracketed, atom_braced, first_round
+from ml.SeedbedPython.Types use ExprContext-load-con as load, Memoized-primary-con as primary
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep, match_code
+from Rattle.seedbed_python.specs.Arena use Native, word_code
+from Rattle.seedbed_python.specs.AtomGate use token, stop, Supported
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
+from Rattle.seedbed_python.specs.Constants use Add as Literal, done, accept, accepted, next_token
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.NameActions use Add as Name, Store
+from Rattle.seedbed_python.specs.NumberNodes use Add as Number
+from Rattle.seedbed_python.specs.Ordered use Plan, Evidence, alt, depth, prove
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Steps use Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, length
+from std.Path use ap, subst, refl, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Writer : Type 1
+Writer = Parser → Parser → ℕ → Native → Type 0
+
+mod _ (ctx : model.ExprContext) (P : Writer) where
+  abbrev read_name : Rule
+  read_name src s p d = attempt word_code match_code (accept p one) (add-name s ctx p)
+
+  abbrev Created : Evidence
+  Created xs old new i d r = (v : Native) × (i < length old.tokens) × P old new i v ×
+      Passed (done r (i + 1)) r new new v
+
+  abbrev Writes : Type 0
+  Writes = (old new : Parser) (i : ℕ) (v : Native) → P old new i v → i < length old.tokens →
+      (s : model.Parser) (p : Count) → old ≡ project.parser-Parser s → i ≡ count p →
+      Agrees word_code project.tree-NodeId (add-name s ctx p) v new
+
+  pub identifier : Writes → (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Created xs old new i d r → Exact read_name xs old new i d r
+  identifier write xs old new i d r h src s p b bytes same pos budget =
+      let a = next_token s p (subst (λ P. P) (λ u. pos u < length (same u).tokens) h.1) in
+      let end = ap (λ n. n + 1) pos ∙ a.2 in
+      chain word_code match_code (accept p one) project.tree-NodeId hit new new r (done r (i + 1))
+          (add-name s ctx p) h.0 (write old new i h.0 h.2 h.1 s p same pos) h.3
+          (accepted p one (i + 1) r new (a.0, a.1, end))
+
+  abbrev named : Writes → Plan
+  named write = (read_name, Created, identifier write)
+
+abbrev writes_name : model.ExprContext → Writer
+writes_name ctx old new = Name old new (project.tree-ExprContext ctx)
+
+pub add_exact : (ctx : model.ExprContext) → Writes ctx (writes_name ctx)
+unfolding Name
+add_exact ctx old new i v a small s p same pos = a small s ctx p same refl pos
+
+pub store_exact : Writes model.ExprContext-store-con Store
+unfolding Store
+store_exact old new i v a = a
+
+abbrev pub added : model.ExprContext → Plan
+added ctx = named ctx (writes_name ctx) (add_exact ctx)
+
+abbrev pub stored : Plan
+stored = named model.ExprContext-store-con Store store_exact
+
+abbrev LiteralCase : model.LiteralKind → Evidence
+LiteralCase k xs old new i d r = (i < length old.tokens) × Literal old new (project.tree-LiteralKind k) i r
+
+pub add_literal : (k : model.LiteralKind) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    LiteralCase k xs old new i d r → Exact (λ src s p b. add-constant s k p) xs old new i d r
+unfolding Literal
+add_literal k xs old new i d r h src s p b bytes same pos budget = h.1 h.0 s k p same refl pos
+
+abbrev pub constant : model.LiteralKind → Plan
+constant k = (λ src s p d. add-constant s k p, LiteralCase k, add_literal k)
+
+abbrev NumberCase : Evidence
+NumberCase xs old new i d r = (i < length old.tokens) × Number xs old new i r
+
+pub numeric : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    NumberCase xs old new i d r → Exact (λ src s p b. add_number src s p) xs old new i d r
+unfolding Number
+numeric xs old new i d r h src s p b bytes same pos budget = h.1 h.0 src s p bytes same pos
+
+abbrev number : Plan
+number = (λ src s p d. add_number src s p, NumberCase, numeric)
+
+abbrev plan : Plan
+plan = depth
+    (token model.TokenKind-name-con (added load)
+    (token model.TokenKind-kw_true-con (constant model.LiteralKind-True-con)
+    (token model.TokenKind-kw_false-con (constant model.LiteralKind-False-con)
+    (token model.TokenKind-kw_none-con (constant model.LiteralKind-none-con)
+    (alt atom-strings
+    (token model.TokenKind-number-con number
+    (alt atom_parenthesized (alt atom_bracketed (alt atom_braced
+    (token model.TokenKind-ellipsis-con (constant model.LiteralKind-ellipsis-con) stop))))))))))
+
+abbrev pub Allowed : Domain
+Allowed xs old i d = (n : ℕ) → n + 1 ≡ d → Supported old i n ×
+    (¬ Has old.tokens i rt.token-TokenKind.Lpar) × (¬ Has old.tokens i rt.token-TokenKind.Lsqb) ×
+    (¬ Has old.tokens i rt.token-TokenKind.Lbrace)
+
+abbrev pub Atom : Evidence
+Atom xs old new i d r = Allowed xs old i d → Exact parse-atom xs old new i d r
+
+abbrev pub Paths : Evidence
+Paths = plan.1
+
+pub parse_given : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (P xs old i d → Paths xs old new i d r) → P xs old i d → Exact parse-atom xs old new i d r
+parse_given P xs old new i d r h ok =
+    prove parse-atom plan (λ j src s p b. parse-atom-eq_def src s p b j) xs old new i d r (h ok)
+
+pub parse_atom_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Allowed xs old i d → plan.1 xs old new i d r) → Atom xs old new i d r
+parse_atom_model = parse_given Allowed
+
+abbrev pub first : Rule
+first src s p b = first_round src s p b primary
+
+abbrev pub Round : List ℕ → Parser → Parser → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Round xs old new i d name r = name ≡ rt.parser-Memoized.Primary → Allowed xs old i d → Exact first xs old new i d r
+
+pub round_given : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) →
+    (name ≡ rt.parser-Memoized.Primary → P xs old i d → Exact parse-atom xs old new i d r) →
+    name ≡ rt.parser-Memoized.Primary → P xs old i d → Exact first xs old new i d r
+round_given P xs old new i d name r h tag ok src s p b bytes same pos budget =
+    let a = h tag ok src s p b bytes same pos budget in
+    (a.0, first_round-eq_def src s p b primary ∙ a.1, a.2)
+
+pub atom_round : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) →
+    (name ≡ rt.parser-Memoized.Primary → Atom xs old new i d r) → Round xs old new i d name r
+atom_round = round_given Allowed

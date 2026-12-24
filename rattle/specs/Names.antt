@@ -1,0 +1,29 @@
+from Rattle.core.specs.Text.Char use is_ascii_alphabetic, is_ascii_alphanumeric
+from RattleGenerated.Prelude use Bool, List, cond, eqb, length, ltb, ℕ, ◌<◌, ◌||◌, ◌≤◌
+from native.List use get_or
+
+abbrev pub starts : ℕ → Bool
+starts b = ltb 127 b || is_ascii_alphabetic b || eqb b 95
+
+abbrev pub continuation : ℕ → ℕ
+continuation b = cond (ltb b 128) (cond (is_ascii_alphanumeric b || eqb b 95) 1 0) 2
+
+abbrev pub Rows : Type 0
+Rows = List (ℕ × ℕ)
+
+abbrev pub row : Rows → ℕ → ℕ × ℕ
+row rs i = get_or rs i (0, 0)
+
+abbrev pub Sorted : Rows → Type 0
+Sorted rs = (i j : ℕ) → i ≤ j → j < length rs →
+    (row rs i).0 ≤ (row rs j).0 × (row rs i).1 ≤ (row rs j).1
+
+abbrev pub Hit : Rows → ℕ → ℕ → Type 0
+Hit rs c i = i < length rs × (row rs i).0 ≤ c × c ≤ (row rs i).1
+
+abbrev pub Contains : Rows → ℕ → Type 0
+Contains rs c = (i : ℕ) × Hit rs c i
+
+abbrev pub Window : Rows → ℕ → ℕ → ℕ → Type 0
+Window rs c lo hi = lo ≤ hi × hi ≤ length rs ×
+    (Sorted rs → (i : ℕ) → Hit rs c i → lo ≤ i × i < hi)

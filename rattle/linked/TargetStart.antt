@@ -1,0 +1,38 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.SeedbedPython.FunsPart024 use parse_t_primary, t_primary-attribute, t_primary-subscript,
+    t_primary_generator, t_primary-call, t_primary-atom
+from ml.SeedbedPython.Types use Memoized-t_primary-con as key
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code
+use Rattle.seedbed_python.specs.CallInput as call
+from Rattle.seedbed_python.specs.ColdMemo use Ready
+from Rattle.seedbed_python.specs.Comprehension use generator
+from Rattle.seedbed_python.specs.DisplayInput use Allowed, open_at
+from Rattle.seedbed_python.specs.Guarded use Node, Domain, alt, leaf
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PrimaryEntry use StartingAt
+from Rattle.seedbed_python.specs.PrimaryTail use NextAt
+from Rattle.seedbed_python.specs.SliceInput use Slices
+
+abbrev pub Seed : Domain
+Seed xs old i d = Ready old i d key
+
+abbrev pub Next : Domain → Domain
+Next = NextAt parse_t_primary Seed
+
+abbrev pub plan : Domain → Domain → Domain → Domain → Node
+plan G C A J = alt word_code project.tree-NodeId t_primary-attribute Seed
+    (alt word_code project.tree-NodeId t_primary-subscript (Next J)
+    (alt word_code project.tree-NodeId t_primary_generator (Next G)
+    (alt word_code project.tree-NodeId t_primary-call (Next C)
+    (leaf word_code project.tree-NodeId t_primary-atom A))))
+
+abbrev pub index : Domain → Domain
+index F xs old i d = Has old.tokens i rt.Lsqb → Slices F xs old (i + 1) d
+
+abbrev pub Later : Domain × Domain → ℕ → Domain
+Later P n = (plan (generator P).1 (open_at rt.Lpar (call.Input P.0)) (Allowed P n) (index P.0)).1
+
+abbrev pub Input : Domain × Domain → ℕ → Domain
+Input P n = StartingAt key (Allowed P n) (Later P n)

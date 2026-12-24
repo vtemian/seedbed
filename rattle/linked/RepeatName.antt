@@ -1,0 +1,127 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-push
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.SeedbedPython.FunsPart001 use repeat-name, repeat-name-loop, node-range, closed-07836c1086ad as one,
+    closed-2b3e25d67008 as two
+from ml.SeedbedPython.FunsPart024 use repeat-name-loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use max64, append_room, vector_size
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use chosen, rejected, choose
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, ◌++◌, ◌∷◌, [], ◌⊎◌, inl, inr
+from native.List use get_elem?-eq-none
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev Seq : Type 0
+Seq = rt.parser-statement-NameSequence
+
+abbrev project_seq : model.NameSequence → Seq
+project_seq = project.parser-statement-NameSequence
+
+abbrev Ranges : Type 0
+Ranges = Vec model.TextRange
+
+abbrev vec : Coded Ranges
+vec = Vec-coded ⦃cα = model.TextRange-coded⦄
+
+abbrev pair : Coded (Ranges × Count)
+pair = Prod-coded Ranges ⦃cα = vec⦄ Count ⦃cβ = index_code⦄
+
+abbrev comma : model.TokenKind
+comma = model.TokenKind-comma-con
+
+abbrev name : model.TokenKind
+name = model.TokenKind-name-con
+
+mod _ (s : model.Parser) (q : model.NameSequence) where
+  abbrev stop : Run pair
+  stop = returned ⦃cα = pair⦄ (q.items, q.end)
+
+  abbrev resume : Count → Ranges → Run pair
+  resume end items = repeat-name-loop s record { items = items; end = end }
+
+  abbrev push : Count → model.TextRange → Run pair
+  push end span = bind ⦃cα = vec⦄ ⦃cβ = pair⦄ (Vec-push ⦃cα = model.TextRange-coded⦄ q.items span) (resume end)
+
+  abbrev collect : Count → Count → Run pair
+  collect i end = bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = pair⦄ (node-range s i end) (push end)
+
+  abbrev read : Count → Run pair
+  read i = bind ⦃cα = index_code⦄ ⦃cβ = pair⦄ (UScalar-add {ty = UScalarTy-Usize-con} q.end two) (collect i)
+
+  abbrev test : Count → Run pair
+  test i = choose pair s i name (read i) stop
+
+  abbrev next : Run pair
+  next = bind ⦃cα = index_code⦄ ⦃cβ = pair⦄ (UScalar-add {ty = UScalarTy-Usize-con} q.end one) test
+
+  after : Has (project.parser-Parser s).tokens (count q.end) rt.Comma →
+      (i : Count) × (count q.end + 1 ≡ count i) × (repeat-name-loop s q ≡ test i)
+  after found =
+      let a = consume s q.end comma found in
+      (a.0, a.2, repeat-name-loop-eq_def s q ∙ chosen pair s q.end comma next stop found ∙
+          advance index_code pair _ a.0 test a.1)
+
+mod _ (old : rt.parser-Parser) (initial : Seq) where
+  abbrev pub Repeat : Seq → Type 0
+  Repeat out = (s : model.Parser) (q : model.NameSequence) → old ≡ project.parser-Parser s → initial ≡ project_seq q →
+      Returns model.NameSequence-coded project_seq (repeat-name s q) out
+
+  abbrev pub Track : Seq → Type 0
+  Track now = (s : model.Parser) (q : model.NameSequence) → old ≡ project.parser-Parser s → initial ≡ project_seq q →
+      (p : model.NameSequence) × (now ≡ project_seq p) × (repeat-name-loop s q ≡ repeat-name-loop s p)
+
+  pub begin_names : Track initial
+  begin_names s q st seq = (q, seq, refl)
+
+  mod _ (now : Seq) (track : Track now) where
+    pub end_names : ¬ (Has old.tokens now.end rt.Comma × Has old.tokens (now.end + 1) rt.Name) → Repeat now
+    end_names gap_at_end s q st seq =
+        let h : (¬ Has old.tokens now.end rt.Comma) ⊎
+            (Has old.tokens now.end rt.Comma × ¬ Has old.tokens (now.end + 1) rt.Name) = grind only gap_at_end in
+        let a = track s q st seq in
+        let p = a.0 in
+        let eq : repeat-name-loop s p ≡ stop s p = elim h [
+          | inl absent ↦ repeat-name-loop-eq_def s p ∙
+              rejected pair s p.end comma (next s p) (stop s p) (grind only (st, a.1, absent))
+          | inr gap ↦
+              let b = after s p (grind only (st, a.1, gap.0)) in
+              b.2 ∙ rejected pair s b.0 name (read s p b.0) (stop s p) (grind only (st, a.1, b.1, gap.1))
+        ] in
+        (p, follow pair model.NameSequence-coded _ (p.items, p.end) _ p (a.2 ∙ eq) refl, a.1)
+
+    pub keep_names : Has old.tokens now.end rt.Comma → Has old.tokens (now.end + 1) rt.Name →
+        (span : rt.text-TextRange) → Range old (now.end + 1) (now.end + 2) span →
+        (items : List rt.text-TextRange) (end : ℕ) → items ≡ now.items ++ [ span ] → end ≡ now.end + 2 →
+        length now.items < 18446744073709551615 → Track (record { items = items; end = end })
+    unfolding Range
+    keep_names found seen span range items end appended moved room s q st seq =
+        let a = track s q st seq in
+        let p = a.0 in
+        let b = after s p (grind only (st, a.1, found)) in
+        let n : Has (project.parser-Parser s).tokens (count b.0) rt.Name = grind only (st, a.1, b.1, seen) in
+        let e = offset s p.end two (grind only (get_elem?-eq-none, b.1, n)) in
+        let z = range s b.0 e.0 st (grind only (a.1, b.1)) (grind only (a.1, e.2)) in
+        let u = append_room model.TextRange-coded project.text-TextRange p.items z.0
+            (grind only (a.1, room, max64, vector_size model.TextRange-coded project.text-TextRange p.items)) in
+        let list = appended ∙ (λ i. (a.1 i).items ++ [ z.2 i ]) ∙ u.2 in
+        let cursor = moved ∙ (λ i. (a.1 i).end + 2) ∙ e.2 in
+        (record { items = u.0; end = e.0 }, (λ i. record { items = list i; end = cursor i }),
+          a.2 ∙ b.2 ∙ chosen pair s b.0 name (read s p b.0) (stop s p) n ∙
+          advance index_code pair _ e.0 (collect s p b.0) e.1 ∙
+          advance model.TextRange-coded pair _ z.0 (push s p e.0) z.1 ∙
+          advance vec pair _ u.0 (resume s p e.0) u.1)

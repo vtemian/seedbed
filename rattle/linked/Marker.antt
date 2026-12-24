@@ -1,0 +1,173 @@
+from Prim.Native.Nat use ℕ, suc, zero, ◌+◌, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Base.Nat use Nat-add, Nat-beq
+from ml.Base.NatLaws use Nat-beq_native, ble_of_le
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Data.List.Basic use List-head?
+from ml.Init.Data.List.BasicAux use List-get_d
+from ml.Init.Data.List.TakeDrop use List-drop-drop
+from ml.Init.Data.Option.Basic use Option-any
+from ml.Init.Prelude use Nat-le_of_ble-eq_true, List-nil-con as nil, List-cons-con as cons,
+    Option as Maybe, Option-map, Option-some-con as some, Option-none-con as none, Option-coded, inst_decidable_eq_bool
+from ml.Proofs.Lexical.DeclarationLoop use coding_f, coding_at_of_head, coding_at_of_not_head
+from ml.Proofs.Lexical.DeclarationScan use at_coding_eq, coding_at, spec_src-length, coding_head, run_p
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use at_coding
+from ml.SeedbedPython.Types use seedbed_python-lexer-encoding-Run as Run, Run-encoding_name-con as name,
+    Run-space_or_tab-con as space
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use source, read
+from Rattle.seedbed_python.specs.Comments use project_bytes as view, byte_code
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Declaration use Coding, Matches, Scanned, Candidate
+from Rattle.seedbed_python.specs.Lookahead use settle
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Projection use lexer-encoding-Run as tag
+from Rattle.seedbed_python.specs.Runs use both, union, matches, stop, skip
+from Rattle.seedbed_python.specs.Spelling use Bytes, sum, suffix
+from Rattle.seedbed_python.specs.Stopped use Bytes as Slice
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, eqb, length, ◌||◌, ◌&&◌, ◌∷◌, inl, inr
+from native.Decide use dec_le
+from native.List use get_or, get_or-eq_default
+from std.Logic use ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev header : List ℕ → ℕ → Bool
+header s p =
+    (((((eqb 99 (get_or s p 0) && eqb 111 (get_or s (p + 1) 0)) &&
+        eqb 100 (get_or s (p + 2) 0)) && eqb 105 (get_or s (p + 3) 0)) &&
+        eqb 110 (get_or s (p + 4) 0)) && eqb 103 (get_or s (p + 5) 0)) &&
+        (eqb (get_or s (p + 6) 0) 58 || eqb (get_or s (p + 6) 0) 61)
+
+explain : (s : List ℕ) (p : ℕ) → (header s p ≡ true) ↔ Coding s p
+explain s p = grind only (get_or-eq_default s 0 {n = p + 6})
+
+abbrev at : Bytes → ℕ → ℕ
+at s i = List-get_d ⦃cα = ℕ_coded⦄ s i 0
+
+offset : (s : Bytes) (p i : ℕ) → get_or (view s) (p + i) 0 ≡ at s (Nat-add p i)
+offset s p i = ap (λ k. get_or (view s) k 0) (sym (sum p i)) ∙ read s (Nat-add p i)
+
+letter : (s : Bytes) (p i n : ℕ) → eqb n (get_or (view s) (p + i) 0) ≡ Nat-beq n (at s (Nat-add p i))
+letter s p i n = ap (eqb n) (offset s p i) ∙ sym (Nat-beq_native n (at s (Nat-add p i)))
+
+mark : (s : Bytes) (p n : ℕ) → eqb (get_or (view s) (p + 6) 0) n ≡ Nat-beq (at s (Nat-add p 6)) n
+mark s p n = ap (λ x. eqb x n) (offset s p 6) ∙ sym (Nat-beq_native (at s (Nat-add p 6)) n)
+
+test : (s : Bytes) (p : ℕ) → header (view s) p ≡ coding_at s p
+test s p =
+    let c = ap (eqb 99) (read s p) ∙ sym (Nat-beq_native 99 (at s p)) in
+    let cod = both (both c (letter s p 1 111)) (letter s p 2 100) in
+    let ing = both (both (both cod (letter s p 3 105)) (letter s p 4 110)) (letter s p 5 103) in
+    both ing (union (mark s p 58) (mark s p 61))
+
+pub coding : (s : Bytes) (p : ℕ) → (coding_at s p ≡ true) ↔ Coding (view s) p
+coding s p = subst (λ b. (b ≡ true) ↔ Coding (view s) p) (test s p) (explain (view s) p)
+
+unfoldable pub Test : List ℕ → ℕ → Bool → Type 0
+Test xs i b = (src : Slice) (p : Count) → xs ≡ source src → i ≡ count p →
+    Returns Bool-coded (λ a. a) (at_coding src p) b
+
+pub at_coding_model : (xs : List ℕ) (i : ℕ) (b : Bool) → i ≤ length xs →
+    ((b ≡ true) ↔ Coding xs i) → Test xs i b
+unfolding Test
+at_coding_model xs i b room h src p same pos =
+    let s = spec_src src in
+    let k = count p in
+    let len = size (λ n. n) s ∙ spec_src-length src in
+    let fit : k ≤ Slice-length ⦃cα = byte_code⦄ src = grind only (room, len, pos, same) in
+    let bound = Nat-le_of_ble-eq_true k (Slice-length ⦃cα = byte_code⦄ src) (ble_of_le fit) in
+    let a = complete Bool-coded (at_coding src p) (λ v. Eqᵖ Bool v (coding_at s k)) (at_coding_eq src p bound) in
+    let eq = ≡ᵖ_elim Bool Bool-coded a.0 (coding_at s k) a.2 in
+    let ok = subst (λ v. (v ≡ true) ↔ Coding (source src) k) (sym eq) (coding s k) in
+    settle (a.0, a.1, ok) b (subst (λ P. (b ≡ true) ↔ P) (λ j. Coding (same j) (pos j)) h)
+
+split : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+split true = inl refl
+split false = inr refl
+
+lift : (x : ℕ) (xs : List ℕ) (r : Run) (i j n : ℕ) → Scanned xs (tag r) j n →
+    i ≤ suc j → ((j ≡ 0) ⊎ (i ≡ suc j)) → (i ≡ 0 → Matches (tag r) x) → Scanned (x ∷ xs) (tag r) i (suc n)
+lift x xs r i j n h lo hi head =
+    let prefix : (k : ℕ) → i ≤ k → k < suc n → Matches (tag r) (get_or (x ∷ xs) k 0) =
+        λ k. elim k as (λ a. i ≤ a → a < suc n → Matches (tag r) (get_or (x ∷ xs) a 0)) [
+          | zero ↦ λ l _. head (grind only l)
+          | suc p ↦ λ l u. h.0.2 p (grind only (l, hi, lo)) (grind only u)
+        ] in
+    ((grind only (h.0.0, lo), grind only (h.0.1), prefix), λ inside. h.1 (grind only inside))
+
+scan : (s : Bytes) (r : Run) (i : ℕ) → i ≤ length (view s) → (n : ℕ) × Scanned (view s) (tag r) i n
+scan nil r i bound = (0, ((bound, grind, λ k l u. absurd (grind only u)), λ lt. absurd (grind only lt)))
+scan (cons x xs) r zero bound = elim (split (run_p r x)) [
+  | inl positive ↦
+      let a = scan xs r 0 (grind) in
+      (suc a.0, lift x (view xs) r 0 0 a.0 a.1 (grind) (grind) (λ _. (matches r x).0 positive))
+  | inr negative ↦ (0, ((grind, grind, λ k l u. absurd (grind only u)),
+      λ _ bad. absurd (grind only (negative, (matches r x).1 bad))))
+]
+scan (cons x xs) r (suc i) bound =
+    let a = scan xs r i (grind only bound) in
+    (suc a.0, lift x (view xs) r (suc i) i a.0 a.1 (grind) (grind) (λ bad. absurd (grind only bad)))
+
+abbrev leading : Bytes → Bool
+leading s = Option-any (run_p name) (List-head? s)
+
+first : (s : Bytes) (p : ℕ) → (leading (suffix s p) ≡ true) ↔
+    (p < length (view s) × Matches (tag name) (get_or (view s) p 0))
+first nil zero = (λ bad. absurd (grind only bad), λ a. absurd (grind only (a.0)))
+first nil (suc p) = (λ bad. absurd (grind only bad), λ a. absurd (grind only (a.0)))
+first (cons x xs) zero = ((λ ok. (grind, (matches name x).0 ok)), λ h. (matches name x).1 h.1)
+first (cons x xs) (suc p) =
+    let h = first xs p in
+    (λ ok. let a = h.0 ok in (grind only (a.0), a.1), λ a. h.1 (grind only (a.0), a.1))
+
+abbrev start : Bytes → ℕ
+start u = Nat-add 7 (skip u space 7)
+
+begin : (s : Bytes) (p i : ℕ) → Scanned (view s) (tag space) (p + 7) i → Nat-add p (start (suffix s p)) ≡ i
+begin s p i h =
+    let joined = List-drop-drop ℕ ℕ_coded 7 p s ∙ ap (suffix s) (sum p 7) in
+    let spaces = ap (λ xs. skip xs space 0) joined in
+    let k = skip (suffix s p) space 7 in
+    grind only (stop s space (p + 7) i h, sum p (start (suffix s p)), sum 7 k, spaces)
+
+pub hit : (s : Bytes) (p i j : ℕ) → Candidate (view s) p i j → coding_f s p ≡ some i
+hit s p i j h =
+    let u = suffix s p in
+    let n = start u in
+    let eq = begin s p i h.1 in
+    let hd = coding_head s p ∙ (coding s p).1 h.0 in
+    let valid = (first s i).1 (grind only (h.3, h.2.0.1), h.2.0.2 i (grind) h.3) in
+    let yes = ap leading (List-drop-drop ℕ ℕ_coded n p s ∙ ap (suffix s) eq) ∙ valid in
+    let b = leading (suffix u n) in
+    let take = ite-eq_left (Eqᵖ Bool b true) (inst_decidable_eq_bool b true) (≡ᵖ_intro Bool b true yes)
+        (Maybe ℕ) (Option-coded ⦃cα = ℕ_coded⦄) (some n) none in
+    ap (Option-map (Nat-add p)) (coding_at_of_head u hd ∙ take) ∙ ap some eq
+
+pub miss : (s : Bytes) (p : ℕ) → ((i j : ℕ) → ¬ Candidate (view s) p i j) → coding_f s p ≡ none
+miss s p bad = elim (split (coding_at s p)) [
+  | inr negative ↦ ap (Option-map (Nat-add p)) (coding_at_of_not_head (suffix s p) (coding_head s p ∙ negative))
+  | inl positive ↦
+      let u = suffix s p in
+      let n = start u in
+      let h = (coding s p).0 positive in
+      let a = scan s space (p + 7) h.0 in
+      let eq = begin s p a.0 a.1 in
+      let d = scan s name a.0 a.1.0.1 in
+      let empty : d.0 ≤ a.0 = elim (dec_le d.0 a.0) [
+        | yes le ↦ le
+        | no lt ↦ absurd (bad a.0 d.0 (h, a.1, d.1, grind only lt))
+      ] in
+      let absent : ¬ (leading (suffix s a.0) ≡ true) = λ good.
+          let have = (first s a.0).0 good in
+          d.1.1 (grind only (empty, have.0)) (grind only (empty, d.1.0.0, have.1)) in
+      let path = ap leading (List-drop-drop ℕ ℕ_coded n p s ∙ ap (suffix s) eq) in
+      let b = leading (suffix u n) in
+      let drop = ite-eq_right (Eqᵖ Bool b true) (inst_decidable_eq_bool b true)
+          (λ ok. absent (sym path ∙ ≡ᵖ_elim Bool Bool-coded b true ok))
+          (Maybe ℕ) (Option-coded ⦃cα = ℕ_coded⦄) (some n) none in
+      ap (Option-map (Nat-add p)) (coding_at_of_head u (coding_head s p ∙ positive) ∙ drop)
+]

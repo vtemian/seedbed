@@ -1,0 +1,212 @@
+from Prim.Native.Nat use ℕ, suc, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-val, Vec-from_val, Vec-new, Vec-new-proof_1, Vec-len, Vec-len_val, Vec-deref, Vec-property
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-coded as Returned-coded,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U32-con, UScalarTy-Usize-con, UScalar-coded, Usize-max
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add, Usize-add_spec
+from ml.Aeneas.Std.Scalar.Ops.Div use UScalar-div, Usize-div_spec
+from ml.Aeneas.Std.SliceDef use Slice, Slice-from_val
+from ml.Aeneas.Tactic.Solver.ScalarTac.Lemmas use Usize-c_max_bound_concrete
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-add, Nat-div
+from ml.Base.NatLaws use le_of_ble, ble_of_le, Nat-add_native
+from ml.Base.Prop use El
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-coded, List-length, List-nil-con, List-cons-con, Nat-le_of_ble-eq_true,
+    Nat-ble-eq_true_of_le, Nat-Ltᵖ, Nat-dec_lt, ite, inst_decidable_eq_bool
+from ml.Proofs.Parser.Entry use empty_tree
+from ml.SeedbedPython.FunsPart001 use closed-1fdd275bbb83 as eight, closed-4008483fc0ee as zero_index
+from ml.SeedbedPython.FunsPart023 use start_parser, significant_tokens, ends_with_end_of_file, empty-memo,
+    max_tokens, max_tokens-eq_1
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.Inputs use Tokens, values, view, source, filtered_model, ends_model
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code, table_model
+from Rattle.seedbed_python.specs.ParserInput use filtered, Ends, Started, Rejected
+from Rattle.seedbed_python.specs.Results use Agrees, Returns, result
+from RattleGenerated.Prelude use Result, Ok, Err
+from native.Decide use dec_le
+from native.List use length
+from native.Nat use suc-ne-zero, lt_of_not-le, not-le_of_lt, div-le_self
+from std.Bool use true≢false
+from std.List use List, []
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Outcome : Type 0
+Outcome = Returned model.Parser model.ParseError
+
+abbrev code : Coded Outcome
+code = Returned-coded ⦃cT = model.Parser-coded⦄ ⦃cE = model.ParseError-coded⦄
+
+abbrev Run : Type 0
+Run = Computation Outcome ⦃cα = code⦄
+
+abbrev Native : Type 0
+Native = Result rt.parser-Parser rt.error-ParseError
+
+abbrev output : Outcome → Native
+output = result project.parser-Parser project.error-ParseError
+
+unfoldable pub Start : List rt.token-Token → Native → Type 0
+Start = Agrees code (λ s. view (source s)) output start_parser
+
+abbrev pub len : Vec model.Token → Count
+len = Vec-len ⦃cα = model.Token-coded⦄
+
+pub size : (ts : Tokens) → length (view ts) ≡ List-length ts
+size List-nil-con = refl
+size (List-cons-con t ts) = ap suc (size ts)
+
+pub size_vec : (v : Vec model.Token) → length (view (values v)) ≡ count (len v)
+size_vec v = size (values v) ∙ sym (Vec-len_val model.Token model.Token-coded v)
+
+limit : count max_tokens ≡ 1431655765
+limit = ap count max_tokens-eq_1
+
+pub to_lt : (x y : ℕ) → x < y → El (Nat-Ltᵖ x y)
+to_lt x y p = (Nat-le_of_ble-eq_true (suc x) y (ble_of_le p)).out
+
+pub from_lt : (x y : ℕ) → El (Nat-Ltᵖ x y) → x < y
+from_lt x y p = le_of_ble (suc x) y (Nat-ble-eq_true_of_le (suc x) y (record { out = p }))
+
+room : 4294967295 ≤ Usize-max
+room = le_of_ble 4294967295 Usize-max (Nat-ble-eq_true_of_le 4294967295 Usize-max Usize-c_max_bound_concrete.0)
+
+fits : (x q : ℕ) → x ≤ 1431655765 → q ≡ Nat-div x 8 → Nat-add x q ≤ Usize-max
+fits x q small eq = grind only (small, eq, div-le_self x 8, Nat-add_native x q, room)
+
+abbrev built : Vec model.Token → model.MemoTable → Outcome
+built v table = success (record { tokens = v; arena = empty_tree; memo = table })
+
+abbrev reserve : Count → Computation Count ⦃cα = index_code⦄
+reserve n = UScalar-div {ty = UScalarTy-Usize-con} n eight
+
+abbrev finish : Vec model.Token → model.MemoTable → Count → Run
+finish v table q = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} (len v) q)
+    (λ _. returned ⦃cα = code⦄ (built v table))
+
+abbrev create : Vec model.Token → model.MemoTable → Run
+create v table = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (reserve (len v)) (finish v table)
+
+created : (v : Vec model.Token) (table : model.MemoTable) → count (len v) ≤ 1431655765 →
+    create v table ≡ returned ⦃cα = code⦄ (built v table)
+created v table small =
+    let n = len v in
+    let d = Nat-div (count n) 8 in
+    let q = complete index_code (reserve n) (λ z. Eqᵖ ℕ (count z) d) (Usize-div_spec n eight (suc-ne-zero 7)) in
+    let eq = ≡ᵖ_elim ℕ ℕ_coded (count q.0) d q.2 in
+    let total = Nat-add (count n) (count q.0) in
+    let bound = Nat-le_of_ble-eq_true total Usize-max (ble_of_le (fits (count n) (count q.0) small eq)) in
+    let add = UScalar-add {ty = UScalarTy-Usize-con} n q.0 in
+    let s = complete index_code add (λ z. Eqᵖ ℕ (count z) total) (Usize-add_spec n q.0 bound) in
+    advance index_code code (reserve n) q.0 (finish v table) q.1 ∙
+        advance index_code code add s.0 (λ _. returned ⦃cα = code⦄ (built v table)) s.1
+
+pub nil : {A B : Type 0} (a : Coded A) (f : A → B) →
+    [] ≡ project.many f (Vec-val ⦃cα = a⦄ (Vec-new A ⦃cα = a⦄))
+nil {A} a f = ap (project.many f) (sym (Vec-from_val A a List-nil-con (Vec-new-proof_1 A)))
+
+empty : record { nodes = []; lists = []; identifiers = []; optional_lists = []; cmp_operators = [];
+    root = record { field-0 = 0 } } ≡ project.tree-Tree empty_tree
+empty =
+    let word = UScalar-coded {ty = UScalarTy-U32-con} in
+    λ i. record {
+        nodes = nil model.seedbed_python-tree-Node-coded project.tree-Node i;
+        lists = nil word project.tree-NodeId i;
+        identifiers = nil model.TextRange-coded project.text-TextRange i;
+        optional_lists = nil (Option-coded ⦃cα = word⦄) (project.optional project.tree-NodeId) i;
+        cmp_operators = nil model.CmpOperator-coded project.tree-CmpOperator i;
+        root = record { field-0 = 0 }
+    }
+
+abbrev large : Outcome
+large = failure model.ParseError-too_large-con
+
+abbrev invalid : Outcome
+invalid = failure (model.ParseError-invalid_syntax-con zero_index)
+
+abbrev branch : Vec model.Token → Bool → Run
+branch v b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+    (bind ⦃cα = model.MemoTable-coded⦄ ⦃cβ = code⦄ (empty-memo (len v)) (create v))
+    (returned ⦃cα = code⦄ invalid)
+
+abbrev slice : Vec model.Token → Slice model.Token
+slice = Vec-deref ⦃cT = model.Token-coded⦄
+
+abbrev check : Vec model.Token → Run
+check v = bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (ends_with_end_of_file (slice v)) (branch v)
+
+abbrev choose : ℕ → Run → Run
+choose y next = ite (Nat-Ltᵖ (count max_tokens) y) ⦃h = Nat-dec_lt (count max_tokens) y⦄
+    (returned ⦃cα = code⦄ large) next
+
+abbrev setup : Vec model.Token → Run
+setup v = choose (count (len v)) (check v)
+
+above : (v : Vec model.Token) → 1431655765 < count (len v) → setup v ≡ returned ⦃cα = code⦄ large
+above v high =
+    let x = count max_tokens in
+    let y = count (len v) in
+    let more = subst (λ n. n < y) (sym limit) high in
+    ite-eq_left (Nat-Ltᵖ x y) (Nat-dec_lt x y) (to_lt x y more) Run (Aeneas-Std-Result-coded ⦃cα = code⦄)
+        (returned ⦃cα = code⦄ large) (check v)
+
+within : (v : Vec model.Token) → count (len v) ≤ 1431655765 → setup v ≡ check v
+within v small =
+    let x = count max_tokens in
+    let y = count (len v) in
+    let bound = subst (λ n. y ≤ n) (sym limit) small in
+    ite-eq_right (Nat-Ltᵖ x y) (Nat-dec_lt x y) (λ p. not-le_of_lt (from_lt x y p) bound)
+        Run (Aeneas-Std-Result-coded ⦃cα = code⦄) (returned ⦃cα = code⦄ large) (check v)
+
+checked : (v : Vec model.Token) (xs : List rt.token-Token) (b : Bool) → xs ≡ view (values v) →
+    ((b ≡ true) ↔ Ends xs) → check v ≡ branch v b
+checked v xs b same h =
+    let eq = Slice-from_val model.Token model.Token-coded (values v) (Vec-property model.Token model.Token-coded v) in
+    let r = ends_model xs b h (slice v) (same ∙ ap view (sym eq)) in
+    advance Bool-coded code (ends_with_end_of_file (slice v)) b (branch v)
+        (r.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym r.2))
+
+abbrev Evidence : List rt.token-Token → Native → Type 0
+Evidence xs (Ok state) = Started xs state
+Evidence xs (Err e) = Rejected xs e
+
+from_tokens : (xs : List rt.token-Token) (r : Native) → Evidence xs r →
+    (v : Vec model.Token) → filtered xs ≡ view (values v) → Returns code output (setup v) r
+from_tokens xs (Ok state) h v same =
+    let eq = ap length same ∙ size_vec v in
+    let small = subst (λ k. k ≤ 1431655765) eq h.0.0 in
+    let t = table_model (length state.tokens) state.memo h.2 (len v) (ap length h.1 ∙ eq) in
+    let path = within v small ∙ checked v (filtered xs) true same (λ _. h.0.1, λ _. refl) ∙
+        advance model.MemoTable-coded code (empty-memo (len v)) t.0 (create v) t.1 ∙ created v t.0 small in
+    (built v t.0, path, λ i. Ok record { tokens = (h.1 ∙ same) i; arena = (h.3 ∙ empty) i; memo = t.2 i })
+from_tokens xs (Err e) h v same =
+    let eq = ap length same ∙ size_vec v in
+    elim (dec_le (length (filtered xs)) 1431655765) [
+      | yes small ↦
+          let bad = h.1 small in
+          let path = within v (subst (λ k. k ≤ 1431655765) eq small) ∙
+              checked v (filtered xs) false same
+                (λ p. absurd (true≢false (sym p)), λ end. absurd (bad.0 end)) in
+          (invalid, path, ap Err bad.1)
+      | no over ↦
+          let high = lt_of_not-le over in
+          (large, above v (subst (λ k. 1431655765 < k) eq high), ap Err (h.0 high))
+    ]
+
+pub start_model : (xs : List rt.token-Token) (r : Native) → Evidence xs r → Start xs r
+unfolding Start
+start_model xs r h m same =
+    let f = filtered_model xs (filtered xs) refl m same in
+    let next = from_tokens xs r h f.0 f.2 in
+    (next.0, advance (Vec-coded ⦃cα = model.Token-coded⦄) code (significant_tokens m) f.0 setup f.1 ∙
+        next.1, next.2)

@@ -1,0 +1,131 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Init.Prelude use Option-some-con as some
+from ml.Proofs.Parser.LiteralPatternTotal use key_literal_or_attr-eq_def, parse-pair_item-eq_def
+from ml.Proofs.Parser.TotalB use parse_key_value-pattern-eq_def, parse-keyword-pattern-eq_def
+from ml.SeedbedPython.FunsPart001 use add-name
+from ml.SeedbedPython.FunsPart022 use parse-pattern
+from ml.SeedbedPython.FunsPart023 use parse-literal-expr
+from ml.SeedbedPython.FunsPart024 use key_literal_or_attr, parse-attr, parse_key_value-pattern, parse-keyword-pattern,
+    parse-pair_item
+from ml.SeedbedPython.Types use PairItem, PairItem-key_value-con as mapping, PairItem-Keyword-con as keyword
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code, Native
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.LiteralChoice use ExprInput
+from Rattle.seedbed_python.specs.NameActions use Add
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PairRun use pair, ids, Out, Rule, Proof, entry as keyed
+from Rattle.seedbed_python.specs.PatternAs use Input as Single
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, paired, followed, matches, view, emit, give
+from Rattle.seedbed_python.specs.Steps use Run, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Some, Ok, length
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev key : Plan word_code project.tree-NodeId
+key = alt word_code project.tree-NodeId parse-literal-expr ExprInput
+    (leaf word_code project.tree-NodeId parse-attr (λ _ _ _ _. Unit {0}))
+
+abbrev pub Key : Evidence
+Key = Claim word_code project.tree-NodeId key_literal_or_attr key.1
+
+pub pattern_key_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    key.2 xs old new i d r → Key xs old new i d r
+pattern_key_model = prove word_code project.tree-NodeId key_literal_or_attr key
+    (λ j src s p d. key_literal_or_attr-eq_def src s p d j)
+
+abbrev entry : Domain → Plan pair ids
+entry F = keyed (leaf word_code project.tree-NodeId key_literal_or_attr key.1)
+    (leaf word_code project.tree-NodeId parse-pattern F)
+
+mod _ (p : Count) (v : Word) where
+  abbrev End : ℕ → Parser → Parser → Out → rt.tree-NodeId → Type 0
+  End i mid new r x = (r ≡ Ok (Some record { value = (Some x, project.tree-NodeId v); end = i })) × (new ≡ mid)
+
+  abbrev Save : Proof
+  Save xs old new i d r = (mid : Parser) × (out : Native) × (count p < length old.tokens) ×
+      Add old mid rt.tree-ExprContext.Load (count p) out × Passed (End i mid new r) r new mid out
+
+  abbrev k : Count → Word → model.Parser → Run (matches pair)
+  k e x = give pair ids (some record { value = (some x, v); end = e })
+
+  abbrev op : Rule
+  op src s e d = attempt word_code (matches pair) (k e) (add-name s model.ExprContext-load-con p)
+
+  abbrev any : Domain
+  any xs old i d = Unit {0}
+
+  pub save_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      Save xs old new i d r → Claim pair ids op any xs old new i d r
+  unfolding Add
+  save_model xs old new i d r h ready src s e b bytes same pos budget =
+      chain word_code (matches pair) (k e) project.tree-NodeId (view ids) h.0 new r (End i h.0 new r)
+          (add-name s model.ExprContext-load-con p) h.1 (h.3 h.2 s model.ExprContext-load-con p same refl refl) h.4
+          (λ x t st z. emit pair ids (some record { value = (some x, v); end = e }) t new r
+              (z.0 ∙ (λ j. Ok (Some record { value = (Some (project.tree-NodeId x), project.tree-NodeId v);
+                  end = pos j }))) (z.1 ∙ st))
+
+  abbrev save : Plan pair ids
+  save = (op, any, Save, save_model)
+
+abbrev attribute : Domain → Plan pair ids
+attribute F = depth pair ids (capture pair ids (λ p.
+    paired pair ids model.TokenKind-name-con model.TokenKind-equal-con
+        (followed pair ids word_code project.tree-NodeId
+            (leaf word_code project.tree-NodeId parse-pattern F) (save p))))
+
+abbrev pub Input : Domain → PairItem → Domain
+Input F mapping = (entry F).1
+Input F keyword = (attribute F).1
+
+abbrev pub Mode : Type 0
+Mode = rt.parser-pattern-PairItem
+
+abbrev pub rule : PairItem → Rule
+rule k src s p d = parse-pair_item src s p d k
+
+mod _ (C : Domain) where
+  abbrev pub Field : Proof
+  Field = Claim pair ids parse_key_value-pattern (Input (Single C) mapping)
+
+  abbrev pub Keyword : Proof
+  Keyword = Claim pair ids parse-keyword-pattern (Input (Single C) keyword)
+
+  pub key_value_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      (entry (Single C)).2 xs old new i d r → Field xs old new i d r
+  key_value_pattern_model = prove pair ids parse_key_value-pattern (entry (Single C))
+      (λ j src s p d. parse_key_value-pattern-eq_def src s p d j)
+
+  pub keyword_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      (attribute (Single C)).2 xs old new i d r → Keyword xs old new i d r
+  unfolding Add
+  keyword_pattern_model = prove pair ids parse-keyword-pattern (attribute (Single C))
+      (λ j src s p d. parse-keyword-pattern-eq_def src s p d j)
+
+  abbrev Chosen : Mode → Proof
+  Chosen rt.parser-pattern-PairItem.KeyValue = Field
+  Chosen rt.parser-pattern-PairItem.Keyword = Keyword
+
+  dispatch : (k : PairItem) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      Chosen (project.parser-pattern-PairItem k) xs old new i d r →
+      Claim pair ids (rule k) (Input (Single C) k) xs old new i d r
+  dispatch mapping = prove pair ids (rule mapping)
+      (leaf pair ids parse_key_value-pattern (Input (Single C) mapping))
+      (λ j src s p b. parse-pair_item-eq_def src s p b mapping j)
+  dispatch keyword = prove pair ids (rule keyword)
+      (leaf pair ids parse-keyword-pattern (Input (Single C) keyword))
+      (λ j src s p b. parse-pair_item-eq_def src s p b keyword j)
+
+  mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Mode) (r : Out) where
+    abbrev pub Item : Type 0
+    Item = (k : PairItem) → w ≡ project.parser-pattern-PairItem k →
+        Claim pair ids (rule k) (Input (Single C) k) xs old new i d r
+
+    pub pair_item_model : ((arm : Mode) × (v : Out) × (w ≡ arm) × (r ≡ v) × Chosen arm xs old new i d v) → Item
+    pair_item_model a k tag = dispatch k xs old new i d r
+        (subst (λ P. P) (λ j. Chosen ((sym a.2 ∙ tag) j) xs old new i d (sym a.3 j)) a.4)

@@ -1,0 +1,38 @@
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con as next, ControlFlow-break-con as stop
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use PUnit, PUnit-coded
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as step, closed-73eb0929e304 as Pair,
+    closed-8b3f377f8e74 as Residual, closed-1c7c9a184e81 as status
+use ml.SeedbedPython.Types as model
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.TokenErrors use code, flow
+from Rattle.seedbed_python.specs.Trace use Run
+from std.Path use ◌∙◌, ◌≡◌
+
+abbrev pub residual : model.Lexer → Residual → Run step
+residual s r = bind ⦃cα = status⦄ ⦃cβ = step⦄
+    (Result-from_residual (PUnit {0}) ⦃cT = PUnit-coded {0}⦄ ⦃cF = model.LexError-coded⦄ model.closed-4bf015ba2bdc r)
+    (λ v. returned ⦃cα = step⦄ (v, s))
+
+pub propagate : (s : model.Lexer) (e : model.LexError) →
+    residual s (failure e) ≡ returned ⦃cα = step⦄ (failure e, s)
+propagate s e = advance status step _ (failure e) _
+    (bind_tc_ok model.LexError model.LexError-coded model.closed-71a32647a847 status e
+        (λ x. returned ⦃cα = status⦄ (failure x)))
+
+abbrev resume : {A : Type 0} → model.Lexer → (A → Run step) → ControlFlow Residual A → Run step
+resume s k c = elim c [ next x ↦ k x | stop e ↦ residual s e ]
+
+mod _ {A : Type 0} (a : Coded A) (s : model.Lexer) (k : A → Run step) where
+  abbrev pub check : Returned A model.LexError → Run step
+  check r = bind ⦃cα = flow a⦄ ⦃cβ = step⦄ (Result-branch ⦃cT = a⦄ ⦃cE = model.LexError-coded⦄ r) (resume s k)
+
+  pub proceed : (x : A) → check (success x) ≡ k x
+  proceed x = bind_tc_ok (ControlFlow Residual A) (flow a) Pair step (next x) (resume s k)
+
+  pub reject : (e : model.LexError) → check (failure e) ≡ returned ⦃cα = step⦄ (failure e, s)
+  reject e = bind_tc_ok (ControlFlow Residual A) (flow a) Pair step (stop (failure e)) (resume s k) ∙ propagate s e

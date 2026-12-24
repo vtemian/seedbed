@@ -1,0 +1,111 @@
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-val
+from ml.Aeneas.Std.SliceDef use Slice, Slice-val
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Init.Data.List.Basic use List-filter
+from ml.Init.Prelude use List as LeanList, List-coded, List-nil-con, List-cons-con, List-map
+from ml.Proofs.Parser.Bridge use spec_tok
+from ml.Proofs.Parser.FileRust use significant, significant_tokens-eq, ends_with_eq
+from ml.SeedbedPython.FunsPart023 use significant_tokens, ends_with_end_of_file
+from ml.Spec.Actions use Spec-ends_with_end_of_file
+from ml.Spec.Peg use Spec-Tok-coded
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.ParserInput use filtered, select, start, Ends, Has
+from Rattle.seedbed_python.specs.Results use Agrees
+from native.List use length
+from native.Nat use suc-sub-suc, sub-zero
+from std.Bool use true≢false
+from std.List use List, ◌∷◌, filter_map-cons-some, filter_map-cons-none
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Tokens : Type 0
+Tokens = LeanList model.Token
+
+abbrev pub view : Tokens → List rt.token-Token
+view = project.many project.token-Token
+
+abbrev pub filter : Tokens → Tokens
+filter = List-filter ⦃cα = model.Token-coded⦄ significant
+
+abbrev Commutes : Tokens → Type 0
+Commutes xs = filtered (view xs) ≡ view (filter xs)
+
+abbrev token : model.TokenKind → model.TextRange → model.Token
+token k r = record { kind = k; range = r }
+
+cons : (k : model.TokenKind) (r : model.TextRange) (xs : Tokens) → Commutes xs →
+    Commutes (List-cons-con (token k r) xs)
+cons model.TokenKind-comment-con r xs ih =
+    filter_map-cons-none select (project.token-Token (token model.TokenKind-comment-con r)) (view xs) refl ∙ ih
+cons model.TokenKind-non_logical_newline-con r xs ih =
+    filter_map-cons-none select (project.token-Token (token model.TokenKind-non_logical_newline-con r)) (view xs) refl ∙ ih
+cons model.TokenKind-byte_order_mark-con r xs ih =
+    filter_map-cons-none select (project.token-Token (token model.TokenKind-byte_order_mark-con r)) (view xs) refl ∙ ih
+cons k r xs ih =
+    let t = project.token-Token (token k r) in
+    filter_map-cons-some select t (view xs) {b = t} refl ∙ ap (λ rest. t ∷ rest) ih
+
+pub commutes : (xs : Tokens) → Commutes xs
+commutes List-nil-con = start
+commutes (List-cons-con t xs) = cons t.kind t.range xs (commutes xs)
+
+abbrev pub values : Vec model.Token → Tokens
+values = Vec-val ⦃cα = model.Token-coded⦄
+
+abbrev pub source : Slice model.Token → Tokens
+source = Slice-val ⦃cα = model.Token-coded⦄
+
+abbrev pub Filtered : List rt.token-Token → List rt.token-Token → Type 0
+Filtered = Agrees (Vec-coded ⦃cα = model.Token-coded⦄) (λ s. view (source s)) (λ v. view (values v)) significant_tokens
+
+pub filtered_model : (xs ys : List rt.token-Token) → ys ≡ filtered xs → Filtered xs ys
+filtered_model xs ys eq m same =
+    let ts = source m in
+    let r = complete (Vec-coded ⦃cα = model.Token-coded⦄) (significant_tokens m)
+        (λ v. Eqᵖ Tokens (values v) (filter ts)) (significant_tokens-eq m) in
+    let exact = ≡ᵖ_elim Tokens (List-coded ⦃cα = model.Token-coded⦄) (values r.0) (filter ts) r.2 in
+    (r.0, r.1, eq ∙ ap filtered same ∙ commutes ts ∙ ap view (sym exact))
+
+abbrev ends : Tokens → Bool
+ends xs = Spec-ends_with_end_of_file (List-map ⦃cβ = Spec-Tok-coded⦄ spec_tok xs)
+
+abbrev Last : Tokens → model.Token → Bool → Type 0
+Last xs t b = (b ≡ true) ↔ Has (view (List-cons-con t xs)) (length (view xs)) rt.token-TokenKind.EndOfFile
+
+abbrev eof : rt.token-TokenKind → Bool
+eof rt.token-TokenKind.EndOfFile = true
+eof _ = false
+
+negative : (b : Bool) → (b ≡ true → ⊥) → b ≡ false
+negative false _ = refl
+negative true impossible = absurd (impossible refl)
+
+single : (k : model.TokenKind) (r : model.TextRange) (b : Bool) →
+    Last List-nil-con (token k r) b → b ≡ ends (List-cons-con (token k r) List-nil-con)
+single model.TokenKind-end_of_file-con r b h = h.1 refl
+single k r b h = negative b (λ eq. true≢false (sym (ap eof (h.0 eq))))
+
+last : (xs : Tokens) (t : model.Token) (b : Bool) → Last xs t b → b ≡ ends (List-cons-con t xs)
+last List-nil-con t = single t.kind t.range
+last (List-cons-con u xs) t = last xs u
+
+correct : (xs : Tokens) (b : Bool) → ((b ≡ true) ↔ Ends (view xs)) → b ≡ ends xs
+correct List-nil-con b h = negative b h.0
+correct (List-cons-con t xs) b h =
+    let n = length (view xs) in
+    last xs t b (subst (λ i. (b ≡ true) ↔ Has (view (List-cons-con t xs)) i rt.token-TokenKind.EndOfFile)
+        (suc-sub-suc n 0 ∙ sub-zero n) h)
+
+abbrev pub EndsModel : List rt.token-Token → Bool → Type 0
+EndsModel = Agrees Bool-coded (λ s. view (source s)) (λ b. b) ends_with_end_of_file
+
+pub ends_model : (xs : List rt.token-Token) (b : Bool) → ((b ≡ true) ↔ Ends xs) → EndsModel xs b
+ends_model xs b h m same =
+    let ts = source m in
+    let r = complete Bool-coded (ends_with_end_of_file m) (λ v. Eqᵖ Bool v (ends ts)) (ends_with_eq m) in
+    let exact = ≡ᵖ_elim Bool Bool-coded r.0 (ends ts) r.2 in
+    (r.0, r.1, correct ts b (subst (λ ys. (b ≡ true) ↔ Ends ys) same h) ∙ sym exact)

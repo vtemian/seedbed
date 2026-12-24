@@ -1,0 +1,256 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-len
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, Nat-Ltᵖ, Nat-dec_lt, ite
+from ml.Proofs.Parser.BoolOp use bool_operand-eq_def, bool_op-eq_def, conjunction-raw-eq_def,
+    parse-conjunction-eq_def, disjunction-raw-eq_def
+from ml.SeedbedPython.FunsPart001 use bool_separator, separator, first_item, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart022 use repeat_separated
+from ml.SeedbedPython.FunsPart023 use conjunction-raw
+from ml.SeedbedPython.FunsPart024 use bool_op, parse-inversion, parse-conjunction, disjunction-raw
+from ml.SeedbedPython.Types use Separated, Separated-and_inversion-con as ands, Separated-or_conjunction-con as ors,
+    BoolOperator, BoolOperator-And-con as both, BoolOperator-Or-con as either
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Goal, Plan, Store, Parser
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Match, NativeStep, Finish, follow, update, step
+from Rattle.seedbed_python.specs.Arena use word_code, vector_size
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Cases use Model-bool_separator, Model-separator
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Found, Act, Post, Good, Outcome, on_hit, resume
+from Rattle.seedbed_python.specs.CompoundActions use vector
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Plan as ParsePlan, Domain, Claim, depth, leaf, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.OperandCursor use first, Chain, RuleKind, Input, Rest, negated, conjoined, Conjunction
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Repeat use Repeat
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Singletons use First
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Trace use exact
+from RattleGenerated.Prelude use List, Result, Ok, Some, length, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Tag : Type 0
+Tag = rt.tree-BoolOperator
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev sep : BoolOperator → Separated
+sep both = ands
+sep either = ors
+
+abbrev rule : (op : BoolOperator) → RuleKind (sep op)
+rule both = negated
+rule either = conjoined
+
+sep_eq : (op : BoolOperator) → bool_separator op ≡ returned ⦃cα = model.Separated-coded⦄ (sep op)
+sep_eq both = refl
+sep_eq either = refl
+
+abbrev input : BoolOperator → Domain
+input op = Input (sep op) (rule op)
+
+abbrev pub Need : BoolOperator → Domain
+Need op = Chain op (sep op) (input op)
+
+abbrev call : BoolOperator → Rule
+call op src s p d = bool_op src s p d op
+
+abbrev Contract : Type 1
+Contract = List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+
+abbrev Check : (BoolOperator → Rule) → (BoolOperator → Domain) → Contract
+Check fn P xs old new i d tag r = (op : BoolOperator) → tag ≡ project.tree-BoolOperator op →
+    P op xs old i d → Exact (fn op) xs old new i d r
+
+abbrev pub Operand : Contract
+Operand = Check first input
+
+abbrev pub Logical : Contract
+Logical = Check call Need
+
+abbrev pub Both : Evidence
+Both = Claim word_code project.tree-NodeId conjunction-raw (Need both)
+
+abbrev pub Either : Evidence
+Either = Claim word_code project.tree-NodeId disjunction-raw (Need either)
+
+abbrev pub And : Evidence
+And = Claim word_code project.tree-NodeId parse-conjunction Conjunction
+
+pub bool_child : (xs : List ℕ) (old new : Parser) (i d : ℕ) (tag : Tag) (r : NativeStep) →
+    (tag ≡ rt.tree-BoolOperator.And → input both xs old i d → Exact parse-inversion xs old new i d r) ×
+    (tag ≡ rt.tree-BoolOperator.Or → And xs old new i d r) → Operand xs old new i d tag r
+bool_child xs old new i d tag r h both eq ready src s p b bytes same pos budget =
+    let a = h.0 eq ready src s p b bytes same pos budget in
+    (a.0, bool_operand-eq_def src s p b both ∙ a.1, a.2)
+bool_child xs old new i d tag r h either eq ready src s p b bytes same pos budget =
+    let a = h.1 eq ready src s p b bytes same pos budget in
+    (a.0, bool_operand-eq_def src s p b either ∙ a.1, a.2)
+
+abbrev close : Tag → ℕ → ℕ → rt.tree-NodeList → Goal
+close w i e ids mid new r = Finish mid new (rt.tree-NodeKind.Expr (rt.tree-Expr.BoolOp w ids)) i e r
+
+abbrev build : (op : BoolOperator) (p : Count) (q : model.Sequence) →
+    Plan (Store (project.parser-Sequence q).items (close (project.tree-BoolOperator op) (count p) (count q.end)))
+unfolding Finish
+build op p q = vector q.items (close (project.tree-BoolOperator op) (count p) (count q.end)) (λ ids.
+    let k = model.NodeKind-Expr-con (model.Expr-bool_op-con op ids) in
+    (λ s. finish s k p q.end, λ s old new r same h. h s k p q.end same refl refl refl))
+
+abbrev Kept : Hit → Parser → Parser → NativeStep → Type 0
+Kept h old new r = (r ≡ Ok (Some h)) × (new ≡ old)
+
+abbrev After : Tag → ℕ → Hit → Parser → NativeStep → Parser → Seq → Type 0
+After w i h new r last q = ((length q.items < 2) × Kept h last new r) ⊎
+    ((2 ≤ length q.items) × Store q.items (close w i q.end) last new r)
+
+abbrev keep : Match → model.Parser → Run match_code
+keep v s = returned ⦃cα = state_code step_code⦄ (success v, s)
+
+mod _ (op : BoolOperator) (p : Count) (x : Found) where
+  abbrev end_step : Match → model.Sequence → model.Parser → Run match_code
+  end_step v q s =
+      let n = count (Vec-len ⦃cα = word_code⦄ q.items) in
+      ite (Nat-Ltᵖ n 2) ⦃h = Nat-dec_lt n 2⦄ (keep v s) ((build op p q).0 s)
+
+  complete : (new : Parser) (r : NativeStep) (last : Parser) (q : model.Sequence) (s : model.Parser) →
+      last ≡ project.parser-Parser s → After (project.tree-BoolOperator op) (count p)
+        (project.parser-Hit project.tree-NodeId x) new r last (project.parser-Sequence q) →
+      Agrees match_code hit (end_step (some x) q s) r new
+  complete new r last q s same h =
+      let n = count (Vec-len ⦃cα = word_code⦄ q.items) in
+      let eq = vector_size word_code project.tree-NodeId q.items in
+      let op_code = Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄ in
+      let yes = keep (some x) s in
+      let no = build op p q in
+      elim h [
+        | inl a ↦ ((success (some x), s),
+            ite-eq_left (Nat-Ltᵖ n 2) (Nat-dec_lt n 2) (to_lt n 2 (grind only (eq, a.0)))
+                (Run match_code) op_code yes (no.0 s), λ j. (a.1.0 j, (a.1.1 ∙ same) j))
+        | inr a ↦
+            let z = no.1 s last new r same a.1 in
+            (z.0, ite-eq_right (Nat-Ltᵖ n 2) (Nat-dec_lt n 2)
+                (λ lt. absurd (grind only (eq, a.0, from_lt n 2 lt))) (Run match_code) op_code yes (no.0 s) ∙ z.1, z.2)
+      ]
+
+abbrev Collect : List ℕ → Parser → ℕ → ℕ → Tag → NativeStep → Parser → Hit → rt.parser-Separated → Type 0
+Collect xs new i d w r mid h k = (seed : Seq) × (last : Parser) × (out : Result Seq rt.error-ParseError) ×
+    First h.value h.end seed × Repeat xs mid d k seed last out × Passed (After w i h new r last) r new last out
+
+abbrev Test : List ℕ → Parser → ℕ → ℕ → Tag → NativeStep → Post
+Test xs new i d w r mid h = (k : rt.parser-Separated) × (t : rt.token-TokenKind) × Model-bool_separator w k ×
+    Model-separator k t × (((Has mid.tokens h.end t) × Collect xs new i d w r mid h k) ⊎
+      (¬ Has mid.tokens h.end t × Kept h mid new r))
+
+abbrev Ready : BoolOperator → List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+Ready op xs new i d r mid h = Test xs new i d (project.tree-BoolOperator op) r mid h ×
+    ((t : rt.token-TokenKind) → Model-separator (project.parser-Separated (sep op)) t →
+      Has mid.tokens h.end t → Rest (sep op) (input op) xs mid h.end d)
+
+mod _ (src : Bytes) (p b : Count) (op : BoolOperator) where
+  abbrev rest : model.Parser → Match → Found → Separated → model.Sequence → Run match_code
+  rest s v x k q = attempt model.Sequence-coded match_code (end_step op p x v) (repeat_separated src s b k q)
+
+  abbrev start : model.Parser → Match → Found → Separated → Run match_code
+  start s v x k = bind ⦃cα = model.Sequence-coded⦄ ⦃cβ = state_code step_code⦄
+      (first_item x.value x.end) (rest s v x k)
+
+  abbrev test : model.Parser → Match → Found → Separated → model.TokenKind → Run match_code
+  test s v x k t = choose (state_code step_code) s x.end t (start s v x k) (keep v s)
+
+  abbrev check : model.Parser → Match → Found → Separated → Run match_code
+  check s v x k = bind ⦃cα = model.TokenKind-coded⦄ ⦃cβ = state_code step_code⦄ (separator k) (test s v x k)
+
+  abbrev run : model.Parser → Match → Found → Run match_code
+  run s v x = bind ⦃cα = model.Separated-coded⦄ ⦃cβ = state_code step_code⦄ (bool_separator op) (check s v x)
+
+  abbrev act : Act
+  act s x = run s (some x) x
+
+  abbrev original : Match → model.Parser → Run match_code
+  original v s = elim v as (λ _. Run match_code) [ none ↦ miss s | some x ↦ run s v x ]
+
+  restore : (v : Match) (s : model.Parser) → original v s ≡ resume act v s
+  restore none s = refl
+  restore (some x) s = refl
+
+  good : (new : Parser) (r : NativeStep) → Good act (Ready op (source src) new (count p) (count b) r) new r
+  good new r mid s x same h =
+      let k = sep op in
+      let v = some x in
+      let a = h.0 in
+      let tag = exact model.Separated-coded project.parser-Separated (bool_separator op) a.0 (a.2 op refl) k (sep_eq op) in
+      let token = a.3 k tag in
+      let c = state_code step_code in
+      let z = pick c s x.end token.0 (start s v x k) (keep v s) (update step) (r, new)
+          (λ yes.
+            let proof = coe 1 0 (j. Has (same j).tokens (count x.end) (token.2 j)) yes in
+            let ready = h.1 a.1 (subst (λ w. Model-separator w a.1) tag a.3) proof in
+            elim a.4 [
+              | inr absent ↦ absurd (absent.0 proof)
+              | inl ok ↦
+                  let q = ok.1 in
+                  let seed = q.3.1 x.value x.end refl refl in
+                  let loop = q.4.2 k tag (rule op)
+                      (subst (λ i. Rest k (input op) (source src) mid i (count b)) (λ j. (sym q.3.0 j).end) ready)
+                      src s b seed.0 refl same refl seed.2 in
+                  let out = chain model.Sequence-coded match_code (end_step op p x v) project.parser-Sequence hit
+                      q.1 new r (After (project.tree-BoolOperator op) (count p) (project.parser-Hit project.tree-NodeId x)
+                          new r q.1) _ q.2 loop q.5 (complete op p x new r q.1) in
+                  (out.0, follow model.Sequence-coded c _ seed.0 (rest s v x k) _ seed.1 out.1, out.2)
+            ])
+          (λ no. elim a.4 [
+            | inl ok ↦ absurd (no (coe 0 1 (j. Has (same j).tokens (count x.end) (token.2 j)) ok.0))
+            | inr absent ↦ ((success v, s), refl, λ j. (absent.1.0 j, (absent.1.1 ∙ same) j))
+          ]) in
+      (z.0, follow model.Separated-coded c _ k (check s v x) _ (sep_eq op)
+          (follow model.TokenKind-coded c _ token.0 (test s v x k) _ token.1 z.1), z.2)
+
+pub logical_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (tag : Tag) (r : NativeStep) →
+    ((mid : Parser) × (v : NativeStep) × Operand xs old mid i d tag v ×
+        Outcome (Test xs new i d tag r) mid new r v) → Logical xs old new i d tag r
+unfolding Add Finish
+logical_model xs old new i d tag r h op eq ready src s p b bytes same pos budget =
+    let left = h.2 op eq ready.0 in
+    let next : Outcome (Ready op xs new i d r) h.0 new r h.1 = elim h.3 [
+      | inl failure ↦ inl failure
+      | inr ok ↦ inr (elim ok [
+          | inl missed ↦ inl missed
+          | inr found ↦ inr (found.0, found.1, (subst (λ w. Test xs new i d w r h.0 found.0) eq found.2,
+              ready.1 h.0 found.0 (subst (Exact (first op) xs old h.0 i d) found.1 left)))
+        ])
+    ] in
+    let extra = coe 0 1 (j. Outcome (Ready op (bytes j) new (pos j) (budget j) r) h.0 new r h.1) next in
+    let a = on_hit (act src p b op) (Ready op (source src) new (count p) (count b) r)
+        h.0 new r h.1 (first op src s p b) (left src s p b bytes same pos budget) extra (good src p b op new r) in
+    (a.0, bool_op-eq_def src s p b op ∙
+        (λ j. attempt match_code match_code (λ v t. restore src p b op v t j) (first op src s p b)) ∙ a.1, a.2)
+
+pub and_body : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Logical xs old new i d rt.tree-BoolOperator.And r → Both xs old new i d r
+and_body xs old new i d r h = subst (λ f. Claim word_code project.tree-NodeId f (Need both) xs old new i d r)
+    (sym (λ j src s p b. conjunction-raw-eq_def src s p b j)) (h both refl)
+
+pub or_body : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Logical xs old new i d rt.tree-BoolOperator.Or r → Either xs old new i d r
+or_body xs old new i d r h = subst (λ f. Claim word_code project.tree-NodeId f (Need either) xs old new i d r)
+    (sym (λ j src s p b. disjunction-raw-eq_def src s p b j)) (h either refl)
+
+abbrev descend : ParsePlan word_code project.tree-NodeId
+descend = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId conjunction-raw (Need both))
+
+pub and_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    descend.2 xs old new i d r → And xs old new i d r
+and_entry = prove word_code project.tree-NodeId parse-conjunction descend (λ j src s p b. parse-conjunction-eq_def src s p b j)

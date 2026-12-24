@@ -1,0 +1,68 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
+from ml.SeedbedPython.FunsPart023 use parenthesized_target
+from ml.SeedbedPython.FunsPart024 use attribute-target, subscript-target, parse_t_primary, tuple-target,
+    del_parenthesized, del_tuple, star_targets_several, single-star-target, starred-target
+from ml.SeedbedPython.Types use Memoized-target_with_star_atom-con as store_key, Memoized-del_target-con as del_key,
+    Memoized-star_target-con as star_key, ExprContext, ExprContext-store-con as store, ExprContext-del-con as del
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.ChildNode use Hit, Exact
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.ColdMemo use Ready
+from Rattle.seedbed_python.specs.CommaLoop use Spec, target, deleting, Rest, using
+from Rattle.seedbed_python.specs.DisplayInput use before, descend, open_at
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.FreshMemo use Enabled
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PrimaryTail use NextAt
+from Rattle.seedbed_python.specs.TargetStart use Input, index
+from RattleGenerated.Prelude use Ok, None, Some
+
+abbrev pub Family : Type 1
+Family = Domain × Domain × Domain
+
+abbrev pub base : Family
+base = ((λ xs old i d. Ready old i d store_key), (λ xs old i d. Ready old i d del_key), λ _ _ _ _. ⊥)
+
+abbrev pub elements : ℕ → Family → Domain
+elements zero v = λ xs old i d. Ready old i d star_key
+elements (suc n) v = v.2
+
+abbrev series : Spec → Domain → Domain
+series g F xs old i d = F xs old i d × ((mid : Parser) (h : Hit) →
+    Exact g.0 xs old mid i d (Ok (Some h)) → Rest (using g F) xs mid h.end d)
+
+abbrev pub targets : Domain → Domain
+targets S = descend (before single-star-target S (series target S))
+
+abbrev tuple : Domain → Domain
+tuple S = descend (λ xs old i d. series target S xs old i d × ((mid : Parser) →
+    Model vector values star_targets_several xs old mid i d (Ok None) → S xs mid i d))
+
+abbrev writing : Domain → Domain → Domain
+writing W S = descend (λ xs old i d. ¬ Has old.tokens i rt.Name →
+    before parenthesized_target (open_at rt.Lpar W)
+      (before tuple-target (open_at rt.Lpar (tuple S)) (open_at rt.Lsqb (descend (series target S)))) xs old i d)
+
+abbrev removal : Domain → Domain
+removal D =
+    let items = descend (series deleting D) in
+    descend (λ xs old i d. ¬ Has old.tokens i rt.Name →
+      before del_parenthesized (open_at rt.Lpar D)
+        (before del_tuple (open_at rt.Lpar items) (open_at rt.Lsqb items)) xs old i d)
+
+abbrev members : ExprContext → Domain × Domain → ℕ → Domain → Domain
+members k P n atom =
+    let primary = Input P n in
+    before (λ src s p b. attribute-target src s p b k) primary
+        (before (λ src s p b. subscript-target src s p b k) (NextAt parse_t_primary primary (index P.0)) atom)
+
+abbrev pub Need : Domain → Domain
+Need F xs old i d = Has old.tokens i rt.Star → ¬ Has old.tokens (i + 1) rt.Star → F xs old (i + 1) d
+
+abbrev pub advance : Domain × Domain → ℕ → Family → Family
+advance P n v =
+    let w = Enabled store_key (members store P n (writing v.0 (elements n v))) in
+    (w, Enabled del_key (members del P n (removal v.1)), Enabled star_key (before starred-target (Need v.2) w))

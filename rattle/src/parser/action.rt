@@ -9,19 +9,43 @@ use crate::tree::{
     NodeId, NodeKind, NodeList, OptionalNodeList,
 };
 
-pub(super) fn node_range(state: &Parser, start: usize, end: usize) -> TextRange {
+ghost { use Rattle.seedbed_python.specs.Statements as statements };
+ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+
+#[total]
+pub(super) fn node_range(state: &Parser, start: usize, end: usize) -> TextRange
+    ensures {
+        (result.start ≡ input.begin state.now.tokens start) ×
+        input.EndOffset state.now.tokens start end result.end
+    }
+{
     TextRange {
         start: start_offset(state, start),
         end: end_offset(state, start, end),
     }
 }
 
+#[total]
 pub(super) fn add_node(
     state: &mut Parser,
     kind: NodeKind,
     start: usize,
     end: usize,
-) -> Result<NodeId, ParseError> {
+) -> Result<NodeId, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    ensures lists { state.new.arena.lists ≡ state.old.arena.lists }
+    ensures appended {
+        (id : types.tree-NodeId) → result ≡ Ok id →
+            length state.new.arena.nodes ≡ length state.old.arena.nodes + 1
+    }
+    ensures span {
+        (id : types.tree-NodeId) → result ≡ Ok id →
+            statements.Span state.old.tokens state.new.arena id start end
+    }
+    ensures {
+        (id : types.tree-NodeId) → result ≡ Ok id → statements.Last state.new.arena.nodes id kind
+    }
+{
     let range = node_range(state, start, end);
     state.arena.push(Node { kind, range })
 }
@@ -30,13 +54,21 @@ pub(super) fn add_name(
     state: &mut Parser,
     ctx: ExprContext,
     pos: usize,
-) -> Result<NodeId, ParseError> {
+) -> Result<NodeId, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
+{
     let range = node_range(state, pos, pos + 1);
     let kind = NodeKind::Expr(Expr::Name { id: range, ctx });
     state.arena.push(Node { kind, range })
 }
 
-pub(super) fn add_constant(state: &mut Parser, literal: LiteralKind, pos: usize) -> Step<NodeId> {
+pub(super) fn add_constant(state: &mut Parser, literal: LiteralKind, pos: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
+{
     let range = node_range(state, pos, pos + 1);
     push_constant(
         state,
@@ -48,37 +80,78 @@ pub(super) fn add_constant(state: &mut Parser, literal: LiteralKind, pos: usize)
     )
 }
 
-pub(super) fn add_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<NodeId> {
+pub(super) fn add_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            hit.end ≡ pos + 1
+    }
+{
     let range = node_range(state, pos, pos + 1);
     let kind = number_kind(source, range);
     push_constant(state, Literal { range, kind }, pos)
 }
 
-fn push_constant(state: &mut Parser, value: Literal, pos: usize) -> Step<NodeId> {
+fn push_constant(state: &mut Parser, value: Literal, pos: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            hit.end ≡ pos + 1
+    }
+{
     let range = value.range;
     let kind = NodeKind::Expr(Expr::Constant { value, kind: None });
     let node = state.arena.push(Node { kind, range })?;
     matched(node, pos + 1)
 }
 
-pub(super) fn add_list(state: &mut Parser, items: &[NodeId]) -> Result<NodeList, ParseError> {
+#[total]
+pub(super) fn add_list(state: &mut Parser, items: &[NodeId]) -> Result<NodeList, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    ensures {
+        let lists = state.old.arena.lists in
+        let n = length lists in
+        elim result [
+          | Ok span ↦ (span.start ≡ n) × (span.len ≡ length items.now) ×
+              (n + length items.now < 4294967296) ×
+              (state.new ≡ record state.old {
+                  arena = record state.old.arena { lists = lists ++ items.now }
+              })
+          | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ n + length items.now) ×
+              (state.new ≡ record state.old {
+                  arena = record state.old.arena { lists = lists ++ take (4294967296 - n) items.now }
+              })
+        ]
+    }
+{
     state.arena.push_list(items)
 }
 
+#[total]
 pub(super) fn add_optional_list(
     state: &mut Parser,
     items: &[Option<NodeId>],
-) -> Result<OptionalNodeList, ParseError> {
+) -> Result<OptionalNodeList, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     state.arena.push_optional_list(items)
 }
 
+#[total]
 pub(super) fn add_cmp_operators(
     state: &mut Parser,
     items: &[CmpOperator],
-) -> Result<CmpOperatorList, ParseError> {
+) -> Result<CmpOperatorList, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     state.arena.push_cmp_operators(items)
 }
 
+#[total]
 fn number_kind(source: &[u8], range: TextRange) -> LiteralKind {
     if range.end <= range.start || range.end > source.len() {
         return LiteralKind::Int;
@@ -105,6 +178,7 @@ fn number_kind(source: &[u8], range: TextRange) -> LiteralKind {
     LiteralKind::Int
 }
 
+#[total]
 fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool {
     let mut index = start;
     while index < end && index < source.len() {
@@ -117,17 +191,37 @@ fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool {
     false
 }
 
-pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId> {
+#[total]
+pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    ensures lists { state.new.arena.lists ≡ state.old.arena.lists }
+    ensures appended {
+        (value : Option (types.parser-Hit types.tree-NodeId)) → result ≡ Ok value →
+            length state.new.arena.nodes ≡ length state.old.arena.nodes + 1
+    }
+    ensures span {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            statements.Span state.old.tokens state.new.arena hit.value start end
+    }
+    ensures {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ end) × statements.Last state.new.arena.nodes hit.value kind
+    }
+    ensures found { ¬ (result ≡ Ok None) }
+{
     let node = add_node(state, kind, start, end)?;
     matched(node, end)
 }
 
+#[total]
 pub(super) fn finish_solid(
     state: &mut Parser,
     kind: NodeKind,
     start: usize,
     end: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let range = TextRange {
         start: start_offset(state, start),
         end: last_solid_end(state, end, start),
@@ -136,22 +230,29 @@ pub(super) fn finish_solid(
     matched(node, end)
 }
 
-pub(super) fn store_name(state: &mut Parser, pos: usize) -> Result<NodeId, ParseError> {
+pub(super) fn store_name(state: &mut Parser, pos: usize) -> Result<NodeId, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
+{
     add_name(state, ExprContext::Store, pos)
 }
 
+#[total]
 pub(super) fn singleton_seq(node: NodeId) -> Vec<NodeId> {
     let mut items = Vec::new();
     items.push(node);
     items
 }
 
+#[total]
 pub(super) fn singleton_range(range: TextRange) -> Vec<TextRange> {
     let mut items = Vec::new();
     items.push(range);
     items
 }
 
+#[total]
 pub(super) fn seq_extend(items: Vec<NodeId>, more: &[NodeId]) -> Vec<NodeId> {
     let mut items = items;
     let mut index = 0;
@@ -162,6 +263,7 @@ pub(super) fn seq_extend(items: Vec<NodeId>, more: &[NodeId]) -> Vec<NodeId> {
     items
 }
 
+#[total]
 pub(super) fn seq_insert_in_front(first: NodeId, rest: &[NodeId]) -> Vec<NodeId> {
     seq_extend(singleton_seq(first), rest)
 }
@@ -176,9 +278,10 @@ pub(super) enum Shape {
 pub(crate) fn widen(value: u32) -> usize
     ensures { result ≡ value }
 {
-    usize::try_from(value).unwrap_or(usize::MAX)
+    value as usize
 }
 
+#[total]
 pub(super) fn shape_of(state: &Parser, id: NodeId) -> Shape {
     let index = widen(id.0);
     if index >= state.arena.nodes.len() {
@@ -199,6 +302,7 @@ pub(super) fn shape_of(state: &Parser, id: NodeId) -> Shape {
     Shape::Other
 }
 
+#[total]
 pub(super) fn template_list(state: &Parser, id: NodeId) -> Option<NodeList> {
     let index = widen(id.0);
     if index >= state.arena.nodes.len() {
@@ -210,6 +314,7 @@ pub(super) fn template_list(state: &Parser, id: NodeId) -> Option<NodeList> {
     None
 }
 
+#[total]
 pub(super) fn list_items(state: &Parser, list: NodeList) -> Vec<NodeId> {
     let start = widen(list.start);
     let count = widen(list.len);
@@ -222,19 +327,25 @@ pub(super) fn list_items(state: &Parser, list: NodeList) -> Vec<NodeId> {
     items
 }
 
+#[total]
 pub(super) fn add_with_range(
     state: &mut Parser,
     kind: NodeKind,
     range: TextRange,
-) -> Result<NodeId, ParseError> {
+) -> Result<NodeId, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     state.arena.push(Node { kind, range })
 }
 
+#[total]
 pub(super) fn add_literal(
     state: &mut Parser,
     literal: Literal,
     unicode: Option<Literal>,
-) -> Result<NodeId, ParseError> {
+) -> Result<NodeId, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let kind = NodeKind::Expr(Expr::Constant {
         value: literal,
         kind: unicode,
@@ -242,6 +353,7 @@ pub(super) fn add_literal(
     add_with_range(state, kind, literal.range)
 }
 
+#[total]
 pub(super) fn node_start(state: &Parser, id: NodeId) -> usize {
     let index = widen(id.0);
     if index >= state.arena.nodes.len() {
@@ -250,6 +362,7 @@ pub(super) fn node_start(state: &Parser, id: NodeId) -> usize {
     state.arena.nodes[index].range.start
 }
 
+#[total]
 pub(super) fn node_text_range(state: &Parser, id: NodeId) -> TextRange {
     let index = widen(id.0);
     if index >= state.arena.nodes.len() {
@@ -266,10 +379,12 @@ pub(super) struct ArgumentParts {
     pub(super) star_etc: Option<StarEtc>,
 }
 
+#[total]
 pub(super) fn name_default_pair(arg: NodeId, value: Option<NodeId>) -> NameDefaultPair {
     NameDefaultPair { arg, value }
 }
 
+#[total]
 pub(super) fn slash_with_default(
     plain_names: Vec<NodeId>,
     names_with_defaults: Vec<NameDefaultPair>,
@@ -280,6 +395,7 @@ pub(super) fn slash_with_default(
     }
 }
 
+#[total]
 pub(super) fn star_etc(
     vararg: Option<NodeId>,
     kwonlyargs: Vec<NameDefaultPair>,
@@ -292,6 +408,7 @@ pub(super) fn star_etc(
     }
 }
 
+#[total]
 pub(super) fn empty_parts() -> ArgumentParts {
     ArgumentParts {
         slash_without_default: Vec::new(),
@@ -302,6 +419,7 @@ pub(super) fn empty_parts() -> ArgumentParts {
     }
 }
 
+#[total]
 pub(super) fn pair_names(pairs: &[NameDefaultPair]) -> Vec<NodeId> {
     let mut names = Vec::new();
     let mut index = 0;
@@ -312,6 +430,7 @@ pub(super) fn pair_names(pairs: &[NameDefaultPair]) -> Vec<NodeId> {
     names
 }
 
+#[total]
 pub(super) fn pair_defaults(pairs: &[NameDefaultPair]) -> Vec<NodeId> {
     let mut values = Vec::new();
     let mut index = 0;
@@ -325,6 +444,7 @@ pub(super) fn pair_defaults(pairs: &[NameDefaultPair]) -> Vec<NodeId> {
     values
 }
 
+#[total]
 pub(super) fn pair_optional_defaults(pairs: &[NameDefaultPair]) -> Vec<Option<NodeId>> {
     let mut values = Vec::new();
     let mut index = 0;
@@ -335,6 +455,7 @@ pub(super) fn pair_optional_defaults(pairs: &[NameDefaultPair]) -> Vec<Option<No
     values
 }
 
+#[total]
 fn split_slash(
     without_default: Vec<NodeId>,
     with_default: Option<SlashWithDefault>,
@@ -351,12 +472,15 @@ fn split_slash(
     }
 }
 
+#[total]
 pub(super) fn make_arguments(
     state: &mut Parser,
     parts: ArgumentParts,
     start: usize,
     end: usize,
-) -> Result<NodeId, ParseError> {
+) -> Result<NodeId, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let ArgumentParts {
         slash_without_default,
         slash_with_default,
@@ -393,7 +517,10 @@ pub(super) fn make_arguments(
     add_node(state, kind, start, end)
 }
 
-pub(super) fn empty_arguments(state: &mut Parser, pos: usize) -> Result<NodeId, ParseError> {
+#[total]
+pub(super) fn empty_arguments(state: &mut Parser, pos: usize) -> Result<NodeId, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     make_arguments(state, empty_parts(), pos, pos)
 }
 
@@ -402,7 +529,11 @@ pub(super) fn add_annotated_arg(
     pos: usize,
     annotation: Option<NodeId>,
     end: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
+{
     let name = node_range(state, pos, pos + 1);
     let kind = NodeKind::Arg(Arg {
         arg: name,
@@ -412,7 +543,11 @@ pub(super) fn add_annotated_arg(
     finish(state, kind, pos, end)
 }
 
-pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId> {
+pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
+{
     let name = node_range(state, pos, pos + 1);
     let kind = NodeKind::Arg(Arg {
         arg: name,

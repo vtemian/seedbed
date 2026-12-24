@@ -1,0 +1,293 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con as next, ControlFlow-break-con as stop
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use Usize-max
+from ml.Aeneas.Std.Slice use Slice-len
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt, PUnit-coded
+from ml.SeedbedPython.FunsPart023 use strings_closed, ends_inside_a_line, seedbed_python-lexer-push as push,
+    zero-column, lex_dedents, seedbed_python-lexer-finish as finish
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+use Rattle.seedbed_python.specs.Contexts as contexts
+use Rattle.seedbed_python.specs.Dedents as dedents
+use Rattle.seedbed_python.specs.Implicit as implicit
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.ByteTests use byte, source
+from Rattle.seedbed_python.specs.Capacity use token_room
+from Rattle.seedbed_python.specs.Comments use byte_code, raw
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.DedentLoop use Reserve
+from Rattle.seedbed_python.specs.Emission use Push, Room, added
+from Rattle.seedbed_python.specs.EndMarker use Clean, Done, implicit_line, complete
+from Rattle.seedbed_python.specs.Items use slice_size
+from Rattle.seedbed_python.specs.LexerStart use column
+from Rattle.seedbed_python.specs.Restore use Fits
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.TokenErrors use Native, Run, tokens, observe, failed, propagate, proceed, residual,
+    error, passed
+from Rattle.seedbed_python.specs.Trace use split, OnReturn, exact
+from RattleGenerated.Prelude use List, length, Ok, Err, inl, inr
+from std.Logic use ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub end : Bytes → Count
+end src = Slice-len ⦃cα = byte_code⦄ src
+
+abbrev State : Type 0
+State = Computation model.Lexer ⦃cα = model.Lexer-coded⦄
+
+abbrev extra : model.Lexer → Count → Bool → State
+extra s i b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+    (push s model.TokenKind-non_logical_newline-con i i) (returned ⦃cα = model.Lexer-coded⦄ s)
+
+abbrev line : Bytes → model.Lexer → Bool → State
+line src s b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+    (push s model.TokenKind-newline-con (end src) (end src))
+    (bind ⦃cα = Bool-coded⦄ ⦃cβ = model.Lexer-coded⦄ (ends_inside_a_line src) (extra s (end src)))
+
+abbrev pub Line : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Line xs old mid =
+    ((old.line_has_token ≡ true) × Push old mid rt.Newline (length xs) (length xs)) ⊎
+    ((old.line_has_token ≡ false) ×
+        ((implicit.Exact xs true × Push old mid rt.NonLogicalNewline (length xs) (length xs) ×
+            (mid ≡ added old rt.NonLogicalNewline (length xs) (length xs))) ⊎
+         (implicit.Exact xs false × (mid ≡ old))))
+
+abbrev CanWrite : rt.lexer-Lexer → State → Type 0
+CanWrite old op = Room old ⊎ ((v : model.Lexer) × (op ≡ returned ⦃cα = model.Lexer-coded⦄ v))
+
+writing : (old : rt.lexer-Lexer) (s : model.Lexer) (i : Count) (k : model.TokenKind) (op : State) →
+    old ≡ project.lexer-Lexer s → CanWrite old op → op ≡ push s k i i → Room old
+writing old s i k op state (inl room) path = room
+writing old s i k op state (inr run) path = grind only (state, token_room s k i i run.0 (sym path ∙ run.1))
+
+newline : (xs : List ℕ) (old mid : rt.lexer-Lexer) (src : Bytes) (s : model.Lexer) →
+    Line xs old mid → CanWrite old (line src s s.line_has_token) →
+    xs ≡ source src → old ≡ project.lexer-Lexer s → length xs ≡ count (end src) →
+    Returns model.Lexer-coded project.lexer-Lexer (line src s s.line_has_token) mid
+unfolding Push implicit.Exact
+newline xs old mid src s h room same state size =
+    let i = end src in
+    let flag = ap (λ (a : rt.lexer-Lexer). a.line_has_token) state in
+    elim h [
+      | inl logical ↦
+          let path = ap (line src s) (sym flag ∙ logical.0) in
+          let space = writing old s i model.TokenKind-newline-con _ state room path in
+          let p = logical.1 space s model.TokenKind-newline-con i i state refl size size in
+          (p.0, path ∙ p.1, p.2)
+      | inr quiet ↦
+          let start = ap (line src s) (sym flag ∙ quiet.0) in
+          elim quiet.1 [
+            | inl add ↦
+                let t = add.0 src same in
+                let path = start ∙ advance Bool-coded model.Lexer-coded (ends_inside_a_line src) t.0 (extra s i) t.1 ∙
+                    ap (extra s i) (sym t.2) in
+                let space = writing old s i model.TokenKind-non_logical_newline-con _ state room path in
+                let p = add.1 space s model.TokenKind-non_logical_newline-con i i state refl size size in
+                (p.0, path ∙ p.1, p.2)
+            | inr skip ↦
+                let t = skip.0 src same in
+                (s, start ∙ advance Bool-coded model.Lexer-coded (ends_inside_a_line src) t.0 (extra s i) t.1 ∙
+                    ap (extra s i) (sym t.2), skip.1 ∙ state)
+          ]
+    ]
+
+abbrev eof : Count → model.Lexer → Run
+eof i s = bind ⦃cα = model.Lexer-coded⦄ ⦃cβ = tokens⦄ (push s model.TokenKind-end_of_file-con i i)
+    (λ t. returned ⦃cα = tokens⦄ (success t.tokens))
+
+abbrev branch : Count → model.Lexer → model.closed-a41e48a479dd → Run
+branch i s cf = elim cf [
+  | next _ ↦ eof i s
+  | stop a ↦ Result-from_residual _ ⦃cT = model.closed-edbd47e961e3⦄ ⦃cF = model.LexError-coded⦄
+        model.closed-4bf015ba2bdc a
+]
+
+abbrev resume : Count → model.closed-73eb0929e304 → Run
+resume i v = bind ⦃cα = model.closed-61a308bdb7f1⦄ ⦃cβ = tokens⦄
+    (Result-branch ⦃cT = PUnit-coded {0}⦄ ⦃cE = model.LexError-coded⦄ v.0) (branch i v.1)
+
+abbrev pub Last : rt.lexer-Lexer → ℕ → checked.Native → Native → Type 0
+Last t n d r =
+    ((e : rt.error-LexError) × (d ≡ Err e) × (r ≡ Err e)) ⊎
+    ((u : rt.lexer-Lexer) × (d ≡ Ok tt) × Push t u rt.EndOfFile n n × (r ≡ Ok u.tokens) ×
+        (u ≡ added t rt.EndOfFile n n))
+
+abbrev Ran : Run → Type 0
+Ran op = (v : model.closed-00febc3eacdf) × (op ≡ returned ⦃cα = tokens⦄ v)
+
+last : (t : rt.lexer-Lexer) (n : ℕ) (d : checked.Native) (r : Native)
+    (s : model.Lexer) (i : Count) (v : model.closed-71a32647a847) →
+    Last t n d r → (Room t ⊎ Ran (resume i (v, s))) →
+    t ≡ project.lexer-Lexer s → n ≡ count i → d ≡ checked.view v →
+    Returns tokens observe (resume i (v, s)) r
+unfolding Push
+last t n d r s i (failure e) (inl bad) room state size eq =
+    let same : bad.0 ≡ project.error-LexError e = grind only (bad.1, eq) in
+    (failure e, bind_tc_ok model.closed-a41e48a479dd model.closed-61a308bdb7f1 model.closed-00febc3eacdf tokens
+        (stop (failure e)) (branch i s) ∙ residual e, bad.2 ∙ ap Err same)
+last t n d r s i (failure e) (inr ok) room state size eq = absurd (grind only (ok.1, eq))
+last t n d r s i (success u) (inl bad) room state size eq = absurd (grind only (bad.1, eq))
+last t n d r s i (success u) (inr ok) room state size eq =
+    let path = bind_tc_ok model.closed-a41e48a479dd model.closed-61a308bdb7f1 model.closed-00febc3eacdf
+        tokens (next u) (branch i s) in
+    let k = model.TokenKind-end_of_file-con in
+    let space : Room t = elim room [
+      | inl reserved ↦ reserved
+      | inr run ↦
+          let q = split model.Lexer-coded tokens (push s k i i)
+              (λ z. returned ⦃cα = tokens⦄ (success z.tokens)) run.0 (sym path ∙ run.1) in
+          grind only (state, token_room s k i i q.0 q.1)
+    ] in
+    let p = ok.2 space s k i i state refl size size in
+    (success p.0.tokens, path ∙ follow model.Lexer-coded tokens _ p.0 _ _ p.1 refl,
+        ok.3 ∙ ap (λ (a : rt.lexer-Lexer). Ok a.tokens) p.2)
+
+abbrev pub Tail : List ℕ → rt.lexer-Lexer → Native → Type 0
+Tail xs old r = (old.depth ≡ 0) × (mid : rt.lexer-Lexer) × (t : rt.lexer-Lexer) × (d : checked.Native) ×
+    Line xs old mid × ((Fits old → Fits mid) × (length mid.tokens ≤ length old.tokens + 1) × mid.levels ≤ old.levels) ×
+    dedents.Checked mid t (project.lexer-indentation-Column column) (length xs) d × Last t (length xs) d r
+
+abbrev flush : Count → model.Lexer → model.Column → Run
+flush i t c = bind ⦃cα = model.closed-ea8581e486c2⦄ ⦃cβ = tokens⦄ (lex_dedents t c i) (resume i)
+
+abbrev drain : Count → model.Lexer → Run
+drain i t = bind ⦃cα = model.Column-coded⦄ ⦃cβ = tokens⦄ zero-column (flush i t)
+
+abbrev close : Bytes → model.Lexer → Run
+close src s = bind ⦃cα = model.Lexer-coded⦄ ⦃cβ = tokens⦄ (line src s s.line_has_token) (drain (end src))
+
+abbrev pub Space : rt.lexer-Lexer → Type 0
+Space old = Fits old × length old.tokens + old.levels + 3 ≤ Usize-max
+
+finish_tokens : (xs : List ℕ) (old : rt.lexer-Lexer) (r : Native) (src : Bytes) (s : model.Lexer) →
+    Tail xs old r → Space old → xs ≡ source src → old ≡ project.lexer-Lexer s → length xs ≡ count (end src) →
+    Returns tokens observe (close src s) r
+unfolding dedents.Exact
+finish_tokens xs old r src s h space same state size =
+    let a = newline xs old h.1 src s h.4 (inl (grind only space.1)) same state size in
+    let limit = Usize-max - 1 in
+    let room : Reserve limit h.1 = grind only (h.5, space.1) in
+    let b = h.6.0 limit (grind) (h.5.0 space.0) room a.0 column (end src) a.2 refl size in
+    let c = last h.2 (length xs) h.3 r b.0 (end src) b.1 h.7 (inl (grind only (b.6.0, max64))) b.3 size b.4 in
+    (c.0, follow model.Lexer-coded tokens _ a.0 _ _ a.1
+        (follow model.Column-coded tokens _ column _ _ refl
+            (follow model.closed-ea8581e486c2 tokens _ (b.1, b.0) _ _ b.2 c.1)), c.2)
+
+drained : (xs : List ℕ) (old : rt.lexer-Lexer) (r : Native) (src : Bytes) (s : model.Lexer) →
+    Tail xs old r → Fits old → xs ≡ source src → old ≡ project.lexer-Lexer s → length xs ≡ count (end src) →
+    OnReturn tokens observe (close src s) r
+unfolding dedents.Match
+drained xs old r src s h fits same state size z path =
+    let i = end src in
+    let op = line src s s.line_has_token in
+    let a = split model.Lexer-coded tokens op (drain i) z path in
+    let mid = exact model.Lexer-coded project.lexer-Lexer op h.1
+        (newline xs old h.1 src s h.4 (inr (a.0, a.1)) same state size) a.0 a.1 in
+    let start = advance model.Column-coded tokens zero-column column (flush i a.0) refl in
+    let b = split model.closed-ea8581e486c2 tokens (lex_dedents a.0 column i) (resume i) z (sym start ∙ a.2) in
+    let hit = h.6.1 (h.5.0 fits) a.0 column i mid refl size b.0 b.1 in
+    let c = last h.2 (length xs) h.3 r b.0.1 i b.0.0 h.7 (inr (z, b.2)) (λ u. (hit u).1) size (λ u. (hit u).0) in
+    exact tokens observe (resume i b.0) r c z b.2
+
+abbrev pub Case : List ℕ → rt.lexer-Lexer → Native → checked.Native → Type 0
+Case xs old r v =
+    ((e : rt.error-LexError) × (v ≡ Err e) × (r ≡ Err e)) ⊎
+    ((v ≡ Ok tt) × ((0 < old.depth × (r ≡ Err (rt.error-LexError.UnclosedBracket (length xs)))) ⊎ Tail xs old r))
+
+abbrev pub Permit : rt.lexer-Lexer → Type 0
+Permit old = contexts.verdict (contexts.current old) ≡ Ok tt → old.depth ≡ 0 → Space old
+
+unfoldable pub Exact : List ℕ → rt.lexer-Lexer → Native → Type 0
+Exact xs old r = Permit old → (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    Returns tokens observe (finish src s) r
+
+unfoldable pub Match : List ℕ → rt.lexer-Lexer → Native → Type 0
+Match xs old r = Fits old → (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    OnReturn tokens observe (finish src s) r
+
+abbrev pub Checked : List ℕ → rt.lexer-Lexer → Native → Type 0
+Checked xs old r = Exact xs old r × Match xs old r × (Clean old → Done r)
+
+clean_line : (xs : List ℕ) (old mid : rt.lexer-Lexer) → Clean old → Line xs old mid → Clean mid
+clean_line xs old mid clean (inl logical) = absurd (grind only (clean.2, logical.0))
+clean_line xs old mid clean (inr quiet) = elim quiet.1 [
+  | inl add ↦ implicit_line old mid (length xs) clean add.2
+  | inr skip ↦ grind only (skip.1, clean)
+]
+
+quiet_end : (xs : List ℕ) (old : rt.lexer-Lexer) (r : Native) (v : checked.Native) →
+    contexts.Closed old v → Case xs old r v → Clean old → Done r
+quiet_end xs old r v closed (inl bad) clean = absurd (grind only (clean.1, closed.0, bad.1))
+quiet_end xs old r v closed (inr ok) clean = elim ok.1 [
+  | inl bracket ↦ absurd (grind only (clean.0, bracket.0))
+  | inr tail ↦
+      let a = clean_line xs old tail.1 clean tail.4 in
+      let b = tail.6.2 a.3 a.4 in
+      elim tail.7 [
+        | inl bad ↦ absurd (grind only (b.1, bad.1))
+        | inr hit ↦ complete tail.2 hit.0 (length xs) r (grind only (a, b.0)) hit.4 hit.3
+      ]
+]
+
+conclude : (xs : List ℕ) (old : rt.lexer-Lexer) (r : Native) (v : checked.Native) →
+    contexts.Closed old v → Case xs old r v → (src : Bytes) (s : model.Lexer) →
+    xs ≡ source src → old ≡ project.lexer-Lexer s →
+    (Permit old ⊎ (Fits old × Ran (finish src s))) → Returns tokens observe (finish src s) r
+unfolding contexts.Exact
+conclude xs old r v closed h src s same state permit =
+    let a = closed.1 s state in
+    let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+    let m = count s.depth in
+    let unclosed = model.LexError-unclosed_bracket-con (end src) in
+    let c = Aeneas-Std-Result-coded ⦃cα = tokens⦄ in
+    elim h [
+      | inl bad ↦
+          let e = error a.0 bad.0 (sym bad.1 ∙ a.2) in
+          let eq = a.1 ∙ ap (returned ⦃cα = model.closed-1c7c9a184e81⦄) e.1 in
+          (failure e.0, propagate (PUnit-coded {0}) (strings_closed s) e.0 _ eq (residual e.0), bad.2 ∙ ap Err e.2)
+      | inr ok ↦
+          let x = passed a.0 (sym ok.0 ∙ a.2) in
+          let eq = a.1 ∙ ap (returned ⦃cα = model.closed-1c7c9a184e81⦄) x.1 in
+          elim ok.1 [
+            | inl bracket ↦
+                let path = ite-eq_left (Nat-Ltᵖ 0 m) (Nat-dec_lt 0 m) (to_lt 0 m (grind only (state, bracket.0)))
+                    Run c (failed unclosed) (close src s) in
+                (failure unclosed, proceed (PUnit-coded {0}) (strings_closed s) x.0 _ _ eq path,
+                    bracket.1 ∙ ap (λ n. Err (rt.error-LexError.UnclosedBracket n)) size)
+            | inr tail ↦
+                let path = ite-eq_right (Nat-Ltᵖ 0 m) (Nat-dec_lt 0 m)
+                    (λ p. absurd (grind only (state, tail.0, from_lt 0 m p))) Run c (failed unclosed) (close src s) in
+                let ready : finish src s ≡ close src s =
+                    proceed (PUnit-coded {0}) (strings_closed s) x.0 _ _ eq path in
+                elim permit [
+                  | inl space ↦
+                      let b = finish_tokens xs old r src s tail (space (sym closed.0 ∙ ok.0) tail.0) same state size in
+                      (b.0, ready ∙ b.1, b.2)
+                  | inr run ↦
+                      (run.1.0, run.1.1, drained xs old r src s tail run.0 same state size run.1.0 (sym ready ∙ run.1.1))
+                ]
+          ]
+    ]
+
+pub finish_lexer : (xs : List ℕ) (old : rt.lexer-Lexer) (r : Native) (v : checked.Native) →
+    contexts.Closed old v → Case xs old r v → Checked xs old r
+unfolding Exact Match
+finish_lexer xs old r v closed h =
+    let proof = conclude xs old r v closed h in
+    ((λ permit src s same state. proof src s same state (inl permit)),
+     (λ fits src s same state z path. exact tokens observe (finish src s) r
+        (proof src s same state (inr (fits, (z, path)))) z path),
+     quiet_end xs old r v closed h)

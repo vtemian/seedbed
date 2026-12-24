@@ -1,0 +1,61 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.CompForIfClauses use parse_for_if_clauses_eq
+from ml.Proofs.Parser.TotalB use repeat_for_if_clause-eq_def
+from ml.SeedbedPython.FunsPart023 use repeat_for_if_clause_loop
+from ml.SeedbedPython.FunsPart024 use parse_for_if_clause, repeat_for_if_clause, repeat_for_if_clause_loop-eq_def,
+    parse_for_if_clauses
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
+from Rattle.seedbed_python.specs.ForClause use Input as Clause
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, depth, prove
+from Rattle.seedbed_python.specs.ImportNames use Out, view
+use Rattle.seedbed_python.specs.NodeRun as run
+from Rattle.seedbed_python.specs.PassStatements use start, decide, Post, finish, ResultOf, passed
+from Rattle.seedbed_python.specs.RepeatStep use Program
+from Rattle.seedbed_python.specs.Steps use Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
+from Rattle.seedbed_python.specs.Storage use count
+from RattleGenerated.Prelude use List, []
+from std.Path use subst, ◌≡◌
+
+abbrev pub program : Program
+program = (parse_for_if_clause, repeat_for_if_clause, repeat_for_if_clause_loop,
+    (λ j src s b q. repeat_for_if_clause-eq_def src s b q j),
+    λ j src s b q. repeat_for_if_clause_loop-eq_def src s b q j)
+
+mod _ (T : Domain) where
+  abbrev Many : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+  Many = run.Repeat program (Clause T)
+
+  abbrev Call : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  Call xs old new i d r = (items : Nodes) × (items ≡ []) × (v : Answer) ×
+      Many xs old d record { items = items; end = i } new v × ResultOf i new r v
+
+  abbrev gather : Plan vector values
+  gather = ((λ src s p b. attempt model.Sequence-coded lists (decide p)
+                (repeat_for_if_clause src s b record { items = empty; end = p })),
+      run.Input program (Clause T), Call,
+      λ xs old new i d r h ready src s p b bytes same pos budget.
+          let q : model.Sequence = record { items = empty; end = p } in
+          let eq : start i ≡ project.parser-Sequence q = λ j. record { items = empty_eq j; end = pos j } in
+          let call = subst (λ items. Many xs old d record { items = items; end = i } new h.2) h.1 h.3 in
+          chain model.Sequence-coded lists (decide p) project.parser-Sequence view new new r
+              (Post (count p) r) (repeat_for_if_clause src s b q) h.2 (call ready src s b q bytes same budget eq)
+              (subst (λ j. Passed (Post j r) r new new h.2) pos (passed i new r h.2 h.4)) (finish p new r))
+
+  abbrev plan : Plan vector values
+  plan = depth vector values gather
+
+  abbrev pub Input : Domain
+  Input = plan.1
+
+  abbrev pub Parse : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  Parse = Claim vector values parse_for_if_clauses Input
+
+  pub clauses_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      plan.2 xs old new i d r → Parse xs old new i d r
+  clauses_model = prove vector values parse_for_if_clauses plan parse_for_if_clauses_eq

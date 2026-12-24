@@ -1,0 +1,52 @@
+from Prim.Native.Nat use ℕ, zero, suc
+from ml.Proofs.Parser.TargetTotal use single-target-group-eq_def, parse-single-target-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-single-subscript-attribute-target
+from ml.SeedbedPython.FunsPart023 use single-target-group
+from ml.SeedbedPython.FunsPart024 use parse-single-target
+from ml.SeedbedPython.Types use TokenKind-lpar-con as left, TokenKind-rpar-con as right
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Atom use stored
+from Rattle.seedbed_python.specs.Edges use prefix, close
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
+from Rattle.seedbed_python.specs.TargetAtom use test
+from Rattle.seedbed_python.specs.TargetFinal use single
+from RattleGenerated.Prelude use List
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+abbrev group : Domain → Node
+group F = prefix left (close right parse-single-target F)
+
+abbrev rule : Domain → ℕ → Node
+rule F n = depth word_code project.tree-NodeId
+    (alt word_code project.tree-NodeId parse-single-subscript-attribute-target (single n).1
+      (test stored (leaf word_code project.tree-NodeId single-target-group (group F).1)))
+
+abbrev pub roll : ℕ → Domain
+roll zero = λ _ _ _ _. ⊥
+roll (suc n) = (rule (roll n) n).1
+
+abbrev pub grouped : ℕ → Node
+grouped n = group (roll n)
+
+abbrev pub Group : Evidence
+Group = Indexed single-target-group grouped
+
+pub single_target_group_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths single-target-group grouped xs old new i d r → Group xs old new i d r
+single_target_group_model = via single-target-group grouped (λ n j src s p b. single-target-group-eq_def src s p b j)
+
+abbrev pub Single : Evidence
+Single xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId parse-single-target (roll n) xs old new i d r
+
+pub single_target_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (rule (roll n) n).2 xs old new i d r) → Single xs old new i d r
+single_target_model xs old new i d r h zero ready = absurd ready
+single_target_model xs old new i d r h (suc n) ready = prove word_code project.tree-NodeId parse-single-target
+    (rule (roll n) n) (λ j src s p b. parse-single-target-eq_def src s p b j) xs old new i d r (h n) ready

@@ -1,0 +1,90 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option-none-con as none
+from ml.Proofs.Parser.LiteralPatternTotal use mapping_items_only-eq_def
+from ml.SeedbedPython.FunsPart001 use mapping_node, optional, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use mapping_items_only, parse-items-pattern
+from ml.SeedbedPython.Types use TokenKind-comma-con as comma, TokenKind-rbrace-con as brace,
+    PairItem-key_value-con as mapping
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep, follow
+from Rattle.seedbed_python.specs.ArgumentValues use Keys, keys, code as both
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Constants use next_token
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.Lookahead use Optional
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PatternGather use Input as Pairs
+from Rattle.seedbed_python.specs.PatternMapping use Mapping
+from Rattle.seedbed_python.specs.Series use capture, followed, prefix
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, None, length
+from std.Path use ap, refl, subst, ◌∙◌
+
+abbrev pub Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+mod _ (g : Node) where
+  abbrev after : Rule
+  after src s p d = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} p one) (λ q. g.0 src s q d)
+
+  abbrev pub advance : Node
+  advance = (after, (λ xs old i d. g.1 xs old (i + 1) d),
+      (λ xs old new i d r. (i < length old.tokens) × g.2 xs old new (i + 1) d r),
+      λ xs old new i d r h ready src s p b bytes same pos budget.
+        let q = next_token s p (subst (λ P. P) (λ j. pos j < length (same j).tokens) h.0) in
+        let child = g.3 xs old new (i + 1) d r h.1 ready src s q.0 b bytes same
+            (ap (λ n. n + 1) pos ∙ q.2) budget in
+        (child.0, follow index_code (state_code step_code) _ q.0 (λ t. g.0 src s t b) _ q.1 child.1, child.2))
+
+  abbrev read : Rule
+  read src s p d = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (optional s p comma)
+      (λ q. g.0 src s q d)
+
+  abbrev Allowed : Domain
+  Allowed xs old i d = (j : ℕ) → Optional old i rt.Comma j → g.1 xs old j d
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = (j : ℕ) × Optional old i rt.Comma j × g.2 xs old new j d r
+
+  pub trailing_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId read Allowed xs old new i d r
+  unfolding Optional
+  trailing_model xs old new i d r h ready src s p b bytes same pos budget =
+      let q = h.1 s p comma same pos refl in
+      let child = g.3 xs old new h.0 d r h.2 (ready h.0 h.1) src s q.0 b bytes same q.2 budget in
+      (child.0, follow index_code (state_code step_code) _ q.0 (λ t. g.0 src s t b) _ q.1 child.1, child.2)
+
+  abbrev pub trailing : Node
+  trailing = (read, Allowed, Calls, trailing_model)
+
+abbrev store : Count → Keys → Node
+store p v = ((λ _ s e _. mapping_node s p e v none), (λ _ _ _ _. Unit {0}),
+    (λ _ old new j _ r. Mapping old new (count p) j (keys v) None r),
+    λ xs old new i d r h _ src s e b bytes same pos budget. h s p e v none same refl pos refl refl)
+
+mod _ (C : Domain) where
+  abbrev pub items : (Count → Keys → Node) → Node
+  items tail = capture word_code project.tree-NodeId (λ p.
+      advance (followed word_code project.tree-NodeId both keys
+          (leaf both keys parse-items-pattern (Pairs C mapping)) (tail p)))
+
+  abbrev plan : Node
+  plan = items (λ p v. trailing (prefix word_code project.tree-NodeId brace (store p v)))
+
+  abbrev pub Input : Domain
+  Input = plan.1
+
+  abbrev pub Only : Evidence
+  Only = Claim word_code project.tree-NodeId mapping_items_only Input
+
+  pub mapping_items_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Only xs old new i d r
+  mapping_items_model = prove word_code project.tree-NodeId mapping_items_only plan
+      (λ j src s p b. mapping_items_only-eq_def src s p b j)

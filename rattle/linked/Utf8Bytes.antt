@@ -1,0 +1,118 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Base.Data use Bool, Bool-coded, true, ℕ_coded
+from ml.Base.Explicit use El, Eqᵖ, Iffᵖ, Impᵖ, Andᵖ, ≡ᵖ_elim, ≡ᵖ_intro, ↔ᵖ_mp, ↔ᵖ_mpr,
+    ∧ᵖ_left, ∧ᵖ_right, ∧ᵖ_intro, ∀ᵖ_intro, ∀ᵖ_elim
+from ml.Base.Prop use Ω
+from ml.Base.Nat use Nat-add, Nat-beq
+from ml.Base.NatLaws use le_of_ble, ble_of_le, Nat-add_native, Nat-beq_native
+from ml.Init.Data.List.Basic use List-is_prefix_of
+from ml.Init.Data.List.BasicAux use List-get_d
+from ml.Init.Prelude use Nat-Leᵖ, Nat-ble-eq_true_of_le, Nat-le_of_ble-eq_true, closed-1b866a419d70,
+    List as LeanList, Bool-and
+from ml.Proofs.Name use payload_spec
+from ml.Proofs.Lexical.Decode use second_in_range_iff
+from ml.Proofs.Lexical.StartState use has_bom_eq, bom_get_d
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use payload, second_in_range, has_byte_order_mark
+from ml.Spec.Lexical.Encoding use Spec-byte_order_mark
+from Rattle.core.specs.Text.Str use lowest_after, highest_after
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, read, conjunction
+from Rattle.seedbed_python.specs.Comments use project_bytes
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Lookahead use Test, settle
+from Rattle.seedbed_python.specs.Results use Agrees, Returns, word
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from RattleGenerated.Prelude use List, eqb, ◌&&◌
+from native.List use get_or
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+cancel : (a b : ℕ) → a + 128 ≡ 128 + b → a ≡ b
+cancel a b h = grind only h
+
+unfoldable pub Payload : ℕ → ℕ → Type 0
+Payload = Agrees word_code byte word payload
+
+pub payload_model : (n v : ℕ) → 128 ≤ n → v + 128 ≡ n → Payload n v
+unfolding Payload
+payload_model n v lo value x same =
+    let pos : 128 ≤ byte x = grind only (lo, same) in
+    let h = Nat-le_of_ble-eq_true 128 (byte x) (ble_of_le pos) in
+    let r = complete word_code (payload x) (λ a. Eqᵖ ℕ (Nat-add (word a) 128) (byte x)) (payload_spec x h) in
+    let eq = ≡ᵖ_elim ℕ ℕ_coded (Nat-add (word r.0) 128) (byte x) r.2 in
+    (r.0, r.1, cancel v (word r.0) (value ∙ same ∙ sym eq ∙ Nat-add_native (word r.0) 128))
+
+abbrev pub Predicate : Type 1
+Predicate = (p : Ω) × (q : Type 0) × (El p ↔ q)
+
+abbrev pub le : ℕ → ℕ → Predicate
+le a b = (Nat-Leᵖ a b, a ≤ b,
+    (λ h. le_of_ble a b (Nat-ble-eq_true_of_le a b (record { out = h })),
+     λ h. (Nat-le_of_ble-eq_true a b (ble_of_le h)).out))
+
+abbrev pub both : Predicate → Predicate → Predicate
+both a b = (Andᵖ a.0 b.0, a.1 × b.1,
+    (λ h. (a.2.0 (∧ᵖ_left a.0 b.0 h), b.2.0 (∧ᵖ_right a.0 b.0 h)),
+     λ h. ∧ᵖ_intro a.0 b.0 (a.2.1 h.0) (b.2.1 h.1)))
+
+abbrev after : ℕ → ℕ → Predicate → Predicate
+after x k a =
+    let e = Eqᵖ ℕ x k in
+    (Impᵖ e a.0, (x ≡ k → a.1),
+        (λ h eq. a.2.0 (∀ᵖ_elim (El e) (λ _. a.0) h (≡ᵖ_intro ℕ x k eq)),
+         λ f. ∀ᵖ_intro (El e) (λ _. a.0) (λ h. a.2.1 (f (≡ᵖ_elim ℕ ℕ_coded x k h)))))
+
+abbrev limits : ℕ → ℕ → Predicate
+limits x y = both (le 128 y) (both (le y 191)
+    (both (after x 224 (le 160 y)) (both (after x 237 (le y 159))
+    (both (after x 240 (le 144 y)) (after x 244 (le y 143))))))
+
+abbrev Between : ℕ → ℕ → Type 0
+Between x y = lowest_after x ≤ y × y ≤ highest_after x
+
+bounds : (x y : ℕ) → (limits x y).1 ↔ Between x y
+bounds x y = (λ h. grind only h, λ h. grind only h)
+
+probe : (x y : Byte) → Test (second_in_range x y) (Between (byte x) (byte y))
+probe x y =
+    let p = limits (byte x) (byte y) in
+    let r = complete Bool-coded (second_in_range x y) (λ b. Iffᵖ (Eqᵖ Bool b true) p.0) (second_in_range_iff x y) in
+    let t = Eqᵖ Bool r.0 true in
+    let path = bounds (byte x) (byte y) in
+    (r.0, r.1,
+        (λ h. path.0 (p.2.0 (↔ᵖ_mp t p.0 r.2 (≡ᵖ_intro Bool r.0 true h))),
+         λ h. ≡ᵖ_elim Bool Bool-coded r.0 true (↔ᵖ_mpr t p.0 r.2 (p.2.1 (path.1 h)))))
+
+unfoldable pub Second : ℕ → ℕ → Bool → Type 0
+Second a b v = (x y : Byte) → a ≡ byte x → b ≡ byte y →
+    Returns Bool-coded (λ z. z) (second_in_range x y) v
+
+pub second_model : (a b : ℕ) (v : Bool) → ((v ≡ true) ↔ Between a b) → Second a b v
+unfolding Second
+second_model a b v h x y f g = settle (probe x y) v (grind only (h, f, g))
+
+abbrev pub mark : List ℕ → Bool
+mark s = (eqb 239 (get_or s 0 0) && eqb 187 (get_or s 1 0)) && eqb 191 (get_or s 2 0)
+
+test : (s : LeanList ℕ) (i n : ℕ) →
+    eqb n (get_or (project_bytes s) i 0) ≡ Nat-beq n (List-get_d ⦃cα = ℕ_coded⦄ s i 0)
+test s i n = ap (eqb n) (read s i) ∙ sym (Nat-beq_native n (List-get_d ⦃cα = ℕ_coded⦄ s i 0))
+
+pair : {x y a b : Bool} → x ≡ a → y ≡ b → (x && y) ≡ Bool-and a b
+pair {x} {y} f g = conjunction x y ∙ λ i. Bool-and (f i) (g i)
+
+pub prefix : (s : LeanList ℕ) → mark (project_bytes s) ≡
+    List-is_prefix_of ⦃cα = ℕ_coded⦄ ⦃i1 = closed-1b866a419d70⦄ Spec-byte_order_mark s
+prefix s = pair (pair (test s 0 239) (test s 1 187)) (test s 2 191) ∙ sym (bom_get_d s)
+
+unfoldable pub Bom : List ℕ → Bool → Type 0
+Bom xs v = (src : Bytes) → xs ≡ source src → Returns Bool-coded (λ x. x) (has_byte_order_mark src) v
+
+pub bom_model : (xs : List ℕ) (v : Bool) → v ≡ mark xs → Bom xs v
+unfolding Bom
+bom_model xs v h src same =
+    let s = spec_src src in
+    let b = List-is_prefix_of ⦃cα = ℕ_coded⦄ ⦃i1 = closed-1b866a419d70⦄ Spec-byte_order_mark s in
+    let r = complete Bool-coded (has_byte_order_mark src) (λ v. Eqᵖ Bool v b) (has_bom_eq src) in
+    (r.0, r.1, h ∙ ap mark same ∙ prefix s ∙ sym (≡ᵖ_elim Bool Bool-coded r.0 b r.2))

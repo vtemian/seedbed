@@ -1,0 +1,212 @@
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalar-c_max, UScalarTy-U8-con, inst_decidable_eq_u_scalar_1, UScalar-eq_of_val_eq
+from ml.Aeneas.Std.Slice use Slice-len
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Unit-unit, ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt, inst_le_nat, Nat-dec_le, of_decide-eq_true
+from ml.Proofs.Lexical.LineMoves use is_line-end-eq
+from ml.SeedbedPython.FunsPart023 use lex-line-start, scan-indentation, byte_at, is_line-end,
+    final_column, lex-indent, lex_dedents
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, closed-d19d6e79c153 as Output,
+    seedbed_python-lexer-indentation-Scan as Scan, seedbed_python-lexer-indentation-Scan-coded as scan_code
+use ml.SeedbedPython.Types as model
+from ml.Spec.Lexical.Strings use Spec-line-end
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Columns as columns
+use Rattle.seedbed_python.specs.Dedents as dedents
+use Rattle.seedbed_python.specs.Indent as indent
+use Rattle.seedbed_python.specs.LeadStep as lead
+use Rattle.seedbed_python.specs.Leading as leading
+use Rattle.seedbed_python.specs.TextCheck as checked
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, ByteAt, byte_model, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code, end_path
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.Items use slice_size
+from Rattle.seedbed_python.specs.LexerTry use check, proceed, reject
+from Rattle.seedbed_python.specs.Lines use line_end
+from Rattle.seedbed_python.specs.Restore use Fits
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count
+from Rattle.seedbed_python.specs.TokenErrors use code as result_code
+from Rattle.seedbed_python.specs.Trace use Run, OnReturn, exact
+from RattleGenerated.Prelude use List, Ok, Err, length, eqb, ltb, cond, ◌||◌, ◌⊎◌, inl, inr
+from native.Decide use dec_le
+from native.List use get_or
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run code
+
+abbrev answer : Op → checked.Native → rt.lexer-Lexer → Type 0
+answer op r new = OnReturn code indent.view op (r, new)
+
+abbrev hash : Byte
+hash =
+    let limit : ℕ = UScalar-c_max UScalarTy-U8-con in
+    U8-of_nat 35 (record { out = of_decide-eq_true ((inst_le_nat).le 35 limit) (Nat-dec_le 35 limit) (λ _. true) })
+
+abbrev comment : Byte → Op → Op → Op
+comment x a b = ite (Eqᵖ Byte x hash) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x hash⦄ a b
+
+test_hash : (x : Byte) (a b : Op) → comment x a b ≡ cond (eqb (byte x) 35) a b
+test_hash x a b =
+    let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    let d = inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x hash in
+    elim (eqb (byte x) 35) as (λ t. eqb (byte x) 35 ≡ t → comment x a b ≡ cond t a b) [
+      | true ↦ λ h. ite-eq_left (Eqᵖ Byte x hash) d (≡ᵖ_intro Byte x hash
+          (UScalar-eq_of_val_eq UScalarTy-U8-con x hash (grind only h))) Op c a b
+      | false ↦ λ h. ite-eq_right (Eqᵖ Byte x hash) d
+          (λ p. absurd (grind only (h, ap byte (≡ᵖ_elim Byte byte_code x hash p)))) Op c a b
+    ] refl
+
+abbrev newline : Op → Op → Bool → Op
+newline a b t = ite (Eqᵖ Bool t true) ⦃h = inst_decidable_eq_bool t true⦄ a b
+
+test_line : (a b : Op) (t : Bool) → newline a b t ≡ cond t a b
+test_line a b true = refl
+test_line a b false = refl
+
+abbrev decide : ℕ → ℕ → Op → Op → Byte → Op
+decide n i a b x = indent.branch n i a
+    (bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (is_line-end x) (newline a (comment x a b)))
+
+abbrev empty : List ℕ → ℕ → Bool
+empty xs i =
+    let x = get_or xs i 0 in
+    cond (ltb i (length xs)) (line_end x || eqb x 35) true
+
+abbrev inspect : Bytes → Count → Op → Op → Op
+inspect src i a b = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (byte_at src i)
+    (decide (count (Slice-len ⦃cα = byte_code⦄ src)) (count i) a b)
+
+blank : (src : Bytes) (i : Count) (a b : Op) →
+    inspect src i a b ≡ cond (empty (source src) (count i)) a b
+unfolding ByteAt
+blank src i a b =
+    let xs = source src in
+    let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let j = count i in
+    let len = ap length (raw src) ∙ slice_size byte_code byte src in
+    let q = byte_model xs j _ refl src i refl refl in
+    let x = q.0 in
+    let first = advance byte_code code (byte_at src i) x (decide n j a b) q.1 in
+    let k = newline a (comment x a b) in
+    let op = bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (is_line-end x) k in
+    first ∙ elim (dec_le n j) [
+      | yes le ↦ indent.take n j a op le ∙ (grind only (le, len))
+      | no ge ↦
+          let h = complete Bool-coded (is_line-end x) (λ t. Eqᵖ Bool t (Spec-line-end (byte x))) (is_line-end-eq x) in
+          let eq = ≡ᵖ_elim Bool Bool-coded h.0 (Spec-line-end (byte x)) h.2 ∙ sym (end_path (byte x)) in
+          indent.skip n j a op (grind only ge) ∙ advance Bool-coded code (is_line-end x) h.0 k h.1 ∙
+            test_line a (comment x a b) h.0 ∙ (grind only (eq, test_hash x a b, ge, len, q.2))
+    ]
+
+abbrev select : model.Lexer → Scan → model.Column → Op
+select s m c =
+    let x = count s.indent.tab_to_eight in
+    let y = count c.tab_to_eight in
+    ite (Nat-Ltᵖ x y) ⦃h = Nat-dec_lt x y⦄ (lex-indent s c m.line m.end)
+        (lex_dedents (record s { pos = m.end }) c m.end)
+
+abbrev work : model.Lexer → Scan → Op
+work s m = bind ⦃cα = model.Column-coded⦄ ⦃cβ = code⦄ (final_column m) (select s m)
+
+abbrev Choose : rt.lexer-Lexer → rt.lexer-Lexer → lead.Cursor → checked.Native → Type 0
+Choose old new v r = (col : columns.Column) × columns.Final v col ×
+    ((old.indent.tab_to_eight < col.tab_to_eight × indent.Lex old new col v.line v.end r) ⊎
+     (col.tab_to_eight ≤ old.indent.tab_to_eight × dedents.Match (record old { pos = v.end }) new col v.end r))
+
+adjust : (old new : rt.lexer-Lexer) (v : lead.Cursor) (r : checked.Native) (s : model.Lexer) (m : Scan) →
+    Fits old → old ≡ project.lexer-Lexer s → v ≡ project.lexer-indentation-Scan m →
+    Choose old new v r → answer (work s m) r new
+unfolding columns.Final indent.Lex dedents.Match
+adjust old new v r s m fits same scan h =
+    let a = h.1 m scan in
+    let x = count s.indent.tab_to_eight in
+    let y = count a.0.tab_to_eight in
+    let i = ap (λ (w : lead.Cursor). w.end) scan in
+    let j = ap (λ (w : lead.Cursor). w.line) scan in
+    let first = advance model.Column-coded code (final_column m) a.0 (select s m) a.1 in
+    let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    elim h.2 [
+      | inl up ↦
+          let lt : x < y = grind only (up.0, same, a.2) in
+          let eq = ite-eq_left (Nat-Ltᵖ x y) (Nat-dec_lt x y) (to_lt x y lt) Op c
+              (lex-indent s a.0 m.line m.end) (lex_dedents (record s { pos = m.end }) a.0 m.end) in
+          λ z path. up.1 s a.0 m.line m.end same a.2 j i z (sym (first ∙ eq) ∙ path)
+      | inr down ↦
+          let le : y ≤ x = grind only (down.0, same, a.2) in
+          let eq = ite-eq_right (Nat-Ltᵖ x y) (Nat-dec_lt x y)
+              (λ p. absurd (grind only (le, from_lt x y p))) Op c
+              (lex-indent s a.0 m.line m.end) (lex_dedents (record s { pos = m.end }) a.0 m.end) in
+          λ z path. down.1 fits (record s { pos = m.end }) a.0 m.end
+              (λ u. record (same u) { pos = i u }) a.2 i z (sym (first ∙ eq) ∙ path)
+    ]
+
+abbrev done : model.Lexer → Scan → Op
+done s m = returned ⦃cα = code⦄ (success Unit-unit, record s { pos = m.end })
+
+abbrev after : Bytes → model.Lexer → Scan → Op
+after src s m = inspect src m.end (done s m) (work s m)
+
+abbrev Cases : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → lead.Native → Type 0
+Cases xs old new r (Err e) = (new ≡ old) × (r ≡ Err e)
+Cases xs old new r (Ok v) =
+    ((empty xs v.end ≡ true) × (new ≡ record old { pos = v.end }) × (r ≡ Ok tt)) ⊎
+    ((empty xs v.end ≡ false) × Choose old new v r)
+
+finish : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (src : Bytes) (s : model.Lexer)
+    (v : Output) → xs ≡ source src → old ≡ project.lexer-Lexer s → Fits old →
+    Cases xs old new r (lead.view v) → answer (check scan_code s (after src s) v) r new
+finish xs old new r src s (failure e) same state fits h =
+    exact code indent.view _ (r, new) ((failure e, s), reject scan_code s (after src s) e,
+        λ j. (h.1 j, (h.0 ∙ state) j))
+finish xs old new r src s (success m) same state fits h =
+    let a = done s m in
+    let b = work s m in
+    let path = proceed scan_code s (after src s) m ∙ blank src m.end a b in
+    let test = ap (λ ys. empty ys (count m.end)) same in
+    elim h [
+      | inl skip ↦
+          let eq = path ∙ ap (λ t. cond t a b) (sym test ∙ skip.0) in
+          exact code indent.view _ (r, new) ((success Unit-unit, record s { pos = m.end }), eq,
+              λ j. (skip.2 j, (skip.1 ∙ (λ u. record (state u) { pos = count m.end })) j))
+      | inr go ↦
+          let eq = path ∙ ap (λ t. cond t a b) (sym test ∙ go.0) in
+          λ z run. adjust old new _ r s m fits state refl go.1 z (sym eq ∙ run)
+    ]
+
+unfoldable pub Lex : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → Type 0
+Lex xs old new r = Fits old → (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    answer (lex-line-start src s) r new
+
+compare : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (v : lead.Native) →
+    leading.Exact xs old.pos v → ((w : lead.Native) × (v ≡ w) × Cases xs old new r w) → Lex xs old new r
+unfolding leading.Exact Lex
+compare xs old new r v scan h fits src s same state =
+    let a = scan src s.pos same (ap (λ (x : rt.lexer-Lexer). x.pos) state) in
+    let eq = advance (result_code scan_code) code (scan-indentation src s.pos) a.0 (check scan_code s (after src s)) a.1 in
+    let out = finish xs old new r src s a.0 same state fits
+        (subst (Cases xs old new r) (sym h.1 ∙ a.2) h.2) in
+    λ z path. out z (sym eq ∙ path)
+
+abbrev pub Plain : List ℕ → ℕ → Type 0
+Plain xs i = (leading.gap xs i ≡ false) × (empty xs i ≡ true)
+
+abbrev pub Checked : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → Type 0
+Checked xs old new r = Lex xs old new r × (Plain xs old.pos → (new ≡ old) × (r ≡ Ok tt))
+
+pub line_start_model : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (v : lead.Native) →
+    leading.Checked xs old.pos v → ((w : lead.Native) × (v ≡ w) × Cases xs old new r w) → Checked xs old new r
+line_start_model xs old new r v scan h =
+    (compare xs old new r v scan.0 h, λ plain.
+        let a = subst (Cases xs old new r) (sym h.1 ∙ scan.1 plain.0) h.2 in
+        elim a [
+          | inl skip ↦ (skip.1, skip.2)
+          | inr go ↦ absurd (grind only (plain.1, go.0))
+        ])

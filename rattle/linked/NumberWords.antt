@@ -1,0 +1,216 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Prim.Native.String use String
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Aeneas.Std.WP use WP-Spec
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.NatLaws use Nat-beq_native, Nat-ble_native, ble_of_le
+from ml.Init.Data.List.Basic use List-is_prefix_of
+from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
+from ml.Init.Prelude use List-length, List-nil-con as nil, List-cons-con as cons, closed-1b866a419d70,
+    Bool-and, Bool-or, Bool-not, Nat-le_of_ble-eq_true, ite, inst_decidable_eq_bool,
+    Except-ok-con as ok, Except-error-con as bad
+from ml.Proofs.Lexical.Bridge use spec_end
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length
+from ml.Proofs.Lexical.NumberModel use end_m, to_spec
+from ml.Proofs.Lexical.NumberScan use word-test, any_pic, keyword-after_number_eq, starts_with_eq,
+    word_at_eq, keyword-follows-eq, end_of_number_eq
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use starts_with, word_at, keyword-follows, end_of_number
+from ml.Spec.Lexical.Basic use closed-0084bfa0097e as Status, closed-ec28e1fb94d8 as status_code
+from ml.Spec.Lexical.Numbers use Spec-ascii-name_character, Spec-potential_identifier_character, Spec-keyword-after_number
+from Rattle.core.specs.Text.Char use is_ascii_alphanumeric
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+from Rattle.seedbed_python.types use UnexpectedByte
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.Blanks use Native, observe, agree, view
+from Rattle.seedbed_python.specs.ByteTests use source, read
+from Rattle.seedbed_python.specs.Comments use project_bytes as bytes, byte_code, either
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Keywords use codes, matches_iff
+from Rattle.seedbed_python.specs.Lookahead use Run, settle
+from Rattle.seedbed_python.specs.Numbers use Matches, Delimiter, Word, Keyword
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Runs use both, union
+from Rattle.seedbed_python.specs.Spelling use Bytes as Text, suffix, tail, embed
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TokenErrors use code
+from RattleGenerated.Prelude use List, Ok, Err, length, take, drop, cond, eqb, leb, ◌∷◌, ◌&&◌, ◌||◌, ◌⊎◌, inl, inr
+from native.List use get_or, get_or-drop, lengths
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev prefix : Text → Text → Bool
+prefix = List-is_prefix_of ⦃cα = ℕ_coded⦄ ⦃i1 = closed-1b866a419d70⦄
+
+test : (w v : Text) → text_eq (bytes w) (take (length (bytes w)) (bytes v)) ≡ prefix w v
+test nil _ = refl
+test (cons _ _) nil = refl
+test (cons x w) (cons y v) =
+    let ys = take (length (bytes w)) (bytes v) in
+    let eq : text_eq (x ∷ bytes w) (y ∷ ys) ≡ (eqb x y && text_eq (bytes w) ys) =
+        grind only (text_eq-eq (x ∷ bytes w) (y ∷ ys), text_eq-eq (bytes w) ys) in
+    eq ∙ both (sym (Nat-beq_native x y)) (test w v)
+
+abbrev Detects : Bool → Type 0 → Type 0
+Detects b P = (b ≡ true) ↔ P
+
+start : (s : Text) (i : ℕ) (w : Text) → i ≤ length (bytes s) →
+    Detects (prefix w (suffix s i)) (Matches (bytes s) i (bytes w))
+start s i w room =
+    let xs = bytes s in
+    let ys = bytes w in
+    let n = length ys in
+    let eq = sym (test w (suffix s i)) ∙ ap (λ z. text_eq ys (take n z)) (tail s i) in
+    let lower : i + n - i ≡ n = grind in
+    let path = eq ∙ ap (λ k. text_eq ys (take k (drop i xs))) (sym lower) in
+    (λ h.
+        let same = (text_eq-eq ys (take n (drop i xs))).0 (sym eq ∙ h) in
+        let bound : i + n ≤ length xs = grind (lengths, same, room) in
+        (bound, ((matches_iff xs i (i + n) ys (grind) bound).0 (sym path ∙ h)).3),
+     λ h. path ∙ (matches_iff xs i (i + n) ys (grind) h.0).1 (grind, h.0, lower, h.1))
+
+abbrev name : ℕ → Bool
+name n = is_ascii_alphanumeric n || eqb n 95
+
+ascii : (n : ℕ) → name n ≡ Spec-ascii-name_character n
+unfolding Nat-bitwise
+ascii n =
+    let range = λ (a b : ℕ). both (sym (Nat-ble_native a n)) (sym (Nat-ble_native n b)) in
+    union (union (union (range 97 122) (range 65 90)) (range 48 57)) (sym (Nat-beq_native n 95))
+
+invert : (b : Bool) → cond b false true ≡ Bool-not b
+invert false = refl
+invert true = refl
+
+word : (s : Text) (i : ℕ) (w : Text) → i ≤ length (bytes s) →
+    Detects (word-test w (suffix s i)) (Word (bytes s) i (bytes w))
+word s i w room =
+    let v = suffix s i in
+    let k = List-length w in
+    let n = get_or (bytes s) (i + length (bytes w)) 0 in
+    let eq : get_or (bytes v) k 0 ≡ n =
+        grind only (tail s i, get_or-drop i (bytes s) k 0, size (λ a. a) w) in
+    let pic = any_pic v k ∙ ap Spec-potential_identifier_character (sym (read v k) ∙ eq) ∙
+        sym (union (ascii n) (sym (Nat-ble_native 128 n))) in
+    let branch = ap (λ b. Bool-and (prefix w v) (Bool-not b)) pic in
+    let matched = start s i w room in
+    let check : word-test w v ≡ (prefix w v && cond (name n || leb 128 n) false true) =
+        branch ∙ sym (both refl (invert (name n || leb 128 n))) in
+    (λ h. (matched.0 (grind only (check, h)), grind only (check, h), grind only (check, h)),
+     λ h. grind only (check, matched.1 h.0, h.1, h.2))
+
+join : {P Q : Type 0} {a b : Bool} → Detects a P → Detects b Q → Detects (Bool-or a b) (P ⊎ Q)
+join {a = a} {b = b} p q =
+    let path = either a b in
+    (λ h. let alternatives : (a ≡ true) ⊎ (b ≡ true) = grind only (path, h) in elim alternatives [
+        | inl l ↦ inl (p.0 l)
+        | inr r ↦ inr (q.0 r)
+      ],
+     λ h. elim h [
+        | inl l ↦ grind only (path, p.1 l)
+        | inr r ↦ grind only (path, q.1 r)
+      ])
+
+keywords : (s : Text) (i : ℕ) → i ≤ length (bytes s) →
+    Detects (Spec-keyword-after_number (suffix s i)) (Keyword (bytes s) i)
+unfolding Nat-bitwise
+keywords s i room =
+    let w = λ (k : String). word s i (embed (codes k)) room in
+    let p = λ (k : String). start s i (embed (codes k)) room in
+    subst (λ b. Detects b (Keyword (bytes s) i)) (sym (keyword-after_number_eq (suffix s i)))
+        (join (w "and") (join (w "else") (join (w "for") (join (w "not") (join (w "or")
+          (join (p "if") (join (p "in") (p "is"))))))))
+
+abbrev Result : Run → Bool → Type 0
+Result op b = Returns Bool-coded (λ a. a) op b
+
+pub check : {P : Type 0} (op : Run) (b c : Bool) → WP-Spec ⦃cα = Bool-coded⦄ op (λ v. Eqᵖ Bool v c) →
+    Detects b P → Detects c P → Result op b
+check {P} op b c wp h expected =
+    let a = complete Bool-coded op (λ v. Eqᵖ Bool v c) wp in
+    let eq = ≡ᵖ_elim Bool Bool-coded a.0 c a.2 in
+    settle (a.0, a.1, subst (λ v. Detects v P) (sym eq) expected) b h
+
+abbrev Test : (Bytes → Count → Bytes → Run) → List ℕ → ℕ → List ℕ → Bool → Type 0
+Test f xs i ys b = i ≤ length xs → (src : Bytes) (p : Count) (w : Bytes) →
+    xs ≡ source src → i ≡ count p → ys ≡ source w → Result (f src p w) b
+
+abbrev pub Starts : List ℕ → ℕ → List ℕ → Bool → Type 0
+Starts = Test starts_with
+
+abbrev pub At : List ℕ → ℕ → List ℕ → Bool → Type 0
+At = Test word_at
+
+pub bound : (src : Bytes) (k : ℕ) → k ≤ length (source src) → k ≤ Slice-length ⦃cα = byte_code⦄ src
+bound src k h = grind only (h, size (λ a. a) (spec_src src), spec_src-length src)
+
+pub starts_with_model : (xs : List ℕ) (i : ℕ) (ys : List ℕ) (b : Bool) → Detects b (Matches xs i ys) → Starts xs i ys b
+starts_with_model xs i ys b h room src p w same pos key =
+    let k = count p in
+    let fit : k ≤ length (source src) = grind only (room, same, pos) in
+    check (starts_with src p w) b (prefix (spec_src w) (suffix (spec_src src) k))
+        (starts_with_eq src w p (Nat-le_of_ble-eq_true k _ (ble_of_le (bound src k fit))))
+        (subst (λ P. P) (λ j. Detects b (Matches (same j) (pos j) (key j))) h) (start (spec_src src) k (spec_src w) fit)
+
+pub word_at_model : (xs : List ℕ) (i : ℕ) (ys : List ℕ) (b : Bool) → Detects b (Word xs i ys) → At xs i ys b
+word_at_model xs i ys b h room src p w same pos key =
+    let k = count p in
+    let fit : k ≤ length (source src) = grind only (room, same, pos) in
+    check (word_at src p w) b (word-test (spec_src w) (suffix (spec_src src) k))
+        (word_at_eq src w p (Nat-le_of_ble-eq_true k _ (ble_of_le (bound src k fit))))
+        (subst (λ P. P) (λ j. Detects b (Word (same j) (pos j) (key j))) h) (word (spec_src src) k (spec_src w) fit)
+
+abbrev pub Follows : List ℕ → ℕ → Bool → Type 0
+Follows xs i b = i ≤ length xs → (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
+    Result (keyword-follows src p) b
+
+pub follows_model : (xs : List ℕ) (i : ℕ) (b : Bool) → Detects b (Keyword xs i) → Follows xs i b
+follows_model xs i b h room src p same pos =
+    let k = count p in
+    let fit : k ≤ length (source src) = grind only (room, same, pos) in
+    check (keyword-follows src p) b (Spec-keyword-after_number (suffix (spec_src src) k))
+        (keyword-follows-eq src p (Nat-le_of_ble-eq_true k _ (ble_of_le (bound src k fit))))
+        (subst (λ P. P) (λ j. Detects b (Keyword (same j) (pos j))) h) (keywords (spec_src src) k fit)
+
+abbrev stop : ℕ → Bool → Status
+stop i b = to_spec i (ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ (ok 0) (bad 0))
+
+abbrev Shape : ℕ → Native → Type 0
+Shape i r = (r ≡ Ok i) ⊎ (r ≡ Err (UnexpectedByte i))
+
+finish : (i : ℕ) (r : Native) (b : Bool) → Shape i r → ((r ≡ Ok i) ↔ (b ≡ true)) → r ≡ observe (stop i b)
+finish i r true h accept = accept.1 refl
+finish i r false h accept = grind only (h, accept)
+
+abbrev Accepted : List ℕ → ℕ → Native → Type 0
+Accepted xs i r = Shape i r × ((r ≡ Ok i) ↔ (Delimiter xs i ⊎ Keyword xs i))
+
+ending : (s : Text) (i : ℕ) (r : Native) → i ≤ length (bytes s) → Accepted (bytes s) i r →
+    r ≡ observe (to_spec i (end_m (suffix s i)))
+ending s i r room h =
+    let v = suffix s i in
+    let n = get_or (bytes s) i 0 in
+    let u : get_or (bytes v) 0 0 ≡ n = grind only (tail s i, get_or-drop i (bytes s) 0 0) in
+    let eq = ascii n ∙ ap Spec-ascii-name_character (sym u ∙ read v 0) in
+    let sep : Detects (Bool-not (name n)) (Delimiter (bytes s) i) = grind only (invert (name n)) in
+    let a = join (keywords s i room) (subst (λ b. Detects (Bool-not b) (Delimiter (bytes s) i)) eq sep) in
+    finish i r _ h.0 (λ ok. a.1 (grind only (h.1.0 ok)), λ accept. h.1.1 (grind only (a.0 accept)))
+
+abbrev pub End : List ℕ → ℕ → Native → Type 0
+End xs i r = i ≤ length xs → (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
+    Returns (code index_code) view (end_of_number src p) r
+
+pub end_of_number_model : (xs : List ℕ) (i : ℕ) (r : Native) → Accepted xs i r → End xs i r
+end_of_number_model xs i r h room src p same pos =
+    let k = count p in
+    let s = spec_src src in
+    let fit : k ≤ length (source src) = grind only (room, same, pos) in
+    let e = ending s k r fit (subst (λ P. P) (λ j. Accepted (same j) (pos j) r) h) in
+    let expected = to_spec k (end_m (suffix s k)) in
+    let a = complete (code index_code) (end_of_number src p) (λ v. Eqᵖ Status (spec_end v) expected)
+        (end_of_number_eq src p (Nat-le_of_ble-eq_true k _ (ble_of_le (bound src k fit)))) in
+    let eq = ≡ᵖ_elim Status status_code (spec_end a.0) expected a.2 in
+    (a.0, a.1, e ∙ ap observe (sym eq) ∙ agree a.0)

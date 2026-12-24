@@ -13,7 +13,11 @@ pub(super) fn parse_import_name(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwImport) {
         return no_match();
@@ -36,7 +40,11 @@ pub(super) fn parse_import_from(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = import_from_module(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -45,6 +53,7 @@ pub(super) fn parse_import_from(
     import_from_dots(source, state, pos, budget)
 }
 
+#[total]
 fn skip_dots(state: &Parser, pos: usize, count: usize) -> Result<(usize, usize), ParseError> {
     let mut at_pos = pos;
     let mut dots = count;
@@ -64,6 +73,7 @@ fn skip_dots(state: &Parser, pos: usize, count: usize) -> Result<(usize, usize),
     }
 }
 
+#[total]
 fn level_of(count: usize) -> Result<u32, ParseError> {
     let Ok(level) = u32::try_from(count) else {
         return Err(ParseError::TooLarge);
@@ -76,7 +86,11 @@ fn import_from_module(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     if !at(state, pos, TokenKind::KwFrom) {
         return no_match();
     }
@@ -101,7 +115,11 @@ fn import_from_module(
     finish(state, kind, pos, targets.end)
 }
 
-fn import_from_dots(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn import_from_dots(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     if !at(state, pos, TokenKind::KwFrom) {
         return no_match();
     }
@@ -127,7 +145,11 @@ pub(super) fn parse_import_from_targets(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = targets_parenthesised(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -145,7 +167,11 @@ fn targets_parenthesised(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
     }
@@ -165,7 +191,11 @@ fn targets_plain(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let found = parse_import_from_as_names(source, state, pos, budget)?;
     let Some(names) = found else {
         return no_match();
@@ -176,7 +206,10 @@ fn targets_plain(
     Ok(Some(names))
 }
 
-fn targets_star(state: &mut Parser, pos: usize) -> Step<Vec<NodeId>> {
+#[total]
+fn targets_star(state: &mut Parser, pos: usize) -> Step<Vec<NodeId>>
+    ensures frame { specs.Preserves state.old state.new }
+{
     if !at(state, pos, TokenKind::Star) {
         return no_match();
     }
@@ -193,7 +226,11 @@ pub(super) fn parse_import_from_as_names(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_import_from_as_name(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -210,7 +247,14 @@ pub(super) fn parse_import_from_as_names(
     matched(sequence.items, sequence.end)
 }
 
-fn alias_after(state: &mut Parser, name: TextRange, pos: usize, after: usize) -> Step<NodeId> {
+#[total]
+fn alias_after(state: &mut Parser, name: TextRange, pos: usize, after: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ after) ⊎ ((hit.end ≡ after + 2) × hit.end ≤ length state.old.tokens)
+    }
+{
     if at(state, after, TokenKind::KwAs) && at(state, after + 1, TokenKind::Name) {
         let asname = Some(node_range(state, after + 1, after + 2));
         return finish(
@@ -228,12 +272,19 @@ fn alias_after(state: &mut Parser, name: TextRange, pos: usize, after: usize) ->
     )
 }
 
+#[total]
 pub(super) fn parse_import_from_as_name(
     _source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            ((hit.end ≡ pos + 1) ⊎ (hit.end ≡ pos + 3)) × hit.end ≤ length state.old.tokens
+    }
+{
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Name) {
         return no_match();
@@ -247,7 +298,11 @@ pub(super) fn parse_dotted_as_names(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_dotted_as_name(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -263,7 +318,11 @@ pub(super) fn parse_dotted_as_name(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_dotted_name(source, state, pos, budget)?;
     let Some(name) = found else {
@@ -278,7 +337,11 @@ pub(super) fn parse_dotted_name(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     left_recursive(source, state, pos, budget, Memoized::DottedName)
 }
@@ -288,7 +351,11 @@ pub(super) fn dotted_name_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let found = dotted_name_extend(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -301,7 +368,11 @@ fn dotted_name_extend(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let found = parse_dotted_name(source, state, pos, budget)?;
     let Some(left) = found else {
         return no_match();
@@ -312,14 +383,20 @@ fn dotted_name_extend(
     dotted_name_node(state, pos, left.end + 2)
 }
 
-fn dotted_name_first(state: &mut Parser, pos: usize) -> Step<NodeId> {
+#[total]
+fn dotted_name_first(state: &mut Parser, pos: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+{
     if !at(state, pos, TokenKind::Name) {
         return no_match();
     }
     dotted_name_node(state, pos, pos + 1)
 }
 
-fn dotted_name_node(state: &mut Parser, pos: usize, end: usize) -> Step<NodeId> {
+#[total]
+fn dotted_name_node(state: &mut Parser, pos: usize, end: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let id = node_range(state, pos, end);
     let kind = NodeKind::Expr(Expr::Name {
         id,

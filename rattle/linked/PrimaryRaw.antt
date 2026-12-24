@@ -1,0 +1,63 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.FirstRound use attribute-eq_def, primary-raw-eq_def, memo_dispatch-eq_def
+from ml.SeedbedPython.FunsPart024 use parse-primary, primary-raw, attribute, call_with_generator,
+    seedbed_python-parser-expression-call as invoke, subscript, parse-atom
+from ml.SeedbedPython.Types use Memoized-primary-con as primary
+use Rattle.seedbed_python.types as rt
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Atom use Allowed
+from Rattle.seedbed_python.specs.Attribute use Tail, field
+from Rattle.seedbed_python.specs.ChildNode use Call
+from Rattle.seedbed_python.specs.PrimaryTail use Seed, Next, Away
+use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, alt, leaf, prove
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from RattleGenerated.Prelude use List
+from std.Path use ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Member : Evidence
+Member = Claim word_code project.tree-NodeId attribute Seed
+
+pub attribute_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Seed xs old i d → Call parse-primary xs old new i d r (Tail new i r)) →
+    Member xs old new i d r
+attribute_model xs old new i d r h ready =
+    field parse-primary attribute (λ j src s p b. attribute-eq_def src s p b j) xs old new i d r (h ready)
+
+mod _ (G C A P : Domain) where
+  abbrev pub plan : Plan word_code project.tree-NodeId
+  plan = alt word_code project.tree-NodeId attribute Seed
+      (alt word_code project.tree-NodeId call_with_generator (Next G)
+      (alt word_code project.tree-NodeId invoke (Next C)
+      (alt word_code project.tree-NodeId subscript (Next P)
+      (leaf word_code project.tree-NodeId parse-atom A))))
+
+  abbrev pub Later : Domain
+  Later = plan.1
+
+  abbrev pub Primary : Evidence
+  Primary = Claim word_code project.tree-NodeId primary-raw Later
+
+  pub primary_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Primary xs old new i d r
+  primary_raw_model = prove word_code project.tree-NodeId primary-raw plan
+      (λ j src s p b. primary-raw-eq_def src s p b j)
+
+  abbrev pub Dispatch : memo.Contract
+  Dispatch = memo.Dispatch primary Later
+
+  pub primary_dispatch : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized)
+      (r : NativeStep) → (name ≡ rt.Primary → Primary xs old new i d r) → Dispatch xs old new i d name r
+  primary_dispatch = memo.dispatch primary Later primary-raw (λ j src s p b. memo_dispatch-eq_def src s p b primary j)
+
+abbrev pub Enabled : Domain → Domain
+Enabled = Later (Away model.TokenKind-lpar-con) (Away model.TokenKind-lpar-con) Allowed
+
+abbrev pub Need : Domain
+Need = Enabled (Away model.TokenKind-lsqb-con)

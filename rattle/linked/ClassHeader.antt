@@ -1,0 +1,83 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref, Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Proofs.Parser.DefinitionTotal use class_with_decorators-eq_def
+from ml.SeedbedPython.FunsPart022 use class_arguments, finish_class
+from ml.SeedbedPython.FunsPart023 use class_with_decorators, parse-block
+from ml.SeedbedPython.Types use TokenKind-kw_class-con as kw, TokenKind-colon-con as colon,
+    seedbed_python-parser-definition-ClassArguments as Arguments, seedbed_python-parser-definition-ClassArguments-coded as args
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-definition-ClassArguments as bases
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Blocks use Input as Block
+from Rattle.seedbed_python.specs.ClassArguments use Input as Items
+from Rattle.seedbed_python.specs.DefinitionName use heading
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.OptionalChild use optional
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, prefix, followed
+from Rattle.seedbed_python.specs.SpanActions use Class
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from RattleGenerated.Prelude use List, []
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev decorators : Slice Word → Nodes
+decorators = slice word_code project.tree-NodeId
+
+abbrev parts : rt.token-Token → Nodes → rt.parser-definition-ClassArguments → Nodes → rt.parser-definition-ClassParts
+parts t types x body = record { name = t.range; bases = x.bases; keywords = x.keywords; type_params = types; body = body }
+
+pub pack_class : (t : model.Token) (types : Vec Word) (x : Arguments) (nodes : Vec Word) (v : Slice Word) (p : Count)
+    (tok : rt.token-Token) {params : Nodes} {args : rt.parser-definition-ClassArguments} {body ds : Nodes} {i : ℕ} →
+    tok ≡ project.token-Token t → params ≡ values types → args ≡ bases x → body ≡ values nodes →
+    ds ≡ decorators v → i ≡ count p → {old new : Parser} {j : ℕ} {r : NativeStep} →
+    Class old new (parts tok params args body) ds (i, j) r →
+    Class old new (parts (project.token-Token t) (values types) (bases x) (values nodes)) (decorators v) (count p, j) r
+pack_class t types x nodes v p tok name params args body dec start {j = j} h s a xs span same built ds range =
+    h s a xs span same ((λ l. parts (name l) (params l) (args l) (body l)) ∙ built)
+        (dec ∙ ds) ((λ l. (start l, j)) ∙ range)
+
+abbrev close : Slice Word → Count → model.ClassParts → Node
+close ds p parts =
+    (λ src s q b. finish_class s parts ds (p, q),
+     (λ _ _ _ _. Unit {0}),
+     (λ xs old new i d r. Class old new (project.parser-definition-ClassParts parts) (decorators ds) (count p, i) r),
+     λ xs old new i d r h _ src s q b bytes same pos budget.
+        h s parts ds (p, q) same refl refl (λ j. (count p, pos j)))
+
+abbrev no_bases : Arguments
+no_bases = record { bases = empty; keywords = empty }
+
+abbrev plan : Domain → ℕ → Slice Word → Node
+plan L f ds =
+    let a = word_code in
+    let v = project.tree-NodeId in
+    let body = leaf vector values parse-block (Block L) in
+    capture a v (λ p. heading kw (λ name types.
+        optional args bases args bases no_bases record { bases = []; keywords = [] }
+            (λ j. record { bases = empty_eq j; keywords = empty_eq j }) (λ x. x) (λ x. x) (λ x. refl)
+            a v (leaf args bases class_arguments (Items f)) (λ x.
+                prefix a v colon (followed a v vector values body (λ nodes.
+                    close ds p record { name = name; bases = x.bases; keywords = x.keywords;
+                        type_params = types; body = nodes })))))
+
+abbrev pub Input : Domain → Domain
+Input L xs old i d = (f : ℕ) × (plan L f (Vec-deref ⦃cT = word_code⦄ empty)).1 xs old i d
+
+mod _ (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (ds : Nodes) (r : NativeStep) where
+  abbrev pub Parse : Type 0
+  Parse = (v : Slice Word) → ds ≡ decorators v →
+      Claim word_code project.tree-NodeId (λ src s p b. class_with_decorators src s p b v) (Input L) xs old new i d r
+
+  pub class_header_model : ((f : ℕ) (v : Slice Word) → ds ≡ decorators v → (plan L f v).2 xs old new i d r) → Parse
+  class_header_model h v dec ready =
+      prove word_code project.tree-NodeId (λ src s p b. class_with_decorators src s p b v) (plan L ready.0 v)
+          (λ j src s p b. class_with_decorators-eq_def src s p b v j) xs old new i d r (h ready.0 v dec) ready.1

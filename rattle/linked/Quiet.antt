@@ -1,0 +1,35 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Statements use ModuleRoot
+from RattleGenerated.Prelude use List, Some, [], length, ℕ, ◌≡◌
+from native.List use get_elem?, get_elem?-eq-none
+from std.Logic use ◌≢◌
+
+abbrev pub Plain : rt.token-TokenKind → Type 0
+Plain k = (k ≢ rt.String) × (k ≢ rt.FstringStart) × (k ≢ rt.FstringMiddle) × (k ≢ rt.FstringEnd) ×
+    (k ≢ rt.TstringStart) × (k ≢ rt.TstringMiddle) × (k ≢ rt.TstringEnd) ×
+    (k ≢ rt.Number) × (k ≢ rt.Exclamation)
+
+abbrev pub Quiet : List rt.token-Token → Type 0
+Quiet xs = (i : ℕ) (t : rt.token-Token) → get_elem? xs i ≡ Some t → Plain t.kind
+
+abbrev pub Direct : rt.tree-Stmt → Type 0
+Direct (rt.tree-Stmt.ImportFrom _ _ _) = ⊥
+Direct _ = Unit {0}
+
+abbrev pub Clear : rt.check-StmtView → Type 0
+Clear (rt.check-StmtView.FromImport _ _ _) = ⊥
+Clear _ = Unit {0}
+
+abbrev pub Inert : rt.tree-NodeKind → Type 0
+Inert (rt.tree-NodeKind.Stmt s) = Direct s
+Inert (rt.tree-NodeKind.Pattern _) = ⊥
+Inert _ = Unit {0}
+
+abbrev pub Flat : rt.tree-Tree → Type 0
+Flat arena = (i : ℕ) (n : rt.tree-Node) → get_elem? arena.nodes i ≡ Some n → Inert n.kind
+
+abbrev pub Empty : rt.tree-Tree → Type 0
+Empty arena = ModuleRoot arena arena.root × (length arena.nodes ≡ 1) × (arena.lists ≡ [])
+
+pub flat : (arena : rt.tree-Tree) → Empty arena → Flat arena
+flat arena h i n at = grind only (at, h.0, h.1, get_elem?-eq-none arena.nodes {n = i})

@@ -1,0 +1,73 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Base.Iter use Coded
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.SeedbedPython.FunsPart023 use parse-args
+from ml.SeedbedPython.FunsPart024 use positional_arguments, argument_item, keyword-gather
+from ml.SeedbedPython.Types use Separated-comma_argument-con as tag, KeywordGather-coded as seq,
+    KeywordItem-or_starred-con as single, KeywordItem-or_double_starred-con as double
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-argument-KeywordGather as entries
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Arena use word_code
+use Rattle.seedbed_python.specs.ArgumentInput as arg
+from Rattle.seedbed_python.specs.BatchStep use Seq
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.OperandCursor use Rest
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Repeat use separated, Compare
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Singletons use First
+from Rattle.seedbed_python.specs.SlashArguments use both
+from Rattle.seedbed_python.specs.SliceInput use descent, open_at
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Ok, Option, Some, None
+from std.Path use ◌≡◌
+
+abbrev pair : Vec Word × Vec Word → Nodes × Nodes
+pair v = (values v.0, values v.1)
+
+abbrev following : {A X : Type 0} (a : Coded A) (f : A → X) → PairFnT A ⦃cT = a⦄ →
+    Domain → (A → Domain) → Domain
+following {A} {X} a f rule P next xs old i d = P xs old i d × ((mid : Parser) (h : rt.parser-Hit X) →
+    Model a f rule xs old mid i d (Ok (Some h)) → (x : A) → h.value ≡ f x → next x xs mid h.end d)
+
+abbrev gather : model.KeywordItem → PairFnT model.KeywordGather ⦃cT = seq⦄
+gather k src s p d = keyword-gather src s p d k
+
+abbrev blank : Domain
+blank xs old i d = Unit {0}
+
+mod _ (F : Domain) where
+  abbrev group : model.KeywordItem → Domain
+  group k xs old i d = (p : Count) → i ≡ count p →
+      following word_code project.tree-NodeId (arg.rule k) (arg.Input k F) (λ _. arg.Rest k F) xs old i d
+
+  abbrev pub Request : List ℕ → Parser → ℕ → ℕ → Option (rt.parser-Hit rt.parser-argument-KeywordGather) → Type 0
+  Request xs mid i d None = following seq entries (gather double) (group double) (λ _. blank) xs mid i d
+  Request xs mid i d (Some h) = open_at rt.Comma (group double) xs mid h.end d
+
+  abbrev keywords : Domain
+  keywords = descent (λ xs old i d. group single xs old i d ×
+      ((mid : Parser) (v : Option (rt.parser-Hit rt.parser-argument-KeywordGather)) →
+        Model seq entries (gather single) xs old mid i d (Ok v) → Request xs mid i d v))
+
+  abbrev tail : Word → Domain
+  tail x xs old i d = Rest tag (arg.Arg F) xs old i d × ((q : Seq) (mid : Parser) (z : Seq) →
+      First (project.tree-NodeId x) i q → Compare (separated tag) xs old d q mid (Ok z) →
+      open_at rt.Comma keywords xs mid z.end d)
+
+  abbrev positional : Domain
+  positional = following word_code project.tree-NodeId argument_item (arg.Arg F) tail
+
+  abbrev args : Domain
+  args = descent (λ xs old i d. positional xs old i d × ((mid : Parser) →
+      Model both pair positional_arguments xs old mid i d (Ok None) → keywords xs mid i d))
+
+  abbrev pub Input : Domain
+  Input xs old i d = ¬ ((32 < d) × Has old.tokens i rt.Rpar) →
+      descent (following both pair parse-args args (λ _. blank)) xs old i d

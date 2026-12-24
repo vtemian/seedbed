@@ -1,0 +1,85 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.SeedbedPython.FunsPart001 use concatenate_constants, first_constant, node-range, add-literal,
+    closed-4008483fc0ee as first, closed-07836c1086ad as one
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.FirstConstant as marker
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Literal
+from Rattle.seedbed_python.specs.Arena use Native, word_code
+from Rattle.seedbed_python.specs.Constants use done, matched_at, matched_model
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Items use item, slice, slice_size
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, with_value, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Some, length, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+abbrev Facts : Parser → Parser → Nodes → ℕ → ℕ → NativeStep → Type 0
+Facts old new xs i j r =
+    ((length xs ≡ 1) × (n : rt.tree-NodeId) × (get_elem? xs 0 ≡ Some n) × done r j n × (new ≡ old)) ⊎
+    ((¬ (length xs ≡ 1)) × (k : marker.Output) × marker.First old xs k ×
+        (span : rt.text-TextRange) × Range old i j span × (id : Native) ×
+        Literal old new (record { range = span; kind = k.0 }) k.1 id × Passed (done r j) r new new id)
+
+mod _ (s : model.Parser) (v : Slice Word) (p e : Count) where
+  abbrev single : Run match_code
+  single = bind ⦃cα = word_code⦄ ⦃cβ = state_code step_code⦄
+      (Slice-index_usize ⦃cα = word_code⦄ v first) (λ x. matched_at e x s)
+
+  abbrev add : marker.Pair → model.TextRange → Run match_code
+  add k span = attempt word_code match_code (matched_at e) (add-literal s (record { range = span; kind = k.0 }) k.1)
+
+  abbrev build : marker.Pair → Run match_code
+  build k = bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = state_code step_code⦄ (node-range s p e) (add k)
+
+  abbrev multiple : Run match_code
+  multiple = bind ⦃cα = marker.code⦄ ⦃cβ = state_code step_code⦄ (first_constant s v) build
+
+abbrev pub Join : Parser → Parser → Nodes → ℕ → ℕ → NativeStep → Type 0
+Join old new xs i j r = (s : model.Parser) (v : Slice Word) (p e : Count) → old ≡ project.parser-Parser s →
+    xs ≡ slice word_code project.tree-NodeId v → i ≡ count p → j ≡ count e →
+    Agrees match_code hit (concatenate_constants s v p e) r new
+
+pub join_constants_model : (old new : Parser) (xs : Nodes) (i j : ℕ) (r : NativeStep) →
+    Facts old new xs i j r → Join old new xs i j r
+unfolding Literal Range
+join_constants_model old new xs i j r h s v p e same parts start end =
+    let f = project.tree-NodeId in
+    let n = Slice-len ⦃cα = word_code⦄ v in
+    let eq = ap length parts ∙ slice_size word_code f v in
+    let prop = Eqᵖ Count n one in
+    let dec = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con n one in
+    let op = Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄ in
+    let left = single s v p e in
+    let right = multiple s v p e in
+    elim h [
+      | inl a ↦
+          let yes = UScalar-eq_of_val_eq UScalarTy-Usize-con n one (sym eq ∙ a.0) in
+          let b = item word_code f v first (grind only (parts, a.0)) in
+          let z = with_value word_code f match_code hit (Slice-index_usize ⦃cα = word_code⦄ v first)
+              (λ x. matched_at e x s) a.1 r new (b.0, b.1, grind only (parts, a.2, b.2))
+              (λ id id_eq. matched_model e j r new end id s (a.4 ∙ same) (grind only (id_eq, a.3))) in
+          (z.0, ite-eq_left prop dec (≡ᵖ_intro Count n one yes) (Run match_code) op left right ∙ z.1, z.2)
+      | inr a ↦
+          let z = with_value marker.code marker.view match_code hit (first_constant s v) (build s v p e)
+              a.1 r new (a.2 s v same parts) (λ k kind.
+            with_value model.TextRange-coded project.text-TextRange match_code hit (node-range s p e) (add s v p e k)
+                a.3 r new (a.4 s p e same start end) (λ span range.
+              chain word_code match_code (matched_at e) f hit new new r (done r j)
+                  (add-literal s (record { range = span; kind = k.0 }) k.1) a.5
+                  (a.6 s (record { range = span; kind = k.0 }) k.1 same (λ u. record { range = range u; kind = (kind u).0 }) (λ u. (kind u).1))
+                  a.7 (matched_model e j r new end))) in
+          (z.0, ite-eq_right prop dec (λ yes. a.0 (eq ∙ ap count (≡ᵖ_elim Count index_code n one yes)))
+              (Run match_code) op left right ∙ z.1, z.2)
+    ]

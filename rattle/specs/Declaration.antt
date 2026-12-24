@@ -1,0 +1,209 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use Some, None, Option, Result, Ok, Err, cond, inl, inr
+from Rattle.seedbed_python.types use error-LexError as LexError, UnsupportedEncoding, ByteOrderMark,
+    lexer-Lexer as Lexer
+from Rattle.core.specs.Text.Char use is_ascii_alphanumeric
+from Rattle.seedbed_python.types use
+    lexer-encoding-Run as Run, LineBlank, SpaceOrTab, EncodingName, LineText
+from native.List use get_or, length
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌, ◌↔◌
+from std.Path use refl, subst, sym, ◌≡◌
+
+abbrev pub Either : ℕ → ℕ → ℕ → Type 0
+Either b x y = (b ≡ x) ⊎ (b ≡ y)
+
+abbrev pub Matches : Run → ℕ → Type 0
+Matches LineBlank b = Either b 32 9 ⊎ (b ≡ 12)
+Matches SpaceOrTab b = Either b 32 9
+Matches EncodingName b = (is_ascii_alphanumeric b ≡ true) ⊎ (b ≡ 95) ⊎ Either b 45 46
+Matches LineText b = ¬ (b ≡ 10)
+
+abbrev pub Prefix : List ℕ → Run → ℕ → ℕ → Type 0
+Prefix s r start end = start ≤ end × end ≤ length s ×
+    ((i : ℕ) → start ≤ i → i < end → Matches r (get_or s i 0))
+
+abbrev pub Scanned : List ℕ → Run → ℕ → ℕ → Type 0
+Scanned s r start end =
+    Prefix s r start end × (end < length s → ¬ Matches r (get_or s end 0))
+
+abbrev pub Utf : List ℕ → ℕ → Type 0
+Utf source i =
+    Either (get_or source i 0) 117 85 × Either (get_or source (i + 1) 0) 116 84 ×
+    Either (get_or source (i + 2) 0) 102 70
+
+abbrev pub Normal : List ℕ → ℕ → ℕ → Type 0
+Normal source i end =
+    i + 5 ≤ end × Utf source i × Either (get_or source (i + 3) 0) 45 95 ×
+    (get_or source (i + 4) 0 ≡ 56) × ((end ≡ i + 5) ⊎ Either (get_or source (i + 5) 0) 45 95)
+
+abbrev pub Alias : List ℕ → ℕ → ℕ → Type 0
+Alias source i end = (end ≡ i + 4) × Utf source i × (get_or source (i + 3) 0 ≡ 56)
+
+abbrev pub Accepted : List ℕ → ℕ → ℕ → Bool → Type 0
+Accepted source i end bom = Normal source i end ⊎ ((bom ≡ false) × Alias source i end)
+
+abbrev pub Coding : List ℕ → ℕ → Type 0
+Coding source i =
+    i + 7 ≤ length source ×
+    (get_or source i 0 ≡ 99) × (get_or source (i + 1) 0 ≡ 111) ×
+    (get_or source (i + 2) 0 ≡ 100) × (get_or source (i + 3) 0 ≡ 105) ×
+    (get_or source (i + 4) 0 ≡ 110) × (get_or source (i + 5) 0 ≡ 103) ×
+    Either (get_or source (i + 6) 0) 58 61
+
+abbrev Found : Type 0
+Found = Option (ℕ × ℕ)
+
+abbrev pub Candidate : List ℕ → ℕ → ℕ → ℕ → Type 0
+Candidate s pos i j =
+    Coding s pos × Scanned s SpaceOrTab (pos + 7) i × Scanned s EncodingName i j × i < j
+
+abbrev pub Skipped : List ℕ → ℕ → ℕ → Type 0
+Skipped s hash stop =
+    (p i j : ℕ) → hash < p → p < stop → ¬ Candidate s p i j
+
+pub unique : (s : List ℕ) (r : Run) (start a b : ℕ) →
+    Scanned s r start a → Scanned s r start b → a ≡ b
+unique s r start a b left right =
+    grind only (left.0.0, left.0.1, right.0.0, right.0.1, left.1, right.1, left.0.2 b, right.0.2 a)
+
+pub skipped_empty : (s : List ℕ) (pos i j : ℕ) → Scanned s SpaceOrTab (pos + 7) i →
+    Scanned s EncodingName i j → j ≤ i → (a b : ℕ) → ¬ Candidate s pos a b
+skipped_empty s pos i j spaces name empty a b found =
+    let start = unique s SpaceOrTab (pos + 7) i a spaces found.1 in
+    let stop = unique s EncodingName i j b name (grind only (start, found.2)) in
+    grind only (start, stop, found.3, empty)
+
+abbrev pub Line : List ℕ → ℕ → ℕ → Found → Type 0
+Line s start end found =
+    (hash : ℕ) × Scanned s LineBlank start hash ×
+    (((end ≤ hash ⊎ ¬ (get_or s hash 0 ≡ 35)) × (found ≡ None)) ⊎
+     (hash < end × (get_or s hash 0 ≡ 35) × elim found [
+       | None ↦ Skipped s hash end
+       | Some pair ↦ (p : ℕ) × hash < p × p < end × Skipped s hash p × Candidate s p pair.0 pair.1
+     ]))
+
+abbrev pub OnlyComment : List ℕ → ℕ → Bool → Type 0
+OnlyComment s start empty =
+    (p : ℕ) × Scanned s LineBlank start p ×
+    ((empty ≡ true) ↔ (length s ≤ p ⊎ (get_or s p 0 ≡ 35) ⊎ Either (get_or s p 0) 13 10))
+
+abbrev pub Second : List ℕ → ℕ → ℕ → Found → Type 0
+Second s start end found =
+    (empty : Bool) × OnlyComment s start empty ×
+    ((((empty ≡ false) ⊎ length s ≤ end) × (found ≡ None)) ⊎
+     ((empty ≡ true) × end < length s × (stop : ℕ) ×
+      Scanned s LineText (end + 1) stop × Line s (end + 1) stop found))
+
+abbrev pub Selected : List ℕ → ℕ → Found → Type 0
+Selected s start found =
+    (end : ℕ) × Scanned s LineText start end ×
+    (((pair : ℕ × ℕ) × (found ≡ Some pair) × Line s start end (Some pair)) ⊎
+     (Line s start end None × Second s start end found))
+
+abbrev pub Checked : List ℕ → ℕ → Bool → Result (Unit {0}) LexError → Type 0
+Checked s start bom result =
+    (found : Found) × Selected s start found × elim found [
+      | None ↦ result ≡ Ok tt
+      | Some pair ↦ elim result [
+          | Ok _ ↦ Accepted s pair.0 pair.1 bom
+          | Err e ↦ ¬ Accepted s pair.0 pair.1 bom × (e ≡ UnsupportedEncoding pair.0)
+        ]
+    ]
+
+abbrev pub Marked : List ℕ → Bool → Type 0
+Marked s bom = (bom ≡ true) ↔
+    ((get_or s 0 0 ≡ 239) × (get_or s 1 0 ≡ 187) × (get_or s 2 0 ≡ 191))
+
+abbrev pub Encoding : List ℕ → Result (Unit {0}) LexError → Type 0
+Encoding s result = (bom : Bool) × Marked s bom × Checked s (cond bom 3 0) bom result
+
+abbrev pub Ready : List ℕ → Type 0
+Ready s = Encoding s (Ok tt)
+
+abbrev pub Initial : List ℕ → Lexer → Type 0
+Initial s state = (bom : Bool) × Marked s bom ×
+    (state ≡ record {
+        pos = cond bom 3 0; depth = 0; at_line_start = true; line_has_token = false;
+        indent = record { tab_to_eight = 0; tab_as_one = 0 }; outer_indents = []; levels = 0;
+        brackets = []; contexts = []; context_levels = 0;
+        tokens = cond bom [ record { kind = ByteOrderMark; range = record { start = 0; end = 3 } } ] []
+    })
+
+candidate_unique : (s : List ℕ) (p q : ℕ) (x y : ℕ × ℕ) → p ≡ q →
+    Candidate s p x.0 x.1 → Candidate s q y.0 y.1 → x ≡ y
+candidate_unique s p q x y same left right =
+    let start = unique s SpaceOrTab (p + 7) x.0 y.0 left.1 (grind only (same, right.1)) in
+    let stop = unique s EncodingName x.0 x.1 y.1 left.2 (grind only (start, right.2)) in
+    grind only (start, stop)
+
+line_unique : (s : List ℕ) (start end : ℕ) (a b : Found) →
+    Line s start end a → Line s start end b → a ≡ b
+line_unique s start end None None left right = refl
+line_unique s start end None (Some y) left right =
+    let same = unique s LineBlank start left.0 right.0 left.1 right.1 in
+    grind only (same, left.2, right.2)
+line_unique s start end (Some x) None left right =
+    let same = unique s LineBlank start left.0 right.0 left.1 right.1 in
+    grind only (same, left.2, right.2)
+line_unique s start end (Some x) (Some y) left right =
+    let same = unique s LineBlank start left.0 right.0 left.1 right.1 in
+    elim left.2 [
+      | inl bad ↦ absurd (grind only bad.1)
+      | inr l ↦ elim right.2 [
+          | inl bad ↦ absurd (grind only bad.1)
+          | inr r ↦
+              let pos : l.2.0 ≡ r.2.0 = grind only (same, l.2.1, r.2.1,
+                  l.2.3 r.2.0 y.0 y.1, r.2.3 l.2.0 x.0 x.1, l.2.4, r.2.4) in
+              grind only (candidate_unique s l.2.0 r.2.0 x y pos l.2.4 r.2.4)
+        ]
+    ]
+
+second_unique : (s : List ℕ) (start end : ℕ) (a b : Found) →
+    Second s start end a → Second s start end b → a ≡ b
+second_unique s start end a b left right =
+    let same = unique s LineBlank start left.1.0 right.1.0 left.1.1 right.1.1 in
+    let flag : left.0 ≡ right.0 = grind only (same, left.1.2, right.1.2) in
+    elim left.2 [
+      | inl l ↦ grind only (flag, l, right.2)
+      | inr l ↦ elim right.2 [
+          | inl r ↦ absurd (grind only (flag, l.0, l.1, r.0))
+          | inr r ↦
+              let stop = unique s LineText (end + 1) l.2 r.2 l.3 r.3 in
+              line_unique s (end + 1) l.2 a b l.4
+                  (subst (λ n. Line s (end + 1) n b) (sym stop) r.4)
+        ]
+    ]
+
+selected_unique : (s : List ℕ) (start : ℕ) (a b : Found) →
+    Selected s start a → Selected s start b → a ≡ b
+selected_unique s start a b left right =
+    let same = unique s LineText start left.0 right.0 left.1 right.1 in
+    let at = left.0 in
+    let align = λ (found : Found). subst (λ n. Line s start n found) (sym same) in
+    elim left.2 [
+      | inl l ↦ elim right.2 [
+          | inl r ↦
+              let eq = line_unique s start at (Some l.0) (Some r.0) l.2 (align (Some r.0) r.2) in
+              grind only (l.1, r.1, eq)
+          | inr r ↦ absurd (grind only (line_unique s start at (Some l.0) None l.2 (align None r.0)))
+        ]
+      | inr l ↦ elim right.2 [
+          | inl r ↦ absurd (grind only (line_unique s start at None (Some r.0) l.0 (align (Some r.0) r.2)))
+          | inr r ↦ second_unique s start at a b l.1
+              (subst (λ n. Second s start n b) (sym same) r.1)
+        ]
+    ]
+
+checked_unique : (s : List ℕ) (start : ℕ) (bom : Bool) (a b : Result (Unit {0}) LexError) →
+    Checked s start bom a → Checked s start bom b → a ≡ b
+checked_unique s start bom a b left right =
+    let same = selected_unique s start left.0 right.0 left.1 right.1 in
+    grind only (same, left.2, right.2)
+
+pub encoding_unique : (s : List ℕ) (a b : Result (Unit {0}) LexError) →
+    Encoding s a → Encoding s b → a ≡ b
+encoding_unique s a b left right =
+    let same : left.0 ≡ right.0 = grind only (left.1, right.1) in
+    checked_unique s (cond left.0 3 0) left.0 a b left.2 (grind only (same, right.2))

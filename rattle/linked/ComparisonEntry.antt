@@ -1,0 +1,122 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite, inst_decidable_eq_bool
+from ml.Proofs.Parser.CompareAlt use seedbed_python-parser-expression-compare-eq_def as expand
+from ml.Proofs.Parser.TotalA use parse-comparison-eq_def
+from ml.SeedbedPython.FunsPart001 use can_skip-comparison
+from ml.SeedbedPython.FunsPart023 use compare-tail
+from ml.SeedbedPython.FunsPart024 use seedbed_python-parser-expression-compare as compare, parse-comparison,
+    parse-bitwise_or
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Match, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Found, Act, Post, Good, Outcome, on_hit, resume
+from Rattle.seedbed_python.specs.ComparisonLoop use Ready
+from Rattle.seedbed_python.specs.ComparisonTail use Tail
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, depth, leaf, prove
+from Rattle.seedbed_python.specs.Guards use Model-can_skip_comparison as Skip
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.OperandMemo use Available
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Steps use Run, attempt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Ok, Some, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Need : Domain
+Need xs old i d = Available xs old i d ×
+    ((mid : Parser) (left : Hit) → Exact parse-bitwise_or xs old mid i d (Ok (Some left)) →
+      Skip mid left.end d false → Ready xs d mid left.end)
+
+abbrev After : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+After xs new i d r mid left =
+    (Skip mid left.end d true × (r ≡ Ok (Some left)) × (new ≡ mid)) ⊎
+    (Skip mid left.end d false × Tail xs mid new i d left r)
+
+abbrev Checked : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+Checked xs new i d r mid left = After xs new i d r mid left × (Skip mid left.end d false → Ready xs d mid left.end)
+
+mod _ (src : Bytes) (p b : Count) where
+  abbrev branch : model.Parser → Match → Found → Bool → Run match_code
+  branch s saved x k = ite (Eqᵖ Bool k true) ⦃h = inst_decidable_eq_bool k true⦄
+      (returned ⦃cα = state_code step_code⦄ (success saved, s)) (compare-tail src s p b x)
+
+  abbrev run : model.Parser → Match → Found → Run match_code
+  run s saved x = bind ⦃cα = Bool-coded⦄ ⦃cβ = state_code step_code⦄ (can_skip-comparison s x.end b) (branch s saved x)
+
+  abbrev act : Act
+  act s x = run s (some x) x
+
+  abbrev original : Match → model.Parser → Run match_code
+  original v s = elim v as (λ _. Run match_code) [
+    | none ↦ miss s
+    | some x ↦ run s v x
+  ]
+
+  restore : (v : Match) (s : model.Parser) → original v s ≡ resume act v s
+  restore none s = refl
+  restore (some x) s = refl
+
+  finish : (new : Parser) (r : NativeStep) → Good act (Checked (source src) new (count p) (count b) r) new r
+  unfolding Skip
+  finish new r mid s x same h =
+      let step = advance Bool-coded (state_code step_code) (can_skip-comparison s x.end b) in
+      let k = branch s (some x) x in
+      elim h.0 [
+        | inl a ↦
+            let t = a.0 s x.end b same refl refl in
+            ((success (some x), s), step true k (t.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym t.2)),
+                λ j. (a.1 j, (a.2 ∙ same) j))
+        | inr a ↦
+            let t = a.0 s x.end b same refl refl in
+            let z = a.1 (h.1 a.0) src s p b x refl same refl refl refl in
+            (z.0, step false k (t.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym t.2)) ∙ z.1, z.2)
+      ]
+
+abbrev pub Compare : Evidence
+Compare = Claim word_code project.tree-NodeId compare Need
+
+pub compare_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((mid : Parser) × (v : NativeStep) × Claim word_code project.tree-NodeId parse-bitwise_or Available xs old mid i d v ×
+        Outcome (After xs new i d r) mid new r v) → Compare xs old new i d r
+compare_entry xs old new i d r h ready src s p b bytes same pos budget =
+    let left = h.2 ready.0 in
+    let next : Outcome (Checked xs new i d r) h.0 new r h.1 = elim h.3 [
+      | inl failure ↦ inl failure
+      | inr ok ↦ inr (elim ok [
+          | inl missed ↦ inl missed
+          | inr found ↦ inr (found.0, found.1, (found.2,
+              ready.1 h.0 found.0 (subst (Exact parse-bitwise_or xs old h.0 i d) found.1 left)))
+        ])
+    ] in
+    let extra = coe 0 1 (j. Outcome (Checked (bytes j) new (pos j) (budget j) r) h.0 new r h.1) next in
+    let a = on_hit (act src p b) (Checked (source src) new (count p) (count b) r)
+        h.0 new r h.1 (parse-bitwise_or src s p b) (left src s p b bytes same pos budget) extra (finish src p b new r) in
+    (a.0, expand src s p b ∙
+        (λ j. attempt match_code match_code (λ v t. restore src p b v t j) (parse-bitwise_or src s p b)) ∙ a.1, a.2)
+
+abbrev entry : Plan word_code project.tree-NodeId
+entry = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId compare Need)
+
+abbrev pub Enabled : Domain
+Enabled = entry.1
+
+abbrev pub Comparison : Evidence
+Comparison = Claim word_code project.tree-NodeId parse-comparison Enabled
+
+pub comparison_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    entry.2 xs old new i d r → Comparison xs old new i d r
+comparison_model = prove word_code project.tree-NodeId parse-comparison entry
+    (λ j src s p b. parse-comparison-eq_def src s p b j)

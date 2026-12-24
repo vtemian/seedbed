@@ -1,0 +1,108 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Option-some-con as some
+from ml.Proofs.Parser.FirstRound use first_round-eq_def
+from ml.Proofs.Parser.TPrimaryStep use tp_atom-eq, atom_tail_p
+from ml.SeedbedPython.FunsPart001 use followed_by_lookahead
+from ml.SeedbedPython.FunsPart024 use parse-atom, t_primary-atom, first_round
+from ml.SeedbedPython.Types use Memoized-t_primary-con as key
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep
+from Rattle.seedbed_python.specs.ChildNode use Rule, Found, Hit, Exact, Post, Good, Call, apply_call
+from Rattle.seedbed_python.specs.DisplayChoice use Allowed
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.OptionalMatch use Follow
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Ok, Some, Result
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev Action : Type 0
+Action = model.Parser → Run match_code
+
+abbrev Tail : Type 1
+Tail = Parser → Type 0
+
+abbrev after : Bool → Action → Bool → Action
+after true k b s = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ (k s) (miss s)
+after false k b s = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ (miss s) (k s)
+
+abbrev branch : Bool → Parser → NativeStep → Tail → Parser → Bool → Type 0
+branch true new r P last true = P last
+branch true new r P last false = Miss last new r
+branch false new r P last true = Miss last new r
+branch false new r P last false = P last
+
+abbrev pub Check : Bool → Parser → Parser → ℕ → ℕ → NativeStep → Tail → Type 0
+Check more mid new i d r P = (last : Parser) × (flag : Result Bool rt.error-ParseError) ×
+    Follow mid last i d flag × Passed (branch more new r P last) r new last flag
+
+abbrev pub test : Bool → Action → Bytes → model.Parser → Count → Count → Run match_code
+test more k src s p b = attempt Bool-coded match_code (after more k) (followed_by_lookahead src s p b)
+
+mod _ (new : Parser) (r : NativeStep) (P : Tail) (k : Action) where
+  abbrev Next : Type 0
+  Next = (last : Parser) (s : model.Parser) → last ≡ project.parser-Parser s → P last → Agrees match_code hit (k s) r new
+
+  decide : (more : Bool) → Next → (last : Parser) (b : Bool) (s : model.Parser) →
+      last ≡ project.parser-Parser s → branch more new r P last b → Agrees match_code hit (after more k b s) r new
+  decide true go last true s same a = go last s same a
+  decide true go last false s same a = absent s new r (a.0, a.1 ∙ same)
+  decide false go last true s same a = absent s new r (a.0, a.1 ∙ same)
+  decide false go last false s same a = go last s same a
+
+  pub check : (more : Bool) (mid : Parser) (i d : ℕ) → Check more mid new i d r P → Next →
+      (src : Bytes) (s : model.Parser) (p b : Count) → mid ≡ project.parser-Parser s → i ≡ count p → d ≡ count b →
+      Agrees match_code hit (test more k src s p b) r new
+  check more mid i d a go src s p b same pos budget =
+      chain Bool-coded match_code (after more k) (λ x. x) hit a.0 new r (branch more new r P a.0)
+          (followed_by_lookahead src s p b) a.1 (a.2 src s p b same pos budget) a.3 (decide more go a.0)
+
+abbrev same_hit : Parser → NativeStep → Hit → Tail
+same_hit new r z last = (r ≡ Ok (Some z)) × (new ≡ last)
+
+abbrev Body : Parser → ℕ → NativeStep → Post
+Body new d r mid z = Check true mid new z.end d r (same_hit new r z)
+
+abbrev keep : Found → Action
+keep z s = returned ⦃cα = state_code step_code⦄ (success (some z), s)
+
+accepted : (src : Bytes) (p b : Count) (d : ℕ) (new : Parser) (r : NativeStep) → d ≡ count b →
+    Good (λ t z. atom_tail_p z src t p b) (Body new d r) new r
+accepted src p b d new r budget mid s z same a =
+    let h = project.parser-Hit project.tree-NodeId z in
+    check new r (same_hit new r h) (keep z) true mid h.end d a
+        (λ last t eq done. ((success (some z), t), refl, λ j. (done.0 j, (done.1 ∙ eq) j)))
+        src s z.end b same refl budget
+
+abbrev pub Atom : Evidence
+Atom xs old new i d r = Allowed xs old i d → Exact t_primary-atom xs old new i d r
+
+pub target_primary_atom : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Allowed xs old i d → Call parse-atom xs old new i d r (Body new d r)) → Atom xs old new i d r
+target_primary_atom xs old new i d r h ready src s p b bytes same pos budget =
+    let a = apply_call parse-atom (λ t z. atom_tail_p z src t p b) (Body new d r) xs old new i d r (h ready)
+        (accepted src p b d new r budget) src s p b bytes same pos budget in
+    (a.0, ap (λ f. f src s p b) tp_atom-eq ∙ a.1, a.2)
+
+abbrev first : Rule
+first src s p b = first_round src s p b key
+
+abbrev pub Round : List ℕ → Parser → Parser → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Round xs old new i d name r = name ≡ rt.TPrimary → Allowed xs old i d → Exact first xs old new i d r
+
+pub target_first : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) →
+    (name ≡ rt.TPrimary → Atom xs old new i d r) → Round xs old new i d name r
+target_first xs old new i d name r h tag ready src s p b bytes same pos budget =
+    let a = h tag ready src s p b bytes same pos budget in
+    (a.0, first_round-eq_def src s p b key ∙ a.1, a.2)

@@ -1,0 +1,169 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-val
+from ml.Aeneas.Std.Array.Array use Array-repeat_val, Array-val
+from ml.Aeneas.Std.Scalar.Core use Usize-of_nat
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use Allᵖ, Andᵖ, Eqᵖ, ∧ᵖ_left, ∧ᵖ_right, ∀ᵖ_elim, ¬ᵖ_intro, ¬ᵖ_elim, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-sub
+from ml.Base.NatLaws use ble_of_le, Nat-sub_native
+from ml.Base.Prop use El, Ω
+from ml.Init.Core use ite-eq_left, ite-eq_right, dite-eq_left, dite-eq_right
+from ml.Init.Data.List.Lemmas use List-get_elem-map, List-length-map
+from ml.Init.GetElem use List-get?internal, List-inst_get_elem_nat_lt_length, List-get_elem?-eq-get_elem
+from ml.Init.Prelude use List as LeanList, List-length, Nat-Leᵖ, Nat-Ltᵖ, Nat-dec_lt, Nat-le_of_ble-eq_true,
+    Option as Maybe, Option-get_d, Option-none-con, Option-some-con, inst_decidable_eq_nat
+from ml.Proofs.Parser.MemoRead use memo_get_exact
+from ml.Proofs.Parser.MemoRow use decode_slot, extra_at, empty_extra, empty_extra-proof_1, logical_row, LogicalRow,
+    LogicalRow-coded, memo_at, memo_at-proof_3, memo_at-proof_4, MemoTable-val, closed-0cd2b7041e72 as row_at
+from ml.SeedbedPython.FunsPart001 use empty_slot, memo_get
+from ml.SeedbedPython.Types use seedbed_python-parser-Memo as Memo, seedbed_python-parser-Memo-coded as memo_code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Items use lookup
+from Rattle.seedbed_python.specs.Memo use ReadsSlot, ReadsRow, Reads, empty_slot as blank
+from Rattle.seedbed_python.specs.MemoSlots use number, decoded
+from Rattle.seedbed_python.specs.Results use Returns, word
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use Option, Some, None
+from native.Decide use dec_lt
+from native.List use get_elem?, length, replicate
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Native : Type 0
+Native = rt.parser-Memo
+
+abbrev at_index : {A : Type 0} (a : Coded A) (xs : LeanList A) (i : ℕ) → El (Nat-Ltᵖ i (List-length xs)) → A
+at_index a xs i h = (List-inst_get_elem_nat_lt_length ⦃cα = a⦄).get_elem xs i h
+
+access : {A B : Type 0} (a : Coded A) (f : A → B) (xs : LeanList A) (i : ℕ) (h : El (Nat-Ltᵖ i (List-length xs))) →
+    get_elem? (project.many f xs) i ≡ Some (f (at_index a xs i h))
+access {A} a f xs i h = lookup a f xs i ∙
+    ap (project.optional f) (List-get_elem?-eq-get_elem A a xs i (record { out = h }))
+
+slot : (xs : LeanList model.MemoSlot) (i : ℕ) (h : El (Nat-Ltᵖ i (List-length xs))) (r : Native) →
+    ReadsSlot r (get_elem? (project.many project.parser-MemoSlot xs) i) →
+    r ≡ project.parser-Memo (decode_slot (at_index model.MemoSlot-coded xs i h))
+slot xs i h r read = decoded _ r (subst (ReadsSlot r) (access model.MemoSlot-coded project.parser-MemoSlot xs i h) read)
+
+abbrev Extra : Native → ℕ → model.ExtraRow → Type 0
+Extra r i e = ReadsSlot r (get_elem? (project.parser-ExtraRow e).slots i)
+
+blanks : (n i : ℕ) → ReadsSlot rt.Unknown (get_elem? (replicate n blank) i)
+unfolding replicate
+blanks zero zero = refl
+blanks zero (suc i) = refl
+blanks (suc n) zero = refl
+blanks (suc n) (suc i) = blanks n i
+
+unused : (i : ℕ) → Extra rt.Unknown i empty_extra
+unfolding replicate empty_slot
+unused i =
+    let eq = Array-repeat_val model.MemoSlot model.MemoSlot-coded (Usize-of_nat 12 empty_extra-proof_1) empty_slot in
+    subst (λ xs. ReadsSlot rt.Unknown (get_elem? xs i)) (ap (project.many project.parser-MemoSlot) (sym eq)) (blanks 12 i)
+
+abbrev Indirect : Native → ℕ → Option rt.parser-ExtraRow → Type 0
+Indirect r i e = elim e [
+  | None ↦ r ≡ rt.Unknown
+  | Some row ↦ ReadsSlot r (get_elem? row.slots i)
+]
+
+indirect : (r : Native) (i : ℕ) (e : Maybe model.ExtraRow) → Indirect r i (project.optional project.parser-ExtraRow e) →
+    Extra r i (Option-get_d e empty_extra)
+indirect r i Option-none-con h = subst (λ x. Extra x i empty_extra) (sym h) (unused i)
+indirect r i (Option-some-con row) h = h
+
+spill : (xs : LeanList model.ExtraRow) (n i : ℕ) (r : Native) → (n ≡ 0 → r ≡ rt.Unknown) →
+    (0 < n → Indirect r i (get_elem? (project.many project.parser-ExtraRow xs) (n - 1))) → Extra r i (extra_at xs n)
+spill xs n i r zero_case positive =
+    let p = Eqᵖ ℕ n 0 in
+    let d = inst_decidable_eq_nat n 0 in
+    let e = List-get?internal ⦃cα = model.ExtraRow-coded⦄ xs (Nat-sub n 1) in
+    let row = Option-get_d e empty_extra in
+    elim (dec_lt 0 n) [
+      | yes more ↦
+          let bad : El p → ⊥ = λ h. grind only (more, ≡ᵖ_elim ℕ ℕ_coded n 0 h) in
+          let test = ite-eq_right p d bad model.ExtraRow model.ExtraRow-coded empty_extra row in
+          let at = ap (get_elem? (project.many project.parser-ExtraRow xs)) (sym (Nat-sub_native n 1)) ∙
+              lookup model.ExtraRow-coded project.parser-ExtraRow xs (Nat-sub n 1) in
+          subst (Extra r i) (sym test) (indirect r i e (subst (Indirect r i) at (positive more)))
+      | no other ↦
+          let z : n ≡ 0 = grind only other in
+          let test = ite-eq_left p d (≡ᵖ_intro ℕ n 0 z) model.ExtraRow model.ExtraRow-coded empty_extra row in
+          subst (Extra r i) (sym test) (subst (λ x. Extra x i empty_extra) (sym (zero_case z)) (unused i))
+    ]
+
+row : (m : model.MemoTable) (v : model.MemoRow) (w : model.Memoized) (r : Native) →
+    ReadsRow (project.parser-MemoTable m) (model.Memoized-ctor_idx w) r (Some (project.parser-MemoRow v)) →
+    r ≡ project.parser-Memo (memo_at (logical_row (Vec-val ⦃cα = model.ExtraRow-coded⦄ m.extra) v) w)
+row m v w r read =
+    let xs = Vec-val ⦃cα = model.ExtraRow-coded⦄ m.extra in
+    let q = logical_row xs v in
+    let i = model.Memoized-ctor_idx w in
+    let p = Nat-Ltᵖ i 2 in
+    let d = Nat-dec_lt i 2 in
+    elim (dec_lt i 2) [
+      | yes small ↦
+          let h = to_lt i 2 small in
+          let b = memo_at-proof_3 q w (record { out = h }) in
+          let a = slot (Array-val ⦃cα = model.MemoSlot-coded⦄ q.slots) i b.out r (read.0 small) in
+          a ∙ ap project.parser-Memo (sym (dite-eq_left p d h Memo memo_code _ _))
+      | no big ↦
+          let h : El p → ⊥ = λ x. big (from_lt i 2 x) in
+          let b = memo_at-proof_4 q w (λ x. ¬ᵖ_elim p (¬ᵖ_intro p h) x.out) in
+          let t = read.1 (grind only big) in
+          let at = spill xs (word v.extra) (i - 2) r t.0 t.1 in
+          let a = slot (Array-val ⦃cα = model.MemoSlot-coded⦄ q.extra.slots) (Nat-sub i 2) b.out r
+              (subst (λ j. Extra r j q.extra) (sym (Nat-sub_native i 2)) at) in
+          a ∙ ap project.parser-Memo (sym (dite-eq_right p d h Memo memo_code _ _))
+    ]
+
+abbrev pub Get : rt.parser-Parser → ℕ → rt.parser-Memoized → Native → Type 0
+Get old i rule r = (s : model.Parser) (p : Count) (w : model.Memoized) → old ≡ project.parser-Parser s →
+    i ≡ count p → rule ≡ project.parser-Memoized w → Returns memo_code project.parser-Memo (memo_get s p w) r
+
+pub memo_get_model : (old : rt.parser-Parser) (i : ℕ) (rule : rt.parser-Memoized) (r : Native) →
+    Reads old.memo i rule r × (length old.memo.rows ≤ i → r ≡ rt.Unknown) → Get old i rule r
+memo_get_model old i rule r facts s p w same pos tag =
+    let m = s.memo in
+    let j = count p in
+    let vs = Vec-val ⦃cα = model.MemoRow-coded⦄ m.rows in
+    let f = logical_row (Vec-val ⦃cα = model.ExtraRow-coded⦄ m.extra) in
+    let rows = MemoTable-val m in
+    let n = List-length rows in
+    let len = List-length-map model.MemoRow LogicalRow LogicalRow-coded vs f in
+    let lt = El (Nat-Ltᵖ j n) in
+    let le = El (Nat-Leᵖ n j) in
+    let expected = λ (h : lt). memo_at (row_at rows j h) w in
+    let inside = λ (x : Memo) (h : lt). Eqᵖ Memo x (expected h) in
+    let outside = λ (x : Memo) (_ : le). Eqᵖ Memo x model.Memo-unknown-con in
+    let a = complete memo_code (memo_get s p w)
+        (λ x. Andᵖ (Allᵖ lt (inside x)) (Allᵖ le (outside x))) (memo_get_exact s p w) in
+    let l = Allᵖ lt (inside a.0) in
+    let u = Allᵖ le (outside a.0) in
+    let out : r ≡ project.parser-Memo a.0 = elim (dec_lt j n) [
+      | yes small ↦
+          let h = to_lt j n small in
+          let z = ∀ᵖ_elim lt (inside a.0) (∧ᵖ_left l u a.2) h in
+          let eq = ≡ᵖ_elim Memo memo_code a.0 (expected h) z in
+          let raw = coe 0 1 (t. El (Nat-Ltᵖ j (len t))) h in
+          let v = at_index model.MemoRow-coded vs j raw in
+          let marked = List-get_elem-map model.MemoRow model.MemoRow-coded LogicalRow LogicalRow-coded
+              f vs j (record { out = h }) in
+          let found = access model.MemoRow-coded project.parser-MemoRow vs j raw in
+          let read = subst (λ P. P) (λ t. Reads (same t).memo (pos t) (tag t) r) facts.0 in
+          let body = subst (λ P. P) (λ t. ReadsRow (project.parser-MemoTable m) (number w t) r (found t)) read in
+          row m v w r body ∙ ap project.parser-Memo (sym (eq ∙ (λ t. memo_at (marked t) w)))
+      | no bad ↦
+          let past : n ≤ j = grind only bad in
+          let h = (Nat-le_of_ble-eq_true n j (ble_of_le past)).out in
+          let z = ∀ᵖ_elim le (outside a.0) (∧ᵖ_right l u a.2) h in
+          let eq = ≡ᵖ_elim Memo memo_code a.0 model.Memo-unknown-con z in
+          let size_eq = (λ t. length (same t).memo.rows) ∙ size project.parser-MemoRow vs ∙ sym len in
+          facts.1 (grind only (size_eq, pos, bad)) ∙ ap project.parser-Memo (sym eq)
+    ] in
+    (a.0, a.1, out)

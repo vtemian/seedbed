@@ -28,6 +28,8 @@ use number::{lex_number, starts_number};
 pub(crate) use string::is_quote;
 use string::{interpolation, lex_string, prefix_letter, scan_prefix};
 
+ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
+
 const MAX_BRACKETS: usize = 200;
 
 struct Lexer {
@@ -44,7 +46,32 @@ struct Lexer {
     tokens: Vec<Token>,
 }
 
-pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError> {
+#[total]
+pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>
+    ensures eof {
+        elim result [
+          | Ok tokens ↦ specs.Completed tokens (length source.now)
+          | Err _ ↦ ⊤
+        ]
+    }
+    ensures declaration {
+        source_text.Valid source.now 0 (length source.now) →
+            (e : types.error-LexError) → specs.Encoding source.now (Err e) → result ≡ Err e
+    }
+    ensures encoding {
+        source_text.Valid source.now 0 (length source.now) → elim result [
+          | Ok _ ↦ specs.EncodingReady source.now
+          | Err e ↦ ¬ specs.EncodingReady source.now → specs.Encoding source.now (Err e)
+        ]
+    }
+    ensures text {
+        elim result [
+          | Ok _ ↦ source_text.Valid source.now 0 (length source.now)
+          | Err e ↦ ¬ (source_text.Valid source.now 0 (length source.now)) →
+              source_text.FirstError source.now 0 e
+        ]
+    }
+{
     check_text(source)?;
     let mut state = start_state(source)?;
     while state.pos < source.len() {
@@ -61,7 +88,15 @@ fn token_capacity(len: usize) -> usize
     if estimate > 65_536 { 65_536 } else { estimate }
 }
 
-fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
+#[total]
+fn start_state(source: &[u8]) -> Result<Lexer, LexError>
+    ensures {
+        elim result [
+          | Ok state ↦ specs.EncodingReady source.now × specs.InitialLexer source.now state
+          | Err e ↦ specs.Encoding source.now (Err e)
+        ]
+    }
+{
     let mut state = Lexer {
         pos: 0,
         depth: 0,
@@ -91,7 +126,14 @@ fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
 }
 
 #[inline]
-fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize) {
+#[total]
+fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)
+    ensures {
+        state.new ≡ record state.old {
+            tokens = state.old.tokens ++ [ record { kind = kind; range = record { start = start; end = end } } ]
+        }
+    }
+{
     state.tokens.push(Token {
         kind,
         range: TextRange { start, end },
@@ -99,7 +141,17 @@ fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize) {
 }
 
 #[inline]
-fn emit(state: &mut Lexer, kind: TokenKind, end: usize) {
+#[total]
+fn emit(state: &mut Lexer, kind: TokenKind, end: usize)
+    ensures {
+        state.new ≡ record state.old {
+            tokens = state.old.tokens ++ [
+                record { kind = kind; range = record { start = state.old.pos; end = end } }
+            ];
+            pos = end; line_has_token = true
+        }
+    }
+{
     let start = state.pos;
     push(state, kind, start, end);
     state.pos = end;
@@ -107,7 +159,14 @@ fn emit(state: &mut Lexer, kind: TokenKind, end: usize) {
 }
 
 #[inline]
-fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+#[total]
+fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    requires {
+        state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
+    }
+    ensures levels { state.new.levels ≤ length state.new.outer_indents }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     match text_context(state) {
         Some(context) => lex_text(source, state, context),
         None => lex_code(source, state),
@@ -115,7 +174,14 @@ fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
 }
 
 #[inline]
-fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+#[total]
+fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    requires {
+        state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
+    }
+    ensures levels { state.new.levels ≤ length state.new.outer_indents }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     if state.at_line_start && state.depth == 0 {
         lex_line_start(source, state)?;
     }
@@ -129,7 +195,14 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
 }
 
 #[inline]
-fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+#[total]
+fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    requires { state.old.pos < length source.now }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     let start = state.pos;
     let byte = source[start];
     match byte {
@@ -162,12 +235,19 @@ fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
     Ok(())
 }
 
+#[total]
 fn lex_quoted(
     source: &[u8],
     state: &mut Lexer,
     quote_at: usize,
     prefix: u8,
-) -> Result<(), LexError> {
+) -> Result<(), LexError>
+    requires { state.old.pos ≤ quote_at × quote_at < length source.now }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → quote_at < state.new.pos }
+{
     let Some((kind, raw)) = interpolation(prefix) else {
         let end = lex_string(source, state.pos, quote_at, prefix)?;
         emit(state, TokenKind::String, end);
@@ -176,7 +256,14 @@ fn lex_quoted(
     lex_string_start(source, state, quote_at, kind, raw)
 }
 
-fn lex_comment(source: &[u8], state: &mut Lexer) {
+#[total]
+fn lex_comment(source: &[u8], state: &mut Lexer)
+    requires { state.old.pos < length source.now }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { state.old.pos < state.new.pos × state.new.pos ≤ length source.now }
+{
     let start = state.pos;
     let end = scan_comment(source, start + 1);
     push(state, TokenKind::Comment, start, end);
@@ -184,7 +271,16 @@ fn lex_comment(source: &[u8], state: &mut Lexer) {
 }
 
 #[inline]
-fn lex_newline(source: &[u8], state: &mut Lexer) {
+#[total]
+fn lex_newline(source: &[u8], state: &mut Lexer)
+    requires {
+        state.old.pos < length source.now × specs.BreakAt source.now state.old.pos
+    }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { state.old.pos < state.new.pos × state.new.pos ≤ length source.now }
+{
     let start = state.pos;
     let end = start + line_end_width(source, start);
     let kind = if state.depth == 0 && state.line_has_token {
@@ -199,7 +295,14 @@ fn lex_newline(source: &[u8], state: &mut Lexer) {
 }
 
 #[inline]
-fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+#[total]
+fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    requires { state.old.pos < length source.now }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     let start = state.pos;
     match source[start] {
         b'(' => open(state, TokenKind::Lpar, b')'),
@@ -227,7 +330,13 @@ fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
     }
 }
 
-fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)> {
+#[total]
+fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)>
+    ensures { result ≡ specs.symbol first second third }
+    ensures size {
+        (p : types.token-TokenKind × ℕ) → result ≡ Some p → 1 ≤ p.1 × p.1 ≤ 3
+    }
+{
     match first {
         b',' => Some((TokenKind::Comma, 1)),
         b';' => Some((TokenKind::Semi, 1)),
@@ -264,7 +373,11 @@ fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)> {
     }
 }
 
-fn with_equal(next: u8, plain: TokenKind, equal: TokenKind, width: usize) -> (TokenKind, usize) {
+#[total]
+fn with_equal(next: u8, plain: TokenKind, equal: TokenKind, width: usize) -> (TokenKind, usize)
+    requires { width ≤ 2 }
+    ensures { result ≡ cond (eqb next 61) (equal, width + 1) (plain, width) }
+{
     if next == b'=' {
         (equal, width + 1)
     } else {
@@ -272,7 +385,10 @@ fn with_equal(next: u8, plain: TokenKind, equal: TokenKind, width: usize) -> (To
     }
 }
 
-fn dot(second: u8, third: u8) -> (TokenKind, usize) {
+#[total]
+fn dot(second: u8, third: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 46 second third }
+{
     if second == b'.' && third == b'.' {
         (TokenKind::Ellipsis, 3)
     } else {
@@ -280,7 +396,10 @@ fn dot(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn minus(second: u8) -> (TokenKind, usize) {
+#[total]
+fn minus(second: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 45 second 0 }
+{
     if second == b'>' {
         (TokenKind::Rarrow, 2)
     } else {
@@ -288,7 +407,10 @@ fn minus(second: u8) -> (TokenKind, usize) {
     }
 }
 
-fn star(second: u8, third: u8) -> (TokenKind, usize) {
+#[total]
+fn star(second: u8, third: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 42 second third }
+{
     if second == b'*' {
         with_equal(third, TokenKind::DoubleStar, TokenKind::DoubleStarEqual, 2)
     } else {
@@ -296,7 +418,10 @@ fn star(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn slash(second: u8, third: u8) -> (TokenKind, usize) {
+#[total]
+fn slash(second: u8, third: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 47 second third }
+{
     if second == b'/' {
         with_equal(
             third,
@@ -309,7 +434,10 @@ fn slash(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn less(second: u8, third: u8) -> (TokenKind, usize) {
+#[total]
+fn less(second: u8, third: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 60 second third }
+{
     if second == b'<' {
         with_equal(third, TokenKind::LeftShift, TokenKind::LeftShiftEqual, 2)
     } else {
@@ -317,7 +445,10 @@ fn less(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn greater(second: u8, third: u8) -> (TokenKind, usize) {
+#[total]
+fn greater(second: u8, third: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 62 second third }
+{
     if second == b'>' {
         with_equal(third, TokenKind::RightShift, TokenKind::RightShiftEqual, 2)
     } else {
@@ -326,7 +457,21 @@ fn greater(second: u8, third: u8) -> (TokenKind, usize) {
 }
 
 #[inline]
-fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError> {
+fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures effect { result ≡ Ok tt → state.new ≡ specs.opened state.old kind closing }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures position { result ≡ Ok tt → state.new.pos ≡ state.old.pos + 1 }
+    ensures nesting {
+        (state.old.depth < 200 → (result ≡ Ok tt) × (state.new.depth ≡ state.old.depth + 1) ×
+            (state.old.depth ≤ length state.old.brackets → specs.Closes state.new closing)) ×
+        (200 ≤ state.old.depth → (result ≡ Err (types.TooManyNestedBrackets state.old.pos)) ×
+            (state.new ≡ state.old))
+    }
+{
     if state.depth >= MAX_BRACKETS {
         return Err(LexError::TooManyNestedBrackets { offset: state.pos });
     }
@@ -341,7 +486,10 @@ fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>
     Ok(())
 }
 
-fn closes_last_open(state: &Lexer, closing: u8) -> bool {
+#[total]
+fn closes_last_open(state: &Lexer, closing: u8) -> bool
+    ensures { (result ≡ true) ↔ specs.Closes state.now closing }
+{
     let depth = state.depth;
     if depth == 0 || depth > state.brackets.len() {
         return false;
@@ -350,7 +498,21 @@ fn closes_last_open(state: &Lexer, closing: u8) -> bool {
 }
 
 #[inline]
-fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError> {
+fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures effect { result ≡ Ok tt → state.new ≡ specs.closed state.old kind }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures position { result ≡ Ok tt → state.new.pos ≡ state.old.pos + 1 }
+    ensures nesting {
+        (specs.Closes state.old closing →
+            (result ≡ Ok tt) × (state.new.depth + 1 ≡ state.old.depth)) ×
+        (¬ specs.Closes state.old closing →
+            (result ≡ Err (types.UnmatchedBracket state.old.pos)) × (state.new ≡ state.old))
+    }
+{
     if !closes_last_open(state, closing) {
         return Err(LexError::UnmatchedBracket { offset: state.pos });
     }
@@ -360,6 +522,7 @@ fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError
     Ok(())
 }
 
+#[total]
 fn ends_inside_a_line(source: &[u8]) -> bool {
     let len = source.len();
     let text_start = if has_byte_order_mark(source) {
@@ -370,7 +533,16 @@ fn ends_inside_a_line(source: &[u8]) -> bool {
     len > text_start && !is_line_end(source[len - 1])
 }
 
-fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError> {
+fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>
+    total_if { ⊤ }
+    panics_only_if { length state.outer_indents < state.levels }
+    ensures {
+        elim result [
+          | Ok tokens ↦ specs.Completed tokens (length source.now) × specs.Retained state.tokens tokens
+          | Err _ ↦ ⊤
+        ]
+    }
+{
     let end = source.len();
     strings_closed(&state)?;
     if state.depth > 0 {

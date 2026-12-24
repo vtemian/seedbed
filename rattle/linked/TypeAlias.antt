@@ -1,0 +1,229 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref
+from ml.Aeneas.Std.Array.Array use Array-make, Array-make_val, Array-val
+from ml.Aeneas.Std.Array.ArraySlice use Array-to_slice, Array-to_slice-proof_2
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-lift as lift
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.SliceDef use Slice-coded, Slice-from_val
+from ml.Base.Data use Bool, true, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Prop use El-prop
+from ml.Init.Prelude use List as LeanList, List-length, List-cons-con as cons, List-nil-con as nil
+from ml.Proofs.Parser.SimpleTotal use parse_type_alias-eq_def
+from ml.Proofs.Parser.TypeAlias use ta_tail
+from ml.SeedbedPython.FunsPart001 use at_soft-keyword, store_name, seedbed_python-parser-action-finish as finish,
+    closed-07836c1086ad as one, closed-2b3e25d67008 as two, closed-7e3e49fe0ab6 as n, type_alias_statement-proof_4 as size,
+    closed-632dad7c1703 as t116, closed-f31aa421f489 as y121, closed-681ff827106a as p112, closed-dcb83852d1a0 as e101
+from ml.SeedbedPython.FunsPart022 use parse_type_params, parse-expression
+from ml.SeedbedPython.FunsPart024 use parse_type_alias
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes as Ids, Goal, Store as StoreList, write
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use Native, word_code
+from Rattle.seedbed_python.specs.BatchFile use pair, body, found, project_pair, pick as split
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Found, Act, Good, Post, Call, wrap, apply_call
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, hit, deref
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, depth, prove
+from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.NameActions use Store
+from Rattle.seedbed_python.specs.NamedExpr use Expr
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has, SoftKeyword
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.SoftWords use Soft
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested, choose, pick
+from Rattle.seedbed_python.specs.TypeParameters use Input as Params
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, [], ◌∷◌, length, Option, Ok, Err, ◌⊎◌, inl, inr
+from native.List use get_elem?-eq-none
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev letters : List ℕ
+letters = 116 ∷ 121 ∷ 112 ∷ 101 ∷ []
+
+abbrev bytes : LeanList Byte
+bytes = cons t116 (cons y121 (cons p112 (cons e101 nil)))
+
+abbrev word : Bytes
+word = Array-to_slice ⦃cα = byte_code⦄ {n = n} (Array-make ⦃cα = byte_code⦄ n bytes size)
+
+spelling : letters ≡ source word
+spelling =
+    let a = Array-make ⦃cα = byte_code⦄ n bytes size in
+    let v = Array-val ⦃cα = byte_code⦄ {n = n} a in
+    let eq = ≡ᵖ_elim ℕ ℕ_coded (List-length bytes) (count n) size in
+    let proof = El-prop (Eqᵖ ℕ (List-length bytes) (count n)) size (≡ᵖ_intro ℕ (List-length bytes) (count n) eq) in
+    let cast : v ≡ bytes =
+        ap (λ h. Array-val ⦃cα = byte_code⦄ {n = n} (Array-make ⦃cα = byte_code⦄ n bytes h)) proof ∙
+        Array-make_val Byte byte_code n bytes eq in
+    let read = Slice-from_val Byte byte_code v (Array-to_slice-proof_2 Byte byte_code n a) in
+    sym (raw word ∙ ap (project.many byte) (read ∙ cast))
+
+abbrev node : ℕ → rt.tree-NodeId → rt.tree-NodeId → ℕ → rt.tree-NodeList → Goal
+node i value id end params old new r =
+    Finish old new (rt.tree-NodeKind.Stmt (rt.tree-Stmt.TypeAlias id params value)) i end r
+
+abbrev save : Vec Word → Count → Count → Act
+save v p q s h = ta_tail s v q p h
+
+abbrev Save : Parser → ℕ → NativeStep → Ids → Post
+Save new i r ids mid h = (last : Parser) × (v : Native) × (i + 1 < length mid.tokens) × Store mid last (i + 1) v ×
+    Passed (λ id. StoreList ids (node i h.value id h.end) last new r) r new last v
+
+valid : (new : Parser) (i : ℕ) (r : NativeStep) (ids : Ids) (p q : Count) (v : Vec Word) →
+    i ≡ count p → i + 1 ≡ count q → ids ≡ values v → Good (save v p q) (Save new i r ids) new r
+unfolding Store Finish Add
+valid new i r ids p q v pos name items mid s h same a =
+    let value = project.tree-NodeId h.value in
+    let build = λ (id : Word). write ids (Vec-deref ⦃cT = word_code⦄ v) (items ∙ deref v)
+        (node i value (project.tree-NodeId id) (count h.end)) (λ params.
+          let k = model.NodeKind-Stmt-con (model.Stmt-type_alias-con id params h.value) in
+          ((λ state. finish state k p h.end), λ t old last out eq done. done t k p h.end eq refl pos refl)) in
+    chain word_code match_code (λ id. (build id).0) project.tree-NodeId hit a.0 new r
+        (λ id. StoreList ids (node i value id (count h.end)) a.0 new r) (store_name s q) a.1
+        (a.3 a.2 s q same name) a.4 (λ id t at tail. (build id).1 t a.0 new r at tail)
+
+abbrev Item : Type 0
+Item = rt.parser-Hit Ids
+
+abbrev Allowed : List ℕ → Parser → ℕ → ℕ → Type 0
+Allowed xs mid j d = Has mid.tokens j rt.Equal → Expr xs mid (j + 1) d
+
+abbrev Need : Domain
+Need xs old i d = Params xs old (i + 2) d × ((mid : Parser) (x : Option Item) →
+    Model vector values parse_type_params xs old mid (i + 2) d (Ok x) → Allowed xs mid (found (i + 2) x).end d)
+
+abbrev resume : Bytes → Count → Count → Count → Count → Nodes → model.Parser → Run match_code
+resume src b p q e x s = bind ⦃cα = pair⦄ ⦃cβ = state_code step_code⦄ (body e x)
+    (λ z. read s z.1 model.TokenKind-equal-con (λ j. wrap parse-expression (save z.0 p q) src s j b))
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) where
+  abbrev End : Parser → Option Item → Type 0
+  End mid x = (ids : Ids) × (j : ℕ) × (ids ≡ (found (i + 2) x).value) × (j ≡ (found (i + 2) x).end) ×
+      (Allowed xs mid j d → Cases mid new j rt.Equal r (Call parse-expression xs mid new (j + 1) d r (Save new i r ids)))
+
+  abbrev Read : Type 0
+  Read = (mid : Parser) × (v : Out) × Model vector values parse_type_params xs old mid (i + 2) d v ×
+      (((err : rt.error-ParseError) × (v ≡ Err err) × (r ≡ Err err) × (new ≡ mid)) ⊎
+       ((x : Option Item) × (v ≡ Ok x) × End mid x))
+
+  params : Need xs old i d → Read → (src : Bytes) (s : model.Parser) (p q e b : Count) →
+      xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → i + 1 ≡ count q → i + 2 ≡ count e → d ≡ count b →
+      Agrees match_code hit (attempt lists match_code (resume src b p q e) (parse_type_params src s e b)) r new
+  params ready a src s p q e b text same pos name start budget =
+      let Q = λ (x : Option Item). End a.0 x × Allowed xs a.0 (found (i + 2) x).end d in
+      let pass = Passed Q r new a.0 in
+      let ok : pass a.1 = elim a.3 [
+        | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+        | inr z ↦ subst pass (sym z.1)
+            (z.2, ready.1 a.0 z.0 (subst (Model vector values parse_type_params xs old a.0 (i + 2) d) z.1 a.2))
+      ] in
+      chain lists match_code (resume src b p q e) view hit a.0 new r Q (parse_type_params src s e b) a.1
+          (a.2 src s e b text same start budget) ok (λ x t at u.
+            let h = u.0 in
+            with_value pair project_pair match_code hit _ _ (h.0, h.1) r new
+                (split (i + 2) e start x h.0 h.1 h.2 h.3) (λ z eq.
+                  let act = save z.0 p q in
+                  let post = Save new i r h.0 in
+                  let proof = h.4 (subst (λ j. Allowed xs a.0 j d) (sym h.3) u.1) in
+                  scan a.0 new h.1 rt.Equal r (Call parse-expression xs a.0 new (h.1 + 1) d r post) proof
+                      t z.1 model.TokenKind-equal-con (λ j. wrap parse-expression act src t j b) at (λ w. (eq w).1) refl
+                      (λ call j next. apply_call parse-expression act post xs a.0 new (h.1 + 1) d r call
+                        (valid new i r h.0 p q z.0 pos name (λ w. (eq w).0)) src t j b text at next budget)))
+
+abbrev pub IsType : List ℕ → Parser → ℕ → Type 0
+IsType xs old i = SoftKeyword xs old.tokens i letters
+
+abbrev pub Test : List ℕ → Parser → ℕ → Type 0
+Test xs old i = (v : Bool) × Soft xs old i letters v × (v ≡ true → IsType xs old i) ×
+    (IsType xs old i → v ≡ true) × (v ≡ true → i < length old.tokens)
+
+abbrev gate : Bytes → model.Parser → Count → Run match_code → Run match_code
+gate src s p op =
+    let c = state_code step_code in
+    bind ⦃cα = Slice-coded ⦃cα = byte_code⦄⦄ ⦃cβ = c⦄ (lift ⦃cα = Slice-coded ⦃cα = byte_code⦄⦄ word)
+        (λ w. decide c (at_soft-keyword src s p w) op (miss s))
+
+abbrev pub test : Rule → Rule
+test f src s p b = gate src s p (f src s p b)
+
+pub check : (xs : List ℕ) (old new : Parser) (i : ℕ) (r : NativeStep) (src : Bytes) (s : model.Parser) (p : Count) →
+    xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → Test xs old i → (op : Run match_code) →
+    (IsType xs old i → i < length old.tokens → Agrees match_code hit op r new) →
+    (¬ IsType xs old i → Miss old new r) → Agrees match_code hit (gate src s p op) r new
+check xs old new i r src s p text same pos h op yes_case no_case =
+    let c = state_code step_code in
+    let a = h.1 src s p word text same pos spelling in
+    let v = tested c (at_soft-keyword src s p word) op (miss s) (update step) (r, new) (IsType xs old i)
+        (a.0, a.1, ((λ e. h.2 (a.2 ∙ e)), λ ok. sym a.2 ∙ h.3 ok))
+        (λ start. yes_case start (h.4 (h.3 start)))
+        (λ bad. let z = no_case bad in absent s new r (z.0, z.1 ∙ same)) in
+    (v.0, follow (Slice-coded ⦃cα = byte_code⦄) c _ word
+        (λ w. decide c (at_soft-keyword src s p w) op (miss s)) _ refl v.1, v.2)
+
+abbrev named : Rule
+named src s p b =
+    let c = state_code step_code in
+    bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+        (λ q. choose c s q model.TokenKind-name-con
+            (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two)
+                (λ e. attempt lists match_code (resume src b p q e) (parse_type_params src s e b))) (miss s))
+
+abbrev Start : List ℕ → Parser → ℕ → Type 0
+Start xs old i = IsType xs old i × Has old.tokens (i + 1) rt.Name
+
+abbrev Input : Domain
+Input xs old i d = Start xs old i → Need xs old i d
+
+abbrev Branch : Evidence
+Branch xs old new i d r = Test xs old i × (Input xs old i d →
+    (Start xs old i → Read xs old new i d r) × (¬ Start xs old i → Miss old new r))
+
+pub run : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Branch xs old new i d r → Claim word_code project.tree-NodeId (test named) Input xs old new i d r
+run xs old new i d r h ready src s p b text same pos budget =
+    let c = state_code step_code in
+    let facts = h.1 ready in
+    let go = λ (q e : Count). attempt lists match_code (resume src b p q e) (parse_type_params src s e b) in
+    let take = λ (q : Count). bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two) (go q) in
+    let k = model.TokenKind-name-con in
+    let name = λ (q : Count). choose c s q k (take q) (miss s) in
+    check xs old new i r src s p text same pos h.0 (named src s p b) (λ soft inside.
+      let q = offset s p one (grind only (inside, same, pos)) in
+      let a = pick c s q.0 k (take q.0) (miss s) (update step) (r, new)
+          (λ seen.
+            let e = offset s p two (grind only (q.2, get_elem?-eq-none, seen)) in
+            let start : Start xs old i = (soft, grind only (same, pos, q.2, seen)) in
+            let u = params xs old new i d r (ready start) (facts.0 start) src s p q.0 e.0 b text same pos
+                (ap (λ z. z + 1) pos ∙ q.2) (ap (λ z. z + 2) pos ∙ e.2) budget in
+            (u.0, follow index_code c _ e.0 (go q.0) _ e.1 u.1, u.2))
+          (λ bad. let z = facts.1 (λ ok. bad (grind only (ok.1, same, pos, q.2))) in absent s new r (z.0, z.1 ∙ same)) in
+      (a.0, follow index_code c _ q.0 name _ q.1 a.1, a.2))
+      (λ bad. facts.1 (λ ok. bad ok.0))
+
+abbrev plan : Plan word_code project.tree-NodeId
+plan = depth word_code project.tree-NodeId (test named, Input, Branch, run)
+
+abbrev pub Enabled : Domain
+Enabled = plan.1
+
+abbrev pub Alias : Evidence
+Alias = Claim word_code project.tree-NodeId parse_type_alias Enabled
+
+pub alias_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    plan.2 xs old new i d r → Alias xs old new i d r
+alias_model = prove word_code project.tree-NodeId parse_type_alias plan (λ j src s p b. parse_type_alias-eq_def src s p b j)

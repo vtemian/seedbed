@@ -1,0 +1,108 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Proofs.Parser.FirstRound use left_recursive-eq_def, parse-primary-eq_def
+from ml.SeedbedPython.FunsPart024 use left_recursive, parse-primary, seedbed_python-parser-grow as grow
+from ml.SeedbedPython.Types use Memoized, Memoized-primary-con as primary, Memo-unknown-con as unknown,
+    seedbed_python-parser-Memo-coded as memo_code
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Cached use left, resolve, select
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, descend
+from Rattle.seedbed_python.specs.ColdMemo use Ready, caller
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dotted use Left, empty
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, leaf, prove
+from Rattle.seedbed_python.specs.GuardedGrowth use Start, Grow
+from Rattle.seedbed_python.specs.PrimaryRaw use Need
+from Rattle.seedbed_python.specs.Atom use Allowed
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from RattleGenerated.Prelude use List, Ok, ◌≢◌, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+mod _ (w : Memoized) where
+  abbrev call : Rule
+  call src s p d = left_recursive src s p d w
+
+  abbrev Fresh : Domain → Domain → Domain
+  Fresh A P xs old i d = Get old i (project.parser-Memoized w) rt.Unknown →
+      Start w A P xs i d (project.parser-Memoized w) old
+
+  abbrev pub LookupAt : Domain → Domain → List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+  LookupAt A P xs old new i d name r = name ≡ project.parser-Memoized w →
+      Fresh A P xs old i d → Exact call xs old new i d r
+
+  pub left_at : (A P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
+      (r : NativeStep) (e : rt.parser-Memo) → Get old i name e →
+      ((e ≡ rt.Unknown) × Grow w A P xs i d name old new r) ⊎
+      ((e ≢ rt.Unknown) × (new ≡ old) × (r ≡ Ok (found e))) → LookupAt A P xs old new i d name r
+  left_at A P xs old new i d name r e read cases tag ready =
+      let saved = left xs old new i d name r e read (elim cases [
+        | inl a ↦ inl a.0
+        | inr b ↦ inr (b.1, b.2)
+      ]) in
+      resolve left_recursive w xs old new i d name r e tag read (λ fresh src s p depth bytes same pos budget.
+        let item = read s p w same pos tag in
+        let init = item.1 ∙ ap (returned ⦃cα = memo_code⦄) (empty item.0 (sym item.2 ∙ fresh)) in
+        let op = grow src s p depth w in
+        let eq = left_recursive-eq_def src s p depth w ∙
+            advance memo_code (state_code step_code) _ unknown (select s op) init in
+        let cold = ready (coe 0 1 (j. Get old i (tag j) (fresh j)) read) in
+        let start = subst (λ key. Start w A P xs i d key old) (sym tag) cold in
+        let proof : Grow w A P xs i d name old new r = elim cases [
+          | inl a ↦ a.1
+          | inr b ↦ absurd (b.0 fresh)
+        ] in
+        let a = proof tag start src s p depth bytes same pos budget in
+        (a.0, eq ∙ a.1, a.2)) saved
+
+  abbrev entry : Domain → Domain → Plan word_code project.tree-NodeId
+  entry A P = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId call (Fresh A P))
+
+  abbrev pub StartingAt : Domain → Domain → Domain
+  StartingAt A P xs old i d = Ready old i d w ⊎ (entry A P).1 xs old i d
+
+  pub enter_at : (f : Rule) → f ≡ descend call →
+      (A P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Depth old new i d r (λ n. Left xs old new i n (project.parser-Memoized w) r ×
+          LookupAt A P xs old new i n (project.parser-Memoized w) r) →
+      Claim word_code project.tree-NodeId f (StartingAt A P) xs old new i d r
+  enter_at f eq A P xs old new i d r h ready =
+      elim ready [
+        | inl saved ↦ caller f left_recursive w eq xs old new i d r
+            (h.0, λ pos. let a = h.1 pos in (a.0, a.1, a.2.0)) saved
+        | inr ok ↦ prove word_code project.tree-NodeId f (entry A P) eq xs old new i d r
+            (h.0, λ pos. let a = h.1 pos in (a.0, a.1, a.2.1 refl)) ok
+      ]
+
+abbrev pub Starting : Domain → Domain → Domain
+Starting = StartingAt primary
+
+abbrev pub From : Domain → Domain → Evidence
+From A P = Claim word_code project.tree-NodeId parse-primary (Starting A P)
+
+abbrev pub Using : Domain → Domain
+Using = Starting Allowed
+
+abbrev pub With : Domain → Evidence
+With = From Allowed
+
+abbrev pub Available : Domain
+Available = Using Need
+
+abbrev pub Parse : Evidence
+Parse = With Need
+
+pub primary_entry : (A P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Left xs old new i n rt.Primary r × LookupAt primary A P xs old new i n rt.Primary r) →
+    From A P xs old new i d r
+primary_entry = enter_at primary parse-primary (λ j src s p b. parse-primary-eq_def src s p b j)

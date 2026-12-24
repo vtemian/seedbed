@@ -1,0 +1,130 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-push, Vec-len
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, Bool-coded
+from ml.Init.Prelude use Option-some-con as some, PUnit, PUnit-coded
+from ml.SeedbedPython.FunsPart001 use plain_is_empty, prefix_has, content_range, text_is_empty,
+    closed-114680827c17 as lower, closed-72223bdeb2a3 as upper, closed-07836c1086ad as one,
+    part-items, shape_of, list-items, node_item, room_for
+from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.FillLists as fill
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Arena use max64, vector_size, append_room
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ContentRange use Content
+from Rattle.seedbed_python.specs.Early use code as result_code
+from Rattle.seedbed_python.specs.EmptyText use Empty
+from Rattle.seedbed_python.specs.Extend use code as ids
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.ListItems use Items as Read
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.NodeShape use Classify
+from Rattle.seedbed_python.specs.PrefixHas use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.RoomFor use Room
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, with_value, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.StringItems use Entries, Entry, view, vec
+from Rattle.seedbed_python.specs.TemplatePart use Out, give, reserve, Append, reserve_model
+from RattleGenerated.Prelude use List, Ok, Some, length, [], ◌∷◌, ◌++◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Plain : List ℕ → rt.text-TextRange → Bool → Type 0
+Plain xs span b = (src : Bytes) (q : model.TextRange) → xs ≡ source src → span ≡ project.text-TextRange q →
+    plain_is_empty src q ≡ done b
+
+pub plain_empty_model : (xs : List ℕ) (span : rt.text-TextRange) (b raw : Bool) → Has xs span 114 82 raw →
+    (inner : rt.text-TextRange) → Content xs span inner → Empty xs inner raw b → Plain xs span b
+plain_empty_model xs span b raw has inner content empty src q same key =
+    let a = has src q lower upper same key refl refl in
+    let d = content src q same key in
+    advance Bool-coded Bool-coded _ a.0 (λ v. bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = Bool-coded⦄
+        (content_range src q) (λ t. text_is_empty src t v)) a.1 ∙
+    advance model.TextRange-coded Bool-coded _ d.0 (λ t. text_is_empty src t a.0) d.1 ∙
+    (λ i. text_is_empty src d.0 (sym a.2 i)) ∙ empty src d.0 same d.2
+
+abbrev append : Vec Item → model.Parser → Item → Run vec
+append v t z = bind ⦃cα = vec⦄ ⦃cβ = state_code (result_code vec)⦄ (Vec-push ⦃cα = code⦄ v z) (give t)
+
+abbrev single : model.Parser → Vec Item → Word → (model.Parser → Run vec) → Run vec
+single s v x k = attempt (PUnit-coded {0}) vec (λ _ t. k t) (room_for s x (Vec-len ⦃cα = code⦄ v) one)
+
+abbrev inspect : Bytes → model.Parser → Vec Item → Word → model.Shape → Run vec
+inspect src s v x (model.Shape-Constant-con a u) = single s v x (λ t.
+    bind ⦃cα = Bool-coded⦄ ⦃cβ = state_code (result_code vec)⦄ (plain_is_empty src a.range)
+        (λ b. append v t (record { node = x; literal = some a; unicode = u; empty = b })))
+inspect src s v x (model.Shape-joined-con l) =
+    bind ⦃cα = ids⦄ ⦃cβ = state_code (result_code vec)⦄ (list-items s l) (reserve s v x)
+inspect src s v x model.Shape-other-con = single s v x (λ t.
+    bind ⦃cα = code⦄ ⦃cβ = state_code (result_code vec)⦄ (node_item t x) (append v t))
+
+mod _ (bytes : List ℕ) (old new : Parser) (xs : Entries) (id : rt.tree-NodeId) (r : Out) where
+  abbrev Stored : rt.parser-string-Item → Type 0
+  Stored z = r ≡ Ok (xs ++ [ z ])
+
+  abbrev Space : Type 0 → Type 0
+  Space P = (out : fill.Out) × Room old new id (length xs) 1 out × Passed (λ _. P) r new new out
+
+  abbrev Cases : rt.parser-action-Shape → Type 0
+  Cases (rt.parser-action-Shape.Constant a u) = Space ((b : Bool) × Plain bytes a.range b ×
+      Stored (record { node = id; literal = Some a; unicode = u; empty = b }))
+  Cases (rt.parser-action-Shape.Joined l) = (ys : Nodes) × Read old l ys × Append old new xs id ys r
+  Cases rt.parser-action-Shape.Other = Space ((z : rt.parser-string-Item) × Entry new id z × Stored z)
+
+  mod _ (src : Bytes) (s : model.Parser) (v : Vec Item) (x : Word)
+      (input : bytes ≡ source src) (same : old ≡ project.parser-Parser s)
+      (seed : xs ≡ view v) (key : id ≡ project.tree-NodeId x) (room : length xs < 18446744073709551615) where
+    store : (t : model.Parser) → new ≡ project.parser-Parser t → (z : Item) → Stored (project.parser-string-Item z) →
+        Agrees vec view (append v t z) r new
+    store t mid z h =
+        let a = append_room code project.parser-string-Item v z
+            (grind only (vector_size code project.parser-string-Item v, seed, room, max64)) in
+        with_value vec view vec view (Vec-push ⦃cα = code⦄ v z) (give t) (view v ++ [ project.parser-string-Item z ])
+            r new a (λ w eq. ((success w, t), refl, λ i.
+                ((h ∙ ap Ok ((λ j. seed j ++ [ project.parser-string-Item z ]) ∙ eq)) i, mid i)))
+
+    space : (P : Type 0) (k : model.Parser → Run vec) → Space P →
+        ((t : model.Parser) → new ≡ project.parser-Parser t → P → Agrees vec view (k t) r new) →
+        Agrees vec view (single s v x k) r new
+    space P k h next =
+        let n = Vec-len ⦃cα = code⦄ v in
+        let a = h.1 s x n one same key (ap length seed ∙ vector_size code project.parser-string-Item v) refl in
+        chain (PUnit-coded {0}) vec (λ _ t. k t) fill.view view new new r (λ _. P)
+            (room_for s x n one) h.0 a h.2 (λ _. next)
+
+    compare : (k : model.Shape) → Cases (project.parser-action-Shape k) → Agrees vec view (inspect src s v x k) r new
+    compare (model.Shape-Constant-con a u) h =
+        let item : Bool → Item = λ b. record { node = x; literal = some a; unicode = u; empty = b } in
+        space _ (λ t. bind ⦃cα = Bool-coded⦄ ⦃cβ = state_code (result_code vec)⦄
+            (plain_is_empty src a.range) (λ b. append v t (item b))) h (λ t mid p.
+              let q = store t mid (item p.0) (subst Stored (λ i. record {
+                  node = key i; literal = Some (project.tree-Literal a);
+                  unicode = project.optional project.tree-Literal u; empty = p.0 }) p.2) in
+              (q.0, advance Bool-coded (state_code (result_code vec)) _ p.0
+                    (λ b. append v t (item b)) (p.1 src a.range input refl) ∙ q.1, q.2))
+    compare (model.Shape-joined-con l) h =
+        with_value ids values vec view (list-items s l) (reserve s v x) h.0 r new (h.1 s l same refl)
+            (λ w nodes. reserve_model old new xs id h.0 r h.2 s v x w same seed key nodes)
+    compare model.Shape-other-con h =
+        space _ (λ t. bind ⦃cα = code⦄ ⦃cβ = state_code (result_code vec)⦄ (node_item t x) (append v t)) h
+            (λ t mid p. with_value code project.parser-string-Item vec view (node_item t x) (append v t)
+                p.0 r new (p.1 t x mid key) (λ z eq. store t mid z (subst Stored eq p.2)))
+
+  abbrev pub Part : Type 0
+  Part = (src : Bytes) (s : model.Parser) (v : Vec Item) (x : Word) →
+      bytes ≡ source src → old ≡ project.parser-Parser s → xs ≡ view v → id ≡ project.tree-NodeId x →
+      Agrees vec view (part-items src s v x) r new
+
+  pub part_items_model : (k : rt.parser-action-Shape) → Classify old id k → length xs < 18446744073709551615 →
+      ((shape : rt.parser-action-Shape) × (k ≡ shape) × Cases shape) → Part
+  part_items_model k classified room h src s v x input same seed key =
+      let a = classified.0 s x same key in
+      with_value model.Shape-coded project.parser-action-Shape vec view (shape_of s x) (inspect src s v x)
+          h.0 r new (a.0, a.1, sym h.1 ∙ a.2) (λ z path.
+            compare src s v x input same seed key room z (subst Cases path h.2))

@@ -1,0 +1,74 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as ok, Result-err-con as err
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con
+from ml.Proofs.Lexical.Bridge use spec_err
+from ml.Proofs.Lexical.LineMap use spec_check
+from ml.Proofs.Lexical.SourceText use check-text-eq
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart024 use check-text
+use ml.SeedbedPython.Types as model
+from ml.Spec.Lexical.Basic use Spec-LexError-coded
+from ml.Spec.Lexical.Encoding use Spec-lexical_source_character as inspect
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.SourceText use Valid, FirstError
+from Rattle.seedbed_python.specs.Spelling use restore
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.TextStatus use Status, status, native_error, success, failure
+from RattleGenerated.Prelude use List, length, Result, Ok, Err
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Native : Type 0
+Native = Result (Unit {0}) rt.error-LexError
+
+abbrev pub view : model.closed-71a32647a847 → Native
+view = result (λ _. tt) project.error-LexError
+
+abbrev pub observe : Status → Native
+observe Option-none-con = Ok tt
+observe (Option-some-con e) = Err (native_error e)
+
+pub error : (e : model.LexError) → native_error (spec_err e) ≡ project.error-LexError e
+error (model.LexError-unexpected_byte-con _) = refl
+error (model.LexError-null_byte-con _) = refl
+error (model.LexError-unsupported_encoding-con _) = refl
+error (model.LexError-inconsistent_tabs-con _) = refl
+error (model.LexError-too_many_indent_levels-con _) = refl
+error (model.LexError-indent_too_wide-con _) = refl
+error (model.LexError-inconsistent_dedent-con _) = refl
+error (model.LexError-unmatched_bracket-con _) = refl
+error (model.LexError-unclosed_bracket-con _) = refl
+error (model.LexError-too_many_nested_brackets-con _) = refl
+error (model.LexError-too_many_nested_strings-con _) = refl
+error (model.LexError-too_many_nested_fields-con _) = refl
+
+pub agree : (x : model.closed-71a32647a847) → observe (spec_check x) ≡ view x
+agree (ok _) = refl
+agree (err e) = ap Err (error e)
+
+abbrev Shape : List ℕ → Native → Type 0
+Shape xs (Ok _) = Valid xs 0 (length xs)
+Shape xs (Err e) = FirstError xs 0 e
+
+observed : (xs : List ℕ) (r : Native) → Shape xs r → r ≡ observe (status xs)
+observed xs (Ok tt) h = sym (ap observe (success xs h))
+observed xs (Err e) h =
+    let f = failure xs e h in
+    ap Err f.2 ∙ sym (ap observe f.1)
+
+unfoldable pub Exact : List ℕ → Native → Type 0
+Exact xs r = (src : Bytes) → xs ≡ source src → Returns model.closed-1c7c9a184e81 view (check-text src) r
+
+pub check_text_model : (xs : List ℕ) (r : Native) → Shape xs r → Exact xs r
+unfolding Exact
+check_text_model xs r h src same =
+    let verdict = inspect (spec_src src) in
+    let a = complete model.closed-1c7c9a184e81 (check-text src)
+        (λ x. Eqᵖ Status (spec_check x) verdict) (check-text-eq src) in
+    let eq = ≡ᵖ_elim Status (Option-coded ⦃cα = Spec-LexError-coded⦄) (spec_check a.0) verdict a.2 in
+    let path = ap status same ∙ ap inspect (restore (spec_src src)) ∙ sym eq in
+    (a.0, a.1, observed xs r h ∙ ap observe path ∙ agree a.0)

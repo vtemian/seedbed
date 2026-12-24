@@ -1,0 +1,78 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned, Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Slice use Slice-len
+from ml.Base.Data use Bool, Bool-coded, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use PUnit, PUnit-coded, Unit-unit, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use check_stream_loop, check_stream_loop-eq_def
+from ml.SeedbedPython.FunsPart024 use check-tokens
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use Tokens, code
+from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.Items use slice_size, item, increment
+from Rattle.seedbed_python.specs.Quiet use Quiet
+from Rattle.seedbed_python.specs.QuietTable use run, bang, cold
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Result, Ok, List, length
+from native.Nat use zero-add
+from std.Path use subst, ◌∙◌, ◌≡◌
+
+abbrev nest : model.seedbed_python-check-Nest
+nest = record { raws = Vec-new Bool ⦃cα = Bool-coded⦄; depth = first }
+
+abbrev pub Run : Type 0
+Run = Aeneas-Std-Result (Returned (PUnit {0}) model.ParseError) ⦃cα = code (PUnit-coded {0})⦄
+
+abbrev pub ok : Run
+ok = returned ⦃cα = code (PUnit-coded {0})⦄ (success Unit-unit)
+
+stream : (src : Bytes) (ts : Tokens) → Quiet (view (source ts)) →
+    (n : ℕ) (i : Count) → count i + n ≡ length (view (source ts)) →
+    check_stream_loop src ts run bang nest i ≡ ok
+stream src ts quiet zero i eq =
+    let c = code (PUnit-coded {0}) in
+    let size = slice_size model.Token-coded project.token-Token ts in
+    let j = count i in
+    let k = count (Slice-len ⦃cα = model.Token-coded⦄ ts) in
+    check_stream_loop-eq_def src ts run bang nest i ∙
+    ite-eq_right (Nat-Ltᵖ j k) (Nat-dec_lt j k)
+        (λ lt. absurd (grind only (eq, size, from_lt j k lt))) Run (Aeneas-Std-Result-coded ⦃cα = c⦄) _ ok
+stream src ts quiet (suc n) i eq =
+    let c = code (PUnit-coded {0}) in
+    let size = slice_size model.Token-coded project.token-Token ts in
+    let j = count i in
+    let k = count (Slice-len ⦃cα = model.Token-coded⦄ ts) in
+    let below : j < length (view (source ts)) = grind only eq in
+    let tok = item model.Token-coded project.token-Token ts i below in
+    let plain = quiet j (project.token-Token tok.0) tok.2 in
+    let next = increment model.Token-coded project.token-Token ts i below in
+    let rest = stream src ts quiet n next.0 (grind only (eq, next.2)) in
+    check_stream_loop-eq_def src ts run bang nest i ∙
+    ite-eq_left (Nat-Ltᵖ j k) (Nat-dec_lt j k) (to_lt j k (grind only (below, size)))
+        Run (Aeneas-Std-Result-coded ⦃cα = c⦄) _ ok ∙
+    follow model.Token-coded c _ tok.0 _ (success Unit-unit) tok.1
+        (follow Bool-coded c _ false _ (success Unit-unit) (cold tok.0.kind plain)
+            (follow index_code c _ next.0 (check_stream_loop src ts run bang nest) (success Unit-unit) next.1 rest))
+
+pub passed : (src : Bytes) (ts : Tokens) → Quiet (view (source ts)) → check-tokens src ts ≡ ok
+passed src ts quiet =
+    let c = code (PUnit-coded {0}) in
+    let n = length (view (source ts)) in
+    advance c c _ (success Unit-unit) _ (stream src ts quiet n first (zero-add n))
+
+abbrev pub Check : List rt.token-Token → Result (Unit {0}) rt.error-ParseError → Type 0
+Check xs out = Quiet xs → (out ≡ Ok tt) × ((src : Bytes) (ts : Tokens) → xs ≡ view (source ts) →
+    check-tokens src ts ≡ ok)
+
+pub token_check_model : (xs : List rt.token-Token) (out : Result (Unit {0}) rt.error-ParseError) →
+    (Quiet xs → out ≡ Ok tt) → Check xs out
+token_check_model xs out native quiet = (native quiet, λ src ts same. passed src ts (subst Quiet same quiet))

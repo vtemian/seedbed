@@ -1,0 +1,135 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, true, false
+from ml.Base.Iter use Coded
+from ml.Proofs.Parser.FirstRound use t_primary-attribute-eq_def
+from ml.Proofs.Parser.StarTargetTotal use attribute-target-eq_def
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish,
+    closed-07836c1086ad as one, closed-2b3e25d67008 as two
+from ml.SeedbedPython.FunsPart024 use parse_t_primary, t_primary-attribute, attribute-target
+from ml.SeedbedPython.Types use Memoized-t_primary-con as key, ExprContext-load-con as load
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, match_code, NativeStep, Finish, Step
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Call, Post, Hit, Found, Act, wrap, apply_call
+from Rattle.seedbed_python.specs.ColdMemo use Ready
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.Dotted use more
+from Rattle.seedbed_python.specs.Items use access, vector_item
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Steps use Run
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TargetGrowth use Input
+from Rattle.seedbed_python.specs.TargetLookahead use Check, test, check
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Some
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+abbrev c : Coded (Step × model.Parser)
+c = state_code step_code
+
+abbrev node : rt.tree-ExprContext → rt.tree-NodeId → rt.token-Token → rt.tree-NodeKind
+node ctx id t = rt.tree-NodeKind.Expr (rt.tree-Expr.Attribute id t.range ctx)
+
+abbrev Member : rt.tree-ExprContext → Parser → ℕ → NativeStep → Hit → Parser → Type 0
+Member ctx new i r h last =
+    (t : rt.token-Token) × (get_elem? last.tokens (h.end + 1) ≡ Some t) ×
+    Finish last new (node ctx h.value t) i (h.end + 2) r
+
+abbrev pub Tail : Bool → rt.tree-ExprContext → Parser → ℕ → ℕ → NativeStep → Post
+Tail positive ctx new i d r mid h =
+    (more mid h.end → Check positive mid new (h.end + 2) d r (Member ctx new i r h)) ×
+    (¬ more mid h.end → Miss mid new r)
+
+mod _ (positive : Bool) (k : model.ExprContext) (src : Bytes) (p b : Count) where
+  abbrev make : Found → Count → model.Parser → model.Token → Run match_code
+  make z e s t = finish s (model.NodeKind-Expr-con (model.Expr-attribute-con z.value t.range k)) p e
+
+  abbrev read : Found → Count → Count → model.Parser → Run match_code
+  read z j e s = bind ⦃cα = model.Token-coded⦄ ⦃cβ = c⦄ (access model.Token-coded s.tokens j) (make z e s)
+
+  abbrev look : model.Parser → Found → Count → Count → Run match_code
+  look s z j e = test positive (read z j e) src s e b
+
+  abbrev name : model.Parser → Found → Count → Run match_code
+  name s z j = choose c s j model.TokenKind-name-con
+      (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} z.end two) (look s z j)) (miss s)
+
+  abbrev suffix : Act
+  suffix s z = choose c s z.end model.TokenKind-dot-con
+      (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} z.end one) (name s z)) (miss s)
+
+abbrev extend : Bool → model.ExprContext → Rule
+extend positive k src s p b = wrap parse_t_primary (suffix positive k src p b) src s p b
+
+pub field : (positive : Bool) (k : model.ExprContext) (ctx : rt.tree-ExprContext) →
+    ctx ≡ project.tree-ExprContext k → (f : Rule) → f ≡ extend positive k →
+    (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Call parse_t_primary xs old new i d r (Tail positive ctx new i d r) → Exact f xs old new i d r
+unfolding Finish
+field positive k ctx context f eq xs old new i d r h src s p b bytes st pos budget =
+    let result = apply_call parse_t_primary (suffix positive k src p b) (Tail positive ctx new i d r)
+        xs old new i d r h (λ mid t z same facts.
+          let v = project.parser-Hit project.tree-NodeId z in
+          let a = subst (λ u. Tail positive ctx new i d r u v) same facts in
+          let q = z.end in
+          let dot = model.TokenKind-dot-con in
+          let id = model.TokenKind-name-con in
+          let next = name positive k src p b t z in
+          let op = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} q one) next in
+          let stop = λ (bad : ¬ more (project.parser-Parser t) (count q)). absent t new r (a.1 bad) in
+          pick c t q dot op (miss t) (update step) (r, new)
+              (λ period.
+                let j = consume t q dot period in
+                let go = look positive k src p b t z j.0 in
+                let read_id = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} q two) go in
+                let child = pick c t j.0 id read_id (miss t) (update step) (r, new)
+                    (λ seen.
+                      let ok = a.0 (period, grind only (j.2, seen)) in
+                      let e = offset t q two (grind only (get_elem?-eq-none, seen, j.2)) in
+                      let act = read positive k src p b z j.0 e.0 in
+                      let proof = check new r (Member ctx new i r v) act positive (project.parser-Parser t)
+                          (count q + 2) d ok (λ last u same done.
+                            let token = vector_item model.Token-coded project.token-Token u.tokens j.0
+                                (grind only (get_elem?-eq-none, j.2, same, done.1)) in
+                            let attr : done.0 ≡ project.token-Token token.0 = grind only (j.2, same, token.2, done.1) in
+                            let kind = model.NodeKind-Expr-con (model.Expr-attribute-con z.value token.0.range k) in
+                            let y = done.2 u kind p e.0 same (λ l. node (context l) v.value (attr l)) pos e.2 in
+                            (y.0, follow model.Token-coded c _ token.0 (make positive k src p b z e.0 u)
+                                y.0 token.1 y.1, y.2)) src t e.0 b refl e.2 budget in
+                      (proof.0, follow index_code c _ e.0 go proof.0 e.1 proof.1, proof.2))
+                    (λ bad. stop (λ ok. bad (grind only (ok.1, j.2)))) in
+                (child.0, follow index_code c _ j.0 next _ j.1 child.1, child.2))
+              (λ bad. stop (λ ok. bad ok.0))) src s p b bytes st pos budget in
+    (result.0, ap (λ g. g src s p b) eq ∙ result.1, result.2)
+
+abbrev pub Primary : Evidence
+Primary xs old new i d r = Ready old i d key → Exact t_primary-attribute xs old new i d r
+
+pub primary_attribute : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Ready old i d key → Call parse_t_primary xs old new i d r (Tail true rt.tree-ExprContext.Load new i d r)) →
+    Primary xs old new i d r
+primary_attribute xs old new i d r h ready = field true load rt.tree-ExprContext.Load refl t_primary-attribute
+    (λ l src s p b. t_primary-attribute-eq_def src s p b l) xs old new i d r (h ready)
+
+abbrev pub end_rule : model.ExprContext → Rule
+end_rule k src s p b = attribute-target src s p b k
+
+abbrev pub Target : List ℕ → Parser → Parser → ℕ → ℕ → rt.tree-ExprContext → NativeStep → Type 0
+Target xs old new i d ctx r = (k : model.ExprContext) → ctx ≡ project.tree-ExprContext k →
+    (n : ℕ) → Input n xs old i d → Exact (end_rule k) xs old new i d r
+
+pub target_attribute : (xs : List ℕ) (old new : Parser) (i d : ℕ) (ctx : rt.tree-ExprContext) (r : NativeStep) →
+    ((n : ℕ) → Input n xs old i d → Call parse_t_primary xs old new i d r (Tail false ctx new i d r)) →
+    Target xs old new i d ctx r
+target_attribute xs old new i d ctx r h k context n ready = field false k ctx context (end_rule k)
+    (λ l src s p b. attribute-target-eq_def src s p b k l) xs old new i d r (h n ready)

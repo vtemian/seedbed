@@ -16,7 +16,11 @@ pub(super) fn parse_slice(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = slice_range(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -30,7 +34,11 @@ fn optional_expression(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Result<(Option<NodeId>, usize), ParseError> {
+) -> Result<(Option<NodeId>, usize), ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let found = parse_expression(source, state, pos, budget)?;
     match found {
         Some(hit) => Ok((Some(hit.value), hit.end)),
@@ -38,7 +46,11 @@ fn optional_expression(
     }
 }
 
-fn slice_range(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn slice_range(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let (lower, after_lower) = optional_expression(source, state, pos, budget)?;
     if !at(state, after_lower, TokenKind::Colon) {
         return no_match();
@@ -54,7 +66,11 @@ fn slice_step(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Result<(Option<NodeId>, usize), ParseError> {
+) -> Result<(Option<NodeId>, usize), ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     if !at(state, pos, TokenKind::Colon) {
         return Ok((None, pos));
     }
@@ -66,7 +82,11 @@ pub(super) fn parse_double_starred_kvpairs(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(Vec<Option<NodeId>>, Vec<NodeId>)> {
+) -> Step<(Vec<Option<NodeId>>, Vec<NodeId>)>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_double_starred_kvpair(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -82,6 +102,7 @@ pub(super) fn parse_double_starred_kvpairs(
     matched((sequence.keys, sequence.values), end)
 }
 
+#[total]
 pub(super) fn singleton_optional(key: Option<NodeId>) -> Vec<Option<NodeId>> {
     let mut keys = Vec::new();
     keys.push(key);
@@ -93,7 +114,11 @@ fn repeat_pairs(
     state: &mut Parser,
     budget: usize,
     sequence: PairSequence,
-) -> Result<PairSequence, ParseError> {
+) -> Result<PairSequence, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let mut sequence = sequence;
     loop {
         let found = comma_pair(source, state, sequence.end, budget)?;
@@ -113,7 +138,11 @@ fn comma_pair(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(Option<NodeId>, NodeId)> {
+) -> Step<(Option<NodeId>, NodeId)>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     if !at(state, pos, TokenKind::Comma) {
         return no_match();
     }
@@ -125,7 +154,11 @@ pub(super) fn parse_double_starred_kvpair(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(Option<NodeId>, NodeId)> {
+) -> Step<(Option<NodeId>, NodeId)>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = unpacked_pair(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -139,7 +172,11 @@ fn unpacked_pair(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(Option<NodeId>, NodeId)> {
+) -> Step<(Option<NodeId>, NodeId)>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     if !at(state, pos, TokenKind::DoubleStar) {
         return no_match();
     }
@@ -155,7 +192,11 @@ pub(super) fn parse_kvpair(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(Option<NodeId>, NodeId)> {
+) -> Step<(Option<NodeId>, NodeId)>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_expression(source, state, pos, budget)?;
     let Some(key) = found else {

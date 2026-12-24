@@ -1,8 +1,46 @@
 #[cfg(test)]
 mod tests {
     use seedbed_python::dispatch::{ExpressionRule2, PatternRule1, Rule, StatementRule};
-    use seedbed_python::{Expr, Mod, NodeKind, ParseError, RuleMatch, RuleValue, Stmt, tokenize};
+    use seedbed_python::{
+        Expr, LexError, Mod, NodeKind, ParseError, RuleMatch, RuleValue, Stmt, check, parse,
+        parse_checked, tokenize,
+    };
 
+    #[total]
+    fn pipeline(source: &[u8], separate: bool) -> Result<Result<(), ParseError>, LexError> {
+        let tokens = tokenize(source)?;
+        if separate {
+            return Ok(match parse(source, &tokens) {
+                Ok(tree) => check(source, &tokens, &tree),
+                Err(error) => Err(error),
+            });
+        }
+        Ok(match parse_checked(source, &tokens) {
+            Ok(_) => Ok(()),
+            Err(error) => Err(error),
+        })
+    }
+
+    #[test]
+    fn whole_file_paths_handle_success_and_each_error_stage() {
+        for separate in [false, true] {
+            assert!(matches!(pipeline(b"pass\n", separate), Ok(Ok(()))));
+            assert!(matches!(
+                pipeline(b"\0", separate),
+                Err(LexError::NullByte { offset: 0 })
+            ));
+            assert!(matches!(
+                pipeline(b"if\n", separate),
+                Ok(Err(ParseError::InvalidSyntax { .. }))
+            ));
+            assert!(matches!(
+                pipeline(b"from __future__ import nope\n", separate),
+                Ok(Err(ParseError::InvalidSyntax { .. }))
+            ));
+        }
+    }
+
+    #[total]
     fn run(source: &str, rule: Rule) -> Result<Option<RuleMatch>, ParseError> {
         let Ok(tokens) = tokenize(source.as_bytes()) else {
             return Err(ParseError::InvalidSyntax { offset: 0 });

@@ -1,0 +1,101 @@
+from Prim.Native.Nat use ℕ, ◌≤◌
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.Proofs.Parser.LambdaTotal use parse-lambda-param_with_default-eq_def, parse-lambda-param_maybe_default-eq_def,
+    seedbed_python-parser-lambda-param-default_then-eq_def as required_eq,
+    seedbed_python-parser-lambda-param_maybe_default_then-eq_def as possible_eq
+from ml.SeedbedPython.FunsPart001 use parse-lambda-param, seedbed_python-parser-lambda-Follow-width as size,
+    seedbed_python-parser-lambda-follows as follows, closed-07836c1086ad as one, closed-4008483fc0ee as zero
+from ml.SeedbedPython.FunsPart024 use parse-lambda-param_with_default, parse-lambda-param_maybe_default,
+    seedbed_python-parser-lambda-param-default_then as required,
+    seedbed_python-parser-lambda-param_maybe_default_then as possible
+from ml.SeedbedPython.Types use seedbed_python-parser-lambda-Follow as Follow,
+    seedbed_python-parser-lambda-Follow-comma-con as comma, Follow-colon-con as colon, NameDefaultPair-coded as pair
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-lambda-Follow as tag, parser-NameDefaultPair as entry
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Guarded use Node, Plan, Domain, Claim, leaf, depth, alt, prove
+from Rattle.seedbed_python.specs.Guards use Model-lambda-follows as Follows
+from Rattle.seedbed_python.specs.LambdaFollow use width
+from Rattle.seedbed_python.specs.ParameterDefault use Output, required_item, optional_item
+from Rattle.seedbed_python.specs.ParameterFollow use Boundary, Exact
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Storage use count, index_code
+from RattleGenerated.Prelude use List
+from std.Path use refl, ◌≡◌
+
+abbrev pub Tag : Type 0
+Tag = rt.parser-lambda-Follow
+
+pub size_eq : (w : Follow) → Returns index_code count (size w) (width (tag w)) × (width (tag w) ≤ 1)
+size_eq comma = ((one, refl, refl), grind)
+size_eq colon = ((zero, refl, refl), grind)
+
+pub correct : (w : Follow) → Exact (λ s p. follows s p w) (λ old i. Follows old i (tag w))
+unfolding Follows
+correct w old i b h s p same pos = h s p w same pos refl
+
+abbrev pub delimiter : Follow → Boundary
+delimiter w = (width (tag w), size w, size_eq w, (λ s p. follows s p w), (λ old i. Follows old i (tag w)), correct w)
+
+abbrev Item : Type 1
+Item = Plan pair entry
+
+abbrev parameter : Node
+parameter = leaf word_code project.tree-NodeId parse-lambda-param (λ _ _ _ _. Unit {0})
+
+abbrev must : Follow → Item
+must w = required_item parameter (delimiter w)
+
+abbrev may : Follow → Item
+may w = optional_item parameter (delimiter w)
+
+abbrev choice : (Follow → PairFnT model.NameDefaultPair ⦃cT = pair⦄) → (Follow → Item) → Item
+choice f g = depth pair entry (alt pair entry (f comma) (g comma).1 (leaf pair entry (f colon) (g colon).1))
+
+abbrev with_value : Item
+with_value = choice (λ w src s p b. required src s p b w) must
+
+abbrev maybe_value : Item
+maybe_value = choice (λ w src s p b. possible src s p b w) may
+
+abbrev pub Input : Domain
+Input = with_value.1
+
+abbrev pub MaybeInput : Domain
+MaybeInput = maybe_value.1
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) where
+  abbrev pub Required : Tag → Output → Type 0
+  Required t r = (w : Follow) → t ≡ tag w →
+      Claim pair entry (λ src s p b. required src s p b w) (must w).1 xs old new i d r
+
+  pub lambda_default_then : (t : Tag) (r : Output) →
+      ((w : Follow) → t ≡ tag w → (must w).2 xs old new i d r) → Required t r
+  lambda_default_then t r h w eq = prove pair entry (λ src s p b. required src s p b w) (must w)
+      (λ j src s p b. required_eq src s p b w j) xs old new i d r (h w eq)
+
+  abbrev pub Possible : Tag → Output → Type 0
+  Possible t r = (w : Follow) → t ≡ tag w →
+      Claim pair entry (λ src s p b. possible src s p b w) (may w).1 xs old new i d r
+
+  pub lambda_maybe_then : (t : Tag) (r : Output) →
+      ((w : Follow) → t ≡ tag w → (may w).2 xs old new i d r) → Possible t r
+  lambda_maybe_then t r h w eq = prove pair entry (λ src s p b. possible src s p b w) (may w)
+      (λ j src s p b. possible_eq src s p b w j) xs old new i d r (h w eq)
+
+  abbrev pub WithDefault : Output → Type 0
+  WithDefault = Claim pair entry parse-lambda-param_with_default Input xs old new i d
+
+  pub lambda_with_default : (r : Output) → with_value.2 xs old new i d r → WithDefault r
+  lambda_with_default = prove pair entry parse-lambda-param_with_default with_value
+      (λ j src s p b. parse-lambda-param_with_default-eq_def src s p b j) xs old new i d
+
+  abbrev pub MaybeDefault : Output → Type 0
+  MaybeDefault = Claim pair entry parse-lambda-param_maybe_default MaybeInput xs old new i d
+
+  pub lambda_maybe_default : (r : Output) → maybe_value.2 xs old new i d r → MaybeDefault r
+  lambda_maybe_default = prove pair entry parse-lambda-param_maybe_default maybe_value
+      (λ j src s p b. parse-lambda-param_maybe_default-eq_def src s p b j) xs old new i d

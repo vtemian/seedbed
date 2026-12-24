@@ -1,0 +1,143 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned, Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Init.Prelude use Option as Maybe, Option-none-con, Option-some-con
+from ml.Proofs.Parser.TotalB use parse_import_from_as_names-eq_def, parse-dotted_as_names-eq_def
+from ml.SeedbedPython.FunsPart001 use first_item
+from ml.SeedbedPython.FunsPart022 use repeat_separated
+from ml.SeedbedPython.FunsPart024 use parse_import_from_as_names, parse-dotted_as_names
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, NativeStep, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.KeywordRules use enter, with_depth
+from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.Repeat use Repeat
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Separated use Supported, Chosen, imports, dotted, child, next as item
+from Rattle.seedbed_python.specs.Singletons use First
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Out : Type 0
+Out = Result (Option (rt.parser-Hit (List rt.tree-NodeId))) rt.error-ParseError
+
+abbrev pub Nodes : Type 0
+Nodes = Maybe (model.seedbed_python-parser-Hit (Vec Word))
+
+abbrev pub view : Nodes → Option (rt.parser-Hit (List rt.tree-NodeId))
+view = project.optional (project.parser-Hit values)
+
+abbrev pub give : Nodes → model.Parser → Run lists
+give x s = bind ⦃cα = code lists⦄ ⦃cβ = state_code (code lists)⦄
+    (returned ⦃cα = code lists⦄ (success x)) (λ v. returned ⦃cα = state_code (code lists)⦄ (v, s))
+
+pub returned_list : (x : Nodes) (s : model.Parser) (new : Parser) (r : Out) → r ≡ Ok (view x) →
+    new ≡ project.parser-Parser s → Agrees lists view (give x s) r new
+returned_list x s new r ok same =
+    let c = state_code (code lists) in
+    let a = Returned Nodes model.ParseError in
+    ((success x, s), bind_tc_ok a (code lists) (a × model.Parser) c (success x)
+        (λ v. returned ⦃cα = c⦄ (v, s)), λ i. (ok i, same i))
+
+abbrev collect : model.Sequence → model.Parser → Run lists
+collect q = give (Option-some-con (record { value = q.items; end = q.end }))
+
+abbrev ListRule : Type 0
+ListRule = Bytes → model.Parser → Count → Count → Run lists
+
+abbrev rest : model.Separated → Bytes → Count → model.Parser → model.Sequence → Run lists
+rest kind src d s q = attempt model.Sequence-coded lists collect (repeat_separated src s d kind q)
+
+abbrev resume : model.Separated → Bytes → Count → Match → model.Parser → Run lists
+resume kind src d v s = elim v [
+  | Option-none-con ↦ give Option-none-con s
+  | Option-some-con h ↦ bind ⦃cα = model.Sequence-coded⦄ ⦃cβ = state_code (code lists)⦄
+      (first_item h.value h.end) (rest kind src d s)
+]
+
+abbrev body : model.Separated → ListRule
+body kind src s p d = attempt match_code lists (resume kind src d) (item kind src s d p)
+
+abbrev Collected : Out → rt.parser-Sequence → Type 0
+Collected r q = r ≡ Ok (Some (record { value = q.items; end = q.end }))
+
+mod _ (kind : model.Separated) (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) where
+  abbrev After : Option (rt.parser-Hit rt.tree-NodeId) → Type 0
+  After None = (r ≡ Ok None) × (new ≡ mid)
+  After (Some h) = (q : rt.parser-Sequence) × (out : Result rt.parser-Sequence rt.error-ParseError) ×
+      First h.value h.end q × Repeat xs mid d (project.parser-Separated kind) q new out ×
+      Passed (Collected r) r new new out
+
+  next : Supported kind → (src : Bytes) (n : Count) → xs ≡ source src → d ≡ count n → (v : Match) (s : model.Parser) →
+      mid ≡ project.parser-Parser s → After (hit v) → Agrees lists view (resume kind src n v s) r new
+  next _ src n bytes budget Option-none-con s same a = returned_list Option-none-con s new r a.0 (a.1 ∙ same)
+  next ok src n bytes budget (Option-some-con h) s same a =
+      let start = a.2.1 h.value h.end refl refl in
+      let loop = a.3.0 kind refl (λ _ _ _ _. inl ok) src s n start.0 bytes same budget start.2 in
+      let b = chain model.Sequence-coded lists collect project.parser-Sequence view new new r (Collected r)
+          (repeat_separated src s n kind start.0) a.1 loop a.4
+          (λ z t state ok. returned_list (Option-some-con (record { value = z.items; end = z.end })) t new r ok state) in
+      (b.0, follow model.Sequence-coded (state_code (code lists)) _ start.0 (rest kind src n s) _ start.1 b.1, b.2)
+
+  abbrev Outcome : NativeStep → Type 0
+  Outcome v = ((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+      ((v ≡ Ok None) × After None) ⊎ ((h : rt.parser-Hit rt.tree-NodeId) × (v ≡ Ok (Some h)) × After (Some h))
+
+  passed : (v : NativeStep) → Outcome v → Passed After r new mid v
+  passed v (inl a) = subst (Passed After r new mid) (sym a.1) (a.2, a.3)
+  passed v (inr (inl a)) = subst (Passed After r new mid) (sym a.0) a.1
+  passed v (inr (inr a)) = subst (Passed After r new mid) (sym a.1) a.2
+
+abbrev Input : model.Separated → List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Input kind xs old new i d r =
+    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → (n : ℕ) × (n + 1 ≡ d) ×
+      ((mid : Parser) × (v : NativeStep) × Chosen (project.parser-Separated kind) xs old mid i n v ×
+          Outcome kind xs mid new n r v))
+
+abbrev Parse : ListRule → List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Parse = Model (Vec-coded ⦃cα = word_code⦄) values
+
+repeated : (kind : model.Separated) → Supported kind → (f : ListRule) →
+    ((src : Bytes) (s : model.Parser) (p d : Count) → f src s p d ≡ enter lists s p d (body kind src s p)) →
+    (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) → Input kind xs old new i d r → Parse f xs old new i d r
+repeated kind ok f equation xs old new i d r h src s p depth bytes same pos budget =
+    let a = with_depth lists view s p depth (body kind src s p) r new
+        (λ z. let e = h.0 (budget ∙ z) in
+              (e.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (same u).tokens (pos u)))), e.1 ∙ same))
+        (λ n left.
+          let c = h.1 (grind only (left, budget)) in
+          let eq : c.0 ≡ count n = grind only (c.1, left, budget) in
+          let b = c.2 in
+          let first = child kind ok xs src s p n _ old b.0 i c.0 b.1 refl bytes same pos eq b.2 in
+          chain match_code lists (resume kind src n) hit view b.0 new r (After kind xs b.0 new c.0 r)
+              (item kind src s n p) b.1 first (passed kind xs b.0 new c.0 r b.1 b.3)
+              (next kind xs b.0 new c.0 r ok src n bytes eq)) in
+    (a.0, equation src s p depth ∙ a.1, a.2)
+
+abbrev pub Names : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Names = Parse parse_import_from_as_names
+
+pub names_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    Input model.Separated-comma_import_from_as_name-con xs old new i d r → Names xs old new i d r
+names_model = repeated _ imports parse_import_from_as_names parse_import_from_as_names-eq_def
+
+abbrev pub Dotted : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Dotted = Parse parse-dotted_as_names
+
+pub dotted_names_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    Input model.Separated-comma_dotted_as_name-con xs old new i d r → Dotted xs old new i d r
+dotted_names_model = repeated _ dotted parse-dotted_as_names parse-dotted_as_names-eq_def

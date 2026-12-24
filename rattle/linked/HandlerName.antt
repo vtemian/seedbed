@@ -1,0 +1,140 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option-some-con as some
+from ml.Proofs.Parser.LoopTryHelpers use named_clause-eq_def, except-named-eq_def, except-star-named-eq_def
+from ml.SeedbedPython.FunsPart001 use node-range, closed-07836c1086ad as one, closed-2b3e25d67008 as two,
+    closed-e44edb300cb7 as three
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart024 use handler_body, named_clause, except-named, except-star-named
+from ml.SeedbedPython.Types use TokenKind-kw_as-con as kw, TokenKind-name-con as name, TokenKind-colon-con as colon
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Blocks use Input as Block
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.HandlerBody use Body, plain
+from Rattle.seedbed_python.specs.HandlerStart use starred
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.NamedExpr use Expr
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use followed
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Some
+from native.List use get_elem?-eq-none
+from std.Path use ap, ◌∙◌, ◌≡◌
+
+abbrev Suffix : Parser → ℕ → Type 0
+Suffix old i = Has old.tokens i rt.token-TokenKind.KwAs × Has old.tokens (i + 1) rt.Name ×
+    Has old.tokens (i + 2) rt.Colon
+
+mod _ (L : Domain) (p : Count) (k : Word) where
+  abbrev read : Rule
+  read src s q b =
+      let c = state_code step_code in
+      let add = UScalar-add {ty = UScalarTy-Usize-con} q in
+      let end = λ (x y : Count). bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = c⦄ (node-range s x y)
+          (λ span. bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add three)
+              (λ e. handler_body src s p b (some k, (some span, e)))) in
+      choose c s q kw (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add one) (λ x.
+          choose c s x name (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add two) (λ y.
+              choose c s y colon (end x y) (miss s))) (miss s))) (miss s)
+
+  abbrev Need : Domain
+  Need xs old i d = Suffix old i → Block L xs old (i + 3) d
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = (Suffix old i → (start : ℕ) × (ty : rt.tree-NodeId) × (span : rt.text-TextRange) ×
+      (start ≡ count p) × (ty ≡ project.tree-NodeId k) × Range old (i + 1) (i + 2) span ×
+      Body L xs old new start d (Some ty, Some span, i + 3) r) × (¬ Suffix old i → Miss old new r)
+
+  pub suffix_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId read Need xs old new i d r
+  unfolding Range
+  suffix_model xs old new i d r h ready src s q b bytes same pos budget =
+      let c = state_code step_code in
+      let add = UScalar-add {ty = UScalarTy-Usize-con} q in
+      let child = λ (span : model.TextRange) (e : Count). handler_body src s p b (some k, (some span, e)) in
+      let body = λ (span : model.TextRange). bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add three) (child span) in
+      let end = λ (x y : Count). bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = c⦄ (node-range s x y) body in
+      let mark = λ (x y : Count). choose c s y colon (end x y) (miss s) in
+      let check = λ (x : Count). bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add two) (mark x) in
+      let id = λ (x : Count). choose c s x name (check x) (miss s) in
+      let first = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add one) id in
+      let no = λ (bad : ¬ Suffix old i). let a = h.1 bad in absent s new r (a.0, a.1 ∙ same) in
+      pick c s q kw first (miss s) (update step) (r, new)
+          (λ as_kw.
+            let x = consume s q kw as_kw in
+            let a = pick c s x.0 name (check x.0) (miss s) (update step) (r, new)
+                (λ token.
+                  let y = offset s q two (grind only (x.2, get_elem?-eq-none, token)) in
+                  let z = pick c s y.0 colon (end x.0 y.0) (miss s) (update step) (r, new)
+                      (λ seen.
+                        let e = offset s q three (grind only (y.2, get_elem?-eq-none, seen)) in
+                        let ok : Suffix old i = grind only (same, pos, as_kw, x.2, token, y.2, seen) in
+                        let w = h.0 ok in
+                        let n = w.5 s x.0 y.0 same (ap (λ t. t + 1) pos ∙ x.2) (ap (λ t. t + 2) pos ∙ y.2) in
+                        let v = w.6 p w.3 (some k) (some n.0) (ap (λ t. Some t) w.4) (ap (λ t. Some t) n.2) (ready ok)
+                            src s e.0 b bytes same (ap (λ t. t + 3) pos ∙ e.2) budget in
+                        (v.0, follow model.TextRange-coded c _ n.0 body _ n.1
+                          (follow index_code c _ e.0 (child n.0) _ e.1 v.1), v.2))
+                      (λ bad. no (λ ok. bad (grind only (same, pos, y.2, ok.2)))) in
+                  (z.0, follow index_code c _ y.0 (mark x.0) _ y.1 z.1, z.2))
+                (λ bad. no (λ ok. bad (grind only (same, pos, x.2, ok.1)))) in
+            (a.0, follow index_code c _ x.0 id _ x.1 a.1, a.2))
+          (λ bad. no (λ ok. bad (grind only (same, pos, ok.0))))
+
+  abbrev suffix : Node
+  suffix = (read, Need, Calls, suffix_model)
+
+abbrev plan : Domain → Count → Node
+plan L p =
+    let f = project.tree-NodeId in
+    followed word_code f word_code f (leaf word_code f parse-expression Expr) (suffix L p)
+
+abbrev clause : Domain → Count → Node
+clause L p = leaf word_code project.tree-NodeId (λ src s q b. named_clause src s p b q) (plan L p).1
+
+abbrev pub NamedClause : Domain → List ℕ → Parser → Parser → ℕ → ℕ → ℕ → NativeStep → Type 0
+NamedClause L xs old new i d j r = (p : Count) → i ≡ count p → (clause L p).2 xs old new j d r
+
+pub named_clause_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d j : ℕ) (r : NativeStep) →
+    ((p : Count) → i ≡ count p → (plan L p).2 xs old new j d r) → NamedClause L xs old new i d j r
+named_clause_model L xs old new i d j r h p pos =
+    prove word_code project.tree-NodeId (clause L p).0 (plan L p)
+        (λ t src s q b. named_clause-eq_def src s p b q t) xs old new j d r (h p pos)
+
+abbrev pub Input : Domain → Domain
+Input L = (plain (clause L)).1
+
+abbrev pub Named : Domain → Evidence
+Named L = Claim word_code project.tree-NodeId except-named (Input L)
+
+pub except_named_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (plain (clause L)).2 xs old new i d r → Named L xs old new i d r
+except_named_model L = prove word_code project.tree-NodeId except-named (plain (clause L))
+    (λ t src s p b. except-named-eq_def src s p b t)
+
+abbrev pub StarInput : Domain → Domain
+StarInput L = (starred (clause L)).1
+
+abbrev pub Star : Domain → Evidence
+Star L = Claim word_code project.tree-NodeId except-star-named (StarInput L)
+
+pub except_star_named_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (starred (clause L)).2 xs old new i d r → Star L xs old new i d r
+except_star_named_model L = prove word_code project.tree-NodeId except-star-named (starred (clause L))
+    (λ t src s p b. except-star-named-eq_def src s p b t)

@@ -1,8 +1,10 @@
 #![dialect(Rust)]
 
 use crate::text::TextRange;
+use crate::{Eq, PartialEq};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[total]
 pub enum TokenKind {
     EndOfFile,
     Newline,

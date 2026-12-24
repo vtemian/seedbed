@@ -1,0 +1,117 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, ite, inst_decidable_eq_bool
+from ml.SeedbedPython.FunsPart001 use empty-arguments
+from ml.SeedbedPython.FunsPart022 use finish_function
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-definition-FunctionParts as parts
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Goal, Plan, Solid, Store, write
+from Rattle.seedbed_python.specs.Actions use NativeStep, match_code, FinishSolid
+from Rattle.seedbed_python.specs.Arena use Native, word_code
+from Rattle.seedbed_python.specs.BuildArguments use Empty
+from Rattle.seedbed_python.specs.CompoundActions use vector, code, selected
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use Run as Pure
+from RattleGenerated.Prelude use Option, Some, None, Ok, cond
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parts : Type 0
+Parts = rt.parser-definition-FunctionParts
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev Ids : Type 0
+Ids = rt.tree-NodeList
+
+abbrev statement : Bool → Parts → Id → Ids → Ids → Ids → rt.tree-Stmt
+statement flag x a b d t = cond flag (rt.tree-Stmt.AsyncFunctionDef x.name a b d x.returns None t)
+    (rt.tree-Stmt.FunctionDef x.name a b d x.returns None t)
+
+abbrev choose : Bool → model.FunctionParts → Word → model.NodeList → model.NodeList → model.NodeList → Pure code
+choose flag x a b d t = ite (Eqᵖ Bool flag true) ⦃h = inst_decidable_eq_bool flag true⦄
+    (returned ⦃cα = code⦄ (model.Stmt-async_function_def-con x.name a b d x.returns none t))
+    (returned ⦃cα = code⦄ (model.Stmt-function_def-con x.name a b d x.returns none t))
+
+choose_eq : (flag : Bool) (x : model.FunctionParts) (a : Word) (b d t : model.NodeList) →
+    Returns code project.tree-Stmt (choose flag x a b d t)
+        (statement flag (parts x) (project.tree-NodeId a) (project.tree-NodeList b) (project.tree-NodeList d)
+            (project.tree-NodeList t))
+choose_eq true x a b d t = (model.Stmt-async_function_def-con x.name a b d x.returns none t, refl, refl)
+choose_eq false x a b d t = (model.Stmt-function_def-con x.name a b d x.returns none t, refl, refl)
+
+abbrev close : Parts → ℕ → ℕ → Id → Ids → Ids → Ids → Goal
+close x i j a b d t = Solid (rt.tree-NodeKind.Stmt (statement x.is_async x a b d t)) i j
+
+abbrev Build : Parts → Nodes → ℕ → ℕ → Id → Goal
+Build x ds i j a = Store x.body (λ b. Store ds (λ d. Store x.type_params (close x i j a b d)))
+
+mod _ (x : model.FunctionParts) (v : Slice Word) (p e q : Count) where
+  abbrev ds : Nodes
+  ds = slice word_code project.tree-NodeId v
+
+  abbrev build : (a : Word) → Plan (Build (parts x) ds (count p) (count e) (project.tree-NodeId a))
+  unfolding Add FinishSolid
+  build a =
+      let end = close (parts x) (count p) (count e) (project.tree-NodeId a) in
+      let tail = λ (b d : Ids). Store (values x.type_params) (end b d) in
+      vector x.body (λ b. Store ds (tail b)) (λ b.
+        write ds v refl (tail (project.tree-NodeList b)) (λ d.
+          vector x.type_params (end (project.tree-NodeList b) (project.tree-NodeList d)) (λ t.
+            selected (choose x.is_async x a b d t)
+                (statement x.is_async (parts x) (project.tree-NodeId a) (project.tree-NodeList b)
+                    (project.tree-NodeList d) (project.tree-NodeList t)) p e (choose_eq x.is_async x a b d t))))
+
+  abbrev run : Maybe Word → model.Parser → Run match_code
+  unfolding Add FinishSolid
+  run params s = elim params [
+    | none ↦ attempt word_code match_code (λ a. (build a).0) (empty-arguments s q)
+    | some a ↦ (build a).0 s
+  ]
+
+abbrev Supplied : Parser → Parser → ℕ → Native → Option Id → Type 0
+Supplied old mid i w None = Empty old mid i w
+Supplied old mid i w (Some a) = (w ≡ Ok a) × (mid ≡ old)
+
+abbrev Calls : Parser → Parser → Parts → Nodes → ℕ → ℕ → ℕ → NativeStep → Option Id → Type 0
+Calls old new x ds i j k r params = (mid : Parser) × (w : Native) × Supplied old mid k w params ×
+    Passed (λ a. Build x ds i j a mid new r) r new mid w
+
+abbrev view : Maybe Word → Option Id
+view = project.optional project.tree-NodeId
+
+construct : (x : model.FunctionParts) (v : Slice Word) (p e q : Count) (params : Maybe Word) (s : model.Parser)
+    (old new : Parser) (r : NativeStep) → old ≡ project.parser-Parser s →
+    Calls old new (parts x) (ds x v p e q) (count p) (count e) (count q) r (view params) →
+    Agrees match_code hit (run x v p e q params s) r new
+unfolding Add FinishSolid
+construct x v p e q none s old new r same h =
+    chain word_code match_code (λ a. (build x v p e q a).0) project.tree-NodeId hit h.0 new r
+        (λ a. Build (parts x) (ds x v p e q) (count p) (count e) a h.0 new r) (empty-arguments s q)
+        h.1 (h.2 s q same refl) h.3 (λ a t eq ready. (build x v p e q a).1 t h.0 new r eq ready)
+construct x v p e q (some a) s old new r same h =
+    let end = λ (y : Id). Build (parts x) (ds x v p e q) (count p) (count e) y h.0 new r in
+    (build x v p e q a).1 s h.0 new r (h.2.1 ∙ same) (subst (Passed end r new h.0) h.2.0 h.3)
+
+abbrev pub Finish : Parser → Parser → Parts → Nodes → ℕ × ℕ → ℕ → NativeStep → Type 0
+Finish old new x ds span k r = (s : model.Parser) (a : model.FunctionParts) (v : Slice Word) (p : Count × Count)
+    (q : Count) → old ≡ project.parser-Parser s → x ≡ parts a → ds ≡ slice word_code project.tree-NodeId v →
+    span ≡ (count p.0, count p.1) → k ≡ count q → Agrees match_code hit (finish_function s a v p q) r new
+
+pub finish_function_model : (old new : Parser) (x : Parts) (ds : Nodes) (span : ℕ × ℕ) (k : ℕ) (r : NativeStep) →
+    ((y : Option Id) × (x.params ≡ y) × Calls old new x ds span.0 span.1 k r y) → Finish old new x ds span k r
+unfolding Add FinishSolid
+finish_function_model old new x ds span k r h s a v p q same eq items range at =
+    let calls = subst (Calls old new x ds span.0 span.1 k r) (sym h.1) h.2 in
+    construct a v p.0 p.1 q a.params s old new r same
+        (subst (λ P. P) (λ l. Calls old new (eq l) (items l) (range l).0 (range l).1 (at l) r (eq l).params) calls)

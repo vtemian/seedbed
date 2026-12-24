@@ -1,0 +1,150 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-property
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-max
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add, Usize-add_spec
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-add
+from ml.Base.NatLaws use ble_of_le
+from ml.Init.Prelude use Option-none-con, Option-some-con, List-length, Nat-le_trans, Nat-le_of_ble-eq_true
+from ml.SeedbedPython.FunsPart001 use push-constant, add-constant, constant_singleton, singleton_token,
+    singleton_kind, node-range, matched, Tree-push, closed-07836c1086ad as one
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, follow, Step, step_code, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use Push as Append, Native, code as tree_code, word_code, size
+from Rattle.seedbed_python.specs.Cases use Model-singleton_token, Model-singleton_kind
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Inputs use values
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Spelling use sum
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, branch
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Ok, None, Some
+from native.List use length
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+pub offset : (s : model.Parser) (p n : Count) → count p + count n ≤ length (project.parser-Parser s).tokens →
+    Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} p n) (count p + count n)
+offset s p n inside =
+    let m = Nat-add (count p) (count n) in
+    let xs = values s.tokens in
+    let path = sum (count p) (count n) in
+    let bound : m ≤ List-length xs = grind only (inside, path, size project.token-Token xs) in
+    let h = Nat-le_trans m (List-length xs) Usize-max (Nat-le_of_ble-eq_true m (List-length xs) (ble_of_le bound))
+        (Vec-property model.Token model.Token-coded s.tokens) in
+    let r = complete index_code (UScalar-add {ty = UScalarTy-Usize-con} p n)
+        (λ v. Eqᵖ ℕ (count v) m) (Usize-add_spec p n h) in
+    (r.0, r.1, sym path ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count r.0) m r.2))
+
+pub next_token : (s : model.Parser) (p : Count) → count p < length (project.parser-Parser s).tokens →
+    Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} p one) (count p + 1)
+next_token s p inside = offset s p one (grind only inside)
+
+abbrev node : rt.tree-Literal → rt.tree-Node
+node v = record { kind = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant v None); range = v.range }
+
+abbrev pub done : NativeStep → ℕ → rt.tree-NodeId → Type 0
+done r end id = r ≡ Ok (Some record { value = id; end = end })
+
+abbrev pub matched_at : Count → Word → model.Parser → Run match_code
+matched_at end id s =
+    let c = state_code step_code in
+    bind ⦃cα = step_code⦄ ⦃cβ = c⦄ (matched ⦃cT = word_code⦄ id end) (λ v. returned ⦃cα = c⦄ (v, s))
+
+pub matched_model : (e : Count) (end : ℕ) (r : NativeStep) (new : Parser) → end ≡ count e →
+    (id : Word) (s : model.Parser) → new ≡ project.parser-Parser s → done r end (project.tree-NodeId id) →
+    Agrees match_code hit (matched_at e id s) r new
+matched_model e end r new next id s same h =
+    let c = state_code step_code in
+    let y : Step = success (Option-some-con record { value = id; end = e }) in
+    ((y, s), bind_tc_ok Step step_code (Step × model.Parser) c y (λ z. returned ⦃cα = c⦄ (z, s)),
+        λ j. ((h ∙ (λ u. Ok (Some record { value = project.tree-NodeId id; end = next u }))) j, same j))
+
+abbrev pub accept : Count → Count → Word → model.Parser → Run match_code
+accept p n id s = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} p n) (λ end. matched_at end id s)
+
+pub accepted : (p n : Count) (end : ℕ) (r : NativeStep) (new : Parser) →
+    Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} p n) end →
+    (id : Word) (s : model.Parser) → new ≡ project.parser-Parser s → done r end (project.tree-NodeId id) →
+    Agrees match_code hit (accept p n id s) r new
+accepted p n end r new a id s same h =
+    let z = matched_model a.0 end r new a.2 id s same h in
+    (z.0, follow index_code (state_code step_code) _ a.0 _ z.0 a.1 z.1, z.2)
+
+unfoldable pub Push : Parser → Parser → rt.tree-Literal → ℕ → NativeStep → Type 0
+Push old new value i r = i < length old.tokens →
+    (s : model.Parser) (v : model.seedbed_python-tree-Literal) (p : Count) →
+    old ≡ project.parser-Parser s → value ≡ project.tree-Literal v → i ≡ count p →
+    Agrees match_code hit (push-constant s v p) r new
+
+pub push_literal : (old new : Parser) (value : rt.tree-Literal) (i : ℕ) (r : NativeStep)
+    (tree : rt.tree-Tree) (id : Native) → Append old.arena tree (node value) id →
+    new ≡ record old { arena = tree } → Passed (done r (i + 1)) r new new id → Push old new value i r
+unfolding Push Append
+push_literal old new value i r tree id push final passed inside s v p same literal pos =
+    let x : model.seedbed_python-tree-Node =
+        record { kind = model.NodeKind-Expr-con (model.Expr-Constant-con v Option-none-con); range = v.range } in
+    let q = push s.arena x (λ u. (same u).arena) (ap node literal) in
+    let t = record s { arena = q.0.1 } in
+    let state : new ≡ project.parser-Parser t = final ∙ (λ u. record (same u) { arena = (q.2 u).1 }) in
+    let c = state_code step_code in
+    let a = next_token s p (subst (λ P. P) (λ u. pos u < length (same u).tokens) inside) in
+    let end = ap (λ n. n + 1) pos ∙ a.2 in
+    let b = branch word_code match_code (accept p one) project.tree-NodeId hit new new r (done r (i + 1)) q.0.0 t state
+        (subst (Passed (done r (i + 1)) r new new) (λ u. (q.2 u).0) passed)
+        (accepted p one (i + 1) r new (a.0, a.1, end)) in
+    (b.0, follow tree_code c (Tree-push s.arena x) q.0 _ b.0 q.1 b.1, b.2)
+
+unfoldable pub Add : Parser → Parser → rt.tree-LiteralKind → ℕ → NativeStep → Type 0
+Add old new kind i r = i < length old.tokens → (s : model.Parser) (k : model.LiteralKind) (p : Count) →
+    old ≡ project.parser-Parser s → kind ≡ project.tree-LiteralKind k → i ≡ count p →
+    Agrees match_code hit (add-constant s k p) r new
+
+pub add_literal : (old new : Parser) (kind : rt.tree-LiteralKind) (i : ℕ) (r : NativeStep) (span : rt.text-TextRange) →
+    Range old i (i + 1) span → Push old new (record { range = span; kind = kind }) i r → Add old new kind i r
+unfolding Add Push Range
+add_literal old new kind i r span range push inside s k p same tag pos =
+    let a = next_token s p (subst (λ P. P) (λ u. pos u < length (same u).tokens) inside) in
+    let b = range s p a.0 same pos (ap (λ n. n + 1) pos ∙ a.2) in
+    let q = push inside s (record { range = b.0; kind = k }) p same
+        (λ u. record { range = b.2 u; kind = tag u }) pos in
+    let c = state_code step_code in
+    (q.0, follow index_code c _ a.0 _ q.0 a.1
+        (follow model.TextRange-coded c (node-range s p a.0) b.0 _ q.0 b.1 q.1), q.2)
+
+abbrev Singleton : Type 0
+Singleton = model.seedbed_python-parser-pattern-Singleton
+
+abbrev Calls : Parser → Parser → ℕ → rt.parser-pattern-Singleton → NativeStep → Type 0
+Calls old new i which r = (kind : rt.tree-LiteralKind) × (i < length old.tokens) ×
+    Model-singleton_kind which kind × Add old new kind i r
+
+abbrev pub Constant : Parser → Parser → ℕ → rt.parser-pattern-Singleton → NativeStep → Type 0
+Constant old new i which r = (s : model.Parser) (p : Count) (w : Singleton) → old ≡ project.parser-Parser s →
+    i ≡ count p → which ≡ project.parser-pattern-Singleton w → Agrees match_code hit (constant_singleton s p w) r new
+
+pub constant_model : (old new : Parser) (i : ℕ) (which : rt.parser-pattern-Singleton) (r : NativeStep)
+    (token : rt.token-TokenKind) → Model-singleton_token which token →
+    Cases old new i token r (Calls old new i which r) → Constant old new i which r
+unfolding Add
+constant_model old new i which r token test h s p w same pos which_eq =
+    let t = test w which_eq in
+    let c = state_code step_code in
+    let op = bind ⦃cα = model.LiteralKind-coded⦄ ⦃cβ = c⦄ (singleton_kind w) (λ k. add-constant s k p) in
+    let q = select old new i token r (Calls old new i which r) h s p t.0 op same pos t.2
+        (λ calls _.
+          let k = calls.2 w which_eq in
+          let b = calls.3 calls.1 s k.0 p same k.2 pos in
+          (b.0, follow model.LiteralKind-coded c _ k.0 _ b.0 k.1 b.1, b.2)) in
+    (q.0, follow model.TokenKind-coded c (singleton_token w) t.0 _ q.0 t.1 q.1, q.2)

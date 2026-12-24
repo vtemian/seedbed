@@ -1,0 +1,13 @@
+theorem specialized : Related value Spec.pythonGrammar pythonGrammar where
+  body r := by cases r <;> rfl
+  leftRec r := by cases r <;> rfl
+  leader r := by cases r <;> rfl
+  action := spine_eq
+
+theorem parse_file_eq (src raw fuel) :
+    parseFile src raw fuel = (Spec.parseFile src raw fuel).map (outcome value) := by
+  have a : isSignificant = Spec.isSignificant := rfl
+  have b : endsWithEndOfFile = Spec.endsWithEndOfFile := rfl
+  have heq := parseRule_eq value specialized src (raw.filter Spec.isSignificant) fuel .file 0
+  cases h : Spec.endsWithEndOfFile (raw.filter Spec.isSignificant) <;>
+    simp only [parseFile, Spec.parseFile, a, b, h, heq] <;> rfl

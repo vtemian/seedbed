@@ -1,3 +1,4 @@
+#[total]
 pub(super) fn xid_start(code: u32) -> &'static [(u32, u32)] {
     if code < 0xB83 {
         &XID_START_0
@@ -722,6 +723,7 @@ const XID_START_6: [(u32, u32); 85] = [
     (0x3_1350, 0x3_23AF),
 ];
 
+#[total]
 pub(super) fn xid_continue(code: u32) -> &'static [(u32, u32)] {
     if code < 0xAE6 {
         &XID_CONTINUE_0

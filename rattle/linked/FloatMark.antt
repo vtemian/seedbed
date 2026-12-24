@@ -1,0 +1,152 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-U8-con, UScalarTy-Usize-con,
+    inst_decidable_eq_u_scalar_1, UScalar-eq_of_val_eq
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use has_float_mark, has_float_mark-loop, has_float_mark-loop-proof_1,
+    closed-957d96e3a304 as dot, closed-dcb83852d1a0 as lower, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use has_float_mark-loop-eq_def
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use item, increment, slice_size
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, cond, eqb, ◌||◌
+from native.Decide use dec_lt
+from native.List use get_elem?-eq-get_or, get_or
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev pub member : ℕ → List Byte → Bool
+member n [] = false
+member n (k ∷ ks) = eqb n (byte k) || member n ks
+
+mod _ {A : Type 0} (a : Coded A) where
+  abbrev pub select : Byte → List Byte → Run a → Run a → Run a
+  select x [] u v = v
+  select x (k ∷ ks) u v = ite (Eqᵖ Byte x k) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x k⦄
+      u (select x ks u v)
+
+  pub select_eq : (x : Byte) (ks : List Byte) (u v : Run a) →
+      select x ks u v ≡ cond (member (byte x) ks) u v
+  select_eq x [] u v = refl
+  select_eq x (k ∷ ks) u v =
+      let c = Aeneas-Std-Result-coded ⦃cα = a⦄ in
+      let d = inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x k in
+      let rest = select x ks u v in
+      elim (eqb (byte x) (byte k)) as (λ b. eqb (byte x) (byte k) ≡ b →
+          select x (k ∷ ks) u v ≡ cond (b || member (byte x) ks) u v) [
+        | true ↦ λ h. ite-eq_left (Eqᵖ Byte x k) d (≡ᵖ_intro Byte x k
+            (UScalar-eq_of_val_eq UScalarTy-U8-con x k (grind only h))) (Run a) c u rest
+        | false ↦ λ h. ite-eq_right (Eqᵖ Byte x k) d
+            (λ p. absurd (grind only (h, ap byte (≡ᵖ_elim Byte byte_code x k p)))) (Run a) c u rest ∙
+            select_eq x ks u v
+      ] refl
+
+abbrev keys : List Byte
+keys = dot ∷ lower ∷ U8-of_nat 69 has_float_mark-loop-proof_1 ∷ []
+
+abbrev mark : ℕ → Bool
+mark n = eqb n 46 || eqb n 101 || eqb n 69
+
+abbrev Op : Type 0
+Op = Run Bool-coded
+
+abbrev before : ℕ → ℕ → Op → Op
+before i end k = ite (Nat-Ltᵖ i end) ⦃h = Nat-dec_lt i end⦄ k (done false)
+
+pub inside : (i end : ℕ) (k : Op) → i < end → before i end k ≡ k
+inside i end k h = ite-eq_left (Nat-Ltᵖ i end) (Nat-dec_lt i end) (to_lt i end h) Op
+    (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) k (done false)
+
+pub outside : (i end : ℕ) (k : Op) → ¬ i < end → before i end k ≡ done false
+outside i end k h = ite-eq_right (Nat-Ltᵖ i end) (Nat-dec_lt i end)
+    (λ p. absurd (h (from_lt i end p))) Op (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) k (done false)
+
+abbrev loop : Bytes → Count → Count → Op
+loop = has_float_mark-loop
+
+abbrev next : Bytes → Count → Count → Op
+next src e j = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop src e)
+
+abbrev inspect : Bytes → Count → Count → Op
+inspect src e j = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (Slice-index_usize ⦃cα = byte_code⦄ src j)
+    (λ x. select Bool-coded x keys (done true) (next src e j))
+
+abbrev Within : List ℕ → ℕ → ℕ → Type 0
+Within xs end i = (i < end) × (i < length xs)
+
+step : (xs : List ℕ) (end i : ℕ) (src : Bytes) (e j : Count) →
+    xs ≡ source src → end ≡ count e → i ≡ count j → Within xs end i →
+    loop src e j ≡ cond (mark (get_or xs i 0)) (done true) (next src e j)
+step xs end i src e j same limit pos h =
+    let bytes = same ∙ raw src in
+    let size = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let n = ap length bytes ∙ slice_size byte_code byte src in
+    let k = inspect src e j in
+    let q = item byte_code byte src j (grind only (h.1, pos, bytes)) in
+    let eq : get_or xs i 0 ≡ byte q.0 = grind only (q.2, bytes, pos, get_elem?-eq-get_or xs 0 h.1) in
+    let same_mark : member (byte q.0) keys ≡ mark (get_or xs i 0) = grind only eq in
+    has_float_mark-loop-eq_def src e j ∙
+        inside (count j) (count e) (before (count j) size k) (grind only (h.0, limit, pos)) ∙
+        inside (count j) size k (grind only (h.1, n, pos)) ∙
+        advance byte_code Bool-coded _ q.0 (λ x. select Bool-coded x keys (done true) (next src e j)) q.1 ∙
+        select_eq Bool-coded q.0 keys (done true) (next src e j) ∙
+        ap (λ b. cond b (done true) (next src e j)) same_mark
+
+abbrev pub Track : List ℕ → ℕ → ℕ → ℕ → Type 0
+Track xs start end i = (src : Bytes) (p e : Count) → xs ≡ source src → start ≡ count p → end ≡ count e →
+    (j : Count) × (i ≡ count j) × (loop src e p ≡ loop src e j)
+
+pub initial : (xs : List ℕ) (start end : ℕ) → Track xs start end start
+initial xs start end src p e same first limit = (p, first, refl)
+
+pub skip : (xs : List ℕ) (start end i after : ℕ) → Track xs start end i →
+    Within xs end i × (mark (get_or xs i 0) ≡ false) × (after ≡ i + 1) → Track xs start end after
+skip xs start end i after h ok src p e same first limit =
+    let a = h src p e same first limit in
+    let j = a.0 in
+    let add = increment byte_code byte src j (grind only (ok.0.1, a.1, same, raw src)) in
+    (add.0, ok.2 ∙ (λ u. a.1 u + 1) ∙ add.2, a.2 ∙ step xs end i src e j same limit a.1 ok.0 ∙
+        ap (λ b. cond b (done true) (next src e j)) ok.1 ∙
+        advance index_code Bool-coded _ add.0 (loop src e) add.1)
+
+abbrev pub Mark : List ℕ → ℕ → ℕ → Bool → Type 0
+Mark xs start end b = (src : Bytes) (p e : Count) → xs ≡ source src → start ≡ count p → end ≡ count e →
+    Returns Bool-coded (λ x. x) (has_float_mark src p e) b
+
+pub mark_model : (xs : List ℕ) (start end : ℕ) (b : Bool) (i : ℕ) → Track xs start end i →
+    (Within xs end i → (mark (get_or xs i 0) ≡ true) × (b ≡ true)) × (¬ Within xs end i → b ≡ false) →
+    Mark xs start end b
+mark_model xs start end b i h out src p e same first limit =
+    let a = h src p e same first limit in
+    let j = a.0 in
+    let k = inspect src e j in
+    let size = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let n = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+    let start_eq = a.2 ∙ has_float_mark-loop-eq_def src e j in
+    let pos = a.1 in
+    elim (dec_lt i end) [
+      | no bad ↦ (false, start_eq ∙ outside (count j) (count e) (before (count j) size k)
+          (grind only (bad, pos, limit)), out.1 (λ ok. bad ok.0))
+      | yes room ↦ elim (dec_lt i (length xs)) [
+          | no bad ↦ (false, start_eq ∙ inside (count j) (count e) (before (count j) size k)
+              (grind only (room, pos, limit)) ∙ outside (count j) size k (grind only (bad, pos, n)),
+              out.1 (λ ok. bad ok.1))
+          | yes can ↦
+              let ok = out.0 (room, can) in
+              (true, a.2 ∙ step xs end i src e j same limit pos (room, can) ∙
+                  ap (λ t. cond t (done true) (next src e j)) ok.0, ok.1)
+        ]
+    ]

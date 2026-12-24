@@ -517,14 +517,14 @@ mod tests {
             tfield(),
             Some(TokenKind::Lbrace),
             8,
-            "I@2..8/1000<3..5>[N@4..5]",
+            "I@2..8/1000<3..7>[N@4..5]",
         );
         shape(
             "t'{(x) !r}'\n",
             tfield(),
             Some(TokenKind::Lbrace),
             10,
-            "I@2..10/114<3..6>[N@4..5]",
+            "I@2..10/114<3..7>[N@4..5]",
         );
         shape(
             "t'{x,}'\n",
@@ -537,6 +537,38 @@ mod tests {
         refuses("t'{x!}'\n", tfield(), Some(TokenKind::Lbrace));
         refuses("t'{=}'\n", tfield(), Some(TokenKind::Lbrace));
         refuses("x\n", tfield(), None);
+    }
+
+    #[test]
+    fn interpolation_text_keeps_trivia_up_to_the_first_delimiter() {
+        shape(
+            "t'{ x =   !s}'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            13,
+            "J@2..11[S@3..10,I@2..13/115<3..6>[N@4..5]]",
+        );
+        shape(
+            "t'{π\t:>3}'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            10,
+            "I@2..10/1000<3..6>[N@3..5;J@6..9[S@7..9]]",
+        );
+        shape(
+            "t'{x\\\n  =\\\n  :>3}'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            17,
+            "J@2..14[S@3..13,I@2..17/1000<3..8>[N@3..4;J@13..16[S@14..16]]]",
+        );
+        shape(
+            "t'{x # ignored\r\n  }'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            19,
+            "I@2..19/1000<3..18>[N@3..4]",
+        );
     }
 
     #[test]

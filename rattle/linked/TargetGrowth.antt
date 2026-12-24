@@ -1,0 +1,78 @@
+from Prim.Native.Nat use ℕ, suc
+from ml.Proofs.Parser.FirstRound use parse_t_primary-eq_def
+from ml.SeedbedPython.FunsPart024 use parse_t_primary
+from ml.SeedbedPython.Types use Memoized-t_primary-con as key
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Depth
+from Rattle.seedbed_python.specs.DisplayChoice use Allowed
+from Rattle.seedbed_python.specs.DisplayInput use Allowed as Nested
+from Rattle.seedbed_python.specs.Dotted use Left
+from Rattle.seedbed_python.specs.ExpressionEntry use inputs
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.GuardedGrowth use Start, map_tail
+from Rattle.seedbed_python.specs.IndexGrowth use ActiveAt, PrimaryAt, LookupAt, left_at, lift
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PrimaryEntry use enter_at
+from Rattle.seedbed_python.specs.TargetCalls use Progress
+use Rattle.seedbed_python.specs.TargetStart as start
+from RattleGenerated.Prelude use Ok, List, ◌⊎◌, ◌≢◌
+from std.Path use ◌≡◌
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev pub Active : List ℕ → Parser → ℕ → ℕ → Tag → Parser → rt.parser-Memo → ℕ → Type 0
+Active = ActiveAt key Progress
+
+abbrev pub Primary : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Primary = PrimaryAt key Progress
+
+abbrev pub Lookup : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Lookup = LookupAt key Progress
+
+pub left_target : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
+    (r : NativeStep) (e : rt.parser-Memo) → Get old i name e →
+    ((e ≡ rt.Unknown) × Primary xs old new i d name r) ⊎
+    ((e ≢ rt.Unknown) × (new ≡ old) × (r ≡ Ok (found e))) → Lookup xs old new i d name r
+left_target = left_at key Progress
+
+abbrev pub Input : ℕ → Domain
+Input n = start.Input (inputs n) n
+
+mod _ (n : ℕ) (xs : List ℕ) (i d : ℕ) where
+  abbrev First : Domain
+  First = Nested (inputs n) n
+
+  abbrev Later : Domain
+  Later = start.Later (inputs n) n
+
+  later : (s : Parser) → Later xs s i d → Progress (suc n) xs s i d
+  later s h =
+      (h.0, λ t miss.
+        let a = h.1 t miss in
+        (a.0, λ u miss.
+          let b = a.1 u miss in
+          (b.0, λ v miss.
+            let c = b.1 v miss in
+            (c.0, λ w miss. lift n xs i d w (c.1 w miss)))))
+
+  extend : (old : Parser) → Start key First Later xs i d rt.TPrimary old →
+      Start key Allowed (Progress (suc n)) xs i d rt.TPrimary old
+  extend old h fuel = map_tail key First Later xs i d rt.TPrimary Allowed (Progress (suc n))
+      (lift n xs i d) later fuel old rt.NoMatch i (h fuel)
+
+abbrev pub Parse : Evidence
+Parse xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId parse_t_primary (Input n) xs old new i d r
+
+pub target_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ m. Left xs old new i m rt.TPrimary r × Lookup xs old new i m rt.TPrimary r) →
+    Parse xs old new i d r
+target_entry xs old new i d r h n = enter_at key parse_t_primary (λ j src s p b. parse_t_primary-eq_def src s p b j)
+    (First n xs i d) (Later n xs i d) xs old new i d r (h.0, λ pos. let a = h.1 pos in
+        (a.0, a.1, (a.2.0, λ tag ready. a.2.1 (suc n) tag (λ fresh. extend n xs i a.0 old (ready fresh)))))

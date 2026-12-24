@@ -1,0 +1,124 @@
+from Prim.Native.Nat use ℕ, ◌+◌, zero, suc
+from ml.Proofs.Parser.PrimarySub use subscript-eq, sub_tail
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart024 use parse-primary, parse-slices, subscript
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Call, Hit, Found, Act, Post, Good, Outcome, on_hit, wrap
+from Rattle.seedbed_python.specs.DisplayChoice use Allowed
+use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.CallRest use Open as Arguments
+from Rattle.seedbed_python.specs.GeneratorCall use Open as Generator
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+use Rattle.seedbed_python.specs.PrimaryRaw as raw
+from Rattle.seedbed_python.specs.PrimaryTail use Seed, Next, NextAt, child_at, seeded
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Tuples use Required, Slices
+from RattleGenerated.Prelude use List, inl, inr
+from std.Path use refl, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Input : ℕ → Domain
+Input zero = λ _ _ _ _. ⊥
+Input (suc n) = Required n
+
+abbrev pub Open : ℕ → Domain
+Open n xs old i d = Has old.tokens i rt.Lsqb → Input n xs old (i + 1) d
+
+apply_slices : (n : ℕ) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Slices xs old new i d r → Input n xs old i d → Exact parse-slices xs old new i d r
+apply_slices zero xs old new i d r h ready = absurd ready
+apply_slices (suc n) xs old new i d r h ready = h n ready
+
+abbrev close : Count → Found → Act
+close p z s x = read s x.end model.TokenKind-rsqb-con
+    (finish s (model.NodeKind-Expr-con (model.Expr-subscript-con z.value x.value model.ExprContext-load-con)) p)
+
+abbrev Done : Parser → ℕ → NativeStep → Hit → Post
+Done new i r h last x = Cases last new x.end rt.Rsqb r
+    (Finish last new (rt.tree-NodeKind.Expr (rt.tree-Expr.Subscript h.value x.value rt.tree-ExprContext.Load))
+      i (x.end + 1) r)
+
+closed : (new : Parser) (i : ℕ) (r : NativeStep) (p : Count) (z : Found) → i ≡ count p →
+    Good (close p z) (Done new i r (project.parser-Hit project.tree-NodeId z)) new r
+unfolding Finish
+closed new i r p z pos last s x same h =
+    let k = model.NodeKind-Expr-con (model.Expr-subscript-con z.value x.value model.ExprContext-load-con) in
+    scan last new (count x.end) rt.Rsqb r
+        (Finish last new (project.tree-NodeKind k) i (count x.end + 1) r)
+        h s x.end model.TokenKind-rsqb-con (finish s k p) same refl refl (λ ok e end. ok s k p e same refl pos end)
+
+abbrev pub Body : (Hit → Post) → List ℕ → Parser → ℕ → NativeStep → Post
+Body done xs new d r mid h = Cases mid new h.end rt.Lsqb r
+    ((last : Parser) × (v : NativeStep) × Slices xs mid last (h.end + 1) d v × Outcome (done h) last new r v)
+
+abbrev pub bracket : (Found → Act) → Bytes → Count → Act
+bracket close src b s z = read s z.end model.TokenKind-lsqb-con (λ j. wrap parse-slices (close z) src s j b)
+
+pub sliced : (done : Hit → Post) (close : Found → Act) (n : ℕ) (xs : List ℕ) (new : Parser) (d : ℕ)
+    (r : NativeStep) (src : Bytes) (b : Count) → xs ≡ source src → d ≡ count b →
+    ((z : Found) → Good (close z) (done (project.parser-Hit project.tree-NodeId z)) new r) →
+    Good (bracket close src b) (λ mid h. Open n xs mid h.end d × Body done xs new d r mid h) new r
+sliced done close n xs new d r src b bytes budget good mid s z same h =
+    let start = count z.end in
+    let post = done (project.parser-Hit project.tree-NodeId z) in
+    let C = (last : Parser) × (v : NativeStep) × Slices xs mid last (start + 1) d v × Outcome post last new r v in
+    scan mid new start rt.Lsqb r (Has mid.tokens start rt.Lsqb × C)
+        (elim h.1 [ | inl found ↦ inl (found.0, found) | inr miss ↦ inr miss ])
+        s z.end model.TokenKind-lsqb-con (λ j. wrap parse-slices (close z) src s j b) same refl refl
+        (λ call j at.
+          let v = call.1 in
+          let parsed = apply_slices n xs mid v.0 (start + 1) d v.1 v.2 (h.0 call.0) in
+          on_hit (close z) post v.0 new r v.1 (parse-slices src s j b)
+              (parsed src s j b bytes same at budget) v.3 (good z))
+
+pub slice_call : (f : Rule) (F : Domain) (n : ℕ) (Q : Post) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (F xs old i d → Call f xs old new i d r Q) → NextAt f F (Open n) xs old i d →
+    Call f xs old new i d r (λ mid h. Open n xs mid h.end d × Q mid h)
+slice_call f F n Q xs old new i d r calls ready =
+    let a = calls ready.0 in
+    child_at f F (Open n) Q xs old new i d r ready (λ _.
+        (a.0, a.1, a.2, elim a.3 [
+          | inl bad ↦ inl bad
+          | inr rest ↦ inr (elim rest [
+              | inl missed ↦ inl missed
+              | inr hit ↦ inr (hit.0, hit.1, λ _. hit.2)
+            ])
+        ]))
+
+abbrev pub Index : Evidence
+Index xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId subscript (Next (Open n)) xs old new i d r
+
+pub index_rule_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Seed xs old i d → Call parse-primary xs old new i d r (Body (Done new i r) xs new d r)) → Index xs old new i d r
+index_rule_model xs old new i d r calls n ready =
+    let Q = Body (Done new i r) xs new d r in
+    let first = slice_call parse-primary Seed n Q xs old new i d r calls ready in
+    seeded subscript sub_tail subscript-eq xs old new i d r (λ mid h. Open n xs mid h.end d × Q mid h)
+        first (λ src p b bytes pos budget. sliced (Done new i r) (close p) n xs new d r src b bytes budget
+            (λ z. closed new i r p z pos))
+
+abbrev pub Primary : Evidence
+Primary xs old new i d r = (n : ℕ) → raw.Primary (Generator n) (Arguments n) Allowed (Open n) xs old new i d r
+
+pub primary_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (raw.plan (Generator n) (Arguments n) Allowed (Open n)).2 xs old new i d r) → Primary xs old new i d r
+primary_raw_model xs old new i d r h n = raw.primary_raw_model (Generator n) (Arguments n) Allowed (Open n) xs old new i d r (h n)
+
+abbrev pub Dispatch : memo.Contract
+Dispatch xs old new i d name r = (n : ℕ) → raw.Dispatch (Generator n) (Arguments n) Allowed (Open n) xs old new i d name r
+
+pub primary_dispatch : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized)
+    (r : NativeStep) → ((n : ℕ) → name ≡ rt.Primary → raw.Primary (Generator n) (Arguments n) Allowed (Open n) xs old new i d r) →
+    Dispatch xs old new i d name r
+primary_dispatch xs old new i d name r h n = raw.primary_dispatch (Generator n) (Arguments n) Allowed (Open n) xs old new i d name r (h n)

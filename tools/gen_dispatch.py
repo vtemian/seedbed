@@ -23,7 +23,10 @@ WRAPPERS = {
     "()": "from_lookahead",
     "Operator": "from_operator",
 }
-SIGNATURE = re.compile(r"fn parse_(\w+)\(\s*_?source: &\[u8\],\s*_?state: &mut Parser,\s*_?pos: usize,\s*_?budget: usize,\s*\) -> Step<(.*)> \{")
+SIGNATURE = re.compile(
+    r"fn parse_(\w+)\(\s*_?source: &\[u8\],\s*_?state: &mut Parser,"
+    r"\s*_?pos: usize,\s*_?budget: usize,\s*\) -> Step<(.+?)>\s*(?:\{|ensures\b)"
+)
 
 
 def camel(name: str) -> str:

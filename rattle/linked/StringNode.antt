@@ -1,0 +1,80 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option as Maybe
+from ml.SeedbedPython.FunsPart001 use parse-string, string-kind, unicode-marker, add-literal, closed-07836c1086ad as one
+from ml.SeedbedPython.Types use closed-1fa6b84fc448 as marker_code, TokenKind-String-con as string_token
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, follow, step_code, match_code, NativeStep, Literal
+from Rattle.seedbed_python.specs.Arena use Native, word_code
+from Rattle.seedbed_python.specs.ChildNode use Exact
+from Rattle.seedbed_python.specs.Constants use done, accept, accepted
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Items use access, vector_item
+from Rattle.seedbed_python.specs.KeywordRules use gate, miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.PrefixHas use Kind
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.Steps use Run, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TokenChoice use choose
+from Rattle.seedbed_python.specs.UnicodeMarker use Marker
+from RattleGenerated.Prelude use List, Option, Some, Err
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use refl, subst, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Build : List ℕ → Parser → Parser → ℕ → NativeStep → Type 0
+Build xs old new i r = (t : rt.token-Token) × (get_elem? old.tokens i ≡ Some t) ×
+    (k : rt.tree-LiteralKind) × Kind xs t.range k × (u : Option rt.tree-Literal) × Marker xs t.range u ×
+    (id : Native) × Literal old new (record { range = t.range; kind = k }) u id × Passed (done r (i + 1)) r new new id
+
+abbrev Facts : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Facts xs old new i d r = (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → Cases old new i rt.String r (Build xs old new i r))
+
+mod _ (src : Bytes) (s : model.Parser) (p : Count) where
+  abbrev add : model.TextRange → model.LiteralKind → Maybe model.seedbed_python-tree-Literal → Run match_code
+  add span k u = attempt word_code match_code (accept p one) (add-literal s (record { range = span; kind = k }) u)
+
+  abbrev mark : model.TextRange → model.LiteralKind → Run match_code
+  mark span k = bind ⦃cα = marker_code⦄ ⦃cβ = state_code step_code⦄ (unicode-marker src span) (add span k)
+
+  abbrev make : model.Token → Run match_code
+  make t = bind ⦃cα = model.LiteralKind-coded⦄ ⦃cβ = state_code step_code⦄ (string-kind src t.range) (mark t.range)
+
+  abbrev read : Run match_code
+  read = bind ⦃cα = model.Token-coded⦄ ⦃cβ = state_code step_code⦄ (access model.Token-coded s.tokens p) make
+
+abbrev pub Parse : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Parse = Exact parse-string
+
+pub string_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Facts xs old new i d r → Parse xs old new i d r
+unfolding Literal
+string_model xs old new i d r h src s p depth bytes same pos budget =
+    let a = subst (λ P. P) (λ j. Facts xs (same j) new (pos j) (budget j) r) h in
+    let c = state_code step_code in
+    let op = read src s p in
+    let st = project.parser-Parser s in
+    gate s p depth (choose c s p string_token op (miss s)) r new a.0 (λ more.
+      select st new (count p) rt.String r (Build xs st new (count p) r) (a.1 more) s p string_token op refl refl refl
+        (λ b seen.
+          let token = vector_item model.Token-coded project.token-Token s.tokens p
+              (grind only (get_elem?-eq-none, seen)) in
+          let eq : b.0 ≡ project.token-Token token.0 = grind only (token.2, b.1) in
+          let span = token.0.range in
+          let k = b.3 src span bytes (λ j. (eq j).range) in
+          let u = b.5 src span bytes (λ j. (eq j).range) in
+          let v : model.seedbed_python-tree-Literal = record { range = span; kind = k.0 } in
+          let alloc = b.7 s v u.0 refl (λ j. record { range = (eq j).range; kind = k.2 j }) u.2 in
+          let result = chain word_code match_code (accept p one) project.tree-NodeId hit new new r (done r (count p + 1))
+              (add-literal s v u.0) b.6 alloc b.8 (accepted p one _ r new (consume s p string_token seen)) in
+          let z = follow marker_code c _ u.0 (add src s p span k.0) result.0 u.1 result.1 in
+          let y = follow model.LiteralKind-coded c _ k.0 (mark src s p span) result.0 k.1 z in
+          (result.0, follow model.Token-coded c _ token.0 (make src s p) result.0 token.1 y, result.2)))

@@ -48,6 +48,7 @@ test:
 	$(PYTHON) -m unittest discover -s tools/typescript
 	node tools/typescript/probe_audit.mjs
 	node tools/typescript/probe_fixtures.mjs
+	$(PYTHON) -m unittest discover -s tools -p 'test_*.py'
 
 core:
 	$(PYTHON) tools/check_core.py
@@ -67,6 +68,8 @@ generated: generate
 	$(TS_CHOICES) --index
 	git diff --exit-code -- $(TS_GENERATED)
 	git ls-files --error-unmatch -- $(TS_GENERATED)
+	$(PYTHON) tools/gen_parser_frames.py --check
+	$(PYTHON) tools/gen_parser_sizes.py --check
 	git diff --exit-code -- $(GENERATED)
 	git ls-files --error-unmatch -- $(GENERATED)
 

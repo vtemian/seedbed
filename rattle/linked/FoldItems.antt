@@ -1,0 +1,93 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Slice use Slice-len
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use fold-items, fold-items-loop, fold-run, run-end, closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart024 use fold-items-loop-eq_def
+from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Early use code as result_code
+from Rattle.seedbed_python.specs.Extend use code as ids
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
+from Rattle.seedbed_python.specs.FoldRun use Out, Fold, give
+from Rattle.seedbed_python.specs.Items use slice_size
+from Rattle.seedbed_python.specs.LiteralRun use items, End
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, with_value, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringItems use Entries
+from RattleGenerated.Prelude use Ok, Err, length, []
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+abbrev next : Slice Item → Count → Vec Word → model.Parser → Run ids
+next v t w s = fold-items-loop s v w t
+
+abbrev step : model.Parser → Slice Item → Vec Word → Count → Count → Run ids
+step s v w p t = attempt ids ids (next v t) (fold-run s v p t w)
+
+abbrev more : model.Parser → Slice Item → Vec Word → Count → Run ids
+more s v w p = bind ⦃cα = index_code⦄ ⦃cβ = state_code (result_code ids)⦄ (run-end v p) (step s v w p)
+
+abbrev Loop : Entries → Parser → ℕ → Parser → Out → Nodes → Type 0
+Loop xs mid i new r ys = (s : model.Parser) (v : Slice Item) (p : Count) (w : Vec Word) →
+    mid ≡ project.parser-Parser s → xs ≡ items v → i ≡ count p → ys ≡ values w →
+    Agrees ids values (fold-items-loop s v w p) r new
+
+iteration : (xs : Entries) (mid : Parser) (ys : Nodes) (i j : ℕ) (after : Parser) (out : Out) →
+    i < length xs → End xs i j → Fold mid after xs i j ys out → (new : Parser) (r : Out) →
+    Passed (Loop xs after j new r) r new after out → Loop xs mid i new r ys
+iteration xs mid ys i j after out inside end run new r pass s v p w same list pos names =
+    let size = count (Slice-len ⦃cα = code⦄ v) in
+    let eq = ap length list ∙ slice_size code project.parser-string-Item v in
+    let z = with_value index_code count ids values (run-end v p) (step s v w p) j r new
+        (end v p list pos) (λ t limit.
+          chain ids ids (next v t) values values after new r (Loop xs after j new r) (fold-run s v p t w) out
+              (run s v p t w same list pos limit names) pass (λ q a state rest. rest a v t q state list limit refl)) in
+    (z.0, fold-items-loop-eq_def s v w p ∙
+        ite-eq_left (Nat-Ltᵖ (count p) size) (Nat-dec_lt (count p) size)
+            (to_lt (count p) size (grind only (pos, eq, inside))) (Run ids)
+            (Aeneas-Std-Result-coded ⦃cα = state_code (result_code ids)⦄) (more s v w p) (give w s) ∙ z.1, z.2)
+
+mod _ (old : Parser) (xs : Entries) where
+  abbrev pub Folded : Parser → Out → Type 0
+  Folded new r = (s : model.Parser) (v : Slice Item) → old ≡ project.parser-Parser s → xs ≡ items v →
+      Agrees ids values (fold-items s v) r new
+
+  abbrev pub Track : Parser → Nodes → ℕ → Type 0
+  Track mid ys i = (new : Parser) (r : Out) → Loop xs mid i new r ys → Folded new r
+
+  pub begin_fold : Track old [] 0
+  begin_fold new r loop s v same list = loop s v first empty same list refl empty_eq
+
+  pub keep_fold : (mid : Parser) (ys : Nodes) (i : ℕ) → Track mid ys i → (j : ℕ) (after : Parser) (out : Out) →
+      i < length xs → End xs i j → Fold mid after xs i j ys out → (zs : Nodes) → out ≡ Ok zs → Track after zs j
+  keep_fold mid ys i h j after out inside end run zs eq new r loop =
+      h new r (iteration xs mid ys i j after (Ok zs) inside end (subst (Fold mid after xs i j ys) eq run) new r loop)
+
+  pub fail_fold : (new : Parser) (r : Out) (mid : Parser) (ys : Nodes) (i : ℕ) → Track mid ys i →
+      (j : ℕ) (after : Parser) (out : Out) → i < length xs → End xs i j → Fold mid after xs i j ys out →
+      (e : rt.error-ParseError) → out ≡ Err e → r ≡ Err e → new ≡ after → Folded new r
+  fail_fold new r mid ys i h j after out inside end run e eq result state =
+      h new r (iteration xs mid ys i j after (Err e) inside end
+          (subst (Fold mid after xs i j ys) eq run) new r (result, state))
+
+  pub finish_fold : (new : Parser) (r : Out) (mid : Parser) (ys : Nodes) (i : ℕ) → Track mid ys i →
+      length xs ≤ i → r ≡ Ok ys → new ≡ mid → Folded new r
+  finish_fold new r mid ys i h stop result state =
+      h new r (λ s v p w same list pos names.
+        let size = count (Slice-len ⦃cα = code⦄ v) in
+        let eq = ap length list ∙ slice_size code project.parser-string-Item v in
+        ((success w, s), fold-items-loop-eq_def s v w p ∙
+            ite-eq_right (Nat-Ltᵖ (count p) size) (Nat-dec_lt (count p) size)
+                (λ lt. absurd (grind only (pos, eq, stop, from_lt (count p) size lt))) (Run ids)
+                (Aeneas-Std-Result-coded ⦃cα = state_code (result_code ids)⦄) (more s v w p) (give w s),
+          λ u. ((result ∙ ap Ok names) u, (state ∙ same) u)))

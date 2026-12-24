@@ -1,0 +1,57 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-len
+from ml.Aeneas.Std.Scalar.Core use Usize-max
+from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-push as push, seedbed_python-lexer-emit as emit
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use append_room, vector_size
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use length, true, ◌++◌, ◌∷◌, []
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev pub Room : rt.lexer-Lexer → Type 0
+Room s = length s.tokens < Usize-max
+
+abbrev pub added : rt.lexer-Lexer → rt.token-TokenKind → ℕ → ℕ → rt.lexer-Lexer
+added s k i j = record s {
+    tokens = s.tokens ++ [ record { kind = k; range = record { start = i; end = j } } ]
+}
+
+abbrev pub moved : rt.lexer-Lexer → ℕ → rt.lexer-Lexer
+moved s j = record s { pos = j; line_has_token = true }
+
+unfoldable pub Push : rt.lexer-Lexer → rt.lexer-Lexer → rt.token-TokenKind → ℕ → ℕ → Type 0
+Push old new kind start end = Room old → (s : model.Lexer) (k : model.TokenKind) (i j : Count) →
+    old ≡ project.lexer-Lexer s → kind ≡ project.token-TokenKind k → start ≡ count i → end ≡ count j →
+    Returns model.Lexer-coded project.lexer-Lexer (push s k i j) new
+
+pub token_push : (old new : rt.lexer-Lexer) (kind : rt.token-TokenKind) (start end : ℕ) →
+    new ≡ added old kind start end → Push old new kind start end
+unfolding Push
+token_push old new kind start end eq room s k i j same tag left right =
+    let token : model.Token = record { kind = k; range = record { start = i; end = j } } in
+    let size = ap (λ (a : rt.lexer-Lexer). length a.tokens) same ∙
+        vector_size model.Token-coded project.token-Token s.tokens in
+    let bound : count (Vec-len ⦃cα = model.Token-coded⦄ s.tokens) < Usize-max = grind only (room, size) in
+    let r = append_room model.Token-coded project.token-Token s.tokens token bound in
+    (record s { tokens = r.0 },
+        follow (Vec-coded ⦃cα = model.Token-coded⦄) model.Lexer-coded _ r.0 _ _ r.1 refl,
+        eq ∙ (λ t. added (same t) (tag t) (left t) (right t)) ∙
+            (λ t. record (project.lexer-Lexer s) { tokens = r.2 t }))
+
+unfoldable pub Emit : rt.lexer-Lexer → rt.lexer-Lexer → rt.token-TokenKind → ℕ → Type 0
+Emit old new kind end = Room old → (s : model.Lexer) (k : model.TokenKind) (j : Count) →
+    old ≡ project.lexer-Lexer s → kind ≡ project.token-TokenKind k → end ≡ count j →
+    Returns model.Lexer-coded project.lexer-Lexer (emit s k j) new
+
+pub token_emit : (old new : rt.lexer-Lexer) (kind : rt.token-TokenKind) (end : ℕ)
+    (after : rt.lexer-Lexer) → Push old after kind old.pos end → new ≡ moved after end → Emit old new kind end
+unfolding Emit Push
+token_emit old new kind end after call eq room s k j same tag right =
+    let r = call room s k s.pos j same tag (ap (λ (a : rt.lexer-Lexer). a.pos) same) right in
+    (record r.0 { pos = j; line_has_token = true },
+        follow model.Lexer-coded model.Lexer-coded _ r.0 _ _ r.1 refl,
+        eq ∙ (λ t. moved (r.2 t) (right t)))

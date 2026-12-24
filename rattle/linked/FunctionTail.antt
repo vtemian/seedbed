@@ -1,0 +1,144 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.DefinitionTotal use function_tail-eq_def
+from ml.SeedbedPython.FunsPart022 use function_returns, parse_func_type_comment, finish_function
+from ml.SeedbedPython.FunsPart023 use parse-block
+from ml.SeedbedPython.FunsPart024 use function_tail
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-definition-FunctionHead as head
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, Match, NativeStep, match_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Blocks use Input as Block
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Hit
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.FunctionFinish use Finish
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.LookaheadRules use Comment
+from Rattle.seedbed_python.specs.NamedExpr use Expr
+from Rattle.seedbed_python.specs.OptionalChild use optional
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.Series use prefix, followed
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run as Pure
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from RattleGenerated.Prelude use List, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev start : Count → Match → Pure index_code
+start p x = elim x [
+  | none ↦ returned ⦃cα = index_code⦄ p
+  | some z ↦ returned ⦃cα = index_code⦄ z.end
+]
+
+abbrev after : ℕ → Option Hit → ℕ
+after i None = i
+after i (Some z) = z.end
+
+start_eq : (p : Count) (x : Match) (i : ℕ) → i ≡ count p → Returns index_code count (start p x) (after i (hit x))
+start_eq p none i pos = (p, refl, pos)
+start_eq p (some z) i pos = (z.end, refl, refl)
+
+mod _ (g : Node) where
+  abbrev resume : Bytes → Count → Count → Match → model.Parser → Run match_code
+  resume src p b x s = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (start p x) (λ q. g.0 src s q b)
+
+  abbrev read : Rule
+  read src s p b = attempt match_code match_code (resume src p b) (parse_func_type_comment src s p b)
+
+  abbrev Need : Domain
+  Need xs old i d = (mid : Parser) (x : Option Hit) → Comment old mid i d (Ok x) → g.1 xs mid (after i x) d
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = (mid : Parser) × (w : NativeStep) × Comment old mid i d w ×
+      (((e : rt.error-ParseError) × (w ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+       ((x : Option Hit) × (w ≡ Ok x) × (j : ℕ) × (j ≡ after i x) × g.2 xs mid new j d r))
+
+  pub comment_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId read Need xs old new i d r
+  comment_model xs old new i d r h ready src s p b bytes same pos budget =
+      let Q = λ (x : Option Hit). g.1 xs h.0 (after i x) d × g.2 xs h.0 new (after i x) d r in
+      let pass = Passed Q r new h.0 in
+      let ok : pass h.1 = elim h.3 [
+        | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+        | inr z ↦ subst pass (sym z.1)
+            (ready h.0 z.0 (subst (Comment old h.0 i d) z.1 h.2),
+             subst (λ j. g.2 xs h.0 new j d r) z.3 z.4)
+      ] in
+      chain match_code match_code (resume src p b) hit hit h.0 new r Q (parse_func_type_comment src s p b) h.1
+          (h.2 src s p b same pos budget) ok (λ x t at a.
+            with_value index_code count match_code hit _ _ (after i (hit x)) r new (start_eq p x i pos)
+                (λ q eq. g.3 xs h.0 new (after i (hit x)) d r a.1 a.0 src t q b bytes at eq budget))
+
+  abbrev comment : Node
+  comment = (read, Need, Calls, comment_model)
+
+abbrev Head : Type 0
+Head = rt.parser-definition-FunctionHead
+
+abbrev view : Maybe Word → Option rt.tree-NodeId
+view = project.optional project.tree-NodeId
+
+abbrev parts : Head → Option rt.tree-NodeId → Nodes → rt.parser-definition-FunctionParts
+parts h ret body = record { is_async = h.is_async; name = h.name; params = h.params; returns = ret;
+    type_params = h.type_params; body = body }
+
+abbrev close : Slice Word → model.FunctionHead → Maybe Word → Vec Word → Node
+close v a y z =
+    let x : model.FunctionParts = record { is_async = a.is_async; name = a.name; params = a.params; returns = y;
+        type_params = a.type_params; body = z } in
+    (λ src s p b. finish_function s x v (a.start, p) a.empty_at,
+     (λ _ _ _ _. Unit {0}),
+     (λ xs old new i d r. Finish old new (parts (head a) (view y) (values z)) (slice word_code project.tree-NodeId v)
+         (count a.start, i) (count a.empty_at) r),
+     λ xs old new i d r h _ src s p b bytes same pos budget.
+        h s x v (a.start, p) a.empty_at same refl refl (λ j. (count a.start, pos j)) refl)
+
+pub pack_function : (a : model.FunctionHead) (v : Slice Word) (y : Maybe Word) (z : Vec Word)
+    {h : Head} {ds : Nodes} {ret : Option rt.tree-NodeId} {body : Nodes} → h ≡ head a →
+    ds ≡ slice word_code project.tree-NodeId v → ret ≡ view y → body ≡ values z →
+    {old new : Parser} {j : ℕ} {r : NativeStep} → Finish old new (parts h ret body) ds (h.start, j) h.empty_at r →
+    Finish old new (parts (head a) (view y) (values z)) (slice word_code project.tree-NodeId v)
+        (count a.start, j) (count a.empty_at) r
+pack_function a v y z eq dec ann items {j = j} h s x w span q same built ds range at =
+    h s x w span q same ((λ l. parts (eq l) (ann l) (items l)) ∙ built)
+        (dec ∙ ds) ((λ l. ((eq l).start, j)) ∙ range) ((λ l. (eq l).empty_at) ∙ at)
+
+abbrev Arrow : Domain
+Arrow xs old i d = Has old.tokens i rt.Rarrow → Expr xs old (i + 1) d
+
+abbrev plan : Domain → Slice Word → model.FunctionHead → Node
+plan L v a =
+    let f = project.tree-NodeId in
+    let body = leaf vector values parse-block (Block L) in
+    optional word_code f (Option-coded ⦃cα = word_code⦄) view none None refl some Some (λ _. refl)
+        word_code f (leaf word_code f function_returns Arrow) (λ y. prefix word_code f model.TokenKind-colon-con
+            (comment (followed word_code f vector values body (close v a y))))
+
+abbrev pub Input : Domain → Domain
+Input L xs old i d = (v : Slice Word) (a : model.FunctionHead) → (plan L v a).1 xs old i d
+
+mod _ (L : Domain) (xs : List ℕ) (old new : Parser) (d : ℕ) (ds : Nodes) (h : Head) (r : NativeStep) where
+  abbrev pub Tail : Type 0
+  Tail = Input L xs old h.next d → (src : Bytes) (s : model.Parser) (b : Count) (v : Slice Word) (a : model.FunctionHead) →
+      xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count b → ds ≡ slice word_code project.tree-NodeId v →
+      h ≡ head a → Agrees match_code hit (function_tail src s b v a) r new
+
+  pub function_tail_model : ((v : Slice Word) (a : model.FunctionHead) → ds ≡ slice word_code project.tree-NodeId v →
+      h ≡ head a → (plan L v a).2 xs old new h.next d r) → Tail
+  function_tail_model calls ready src s b v a bytes same budget dec eq =
+      let z = (plan L v a).3 xs old new h.next d r (calls v a dec eq) (ready v a)
+          src s a.next b bytes same (λ j. (eq j).next) budget in
+      (z.0, function_tail-eq_def src s b v a ∙ z.1, z.2)

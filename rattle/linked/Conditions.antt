@@ -1,0 +1,68 @@
+from Prim.Native.Nat use ℕ, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Base.NatLaws use le_of_ble, ble_of_le
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Bool-not, Bool-beq,
+    Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done
+from native.Decide use dec_le
+from std.Bool use true≢false
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub branch : Bool → Run → Bool → Run
+branch stop y b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ (done stop) y
+
+abbrev chain : Run → (Bool → Run) → Run
+chain = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄
+
+alternative : {x y : Run} {P Q : Type 0} (b : Bool) → x ≡ done b → ((b ≡ true) ↔ P) →
+    Test y Q → Test (chain x (branch true y)) (P ⊎ Q)
+alternative {x} {y} true eq h t = (true, advance Bool-coded Bool-coded x true (branch true y) eq,
+    (λ _. inl (h.0 refl), λ _. refl))
+alternative {x} {y} false eq h t = (t.0, advance Bool-coded Bool-coded x false (branch true y) eq ∙ t.1,
+    (λ yes. inr (t.2.0 yes), λ e. elim e [
+      | inl p ↦ absurd (true≢false (sym (h.1 p)))
+      | inr q ↦ t.2.1 q ]))
+
+pub either : {x y : Run} {P Q : Type 0} → Test x P → Test y Q → Test (chain x (branch true y)) (P ⊎ Q)
+either f t = alternative f.0 f.1 f.2 t
+
+exclude : {x y : Run} {P Q : Type 0} (b : Bool) → x ≡ done b → ((b ≡ true) ↔ P) →
+    Test y Q → Test (chain x (branch false y)) ((¬ P) × Q)
+exclude {x} {y} true eq h t = (false, advance Bool-coded Bool-coded x true (branch false y) eq,
+    (λ yes. absurd (true≢false (sym yes)), λ pair. absurd (pair.0 (h.0 refl))))
+exclude {x} {y} false eq h t = (t.0, advance Bool-coded Bool-coded x false (branch false y) eq ∙ t.1,
+    (λ yes. (λ p. true≢false (sym (h.1 p)), t.2.0 yes), λ pair. t.2.1 pair.1))
+
+pub unless : {x y : Run} {P Q : Type 0} → Test x P → Test y Q → Test (chain x (branch false y)) ((¬ P) × Q)
+unless f t = exclude f.0 f.1 f.2 t
+
+abbrev flip : Bool → Run
+flip b = done (Bool-not (Bool-beq b true))
+
+negate : {x : Run} {P : Type 0} (b : Bool) → x ≡ done b → ((b ≡ true) ↔ P) → Test (chain x flip) (¬ P)
+negate {x} true eq h = (false, advance Bool-coded Bool-coded x true flip eq,
+    (λ yes. absurd (true≢false (sym yes)), λ bad. absurd (bad (h.0 refl))))
+negate {x} false eq h = (true, advance Bool-coded Bool-coded x false flip eq,
+    (λ _ p. true≢false (sym (h.1 p)), λ _. refl))
+
+pub absent : {x : Run} {P : Type 0} → Test x P → Test (chain x flip) (¬ P)
+absent t = negate t.0 t.1 t.2
+
+abbrev guard : ℕ → ℕ → Run → Run
+guard n m x = ite (Nat-Leᵖ n m) ⦃h = Nat-dec_le n m⦄ x (done false)
+
+pub gated : {x : Run} {P : Type 0} (n m : ℕ) → Test x P → Test (guard n m x) (n ≤ m × P)
+gated {x} n m t =
+    let c = Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄ in
+    elim (dec_le n m) [
+      | yes h ↦ (t.0, ite-eq_left (Nat-Leᵖ n m) (Nat-dec_le n m)
+          (Nat-le_of_ble-eq_true n m (ble_of_le h)).out Run c x (done false) ∙ t.1,
+          (λ e. (h, t.2.0 e), λ pair. t.2.1 pair.1))
+      | no bad ↦ (false, ite-eq_right (Nat-Leᵖ n m) (Nat-dec_le n m)
+          (λ p. bad (le_of_ble n m (Nat-ble-eq_true_of_le n m (record { out = p })))) Run c x (done false),
+          (λ e. absurd (true≢false (sym e)), λ pair. absurd (bad pair.0))) ]

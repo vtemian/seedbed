@@ -1,0 +1,68 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Proofs.Parser.SubjectExprEq use subject_tuple-eq
+from ml.SeedbedPython.FunsPart022 use subject_tuple, parse_subject_expr, parse-named-expression
+from ml.SeedbedPython.FunsPart024 use tuple-items
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Store
+from Rattle.seedbed_python.specs.Actions use NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, alt, prove
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.NamedExpr use Enabled
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SequenceFront use tuple, tuple_front
+from Rattle.seedbed_python.specs.Series use capture, followed
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Tuples use build, close
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from RattleGenerated.Prelude use List
+from std.Path use refl, subst, ◌≡◌
+
+mod _ (p : Count) (v : Vec Word) where
+  abbrev Save : Evidence
+  Save xs old new i d r = (start : ℕ) × (items : Nodes) × (start ≡ count p) × (items ≡ values v) ×
+      Store items (close start i) old new r
+
+  abbrev make : Node
+  make =
+      let k = λ (e : Count). build model.ExprContext-load-con p e record { items = v; end = e } in
+      ((λ _ s e _. (k e).0 s), (λ _ _ _ _. Unit {0}), Save,
+       λ xs old new i d r h ready src s e b bytes same pos budget.
+          (k e).1 s old new r same
+              (subst (λ P. P) (λ t. Store (h.3 t) (close (h.2 t) (pos t)) old new r) h.4))
+
+abbrev subject : Node
+subject =
+    let items : Plan vector values = (tuple-items, tuple.1, tuple.2, tuple_front) in
+    capture word_code project.tree-NodeId (λ p.
+        followed word_code project.tree-NodeId vector values items (make p))
+
+abbrev pub Tuple : Evidence
+Tuple = Claim word_code project.tree-NodeId subject_tuple subject.1
+
+pub subject_tuple_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    subject.2 xs old new i d r → Tuple xs old new i d r
+unfolding Add Finish
+subject_tuple_model = prove word_code project.tree-NodeId subject_tuple subject subject_tuple-eq
+
+abbrev plan : Node
+plan =
+    let a = word_code in
+    let f = project.tree-NodeId in
+    depth a f (alt a f subject_tuple subject.1 (leaf a f parse-named-expression Enabled))
+
+abbrev pub Input : Domain
+Input = plan.1
+
+abbrev pub Subject : Evidence
+Subject = Claim word_code project.tree-NodeId parse_subject_expr Input
+
+pub subject_expr_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    plan.2 xs old new i d r → Subject xs old new i d r
+subject_expr_model = prove word_code project.tree-NodeId parse_subject_expr plan refl

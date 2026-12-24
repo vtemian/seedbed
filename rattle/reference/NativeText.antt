@@ -1,0 +1,94 @@
+from Prim.Native.Nat use suc, ℕ, ◌<◌
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalarTy-U8-con
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Init.Prelude use List as LeanList, List-length, Option as LeanOption,
+    Option-none-con as no_error, Option-some-con as model_error
+from ml.NativeAscii use source_bytes, read_byte
+from ml.NativeText use Accepted, ReadsText, accepted_of, are_scalars, spell_all, spell_nil, spell_cons,
+    valid_nil, valid_cons, status, success, unexpected, null_error, text_at
+from ml.NativeUtf8 use NativeUtf8-tail as tail, NativeUtf8-glue as glue, spelling
+use ml.Spec.Lexical.Basic as model
+from native.List use drop, get_or, length, length-take_of_le, take, take-append-drop
+from native.Nat use sub-zero
+from Rattle.core.specs.Text.Utf8 use AreScalars, HasNo, IsFirst, encode_all
+from Rattle.seedbed_python.specs.NativeAscii use project, project_read
+from Rattle.seedbed_python.specs.NativeLines use of_le, to_le, project_length
+from Rattle.seedbed_python.specs.NativeUtf8 use
+    embed, is_scalar, project_append, project_drop, project_injective, project_spelling
+from Rattle.seedbed_python.specs.SourceText use Valid, FirstError
+from Rattle.seedbed_python.specs.NativeBlanks use project_error
+from Rattle.seedbed_python.types use error-LexError as LexError
+from RattleGenerated.Prelude use Err, Ok, Result, inl, inr
+from std.Bool use true
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+all_scalars : (cs : List ℕ) → AreScalars cs → are_scalars (embed cs) ≡ true
+all_scalars [] hs = valid_nil
+all_scalars (c ∷ cs) hs = valid_cons c (embed cs) ((is_scalar c).1 hs.0) (all_scalars cs hs.1)
+
+spell_all_path : (cs : List ℕ) → project (spell_all (embed cs)) ≡ encode_all cs
+spell_all_path [] = ap project spell_nil
+spell_all_path (c ∷ cs) = ap project (spell_cons c (embed cs)) ∙
+    project_append (spelling c) (spell_all (embed cs)) ∙
+    (λ j. project_spelling c j ++ spell_all_path cs j)
+
+mod _ (s : LeanList ℕ) where
+  abbrev projected : List ℕ
+  projected = project s
+
+  prefix_checked : (i : ℕ) → Valid projected 0 i → Accepted s i
+  prefix_checked i (start, stop, (cs, hs, path), nonzero) =
+      let head = spell_all (embed cs) in
+      let headEq : project head ≡ take i projected =
+        spell_all_path cs ∙ sym path ∙ ap (λ k. take k projected) (sub-zero i) in
+      let width : List-length head ≡ i =
+        sym (project_length head) ∙ ap length headEq ∙ length-take_of_le i projected stop in
+      let join = project_injective (glue head (tail s i)) s
+        (project_append head (tail s i) ∙
+         (λ j. headEq j ++ project_drop s i j) ∙ take-append-drop i projected) in
+      accepted_of s (embed cs) i (all_scalars cs hs) width join
+        (λ j hj. of_le 1 (read_byte s j) (grind only (nonzero j (grind) (to_le (suc j) i hj), project_read s j)))
+
+  checked_ok : Valid projected 0 (length projected) → no_error ≡ status s
+  checked_ok valid = success s (subst (Accepted s) (project_length s) (prefix_checked _ valid))
+
+  checked_null : (i : ℕ) → Valid projected 0 i → i < length projected → get_or projected i 0 ≡ 0 →
+      model_error (model.Spec-LexError-null_byte-con i) ≡ status s
+  checked_null i before inside nul = null_error s i (prefix_checked i before)
+      (of_le (suc i) (List-length s) (grind only (inside, project_length s))) (sym (project_read s i) ∙ nul)
+
+  checked_bad : (i : ℕ) → Valid projected 0 i → i < length projected → HasNo IsFirst (drop i projected) →
+      model_error (model.Spec-LexError-unexpected_byte-con i) ≡ status s
+  checked_bad i before inside bad = unexpected s i (prefix_checked i before)
+      (of_le (suc i) (List-length s) (grind only (inside, project_length s)))
+      (λ c rest hs path. bad c (project rest) ((is_scalar c).0 hs,
+        sym (project_drop s i) ∙ ap project path ∙ project_append (spelling c) rest ∙
+        (λ j. project_spelling c j ++ project rest)))
+
+pub checked_error : (s : LeanList ℕ) (e : LexError) → FirstError (project s) 0 e →
+    model_error (project_error e) ≡ status s
+checked_error s e (i, before, (inside, inl nul)) =
+    ap (λ err. model_error (project_error err)) nul.0 ∙ checked_null s i before inside nul.1
+checked_error s e (i, before, (inside, inr bad)) =
+    ap (λ err. model_error (project_error err)) bad.0 ∙ checked_bad s i before inside bad.1
+
+abbrev TextResult : Type 0
+TextResult = Result (Unit {0}) LexError
+
+abbrev project_result : TextResult → LeanOption model.Spec-LexError
+project_result (Ok _) = no_error
+project_result (Err e) = model_error (project_error e)
+
+abbrev pub CheckText : List ℕ → TextResult → Type 0
+CheckText bytes v = (source : Slice (UScalar UScalarTy-U8-con)) →
+    bytes ≡ project (source_bytes source) → ReadsText source (project_result v)
+
+pub success_model : (bytes : List ℕ) → Valid bytes 0 (length bytes) → CheckText bytes (Ok tt)
+success_model bytes valid source path =
+    text_at source no_error (checked_ok (source_bytes source)
+        (subst (λ xs. Valid xs 0 (length xs)) path valid))
+
+pub error_model : (bytes : List ℕ) (e : LexError) → FirstError bytes 0 e → CheckText bytes (Err e)
+error_model bytes e bad source path =
+    text_at source _ (checked_error (source_bytes source) e (subst (λ xs. FirstError xs 0 e) path bad))

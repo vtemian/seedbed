@@ -1,0 +1,84 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart023 use lex_step, lex_code, lex-text, text_context
+from ml.SeedbedPython.Types use seedbed_python-lexer-interpolated_string-Context as Context,
+    closed-688da6917feb as ctx, closed-ea8581e486c2 as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+use Rattle.seedbed_python.specs.Contexts as contexts
+use Rattle.seedbed_python.specs.Code as ordinary
+use Rattle.seedbed_python.specs.LexText as strings
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Dispatch use Op
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.Restore use Fits
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.TextContext use Text, mode
+from Rattle.seedbed_python.specs.TokenWrite use Stable
+from Rattle.seedbed_python.specs.Trace use split, OnReturn
+from RattleGenerated.Prelude use List, None, Some, Ok, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev select : Bytes → model.Lexer → Maybe Context → Op
+select src s v = elim v [ none ↦ lex_code src s | some c ↦ lex-text src s c ]
+
+abbrev pub Covered : List ℕ → State → Type 0
+Covered xs s = (mode s ≡ None) × ordinary.Covered xs s
+
+unfoldable pub Chosen : List ℕ → State → Type 0
+Chosen xs old = (src : Bytes) (s : model.Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    (z : model.closed-73eb0929e304) → lex_step src s ≡ returned ⦃cα = code⦄ z →
+    (v : Maybe Context) × (mode old ≡ contexts.view v) ×
+    (text_context s ≡ returned ⦃cα = ctx⦄ v) × (select src s v ≡ returned ⦃cα = code⦄ z)
+
+unfoldable pub Match : List ℕ → State → State → checked.Native → Type 0
+Match xs old new r = Fits old → (src : Bytes) (s : model.Lexer) →
+    xs ≡ source src → old ≡ project.lexer-Lexer s → OnReturn code view (lex_step src s) (r, new)
+
+abbrev pub Step : List ℕ → State → State → checked.Native → Type 0
+Step xs old new r = Chosen xs old × Match xs old new r × (mode old ≡ None → ordinary.Direct xs old new r) ×
+    (Covered xs old → r ≡ Ok tt → Stable old new)
+
+abbrev Cases : List ℕ → State → State → checked.Native → contexts.Native → Type 0
+Cases xs old new r v = ((c : rt.lexer-interpolated_string-Context) × (v ≡ Some c) × strings.Lex xs old new c r) ⊎
+    ((v ≡ None) × ordinary.Checked xs old new r)
+
+absent : (v : Maybe Context) → None ≡ contexts.view v → v ≡ none
+absent none h = refl
+absent (some _) h = absurd (grind only h)
+
+present : (v : Maybe Context) (a : rt.lexer-interpolated_string-Context) → Some a ≡ contexts.view v →
+    (x : Context) × (v ≡ some x) × (a ≡ project.lexer-interpolated_string-Context x)
+present none a h = absurd (grind only h)
+present (some x) a h = (x, refl, grind only h)
+
+pub lex_step_model : (xs : List ℕ) (old new : State) (r : checked.Native) (v : contexts.Native) →
+    Text old v → old.pos + 3 ≤ 18446744073709551615 → Cases xs old new r v → Step xs old new r
+unfolding Chosen Match Text ordinary.Lex
+lex_step_model xs old new r v text small h =
+    let pick : Chosen xs old = λ src s same state z path.
+        let q = split ctx code (text_context s) (select src s) z path in
+        (q.0, sym text.0 ∙ text.1 s state q.0 q.1, q.1, q.2) in
+    (pick, (λ fits src s same state z path.
+        let a = pick src s same state z path in
+        let route = text.0 ∙ a.1 in
+        elim h [
+          | inl other ↦
+              let x = present a.0 other.0 (sym other.1 ∙ route) in
+              other.2 small src s x.0 same state x.2 z (sym (ap (select src s) x.1) ∙ a.3)
+          | inr run ↦
+              let code_mode = absent a.0 (sym run.0 ∙ route) in
+              run.1.0 fits src s same state z (sym (ap (select src s) code_mode) ∙ a.3)
+        ]), (λ plain. elim h [
+          | inl other ↦ absurd (grind only (other.1, text.0, plain))
+          | inr run ↦ run.1.1
+        ]), λ ready ok. elim h [
+          | inl other ↦ absurd (grind only (other.1, text.0, ready.0))
+          | inr run ↦ run.1.2 ready.1 ok
+        ])

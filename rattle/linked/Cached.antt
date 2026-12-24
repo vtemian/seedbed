@@ -1,0 +1,117 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Proofs.Parser.FirstRound use left_recursive-eq_def
+from ml.Proofs.Parser.Memoised use memoized-eq_def
+from ml.SeedbedPython.FunsPart001 use memo_get, memo_found, memo_found-match_1, remember
+from ml.SeedbedPython.FunsPart024 use left_recursive, memoized, seedbed_python-parser-grow as grow, memo_dispatch
+from ml.SeedbedPython.Types use Memoized, Parser, seedbed_python-parser-Memo as Memo,
+    seedbed_python-parser-Memo-coded as memo_code, Memo-no_match-con as miss,
+    Memo-unknown-con as unknown, Memo-matched-con as matched
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Projection use parser-Parser as state, parser-Memoized as rule, parser-Memo as entry
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, follow
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.Results use memo_found as found_model
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, attempt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use unique
+from RattleGenerated.Prelude use Ok, List, ◌⊎◌, inl, inr
+from std.Logic use ◌≢◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run match_code
+
+abbrev pub Call : Type 0
+Call = Bytes → Parser → Count → Count → Memoized → Op
+
+abbrev pub replay : Parser → Memo → Op
+replay s m = bind ⦃cα = step_code⦄ ⦃cβ = state_code step_code⦄ (memo_found m)
+    (λ r. returned ⦃cα = state_code step_code⦄ (r, s))
+
+abbrev pub select : Parser → Op → Memo → Op
+select s fresh m = memo_found-match_1 (λ _. Op) m (λ _. fresh) (λ _. replay s miss) (λ _ _. replay s m)
+
+abbrev lookup : Parser → Count → Memoized → Op → Op
+lookup s p w fresh = bind ⦃cα = memo_code⦄ ⦃cβ = state_code step_code⦄ (memo_get s p w) (select s fresh)
+
+abbrev dispatch : Call
+dispatch src s p d w = attempt match_code match_code (λ v t. remember t p w v) (memo_dispatch src s p d w)
+
+abbrev pub Known : Parser → Count → Memoized → Type 0
+Known s p w = memo_get s p w ≢ returned ⦃cα = memo_code⦄ unknown
+
+abbrev pub Cached : Call → List ℕ → rt.parser-Parser → rt.parser-Parser → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Cached f xs old new i d name r = (src : Bytes) (s : Parser) (p depth : Count) (w : Memoized) →
+    xs ≡ source src → old ≡ state s → i ≡ count p → d ≡ count depth → name ≡ rule w → Known s p w →
+    Agrees match_code hit (f src s p depth w) r new
+
+abbrev Answer : rt.parser-Memo → rt.parser-Parser → rt.parser-Parser → NativeStep → Type 0
+Answer e old new r = (e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))
+
+split : (e : rt.parser-Memo) → (e ≡ rt.Unknown) ⊎ (e ≢ rt.Unknown)
+split rt.Unknown = inl refl
+split rt.NoMatch = inr (grind)
+split (rt.Matched _ _) = inr (grind)
+
+pub resolve : (f : Call) (w : Memoized) (xs : List ℕ) (old new : rt.parser-Parser)
+    (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) (e : rt.parser-Memo) →
+    name ≡ rule w → Get old i name e →
+    (e ≡ rt.Unknown → Exact (λ src s p b. f src s p b w) xs old new i d r) →
+    Cached f xs old new i d name r → Exact (λ src s p b. f src s p b w) xs old new i d r
+resolve f w xs old new i d name r e tag read fresh saved src s p b bytes st pos budget =
+    elim (split e) [
+      | inl empty ↦ fresh empty src s p b bytes st pos budget
+      | inr present ↦
+          let a = read s p w st pos tag in
+          saved src s p b w bytes st pos budget tag (λ z.
+              present (a.2 ∙ ap entry (unique memo_code a.0 unknown (sym a.1 ∙ z))))
+    ]
+
+used : (s : Parser) (fresh : Op) (m : Memo) → m ≢ unknown → select s fresh m ≡ replay s m
+used s fresh unknown different = absurd (different refl)
+used s fresh miss _ = refl
+used s fresh (matched _ _) _ = refl
+
+distinct : (m : Memo) → m ≢ unknown → entry m ≢ rt.Unknown
+distinct unknown different = absurd (different refl)
+distinct miss _ = grind
+distinct (matched _ _) _ = grind
+
+mod _ (f next : Call) (equation : (src : Bytes) (s : Parser) (p d : Count) (w : Memoized) →
+    f src s p d w ≡ lookup s p w (next src s p d w)) where
+  cached : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep)
+      (e : rt.parser-Memo) → Get old i name e → Answer e old new r → Cached f xs old new i d name r
+  cached xs old new i d name r e read answer src s p depth w _ st pos _ tag known =
+      let a = read s p w st pos tag in
+      let different : a.0 ≢ unknown = λ eq. known (a.1 ∙ ap (returned ⦃cα = memo_code⦄) eq) in
+      elim answer [
+        | inl empty ↦ absurd (distinct a.0 different (sym a.2 ∙ empty))
+        | inr saved ↦
+            let b = found_model e r saved.1 a.0 a.2 in
+            let code = state_code step_code in
+            let path = follow step_code code _ b.0 (λ v. returned ⦃cα = code⦄ (v, s)) (b.0, s) b.1 refl in
+            let fresh = next src s p depth w in
+            let eq = equation src s p depth w ∙ follow memo_code code _ a.0 (select s fresh) _
+                a.1 (used s fresh a.0 different ∙ path) in
+            ((b.0, s), eq, λ k. (b.2 k, (saved.0 ∙ st) k))
+      ]
+
+abbrev pub Simple : List ℕ → rt.parser-Parser → rt.parser-Parser → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Simple = Cached memoized
+
+pub simple : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e → Answer e old new r → Simple xs old new i d name r
+simple = cached memoized dispatch memoized-eq_def
+
+abbrev pub Left : List ℕ → rt.parser-Parser → rt.parser-Parser → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Left = Cached left_recursive
+
+pub left : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e → Answer e old new r → Left xs old new i d name r
+left = cached left_recursive grow left_recursive-eq_def

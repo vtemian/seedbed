@@ -30,10 +30,12 @@ rattle_test(
 
 [
     rattle_binary(
-        name = example,
+        name = example + suffix,
         root = "examples/%s/main.rt" % example,
         srcs = glob(["examples/%s/*.rt" % example]),
         o3 = True,
+        whole_program = suffix != "",
+        profile = "hot.txt" if suffix == ".calls" else None,
         fallback = False,
         specs = [],
         proofs = [],
@@ -43,4 +45,5 @@ rattle_test(
         ],
     )
     for example in ["tokens", "tree", "bench"]
+    for suffix in ["", ".whole"] + ([".calls"] if glob(["hot.txt"], allow_empty = True) else [])
 ]

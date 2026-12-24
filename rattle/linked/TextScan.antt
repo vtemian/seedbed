@@ -1,0 +1,118 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, uncurry
+from ml.Aeneas.Std.Slice use Slice-len
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart023 use scan-text, scan-text-loop as loop, text_stops, skip-text_character,
+    seedbed_python-lexer-interpolated_string-unterminated as unterminated
+from ml.SeedbedPython.FunsPart024 use scan-text-loop-eq_def
+from ml.SeedbedPython.Types use LexError, LexError-coded, seedbed_python-lexer-interpolated_string-Context as Context
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.TextCursor as cursor
+from Rattle.seedbed_python.specs.Blanks use Native
+from Rattle.seedbed_python.specs.ByteTests use byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use slice_size
+from Rattle.seedbed_python.specs.NumberTail use Op
+from Rattle.seedbed_python.specs.NumberTry use Answer, c, later
+from Rattle.seedbed_python.specs.Projection use lexer-interpolated_string-Context as context
+from Rattle.seedbed_python.specs.ReplaceContext use Unterminated
+from Rattle.seedbed_python.specs.ScanTry use attempt, step, Forward
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TextCharacter use Skip
+from Rattle.seedbed_python.specs.TextStops use Item, Stops
+from RattleGenerated.Prelude use List, Ok, Err, length, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev finish : Count → Op
+finish j = returned ⦃cα = c⦄ (success j)
+
+abbrev fail : LexError → Op
+fail e = returned ⦃cα = c⦄ (failure e)
+
+abbrev past : Context → Op
+past x = bind ⦃cα = LexError-coded⦄ ⦃cβ = c⦄ (unterminated x) fail
+
+abbrev next : Bytes → Context → Count × Bool → Op
+next src x = uncurry (loop src x)
+
+abbrev choose : Bytes → Context → Count → Bool → Bool → Op
+choose src x j b t = ite (Eqᵖ Bool t true) ⦃h = inst_decidable_eq_bool t true⦄ (finish j)
+    (attempt cursor.pair index_code (skip-text_character src j x b) (next src x))
+
+abbrev read : Bytes → Context → Count → Bool → Op
+read src x j b = bind ⦃cα = Bool-coded⦄ ⦃cβ = c⦄ (text_stops src j x b) (choose src x j b)
+
+body : (src : Bytes) (x : Context) (j : Count) (b : Bool) →
+    loop src x j b ≡ later j (Slice-len ⦃cα = byte_code⦄ src) (read src x j b) (past x)
+body = scan-text-loop-eq_def
+
+abbrev pub Walk : List ℕ → ℕ → Item → ℕ → Bool → Type 0
+Walk xs start a i b = (src : Bytes) (p : Count) (x : Context) → xs ≡ source src → start ≡ count p → a ≡ context x →
+    (j : Count) × (i ≡ count j) × (scan-text src p x ≡ loop src x j b)
+
+pub begin_text : (xs : List ℕ) (start : ℕ) (a : Item) → Walk xs start a start false
+begin_text xs start a src p x same pos key = (p, pos, refl)
+
+inside : (src : Bytes) (x : Context) (j : Count) (b t : Bool) (xs : List ℕ) (i : ℕ) (a : Item) →
+    xs ≡ source src → i ≡ count j → a ≡ context x → i < length xs → Stops xs i a b t →
+    loop src x j b ≡ choose src x j b t
+inside src x j b t xs i a same pos key live stop =
+    let len = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+    let eq = ite-eq_left (Nat-Ltᵖ (count j) len) (Nat-dec_lt (count j) len)
+        (to_lt (count j) len (grind only (pos, live, size))) Op (Aeneas-Std-Result-coded ⦃cα = c⦄)
+        (read src x j b) (past x) in
+    body src x j b ∙ eq ∙ advance Bool-coded c _ t (choose src x j b) (stop src j x same pos key)
+
+abbrev More : List ℕ → ℕ → Item → Bool → cursor.Native → Type 0
+More xs i a b r = i < length xs × Stops xs i a b false × Skip xs i a b r
+
+consume : (src : Bytes) (p : Count) (x : Context) (xs : List ℕ) (start : ℕ) (a : Item) (i : ℕ)
+    (b : Bool) (r : cursor.Native) → xs ≡ source src → start ≡ count p → a ≡ context x →
+    Walk xs start a i b → More xs i a b r →
+    Forward cursor.pair index_code cursor.project count (scan-text src p x) (next src x) r
+consume src p x xs start a i b r same pos key walk h =
+    let j = walk src p x same pos key in
+    let eq = j.2 ∙ inside src x j.0 b false xs i a same j.1 key h.0 h.1 in
+    step cursor.pair index_code cursor.project count _ (skip-text_character src j.0 x b) (next src x) r eq
+        (h.2 src j.0 x same j.1 key)
+
+pub more_text : (xs : List ℕ) (start : ℕ) (a : Item) (i : ℕ) (b : Bool) (v : ℕ × Bool) →
+    Walk xs start a i b → More xs i a b (Ok v) → Walk xs start a v.0 v.1
+more_text xs start a i b v walk h src p x same pos key =
+    let t = consume src p x xs start a i b (Ok v) same pos key walk h in
+    (t.0.0, ap (λ (z : ℕ × Bool). z.0) t.1, t.2 ∙ ap (loop src x t.0.0) (sym (ap (λ (z : ℕ × Bool). z.1) t.1)))
+
+abbrev pub Scan : List ℕ → ℕ → Item → Native → Type 0
+Scan xs start a r = (src : Bytes) (p : Count) (x : Context) → xs ≡ source src → start ≡ count p → a ≡ context x →
+    Answer (scan-text src p x) r
+
+pub end_text : (xs : List ℕ) (start : ℕ) (a : Item) (r : Native) (i : ℕ) (b : Bool) → Walk xs start a i b →
+    ((length xs ≤ i) × (e : rt.error-LexError) × Unterminated a e × (r ≡ Err e)) ⊎
+    ((i < length xs × Stops xs i a b true × (r ≡ Ok i)) ⊎ ((e : rt.error-LexError) × More xs i a b (Err e) × (r ≡ Err e))) →
+    Scan xs start a r
+end_text xs start a r i b walk h src p x same pos key =
+    let j = walk src p x same pos key in
+    elim h [
+    | inl out ↦
+        let len = count (Slice-len ⦃cα = byte_code⦄ src) in
+        let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+        let eq = ite-eq_right (Nat-Ltᵖ (count j.0) len) (Nat-dec_lt (count j.0) len)
+            (λ lt. absurd (grind only (out.0, size, j.1, from_lt (count j.0) len lt))) Op
+            (Aeneas-Std-Result-coded ⦃cα = c⦄) (read src x j.0 b) (past x) in
+        let e = out.2 x key in
+        (failure e.0, j.2 ∙ body src x j.0 b ∙ eq ∙ advance LexError-coded c _ e.0 fail e.1, out.3 ∙ ap Err e.2)
+    | inr rest ↦ elim rest [
+        | inl stop ↦ (success j.0, j.2 ∙ inside src x j.0 b true xs i a same j.1 key stop.0 stop.1, stop.2 ∙ ap Ok j.1)
+        | inr err ↦
+            let e = consume src p x xs start a i b (Err err.0) same pos key walk err.1 in
+            (e.0, e.1, err.2 ∙ e.2)
+        ]
+    ]

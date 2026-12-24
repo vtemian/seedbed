@@ -1,0 +1,88 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref, Vec-val, Vec-property
+from ml.Aeneas.Std.SliceDef use Slice, Slice-from_val
+from ml.SeedbedPython.FunsPart001 use concatenate_tstrings, template-items, fold-items,
+    seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser, Goal, Plan, Store, write
+from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.CollectParts use Templates
+from Rattle.seedbed_python.specs.Extend use code as ids
+from Rattle.seedbed_python.specs.FileTail use values, deref, hit
+from Rattle.seedbed_python.specs.FoldItems use Folded
+from Rattle.seedbed_python.specs.FoldRun use Out as FoldResult
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.LiteralRun use items
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.StringItems use Entries, view, vec
+from Rattle.seedbed_python.specs.TemplatePart use Out
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Kind : Type 0
+Kind = (f : rt.tree-NodeList → rt.tree-Expr) × (g : model.NodeList → model.seedbed_python-tree-Expr) ×
+    ((x : model.NodeList) → f (project.tree-NodeList x) ≡ project.tree-Expr (g x))
+
+abbrev pub template : Kind
+template = (rt.tree-Expr.TemplateStr, model.Expr-template_str-con, λ _. refl)
+
+abbrev pub joined : Kind
+joined = (rt.tree-Expr.JoinedStr, model.Expr-joined_str-con, λ _. refl)
+
+deref_items : (v : Vec Item) → view v ≡ items (Vec-deref ⦃cT = code⦄ v)
+deref_items v = sym (ap (project.many project.parser-string-Item)
+    (Slice-from_val Item code (Vec-val ⦃cα = code⦄ v) (Vec-property Item code v)))
+
+mod _ (k : Kind) (i j : ℕ) where
+  abbrev Done : rt.tree-NodeList → Goal
+  Done l old new r = Finish old new (rt.tree-NodeKind.Expr (k.0 l)) i j r
+
+  abbrev pub Save : Nodes → Goal
+  Save ys = Store ys Done
+
+  abbrev pub After : Parser → Parser → NativeStep → Entries → Type 0
+  After old new r xs = (mid : Parser) × (out : FoldResult) × Folded old xs mid out ×
+      Passed (λ ys. Save ys mid new r) r new mid out
+
+  mod _ (p e : Count) (pos : i ≡ count p) (end : j ≡ count e) where
+    abbrev pub save : (w : Vec Word) → Plan (Save (values w))
+    unfolding Finish
+    save w = write (values w) (Vec-deref ⦃cT = word_code⦄ w) (deref w) Done
+        (λ x.
+          let kind = model.NodeKind-Expr-con (k.1 x) in
+          (λ s. finish s kind p e, λ s old new r same h.
+            h s kind p e same (ap rt.tree-NodeKind.Expr (k.2 x)) pos end))
+
+    abbrev pub fold : Vec Item → model.Parser → Run match_code
+    fold v s = attempt ids match_code (λ w. (save w).0) (fold-items s (Vec-deref ⦃cT = code⦄ v))
+
+    pub compare_fold : (mid new : Parser) (r : NativeStep) (v : Vec Item) (s : model.Parser) →
+        mid ≡ project.parser-Parser s → After mid new r (view v) → Agrees match_code hit (fold v s) r new
+    compare_fold mid new r v s same a =
+        let parts = Vec-deref ⦃cT = code⦄ v in
+        chain ids match_code (λ w. (save w).0) values hit a.0 new r (λ ys. Save ys a.0 new r)
+            (fold-items s parts) a.1 (a.2 s parts same (deref_items v)) a.3
+            (λ w b eq h. (save w).1 b a.0 new r eq h)
+
+    pub compare : (mid new : Parser) (r : NativeStep) (op : Run vec) (out : Out) →
+        Agrees vec view op out mid → Passed (After mid new r) r new mid out →
+        Agrees match_code hit (attempt vec match_code fold op) r new
+    compare mid new r op out call pass =
+        chain vec match_code fold view hit mid new r (After mid new r) op out call pass (compare_fold mid new r)
+
+abbrev pub Join : Parser → Parser → Nodes → ℕ → ℕ → NativeStep → Type 0
+Join old new xs i j r = (s : model.Parser) (v : Slice Word) (p e : Count) → old ≡ project.parser-Parser s →
+    xs ≡ slice word_code project.tree-NodeId v → i ≡ count p → j ≡ count e →
+    Agrees match_code hit (concatenate_tstrings s v p e) r new
+
+pub template_join_model : (old new : Parser) (xs : Nodes) (i j : ℕ) (r : NativeStep) (mid : Parser) (out : Out) →
+    Templates old xs mid out → Passed (After template i j mid new r) r new mid out → Join old new xs i j r
+unfolding Add Finish
+template_join_model old new xs i j r mid out q h s v p e same parts pos end =
+    compare template i j p e pos end mid new r (template-items s v) out (q s v same parts) h

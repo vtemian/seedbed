@@ -1,0 +1,125 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-at as at, closed-07836c1086ad as one, closed-2b3e25d67008 as two
+from ml.SeedbedPython.FunsPart022 use with_items, with_parenthesised_head
+from ml.SeedbedPython.Types use TokenKind-lpar-con as left, TokenKind-rpar-con as right,
+    TokenKind-comma-con as comma, TokenKind-colon-con as colon
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.ImportNames use Out, view, give, returned_list
+from Rattle.seedbed_python.specs.ListToken use Miss, read
+from Rattle.seedbed_python.specs.Lookahead use consume, probe, skip
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word, result
+from Rattle.seedbed_python.specs.Series use prefix, followed
+from Rattle.seedbed_python.specs.Steps use Run, Agrees
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.WithItems use Input as Items
+from RattleGenerated.Prelude use List, Ok, Some
+from native.List use get_elem?-eq-none
+from std.Bool use true≢false
+from std.Logic use ◌↔◌
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Pair : Parser → ℕ → Type 0
+Pair old i = Has old.tokens i rt.Rpar × Has old.tokens (i + 1) rt.Colon
+
+mod _ (v : Vec Word) where
+  abbrev emit : model.Parser → Count → Run lists
+  emit s e = give (some record { value = v; end = e }) s
+
+  abbrev close : model.Parser → Count → Run lists
+  close s p =
+      let c = state_code (code lists) in
+      let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two) (emit s) in
+      read s p right (λ q. choose c s q colon yes (give none s))
+
+  abbrev Ending : Parser → Parser → ℕ → Out → Type 0
+  Ending old new j r = (Pair old j → (r ≡ Ok (Some record { value = values v; end = j + 2 })) × (new ≡ old)) ×
+      (¬ Pair old j → Miss old new r)
+
+  closing : (old new : Parser) (j : ℕ) (r : Out) (s : model.Parser) (p : Count) →
+      old ≡ project.parser-Parser s → j ≡ count p → Ending old new j r → Agrees lists view (close s p) r new
+  closing old new j r s p same pos h =
+      let c = state_code (code lists) in
+      let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two) (emit s) in
+      let test = λ (q : Count). choose c s q colon yes (give none s) in
+      let no = λ (bad : ¬ Pair old j). let a = h.1 bad in returned_list none s new r a.0 (a.1 ∙ same) in
+      let output = update (result view project.error-ParseError) in
+      let first = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) test in
+      pick c s p right first (give none s) output (r, new)
+          (λ par.
+              let q = consume s p right par in
+              let a = pick c s q.0 colon yes (give none s) output (r, new)
+                  (λ mark.
+                      let e = offset s p two (grind only (q.2, get_elem?-eq-none, mark)) in
+                      let ok = h.0 (grind only (same, pos, par, q.2, mark)) in
+                      let end : j + 2 ≡ count e.0 = grind only (pos, e.2) in
+                      let z = returned_list (some record { value = v; end = e.0 }) s new r
+                          (ok.0 ∙ (λ i. Ok (Some record { value = values v; end = end i }))) (ok.1 ∙ same) in
+                      (z.0, follow index_code c _ e.0 (emit s) _ e.1 z.1, z.2))
+                  (λ bad. no (λ ok. bad (grind only (ok.1, q.2, same, pos)))) in
+              (a.0, follow index_code c _ q.0 test _ q.1 a.1, a.2))
+          (λ bad. no (λ ok. bad (grind only (ok.0, same, pos))))
+
+  abbrev after : model.Parser → Count → Bool → Run lists
+  after s q b = bind ⦃cα = index_code⦄ ⦃cβ = state_code (code lists)⦄ (skip q b) (close s)
+
+  abbrev Cases : Parser → Parser → ℕ → Out → Type 0
+  Cases old new i r = (Has old.tokens i rt.Comma → Ending old new (i + 1) r) ×
+      (¬ Has old.tokens i rt.Comma → Ending old new i r)
+
+  pub select : (old new : Parser) (i : ℕ) (r : Out) (s : model.Parser) (q : Count) →
+      old ≡ project.parser-Parser s → i ≡ count q → Cases old new i r →
+      (b : Bool) → ((b ≡ true) ↔ Has (project.parser-Parser s).tokens (count q) rt.Comma) →
+      Agrees lists view (after s q b) r new
+  select old new i r s q same pos h true iff =
+      let c = state_code (code lists) in
+      let comma_here = iff.0 refl in
+      let p = consume s q comma comma_here in
+      let z = closing old new (i + 1) r s p.0 same (grind only (pos, p.2)) (h.0 (grind only (same, pos, comma_here))) in
+      (z.0, follow index_code c _ p.0 (close s) _ p.1 z.1, z.2)
+  select old new i r s q same pos h false iff =
+      let c = state_code (code lists) in
+      let no = λ (t : Has old.tokens i rt.Comma). true≢false (sym (iff.1 (grind only (same, pos, t)))) in
+      let z = closing old new i r s q same pos (h.1 no) in
+      (z.0, advance index_code c (skip q false) q (close s) refl ∙ z.1, z.2)
+
+  abbrev tail : Plan vector values
+  tail =
+      ((λ _ s q _. bind ⦃cα = Bool-coded⦄ ⦃cβ = state_code (code lists)⦄ (at s q comma) (after s q)),
+       (λ _ _ _ _. Unit {0}), (λ _ old new i _ r. Cases old new i r),
+       λ xs old new i d r h ready src s q b bytes same pos budget.
+          let t = probe s q comma in
+          let z = select old new i r s q same pos h t.0 t.2 in
+          (z.0, advance Bool-coded (state_code (code lists)) (at s q comma) t.0 (after s q) t.1 ∙ z.1, z.2))
+
+abbrev plan : Plan vector values
+plan = prefix vector values left
+    (followed vector values vector values (leaf vector values with_items Items) tail)
+
+abbrev pub Input : Domain
+Input = plan.1
+
+abbrev pub Head : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Head = Claim vector values with_parenthesised_head Input
+
+pub with_paren_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    plan.2 xs old new i d r → Head xs old new i d r
+with_paren_model = prove vector values with_parenthesised_head plan refl

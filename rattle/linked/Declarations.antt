@@ -1,0 +1,94 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Init.Prelude use Option as Maybe, Option-none-con, Option-some-con
+from ml.SeedbedPython.FunsPart001 use parse_global_stmt, parse_nonlocal_stmt, gathered_names,
+    seedbed_python-parser-action-finish as finish
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.GatherNames use Gather, Out, names, view
+from Rattle.seedbed_python.specs.KeywordRules use Exact, gate, miss, guarded
+from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use Err, Option, Some, None
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Constructor : Type 0
+Constructor = model.IdentifierList → model.seedbed_python-tree-Stmt
+
+abbrev Native : Type 0
+Native = rt.tree-IdentifierList → rt.tree-Stmt
+
+abbrev Rule : Type 0
+Rule = Bytes → model.Parser → Count → Count → Run match_code
+
+mod _ (f : Constructor) where
+  abbrev action : Count → Maybe model.GatheredNames → model.Parser → Run match_code
+  action p v s = elim v [
+    | Option-none-con ↦ miss s
+    | Option-some-con h ↦ finish s (model.NodeKind-Stmt-con (f h.list)) p h.end
+  ]
+
+  abbrev body : model.Parser → Count → Count → Run match_code
+  body s p j = attempt names match_code (action p) (gathered_names s j)
+
+  abbrev rule : model.TokenKind → Rule
+  rule k src s p d = guarded s p d (read s p k (body s p))
+
+mod _ (g : Native) where
+  abbrev After : Parser → Parser → ℕ → NativeStep → Option rt.parser-statement-GatheredNames → Type 0
+  After mid new i r None = Miss mid new r
+  After mid new i r (Some h) = Finish mid new (rt.tree-NodeKind.Stmt (g h.list)) i h.end r
+
+  abbrev Found : Parser → Parser → ℕ → NativeStep → Type 0
+  Found old new i r = (mid : Parser) × (v : Out) × Gather old mid (i + 1) v × Passed (After mid new i r) r new mid v
+
+  abbrev Input : rt.token-TokenKind → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+  Input k old new i d r =
+      (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+      (0 < d → Cases old new i k r (Found old new i r))
+
+mod _ (f : Constructor) (g : Native)
+    (commute : (x : model.IdentifierList) → g (project.tree-IdentifierList x) ≡ project.tree-Stmt (f x)) where
+  next : (p : Count) (mid new : Parser) (r : NativeStep) (v : Maybe model.GatheredNames) (s : model.Parser) →
+      mid ≡ project.parser-Parser s → After g mid new (count p) r (view v) →
+      Agrees match_code hit (action f p v s) r new
+  unfolding Finish
+  next p mid new r Option-none-con s same h = absent s new r (h.0, h.1 ∙ same)
+  next p mid new r (Option-some-con h) s same done =
+      done s (model.NodeKind-Stmt-con (f h.list)) p h.end same
+          (λ j. rt.tree-NodeKind.Stmt (commute h.list j)) refl refl
+
+  declaration : (k : model.TokenKind) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Input g (project.token-TokenKind k) old new i d r → Exact (rule f k) old new i d r
+  declaration k old new i d r h src s p b st pos depth =
+      let token = project.token-TokenKind k in
+      let a = subst (λ P. P) (λ j. Input g token (st j) new (pos j) (depth j) r) h in
+      let state = project.parser-Parser s in
+      let read_names = body f s p in
+      gate s p b (read s p k read_names) r new a.0 (λ more.
+          scan state new (count p) token r (Found g state new (count p) r) (a.1 more) s p k read_names refl refl refl
+              (λ z j end. chain names match_code (action f p) view hit z.0 new r (After g z.0 new (count p) r)
+                  (gathered_names s j) z.1 (z.2 s j refl end) z.3 (next p z.0 new r)))
+
+abbrev pub Global : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Global = Exact parse_global_stmt
+
+abbrev pub Nonlocal : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Nonlocal = Exact parse_nonlocal_stmt
+
+pub global_model : (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Input rt.tree-Stmt.Global rt.KwGlobal old new i d r → Global old new i d r
+global_model = declaration model.Stmt-global-con rt.tree-Stmt.Global (λ _. refl) model.TokenKind-kw_global-con
+
+pub nonlocal_model : (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Input rt.tree-Stmt.Nonlocal rt.KwNonlocal old new i d r → Nonlocal old new i d r
+nonlocal_model = declaration model.Stmt-nonlocal-con rt.tree-Stmt.Nonlocal (λ _. refl) model.TokenKind-kw_nonlocal-con

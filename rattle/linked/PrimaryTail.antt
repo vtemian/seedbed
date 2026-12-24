@@ -1,0 +1,80 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.Binary use parse_lr
+from ml.Proofs.Parser.PrimaryAlts use parse-primary-eq
+from ml.Proofs.Parser.SeedAlt use seed_then
+from ml.SeedbedPython.FunsPart024 use parse-primary
+from ml.SeedbedPython.Types use Memoized-primary-con as primary
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Found, Post, Good, Call, wrap, apply_call
+from Rattle.seedbed_python.specs.ColdMemo use Ready
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use Ok, Some, List, inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Seed : Domain
+Seed xs old i d = Ready old i d primary
+
+abbrev pub NextAt : Rule → Domain → Domain → Domain
+NextAt f F P xs old i d = F xs old i d × ((mid : Parser) (h : Hit) →
+    Exact f xs old mid i d (Ok (Some h)) → P xs mid h.end d)
+
+abbrev pub Next : Domain → Domain
+Next = NextAt parse-primary Seed
+
+abbrev pub Later : Domain → Post → List ℕ → ℕ → Post
+Later P Q xs d mid h = P xs mid h.end d → Q mid h
+
+pub child_at : (f : Rule) (F P : Domain) (Q : Post) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    NextAt f F P xs old i d → (F xs old i d → Call f xs old new i d r (Later P Q xs d)) →
+    Call f xs old new i d r (λ mid h. P xs mid h.end d × Q mid h)
+child_at f F P Q xs old new i d r ready calls =
+    let a = calls ready.0 in
+    (a.0, a.1, a.2, elim a.3 [
+      | inl bad ↦ inl bad
+      | inr rest ↦ inr (elim rest [
+          | inl missed ↦ inl missed
+          | inr hit ↦
+              let ok = ready.1 a.0 hit.0 (subst (Exact f xs old a.0 i d) hit.1 a.2) in
+              inr (hit.0, hit.1, (ok, hit.2 ok))
+        ])
+    ])
+
+pub child : (P : Domain) (Q : Post) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Next P xs old i d → (Seed xs old i d → Call parse-primary xs old new i d r (Later P Q xs d)) →
+    Call parse-primary xs old new i d r (λ mid h. P xs mid h.end d × Q mid h)
+child = child_at parse-primary Seed
+
+mod _ (w : model.Memoized) (base : Rule) (base_eq : base ≡ parse_lr w)
+    (f : Rule) (tail : Found → Rule) (eq : f ≡ seed_then w tail) where
+  pub seeded_at : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) (Q : Post) →
+      Call base xs old new i d r Q →
+      ((src : Bytes) (p b : Count) → xs ≡ source src →
+        i ≡ count p → d ≡ count b →
+        Good (λ t z. tail z src t p b) Q new r) → Exact f xs old new i d r
+  seeded_at xs old new i d r Q h good src s p b bytes same pos budget =
+      let a = λ (t : model.Parser) (z : Found). tail z src t p b in
+      let v = apply_call base a Q xs old new i d r h (good src p b bytes pos budget)
+          src s p b bytes same pos budget in
+      let path = ap (λ op. op src s p b) eq ∙ ap (λ op. wrap op a src s p b) (sym base_eq) in
+      (v.0, path ∙ v.1, v.2)
+
+mod _ (f : Rule) (tail : Found → Rule) (eq : f ≡ seed_then primary tail) where
+  pub seeded : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) (Q : Post) →
+      Call parse-primary xs old new i d r Q →
+      ((src : Bytes) (p b : Count) → xs ≡ source src →
+        i ≡ count p → d ≡ count b →
+        Good (λ t z. tail z src t p b) Q new r) → Exact f xs old new i d r
+  seeded = seeded_at primary parse-primary parse-primary-eq f tail eq
+
+abbrev pub Away : model.TokenKind → Domain
+Away k xs mid i d = ¬ Has mid.tokens i (project.token-TokenKind k)

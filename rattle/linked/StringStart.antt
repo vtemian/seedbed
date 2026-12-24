@@ -1,0 +1,96 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Proofs.Parser.FstringWholeStep use parse-fstring-eq
+from ml.Proofs.Parser.StringsLoop use string-part-eq
+from ml.Proofs.Parser.TstringWholeStep use parse-tstring-eq, tstring-raw-eq
+from ml.SeedbedPython.FunsPart001 use parse-string
+from ml.SeedbedPython.FunsPart023 use string-part
+from ml.SeedbedPython.FunsPart024 use parse-fstring, parse-tstring
+from ml.SeedbedPython.Types use TokenKind-fstring_start-con as fs, TokenKind-tstring_start-con as ts
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep, Stored
+from Rattle.seedbed_python.specs.Arena use word_code, Native
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Depth
+from Rattle.seedbed_python.specs.Choices use Choice, choose
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Opening use Opening, Condition, outside
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.TokenChoice use rejected
+from Rattle.seedbed_python.specs.Wildcard use Miss
+from RattleGenerated.Prelude use Ok, Some, Option, List, ◌≢◌, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Formatted : Evidence
+Formatted = Opening parse-fstring fs
+
+pub formatted_start : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. (¬ Has old.tokens i rt.FstringStart) → Miss old new r) →
+    Formatted xs old new i d r
+formatted_start = outside parse-fstring fs _ parse-fstring-eq
+    (λ src s p d away. rejected (state_code step_code) s p fs _ (miss s) away)
+
+abbrev pub Raw : Parser → Parser → ℕ → NativeStep → Type 0
+Raw old new i r = (¬ Has old.tokens i rt.TstringStart) → Miss old new r
+
+pub raw_template_start : (old new : Parser) (i : ℕ) (r : NativeStep) →
+    Has old.tokens i rt.TstringStart ⊎ Miss old new r → Raw old new i r
+raw_template_start old new i r h away = elim h [
+  | inl present ↦ absurd (away present)
+  | inr missing ↦ missing
+]
+
+abbrev pub Template : Evidence
+Template = Opening parse-tstring ts
+
+pub template_start : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Raw old new i r) → Template xs old new i d r
+template_start = outside parse-tstring ts _ parse-tstring-eq
+    (λ src s p d away. (λ j. tstring-raw-eq j src s p d) ∙
+        rejected (state_code step_code) s p ts _ (miss s) away)
+
+abbrev pub Constant : Parser → rt.tree-NodeId → Type 0
+Constant new id = (v : rt.tree-Literal) × (u : Option rt.tree-Literal) ×
+    (get_elem? new.arena.nodes id.field-0 ≡ Some (record {
+        kind = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant v u); range = v.range }))
+
+abbrev pub Plain : Parser → Parser → ℕ → NativeStep → Type 0
+Plain old new i r = (h : Hit) → r ≡ Ok (Some h) →
+    Has old.tokens i rt.String × (h.end ≡ i + 1) × Constant new h.value
+
+pub plain_start : (old new : Parser) (i : ℕ) (r : NativeStep) →
+    (Has old.tokens i rt.String × (v : rt.tree-Literal) × (u : Option rt.tree-Literal) × (id : Native) ×
+        Stored new (rt.tree-NodeKind.Expr (rt.tree-Expr.Constant v u)) v.range id ×
+        ((h : Hit) → r ≡ Ok (Some h) → (id ≡ Ok h.value) × (h.end ≡ i + 1))) ⊎
+    ((h : Hit) → r ≢ Ok (Some h)) → Plain old new i r
+plain_start old new i r (inl a) h ok = (a.0, (a.5 h ok).1, (a.1, a.2, a.4 h.value (a.5 h ok).0))
+plain_start old new i r (inr missing) h ok = absurd (missing h ok)
+
+abbrev pub Ordinary : Parser → ℕ → Type 0
+Ordinary s i = (j : ℕ) → i ≤ j → ((k : ℕ) → i ≤ k → k < j → Has s.tokens k rt.String) →
+    ¬ Has s.tokens j rt.FstringStart
+
+pub next : (s t : Parser) (i j : ℕ) → Ordinary s i → t.tokens ≡ s.tokens → Has s.tokens i rt.String →
+    j ≡ i + 1 → Ordinary t j
+next s t i j run same seen step end later prefix bad =
+    run end (grind only (step, later)) (λ k lower upper.
+        let at : (k ≡ i) ⊎ (j ≤ k) = grind only (step, lower) in
+        elim at [
+          | inl first ↦ grind only (first, seen)
+          | inr rest ↦ grind only (same, prefix k rest upper)
+        ]) (grind only (same, bad))
+
+abbrev pub Part : Evidence
+Part xs old new i d r = Condition parse-fstring fs xs old i d → Exact string-part xs old new i d r × Plain old new i r
+
+pub string_part_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Condition parse-fstring fs xs old i d → Choice word_code project.tree-NodeId parse-fstring xs old new i d r
+        (λ mid. Exact parse-string xs mid new i d r) × Plain old new i r) →
+    Part xs old new i d r
+string_part_model xs old new i d r h ready =
+    let a = h ready in
+    let P = λ (mid : Parser). Exact parse-string xs mid new i d r in
+    let result = choose word_code project.tree-NodeId parse-fstring parse-string xs old new i d r P a.0 (λ mid k. k) in
+    (subst (λ f. Exact f xs old new i d r) (sym string-part-eq) result, a.1)

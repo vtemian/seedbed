@@ -1,0 +1,171 @@
+from Prim.Native.Nat use zero, suc, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalar-val, UScalarTy-U8-con, UScalarTy-Usize-con
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Nat use Nat-add, Nat-ble, Nat-beq
+from ml.Base.NatLaws use Nat-add_native, Nat-ble_native, Nat-beq_native
+from ml.Init.Prelude use Bool-and, cond as lean_cond, List as LeanList, List-length, Except,
+    Except-error-con as error, Except-ok-con as ok
+from ml.NativeAscii use read_byte, source_bytes
+from ml.NativeBlanks use ReadsJoined, ReadsSkip, ReadsBlanks, joined, skipped, width_here,
+    NativeBlanks-walk as walk, walk_zero, walk_step, onward, joined_at, skip_at, blanks_at
+from ml.NativeLines use blank
+use ml.Spec.Lexical.Basic as model
+from native.Bool use eqb, ltb
+from native.List use get_or, length
+from native.Nat use add_comm
+from Rattle.seedbed_python.specs.NativeAscii use and_same, project, project_read
+from Rattle.seedbed_python.specs.NativeLines use blank_path, project_length, project_width, of_le
+from Rattle.seedbed_python.specs.Lines use between_tokens
+use Rattle.seedbed_python.specs.Lines as lines
+from Rattle.seedbed_python.types use error-LexError as LexError, UnexpectedByte, NullByte, UnsupportedEncoding,
+    InconsistentTabs, TooManyIndentLevels, IndentTooWide, InconsistentDedent, UnmatchedBracket,
+    UnclosedBracket, TooManyNestedBrackets, TooManyNestedStrings, TooManyNestedFields
+from RattleGenerated.Prelude use Err, Ok, Result
+from std.Bool use Bool, cond, true, false, ◌&&◌
+from std.List use List
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub project_error : LexError → model.Spec-LexError
+project_error (UnexpectedByte n) = model.Spec-LexError-unexpected_byte-con n
+project_error (NullByte n) = model.Spec-LexError-null_byte-con n
+project_error (UnsupportedEncoding n) = model.Spec-LexError-unsupported_encoding-con n
+project_error (InconsistentTabs n) = model.Spec-LexError-inconsistent_tabs-con n
+project_error (TooManyIndentLevels n) = model.Spec-LexError-too_many_indent_levels-con n
+project_error (IndentTooWide n) = model.Spec-LexError-indent_too_wide-con n
+project_error (InconsistentDedent n) = model.Spec-LexError-inconsistent_dedent-con n
+project_error (UnmatchedBracket n) = model.Spec-LexError-unmatched_bracket-con n
+project_error (UnclosedBracket n) = model.Spec-LexError-unclosed_bracket-con n
+project_error (TooManyNestedBrackets n) = model.Spec-LexError-too_many_nested_brackets-con n
+project_error (TooManyNestedStrings n) = model.Spec-LexError-too_many_nested_strings-con n
+project_error (TooManyNestedFields n) = model.Spec-LexError-too_many_nested_fields-con n
+
+abbrev CursorResult : Type 0
+CursorResult = Result ℕ LexError
+
+abbrev ModelResult : Type 0
+ModelResult = Except model.Spec-LexError ℕ
+
+abbrev pub project_end : CursorResult → ModelResult
+project_end (Ok n) = ok n
+project_end (Err e) = error (project_error e)
+
+abbrev At : (Slice (UScalar UScalarTy-U8-con) → UScalar UScalarTy-Usize-con → ModelResult → Type 0) →
+    List ℕ → ℕ → CursorResult → Type 0
+At reads bytes i v =
+    (source : Slice (UScalar UScalarTy-U8-con)) (pos : UScalar UScalarTy-Usize-con) →
+    bytes ≡ project (source_bytes source) → i ≡ UScalar-val {ty = UScalarTy-Usize-con} pos →
+    reads source pos (project_end v)
+
+abbrev pub ContinuationEnd : List ℕ → ℕ → CursorResult → Type 0
+ContinuationEnd = At ReadsJoined
+
+abbrev pub SkipBlank : List ℕ → ℕ → CursorResult → Type 0
+SkipBlank = At ReadsSkip
+
+abbrev pub ScanBlanks : List ℕ → ℕ → CursorResult → Type 0
+ScanBlanks = At ReadsBlanks
+
+cond_path : (b : Bool) (x y : CursorResult) →
+    project_end (cond b x y) ≡ lean_cond b (project_end x) (project_end y)
+cond_path true x y = refl
+cond_path false x y = refl
+
+branch : {b c : Bool} {x y : CursorResult} {u v : ModelResult} →
+    b ≡ c → project_end x ≡ u → project_end y ≡ v →
+    project_end (cond b x y) ≡ lean_cond c u v
+branch {b} {c} {x} {y} test thenPath elsePath =
+    cond_path b x y ∙ λ j. lean_cond (test j) (thenPath j) (elsePath j)
+
+plus_one : (n : ℕ) → n + 1 ≡ suc n
+plus_one n = grind
+
+project_join : (s : LeanList ℕ) (i : ℕ) → project_end (lines.joined_end (project s) i) ≡ joined s i
+project_join s i =
+    let w = lines.newline (project s) (i + 1) in
+    let stop = i + 1 + w in
+    let widthEq : w ≡ width_here s (suc i) =
+      ap (lines.newline (project s)) (plus_one i) ∙ project_width s (suc i) in
+    let stopEq : stop ≡ Nat-add (suc i) (width_here s (suc i)) =
+      add_comm (i + 1) w ∙ sym (Nat-add_native (i + 1) w) ∙
+      (λ j. Nat-add (plus_one i j) (widthEq j)) in
+    let first = sym (Nat-ble_native 1 w) ∙ ap (Nat-ble 1) widthEq in
+    let second = sym (Nat-ble_native (suc stop) (length (project s))) ∙
+      (λ j. Nat-ble (suc (stopEq j)) (project_length s j)) in
+    let test = and_same (ltb 0 w) (ltb stop (length (project s))) ∙
+      (λ j. Bool-and (first j) (second j)) in
+    branch test (λ j. ok (stopEq j)) refl
+
+slash_path : (s : LeanList ℕ) (i : ℕ) → eqb (get_or (project s) i 0) 92 ≡ Nat-beq (read_byte s i) 92
+slash_path s i = sym (Nat-beq_native (get_or (project s) i 0) 92) ∙
+    λ j. Nat-beq (project_read s i j) 92
+
+project_skip : (s : LeanList ℕ) (i : ℕ) → project_end (lines.skip_blank (project s) i) ≡ skipped s i
+project_skip s i = branch (slash_path s i) (project_join s i) (λ j. ok (plus_one i j))
+
+abbrev bind : CursorResult → (ℕ → CursorResult) → CursorResult
+bind x k = elim x [ Ok n ↦ k n | Err e ↦ Err e ]
+
+join_test : (b : Bool) (x y z : CursorResult) (k : ℕ → CursorResult) →
+    cond b (bind (cond b x y) k) z ≡ cond b (bind x k) z
+join_test true x y z k = refl
+join_test false x y z k = refl
+
+mod _ (s : LeanList ℕ) (f : ℕ) where
+  abbrev k : ℕ → CursorResult
+  k = between_tokens (project s) f
+
+  bind_path : ((j : ℕ) → project_end (k j) ≡ walk s f j) →
+      (x : CursorResult) → project_end (bind x k) ≡ onward s f (project_end x)
+  bind_path ih (Ok j) = ih j
+  bind_path ih (Err e) = refl
+
+  step_path : ((j : ℕ) → project_end (k j) ≡ walk s f j) →
+      (i : ℕ) → project_end (between_tokens (project s) (suc f) i) ≡ walk s (suc f) i
+  unfolding between_tokens
+  step_path ih i =
+      let b = get_or (project s) i 0 in
+      let join = lines.joined_end (project s) i in
+      let white = blank_path b ∙ ap blank (project_read s i) in
+      let next = ih (i + 1) ∙ ap (walk s f) (plus_one i) in
+      let cont = bind_path ih join ∙ ap (onward s f) (project_join s i) in
+      let slash = ap project_end (join_test (eqb b 92) join (Err (UnexpectedByte i)) (Ok i) k) ∙
+        branch (slash_path s i) cont refl in
+      branch white next slash ∙ sym (walk_step s f i)
+
+project_walk : (s : LeanList ℕ) (f i : ℕ) →
+    project_end (between_tokens (project s) f i) ≡ walk s f i
+unfolding between_tokens
+project_walk s zero i = sym (walk_zero s i)
+project_walk s (suc f) i = step_path s f (project_walk s f) i
+
+room : (bytes : List ℕ) (i : ℕ) (s : LeanList ℕ) (p : ℕ) → i < length bytes →
+    bytes ≡ project s → i ≡ p → Nat-ble (suc p) (List-length s) ≡ true
+room bytes i s p h srcEq posEq =
+    let len = ap length srcEq ∙ project_length s in
+    of_le (suc p) (List-length s) (grind only (len, h, posEq))
+
+pub joined_model : (bytes : List ℕ) (i : ℕ) (v : CursorResult) → i < length bytes →
+    v ≡ lines.joined_end bytes i → ContinuationEnd bytes i v
+joined_model bytes i v h same source pos srcEq posEq =
+    let s = source_bytes source in
+    let p = UScalar-val {ty = UScalarTy-Usize-con} pos in
+    joined_at source pos (project_end v) (room bytes i s p h srcEq posEq)
+      (ap project_end (same ∙ (λ j. lines.joined_end (srcEq j) (posEq j))) ∙ project_join s p)
+
+pub skip_model : (bytes : List ℕ) (i : ℕ) (v : CursorResult) → i < length bytes →
+    v ≡ lines.skip_blank bytes i → SkipBlank bytes i v
+skip_model bytes i v h same source pos srcEq posEq =
+    let s = source_bytes source in
+    let p = UScalar-val {ty = UScalarTy-Usize-con} pos in
+    skip_at source pos (project_end v) (room bytes i s p h srcEq posEq)
+      (ap project_end (same ∙ (λ j. lines.skip_blank (srcEq j) (posEq j))) ∙ project_skip s p)
+
+pub blanks_model : (bytes : List ℕ) (i : ℕ) (v : CursorResult) →
+    lines.ReadsBlanks bytes i v → ScanBlanks bytes i v
+blanks_model bytes i v same source pos srcEq posEq =
+    let s = source_bytes source in
+    let p = UScalar-val {ty = UScalarTy-Usize-con} pos in
+    let f = List-length s in
+    let len = ap length srcEq ∙ project_length s in
+    let read = sym (same f (grind only len)) ∙ (λ j. between_tokens (srcEq j) f (posEq j)) in
+    blanks_at source pos (project_end v) (ap project_end read ∙ project_walk s f p)

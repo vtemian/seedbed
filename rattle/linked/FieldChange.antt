@@ -1,0 +1,170 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, uncurry
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use PUnit-coded, Unit-unit, ite, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first, closed-fea9af04348d as brace
+from ml.SeedbedPython.FunsPart023 use open-field, close-field, max_nested_fields, seedbed_python-lexer-open as opening,
+    close, replace_top, with_part
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, closed-71a32647a847 as Status, Lexer, Lexer-coded,
+    seedbed_python-lexer-interpolated_string-Context as Context, seedbed_python-lexer-interpolated_string-Context-coded as ctx,
+    seedbed_python-lexer-interpolated_string-Part as Part, Part-text-con as text, Part-resumed_spec-con as resume,
+    Part-Field-con as field, TokenKind-lbrace-con as left, TokenKind-rbrace-con as right,
+    LexError-too_many_nested_fields-con as deep
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.TextCheck as checked
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.Brackets use Open, Close, bad, failed
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dispatch use Op, write
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.Items use decrement
+from Rattle.seedbed_python.specs.LexerTry use check, proceed, reject
+from Rattle.seedbed_python.specs.Projection use lexer-Lexer as state, lexer-interpolated_string-Context as context,
+    lexer-interpolated_string-Part as tag
+from Rattle.seedbed_python.specs.ReplaceContext use Change, Replace
+from Rattle.seedbed_python.specs.Stack use increment
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TokenErrors use passed, error
+from Rattle.seedbed_python.specs.Trace use OnReturn, exact, split
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use Ok, Err, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev Item : Type 0
+Item = rt.lexer-interpolated_string-Context
+
+abbrev Effect : (Lexer → Context → Op) → State → State → Item → checked.Native → Type 0
+Effect f old new c r = old.pos < 18446744073709551615 → (s : Lexer) (x : Context) →
+    old ≡ state s → c ≡ context x → OnReturn code view (f s x) (r, new)
+
+abbrev pub Enter : State → State → Item → checked.Native → Type 0
+Enter = Effect open-field
+
+abbrev pub Leave : State → State → Item → checked.Native → Type 0
+Leave = Effect close-field
+
+abbrev change : Lexer → Context → Part → Count → Op
+change s x t n = bind ⦃cα = ctx⦄ ⦃cβ = code⦄ (with_part x s.depth n t) (λ y. write (replace_top s y))
+
+abbrev Update : State → State → Item → Part → ℕ → Type 0
+Update mid new c t n = (v : Item) × Change c mid.depth n (tag t) v × Replace mid new v
+
+update : (mid new : State) (c : Item) (t : Part) (n : ℕ) (s : Lexer) (x : Context) (p : Count) →
+    mid ≡ state s → c ≡ context x → n ≡ count p → Update mid new c t n →
+    OnReturn code view (change s x t p) (Ok tt, new)
+update mid new c t n s x p st item same h =
+    let a = h.1 x s.depth p t item (ap (λ (m : State). m.depth) st) same refl in
+    let b = h.2 s a.0 st a.2 in
+    let eq = advance ctx code _ a.0 (λ y. write (replace_top s y)) a.1 ∙
+        advance Lexer-coded code _ b.0 (λ m. returned ⦃cα = code⦄ (success Unit-unit, m)) b.1 in
+    exact code view (change s x t p) (Ok tt, new) ((success Unit-unit, b.0), eq, λ i. (Ok tt, b.2 i))
+
+abbrev branch : (Lexer → Op) → Status → Lexer → Op
+branch k r m = check PUnit-coded m (λ _. k m) r
+
+abbrev attempt : Op → (Lexer → Op) → Op
+attempt op k = bind ⦃cα = code⦄ ⦃cβ = code⦄ op (uncurry (branch k))
+
+abbrev After : State → State → checked.Native → checked.Native → Type 0 → Type 0
+After mid new q r P = ((e : rt.error-LexError) × (q ≡ Err e) × (new ≡ mid) × (r ≡ Err e)) ⊎
+    ((q ≡ Ok tt) × (r ≡ Ok tt) × P)
+
+chain : (mid new : State) (q r : checked.Native) (op : Op) (k : Lexer → Op) (P : Type 0) →
+    OnReturn code view op (q, mid) → After mid new q r P →
+    (P → (m : Lexer) → mid ≡ state m → OnReturn code view (k m) (Ok tt, new)) →
+    OnReturn code view (attempt op k) (r, new)
+chain mid new q r op k P call h next z path =
+    let a = split code code op (uncurry (branch k)) z path in
+    let out = call a.0 a.1 in
+    let ok : q ≡ checked.view a.0.0 = λ i. (out i).0 in
+    let st : mid ≡ state a.0.1 = λ i. (out i).1 in
+    let step = λ (v : Status). branch k v a.0.1 in
+    elim h [
+      | inl err ↦
+          let e = error a.0.0 err.0 (sym err.1 ∙ ok) in
+          let eq = ap step e.1 ∙ reject PUnit-coded a.0.1 (λ _. k a.0.1) e.0 in
+          failed a.0.1 e.0 new r (err.2 ∙ st) (err.3 ∙ ap Err e.2) z (sym eq ∙ a.2)
+      | inr hit ↦
+          let u = passed a.0.0 (sym hit.0 ∙ ok) in
+          let eq = ap step u.1 ∙ proceed PUnit-coded a.0.1 (λ _. k a.0.1) u.0 in
+          (λ i. (hit.1 i, new)) ∙ next hit.2 a.0.1 st z (sym eq ∙ a.2)
+    ]
+
+abbrev start : Lexer → Context → Count → Op
+start s x j = attempt (opening s left brace) (λ m. change m x field j)
+
+abbrev enter : Lexer → Context → Op
+enter s x = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} x.fields one) (start s x)
+
+abbrev Opening : State → State → Item → checked.Native → Type 0
+Opening old new c r = ((3 ≤ c.fields) × (new ≡ old) × (r ≡ Err (rt.TooManyNestedFields old.pos))) ⊎
+    ((c.fields < 3) × (mid : State) × (q : checked.Native) × Open old mid rt.Lbrace 125 q ×
+        After mid new q r (Update mid new c field (c.fields + 1)))
+
+pub enter_model : (old new : State) (c : Item) (r : checked.Native) → Opening old new c r → Enter old new c r
+unfolding max_nested_fields
+enter_model old new c r h small s x st item z path =
+    let f = count x.fields in
+    let size = ap (λ (a : Item). a.fields) item in
+    let a = Nat-Leᵖ 3 f in
+    let b = Nat-dec_le 3 f in
+    let u = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    let too_many = bad s (deep s.pos) in
+    elim h [
+      | inl full ↦
+          let eq = ite-eq_left a b ((le 3 f).2.1 (grind only (size, full.0))) Op u too_many (enter s x) in
+          failed s (deep s.pos) new r (full.1 ∙ st) (grind only (st, full.2)) z (sym eq ∙ path)
+      | inr ok ↦
+          let test = ite-eq_right a b (λ p. absurd (grind only ((le 3 f).2.0 p, size, ok.0))) Op u too_many (enter s x) in
+          let j = increment x.fields (grind only (max64, size, ok.0)) in
+          let eq = test ∙ advance index_code code _ j.0 (start s x) j.1 in
+          chain ok.1 new ok.2 r (opening s left brace) (λ m. change m x field j.0)
+              (Update ok.1 new c field (c.fields + 1)) (ok.3.1 small s left brace st refl refl) ok.4
+              (λ h m same. update ok.1 new c field (c.fields + 1) m x j.0 same item
+                  (ap (λ i. i + 1) size ∙ j.2) h) z (sym eq ∙ path)
+    ]
+
+abbrev previous : Lexer → Context → Op
+previous m x = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} x.fields one)
+    (change m x resume)
+
+abbrev leave : Context → Lexer → Op
+leave x m = ite (Nat-Leᵖ (count x.fields) 1) ⦃h = Nat-dec_le (count x.fields) 1⦄
+    (change m x text first) (previous m x)
+
+abbrev Ending : State → State → Item → Type 0
+Ending mid new c = ((c.fields ≤ 1) × Update mid new c text 0) ⊎
+    ((1 < c.fields) × Update mid new c resume (c.fields - 1))
+
+finish : (mid new : State) (c : Item) (x : Context) → c ≡ context x → Ending mid new c →
+    (m : Lexer) → mid ≡ state m → OnReturn code view (leave x m) (Ok tt, new)
+finish mid new c x item h m same z path =
+    let f = count x.fields in
+    let size = ap (λ (a : Item). a.fields) item in
+    let a = Nat-Leᵖ f 1 in
+    let b = Nat-dec_le f 1 in
+    let u = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    let last = change m x text first in
+    elim h [
+      | inl done ↦
+          let eq = ite-eq_left a b ((le f 1).2.1 (grind only (size, done.0))) Op u last (previous m x) in
+          update mid new c text 0 m x first same item refl done.1 z (sym eq ∙ path)
+      | inr more ↦
+          let test = ite-eq_right a b (λ p. absurd (grind only ((le f 1).2.0 p, size, more.0))) Op u last (previous m x) in
+          let j = decrement x.fields (grind only (size, more.0)) in
+          let eq = test ∙ advance index_code code _ j.0 (change m x resume) j.1 in
+          update mid new c resume (c.fields - 1) m x j.0 same item (ap (λ i. i - 1) size ∙ j.2) more.1 z (sym eq ∙ path)
+    ]
+
+pub leave_model : (old new : State) (c : Item) (r : checked.Native) (mid : State) (q : checked.Native) →
+    Close old mid rt.Rbrace 125 q → After mid new q r (Ending mid new c) → Leave old new c r
+leave_model old new c r mid q call h small s x st item =
+    chain mid new q r (close s right brace) (leave x) (Ending mid new c)
+        (call.1 small s right brace st refl refl) h (finish mid new c x item)

@@ -1,0 +1,172 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Base.Data use Bool, ℕ_coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-add, Nat-beq, Nat-ble
+from ml.Base.NatLaws use Nat-add_native, Nat-beq_native, Nat-ble_native, ble_of_le
+from ml.Init.Control.Except use Except-bind
+from ml.Init.Data.List.Basic use List-drop
+from ml.Init.Data.List.BasicAux use List-get_d
+from ml.Init.Prelude use Option as Maybe, Option-map, Option-get_d, Option-none-con as none, Option-some-con as some,
+    List as LeanList, List-length, Bool-or, Except-ok-con as ok, Except-error-con as bad,
+    Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le, ite, inst_decidable_eq_bool
+from ml.Proofs.Lexical.Bridge use spec_end
+from ml.Proofs.Lexical.LineBlanks use between_step, between_past, joining_at, whitespace-eq,
+    get_d_past, scan_blanks_eq
+from ml.Proofs.Lexical.MiddleText use longest_pos
+from ml.Proofs.Lexical.StringRe use newline-nullable
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use scan_blanks
+use ml.SeedbedPython.Types as model
+from ml.Spec.Lexical.Basic use closed-0084bfa0097e as Status, closed-ec28e1fb94d8 as status_code,
+    Spec-LexError-unexpected_byte-con as unexpected
+from ml.Spec.Lexical.LineStructure use Spec-whitespace, Spec-between-tokens as skip, Spec-line_joining
+from ml.Spec.Lexical.Notation use Spec-Re-longest
+from ml.Spec.Lexical.Strings use Spec-newline
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use source, read
+from Rattle.seedbed_python.specs.Comments use project_bytes, either
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Lines use ReadsBlanks, between_tokens, whitespace, newline, line_joining, joined_end
+from Rattle.seedbed_python.specs.Newlines use line
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TextCheck use error
+from Rattle.seedbed_python.specs.TextStatus use native_error
+from Rattle.seedbed_python.specs.TokenErrors use code
+from RattleGenerated.Prelude use List, Result, Ok, Err, cond, eqb, length, ◌||◌
+from native.Decide use dec_le
+from native.List use get_or
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Native : Type 0
+Native = Result ℕ rt.error-LexError
+
+abbrev pub view : Returned Count model.LexError → Native
+view = result count project.error-LexError
+
+abbrev pub observe : Status → Native
+observe (ok n) = Ok n
+observe (bad e) = Err (native_error e)
+
+pub agree : (v : Returned Count model.LexError) → observe (spec_end v) ≡ view v
+agree (success n) = refl
+agree (failure e) = ap Err (error e)
+
+abbrev select : Bool → Status → Status → Status
+select b x y = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ x y
+
+choice : (b : Bool) (x y : Native) (u v : Status) → (b ≡ true → x ≡ observe u) →
+    (b ≡ false → y ≡ observe v) → cond b x y ≡ observe (select b u v)
+choice true x y u v h _ = h refl
+choice false x y u v _ h = h refl
+
+step : (n : ℕ) → n + 1 ≡ Nat-add n 1
+step n = grind only (Nat-add_native n 1)
+
+abbrev finish : LeanList ℕ → ℕ → Maybe ℕ → Status
+finish s i none = bad (unexpected i)
+finish s i (some n) = select (Nat-ble (List-length s) (Nat-add i n)) (bad (unexpected i)) (ok (Nat-add i n))
+
+joined : (s : LeanList ℕ) (i : ℕ) (o : Maybe ℕ) →
+    Spec-Re-longest Spec-newline (List-drop ⦃cα = ℕ_coded⦄ (Nat-add i 1) s) ≡ o →
+    joined_end (project_bytes s) i ≡ observe (finish s i (Option-map (λ n. Nat-add n 1) o))
+joined s i none h =
+    let w = ap (newline (project_bytes s)) (step i) ∙ line s (Nat-add i 1) ∙
+        ap (λ o. Option-get_d o 0) h in
+    grind only w
+joined s i (some n) h =
+    let w = ap (newline (project_bytes s)) (step i) ∙ line s (Nat-add i 1) ∙
+        ap (λ o. Option-get_d o 0) h in
+    let pos = longest_pos Spec-newline newline-nullable (List-drop ⦃cα = ℕ_coded⦄ (Nat-add i 1) s) n h in
+    let positive = sym (Nat-ble_native 1 n) ∙ Nat-ble-eq_true_of_le 1 n pos.0 in
+    let end = Nat-add i (Nat-add n 1) in
+    let stop : i + 1 + newline (project_bytes s) (i + 1) ≡ end =
+        grind only (w, Nat-add_native i (Nat-add n 1), Nat-add_native n 1) in
+    let len = size (λ (a : ℕ). a) s in
+    let test = Nat-ble_native (List-length s) end in
+    let b = Nat-ble (List-length s) end in
+    let no = Err (rt.UnexpectedByte i) in
+    let eq : joined_end (project_bytes s) i ≡ cond b no (Ok end) =
+        grind only (stop, len, w, positive, test) in
+    eq ∙ choice b no (Ok end) (bad (unexpected i)) (ok end) (λ _. refl) (λ _. refl)
+
+pub join : (s : LeanList ℕ) (i : ℕ) → eqb (get_or (project_bytes s) i 0) 92 ≡ true →
+    line_joining (project_bytes s) i ≡ observe (Spec-line_joining s i)
+join s i slash =
+    let h : List-get_d ⦃cα = ℕ_coded⦄ s i 0 ≡ 92 = grind only (slash, read s i) in
+    let eq = joined s i _ refl ∙ sym (ap (λ o. observe (finish s i o)) (joining_at s i h)) in
+    grind only (slash, eq)
+
+abbrev onward : Native → (ℕ → Native) → Native
+onward r k = elim r [ Ok n ↦ k n | Err e ↦ Err e ]
+
+mod _ (s : LeanList ℕ) (f : ℕ) where
+  abbrev k : ℕ → Native
+  k = between_tokens (project_bytes s) f
+
+  follow : ((i : ℕ) → k i ≡ observe (skip s f i)) → (r : Status) →
+      onward (observe r) k ≡ observe (Except-bind r (skip s f))
+  follow ih (ok n) = ih n
+  follow ih (bad _) = refl
+
+  advance : ((i : ℕ) → k i ≡ observe (skip s f i)) → (i : ℕ) → i < List-length s →
+      between_tokens (project_bytes s) (suc f) i ≡ observe (skip s (suc f) i)
+  unfolding between_tokens
+  advance ih i lt =
+      let xs = project_bytes s in
+      let x = get_or xs i 0 in
+      let y = List-get_d ⦃cα = ℕ_coded⦄ s i 0 in
+      let w = either (eqb x 32 || eqb x 9) (eqb x 12) ∙
+          ap (λ b. Bool-or b (eqb x 12)) (either (eqb x 32) (eqb x 9)) ∙
+          sym (λ j. Bool-or (Bool-or (Nat-beq_native x 32 j) (Nat-beq_native x 9 j)) (Nat-beq_native x 12 j)) ∙
+          sym (whitespace-eq x) ∙ ap Spec-whitespace (read s i) in
+      let slash = eqb x 92 in
+      let slash_eq = ap (λ n. eqb n 92) (read s i) ∙ sym (Nat-beq_native y 92) in
+      let cont = onward (line_joining xs i) k in
+      let more = Except-bind (Spec-line_joining s i) (skip s f) in
+      let inner = choice slash cont (Ok i) more (ok i)
+          (λ test. ap (λ r. onward r k) (join s i test) ∙ follow ih (Spec-line_joining s i)) (λ _. refl) ∙
+          ap (λ b. observe (select b more (ok i))) slash_eq in
+      let rest = select (Nat-beq y 92) more (ok i) in
+      let next = skip s f (Nat-add i 1) in
+      let eq = choice (whitespace x) (k (i + 1)) (cond slash cont (Ok i)) next rest
+          (λ _. ih (i + 1) ∙ ap (λ n. observe (skip s f n)) (step i)) (λ _. inner) in
+      let inc : suc f ≡ Nat-add f 1 = grind only (step f) in
+      eq ∙ ap (λ b. observe (select b next rest)) w ∙
+        sym (ap observe (ap (λ n. skip s n i) inc ∙ between_step s f i (record { out = to_lt i (List-length s) lt })))
+
+walk : (s : LeanList ℕ) (f i : ℕ) → between_tokens (project_bytes s) f i ≡ observe (skip s f i)
+unfolding between_tokens
+walk s zero i = refl
+walk s (suc f) i =
+    elim (dec_le (List-length s) i) [
+      | no lt ↦ advance s f (walk s f) i (grind only lt)
+      | yes le ↦
+          let h = Nat-le_of_ble-eq_true (List-length s) i (ble_of_le le) in
+          let empty = read s i ∙ get_d_past s i h in
+          let done : between_tokens (project_bytes s) (suc f) i ≡ Ok i = grind only empty in
+          done ∙ sym (ap observe (between_past s (suc f) i h))
+    ]
+
+unfoldable pub Scan : List ℕ → ℕ → Native → Type 0
+Scan xs i r = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
+    Returns (code index_code) view (scan_blanks src p) r
+
+pub blanks_model : (xs : List ℕ) (i : ℕ) (r : Native) → ReadsBlanks xs i r → Scan xs i r
+unfolding Scan
+blanks_model xs i r h src p same pos =
+    let s = spec_src src in
+    let f = List-length s in
+    let n = count p in
+    let len = ap length same ∙ size (λ (x : ℕ). x) s in
+    let eq = sym (h f (grind only len)) ∙ (λ j. between_tokens (same j) f (pos j)) ∙ walk s f n in
+    let a = complete (code index_code) (scan_blanks src p)
+        (λ v. Eqᵖ Status (spec_end v) (skip s f n)) (scan_blanks_eq src p) in
+    let out = ≡ᵖ_elim Status status_code (spec_end a.0) (skip s f n) a.2 in
+    (a.0, a.1, eq ∙ sym (ap observe out) ∙ agree a.0)

@@ -1,0 +1,38 @@
+from Prim.Native.Nat use ℕ
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.CheckEmpty use Marker
+from Rattle.seedbed_python.specs.Emission use added
+from Rattle.seedbed_python.specs.ParserInput use eof, filtered, filtered_eof, select, start
+from Rattle.seedbed_python.specs.TokenErrors use Native
+from RattleGenerated.Prelude use List, Ok, None, false
+from std.List use [], ◌∷◌, ◌++◌, append-nil, filter_map-append, filter_map-cons-none
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev pub Clean : State → Type 0
+Clean s = (s.depth ≡ 0) × (s.context_levels ≡ 0) × (s.line_has_token ≡ false) ×
+    (s.indent.tab_to_eight ≡ 0) × (s.indent.tab_as_one ≡ 0) × (filtered s.tokens ≡ [])
+
+pub discard : (ts : List rt.token-Token) (t : rt.token-Token) → select t ≡ None → filtered ts ≡ [] →
+    filtered (ts ++ [ t ]) ≡ []
+discard ts t skip empty =
+    filter_map-append select ts [ t ] ∙
+      ap (λ rest. filtered ts ++ rest) (filter_map-cons-none select t [] skip ∙ start) ∙
+      append-nil (filtered ts) ∙ empty
+
+pub implicit_line : (s t : State) (n : ℕ) → Clean s → t ≡ added s rt.NonLogicalNewline n n → Clean t
+implicit_line s t n clean eq =
+    let token : rt.token-Token = record { kind = rt.NonLogicalNewline; range = record { start = n; end = n } } in
+    let empty = discard s.tokens token refl clean.5 in
+    grind only (eq, clean, empty)
+
+abbrev pub Done : Native → Type 0
+Done r = (ts : List rt.token-Token) × (r ≡ Ok ts) × Marker (filtered ts)
+
+pub complete : (s t : State) (n : ℕ) (r : Native) → Clean s → t ≡ added s rt.EndOfFile n n → r ≡ Ok t.tokens → Done r
+complete s t n r clean eq ok =
+    let last = ap (λ (a : State). filtered a.tokens) eq ∙ filtered_eof s.tokens n ∙
+        ap (λ xs. xs ++ [ eof n ]) clean.5 in
+    (t.tokens, ok, subst Marker (sym last) (refl, refl))

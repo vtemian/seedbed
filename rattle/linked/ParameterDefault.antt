@@ -1,0 +1,107 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use name-default-pair
+from ml.SeedbedPython.FunsPart022 use parse-param, parse-default, parse-param_with_default, parse-param_maybe_default,
+    seedbed_python-parser-parameter-param-default_then as required,
+    seedbed_python-parser-parameter-param_maybe_default_then as possible
+from ml.SeedbedPython.Types use seedbed_python-parser-parameter-Follow as Follow,
+    seedbed_python-parser-parameter-Follow-comma-con as comma, Follow-rpar-con as rpar, NameDefaultPair-coded as pair
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-parameter-Follow as tag, parser-NameDefaultPair as entry
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ArgumentValues use Pair
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.EdgeRules use parse_default-plan
+from Rattle.seedbed_python.specs.Guarded use Node, Plan, Domain, Claim, leaf, depth, alt, prove
+from Rattle.seedbed_python.specs.OptionalChild use optional
+from Rattle.seedbed_python.specs.ParameterFollow use Tag, Boundary, delimiter, advance, check
+from Rattle.seedbed_python.specs.ParameterName use Input as Name
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use matches, view, followed
+from Rattle.seedbed_python.specs.Steps use with_value
+from RattleGenerated.Prelude use List, Result, Option, Some, None
+from std.Path use refl, ◌≡◌
+
+abbrev pub Output : Type 0
+Output = Result (Option (rt.parser-Hit rt.parser-NameDefaultPair)) rt.error-ParseError
+
+abbrev Item : Type 1
+Item = Plan pair entry
+
+abbrev value : Maybe Word → Option rt.tree-NodeId
+value = project.optional project.tree-NodeId
+
+abbrev build : Boundary → Word → Maybe Word → Item
+build w x y =
+    (λ src s p d. bind ⦃cα = pair⦄ ⦃cβ = state_code (code (matches pair))⦄ (name-default-pair x y)
+        (λ z. (advance pair entry w z).0 src s p d),
+     (λ _ _ _ _. Unit {0}),
+     (λ xs old new i d r. (v : rt.parser-NameDefaultPair) × Pair (project.tree-NodeId x) (value y) v ×
+         ((z : model.NameDefaultPair) → v ≡ entry z → (advance pair entry w z).2 xs old new i d r)),
+     λ xs old new i d r h _ src s p b bytes same pos budget.
+        with_value pair entry (matches pair) (view entry) _ _ h.0 r new (h.1 x y refl refl)
+            (λ z eq. (advance pair entry w z).3 xs old new i d r (h.2 z eq) tt src s p b bytes same pos budget))
+
+abbrev defaults : Plan word_code project.tree-NodeId
+defaults = leaf word_code project.tree-NodeId parse-default parse_default-plan.1
+
+abbrev pub required_item : Node → Boundary → Item
+required_item g w = followed pair entry word_code project.tree-NodeId g (λ x.
+    followed pair entry word_code project.tree-NodeId defaults (λ y. check pair entry w (build w x (some y))))
+
+abbrev pub optional_item : Node → Boundary → Item
+optional_item g w = followed pair entry word_code project.tree-NodeId g (λ x.
+    optional word_code project.tree-NodeId (Option-coded ⦃cα = word_code⦄) value none None
+        refl some Some (λ _. refl) pair entry defaults (λ y. check pair entry w (build w x y)))
+
+abbrev parameter : Node
+parameter = leaf word_code project.tree-NodeId parse-param Name
+
+abbrev must : Follow → Item
+must w = required_item parameter (delimiter w)
+
+abbrev may : Follow → Item
+may w = optional_item parameter (delimiter w)
+
+abbrev choice : (Follow → Item) → Item
+choice g = depth pair entry (alt pair entry (g comma).0 (g comma).1 (leaf pair entry (g rpar).0 (g rpar).1))
+
+abbrev pub Input : Domain
+Input = (choice must).1
+
+abbrev pub MaybeInput : Domain
+MaybeInput = (choice may).1
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) where
+  abbrev pub Required : Tag → Output → Type 0
+  Required t r = (w : Follow) → t ≡ tag w →
+      Claim pair entry (λ src s p b. required src s p b w) (must w).1 xs old new i d r
+
+  pub default_then_model : (t : Tag) (r : Output) →
+      ((w : Follow) → t ≡ tag w → (must w).2 xs old new i d r) → Required t r
+  default_then_model t r h w eq = (must w).3 xs old new i d r (h w eq)
+
+  abbrev pub Possible : Tag → Output → Type 0
+  Possible t r = (w : Follow) → t ≡ tag w →
+      Claim pair entry (λ src s p b. possible src s p b w) (may w).1 xs old new i d r
+
+  pub maybe_then_model : (t : Tag) (r : Output) →
+      ((w : Follow) → t ≡ tag w → (may w).2 xs old new i d r) → Possible t r
+  maybe_then_model t r h w eq = (may w).3 xs old new i d r (h w eq)
+
+  abbrev pub WithDefault : Output → Type 0
+  WithDefault = Claim pair entry parse-param_with_default Input xs old new i d
+
+  pub with_default_model : (r : Output) → (choice must).2 xs old new i d r → WithDefault r
+  with_default_model = prove pair entry parse-param_with_default (choice must) refl xs old new i d
+
+  abbrev pub MaybeDefault : Output → Type 0
+  MaybeDefault = Claim pair entry parse-param_maybe_default MaybeInput xs old new i d
+
+  pub maybe_default_model : (r : Output) → (choice may).2 xs old new i d r → MaybeDefault r
+  maybe_default_model = prove pair entry parse-param_maybe_default (choice may) refl xs old new i d

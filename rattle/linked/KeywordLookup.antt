@@ -1,0 +1,131 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Data use Bool, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-sub, Nat-beq
+from ml.Base.NatLaws use Nat-sub_native, Nat-beq_native, ble_of_le
+from ml.Init.Data.List.Basic use List-find?, List-take
+from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
+from ml.Init.Prelude use List as LeanList, List-nil-con as nil, List-cons-con as cons, List-beq, closed-1b866a419d70,
+    Option as Maybe, Option-none-con, Option-some-con, Nat-le_of_ble-eq_true
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length
+from ml.Proofs.Lexical.Keywords use keyword_spec_eq
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use keyword
+from ml.SeedbedPython.Types use closed-c5ce182b3390 as Entry, closed-8286c8a859a7 as entry_code
+from ml.Spec.Lexical.Basic use Spec-ascii
+from ml.Spec.Lexical.Names use Spec-keywords, Spec-name-kind
+use ml.SeedbedPython.Types as model
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Comments use project_bytes as view, byte_code
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Keywords use Table, lookup, text, kind_of
+from Rattle.seedbed_python.specs.KeywordSlots use Row, slot, answer, word as spelling_bytes, classify as by_slot
+from Rattle.seedbed_python.specs.KeywordTable use rows, checked
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Spelling use Bytes, suffix, tail
+from Rattle.seedbed_python.specs.Stopped use Bytes as Source
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, [], ◌∷◌, cond, length, take, eqb, Some
+from native.List use get_elem?, get_or
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev same : Bytes → Bytes → Bool
+same = List-beq ⦃cα = ℕ_coded⦄ ⦃i1 = closed-1b866a419d70⦄
+
+abbrev both : Bool → Bool → Bool
+both b rest = elim b [ false ↦ false | true ↦ rest ]
+
+test : (xs ys : Bytes) → text_eq (view xs) (view ys) ≡ same xs ys
+test nil nil = refl
+test nil (cons _ _) = refl
+test (cons _ _) nil = refl
+test (cons x xs) (cons y ys) =
+    let a : text_eq (x ∷ view xs) (y ∷ view ys) ≡ cond (eqb x y) (text_eq (view xs) (view ys)) false =
+        grind only (text_eq-eq (x ∷ view xs) (y ∷ view ys), text_eq-eq (view xs) (view ys)) in
+    let b : (q r : Bool) → cond q r false ≡ both q r = λ q r. elim q as
+        (λ v. cond v r false ≡ both v r) [ true ↦ refl | false ↦ refl ] in
+    a ∙ b (eqb x y) (text_eq (view xs) (view ys)) ∙
+        (λ u. both (sym (Nat-beq_native x y) u) (test xs ys u))
+
+abbrev entries : LeanList Entry → Table
+entries nil = []
+entries (cons x xs) = (view (Spec-ascii x.0), project.token-TokenKind x.1) ∷ entries xs
+
+abbrev tag : Maybe Entry → rt.token-TokenKind
+tag entry = project.token-TokenKind (elim entry as (λ _. model.TokenKind)
+    [ Option-none-con ↦ model.TokenKind-name-con | Option-some-con pair ↦ pair.1 ])
+
+abbrev find : LeanList Entry → Bytes → Maybe Entry
+find table xs = List-find? ⦃cα = entry_code⦄ (λ k. same (Spec-ascii k.0) xs) table
+
+abbrev pick : Bool → Entry → Maybe Entry → Maybe Entry
+pick b k rest = elim b [ false ↦ rest | true ↦ Option-some-con k ]
+
+choice : (b : Bool) (k : Entry) (rest : Maybe Entry) →
+    cond b (project.token-TokenKind k.1) (tag rest) ≡ tag (pick b k rest)
+choice false _ _ = refl
+choice true _ _ = refl
+
+search : (table : LeanList Entry) (xs : Bytes) → lookup (entries table) (view xs) ≡ tag (find table xs)
+search nil xs = refl
+search (cons k ks) xs =
+    (λ u. cond (test (Spec-ascii k.0) xs u) (project.token-TokenKind k.1) (search ks xs u)) ∙
+        choice (same (Spec-ascii k.0) xs) k (find ks xs)
+
+pub classify : (xs : Bytes) → kind_of (view xs) ≡ project.token-TokenKind (Spec-name-kind xs)
+unfolding kind_of Nat-bitwise
+classify xs = search Spec-keywords xs
+
+abbrev prefix : ℕ → Bytes → Bytes
+prefix n xs = List-take ⦃cα = ℕ_coded⦄ n xs
+
+prefix_eq : (n : ℕ) (xs : Bytes) → view (prefix n xs) ≡ take n (view xs)
+prefix_eq zero xs = refl
+prefix_eq (suc n) nil = refl
+prefix_eq (suc n) (cons x xs) = ap (λ rest. x ∷ rest) (prefix_eq n xs)
+
+abbrev spelling : Bytes → ℕ → ℕ → Bytes
+spelling xs i j = prefix (Nat-sub j i) (suffix xs i)
+
+range_eq : (xs : Bytes) (i j : ℕ) → view (spelling xs i j) ≡ text (view xs) i j
+range_eq xs i j = prefix_eq (Nat-sub j i) (suffix xs i) ∙ (λ u. take (Nat-sub_native j i u) (tail xs i u))
+
+unfoldable pub Keyword : List ℕ → ℕ → ℕ → rt.token-TokenKind → Type 0
+Keyword xs i j k = i < j → j ≤ length xs → (src : Source) (p e : Count) →
+    xs ≡ source src → i ≡ count p → j ≡ count e →
+    Returns model.TokenKind-coded project.token-TokenKind (keyword src p e) k
+
+pub keyword_model : (xs : List ℕ) (i j : ℕ) (k : rt.token-TokenKind) →
+    (i ≤ j → j ≤ length xs → k ≡ kind_of (text xs i j)) → Keyword xs i j k
+unfolding Keyword
+keyword_model xs i j k h positive within src p e bytes pos stop =
+    let s = spec_src src in
+    let a = count p in
+    let b = count e in
+    let len = ap length bytes ∙ size (λ n. n) s ∙ spec_src-length src in
+    let n = Slice-length ⦃cα = byte_code⦄ src in
+    let fits : b ≤ n = grind only (within, len, stop) in
+    let good = keyword_spec_eq src p e (record { out = to_lt a b (grind only (positive, pos, stop)) })
+        (Nat-le_of_ble-eq_true b n (ble_of_le fits)) in
+    let c = model.TokenKind-coded in
+    let word = spelling s a b in
+    let v = Spec-name-kind word in
+    let r = complete c (keyword src p e) (λ x. Eqᵖ model.TokenKind x v) good in
+    let eq = ≡ᵖ_elim model.TokenKind c r.0 v r.2 in
+    let path = (λ u. text (bytes u) (pos u) (stop u)) ∙ sym (range_eq s a b) in
+    (r.0, r.1, h (grind only positive) within ∙ ap kind_of path ∙ classify word ∙ ap project.token-TokenKind (sym eq))
+
+pub candidate : (xs : List ℕ) (i j first last : ℕ) (row : Row) →
+    i < j → j ≤ length xs → get_or xs i 0 ≡ first → get_or xs (j - 1) 0 ≡ last →
+    get_elem? rows (slot first last (j - i)) ≡ Some row →
+    (length (spelling_bytes row) ≡ row.0) × Keyword xs i j (answer row xs i j)
+candidate xs i j first last row pos stop left right found =
+    let a = by_slot rows checked xs i j first last row pos stop left right found in
+    (a.0, keyword_model xs i j (answer row xs i j) (λ _ _. a.1))

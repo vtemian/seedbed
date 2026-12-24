@@ -1,0 +1,40 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.KvBase use or_else_g
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, descend, down
+from Rattle.seedbed_python.specs.Choices use Choice, choose
+from RattleGenerated.Prelude use List
+from std.Path use subst, sym, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Evidence : Type 1
+Evidence = List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+
+abbrev pub Plan : Type 1
+Plan = (f : Rule) × (E : Evidence) × ((xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    E xs old new i d r → Exact f xs old new i d r)
+
+abbrev pub leaf : Rule → Plan
+leaf f = (f, Exact f, λ xs old new i d r h. h)
+
+abbrev pub alt : Rule → Plan → Plan
+alt f g = (or_else_g ⦃cT = word_code⦄ f g.0,
+    λ xs old new i d r. Choice word_code project.tree-NodeId f xs old new i d r (λ mid. g.1 xs mid new i d r),
+    λ xs old new i d r h. choose word_code project.tree-NodeId f g.0 xs old new i d r (λ mid. g.1 xs mid new i d r)
+        h (λ mid. g.2 xs mid new i d r))
+
+abbrev pub depth : Plan → Plan
+depth g = (descend g.0,
+    λ xs old new i d r. Depth old new i d r (λ n. g.1 xs old new i n r),
+    λ xs old new i d r h. down g.0 xs old new i d r (λ n. g.1 xs old new i n r)
+        h (λ n. g.2 xs old new i n r))
+
+pub prove : (f : Rule) (g : Plan) → f ≡ g.0 →
+    (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) → g.1 xs old new i d r → Exact f xs old new i d r
+prove f g eq xs old new i d r h =
+    subst (λ op. Exact op xs old new i d r) (sym eq) (g.2 xs old new i d r h)

@@ -1,0 +1,92 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.SeedbedPython.FunsPart001 use class_node, keyword_ranges, Tree-push-identifiers, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.Types use IdentifierList-coded as ids, TextRange-coded as span, seedbed_python-parser-pattern-ClassArguments as Arguments
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Goal, Plan, Parser, Store
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use vector as view
+from Rattle.seedbed_python.specs.ArgumentValues use Keys, NativeKeys, keys, optional
+from Rattle.seedbed_python.specs.CompoundActions use vector
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.GatherNames use deref
+from Rattle.seedbed_python.specs.KeywordRanges use Ranges
+from Rattle.seedbed_python.specs.ListActions use Model-push_identifiers
+from Rattle.seedbed_python.specs.Lists use Add, Push, tree_code, update
+from Rattle.seedbed_python.specs.PatternMapping use keys_slice
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, with_value, resume, branch
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev pub Args : Type 0
+Args = rt.parser-pattern-ClassArguments
+
+abbrev Names : NativeKeys → (rt.tree-IdentifierList → Goal) → Goal
+Names ks next old new r = (names : List rt.text-TextRange) × Ranges old ks.0 names ×
+    (tree : rt.tree-Tree) × (v : Result rt.tree-IdentifierList rt.error-ParseError) ×
+    Model-push_identifiers old.arena tree names v ×
+    Passed (λ x. next x (record old { arena = tree }) new r) r new (record old { arena = tree }) v
+
+abbrev write_names : (ks : Keys) (next : rt.tree-IdentifierList → Goal) →
+    ((x : model.IdentifierList) → Plan (next (project.tree-IdentifierList x))) → Plan (Names (keys ks) next)
+unfolding Push
+write_names ks next k =
+    let after = λ (x : model.IdentifierList). (k x).0 in
+    let spans = Vec-coded ⦃cα = span⦄ in
+    let names = λ (s : model.Parser). keyword_ranges s (Vec-deref ⦃cT = optional⦄ ks.0) in
+    let push = λ (s : model.Parser) (v : Vec model.TextRange). Tree-push-identifiers s.arena (Vec-deref ⦃cT = span⦄ v) in
+    let store = λ (s : model.Parser) (v : Vec model.TextRange).
+        bind ⦃cα = tree_code ids⦄ ⦃cβ = state_code step_code⦄ (push s v)
+            (λ z. resume ids match_code after (z.0, record s { arena = z.1 })) in
+    (λ s. bind ⦃cα = spans⦄ ⦃cβ = state_code step_code⦄ (names s) (store s), λ s old new r same h.
+        let mid = record old { arena = h.2 } in
+        let P = λ (x : rt.tree-IdentifierList). next x mid new r in
+        with_value spans (view span project.text-TextRange) match_code hit (names s) (store s) h.0 r new
+            (h.1 s (Vec-deref ⦃cT = optional⦄ ks.0) same (keys_slice ks)) (λ v eq.
+              with_value (tree_code ids) (update project.tree-IdentifierList) match_code hit (push s v)
+                  (λ z. resume ids match_code after (z.0, record s { arena = z.1 })) (h.3, h.2) r new
+                  (h.4 s.arena (Vec-deref ⦃cT = span⦄ v) (λ i. (same i).arena) (eq ∙ deref v)) (λ z path.
+                    branch ids match_code after project.tree-IdentifierList hit mid new r P z.0 (record s { arena = z.1 })
+                        (λ i. record (same i) { arena = (path i).1 })
+                        (subst (Passed P r new mid) (λ i. (path i).0) h.5)
+                        (λ x t st tail. (k x).1 t mid new r st tail))))
+
+abbrev close : ℕ → ℕ → Id → rt.tree-NodeList → rt.tree-IdentifierList → rt.tree-NodeList → Goal
+close i j cls pats attrs kws old new r = Finish old new
+    (rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchClass cls pats attrs kws)) i j r
+
+abbrev save : ℕ → ℕ → Id → Args → Goal
+save i j cls a = Store a.patterns (λ pats. Names a.keywords (λ attrs. Store a.keywords.1 (close i j cls pats attrs)))
+
+abbrev build : (p e : Count) (x : Word) (a : Arguments) →
+    Plan (save (count p) (count e) (project.tree-NodeId x) (project.parser-pattern-ClassArguments a))
+unfolding Finish
+build p e x a =
+    let k = close (count p) (count e) (project.tree-NodeId x) in
+    let rest : rt.tree-NodeList → rt.tree-IdentifierList → Goal =
+        λ pats attrs. Store (values a.keywords.1) (k pats attrs) in
+    vector a.patterns (λ pats. Names (keys a.keywords) (rest pats)) (λ pats.
+        write_names a.keywords (rest (project.tree-NodeList pats)) (λ attrs.
+          vector a.keywords.1 (k (project.tree-NodeList pats) (project.tree-IdentifierList attrs)) (λ kws.
+            let kind = model.NodeKind-Pattern-con (model.Pattern-match_class-con x pats attrs kws) in
+            (λ s. finish s kind p e, λ s old new r st h. h s kind p e st refl refl refl))))
+
+abbrev pub Class : Parser → Parser → ℕ → ℕ → Id → Args → NativeStep → Type 0
+Class old new i j cls args r = (s : model.Parser) (p e : Count) (x : Word) (a : Arguments) →
+    old ≡ project.parser-Parser s → i ≡ count p → j ≡ count e → cls ≡ project.tree-NodeId x →
+    args ≡ project.parser-pattern-ClassArguments a → Agrees match_code hit (class_node s p e x a) r new
+
+pub class_node_model : (old new : Parser) (i j : ℕ) (cls : Id) (args : Args) (r : NativeStep) →
+    save i j cls args old new r → Class old new i j cls args r
+unfolding Add Push Finish
+class_node_model old new i j cls args r h s p e x a same start end id eq =
+    (build p e x a).1 s old new r same
+        (subst (λ P. P) (λ n. save (start n) (end n) (id n) (eq n) old new r) h)

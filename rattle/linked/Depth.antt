@@ -1,0 +1,111 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-coded as Returned-coded,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub, Usize-sub_spec
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use Eqᵖ, Andᵖ, ≡ᵖ_elim, ≡ᵖ_intro, ∧ᵖ_left
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-sub
+from ml.Base.NatLaws use ble_of_le, Nat-sub_native
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.GetElem use List-get?internal
+from ml.Init.Prelude use Option-get_d, Option-map, List-nil-con, List-cons-con, Nat-Leᵖ, Nat-le_of_ble-eq_true
+from ml.Proofs.Parser.Basic use start_offset_val
+from ml.SeedbedPython.FunsPart001 use start_offset, descend, closed-4008483fc0ee as none_left, closed-07836c1086ad as one
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.Inputs use Tokens, values, view
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.Results use Returns, result
+from RattleGenerated.Prelude use Result, Ok, Err
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub offset : Tokens → ℕ → ℕ
+offset xs n = Option-get_d (Option-map (λ t. count t.range.start)
+    (List-get?internal ⦃cα = model.Token-coded⦄ xs n)) 0
+
+pub range : (xs : Tokens) (n : ℕ) → begin (view xs) n ≡ offset xs n
+range List-nil-con n = refl
+range (List-cons-con t xs) zero = refl
+range (List-cons-con t xs) (suc n) = range xs n
+
+unfoldable pub Offset : rt.parser-Parser → ℕ → ℕ → Type 0
+Offset state pos n = (m : model.Parser) (p : Count) → state ≡ project.parser-Parser m →
+    pos ≡ count p → Returns index_code count (start_offset m p) n
+
+pub offset_model : (state : rt.parser-Parser) (pos n : ℕ) → n ≡ begin state.tokens pos → Offset state pos n
+unfolding Offset
+offset_model state pos n eq m p same index =
+    let val = offset (values m.tokens) (count p) in
+    let r = complete index_code (start_offset m p) (λ v. Eqᵖ ℕ (count v) val) (start_offset_val m p) in
+    let exact = ≡ᵖ_elim ℕ ℕ_coded (count r.0) val r.2 in
+    let token_path : begin state.tokens pos ≡ begin (view (values m.tokens)) (count p) =
+        λ i. begin (same i).tokens (index i) in
+    (r.0, r.1, eq ∙ token_path ∙ range (values m.tokens) (count p) ∙ sym exact)
+
+abbrev pub Native : Type 0
+Native = Result ℕ rt.error-ParseError
+
+abbrev Budget : Type 0
+Budget = Returned Count model.ParseError
+
+abbrev pub code : Coded Budget
+code = Returned-coded ⦃cT = index_code⦄ ⦃cE = model.ParseError-coded⦄
+
+abbrev pub Run : Type 0
+Run = Computation Budget ⦃cα = code⦄
+
+abbrev spent : Count → Run
+spent i = returned ⦃cα = code⦄ (failure (model.ParseError-too_deep-con i))
+
+abbrev exhausted : model.Parser → Count → Run
+exhausted m p = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (start_offset m p) spent
+
+abbrev remaining : Count → Run
+remaining i = returned ⦃cα = code⦄ (success i)
+
+abbrev minus : Count → Computation Count ⦃cα = index_code⦄
+minus b = UScalar-sub {ty = UScalarTy-Usize-con} b one
+
+abbrev next : Count → Run
+next b = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (minus b) remaining
+
+abbrev Evidence : rt.parser-Parser → ℕ → ℕ → Native → Type 0
+Evidence state pos budget (Ok n) = n + 1 ≡ budget
+Evidence state pos budget (Err e) = (budget ≡ 0) × (e ≡ rt.error-ParseError.TooDeep (begin state.tokens pos))
+
+unfoldable pub Descend : rt.parser-Parser → ℕ → ℕ → Native → Type 0
+Descend state pos budget r =
+    (m : model.Parser) (p b : Count) → state ≡ project.parser-Parser m → pos ≡ count p → budget ≡ count b →
+    Returns code (result count project.error-ParseError) (descend m p b) r
+
+pub descend_model : (state : rt.parser-Parser) (pos budget : ℕ) (r : Native) →
+    Evidence state pos budget r → Descend state pos budget r
+unfolding Descend Offset
+descend_model state pos budget (Err e) h m p b same index depth =
+    let eq = UScalar-eq_of_val_eq UScalarTy-Usize-con b none_left (sym depth ∙ h.0) in
+    let path = ite-eq_left (Eqᵖ Count b none_left) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con b none_left)
+        (≡ᵖ_intro Count b none_left eq) Run (Aeneas-Std-Result-coded ⦃cα = code⦄) (exhausted m p) (next b) in
+    let x = offset_model state pos (begin state.tokens pos) refl m p same index in
+    (failure (model.ParseError-too_deep-con x.0), path ∙ advance index_code code (start_offset m p) x.0 spent x.1,
+        ap Err (h.1 ∙ ap rt.error-ParseError.TooDeep x.2))
+descend_model state pos budget (Ok n) h m p b same index depth =
+    let d = count b in
+    let pos_bound : 1 ≤ d = grind only (depth, h) in
+    let bound = Nat-le_of_ble-eq_true 1 d (ble_of_le pos_bound) in
+    let path = ite-eq_right (Eqᵖ Count b none_left) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con b none_left)
+        (λ eq. let z = ap count (≡ᵖ_elim Count index_code b none_left eq) in grind only (z, pos_bound))
+        Run (Aeneas-Std-Result-coded ⦃cα = code⦄) (exhausted m p) (next b) in
+    let r = complete index_code (minus b) (λ v. Andᵖ (Eqᵖ ℕ (count v) (Nat-sub d 1)) (Nat-Leᵖ 1 d))
+        (Usize-sub_spec b one bound) in
+    let exact = ≡ᵖ_elim ℕ ℕ_coded (count r.0) (Nat-sub d 1)
+        (∧ᵖ_left (Eqᵖ ℕ (count r.0) (Nat-sub d 1)) (Nat-Leᵖ 1 d) r.2) in
+    let value : n ≡ count r.0 = grind only (h, depth, exact, Nat-sub_native d 1) in
+    (success r.0, path ∙ advance index_code code (minus b) r.0 remaining r.1, ap Ok value)

@@ -1,0 +1,129 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.CompBracket use parse-listcomp-eq, parse-setcomp-eq
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.CompDict use parse-dictcomp-eq
+from ml.Proofs.Parser.CompGenexp use parse-genexp-eq
+from ml.SeedbedPython.FunsPart022 use parse-named-expression
+from ml.SeedbedPython.FunsPart024 use parse-listcomp, parse-setcomp, parse-genexp, genexp_element, parse_for_if_clauses,
+    parse-kvpair, parse-dictcomp
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.DictPair use entry
+from Rattle.seedbed_python.specs.Display use Kind, closing
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.ForClauses use Input as Clauses
+from Rattle.seedbed_python.specs.Guarded use Node, Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PairRun use pair, ids
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, followed, prefix
+from Rattle.seedbed_python.specs.SliceInput use Element, Named
+from Rattle.seedbed_python.specs.Storage use Count
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, ◌≡◌, ◌∙◌
+
+abbrev build : model.TokenKind → model.TokenKind → Rule → Domain → Domain → (Word → Kind) → Node
+build left right rule E T make =
+    let f = project.tree-NodeId in
+    let element = leaf word_code f rule E in
+    let clauses = leaf vector values parse_for_if_clauses (Clauses T) in
+    depth word_code f (capture word_code f (λ p. prefix word_code f left
+        (followed word_code f word_code f element (λ x.
+          followed word_code f vector values clauses (closing (make x) right p)))))
+
+mod _ (P : Domain × Domain) where
+  abbrev pub generator : Node
+  generator = build model.TokenKind-lpar-con model.TokenKind-rpar-con genexp_element (Element P.0) P.1 (λ x.
+      ((λ g. model.NodeKind-Expr-con (model.Expr-generator_exp-con x g)),
+       (λ ids. rt.tree-NodeKind.Expr (rt.tree-Expr.GeneratorExp (project.tree-NodeId x) ids)), λ _. refl))
+
+  abbrev pub list : Node
+  list = build model.TokenKind-lsqb-con model.TokenKind-rsqb-con parse-named-expression (Named P.0) P.1 (λ x.
+      ((λ g. model.NodeKind-Expr-con (model.Expr-list_comp-con x g)),
+       (λ ids. rt.tree-NodeKind.Expr (rt.tree-Expr.ListComp (project.tree-NodeId x) ids)), λ _. refl))
+
+  abbrev pub set : Node
+  set = build model.TokenKind-lbrace-con model.TokenKind-rbrace-con parse-named-expression (Named P.0) P.1 (λ x.
+      ((λ g. model.NodeKind-Expr-con (model.Expr-set_comp-con x g)),
+       (λ ids. rt.tree-NodeKind.Expr (rt.tree-Expr.SetComp (project.tree-NodeId x) ids)), λ _. refl))
+
+  abbrev pub Generator : Evidence
+  Generator = Claim word_code project.tree-NodeId parse-genexp generator.1
+
+  pub generator_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      generator.2 xs old new i d r → Generator xs old new i d r
+  generator_model = prove word_code project.tree-NodeId parse-genexp generator parse-genexp-eq
+
+  abbrev pub ListComp : Evidence
+  ListComp = Claim word_code project.tree-NodeId parse-listcomp list.1
+
+  pub listcomp_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      list.2 xs old new i d r → ListComp xs old new i d r
+  listcomp_model = prove word_code project.tree-NodeId parse-listcomp list parse-listcomp-eq
+
+  abbrev pub SetComp : Evidence
+  SetComp = Claim word_code project.tree-NodeId parse-setcomp set.1
+
+  pub setcomp_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      set.2 xs old new i d r → SetComp xs old new i d r
+  setcomp_model = prove word_code project.tree-NodeId parse-setcomp set parse-setcomp-eq
+
+  mod _ (p : Count) (v : Word) where
+    abbrev clauses : Word → Node
+    clauses k =
+        let g = leaf vector values parse_for_if_clauses (Clauses P.1) in
+        let kind : Kind =
+            ((λ ids. model.NodeKind-Expr-con (model.Expr-dict_comp-con k v ids)),
+             (λ ids. rt.tree-NodeKind.Expr (rt.tree-Expr.DictComp (project.tree-NodeId k) (project.tree-NodeId v) ids)),
+             λ _. refl) in
+        followed word_code project.tree-NodeId vector values g (closing kind model.TokenKind-rbrace-con p)
+
+    abbrev run : Maybe Word → Rule
+    run key src s q b = elim key [
+      | none ↦ miss s
+      | some k ↦ (clauses k).0 src s q b
+    ]
+
+    abbrev Need : Maybe Word → Domain
+    Need none = λ _ _ _ _. Unit {0}
+    Need (some k) = (clauses k).1
+
+    abbrev Cases : Maybe Word → Evidence
+    Cases key xs old new i d r =
+        ((project.optional project.tree-NodeId key ≡ None) × Miss old new r) ⊎
+        ((x : rt.tree-NodeId) × (project.optional project.tree-NodeId key ≡ Some x) ×
+         ((k : Word) → x ≡ project.tree-NodeId k → (clauses k).2 xs old new i d r))
+
+    pub key_model : (key : Maybe Word) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        Cases key xs old new i d r → Claim word_code project.tree-NodeId (run key) (Need key) xs old new i d r
+    key_model none xs old new i d r (inl h) = λ ready src s q b bytes same pos budget.
+        absent s new r (h.1.0, h.1.1 ∙ same)
+    key_model none xs old new i d r (inr h) = absurd (grind only h.1)
+    key_model (some k) xs old new i d r (inl h) = absurd (grind only h.0)
+    key_model (some k) xs old new i d r (inr h) =
+        (clauses k).3 xs old new i d r (h.2 k (grind only h.1))
+
+    abbrev checked : Maybe Word → Node
+    checked key = (run key, Need key, Cases key, key_model key)
+
+  abbrev pub dict : Node
+  dict =
+      let f = project.tree-NodeId in
+      let g = leaf pair ids parse-kvpair (entry P.0).1 in
+      depth word_code f (capture word_code f (λ p. prefix word_code f model.TokenKind-lbrace-con
+          (followed word_code f pair ids g (λ x. checked p x.1 x.0))))
+
+  abbrev pub DictComp : Evidence
+  DictComp = Claim word_code project.tree-NodeId parse-dictcomp dict.1
+
+  pub dictcomp_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      dict.2 xs old new i d r → DictComp xs old new i d r
+  dictcomp_model = prove word_code project.tree-NodeId parse-dictcomp dict parse-dictcomp-eq

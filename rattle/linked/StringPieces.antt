@@ -1,0 +1,120 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.FstringFieldBody use parse-fstring_replacement_field-eq
+from ml.Proofs.Parser.FstringSpecs use parse-fstring_middle_eq, parse-fstring-format_spec_eq
+from ml.Proofs.Parser.TstringFieldBody use parse-tstring_replacement_field-eq
+from ml.Proofs.Parser.TstringFmtFieldBody use parse-tstring-format_spec_replacement_field-eq
+from ml.Proofs.Parser.TstringSpecs use parse-tstring_middle_eq, parse-tstring-format_spec_eq
+from ml.Proofs.Parser.TotalA use repeat-fstring_middle-eq_def, repeat-tstring_middle-eq_def,
+    repeat-format_spec-eq_def, repeat-tstring-format_spec-eq_def
+from ml.SeedbedPython.FunsPart023 use parse-tstring-format_spec
+from ml.SeedbedPython.FunsPart024 use parse-fstring_replacement_field as field,
+    parse-tstring_replacement_field as interpolation, parse-tstring-format_spec_replacement_field as nested,
+    parse-fstring_middle, parse-tstring_middle, parse-fstring-format_spec,
+    repeat-fstring_middle, repeat-fstring_middle_loop, repeat-fstring_middle_loop-eq_def,
+    repeat-tstring_middle, repeat-tstring_middle_loop, repeat-tstring_middle_loop-eq_def,
+    repeat-format_spec, repeat-format_spec_loop, repeat-format_spec_loop-eq_def,
+    repeat-tstring-format_spec, repeat-tstring-format_spec_loop, repeat-tstring-format_spec_loop-eq_def
+from ml.SeedbedPython.Types use TokenKind-fstring_middle-con as fm, TokenKind-tstring_middle-con as tm,
+    TokenKind-lbrace-con as brace, LiteralKind-str-con as str
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Atom use constant
+from Rattle.seedbed_python.specs.AtomGate use token, stop
+from Rattle.seedbed_python.specs.ChildNode use Rule, Depth
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Opening use Opening, outside
+from Rattle.seedbed_python.specs.Ordered use Plan, Evidence, alt, leaf, depth, prove
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.RepeatStep use Program
+from Rattle.seedbed_python.specs.TokenChoice use rejected
+from Rattle.seedbed_python.specs.Wildcard use Miss
+from RattleGenerated.Prelude use List
+from std.Path use ◌≡◌
+
+abbrev pub f_middle : Program
+f_middle = (parse-fstring_middle, repeat-fstring_middle, repeat-fstring_middle_loop,
+    λ j src s b q. repeat-fstring_middle-eq_def src s b q j,
+    λ j src s b q. repeat-fstring_middle_loop-eq_def src s b q j)
+
+abbrev pub t_middle : Program
+t_middle = (parse-tstring_middle, repeat-tstring_middle, repeat-tstring_middle_loop,
+    λ j src s b q. repeat-tstring_middle-eq_def src s b q j,
+    λ j src s b q. repeat-tstring_middle_loop-eq_def src s b q j)
+
+abbrev pub f_format : Program
+f_format = (parse-fstring-format_spec, repeat-format_spec, repeat-format_spec_loop,
+    λ j src s b q. repeat-format_spec-eq_def src s b q j,
+    λ j src s b q. repeat-format_spec_loop-eq_def src s b q j)
+
+abbrev pub t_format : Program
+t_format = (parse-tstring-format_spec, repeat-tstring-format_spec, repeat-tstring-format_spec_loop,
+    λ j src s b q. repeat-tstring-format_spec-eq_def src s b q j,
+    λ j src s b q. repeat-tstring-format_spec_loop-eq_def src s b q j)
+
+abbrev Start : Evidence → Type 0
+Start E = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. (¬ Has old.tokens i rt.Lbrace) → Miss old new r) → E xs old new i d r
+
+abbrev pub Formatted : Evidence
+Formatted = Opening field brace
+
+abbrev pub Interpolation : Evidence
+Interpolation = Opening interpolation brace
+
+abbrev pub Nested : Evidence
+Nested = Opening nested brace
+
+pub formatted_field_start : Start Formatted
+formatted_field_start = outside field brace _ parse-fstring_replacement_field-eq
+    (λ src s p d away. rejected (state_code step_code) s p brace _ (miss s) away)
+
+pub interpolation_start : Start Interpolation
+interpolation_start = outside interpolation brace _ parse-tstring_replacement_field-eq
+    (λ src s p d away. rejected (state_code step_code) s p brace _ (miss s) away)
+
+pub nested_field_start : Start Nested
+nested_field_start = outside nested brace _ parse-tstring-format_spec_replacement_field-eq
+    (λ src s p d away. rejected (state_code step_code) s p brace _ (miss s) away)
+
+abbrev middle : Rule → model.TokenKind → Plan
+middle f k = depth (alt f (token k (constant str) stop))
+
+abbrev format : Rule → model.TokenKind → Plan
+format f k = depth (token k (constant str) (leaf f))
+
+mod _ (P : Domain) (f : Rule) (g : Plan) where
+  abbrev Compare : Type 0
+  Compare = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (P xs old i d → g.1 xs old new i d r) → Claim word_code project.tree-NodeId f P xs old new i d r
+
+  compare : f ≡ g.0 → Compare
+  compare eq xs old new i d r h ready = prove f g eq xs old new i d r (h ready)
+
+abbrev pub FMiddle : Domain → Evidence
+FMiddle P = Claim word_code project.tree-NodeId parse-fstring_middle P
+
+abbrev pub TMiddle : Domain → Evidence
+TMiddle P = Claim word_code project.tree-NodeId parse-tstring_middle P
+
+abbrev pub FFormat : Domain → Evidence
+FFormat P = Claim word_code project.tree-NodeId parse-fstring-format_spec P
+
+abbrev pub TFormat : Domain → Evidence
+TFormat P = Claim word_code project.tree-NodeId parse-tstring-format_spec P
+
+pub f_middle_model : (P : Domain) → Compare P parse-fstring_middle (middle field fm)
+f_middle_model P = compare P parse-fstring_middle (middle field fm) parse-fstring_middle_eq
+
+pub t_middle_model : (P : Domain) → Compare P parse-tstring_middle (middle interpolation tm)
+t_middle_model P = compare P parse-tstring_middle (middle interpolation tm) parse-tstring_middle_eq
+
+pub f_format_model : (P : Domain) → Compare P parse-fstring-format_spec (format field fm)
+f_format_model P = compare P parse-fstring-format_spec (format field fm) parse-fstring-format_spec_eq
+
+pub t_format_model : (P : Domain) → Compare P parse-tstring-format_spec (format nested tm)
+t_format_model P = compare P parse-tstring-format_spec (format nested tm) parse-tstring-format_spec_eq

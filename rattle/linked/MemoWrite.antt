@@ -1,0 +1,234 @@
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-len
+from ml.Aeneas.Std.Array.Array use Aeneas-Std-Array as Array, Aeneas-Std-Array-coded as Array-coded, Array-val,
+    Array-length, Array-length-eq, Array-set, Array-set_val_eq, Array-update, Array-update_spec
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, Aeneas-Std-Result-coded, uncurry
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-max, Usize-of_nat
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.NatLaws use ble_of_le, le_of_ble
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some,
+    ite, Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+from ml.SeedbedPython.FunsPart001 use memo_put, memo-index, encode_memo, extra-index, closed-2b3e25d67008 as two
+from ml.SeedbedPython.Types use MemoTable, MemoRow, MemoRow-coded, ExtraRow, ExtraRow-coded, MemoRow-proof_1,
+    ExtraRow-proof_1, MemoSlot as Slot, MemoSlot-coded as slot_code, Parser, Parser-coded as code,
+    Memoized, seedbed_python-parser-Memo as Memo
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Projection use parser-MemoTable as table, parser-MemoRow as base,
+    parser-ExtraRow as extra, parser-MemoSlot as slot, parser-Parser as state, parser-Memoized as rule,
+    parser-Memo as entry, many, optional
+from Rattle.seedbed_python.specs.Arena use vector_size, max64
+from Rattle.seedbed_python.specs.Computation use advance, complete
+from Rattle.seedbed_python.specs.Items use difference
+from Rattle.seedbed_python.specs.Memo use Writes, Located, Valid, no_panic, row, empty_row, blank,
+    direct, spill, reserve, index, index_bound, encode
+from Rattle.seedbed_python.specs.MemoSlots use memo_index_model
+from Rattle.seedbed_python.specs.MemoEncode use exact as encoded
+from Rattle.seedbed_python.specs.MemoExtra use exact as locate, code as location
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stack use set_path, pair, borrow, borrowed
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, inl, inr, ◌∷◌, []
+from native.Decide use dec_le, dec_lt
+from native.List use set, length, length-append, get_or, get_elem?-eq-get_or
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+mod _ (n : Count) where
+  abbrev Slots : Type 0
+  Slots = Array Slot n
+
+  abbrev slots : Coded Slots
+  slots = Array-coded ⦃cα = slot_code⦄
+
+  abbrev view : Slots → List rt.parser-MemoSlot
+  view a = many slot (Array-val ⦃cα = slot_code⦄ a)
+
+  abbrev change : Slots → Count → Slot → Run slots
+  change = Array-update ⦃cα = slot_code⦄
+
+  changed : (a : Slots) (i : Count) (x : Slot) → count i < count n →
+      Returns slots view (change a i x) (set (view a) (count i) (slot x))
+  changed a i x inside =
+      let m = Array-length ⦃cα = slot_code⦄ a in
+      let h = to_lt (count i) m (grind only (inside, Array-length-eq Slot slot_code n a)) in
+      let y = Array-set ⦃cα = slot_code⦄ a i x in
+      let r = complete slots (change a i x) (λ v. Eqᵖ Slots v y)
+          (Array-update_spec Slot slot_code n a i x (record { out = h })) in
+      let eq = ≡ᵖ_elim Slots slots r.0 y r.2 in
+      (r.0, r.1, set_path slot_code slot (Array-val ⦃cα = slot_code⦄ a) (count i) x ∙
+          sym (ap (many slot) (Array-set_val_eq Slot slot_code n a i x)) ∙ ap view (sym eq))
+
+abbrev short : Count
+short = Usize-of_nat 2 MemoRow-proof_1
+
+abbrev long : Count
+long = Usize-of_nat 12 ExtraRow-proof_1
+
+abbrev Op : Type 0
+Op = Run code
+
+abbrev done : Parser → Op
+done = returned ⦃cα = code⦄
+
+abbrev Expected : Op → rt.parser-Parser → Type 0
+Expected = Returns code state
+
+abbrev first : Parser → Count → Slot → MemoRow → (MemoRow → Vec MemoRow) → Op
+first s i x r back = bind ⦃cα = slots short⦄ ⦃cβ = code⦄ (change short r.slots i x)
+    (λ a. done (record s { memo = record s.memo { rows = back (record r { slots = a }) } }))
+
+abbrev local_write : Parser → Count → Count → Slot → Op
+local_write s p i x = bind ⦃cα = pair MemoRow-coded⦄ ⦃cβ = code⦄ (borrow MemoRow-coded s.memo.rows p)
+    (uncurry (first s i x))
+
+local_exact : (s : Parser) (p i : Count) (x : Slot) → count p < length (table s.memo).rows → count i < 2 →
+    Expected (local_write s p i x) (record (state s) { memo = direct (table s.memo) (count p) (count i) (slot x) })
+local_exact s p i x inside small =
+    let t = table s.memo in
+    let j = count p in
+    let b = borrowed MemoRow-coded base s.memo.rows p inside in
+    let r = b.0.0 in
+    let old : row t j ≡ base r = grind only (b.2, get_elem?-eq-get_or t.rows empty_row inside) in
+    let a = changed short r.slots i x small in
+    let next : MemoRow = record r { slots = a.0 } in
+    let u : MemoTable = record s.memo { rows = b.0.1 next } in
+    let eq = advance (pair MemoRow-coded) code _ b.0 (uncurry (first s i x)) b.1 ∙
+        advance (slots short) code _ a.0 (λ v. done (record s {
+            memo = record s.memo { rows = b.0.1 (record r { slots = v }) } })) a.1 in
+    let same : direct t j (count i) (slot x) ≡ table u =
+        let replace = λ (z : rt.parser-MemoRow). record z { slots = set z.slots (count i) (slot x) } in
+        let hit = ap replace old ∙ (λ k. record (base r) { slots = a.2 k }) in
+        λ k. record t { rows = (ap (set t.rows j) hit ∙ b.3 next) k } in
+    (record s { memo = u }, eq, λ k. record (state s) { memo = same k })
+
+abbrev replace_extra : Parser → MemoTable → Slot → ExtraRow → (ExtraRow → Vec ExtraRow) → Count → Op
+replace_extra s t x r back k = bind ⦃cα = slots long⦄ ⦃cβ = code⦄ (change long r.slots k x)
+    (λ a. done (record s { memo = record t { extra = back (record { slots = a }) } }))
+
+abbrev later : Parser → MemoTable → Count → Slot → ExtraRow → (ExtraRow → Vec ExtraRow) → Op
+later s t i x r back = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} i two)
+    (replace_extra s t x r back)
+
+abbrev write : Parser → Count → Slot → Maybe Count → MemoTable → Op
+write s i x o t = elim o [
+  | none ↦ done (record s { memo = t })
+  | some j ↦ bind ⦃cα = pair ExtraRow-coded⦄ ⦃cβ = code⦄ (borrow ExtraRow-coded t.extra j) (uncurry (later s t i x))
+]
+
+extra_exact : (s : Parser) (i : Count) (x : Slot) (j : Count) (t : MemoTable) →
+    count j < length (table t).extra → 2 ≤ count i → count i < 14 →
+    Expected (write s i x (some j) t) (record (state s) { memo = spill (table t) (count j) (count i) (slot x) })
+extra_exact s i x j t inside lower upper =
+    let m = table t in
+    let n = count j in
+    let b = borrowed ExtraRow-coded extra t.extra j inside in
+    let r = b.0.0 in
+    let old : get_or m.extra n blank ≡ extra r = grind only (b.2, get_elem?-eq-get_or m.extra blank inside) in
+    let k = difference i two lower in
+    let a = changed long r.slots k.0 x (grind only (lower, upper, k.2)) in
+    let next : ExtraRow = record { slots = a.0 } in
+    let u : MemoTable = record t { extra = b.0.1 next } in
+    let eq = advance (pair ExtraRow-coded) code _ b.0 (uncurry (later s t i x)) b.1 ∙
+        advance index_code code _ k.0 (replace_extra s t x r b.0.1) k.1 ∙
+        advance (slots long) code _ a.0 (λ v. done (record s {
+            memo = record t { extra = b.0.1 (record { slots = v }) } })) a.1 in
+    let path = (λ h. set (old h).slots (k.2 h) (slot x)) ∙ a.2 in
+    let values = ap (set m.extra n) (λ h. record { slots = path h }) ∙ b.3 next in
+    (record s { memo = u }, eq, λ h. record (state s) { memo = record m { extra = values h } })
+
+abbrev pub Writable : rt.parser-MemoTable → ℕ → rt.parser-Memoized → Type 0
+Writable t p w = p < length t.rows → 2 ≤ index w →
+    (length t.extra < Usize-max) × ((row t p).extra ≤ length t.extra)
+
+pub writable : (t : rt.parser-MemoTable) (p : ℕ) (w : rt.parser-Memoized) → Valid t → Writable t p w
+writable t p w ok inside _ =
+    let bound : length t.extra ≤ 4294967295 = grind only (no_panic t p ok) in
+    (grind only (bound, max64), ok.bounds p inside)
+
+mod _ (s : Parser) (p : Count) (w : Memoized) (e : Memo) (new : rt.parser-Parser)
+    (safe : Writable (table s.memo) (count p) (rule w))
+    (h : Writes (state s) new (count p) (rule w) (entry e)) where
+  located : (i : Count) (x : Slot) (o : Maybe Count) (t : MemoTable) →
+      count p < length (table s.memo).rows → 2 ≤ count i →
+      index (rule w) ≡ count i → encode (entry e) ≡ slot x →
+      Located (table s.memo) (table t) (count p) (optional count o) → Expected (write s i x o t) new
+  located i x none t inside large ix value loc =
+      let written = (h.3 inside).1 (grind only (large, ix)) in
+      (record s { memo = t }, refl, grind only (h.0, h.1, written, loc))
+  located i x (some j) t inside large ix value loc =
+      let bound = (safe inside (grind only (large, ix))).1 in
+      let written = (h.3 inside).1 (grind only (large, ix)) in
+      let size = length-append (table s.memo).extra [ blank ] in
+      let hit = extra_exact s i x j t (grind only (bound, loc, size)) large (grind only (ix, index_bound (rule w))) in
+      let eq : new.memo ≡ spill (table t) (count j) (count i) (slot x) = grind only (written, loc, ix, value) in
+      (hit.0, hit.1, (λ k. record { tokens = h.0 k; arena = h.1 k; memo = eq k }) ∙ hit.2)
+
+  abbrev indirect : Count → Slot → Op
+  indirect i x = bind ⦃cα = location⦄ ⦃cβ = code⦄ (extra-index s.memo p) (uncurry (write s i x))
+
+  abbrev choose : Count → Slot → Op
+  choose i x = ite (Nat-Ltᵖ (count i) 2) ⦃h = Nat-dec_lt (count i) 2⦄ (local_write s p i x) (indirect i x)
+
+  abbrev store : Count → Op
+  store i = bind ⦃cα = slot_code⦄ ⦃cβ = code⦄ (encode_memo e) (choose i)
+
+  inside_exact : count p < length (table s.memo).rows →
+      Expected (bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (memo-index w) store) new
+  inside_exact inside =
+      let i = memo_index_model (rule w) _ refl w refl in
+      let x = encoded e in
+      let start = advance index_code code _ i.0 store i.1 ∙ advance slot_code code _ x.0 (choose i.0) x.1 in
+      let n = count i.0 in
+      let q = Nat-Ltᵖ n 2 in
+      let d = Nat-dec_lt n 2 in
+      let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+      elim (dec_lt n 2) [
+        | yes small ↦
+            let branch = ite-eq_left q d (to_lt n 2 small) Op c (local_write s p i.0 x.0) (indirect i.0 x.0) in
+            let same = (h.3 inside).0 (grind only (i.2, small)) in
+            let a = local_exact s p i.0 x.0 inside small in
+            let eq : new.memo ≡ direct (table s.memo) (count p) n (slot x.0) = grind only (same, i.2, x.2) in
+            (a.0, start ∙ branch ∙ a.1, (λ k. record { tokens = h.0 k; arena = h.1 k; memo = eq k }) ∙ a.2)
+        | no large ↦
+            let branch = ite-eq_right q d (λ y. large (from_lt n 2 y)) Op c (local_write s p i.0 x.0) (indirect i.0 x.0) in
+            let z = locate s.memo p inside (safe inside (grind only (i.2, large))).0 in
+            let eq = advance location code _ z.0 (uncurry (write s i.0 x.0)) z.1 in
+            let a = located i.0 x.0 z.0.0 z.0.1 inside (grind only large) i.2 x.2 z.2 in
+            (a.0, start ∙ branch ∙ eq ∙ a.1, a.2)
+      ]
+
+  pub exact : Expected (memo_put s p w e) new
+  exact =
+      let n = count (Vec-len ⦃cα = MemoRow-coded⦄ s.memo.rows) in
+      let j = count p in
+      let len = vector_size MemoRow-coded base s.memo.rows in
+      let op = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (memo-index w) store in
+      let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+      elim (dec_le n j) [
+        | yes past ↦
+            let branch = ite-eq_left (Nat-Leᵖ n j) (Nat-dec_le n j)
+                (Nat-le_of_ble-eq_true n j (ble_of_le past)).out Op c (done s) op in
+            let eq = h.2 (grind only (len, past)) in
+            (s, branch, λ k. record { tokens = h.0 k; arena = h.1 k; memo = eq k })
+        | no within ↦
+            let branch = ite-eq_right (Nat-Leᵖ n j) (Nat-dec_le n j)
+                (λ v. within (le_of_ble n j (Nat-ble-eq_true_of_le n j (record { out = v })))) Op c (done s) op in
+            let a = inside_exact (grind only (len, within)) in
+            (a.0, branch ∙ a.1, a.2)
+      ]
+
+abbrev pub Put : rt.parser-Parser → rt.parser-Parser → ℕ → rt.parser-Memoized → rt.parser-Memo → Type 0
+Put old new j r v = (s : Parser) (p : Count) (w : Memoized) (e : Memo) →
+    old ≡ state s → j ≡ count p → r ≡ rule w → v ≡ entry e → Expected (memo_put s p w e) new
+
+pub memo_put_model : (old new : rt.parser-Parser) (j : ℕ) (r : rt.parser-Memoized) (v : rt.parser-Memo) →
+    Writes old new j r v → length old.memo.extra < 18446744073709551615 →
+    (j < length old.memo.rows → 2 ≤ index r → (row old.memo j).extra ≤ length old.memo.extra) → Put old new j r v
+memo_put_model old new j r v h room bounded s p w e st pos name value =
+    let safe : Writable old.memo j r = λ inside large. (grind only (room, max64), bounded inside large) in
+    exact s p w e new (coe 0 1 (i. Writable (st i).memo (pos i) (name i)) safe)
+        (coe 0 1 (i. Writes (st i) new (pos i) (name i) (value i)) h)

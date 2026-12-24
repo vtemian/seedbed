@@ -1,0 +1,58 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-val, Vec-len, Vec-len_val, Vec-push, Vec-push-proof_1
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Result-fail,
+    Error-maximum_size_exceeded-con, vis_not_ok
+from ml.Aeneas.Std.Scalar.Core use Usize-max, Aeneas-Std-U32-max
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-add, Nat-ble
+from ml.Base.Prop use El
+from ml.Init.Prelude use dite', inst_decidable_eq_bool, Bool-or, List-length
+from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-push as push
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use vector_size
+from Rattle.seedbed_python.specs.Emission use Room, Push
+from Rattle.seedbed_python.specs.Setup use from_lt
+from Rattle.seedbed_python.specs.Storage use count, Count
+from Rattle.seedbed_python.specs.Trace use Run, split, OnReturn, exact
+from std.Path use refl, ◌≡◌
+
+allowed : {A : Type 0} (a : Coded A) (b : Bool) (k : El (Eqᵖ Bool b true) → Run a) (w : A) →
+    dite' (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ k
+        (λ _. Result-fail ⦃cα = a⦄ Error-maximum_size_exceeded-con) ≡ returned ⦃cα = a⦄ w → El (Eqᵖ Bool b true)
+allowed a true k w eq = ≡ᵖ_intro Bool true true refl
+allowed {A} a false k w eq = absurd (vis_not_ok A a w _ _ eq)
+
+pub push_room : {A : Type 0} (a : Coded A) (v : Vec A) (x : A) (w : Vec A) →
+    Vec-push ⦃cα = a⦄ v x ≡ returned ⦃cα = Vec-coded ⦃cα = a⦄⦄ w → count (Vec-len ⦃cα = a⦄ v) < Usize-max
+unfolding Vec-push
+push_room {A} a v x w eq =
+    let n = List-length (Vec-val ⦃cα = a⦄ v) in
+    let m = Nat-add n 1 in
+    let test = Bool-or (Nat-ble m Aeneas-Std-U32-max) (Nat-ble m Usize-max) in
+    let h = allowed (Vec-coded ⦃cα = a⦄) test _ w eq in
+    let p = from_lt n Usize-max (Vec-push-proof_1 A a v h).out in
+    grind only (p, Vec-len_val A a v)
+
+pub token_room : (s : model.Lexer) (k : model.TokenKind) (i j : Count) (z : model.Lexer) →
+    push s k i j ≡ returned ⦃cα = model.Lexer-coded⦄ z → Room (project.lexer-Lexer s)
+token_room s k i j z eq =
+    let token : model.Token = record { kind = k; range = record { start = i; end = j } } in
+    let q = split model.closed-edbd47e961e3 model.Lexer-coded (Vec-push ⦃cα = model.Token-coded⦄ s.tokens token)
+        (λ v. returned ⦃cα = model.Lexer-coded⦄ (record s { tokens = v })) z eq in
+    let small = push_room model.Token-coded s.tokens token q.0 q.1 in
+    grind only (small, vector_size model.Token-coded project.token-Token s.tokens)
+
+pub pushed : (old new : rt.lexer-Lexer) (kind : rt.token-TokenKind) (start end : ℕ) →
+    Push old new kind start end → (s : model.Lexer) (k : model.TokenKind) (i j : Count) →
+    old ≡ project.lexer-Lexer s → kind ≡ project.token-TokenKind k → start ≡ count i → end ≡ count j →
+    OnReturn model.Lexer-coded project.lexer-Lexer (push s k i j) new
+unfolding Push
+pushed old new kind start end h s k i j same tag left right z eq =
+    let room : Room old = grind only (same, token_room s k i j z eq) in
+    exact model.Lexer-coded project.lexer-Lexer (push s k i j) new
+        (h room s k i j same tag left right) z eq

@@ -1,0 +1,255 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌-◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-of_nat
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite, inst_decidable_eq_bool
+from ml.Proofs.Parser.Expression use expression-raw-eq_def, parse-expression-eq_def
+from ml.Proofs.Parser.FirstRound use memo_dispatch-eq_def
+from ml.SeedbedPython.FunsPart001 use expression-raw-proof_1, closing_delimiter, can_try_primary, ends_expression
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart024 use expression-raw, expression_full, parse-primary
+from ml.SeedbedPython.Types use Memoized-expression-con as key
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Match, NativeStep, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Rule
+from Rattle.seedbed_python.specs.ColdMemo use Saved
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.Guards use Model-closing_delimiter as Close, Model-can_try_primary as Try,
+    Model-ends_expression as End
+from Rattle.seedbed_python.specs.Items use difference
+from Rattle.seedbed_python.specs.KeywordRules use miss
+use Rattle.seedbed_python.specs.Conditional as cond
+use Rattle.seedbed_python.specs.LambdaExpr as lamb
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.PrimaryEntry use From as parse_primary, Starting as CanStart
+from Rattle.seedbed_python.specs.DisplayInput use Allowed, Later
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, Outcome, chain, attempt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+use Rattle.seedbed_python.specs.TargetInput as targets
+from Rattle.seedbed_python.specs.Trace use Run as Pure
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev select : Run match_code → Run match_code → Bool → Run match_code
+select left right b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ left right
+
+abbrev decide : Pure Bool-coded → Run match_code → Run match_code → Run match_code
+decide op left right = bind ⦃cα = Bool-coded⦄ ⦃cβ = state_code step_code⦄ op (select left right)
+
+choose : (op : Pure Bool-coded) (left right : Run match_code) (v : Bool) (new : Parser) (r : NativeStep) →
+    Returns Bool-coded (λ a. a) op v → Agrees match_code hit (select left right v) r new →
+    Agrees match_code hit (decide op left right) r new
+choose op left right v new r t h = (h.0, follow Bool-coded (state_code step_code) op v (select left right) h.0
+    (t.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym t.2)) h.1, h.2)
+
+abbrev kept : Match → model.Parser → Run match_code
+kept v s = returned ⦃cα = state_code step_code⦄ (success v, s)
+
+abbrev resume : Bytes → Count → Count → Match → model.Parser → Run match_code
+resume src p b v s = elim v as (λ _. Run match_code) [
+  | none ↦ expression_full src s p b
+  | some z ↦ decide (ends_expression s z.end) (kept v s) (expression_full src s p b)
+]
+
+abbrev cost : Count
+cost = Usize-of_nat 14 expression-raw-proof_1
+
+abbrev shortcut : Rule
+shortcut src s p b = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} b cost)
+    (λ q. attempt match_code match_code (resume src p b) (parse-primary src s p q))
+
+abbrev open_expr : Rule
+open_expr src s p b = decide (can_try_primary s p b) (shortcut src s p b) (expression_full src s p b)
+
+mod _ (P : Domain × Domain) (level : ℕ) (xs : List ℕ) (old : Parser) (i d : ℕ) where
+  abbrev Retry : Parser → Option Hit → Type 0
+  Retry mid None = lamb.Enabled P.0 xs mid i d
+  Retry mid (Some z) = End mid z.end false → lamb.Enabled P.0 xs mid i d
+
+  abbrev Available : Type 0
+  Available = CanStart (Allowed P level) (Later P level) xs old i (d - 14) × ((mid : Parser) (m : Option Hit) →
+      Exact parse-primary xs old mid i (d - 14) (Ok m) → Retry mid m)
+
+  abbrev pub Need : Type 0
+  Need = Close old i d false → (Try old i d false → lamb.Enabled P.0 xs old i d) × (Try old i d true → Available)
+
+  mod _ (new : Parser) (r : NativeStep) where
+    abbrev Fallback : Parser → Type 0
+    Fallback mid = (last : Parser) × (last ≡ mid) × lamb.Full P.0 xs last new i d r
+
+    retry : (mid : Parser) → Fallback mid → lamb.Full P.0 xs mid new i d r
+    retry mid h = subst (λ u. lamb.Full P.0 xs u new i d r) h.1 h.2
+
+    abbrev Next : Parser → Option Hit → Type 0
+    Next mid None = Fallback mid
+    Next mid (Some z) = (End mid z.end true × (r ≡ Ok (Some z)) × (new ≡ mid)) ⊎
+        (End mid z.end false × Fallback mid)
+
+    abbrev Attempt : Type 0
+    Attempt = (14 ≤ d) × (mid : Parser) × (v : NativeStep) × parse_primary (Allowed P level) (Later P level) xs old mid i (d - 14) v ×
+        Outcome mid new r (Next mid) v
+
+    abbrev Open : Type 0
+    Open = (Try old i d true × Attempt) ⊎ (Try old i d false × Fallback old)
+
+    abbrev Path : Type 0
+    Path = (Close old i d true × Miss old new r) ⊎ (Close old i d false × Open)
+
+    mod _ (src : Bytes) (s : model.Parser) (p b : Count) (bytes : xs ≡ source src) (same : old ≡ project.parser-Parser s)
+        (pos : i ≡ count p) (budget : d ≡ count b) where
+      after : (mid : Parser) (v : Match) (t : model.Parser) → mid ≡ project.parser-Parser t →
+          Next mid (hit v) × Retry mid (hit v) → Agrees match_code hit (resume src p b v t) r new
+      unfolding End
+      after mid none t eq h = retry mid h.0 h.1 src t p b bytes eq pos budget
+      after mid (some z) t eq h =
+          let check = choose (ends_expression t z.end) (kept (some z) t) (expression_full src t p b) in
+          elim h.0 [
+            | inl stop ↦ check true new r (stop.0 t z.end eq refl)
+                ((success (some z), t), refl, λ j. (stop.1 j, (stop.2 ∙ eq) j))
+            | inr more ↦ check false new r (more.0 t z.end eq refl)
+                (retry mid more.1 (h.1 more.0) src t p b bytes eq pos budget)
+          ]
+
+      take : Attempt → Available → Agrees match_code hit (shortcut src s p b) r new
+      take a permitted =
+          let q = difference b cost (grind only (a.0, budget)) in
+          let first = a.3 permitted.0 in
+          let C = λ (m : Option Hit). Next a.1 m × Retry a.1 m in
+          let pass = Passed C r new a.1 in
+          let ok : pass a.2 = elim a.4 [
+            | inl failure ↦ subst pass (sym failure.1) (failure.2, failure.3)
+            | inr matched ↦ elim matched [
+                | inl missed ↦ subst pass (sym missed.0) (missed.1, permitted.1 a.1 None
+                    (subst (Exact parse-primary xs old a.1 i (d - 14)) missed.0 first))
+                | inr result ↦ subst pass (sym result.1) (result.2, permitted.1 a.1 (Some result.0)
+                    (subst (Exact parse-primary xs old a.1 i (d - 14)) result.1 first))
+              ]
+          ] in
+          let op = λ (u : Count). attempt match_code match_code (resume src p b) (parse-primary src s p u) in
+          let h = chain match_code match_code (resume src p b) hit hit a.1 new r C (parse-primary src s p q.0)
+              a.2 (first src s p q.0 bytes same pos ((λ j. budget j - 14) ∙ q.2)) ok (after a.1) in
+          (h.0, follow index_code (state_code step_code) _ q.0 op h.0 q.1 h.1, h.2)
+
+      opened : Open → (Try old i d false → lamb.Enabled P.0 xs old i d) × (Try old i d true → Available) →
+          Agrees match_code hit (open_expr src s p b) r new
+      unfolding Try
+      opened h ready =
+          let test = choose (can_try_primary s p b) (shortcut src s p b) (expression_full src s p b) in
+          elim h [
+            | inl use_fast ↦ test true new r (use_fast.0 s p b same pos budget) (take use_fast.1 (ready.1 use_fast.0))
+            | inr full ↦ test false new r (full.0 s p b same pos budget)
+                (retry old full.1 (ready.0 full.0) src s p b bytes same pos budget)
+          ]
+
+      run : Path → Need → Agrees match_code hit (expression-raw src s p b) r new
+      unfolding Close
+      run h ready =
+          let test = choose (closing_delimiter s p b) (miss s) (open_expr src s p b) in
+          let ans : Agrees match_code hit (decide (closing_delimiter s p b) (miss s) (open_expr src s p b)) r new =
+              elim h [
+                | inl stop ↦ test true new r (stop.0 s p b same pos budget) (absent s new r (stop.1.0, stop.1.1 ∙ same))
+                | inr go ↦ test false new r (go.0 s p b same pos budget) (opened go.1 (ready go.0))
+              ] in
+          (ans.0, expression-raw-eq_def src s p b ∙ ans.1, ans.2)
+
+abbrev pair : ℕ → Domain × targets.Family → Domain × Domain
+pair n v = (v.0, targets.targets (targets.elements n v.1))
+
+abbrev pub layers : ℕ → Domain × targets.Family
+layers zero = ((λ xs old i d. d ≡ 0), targets.base)
+layers (suc n) =
+    let v = layers n in
+    let P = pair n v in
+    (memo.Enabled key (Need P n), targets.advance P n v.1)
+
+abbrev pub roll : ℕ → Domain
+roll n = (layers n).0
+
+abbrev pub inputs : ℕ → Domain × Domain
+inputs n = pair n (layers n)
+
+abbrev pub Condition : Evidence
+Condition xs old new i d r = (n : ℕ) → cond.Conditional (roll n) xs old new i d r
+
+pub conditional_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (cond.entry (roll n)).2 xs old new i d r) → Condition xs old new i d r
+conditional_model xs old new i d r h n = cond.conditional_model (roll n) xs old new i d r (h n)
+
+abbrev pub Lambda : Evidence
+Lambda xs old new i d r = (n : ℕ) → lamb.Lambda (roll n) xs old new i d r
+
+pub lambda_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (lamb.entry (roll n)).2 xs old new i d r) → Lambda xs old new i d r
+lambda_model xs old new i d r h n = lamb.lambda_model (roll n) xs old new i d r (h n)
+
+abbrev pub Complete : Evidence
+Complete xs old new i d r = (n : ℕ) → lamb.Full (roll n) xs old new i d r
+
+pub full_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (lamb.full (roll n)).2 xs old new i d r) → Complete xs old new i d r
+full_model xs old new i d r h n = lamb.full_model (roll n) xs old new i d r (h n)
+
+abbrev pub Raw : Evidence
+Raw xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId expression-raw (Need (inputs n) n) xs old new i d r
+
+pub raw_expression_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → Path (inputs n) n xs old i d new r) → Raw xs old new i d r
+raw_expression_model xs old new i d r h n ready src s p b bytes same pos budget =
+    run (inputs n) n xs old i d new r src s p b bytes same pos budget (h n) ready
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev pub Dispatch : memo.Contract
+Dispatch xs old new i d name r = (n : ℕ) → memo.Dispatch key (Need (inputs n) n) xs old new i d name r
+
+pub dispatch_expr : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
+    (r : NativeStep) → (name ≡ project.parser-Memoized key → Raw xs old new i d r) →
+    Dispatch xs old new i d name r
+dispatch_expr xs old new i d name r h n =
+    memo.dispatch key (Need (inputs n) n) expression-raw (λ j src s p b. memo_dispatch-eq_def src s p b key j)
+        xs old new i d name r (λ eq. h eq n)
+
+abbrev pub Lookup : memo.Contract
+Lookup xs old new i d name r = (n : ℕ) → memo.Lookup key (Need (inputs n) n) xs old new i d name r
+
+pub lookup_expr : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e →
+    ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+        Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
+lookup_expr xs old new i d name r e read saved h n =
+    memo.lookup key (Need (inputs n) n) xs old new i d name r e read saved (λ fresh.
+        let a = h fresh in (a.0, a.1, a.2 n, a.3))
+
+abbrev pub Enabled : Domain
+Enabled xs old i d = (n : ℕ) × roll n xs old i d
+
+abbrev pub Expression : Evidence
+Expression xs old new i d r = (n : ℕ) → roll n xs old i d → Exact parse-expression xs old new i d r
+
+pub parse_expr : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (memo.entry key (Need (inputs n) n)).2 xs old new i d r) → Expression xs old new i d r
+parse_expr xs old new i d r h zero exhausted =
+    memo.parse key (Need (inputs zero) zero) parse-expression (λ j src s p b. parse-expression-eq_def src s p b j)
+        xs old new i d r (h zero) (λ n eq. absurd (grind only (exhausted, eq)))
+parse_expr xs old new i d r h (suc n) ready =
+    memo.parse key (Need (inputs n) n) parse-expression (λ j src s p b. parse-expression-eq_def src s p b j)
+        xs old new i d r (h n) ready

@@ -1,0 +1,210 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-deref, Vec-new, Vec-val, Vec-property
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.SliceDef use Slice-from_val
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use make-arguments, empty-arguments, pair_names, pair-optional-defaults, add-list,
+    seedbed_python-parser-lambda-finish-parameters as finish_lambda
+from ml.SeedbedPython.FunsPart022 use seedbed_python-parser-parameter-finish-parameters as finish_parameters
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use Add, follow, wrap, finish_from_id, NativeStep, match_code
+from Rattle.seedbed_python.specs.Arena use word_code, Native, vector
+from Rattle.seedbed_python.specs.ArgumentValues use Parts
+from Rattle.seedbed_python.specs.Collect use Names, Defaults, Slots
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Extend use Extend, code
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, deref, hit
+from Rattle.seedbed_python.specs.ListActions use Model-add_list, Model-add_optional_list
+from Rattle.seedbed_python.specs.Lists use Add as ListAdd
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.Setup use nil
+from Rattle.seedbed_python.specs.SlashArguments use Split, both, read, borrowed
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use Run as Pure
+from RattleGenerated.Prelude use Result, List, Option, Some, None
+from std.List use []
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Id : Type 0
+Id = Option rt.tree-NodeId
+
+abbrev opt : Coded (Maybe Word)
+opt = Option-coded ⦃cα = word_code⦄
+
+abbrev slots : Coded (Vec (Maybe Word))
+slots = Vec-coded ⦃cα = opt⦄
+
+abbrev view : Maybe Word → Id
+view = project.optional project.tree-NodeId
+
+abbrev Star : Type 0
+Star = Maybe Word × (Vec Word × (Vec (Maybe Word) × Maybe Word))
+
+abbrev star_code : Coded Star
+star_code = Prod-coded (Maybe Word) ⦃cα = opt⦄ _ ⦃cβ = Prod-coded (Vec Word) ⦃cα = code⦄ _
+    ⦃cβ = Prod-coded (Vec (Maybe Word)) ⦃cα = slots⦄ (Maybe Word) ⦃cβ = opt⦄⦄⦄
+
+abbrev Fields : Type 0
+Fields = Id × Nodes × List Id × Id
+
+abbrev fields : Star → Fields
+fields v = (view v.0, values v.1.0, vector opt view v.1.1.0, view v.1.1.1)
+
+abbrev star : Maybe model.StarEtc → Pure star_code
+star x = elim x [
+  | none ↦ returned ⦃cα = star_code⦄ (none, (empty, (Vec-new (Maybe Word) ⦃cα = opt⦄, none)))
+  | some z ↦ let xs = read z.kwonlyargs in
+      bind ⦃cα = code⦄ ⦃cβ = star_code⦄ (pair_names xs) (λ ns.
+      bind ⦃cα = slots⦄ ⦃cβ = star_code⦄ (pair-optional-defaults xs) (λ ds.
+          returned ⦃cα = star_code⦄ (z.vararg, (ns, (ds, z.kwarg)))))
+  ]
+
+abbrev Cases : Fields → Option rt.parser-StarEtc → Type 0
+Cases f None = (f.0 ≡ None) × (f.1 ≡ []) × (f.2 ≡ []) × (f.3 ≡ None)
+Cases f (Some z) = (f.0 ≡ z.vararg) × Names z.kwonlyargs f.1 × Slots z.kwonlyargs f.2 × (f.3 ≡ z.kwarg)
+
+star_model : (x : Maybe model.StarEtc) (f : Fields) → Cases f (project.optional project.parser-StarEtc x) →
+    Returns star_code fields (star x) f
+star_model none f h =
+    ((none, (empty, (Vec-new (Maybe Word) ⦃cα = opt⦄, none))), refl,
+        λ i. (h.0 i, (h.1 ∙ empty_eq) i, (h.2 ∙ nil opt view) i, h.3 i))
+star_model (some z) f h =
+    let xs = read z.kwonlyargs in
+    let ns = h.1 xs (borrowed z.kwonlyargs) in
+    let ds = h.2 xs (borrowed z.kwonlyargs) in
+    ((z.vararg, (ns.0, (ds.0, z.kwarg))), follow code star_code _ ns.0 _ _ ns.1
+        (advance slots star_code _ ds.0 _ ds.1), λ i. (h.0 i, ns.2 i, ds.2 i, h.3 i))
+
+abbrev Goal : Type 1
+Goal = Parser → Parser → Native → Type 0
+
+abbrev Save : Nodes → (rt.tree-NodeList → Goal) → Goal
+Save xs next old new r = (mid : Parser) × (v : Result rt.tree-NodeList rt.error-ParseError) ×
+    Model-add_list old mid xs v × Passed (λ y. next y mid new r) r new mid v
+
+write : (v : Vec Word) (s : model.Parser) (k : model.NodeList → model.Parser → Run word_code)
+    (xs : Nodes) (next : rt.tree-NodeList → Goal) (old new : Parser) (r : Native) →
+    old ≡ project.parser-Parser s → xs ≡ values v → (h : Save xs next old new r) →
+    ((x : model.NodeList) (t : model.Parser) → h.0 ≡ project.parser-Parser t →
+        next (project.tree-NodeList x) h.0 new r → Agrees word_code project.tree-NodeId (k x t) r new) →
+    Agrees word_code project.tree-NodeId
+        (attempt model.NodeList-coded word_code k (add-list s (Vec-deref ⦃cT = word_code⦄ v))) r new
+unfolding ListAdd
+write v s k xs next old new r same items h tail =
+    chain model.NodeList-coded word_code k project.tree-NodeList project.tree-NodeId h.0 new r
+        (λ y. next y h.0 new r) _ h.1 (h.2 s _ same (items ∙ deref v)) h.3 tail
+
+abbrev Args : Type 0
+Args = rt.parser-action-ArgumentParts
+
+abbrev Ids : Type 0
+Ids = rt.tree-NodeList
+
+abbrev Done : ℕ → ℕ → Ids → Ids → Ids → Fields → Ids → Parser → Parser → Native → rt.tree-OptionalNodeList → Type 0
+Done i j a b d f c mid new r z = Add mid new (rt.tree-NodeKind.Arguments (record { posonlyargs = a; args = b;
+    vararg = f.0; kwonlyargs = c; kw_defaults = z; kwarg = f.3; defaults = d })) i j r
+
+abbrev Build : ℕ → ℕ → Ids → Ids → Ids → Fields → Ids → Goal
+Build i j a b d f c old new r =
+    (mid : Parser) × (v : Result rt.tree-OptionalNodeList rt.error-ParseError) × Model-add_optional_list old mid f.2 v ×
+    Passed (Done i j a b d f c mid new r) r new mid v
+
+abbrev Keyword : Args → ℕ → ℕ → Ids → Ids → Ids → Goal
+Keyword parts i j a b d h l z =
+    (f : Fields) × ((v : Option rt.parser-StarEtc) × (parts.star_etc ≡ v) × Cases f v) ×
+    Save f.1 (Build i j a b d f) h l z
+
+abbrev Defaulted : Args → ℕ → ℕ → Nodes → Ids → Ids → Goal
+Defaulted parts i j prior a b u w y =
+    (ds : Nodes) × Defaults parts.names_with_default ds × (ys : Nodes) × Extend prior ds ys ×
+    Save ys (Keyword parts i j a b) u w y
+
+abbrev Positional : Args → ℕ → ℕ → Nodes → Ids → Goal
+Positional parts i j prior a s t out =
+    (ns : Nodes) × Names parts.names_with_default ns × (xs : Nodes) × Extend parts.plain_names ns xs ×
+    Save xs (Defaulted parts i j prior a) s t out
+
+abbrev Calls : Args → ℕ → ℕ → Goal
+Calls parts i j old new r =
+    (q : Nodes × Nodes) × Split parts.slash_without_default parts.slash_with_default q ×
+    Save q.0 (Positional parts i j q.1) old new r
+
+abbrev pub Make : Parser → Parser → Args → ℕ → ℕ → Native → Type 0
+Make old new parts i j r = (s : model.Parser) (v : model.ArgumentParts) (p e : Count) → old ≡ project.parser-Parser s →
+    parts ≡ project.parser-action-ArgumentParts v → i ≡ count p → j ≡ count e →
+    Agrees word_code project.tree-NodeId (make-arguments s v p e) r new
+
+pub make_arguments_model : (old new : Parser) (parts : Args) (i j : ℕ) (r : Native) →
+    Calls parts i j old new r → Make old new parts i j r
+unfolding ListAdd Add
+make_arguments_model old new parts i j r calls s v p e same args start end =
+    let h = subst (λ u. Calls u i j old new r) args calls in
+    let ns = v.names_with_default in
+    let ps = project.parser-action-ArgumentParts v in
+    let ids = project.tree-NodeList in
+    with_value both (λ t. (values t.0, values t.1)) word_code project.tree-NodeId _ _ h.0 r new
+        (h.1 v.slash_without_default v.slash_with_default refl refl) (λ q eq.
+    write q.0 s _ h.0.0 (Positional ps i j h.0.1) old new r same (λ u. (eq u).0) h.2 (λ a s1 same1 g.
+    with_value code values word_code project.tree-NodeId _ _ g.0 r new (g.1 (read ns) (borrowed ns)) (λ names names_eq.
+    with_value code values word_code project.tree-NodeId _ _ g.2 r new
+        (g.3.1 v.plain_names _ refl (names_eq ∙ deref names)) (λ xs xs_eq.
+    write xs s1 _ g.2 (Defaulted ps i j h.0.1 (ids a)) _ new r same1 xs_eq g.4 (λ b s2 same2 l.
+    with_value code values word_code project.tree-NodeId _ _ l.0 r new (l.1 (read ns) (borrowed ns)) (λ ds ds_eq.
+    with_value code values word_code project.tree-NodeId _ _ l.2 r new
+        (l.3.1 q.1 _ (λ u. (eq u).1) (ds_eq ∙ deref ds)) (λ ys ys_eq.
+    write ys s2 _ l.2 (Keyword ps i j (ids a) (ids b)) _ new r same2 ys_eq l.4 (λ d s3 same3 z.
+    with_value star_code fields word_code project.tree-NodeId _ _ z.0 r new
+        (star_model v.star_etc z.0 (subst (Cases z.0) (sym z.1.1) z.1.2)) (λ f f_eq.
+    write f.1.0 s3 _ z.0.1 (Build i j (ids a) (ids b) (ids d) z.0) _ new r same3 (λ u. (f_eq u).1) z.2 (λ c s4 same4 y.
+        let w = f.1.1.0 in
+        let borrow = sym (ap (project.many view) (Slice-from_val (Maybe Word) opt
+            (Vec-val ⦃cα = opt⦄ w) (Vec-property (Maybe Word) opt w))) in
+        let last = y.2 s4 (Vec-deref ⦃cT = opt⦄ w) same4 ((λ u. (f_eq u).2) ∙ borrow) in
+        chain model.OptionalNodeList-coded word_code _ project.tree-OptionalNodeList project.tree-NodeId
+            y.0 new r (Done i j (ids a) (ids b) (ids d) z.0 (ids c) y.0 new r) _ y.1 last y.3 (λ x t at finish.
+                finish t (model.NodeKind-Arguments-con (record { posonlyargs = a; args = b; vararg = f.0;
+                    kwonlyargs = c; kw_defaults = x; kwarg = f.1.1.1; defaults = d })) p e at
+                    (λ u. rt.tree-NodeKind.Arguments (record { posonlyargs = project.tree-NodeList a;
+                        args = project.tree-NodeList b; vararg = (f_eq u).0; kwonlyargs = project.tree-NodeList c;
+                        kw_defaults = project.tree-OptionalNodeList x; kwarg = (f_eq u).3; defaults = project.tree-NodeList d }))
+                    start end)))))))))))
+
+abbrev pub Empty : Parser → Parser → ℕ → Native → Type 0
+Empty old new i r = (s : model.Parser) (p : Count) → old ≡ project.parser-Parser s → i ≡ count p →
+    Agrees word_code project.tree-NodeId (empty-arguments s p) r new
+
+pub empty_arguments_model : (old new : Parser) (i : ℕ) (r : Native) (x : Args) →
+    Parts x → Make old new x i i r → Empty old new i r
+empty_arguments_model old new i r x parts make s p same pos =
+    with_value model.ArgumentParts-coded project.parser-action-ArgumentParts word_code project.tree-NodeId _ _ x r new
+        parts (λ v eq. make s v p p same eq pos pos)
+
+abbrev Operation : Type 0
+Operation = model.Parser → model.ArgumentParts → Count → Count → Run match_code
+
+abbrev Finish : Operation → Parser → Parser → Args → ℕ → ℕ → NativeStep → Type 0
+Finish op old new parts i j r = (s : model.Parser) (v : model.ArgumentParts) (p e : Count) → old ≡ project.parser-Parser s →
+    parts ≡ project.parser-action-ArgumentParts v → i ≡ count p → j ≡ count e →
+    Agrees match_code hit (op s v p e) r new
+
+abbrev pub Lambda : Parser → Parser → Args → ℕ → ℕ → NativeStep → Type 0
+Lambda = Finish finish_lambda
+
+abbrev pub Parameters : Parser → Parser → Args → ℕ → ℕ → NativeStep → Type 0
+Parameters = Finish finish_parameters
+
+pub finish_lambda_model : (old new : Parser) (parts : Args) (i j : ℕ) (r : NativeStep) (id : Native) →
+    Make old new parts i j id → r ≡ wrap j id → Lambda old new parts i j r
+finish_lambda_model old new parts i j r id make eq s v p e same args start end =
+    finish_from_id (make-arguments s v p e) new j e id r (make s v p e same args start end) eq end
+
+pub finish_parameters_model : (old new : Parser) (parts : Args) (i j : ℕ) (r : NativeStep) (id : Native) →
+    Make old new parts i j id → r ≡ wrap j id → Parameters old new parts i j r
+finish_parameters_model = finish_lambda_model

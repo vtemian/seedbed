@@ -1,0 +1,315 @@
+namespace Iso
+
+section
+
+variable {V W R : Type} (f : V → W)
+
+mutual
+
+def tree (x : Spec.PTree V) : PTree W :=
+  match x with
+  | .tok i => .tok i
+  | .val v => .val (f v)
+  | .seq xs => .rawSeq (trees xs)
+  | .alt i t => .alt i (tree t)
+  | .opt t => .rawOpt (optTree t)
+  | .list xs => .rawList (trees xs)
+  | .empty => .empty
+termination_by structural x
+
+def trees (xs : List (Spec.PTree V)) : PTreeList W :=
+  match xs with
+  | [] => .nil
+  | x :: rest => .cons (tree x) (trees rest)
+termination_by structural xs
+
+def optTree (x : Option (Spec.PTree V)) : PTreeOpt W :=
+  match x with
+  | none => .none
+  | some t => .some (tree t)
+termination_by structural x
+
+end
+
+def res : Spec.Res V → Res W
+  | .ok t q => .ok (tree f t) q
+  | .fail => .fail
+  | .cutFail => .cutFail
+  | .error => .error
+
+def outcome : Spec.Outcome V → Outcome W
+  | .matched v q => .matched (f v) q
+  | .noMatch => .noMatch
+  | .error => .error
+
+def seeds (s : Spec.Seeds R V) : Seeds R W :=
+  s.map fun a => (a.1, a.2.1, res f a.2.2)
+
+theorem trees_eq (xs : List (Spec.PTree V)) : trees f xs = PTreeList.ofList (xs.map (tree f)) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [trees, List.map_cons, PTreeList.ofList, ih]
+
+theorem outcome_eq (x : Spec.Res V) : (res f x).outcome = outcome f x.outcome := by
+  cases x with
+  | ok t q => cases t <;> rfl
+  | _ => rfl
+
+theorem plus_eq (x : Spec.Res V) : plusRes (res f x) = res f (Spec.plusRes x) := by
+  cases x with
+  | ok t q =>
+    cases t with
+    | list xs => cases xs <;> rfl
+    | _ => rfl
+  | _ => rfl
+
+theorem iter_eq (step : Nat → Option (Spec.Res V)) (k p) (xs : List (Spec.PTree V)) :
+    iterate (fun q => (step q).map (res f)) k p (xs.map (tree f)) =
+      (Spec.iterate step k p xs).map (res f) := by
+  induction k generalizing p xs with
+  | zero => rfl
+  | succ k ih =>
+    rw [iterate, Spec.iterate]
+    cases step p with
+    | none => rfl
+    | some a =>
+      cases a with
+      | ok t q =>
+        simp only [Option.map_some, res, Option.bind_some]
+        split
+        · rw [← ih, List.map_append]
+          rfl
+        · simp only [Option.map_some, res, tree, trees_eq, PTree.list]
+      | _ => simp only [Option.map_some, res, Option.bind_some, tree, trees_eq, PTree.list]
+
+theorem sep_eq (a : Option (Spec.Res V)) (k : Nat → Option (Spec.Res V)) :
+    afterSep (a.map (res f)) (fun p => (k p).map (res f)) =
+      (Spec.afterSep a k).map (res f) := by
+  cases a with
+  | none => rfl
+  | some a => cases a <;> rfl
+
+theorem seed_eq [DecidableEq R] (s : Spec.Seeds R V) r p :
+    seedFor (seeds f s) r p = (Spec.seedFor s r p).map (res f) := by
+  induction s with
+  | nil => rfl
+  | cons a s ih =>
+    rcases a with ⟨r', p', x⟩
+    simp only [seeds, List.map_cons, seedFor, Spec.seedFor]
+    split
+    · rfl
+    · exact ih
+
+theorem cut_eq (e : Spec.Peg R) : (PegIso.encode e).isCut = e.isCut := by
+  cases e <;> rfl
+
+end
+
+section
+
+variable {V W R : Type} [DecidableEq R] (f : V → W) (src : List Nat) (toks : List Spec.Tok)
+  (call : Nat → R → Option (Spec.Res V)) (s : Spec.Seeds R V)
+
+mutual
+
+theorem exec_eq (e : Spec.Peg R) (p : Nat) :
+    exec src toks (fun a r => (call a r).map (res f)) (seeds f s) (PegIso.encode e) p =
+      (Spec.exec src toks call s e p).map (res f) :=
+  match e with
+  | .tok k => by
+    have h : kindAt toks p = Spec.kindAt toks p := rfl
+    by_cases hk : Spec.kindAt toks p = some k <;> simp only [PegIso.encode, exec, Spec.exec, h, hk] <;> rfl
+  | .soft w => by
+    have h : softAt src toks p w = Spec.softAt src toks p w := rfl
+    simp only [PegIso.encode, exec, Spec.exec, h]
+    cases Spec.softAt src toks p w <;> rfl
+  | .forced k => by
+    have h : kindAt toks p = Spec.kindAt toks p := rfl
+    by_cases hk : Spec.kindAt toks p = some k <;> simp only [PegIso.encode, exec, Spec.exec, h, hk] <;> rfl
+  | .cut => rfl
+  | .ref r => by
+    simp only [PegIso.encode, exec, Spec.exec, seed_eq]
+    cases Spec.seedFor s r p <;> rfl
+  | .seq items => seq_eq items false [] p
+  | .choice alts => choice_eq alts 0 p
+  | .opt e => by
+    simp only [PegIso.encode, exec, Spec.exec, exec_eq e]
+    cases Spec.exec src toks call s e p with
+    | none => rfl
+    | some a => cases a <;> rfl
+  | .star e => by
+    simp only [PegIso.encode, exec, Spec.exec, exec_eq e]
+    exact iter_eq f (Spec.exec src toks call s e) _ _ []
+  | .plus e => by
+    simp only [PegIso.encode, exec, Spec.exec, exec_eq e]
+    have ih := iter_eq f (Spec.exec src toks call s e) (toks.length + 1) p []
+    rw [List.map_nil] at ih
+    rw [ih]
+    cases Spec.iterate (Spec.exec src toks call s e) (toks.length + 1) p [] with
+    | none => rfl
+    | some a => exact congrArg some (plus_eq f a)
+  | .gather sep e => by
+    simp only [PegIso.encode, exec, Spec.exec, exec_eq e, exec_eq sep, sep_eq]
+    cases Spec.exec src toks call s e p with
+    | none => rfl
+    | some a =>
+      cases a with
+      | ok t q =>
+        exact iter_eq f (fun q' => Spec.afterSep (Spec.exec src toks call s sep q')
+          (Spec.exec src toks call s e)) _ q [t]
+      | _ => rfl
+  | .ahead e => by
+    simp only [PegIso.encode, exec, Spec.exec, exec_eq e]
+    cases Spec.exec src toks call s e p with
+    | none => rfl
+    | some a => cases a <;> rfl
+  | .notAhead e => by
+    simp only [PegIso.encode, exec, Spec.exec, exec_eq e]
+    cases Spec.exec src toks call s e p with
+    | none => rfl
+    | some a => cases a <;> rfl
+termination_by structural e
+
+theorem seq_eq (xs : List (Spec.Peg R)) (cut : Bool) (acc : List (Spec.PTree V)) (p : Nat) :
+    execSeq src toks (fun a r => (call a r).map (res f)) (seeds f s) (PegIso.encodeList xs)
+      cut (acc.map (tree f)) p = (Spec.execSeq src toks call s xs cut acc p).map (res f) :=
+  match xs with
+  | [] => by
+    simp only [PegIso.encodeList, execSeq, Spec.execSeq, Option.map_some, res, tree, trees_eq, PTree.seq]
+  | e :: rest => by
+    simp only [PegIso.encodeList, execSeq, Spec.execSeq, exec_eq e, cut_eq]
+    cases Spec.exec src toks call s e p with
+    | none => rfl
+    | some a =>
+      cases a with
+      | ok t q =>
+        simp only [Option.map_some, Option.bind_some, res]
+        rw [← seq_eq rest, List.map_append]
+        rfl
+      | error => rfl
+      | _ => cases cut <;> rfl
+termination_by structural xs
+
+theorem choice_eq (xs : List (Spec.Peg R)) (i p : Nat) :
+    execChoice src toks (fun a r => (call a r).map (res f)) (seeds f s) (PegIso.encodeList xs) i p =
+      (Spec.execChoice src toks call s xs i p).map (res f) :=
+  match xs with
+  | [] => rfl
+  | a :: rest => by
+    simp only [PegIso.encodeList, execChoice, Spec.execChoice, exec_eq a]
+    cases Spec.exec src toks call s a p with
+    | none => rfl
+    | some b =>
+      cases b with
+      | fail => exact choice_eq rest (i + 1) p
+      | _ => rfl
+termination_by structural xs
+
+end
+
+end
+
+section
+
+variable {V W R : Type} (f : V → W)
+
+theorem grow_eq (step : Spec.Res V → Option (Spec.Res V)) (next : Res W → Option (Res W))
+    (h : ∀ a, next (res f a) = (step a).map (res f)) (k x p) :
+    growLoop next k (res f x) p = (Spec.growLoop step k x p).map (res f) := by
+  induction k generalizing x p with
+  | zero => rfl
+  | succ k ih =>
+    rw [growLoop, Spec.growLoop, h]
+    cases step x with
+    | none => rfl
+    | some a =>
+      cases a with
+      | ok t q =>
+        simp only [Option.map_some, res, Option.bind_some]
+        split
+        · exact ih (.ok t q) q
+        · rfl
+      | _ => rfl
+
+theorem filter_eq [DecidableEq R] (s : Spec.Seeds R V) (l : R) :
+    (seeds f s).filter (fun a => decide (a.1 = l)) =
+      seeds f (s.filter fun a => decide (a.1 = l)) := by
+  induction s with
+  | nil => rfl
+  | cons a s ih =>
+    rcases a with ⟨r, p, x⟩
+    by_cases h : r = l <;> simp [seeds, h] at ih ⊢ <;> exact ih
+
+end
+
+end Iso
+
+namespace Iso
+
+variable {V W R : Type} (f : V → W)
+
+structure Related (g : Spec.Grammar R V) (m : Grammar R W) : Prop where
+  body (r : R) : m.body r = PegIso.encode (g.body r)
+  leftRec (r : R) : m.leftRec r = g.leftRec r
+  leader (r : R) : m.leader r = g.leader r
+  action (src toks r p q t) : m.action src toks r p q (tree f t) = f (g.action src toks r p q t)
+
+variable {g : Spec.Grammar R V} {m : Grammar R W} (h : Related f g m)
+  (src : List Nat) (toks : List Spec.Tok)
+
+include h
+
+theorem rule_eq (x : Option (Spec.Res V)) (r : R) (p : Nat) :
+    (x.map (res f)).map (ruleRes m src toks r p) =
+      (x.map (Spec.ruleRes g src toks r p)).map (res f) := by
+  cases x with
+  | none => rfl
+  | some a =>
+    cases a with
+    | ok t q => simp only [Option.map_some, res, Spec.ruleRes, ruleRes, h.action, tree]
+    | _ => rfl
+
+variable [DecidableEq R]
+
+theorem run_eq (n : Nat) (s : Spec.Seeds R V) (p : Nat) (r : R) :
+    run m src toks n (seeds f s) p r = (Spec.run g src toks n s p r).map (res f) := by
+  induction n generalizing s p r with
+  | zero => rfl
+  | succ n ih =>
+    have step (kept : Spec.Seeds R V) :
+        (exec src toks (run m src toks n (seeds f kept)) (seeds f kept) (m.body r) p).map
+          (ruleRes m src toks r p) =
+          ((Spec.exec src toks (Spec.run g src toks n kept) kept (g.body r) p).map
+            (Spec.ruleRes g src toks r p)).map (res f) := by
+      have call := funext fun a => funext (ih kept a)
+      rw [call, h.body, exec_eq, rule_eq f h]
+    rw [run, Spec.run]
+    simp only [h.leader, h.leftRec]
+    cases g.leader r with
+    | none =>
+      cases g.leftRec r with
+      | false => exact step []
+      | true =>
+        simp only [↓reduceIte]
+        refine grow_eq f _ _ ?_ _ Spec.Res.fail p
+        exact fun x => step [(r, p, x)]
+    | some l =>
+      simp only [filter_eq]
+      cases g.leftRec r with
+      | false => exact step _
+      | true =>
+        simp only [↓reduceIte]
+        refine grow_eq f _ _ ?_ _ Spec.Res.fail p
+        exact fun x => step ((r, p, x) :: s.filter fun a => decide (a.1 = l))
+
+theorem parseRule_eq (n : Nat) (r : R) (p : Nat) :
+    parseRule m src toks n r p = (Spec.parseRule g src toks n r p).map (outcome f) := by
+  unfold parseRule Spec.parseRule
+  have heq := run_eq f h src toks n [] p r
+  change run m src toks n [] p r = _ at heq
+  rw [heq]
+  cases Spec.run g src toks n [] p r with
+  | none => rfl
+  | some a => exact congrArg some (outcome_eq f a)
+
+end Iso

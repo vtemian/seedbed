@@ -1,0 +1,175 @@
+from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-push
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.Proofs.Parser.TotalB use repeat-keywords-eq_def as start
+from ml.SeedbedPython.FunsPart001 use add-keyword_item as add, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use repeat-keywords-loop as loop, repeat-keywords-loop-eq_def as unroll
+from ml.SeedbedPython.FunsPart024 use repeat-keywords as repeat
+from ml.SeedbedPython.Types use closed-242bfe508c85 as Run, closed-b224d37ac405 as code,
+    TokenKind-star-con as star, KeywordGather as Gather, KeywordGather-coded as seq
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-argument-KeywordGather as view, parser-argument-KeywordItem as mode
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, Match, follow
+from Rattle.seedbed_python.specs.Arena use word_code, append_room, vector_size, max64
+from Rattle.seedbed_python.specs.ArgumentInput use Rest
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Found, Hit, Exact
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.KeywordArgument use Mode, Comma, comma
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Returns, Word
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stack use increment
+from Rattle.seedbed_python.specs.Steps use Agrees, Passed, Outcome, passed, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use pick
+from RattleGenerated.Prelude use List, Result, Ok, Option, Some, None, length, [], ◌∷◌, ◌++◌, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Seq : Type 0
+Seq = rt.parser-argument-KeywordGather
+
+abbrev pub Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+abbrev pub Add : Parser → Seq → ℕ → rt.tree-NodeId → ℕ → Seq → Type 0
+Add old q i x j r = (s : model.Parser) (a : Gather) (p : Count) (v : Word) (e : Count) →
+    old ≡ project.parser-Parser s → q ≡ view a → i ≡ count p → x ≡ project.tree-NodeId v → j ≡ count e →
+    Returns seq view (add s a p v e) r
+
+abbrev Split : Parser → Seq → ℕ → rt.tree-NodeId → ℕ → Seq → Type 0
+Split old q i x j r =
+    (Has old.tokens i rt.Star → (length q.starred < 18446744073709551615) ×
+        (r ≡ record { starred = q.starred ++ [ x ]; keywords = q.keywords; end = j })) ×
+    (¬ Has old.tokens i rt.Star → (length q.keywords < 18446744073709551615) ×
+        (r ≡ record { starred = q.starred; keywords = q.keywords ++ [ x ]; end = j }))
+
+pub add_keyword_model : (old : Parser) (q : Seq) (i : ℕ) (x : rt.tree-NodeId) (j : ℕ) (r : Seq) →
+    Split old q i x j r → Add old q i x j r
+add_keyword_model old q i x j r h s a p v e st seed pos node end =
+    let cases = subst (λ P. P) (λ t. Split (st t) (seed t) (pos t) (node t) (end t) r) h in
+    let left = λ (ys : Vec Word). returned ⦃cα = seq⦄ record { starred = ys; keywords = a.keywords; end = e } in
+    let right = λ (ys : Vec Word). returned ⦃cα = seq⦄ record { starred = a.starred; keywords = ys; end = e } in
+    pick seq s p star
+        (bind ⦃cα = vector⦄ ⦃cβ = seq⦄ (Vec-push ⦃cα = word_code⦄ a.starred v) left)
+        (bind ⦃cα = vector⦄ ⦃cβ = seq⦄ (Vec-push ⦃cα = word_code⦄ a.keywords v) right) view r
+        (λ seen.
+          let b = cases.0 seen in
+          let z = append_room word_code project.tree-NodeId a.starred v
+              (grind only (b.0, max64, vector_size word_code project.tree-NodeId a.starred)) in
+          (record { starred = z.0; keywords = a.keywords; end = e }, follow vector seq _ z.0 left _ z.1 refl,
+           b.1 ∙ (λ t. record { starred = z.2 t; keywords = values a.keywords; end = count e })))
+        (λ away.
+          let b = cases.1 away in
+          let z = append_room word_code project.tree-NodeId a.keywords v
+              (grind only (b.0, max64, vector_size word_code project.tree-NodeId a.keywords)) in
+          (record { starred = a.starred; keywords = z.0; end = e }, follow vector seq _ z.0 right _ z.1 refl,
+           b.1 ∙ (λ t. record { starred = values a.starred; keywords = z.2 t; end = count e })))
+
+mod _ (k : model.KeywordItem) where
+  abbrev pub Compare : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+  Compare xs old d initial new out = (src : Bytes) (s : model.Parser) (b : Count) (q : Gather) →
+      xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count b → initial ≡ view q →
+      Agrees seq view (repeat src s b k q) out new
+
+  abbrev Halt : Seq → Parser → Parser → Answer → Type 0
+  Halt q mid new out = (out ≡ Ok q) × (new ≡ mid)
+
+  abbrev After : List ℕ → ℕ → Seq → Parser → Parser → Answer → Option Hit → Type 0
+  After xs d q mid new out None = Halt q mid new out
+  After xs d q mid new out (Some h) = ((h.end ≤ q.end) × Halt q mid new out) ⊎
+      ((u : Seq) × (q.end < h.end) × (q.end < 18446744073709551615) × (u.end ≡ h.end) ×
+       Add mid q (q.end + 1) h.value h.end u × Compare xs mid d u new out)
+
+  mod _ (src : Bytes) (b : Count) (q : Gather) (s : model.Parser) where
+    abbrev stop : Run
+    stop = returned ⦃cα = code⦄ (success q, s)
+
+    abbrev append : Found → Run
+    append h = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} q.end one)
+        (λ i. bind ⦃cα = seq⦄ ⦃cβ = code⦄ (add s q i h.value h.end) (loop src s b k))
+
+    abbrev resume : Match → Run
+    resume x = elim x [
+      | none ↦ stop
+      | some z ↦ ite (Nat-Ltᵖ (count q.end) (count z.end)) ⦃h = Nat-dec_lt (count q.end) (count z.end)⦄
+          (append z) stop
+    ]
+
+  mod _ (src : Bytes) (b : Count) (q : Gather) (xs : List ℕ) (mid new : Parser) (out : Answer) where
+    next : xs ≡ source src → (x : Match) (s : model.Parser) → mid ≡ project.parser-Parser s →
+        After xs (count b) (view q) mid new out (hit x) → Agrees seq view (resume src b q s x) out new
+    next bytes none s same h = ((success q, s), refl, λ i. (h.0 i, (h.1 ∙ same) i))
+    next bytes (some z) s same (inl h) =
+        let i = count q.end in
+        let j = count z.end in
+        ((success q, s), ite-eq_right (Nat-Ltᵖ i j) (Nat-dec_lt i j)
+            (λ lt. absurd (grind only (h.0, from_lt i j lt))) Run (Aeneas-Std-Result-coded ⦃cα = code⦄)
+            _ (stop src b q s), λ u. (h.1.0 u, (h.1.1 ∙ same) u))
+    next bytes (some z) s same (inr h) =
+        let i = count q.end in
+        let j = count z.end in
+        let a : Agrees seq view (append src b q s z) out new =
+            with_value index_code count seq view _ _ (i + 1) out new (increment q.end (grind only (h.2, max64)))
+                (λ p pos. with_value seq view seq view _ _ h.0 out new (h.4 s q p z.value z.end same refl pos refl refl)
+                    (λ u eq. let t = h.5 src s b u bytes same refl eq in
+                        (t.0, sym (start src s b k u) ∙ t.1, t.2))) in
+        (a.0, ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j) (to_lt i j h.1) Run
+            (Aeneas-Std-Result-coded ⦃cα = code⦄) _ (stop src b q s) ∙ a.1, a.2)
+
+  iteration : (xs : List ℕ) (old : Parser) (d : ℕ) (initial : Seq) (mid : Parser) (v : NativeStep)
+      (new : Parser) (out : Answer) → Exact (comma k) xs old mid initial.end d v →
+      Passed (After xs d initial mid new out) out new mid v → Compare xs old d initial new out
+  iteration xs old d initial mid v new out call pass src s b q bytes st budget seed =
+      let p = subst (λ P. P) (λ i. Passed (After xs (budget i) (seed i) mid new out) out new mid v) pass in
+      let z = chain match_code seq (λ x t. resume src b q t x) hit view mid new out
+          (After xs (count b) (view q) mid new out) (comma k src s q.end b) v
+          (call src s q.end b bytes st (λ i. (seed i).end) budget) p (next src b q xs mid new out bytes) in
+      (z.0, start src s b k q ∙ unroll src s b k q ∙ z.1, z.2)
+
+  abbrev pub Remaining : ℕ → Domain
+  Remaining f = Rest k (roll f)
+
+abbrev pub Repeat : List ℕ → Parser → ℕ → Mode → Seq → Parser → Answer → Type 0
+Repeat xs old d w q new out = (k : model.KeywordItem) → w ≡ mode k → (f : ℕ) →
+    Remaining k f xs old q.end d → Compare k xs old d q new out
+
+mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (w : Mode) (seed : Seq) where
+  abbrev pub Track : Parser → Seq → Type 0
+  Track mid q = (new : Parser) (out : Answer) → Repeat xs mid d w q new out → Repeat xs old d w seed new out
+
+  pub begin_keywords : Track old seed
+  begin_keywords new out tail = tail
+
+  pub keep_keyword : (mid : Parser) (q : Seq) (after : Parser) (v : NativeStep) → Track mid q →
+      Comma xs mid after q.end d w v → (h : Hit) (u : Seq) → v ≡ Ok (Some h) → q.end < h.end →
+      q.end < 18446744073709551615 → u.end ≡ h.end → Add after q (q.end + 1) h.value h.end u → Track after u
+  keep_keyword mid q after v track child h u ok more room end added new out tail =
+      track new out (λ k tag f ready.
+        let call = child k tag f (ready 1).0 in
+        let hit_ok = subst (Exact (comma k) xs mid after q.end d) ok call in
+        let rest : Remaining k f xs after h.end d = λ n. (ready (suc n)).1 after h hit_ok more in
+        let later = tail k tag f (subst (λ j. Remaining k f xs after j d) (sym end) rest) in
+        iteration k xs mid d q after v new out call
+            (subst (Passed (After k xs d q after new out) out new after) (sym ok)
+                (inr (u, more, room, end, added, later))))
+
+  pub end_keywords : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : NativeStep) →
+      Track mid q → Comma xs mid after q.end d w v →
+      ((k : model.KeywordItem) → Outcome after new out (After k xs d q after new out) v) →
+      Repeat xs old d w seed new out
+  end_keywords new out mid q after v track child stop = track new out (λ k tag f ready.
+      iteration k xs mid d q after v new out (child k tag f (ready 1).0)
+        (passed after new out (After k xs d q after new out) v (stop k)))

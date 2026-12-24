@@ -5,6 +5,7 @@ use super::action::{
 };
 use super::statement::parse_annotated_rhs;
 use super::{Memoized, Parser, Sequence, Step, at, descend, matched, memoized, no_match, optional};
+use crate::PartialEq;
 use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::token::TokenKind;
@@ -25,11 +26,17 @@ struct Field {
     format: Option<NodeId>,
 }
 
-fn is_letter(byte: u8) -> bool {
+#[total]
+fn is_letter(byte: u8) -> bool
+    ensures { (result ≡ true) ↔ ((65 ≤ byte × byte ≤ 90) ⊎ (97 ≤ byte × byte ≤ 122)) }
+{
     matches!(byte, b'a'..=b'z' | b'A'..=b'Z')
 }
 
-fn prefix_end(source: &[u8], range: TextRange) -> usize {
+#[total]
+fn prefix_end(source: &[u8], range: TextRange) -> usize
+    ensures { range.start ≤ result × (range.start < result → result ≤ length source.now) }
+{
     let mut index = range.start;
     while index < range.end && index < source.len() && is_letter(source[index]) {
         index += 1;
@@ -37,6 +44,7 @@ fn prefix_end(source: &[u8], range: TextRange) -> usize {
     index
 }
 
+#[total]
 fn prefix_has(source: &[u8], range: TextRange, lower: u8, upper: u8) -> bool {
     let end = prefix_end(source, range);
     let mut index = range.start;
@@ -49,6 +57,7 @@ fn prefix_has(source: &[u8], range: TextRange, lower: u8, upper: u8) -> bool {
     false
 }
 
+#[total]
 fn string_kind(source: &[u8], range: TextRange) -> LiteralKind {
     if prefix_has(source, range, b'b', b'B') {
         LiteralKind::Bytes
@@ -57,7 +66,10 @@ fn string_kind(source: &[u8], range: TextRange) -> LiteralKind {
     }
 }
 
-fn content_range(source: &[u8], range: TextRange) -> TextRange {
+#[total]
+fn content_range(source: &[u8], range: TextRange) -> TextRange
+    ensures { result.start ≤ result.end × result.end ≤ range.end }
+{
     let open = prefix_end(source, range);
     let nothing = TextRange {
         start: range.end,
@@ -79,7 +91,11 @@ fn content_range(source: &[u8], range: TextRange) -> TextRange {
     }
 }
 
-fn continuation_width(source: &[u8], index: usize, end: usize) -> usize {
+#[total]
+fn continuation_width(source: &[u8], index: usize, end: usize) -> usize
+    requires { index < end × end ≤ length source.now }
+    ensures { index + result ≤ end × result ≤ 3 }
+{
     if source[index] != b'\\' || index + 1 >= end {
         return 0;
     }
@@ -97,6 +113,7 @@ fn continuation_width(source: &[u8], index: usize, end: usize) -> usize {
     }
 }
 
+#[total]
 fn text_is_empty(source: &[u8], range: TextRange, raw: bool) -> bool {
     if range.end > source.len() {
         return false;
@@ -115,19 +132,23 @@ fn text_is_empty(source: &[u8], range: TextRange, raw: bool) -> bool {
     true
 }
 
+#[total]
 fn plain_is_empty(source: &[u8], range: TextRange) -> bool {
     let raw = prefix_has(source, range, b'r', b'R');
     text_is_empty(source, content_range(source, range), raw)
 }
 
+#[total]
 fn is_string_start(kind: TokenKind) -> bool {
-    kind == TokenKind::FstringStart || kind == TokenKind::TstringStart
+    PartialEq::eq(&kind, &TokenKind::FstringStart) || PartialEq::eq(&kind, &TokenKind::TstringStart)
 }
 
+#[total]
 fn is_string_end(kind: TokenKind) -> bool {
-    kind == TokenKind::FstringEnd || kind == TokenKind::TstringEnd
+    PartialEq::eq(&kind, &TokenKind::FstringEnd) || PartialEq::eq(&kind, &TokenKind::TstringEnd)
 }
 
+#[total]
 fn enclosing_raw(source: &[u8], state: &Parser, pos: usize) -> bool {
     let mut index = pos;
     let mut depth: usize = 0;
@@ -146,12 +167,15 @@ fn enclosing_raw(source: &[u8], state: &Parser, pos: usize) -> bool {
     false
 }
 
+#[total]
 fn room_for(
     state: &mut Parser,
     filler: NodeId,
     length: usize,
     extra: usize,
-) -> Result<(), ParseError> {
+) -> Result<(), ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let capacity = widen(u32::MAX);
     if extra <= capacity && length <= capacity - extra {
         return Ok(());
@@ -161,7 +185,10 @@ fn room_for(
     Err(ParseError::TooLarge)
 }
 
-fn fill_lists(state: &mut Parser, filler: NodeId, count: usize) -> Result<(), ParseError> {
+#[total]
+fn fill_lists(state: &mut Parser, filler: NodeId, count: usize) -> Result<(), ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let mut index = 0;
     while index < count {
         match u32::try_from(state.arena.lists.len()) {
@@ -173,6 +200,7 @@ fn fill_lists(state: &mut Parser, filler: NodeId, count: usize) -> Result<(), Pa
     Ok(())
 }
 
+#[total]
 fn node_item(state: &Parser, node: NodeId) -> Item {
     match shape_of(state, node) {
         Shape::Constant(literal, unicode) => Item {
@@ -190,6 +218,7 @@ fn node_item(state: &Parser, node: NodeId) -> Item {
     }
 }
 
+#[total]
 fn nodes_items(state: &Parser, items: Vec<Item>, nodes: &[NodeId]) -> Vec<Item> {
     let mut items = items;
     let mut index = 0;
@@ -200,12 +229,15 @@ fn nodes_items(state: &Parser, items: Vec<Item>, nodes: &[NodeId]) -> Vec<Item> 
     items
 }
 
+#[total]
 fn part_items(
     source: &[u8],
     state: &mut Parser,
     items: Vec<Item>,
     part: NodeId,
-) -> Result<Vec<Item>, ParseError> {
+) -> Result<Vec<Item>, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     match shape_of(state, part) {
         Shape::Constant(literal, unicode) => {
             room_for(state, part, items.len(), 1)?;
@@ -233,11 +265,14 @@ fn part_items(
     }
 }
 
+#[total]
 fn flatten_parts(
     source: &[u8],
     state: &mut Parser,
     parts: &[NodeId],
-) -> Result<Vec<Item>, ParseError> {
+) -> Result<Vec<Item>, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let mut items = Vec::new();
     let mut index = 0;
     while index < parts.len() {
@@ -247,7 +282,11 @@ fn flatten_parts(
     Ok(items)
 }
 
-fn run_end_loop(items: &[Item], from: usize) -> usize {
+#[total]
+fn run_end_loop(items: &[Item], from: usize) -> usize
+    requires { from ≤ length items.now }
+    ensures progress { from ≤ result × result ≤ length items.now }
+{
     let mut end = from;
     while end < items.len() && items[end].literal.is_some() {
         end += 1;
@@ -255,7 +294,11 @@ fn run_end_loop(items: &[Item], from: usize) -> usize {
     end
 }
 
-fn run_end(items: &[Item], from: usize) -> usize {
+#[total]
+fn run_end(items: &[Item], from: usize) -> usize
+    requires { from < length items.now }
+    ensures progress { from < result × result ≤ length items.now }
+{
     let end = from + 1;
     match items[from].literal {
         None => end,
@@ -263,7 +306,10 @@ fn run_end(items: &[Item], from: usize) -> usize {
     }
 }
 
-fn all_empty(items: &[Item], from: usize, to: usize) -> bool {
+#[total]
+fn all_empty(items: &[Item], from: usize, to: usize) -> bool
+    requires { to ≤ length items.now }
+{
     let mut index = from;
     while index < to {
         if !items[index].empty {
@@ -274,13 +320,17 @@ fn all_empty(items: &[Item], from: usize, to: usize) -> bool {
     true
 }
 
+#[total]
 fn fold_run(
     state: &mut Parser,
     items: &[Item],
     from: usize,
     to: usize,
     values: Vec<NodeId>,
-) -> Result<Vec<NodeId>, ParseError> {
+) -> Result<Vec<NodeId>, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    requires { from < to × to ≤ length items.now }
+{
     let mut values = values;
     let first = items[from];
     let Some(first_literal) = first.literal else {
@@ -312,7 +362,10 @@ fn fold_run(
     Ok(values)
 }
 
-fn fold_items(state: &mut Parser, items: &[Item]) -> Result<Vec<NodeId>, ParseError> {
+#[total]
+fn fold_items(state: &mut Parser, items: &[Item]) -> Result<Vec<NodeId>, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let mut values = Vec::new();
     let mut index = 0;
     while index < items.len() {
@@ -323,6 +376,7 @@ fn fold_items(state: &mut Parser, items: &[Item]) -> Result<Vec<NodeId>, ParseEr
     Ok(values)
 }
 
+#[total]
 fn any_joined(state: &Parser, parts: &[NodeId]) -> bool {
     let mut index = 0;
     while index < parts.len() {
@@ -335,6 +389,7 @@ fn any_joined(state: &Parser, parts: &[NodeId]) -> bool {
     false
 }
 
+#[total]
 fn first_constant(state: &Parser, parts: &[NodeId]) -> (LiteralKind, Option<Literal>) {
     if parts.is_empty() {
         return (LiteralKind::Str, None);
@@ -345,12 +400,15 @@ fn first_constant(state: &Parser, parts: &[NodeId]) -> (LiteralKind, Option<Lite
     }
 }
 
+#[total]
 fn concatenate_constants(
     state: &mut Parser,
     parts: &[NodeId],
     pos: usize,
     end: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+{
     if parts.len() == 1 {
         return matched(parts[0], end);
     }
@@ -360,13 +418,16 @@ fn concatenate_constants(
     matched(node, end)
 }
 
+#[total]
 fn concatenate_strings(
     source: &[u8],
     state: &mut Parser,
     parts: &[NodeId],
     pos: usize,
     end: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+{
     if !any_joined(state, parts) {
         return concatenate_constants(state, parts, pos, end);
     }
@@ -381,12 +442,19 @@ fn concatenate_strings(
     )
 }
 
+#[total]
 pub(super) fn parse_string(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 1) × hit.end ≤ length state.old.tokens
+    }
+{
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::String) {
         return no_match();
@@ -398,6 +466,7 @@ pub(super) fn parse_string(
     matched(node, pos + 1)
 }
 
+#[total]
 fn unicode_marker(source: &[u8], range: TextRange) -> Option<Literal> {
     if range.start < source.len() && source[range.start] == b'u' {
         Some(Literal {
@@ -417,7 +486,11 @@ pub(super) fn parse_strings(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::Strings)
 }
@@ -427,7 +500,11 @@ pub(super) fn strings_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     if single_string(state, pos) {
         return parse_string(source, state, pos, budget);
     }
@@ -435,13 +512,18 @@ pub(super) fn strings_raw(
 }
 
 #[inline]
+#[total]
 fn single_string(state: &Parser, pos: usize) -> bool {
     at(state, pos, TokenKind::String)
         && !at(state, pos + 1, TokenKind::String)
         && !at(state, pos + 1, TokenKind::FstringStart)
 }
 
-fn strings_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn strings_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let empty = Sequence {
         items: Vec::new(),
         end: pos,
@@ -458,7 +540,11 @@ fn repeat_string_part(
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let mut sequence = sequence;
     loop {
         let found = string_part(source, state, sequence.end, budget)?;
@@ -472,7 +558,11 @@ fn repeat_string_part(
     }
 }
 
-fn string_part(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn string_part(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let found = parse_fstring(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -480,7 +570,11 @@ fn string_part(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
     parse_string(source, state, pos, budget)
 }
 
-fn template_strings(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn template_strings(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let empty = Sequence {
         items: Vec::new(),
         end: pos,
@@ -497,7 +591,11 @@ fn repeat_tstring(
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let mut sequence = sequence;
     loop {
         let found = parse_tstring(source, state, sequence.end, budget)?;
@@ -511,11 +609,14 @@ fn repeat_tstring(
     }
 }
 
+#[total]
 fn template_part_items(
     state: &mut Parser,
     items: Vec<Item>,
     part: NodeId,
-) -> Result<Vec<Item>, ParseError> {
+) -> Result<Vec<Item>, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let nodes = match template_list(state, part) {
         Some(list) => list_items(state, list),
         None => singleton_seq(part),
@@ -524,7 +625,10 @@ fn template_part_items(
     Ok(nodes_items(state, items, &nodes))
 }
 
-fn template_items(state: &mut Parser, parts: &[NodeId]) -> Result<Vec<Item>, ParseError> {
+#[total]
+fn template_items(state: &mut Parser, parts: &[NodeId]) -> Result<Vec<Item>, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let mut items = Vec::new();
     let mut index = 0;
     while index < parts.len() {
@@ -534,12 +638,15 @@ fn template_items(state: &mut Parser, parts: &[NodeId]) -> Result<Vec<Item>, Par
     Ok(items)
 }
 
+#[total]
 fn concatenate_tstrings(
     state: &mut Parser,
     parts: &[NodeId],
     pos: usize,
     end: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let items = template_items(state, parts)?;
     let values = fold_items(state, &items)?;
     let list = add_list(state, &values)?;
@@ -551,7 +658,11 @@ fn concatenate_tstrings(
     )
 }
 
-fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -> (usize, bool) {
+#[total]
+fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -> (usize, bool)
+    requires { index < end × end ≤ length source.now }
+    ensures progress { index < result.0 × result.0 ≤ end }
+{
     let next = index + 1;
     if next >= end {
         return (end, named);
@@ -566,7 +677,10 @@ fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -
     (next + 1, named)
 }
 
-fn is_brace(byte: u8) -> bool {
+#[total]
+fn is_brace(byte: u8) -> bool
+    ensures { (result ≡ true) ↔ ((byte ≡ 123) ⊎ (byte ≡ 125)) }
+{
     matches!(byte, b'{' | b'}')
 }
 
@@ -577,7 +691,11 @@ struct PairScan {
     last: usize,
 }
 
-fn pair_step(source: &[u8], end: usize, raw: bool, scan: PairScan) -> PairScan {
+#[total]
+fn pair_step(source: &[u8], end: usize, raw: bool, scan: PairScan) -> PairScan
+    requires { scan.index < end × end ≤ length source.now }
+    ensures progress { scan.index < result.index × result.index ≤ end }
+{
     let byte = source[scan.index];
     let closes_name = byte == b'}' && scan.named;
     if closes_name {
@@ -614,6 +732,7 @@ fn pair_step(source: &[u8], end: usize, raw: bool, scan: PairScan) -> PairScan {
     }
 }
 
+#[total]
 fn last_pair_end(source: &[u8], range: TextRange, raw: bool) -> usize {
     let mut scan = PairScan {
         index: range.start,
@@ -626,6 +745,7 @@ fn last_pair_end(source: &[u8], range: TextRange, raw: bool) -> usize {
     scan.last
 }
 
+#[total]
 fn trimmed_range(source: &[u8], range: TextRange, raw: bool) -> TextRange {
     let last = last_pair_end(source, range, raw);
     let tail = TextRange {
@@ -642,6 +762,7 @@ fn trimmed_range(source: &[u8], range: TextRange, raw: bool) -> TextRange {
     }
 }
 
+#[total]
 fn piece_count(source: &[u8], range: TextRange, raw: bool) -> usize {
     let mut scan = PairScan {
         index: range.start,
@@ -673,7 +794,10 @@ fn piece_count(source: &[u8], range: TextRange, raw: bool) -> usize {
     count
 }
 
-fn pieces_added(total: usize, extra: usize) -> usize {
+#[total]
+fn pieces_added(total: usize, extra: usize) -> usize
+    ensures { result ≡ min 2 (total + extra) }
+{
     if total >= 2 || extra >= 2 {
         return 2;
     }
@@ -681,6 +805,7 @@ fn pieces_added(total: usize, extra: usize) -> usize {
     if sum >= 2 { 2 } else { sum }
 }
 
+#[total]
 fn text_pieces(source: &[u8], state: &Parser, nodes: &[NodeId], raw: bool) -> usize {
     let mut total = 0;
     let mut index = 0;
@@ -696,6 +821,7 @@ fn text_pieces(source: &[u8], state: &Parser, nodes: &[NodeId], raw: bool) -> us
     total
 }
 
+#[total]
 fn trimmed_literal(source: &[u8], literal: Literal, raw: bool) -> Option<Literal> {
     let range = trimmed_range(source, literal.range, raw);
     if range.end == literal.range.end {
@@ -708,12 +834,15 @@ fn trimmed_literal(source: &[u8], literal: Literal, raw: bool) -> Option<Literal
     }
 }
 
+#[total]
 fn joined_values(
     source: &[u8],
     state: &mut Parser,
     nodes: &[NodeId],
     raw: bool,
-) -> Result<Vec<NodeId>, ParseError> {
+) -> Result<Vec<NodeId>, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let mut values = Vec::new();
     let mut index = 0;
     while index < nodes.len() {
@@ -723,13 +852,16 @@ fn joined_values(
     Ok(values)
 }
 
+#[total]
 fn node_values(
     source: &[u8],
     state: &mut Parser,
     values: Vec<NodeId>,
     node: NodeId,
     raw: bool,
-) -> Result<Vec<NodeId>, ParseError> {
+) -> Result<Vec<NodeId>, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+{
     let mut values = values;
     match shape_of(state, node) {
         Shape::Constant(literal, _) => {
@@ -761,7 +893,11 @@ pub(super) fn parse_fstring(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::FstringStart) {
         return no_match();
@@ -786,7 +922,11 @@ fn repeat_fstring_middle(
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let mut sequence = sequence;
     loop {
         let found = parse_fstring_middle(source, state, sequence.end, budget)?;
@@ -805,7 +945,11 @@ pub(super) fn parse_fstring_middle(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_fstring_replacement_field(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -822,7 +966,11 @@ pub(super) fn parse_fstring_replacement_field(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {
         return no_match();
@@ -855,6 +1003,7 @@ pub(super) fn parse_fstring_replacement_field(
     build_field(source, state, pos, close, &field)
 }
 
+#[total]
 fn first_byte(source: &[u8], start: usize) -> u32 {
     if start < source.len() {
         u32::from(source[start])
@@ -863,6 +1012,7 @@ fn first_byte(source: &[u8], start: usize) -> u32 {
     }
 }
 
+#[total]
 fn after(source: &[u8], index: usize) -> usize {
     if index < source.len() {
         index + 1
@@ -871,6 +1021,7 @@ fn after(source: &[u8], index: usize) -> usize {
     }
 }
 
+#[total]
 fn conversion_code(source: &[u8], state: &Parser, field: &Field) -> u32 {
     match field.conversion {
         Some(name) => first_byte(source, node_start(state, name)),
@@ -887,7 +1038,10 @@ fn conversion_code(source: &[u8], state: &Parser, field: &Field) -> u32 {
     }
 }
 
-fn debug_end(source: &[u8], state: &Parser, close: usize, field: &Field) -> usize {
+#[total]
+fn debug_end(source: &[u8], state: &Parser, close: usize, field: &Field) -> usize
+    requires { close < length state.now.tokens }
+{
     match field.conversion {
         Some(name) => node_start(state, name),
         None => match field.format {
@@ -897,13 +1051,17 @@ fn debug_end(source: &[u8], state: &Parser, close: usize, field: &Field) -> usiz
     }
 }
 
+#[total]
 fn build_field(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     close: usize,
     field: &Field,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    requires { pos < length state.old.tokens × close < length state.old.tokens }
+{
     let conversion = conversion_code(source, state, field);
     let end = close + 1;
     let kind = NodeKind::Expr(Expr::FormattedValue {
@@ -936,12 +1094,19 @@ fn build_field(
     matched(joined, end)
 }
 
+#[total]
 pub(super) fn parse_fstring_conversion(
     _source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
+    }
+{
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Exclamation) || !at(state, pos + 1, TokenKind::Name) {
         return no_match();
@@ -955,7 +1120,11 @@ pub(super) fn parse_fstring_full_format_spec(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Colon) {
         return no_match();
@@ -988,7 +1157,11 @@ fn repeat_format_spec(
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let mut sequence = sequence;
     loop {
         let found = parse_fstring_format_spec(source, state, sequence.end, budget)?;
@@ -1007,7 +1180,11 @@ pub(super) fn parse_fstring_format_spec(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     if at(state, pos, TokenKind::FstringMiddle) {
         return add_constant(state, LiteralKind::Str, pos);
@@ -1020,7 +1197,11 @@ pub(super) fn parse_tstring(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     tstring_raw(source, state, pos, budget)
 }
@@ -1030,7 +1211,11 @@ pub(super) fn tstring_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     if !at(state, pos, TokenKind::TstringStart) {
         return no_match();
     }
@@ -1054,7 +1239,11 @@ fn repeat_tstring_middle(
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let mut sequence = sequence;
     loop {
         let found = parse_tstring_middle(source, state, sequence.end, budget)?;
@@ -1073,7 +1262,11 @@ pub(super) fn parse_tstring_middle(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_tstring_replacement_field(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -1092,73 +1285,14 @@ struct Template {
     close: usize,
 }
 
-fn token_end(state: &Parser, index: usize) -> usize {
-    if index < state.tokens.len() {
-        state.tokens[index].range.end
-    } else {
-        0
+#[total]
+fn interpolation_text(state: &Parser, open: usize, delimiter: usize) -> TextRange
+    requires { «open» < length state.now.tokens × delimiter < length state.now.tokens }
+{
+    TextRange {
+        start: state.tokens[open].range.end,
+        end: state.tokens[delimiter].range.start,
     }
-}
-
-fn last_token_end(state: &Parser, end: usize) -> usize {
-    if end == 0 {
-        0
-    } else {
-        token_end(state, end - 1)
-    }
-}
-
-fn token_start(state: &Parser, index: usize) -> usize {
-    if index < state.tokens.len() {
-        state.tokens[index].range.start
-    } else {
-        0
-    }
-}
-
-fn stop_start(state: &Parser, index: usize, debug: bool) -> usize {
-    if !debug {
-        return token_start(state, index);
-    }
-    if index < state.tokens.len() {
-        token_start(state, index + 1)
-    } else {
-        0
-    }
-}
-
-fn next_found(byte: u8, next: usize, found: usize, in_comment: bool) -> usize {
-    if !in_comment && byte == b'\\' {
-        next
-    } else {
-        found
-    }
-}
-
-fn next_in_comment(byte: u8, in_comment: bool) -> bool {
-    if in_comment {
-        byte != b'\n' && byte != b'\r'
-    } else {
-        byte == b'#'
-    }
-}
-
-fn continuation_end(source: &[u8], from: usize, to: usize, found: usize) -> usize {
-    let mut index = from;
-    let mut found = found;
-    let mut in_comment = false;
-    while index < to && index < source.len() {
-        let byte = source[index];
-        index += 1;
-        found = next_found(byte, index, found, in_comment);
-        in_comment = next_in_comment(byte, in_comment);
-    }
-    found
-}
-
-fn field_text_end(source: &[u8], state: &Parser, value_end: usize, debug: bool) -> usize {
-    let last = last_token_end(state, value_end);
-    continuation_end(source, last, stop_start(state, value_end, debug), last)
 }
 
 pub(super) fn parse_tstring_replacement_field(
@@ -1166,7 +1300,11 @@ pub(super) fn parse_tstring_replacement_field(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {
         return no_match();
@@ -1197,17 +1335,20 @@ pub(super) fn parse_tstring_replacement_field(
             conversion,
             format,
         },
-        text: TextRange {
-            start: token_end(state, pos),
-            end: field_text_end(source, state, value.end, debug),
-        },
+        text: interpolation_text(state, pos, value.end),
         open: pos,
         close,
     };
     build_interpolation(source, state, &template)
 }
 
-fn build_interpolation(source: &[u8], state: &mut Parser, template: &Template) -> Step<NodeId> {
+#[total]
+fn build_interpolation(source: &[u8], state: &mut Parser, template: &Template) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    requires {
+        template.now.open < length state.old.tokens × template.now.close < length state.old.tokens
+    }
+{
     let field = &template.field;
     let pos = template.open;
     let close = template.close;
@@ -1229,12 +1370,18 @@ fn build_interpolation(source: &[u8], state: &mut Parser, template: &Template) -
     debug_pair(source, state, template, interpolation)
 }
 
+#[total]
 fn debug_pair(
     source: &[u8],
     state: &mut Parser,
     template: &Template,
     interpolation: NodeId,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    requires {
+        template.now.open < length state.old.tokens × template.now.close < length state.old.tokens
+    }
+{
     let pos = template.open;
     let close = template.close;
     let stop = debug_end(source, state, close, &template.field);
@@ -1262,7 +1409,14 @@ pub(super) fn parse_tstring_full_format_spec(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    ensures start {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) → pos < length state.old.tokens
+    }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Colon) {
         return no_match();
@@ -1295,7 +1449,11 @@ fn repeat_tstring_format_spec(
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let mut sequence = sequence;
     loop {
         let found = parse_tstring_format_spec(source, state, sequence.end, budget)?;
@@ -1314,7 +1472,11 @@ pub(super) fn parse_tstring_format_spec(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     if at(state, pos, TokenKind::TstringMiddle) {
         return add_constant(state, LiteralKind::Str, pos);
@@ -1327,7 +1489,11 @@ pub(super) fn parse_tstring_format_spec_replacement_field(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {
         return no_match();

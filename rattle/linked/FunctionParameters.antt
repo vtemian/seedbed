@@ -1,0 +1,83 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.DefinitionTotal use function_parameters-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-params
+from ml.SeedbedPython.FunsPart024 use function_parameters, function_tail
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-definition-FunctionHead as head
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep, match_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.FunctionTail use Input as Body, Tail
+from Rattle.seedbed_python.specs.Guarded use Domain, leaf
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.OptionalChild use optional
+from Rattle.seedbed_python.specs.ParameterEntry use Enabled
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, prefix
+from Rattle.seedbed_python.specs.Steps use Agrees
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from RattleGenerated.Prelude use List, Option, Some, None
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Head : Type 0
+Head = rt.parser-definition-FunctionHead
+
+abbrev view : Maybe Word → Option rt.tree-NodeId
+view = project.optional project.tree-NodeId
+
+abbrev update : Head → ℕ → Option rt.tree-NodeId → ℕ → Head
+update h i x j = record { start = h.start; next = j; is_async = h.is_async; name = h.name;
+    type_params = h.type_params; params = x; empty_at = i }
+
+abbrev body : Domain → Slice Word → model.FunctionHead → Count → Maybe Word → Node
+body L v a p y =
+    (λ src s e b. function_tail src s b v record { start = a.start; next = e; is_async = a.is_async; name = a.name;
+         type_params = a.type_params; params = y; empty_at = p },
+     Body L,
+     (λ xs old new i d r. Tail L xs old new d (slice word_code project.tree-NodeId v)
+         (update (head a) (count p) (view y) i) r),
+     λ xs old new i d r h ready src s e b bytes same pos budget.
+        h ready src s b v record { start = a.start; next = e; is_async = a.is_async; name = a.name;
+            type_params = a.type_params; params = y; empty_at = p } bytes same budget refl
+            (λ j. update (head a) (count p) (view y) (pos j)))
+
+pub pack_parameters : (L : Domain) (a : model.FunctionHead) (v : Slice Word) (p : Count) (y : Maybe Word)
+    {h : Head} {ds : Nodes} {x : Option rt.tree-NodeId} → h ≡ head a → ds ≡ slice word_code project.tree-NodeId v →
+    h.next + 1 ≡ count p → x ≡ view y → {xs : List ℕ} {old new : Parser} {d j : ℕ} {r : NativeStep} →
+    Tail L xs old new d ds (update h (h.next + 1) x j) r →
+    Tail L xs old new d (slice word_code project.tree-NodeId v) (update (head a) (count p) (view y) j) r
+pack_parameters L a v p y eq dec start params {j = j} h ready src s b w z bytes same budget ds parts =
+    h ready src s b w z bytes same budget (dec ∙ ds)
+        ((λ t. update (eq t) (start t) (params t) j) ∙ parts)
+
+abbrev plan : Domain → Slice Word → model.FunctionHead → Node
+plan L v a =
+    let f = project.tree-NodeId in
+    prefix word_code f model.TokenKind-lpar-con (capture word_code f (λ p.
+        optional word_code f (Option-coded ⦃cα = word_code⦄) view none None refl some Some (λ _. refl)
+            word_code f (leaf word_code f parse-params Enabled)
+            (λ y. prefix word_code f model.TokenKind-rpar-con (body L v a p y))))
+
+abbrev pub Input : Domain → Domain
+Input L xs old i d = (v : Slice Word) (a : model.FunctionHead) → (plan L v a).1 xs old i d
+
+mod _ (L : Domain) (xs : List ℕ) (old new : Parser) (d : ℕ) (ds : Nodes) (h : Head) (r : NativeStep) where
+  abbrev pub Parameters : Type 0
+  Parameters = Input L xs old h.next d → (src : Bytes) (s : model.Parser) (b : Count) (v : Slice Word)
+      (a : model.FunctionHead) → xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count b →
+      ds ≡ slice word_code project.tree-NodeId v → h ≡ head a → Agrees match_code hit (function_parameters src s b v a) r new
+
+  pub function_parameters_model : ((v : Slice Word) (a : model.FunctionHead) → ds ≡ slice word_code project.tree-NodeId v →
+      h ≡ head a → (plan L v a).2 xs old new h.next d r) → Parameters
+  function_parameters_model calls ready src s b v a bytes same budget dec eq =
+      let z = (plan L v a).3 xs old new h.next d r (calls v a dec eq) (ready v a)
+          src s a.next b bytes same (λ j. (eq j).next) budget in
+      (z.0, function_parameters-eq_def src s b v a ∙ z.1, z.2)

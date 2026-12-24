@@ -1,0 +1,97 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option-none-con as none
+from ml.Proofs.Parser.TotalB use parse_mapping_pattern-eq_def
+from ml.SeedbedPython.FunsPart001 use mapping_rest_only, closed-07836c1086ad as one, closed-2b3e25d67008 as two
+from ml.SeedbedPython.FunsPart024 use parse_mapping_pattern, mapping_items_rest, mapping_items_only
+from ml.SeedbedPython.Types use TokenKind-lbrace-con as left, TokenKind-rbrace-con as right
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, follow, step, update
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, alt, leaf, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PatternEnd use Node, Input as Only
+from Rattle.seedbed_python.specs.PatternRest use Stored, store, stored, Alone, Input as Mixed
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.Steps use Run
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from RattleGenerated.Prelude use List, None
+from native.List use get_elem?-eq-none
+from std.Path use ap, refl, ◌∙◌
+
+mod _ (C : Domain) where
+  abbrev alternatives : Node
+  alternatives = alt word_code project.tree-NodeId mapping_rest_only Alone
+      (alt word_code project.tree-NodeId mapping_items_rest (Mixed C)
+          (leaf word_code project.tree-NodeId mapping_items_only (Only C)))
+
+  abbrev empty : model.Parser → Count → Run match_code
+  empty s p = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} p two) (λ e. store none s p e none)
+
+  abbrev test : Bytes → model.Parser → Count → Count → Count → Run match_code
+  test src s p d q = choose (state_code step_code) s q right (empty s p) (alternatives.0 src s p d)
+
+  abbrev body : Rule
+  body src s p d = choose (state_code step_code) s p left
+      (bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+          (UScalar-add {ty = UScalarTy-Usize-con} p one) (test src s p d)) (miss s)
+
+  abbrev End : Parser → ℕ → Type 0
+  End old i = Has old.tokens (i + 1) rt.Rbrace
+
+  abbrev Need : Domain
+  Need xs old i d = Has old.tokens i rt.Lbrace → ¬ End old i → alternatives.1 xs old i d
+
+  abbrev After : Evidence
+  After xs old new i d r = (End old i → Stored none old new i (i + 2) None r) ×
+      (¬ End old i → alternatives.2 xs old new i d r)
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = Cases old new i rt.Lbrace r (After xs old new i d r)
+
+  pub mapping_body : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId body Need xs old new i d r
+  mapping_body xs old new i d r h ready src s p b bytes same pos budget =
+      let c = state_code step_code in
+      let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) (test src s p b) in
+      select old new i rt.Lbrace r (After xs old new i d r) h s p left yes same pos refl (λ a seen.
+        let q = consume s p left seen in
+        let z = pick c s q.0 right (empty s p) (alternatives.0 src s p b) (update step) (r, new)
+            (λ next.
+              let e = offset s p two (grind only (q.2, get_elem?-eq-none, next)) in
+              let last = a.0 (grind only (q.2, next, same, pos)) in
+              let t = stored none old new i (i + 2) None r last s p e.0 none same pos
+                  (ap (λ n. n + 2) pos ∙ e.2) refl in
+              (t.0, follow index_code c _ e.0 (λ j. store none s p j none) _ e.1 t.1, t.2))
+            (λ away.
+              let no : ¬ End old i = λ ok. away (grind only (q.2, same, pos, ok)) in
+              alternatives.3 xs old new i d r (a.1 no) (ready (grind only (seen, same, pos)) no)
+                  src s p b bytes same pos budget) in
+        (z.0, follow index_code c _ q.0 (test src s p b) _ q.1 z.1, z.2))
+
+  abbrev plan : Node
+  plan = depth word_code project.tree-NodeId (body, Need, Calls, mapping_body)
+
+  abbrev pub Input : Domain
+  Input = plan.1
+
+  abbrev pub Mapping : Evidence
+  Mapping = Claim word_code project.tree-NodeId parse_mapping_pattern Input
+
+  pub mapping_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Mapping xs old new i d r
+  mapping_pattern_model = prove word_code project.tree-NodeId parse_mapping_pattern plan
+      (λ j src s p d. parse_mapping_pattern-eq_def src s p d j)

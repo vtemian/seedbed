@@ -1,0 +1,83 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure,
+    Aeneas-Std-core-result-Result as Returned
+from ml.Base.Data use Bool, Bool-coded, true
+from ml.SeedbedPython.FunsPart023 use lex_number, seedbed_python-lexer-emit as emit, lex-operator
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+use Rattle.seedbed_python.specs.Blanks as blanks
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dispatch use number, dot, test, write, route
+from Rattle.seedbed_python.specs.Emission use Emit
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.LexerTry use check, proceed, reject
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.Numbers use starts
+from Rattle.seedbed_python.specs.NumberStart use Number
+from Rattle.seedbed_python.specs.Punctuation use numeric
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TokenErrors use code as result_code
+from Rattle.seedbed_python.specs.TokenWrite use written, room, Stable
+from Rattle.seedbed_python.specs.Trace use Run, OnReturn, exact
+from RattleGenerated.Prelude use length, List, Err, Ok, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Numeric : List ℕ → ℕ → ℕ → Type 0
+Numeric xs i n = (is_ascii_digit n ≡ true) ⊎ ((n ≡ 46) × (starts xs i ≡ true))
+
+select : (xs : List ℕ) (i n : ℕ) (src : Bytes) (s : model.Lexer) (x : Byte) → i < length xs →
+    xs ≡ source src → i ≡ count s.pos → n ≡ byte x → Numeric xs i n → route src s x ≡ number src s
+select xs i n src s x inside same pos value h = elim h [
+  | inl digit ↦ grind only (value, digit)
+  | inr point ↦
+      let eq : route src s x ≡ dot src s = grind only (value, point.0) in
+      let take = λ (b : Bool). test b (number src s) (lex-operator src s) in
+      eq ∙ advance Bool-coded code _ true take (numeric xs i src s inside same pos ∙ ap done point.1)
+]
+
+abbrev pub After : model.TokenKind → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → blanks.Native → Type 0
+After k old new r (Err e) = (new ≡ old) × (r ≡ Err e)
+After k old new r (Ok j) = Emit old new (project.token-TokenKind k) j × (r ≡ Ok tt) × Stable old new
+
+abbrev pub Call : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
+Call xs old new r n = Numeric xs old.pos n → (v : blanks.Native) × Number xs old.pos v ×
+    (w : blanks.Native) × (v ≡ w) × After model.TokenKind-number-con old new r w
+
+pub stable : (old new : rt.lexer-Lexer) (r : checked.Native) (w : blanks.Native) →
+    After model.TokenKind-number-con old new r w → Stable old new
+stable old new r (Err e) h = grind only h.0
+stable old new r (Ok j) h = h.2
+
+abbrev pub save : model.TokenKind → model.Lexer → Count → Run code
+save k s j = write (emit s k j)
+
+pub finish : (k : model.TokenKind) (old new : rt.lexer-Lexer) (r : checked.Native) (s : model.Lexer)
+    (v : Returned Count model.LexError) → old ≡ project.lexer-Lexer s → After k old new r (blanks.view v) →
+    OnReturn code view (check index_code s (save k s) v) (r, new)
+unfolding Emit
+finish k old new r s (failure e) state h =
+    exact code view _ (r, new) ((failure e, s), reject index_code s (save k s) e, λ j. (h.1 j, (h.0 ∙ state) j))
+finish k old new r s (success j) state h = λ z path.
+    let op = emit s k j in
+    written op s old new r state h.1 (room s k j)
+        (λ can. exact model.Lexer-coded project.lexer-Lexer op new (h.0 can s k j state refl refl))
+        z (sym (proceed index_code s (save k s) j) ∙ path)
+
+pub run : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ)
+    (src : Bytes) (s : model.Lexer) (x : Byte) → old.pos < length xs → xs ≡ source src →
+    old ≡ project.lexer-Lexer s → n ≡ byte x → Numeric xs old.pos n → Call xs old new r n →
+    OnReturn code view (route src s x) (r, new)
+run xs old new r n src s x inside same state value first call z path =
+    let pos = ap (λ (a : rt.lexer-Lexer). a.pos) state in
+    let h = call first in
+    let a = h.1 src s.pos same pos in
+    let k = model.TokenKind-number-con in
+    let eq = select xs old.pos n src s x inside same pos value first ∙
+        advance (result_code index_code) code (lex_number src s.pos) a.0 (check index_code s (save k s)) a.1 in
+    finish k old new r s a.0 state (subst (After k old new r) (sym h.3 ∙ a.2) h.4) z (sym eq ∙ path)

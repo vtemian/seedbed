@@ -1,0 +1,126 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-len
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Base.Iter use Coded
+from ml.Base.NatLaws use ble_of_le, le_of_ble
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+from ml.SeedbedPython.FunsPart001 use node-text-range, node-start, interpolation-text as interpolation_text,
+    closed-4008483fc0ee as origin
+from ml.SeedbedPython.Types use Parser, Token, Token-coded, TextRange, TextRange-coded as code,
+    seedbed_python-tree-Node as Node, seedbed_python-tree-Node-coded as node_code
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use vector_size
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use access, vector_item
+from Rattle.seedbed_python.specs.Results use Word, Widen, Returns
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Some
+from native.Decide use dec_le
+from native.List use get_elem?, length
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Span : Type 0
+Span = rt.text-TextRange
+
+abbrev pub Read : {B : Type 0} → B → (rt.tree-Node → B → Type 0) → List rt.tree-Node → ℕ → B → Type 0
+Read absent test nodes i out =
+    (length nodes ≤ i → out ≡ absent) ×
+    ((x : rt.tree-Node) → i < length nodes → get_elem? nodes i ≡ Some x → test x out)
+
+abbrev pub Range : rt.parser-Parser → rt.tree-NodeId → Span → Type 0
+Range old id out = (s : Parser) (x : Word) → old ≡ project.parser-Parser s → id ≡ project.tree-NodeId x →
+    Returns code project.text-TextRange (node-text-range s x) out
+
+abbrev missing : TextRange
+missing = record { start = origin; end = origin }
+
+mod _ {A : Type 0} (a : Coded A) (missing : A) (pick : Node → Run a) (s : Parser) where
+  abbrev present : Count → Run a
+  present i = bind ⦃cα = node_code⦄ ⦃cβ = a⦄ (access node_code s.arena.nodes i) pick
+
+  abbrev pub lookup : Count → Run a
+  lookup i =
+      let n = count (Vec-len ⦃cα = node_code⦄ s.arena.nodes) in
+      ite (Nat-Leᵖ n (count i)) ⦃h = Nat-dec_le n (count i)⦄ (returned ⦃cα = a⦄ missing) (present i)
+
+  pub exact : {B : Type 0} (f : A → B) (test : rt.tree-Node → B → Type 0) →
+      ((x : Node) (out : B) → test (project.tree-Node x) out → Returns a f (pick x) out) →
+      (i : Count) (out : B) → Read (f missing) test (project.parser-Parser s).arena.nodes (count i) out →
+      Returns a f (lookup i) out
+  exact f test agree i out h =
+      let nodes = s.arena.nodes in
+      let n = count (Vec-len ⦃cα = node_code⦄ nodes) in
+      let j = count i in
+      let len = vector_size node_code project.tree-Node nodes in
+      let c = Aeneas-Std-Result-coded ⦃cα = a⦄ in
+      let empty = returned ⦃cα = a⦄ missing in
+      elim (dec_le n j) [
+        | yes past ↦
+            let branch = ite-eq_left (Nat-Leᵖ n j) (Nat-dec_le n j)
+                (Nat-le_of_ble-eq_true n j (ble_of_le past)).out (Run a) c empty (present i) in
+            (missing, branch, h.0 (grind only (len, past)))
+        | no within ↦
+            let branch = ite-eq_right (Nat-Leᵖ n j) (Nat-dec_le n j)
+                (λ v. within (le_of_ble n j (Nat-ble-eq_true_of_le n j (record { out = v }))))
+                (Run a) c empty (present i) in
+            let ok : j < length (project.parser-Parser s).arena.nodes = grind only (len, within) in
+            let x = vector_item node_code project.tree-Node nodes i ok in
+            let r = agree x.0 out (h.1 (project.tree-Node x.0) ok x.2) in
+            (r.0, branch ∙ follow node_code a _ x.0 pick r.0 x.1 r.1, r.2)
+      ]
+
+abbrev span : rt.tree-Node → Span → Type 0
+span x out = out ≡ x.range
+
+abbrev start : rt.tree-Node → ℕ → Type 0
+start x out = out ≡ x.range.start
+
+pub node_text_model : (old : rt.parser-Parser) (id : rt.tree-NodeId) (out : Span) (i : ℕ) →
+    Widen id.field-0 i → Read (project.text-TextRange missing) span old.arena.nodes i out → Range old id out
+node_text_model old id out i wide h s x same key =
+    let j = wide x (λ k. (key k).field-0) in
+    let a = exact code missing (λ n. returned ⦃cα = code⦄ n.range) s project.text-TextRange span
+        (λ n _ eq. (n.range, refl, eq)) j.0 out
+        (subst (λ P. P) (λ k. Read (project.text-TextRange missing) span (same k).arena.nodes (j.2 k) out) h) in
+    (a.0, follow index_code code _ j.0 _ a.0 j.1 a.1, a.2)
+
+abbrev pub Start : rt.parser-Parser → rt.tree-NodeId → ℕ → Type 0
+Start old id out = (s : Parser) (x : Word) → old ≡ project.parser-Parser s → id ≡ project.tree-NodeId x →
+    Returns index_code count (node-start s x) out
+
+pub node_start_model : (old : rt.parser-Parser) (id : rt.tree-NodeId) (out i : ℕ) →
+    Widen id.field-0 i → Read 0 start old.arena.nodes i out → Start old id out
+node_start_model old id out i wide h s x same key =
+    let j = wide x (λ k. (key k).field-0) in
+    let a = exact index_code origin (λ n. returned ⦃cα = index_code⦄ n.range.start) s count start
+        (λ n _ eq. (n.range.start, refl, eq)) j.0 out
+        (subst (λ P. P) (λ k. Read 0 start (same k).arena.nodes (j.2 k) out) h) in
+    (a.0, follow index_code index_code _ j.0 _ a.0 j.1 a.1, a.2)
+
+abbrev pub Interpolation : rt.parser-Parser → ℕ → ℕ → Span → Type 0
+Interpolation old i j out = (s : Parser) (p q : Count) →
+    old ≡ project.parser-Parser s → i ≡ count p → j ≡ count q →
+    Returns code project.text-TextRange (interpolation_text s p q) out
+
+abbrev Bounds : List rt.token-Token → ℕ → ℕ → Span → Type 0
+Bounds xs i j out = (i < length xs) × (j < length xs) ×
+    ((x y : rt.token-Token) → get_elem? xs i ≡ Some x → get_elem? xs j ≡ Some y →
+        out ≡ record { start = x.range.end; end = y.range.start })
+
+pub interpolation_model : (old : rt.parser-Parser) (i j : ℕ) (out : Span) →
+    Bounds old.tokens i j out → Interpolation old i j out
+interpolation_model old i j out h s p q same brace delim =
+    let k = subst (λ P. P) (λ u. Bounds (same u).tokens (brace u) (delim u) out) h in
+    let x = vector_item Token-coded project.token-Token s.tokens p k.0 in
+    let y = vector_item Token-coded project.token-Token s.tokens q k.1 in
+    let span : TextRange = record { start = x.0.range.end; end = y.0.range.start } in
+    let read = λ (a : Token). bind ⦃cα = Token-coded⦄ ⦃cβ = code⦄ (access Token-coded s.tokens q)
+        (λ b. returned ⦃cα = code⦄ (record { start = a.range.end; end = b.range.start })) in
+    (span, follow Token-coded code _ x.0 read span x.1
+        (advance Token-coded code _ y.0
+            (λ b. returned ⦃cα = code⦄ (record { start = x.0.range.end; end = b.range.start })) y.1),
+        k.2 (project.token-Token x.0) (project.token-Token y.0) x.2 y.2)

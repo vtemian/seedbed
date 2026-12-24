@@ -1,0 +1,131 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌
+from ml.Base.Data use true, false
+from ml.SeedbedPython.FunsPart024 use first_round, memo_dispatch, seedbed_python-parser-grow as grow
+from ml.SeedbedPython.Types use Memoized
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Cached use Call
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
+use Rattle.seedbed_python.specs.Growth as core
+from Rattle.seedbed_python.specs.GrowthStep use First
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoWrite use Put
+from Rattle.seedbed_python.specs.StopGrowth use Stop, Halt
+from RattleGenerated.Prelude use Ok, Some, List, ◌⊎◌, inl, inr
+from std.Bool use true≢false
+from std.Path use refl, subst, sym, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Memo : Type 0
+Memo = rt.parser-Memo
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+mod _ (key : Memoized) where
+  abbrev Only : Memoized → Type 0
+  Only w = key ≡ w
+
+  abbrev at_key : Call → Rule
+  at_key f src s p d = f src s p d key
+
+  mod _ (A B : Domain) (xs : List ℕ) (i d : ℕ) (name : Tag) where
+    abbrev Next : Type 1
+    Next = Parser → Memo → ℕ → Type 0
+
+    abbrev Visit : Next → Parser → ℕ → Domain → Call → Type 0
+    Visit rest t j P f = P xs t i d × ((next : Parser) (h : Hit) →
+        Exact (at_key f) xs t next i d (Ok (Some h)) → j < h.end → rest next (rt.Matched h.value h.end) h.end)
+
+    abbrev pub Tail : ℕ → Next
+    Tail zero mid best j = Unit {0}
+    Tail (suc n) mid best j = (t : Parser) → Put mid t i name best → t.tokens ≡ mid.tokens → ¬ Halt t name i j →
+        (First i d j → Visit (Tail n) t j A first_round) × (¬ First i d j → Visit (Tail n) t j B memo_dispatch)
+
+    abbrev Rest : Next
+    Rest mid best j = (n : ℕ) → Tail n mid best j
+
+    abbrev pub Start : Parser → Type 0
+    Start old = Rest old rt.NoMatch i
+
+    abbrev pub Track : Parser → Next
+    Track old mid best j = name ≡ project.parser-Memoized key → Start old →
+        core.Track Only xs old i d name mid best j × Rest mid best j
+
+    abbrev pub Grow : Parser → Parser → NativeStep → Type 0
+    Grow old new r = name ≡ project.parser-Memoized key → Start old → Exact (at_key grow) xs old new i d r
+
+    pub begin_loop : (old : Parser) → Track old old rt.NoMatch i
+    begin_loop old tag ready = (core.begin_growth Only xs old i d name, ready)
+
+    mod _ (old mid : Parser) (best : Memo) (j : ℕ) (t : Parser) (track : Track old mid best j)
+        (put : Put mid t i name best) where
+      pub stop_loop : (new : Parser) (out : NativeStep) → Stop t name i j true →
+          new ≡ t → out ≡ Ok (found best) → Grow old new out
+      stop_loop new out test same result tag ready src s p b bytes st pos budget =
+          core.stop_early Only xs old i d name mid best j t (track tag ready).0 put new out test same result
+              src s p b key refl bytes st pos budget tag
+
+      mod _ (same : t.tokens ≡ mid.tokens) (test : Stop t name i j false) (next : Parser) (v : NativeStep) where
+        abbrev Claim : Domain → Call → Type 0
+        Claim P f = name ≡ project.parser-Memoized key → P xs t i d → Exact (at_key f) xs t next i d v
+
+        abbrev Choice : Type 0
+        Choice = (First i d j × Claim A first_round) ⊎ ((¬ First i d j) × Claim B memo_dispatch)
+
+        mod _ (choice : Choice) (tag : name ≡ project.parser-Memoized key) (ready : Start old) where
+          active : (n : ℕ) → (First i d j → Visit (Tail n) t j A first_round) ×
+              (¬ First i d j → Visit (Tail n) t j B memo_dispatch)
+          active n = (track tag ready).1 (suc n) t put same (λ halt. true≢false (sym (test.1.1 halt)))
+
+          lift : (f : Call) → Exact (at_key f) xs t next i d v → core.Using Only f xs t next i d name v
+          lift f h src s p b w eq bytes st pos budget label =
+              subst (λ u. Exact (λ x y a z. f x y a z u) xs t next i d v) eq h src s p b bytes st pos budget
+
+          child : core.Child Only xs t next i d name j v
+          child = elim choice [
+            | inl a ↦ inl (a.0, lift first_round (a.1 tag ((active 0).0 a.0).0))
+            | inr a ↦ inr (a.0, lift memo_dispatch (a.1 tag ((active 0).1 a.0).0))
+          ]
+
+          later : (h : Hit) → v ≡ Ok (Some h) → j < h.end → Rest next (rt.Matched h.value h.end) h.end
+          later h result more n =
+              let go = λ (f : Call) (P : Domain) (call : Claim P f) (now : Visit (Tail n) t j P f).
+                  now.1 next h (subst (Exact (at_key f) xs t next i d) result (call tag now.0)) more in
+              elim choice [
+                | inl a ↦ go first_round A a.1 ((active n).0 a.0)
+                | inr a ↦ go memo_dispatch B a.1 ((active n).1 a.0)
+              ]
+
+        pub keep_loop : Choice → (h : Hit) → v ≡ Ok (Some h) → j < h.end →
+            Track old next (rt.Matched h.value h.end) h.end
+        keep_loop choice h result more tag ready =
+            (core.keep_growth Only xs old i d name mid best j t (track tag ready).0 put test next v
+                (child choice tag ready) h result more, later choice tag ready h result more)
+
+        pub end_loop : Choice → (new : Parser) (out : NativeStep) → new ≡ next →
+            ((r : NativeStep) × (v ≡ r) × core.Exit best j out r) → Grow old new out
+        end_loop choice new out state done tag ready src s p b bytes st pos budget =
+            core.end_growth Only xs old i d name mid best j t (track tag ready).0 put test next v
+                (child choice tag ready) new out state done src s p b key refl bytes st pos budget tag
+
+mod _ (key : Memoized) (A B : Domain) (xs : List ℕ) (i d : ℕ) (name : Tag)
+    (C D : Domain) (first : (s : Parser) → A xs s i d → C xs s i d)
+    (later : (s : Parser) → B xs s i d → D xs s i d) where
+  pub map_tail : (fuel : ℕ) (mid : Parser) (best : Memo) (j : ℕ) →
+      Tail key A B xs i d name fuel mid best j → Tail key C D xs i d name fuel mid best j
+  map_tail zero mid best j h = h
+  map_tail (suc fuel) mid best j h = λ t put eq running.
+      let a = h t put eq running in
+      ((λ fresh.
+          let q = a.0 fresh in
+          (first t q.0, λ u z done more.
+              map_tail fuel u (rt.Matched z.value z.end) z.end (q.1 u z done more))),
+       (λ next.
+          let q = a.1 next in
+          (later t q.0, λ u z done more.
+              map_tail fuel u (rt.Matched z.value z.end) z.end (q.1 u z done more))))

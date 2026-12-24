@@ -1,0 +1,107 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Array.Array use Array-make, Array-make_val, Array-val
+from ml.Aeneas.Std.Array.ArraySlice use Array-to_slice, Array-to_slice-proof_2
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.SliceDef use Slice-coded, Slice-from_val
+from ml.Base.Data use Bool, Bool-coded, true, ℕ_coded
+from ml.Base.Explicit use El, Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Prop use El-prop
+from ml.Init.Prelude use Option-none-con, List-length, List-cons-con as cons, List-nil-con as nil
+from ml.SeedbedPython.FunsPart001 use parse_wildcard_pattern, at_soft-keyword, seedbed_python-parser-action-finish as finish,
+    closed-07836c1086ad as one, closed-40dcbbb03657 as underscore, parse-pattern_capture_target-proof_2 as width
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, Step, step, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Constants use next_token
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordRules use gate, miss
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.SoftWords use Soft
+from Rattle.seedbed_python.specs.Steps use Run, Agrees
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick, decide, tested
+from RattleGenerated.Prelude use Ok, Err, None, List, length, [], ◌∷◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub word : Bytes
+word = Array-to_slice ⦃cα = byte_code⦄ {n = one} (Array-make ⦃cα = byte_code⦄ one (cons underscore nil) width)
+
+pub spelling : 95 ∷ [] ≡ source word
+spelling =
+    let xs = cons underscore nil in
+    let a = Array-make ⦃cα = byte_code⦄ one xs width in
+    let v = Array-val ⦃cα = byte_code⦄ {n = one} a in
+    let eq = ≡ᵖ_elim ℕ ℕ_coded (List-length xs) (count one) width in
+    let proof = El-prop (Eqᵖ ℕ (List-length xs) (count one)) width (≡ᵖ_intro ℕ (List-length xs) (count one) eq) in
+    let cast : v ≡ xs =
+        ap (λ h. Array-val ⦃cα = byte_code⦄ {n = one} (Array-make ⦃cα = byte_code⦄ one xs h)) proof ∙
+        Array-make_val Byte byte_code one xs eq in
+    let read = Slice-from_val Byte byte_code v (Array-to_slice-proof_2 Byte byte_code one a) in
+    sym (raw word ∙ ap (project.many byte) (read ∙ cast))
+
+abbrev kind : model.NodeKind
+kind = model.NodeKind-Pattern-con (model.Pattern-match_as-con Option-none-con Option-none-con)
+
+abbrev accept : model.Parser → Count → Run match_code
+accept s p = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+    (λ e. choose (state_code step_code) s e model.TokenKind-equal-con (miss s) (finish s kind p e))
+
+abbrev pub Miss : Parser → Parser → NativeStep → Type 0
+Miss old new r = (r ≡ Ok None) × (new ≡ old)
+
+pub absent : (s : model.Parser) (new : Parser) (r : NativeStep) → Miss (project.parser-Parser s) new r →
+    Agrees match_code hit (miss s) r new
+absent s new r h =
+    let c = state_code step_code in
+    ((success Option-none-con, s),
+        bind_tc_ok Step step_code (Step × model.Parser) c (success Option-none-con)
+            (λ v. returned ⦃cα = c⦄ (v, s)), λ i. (h.0 i, h.1 i))
+
+abbrev Test : Parser → ℕ → Bool → Type 0
+Test old i b = (b ≡ true) × ¬ Has old.tokens (i + 1) rt.Equal
+
+abbrev Calls : List ℕ → Parser → Parser → ℕ → NativeStep → Type 0
+Calls xs old new i r = (b : Bool) × Soft xs old i (95 ∷ []) b × (b ≡ true → i < length old.tokens) ×
+    (Test old i b → Finish old new (project.tree-NodeKind kind) i (i + 1) r) × (¬ Test old i b → Miss old new r)
+
+abbrev Facts : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Facts xs old new i d r = (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → Calls xs old new i r)
+
+abbrev pub Exact : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Exact xs old new i d r = (src : Bytes) (s : model.Parser) (p depth : Count) → xs ≡ source src →
+    old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth →
+    Agrees match_code hit (parse_wildcard_pattern src s p depth) r new
+
+pub wildcard_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Facts xs old new i d r → Exact xs old new i d r
+unfolding Finish
+wildcard_model xs old new i d r h src s p depth bytes same pos budget =
+    let path = subst (λ P. P) (λ u. Facts (bytes u) (same u) new (pos u) (budget u) r) h in
+    let c = state_code step_code in
+    let contents = Slice-coded ⦃cα = byte_code⦄ in
+    let body = λ (w : Bytes). decide c (at_soft-keyword src s p w) (accept s p) (miss s) in
+    gate s p depth (bind ⦃cα = contents⦄ ⦃cβ = c⦄ (returned ⦃cα = contents⦄ word) body) r new path.0
+        (λ more.
+          let calls = path.1 more in
+          let t = calls.1 src s p word refl refl refl spelling in
+          let q = tested c (at_soft-keyword src s p word) (accept s p) (miss s) (update step) (r, new)
+              (calls.0 ≡ true) (t.0, t.1, ((λ e. t.2 ∙ e), λ e. sym t.2 ∙ e))
+              (λ yes.
+                let a = next_token s p (calls.2 yes) in
+                let z = pick c s a.0 model.TokenKind-equal-con (miss s) (finish s kind p a.0) (update step) (r, new)
+                    (λ equal. absent s new r (calls.4 (λ ok. ok.1 (grind only (equal, a.2)))))
+                    (λ different. calls.3 (yes, grind only (different, a.2)) s kind p a.0 refl refl refl a.2) in
+                (z.0, follow index_code c _ a.0 _ z.0 a.1 z.1, z.2))
+              (λ no. absent s new r (calls.4 (λ ok. no ok.0))) in
+          (q.0, follow contents c _ word body q.0 refl q.1, q.2))

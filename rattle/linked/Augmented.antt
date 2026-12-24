@@ -1,0 +1,102 @@
+from Prim.Native.Nat use ℕ
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.AssignmentTotal use augmented_assignment-eq_def
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish, parse-augassign
+from ml.SeedbedPython.FunsPart024 use augmented_assignment, parse-single-target, parse_annotated_rhs
+from ml.SeedbedPython.Types use closed-f3986a4442e7 as Operators, closed-b289ecea1e8e as operators
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Augassign use Exact
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Found, Act, Good, Post, Hit, Call, wrap, apply_call
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PrimaryTail use NextAt, Later, child_at
+from Rattle.seedbed_python.specs.SingleTarget use roll
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, attempt, chain, Outcome, passed
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from Rattle.seedbed_python.specs.YieldExpr use annotated
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, Result
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Operator : Type 0
+Operator = rt.parser-Hit rt.tree-Operator
+
+abbrev ops : Operators → Option Operator
+ops = project.optional (project.parser-Hit project.tree-Operator)
+
+abbrev Next : ℕ → Domain
+Next n xs mid j d = (last : Parser) (op : Operator) → Exact mid last j (Ok (Some op)) →
+    (annotated n).1 xs last op.end d
+
+abbrev pub Input : ℕ → Domain
+Input n = NextAt parse-single-target (roll n) (Next n)
+
+abbrev build : Count → Found → model.seedbed_python-parser-Hit model.Operator → Act
+build p z op s h = finish s (model.NodeKind-Stmt-con (model.Stmt-aug_assign-con z.value op.value h.value)) p h.end
+
+abbrev resume : Bytes → Count → Count → Found → Operators → model.Parser → Run match_code
+resume src p b z v s = elim v [
+  | none ↦ miss s
+  | some op ↦ wrap parse_annotated_rhs (build p z op) src s op.end b
+]
+
+abbrev act : Bytes → Count → Count → Act
+act src p b s z = attempt operators match_code (resume src p b z) (parse-augassign src s z.end b)
+
+mod _ (xs : List ℕ) (new : Parser) (i d : ℕ) (r : NativeStep) where
+  abbrev Done : Hit → Operator → Post
+  Done z op mid h = Finish mid new (rt.tree-NodeKind.Stmt (rt.tree-Stmt.AugAssign z.value op.value h.value)) i h.end r
+
+  abbrev After : Hit → Parser → Option Operator → Type 0
+  After z mid None = Miss mid new r
+  After z mid (Some op) = Call parse_annotated_rhs xs mid new op.end d r (Done z op)
+
+  abbrev Tail : Post
+  Tail mid z = (last : Parser) × (v : Result (Option Operator) rt.error-ParseError) ×
+      Exact mid last z.end v × Outcome last new r (After z last) v
+
+  mod _ (src : Bytes) (p b : Count) (bytes : xs ≡ source src) (pos : i ≡ count p) (budget : d ≡ count b) where
+    valid : (z : Found) (op : model.seedbed_python-parser-Hit model.Operator) → Good (build p z op)
+        (Done (project.parser-Hit project.tree-NodeId z) (project.parser-Hit project.tree-Operator op)) new r
+    unfolding Finish
+    valid z op mid s h same a = a s (model.NodeKind-Stmt-con (model.Stmt-aug_assign-con z.value op.value h.value))
+        p h.end same refl pos refl
+
+    right : (z : Found) (last : Parser) (v : Operators) (s : model.Parser) → last ≡ project.parser-Parser s →
+        After (project.parser-Hit project.tree-NodeId z) last (ops v) → Agrees match_code hit (resume src p b z v s) r new
+    right z last none s same a = absent s new r (a.0, a.1 ∙ same)
+    right z last (some op) s same a =
+        apply_call parse_annotated_rhs (build p z op)
+            (Done (project.parser-Hit project.tree-NodeId z) (project.parser-Hit project.tree-Operator op))
+            xs last new (count op.end) d r a (valid z op) src s op.end b bytes same refl budget
+
+    operator : (n : ℕ) → Good (act src p b) (λ mid z. Next n xs mid z.end d × Tail mid z) new r
+    operator n mid s z same a =
+        let h = a.1 in
+        let post = After (project.parser-Hit project.tree-NodeId z) h.0 in
+        chain operators match_code (resume src p b z) ops hit h.0 new r post
+            (parse-augassign src s z.end b) h.1 (h.2 src s z.end b same refl)
+            (passed h.0 new r post h.1 h.3) (right z h.0)
+
+abbrev pub Augmented : Evidence
+Augmented xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId augmented_assignment (Input n) xs old new i d r
+
+pub augmented_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → roll n xs old i d →
+      Call parse-single-target xs old new i d r (Later (Next n) (Tail xs new i d r) xs d)) →
+    Augmented xs old new i d r
+augmented_model xs old new i d r calls n ready src s p b bytes same pos budget =
+    let Q = Tail xs new i d r in
+    let first = child_at parse-single-target (roll n) (Next n) Q xs old new i d r ready (calls n) in
+    let a = apply_call parse-single-target (act src p b) (λ mid z. Next n xs mid z.end d × Q mid z)
+        xs old new i d r first (operator xs new i d r src p b bytes pos budget n) src s p b bytes same pos budget in
+    (a.0, augmented_assignment-eq_def src s p b ∙ a.1, a.2)

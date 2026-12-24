@@ -41,7 +41,11 @@ impl ArgumentRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::Args => from_arguments(argument::parse_args(source, state, pos, budget)),
             Self::Kwargs => from_arguments(argument::parse_kwargs(source, state, pos, budget)),
@@ -82,7 +86,11 @@ impl CompoundRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::Block => from_nodes(compound::parse_block(source, state, pos, budget)),
             Self::Decorators => from_nodes(compound::parse_decorators(source, state, pos, budget)),
@@ -120,7 +128,11 @@ impl ComprehensionRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::ForIfClauses => from_nodes(comprehension::parse_for_if_clauses(
                 source, state, pos, budget,
@@ -148,7 +160,11 @@ impl DefinitionRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::ClassDef => from_node(definition::parse_class_def(source, state, pos, budget)),
             Self::ClassDefRaw => {
@@ -182,7 +198,11 @@ impl DisplayRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::SliceRule => from_node(display::parse_slice(source, state, pos, budget)),
             Self::DoubleStarredKvpairs => from_pairs(display::parse_double_starred_kvpairs(
@@ -231,7 +251,11 @@ impl ExpressionRule1 {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::Expressions => {
                 from_node(expression::parse_expressions(source, state, pos, budget))
@@ -335,7 +359,11 @@ impl ExpressionRule2 {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::BitwiseOr => from_node(expression::parse_bitwise_or(source, state, pos, budget)),
             Self::BitwiseXor => {
@@ -391,7 +419,11 @@ impl ImportRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::ImportName => from_node(import::parse_import_name(source, state, pos, budget)),
             Self::ImportFrom => from_node(import::parse_import_from(source, state, pos, budget)),
@@ -436,7 +468,11 @@ impl LambdaRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::LambdaParams => {
                 from_node(lambda::parse_lambda_params(source, state, pos, budget))
@@ -494,7 +530,11 @@ impl ParameterRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::Params => from_node(parameter::parse_params(source, state, pos, budget)),
             Self::Parameters => from_node(parameter::parse_parameters(source, state, pos, budget)),
@@ -562,7 +602,11 @@ impl PatternRule1 {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::MatchStmt => from_node(pattern::parse_match_stmt(source, state, pos, budget)),
             Self::SubjectExpr => from_node(pattern::parse_subject_expr(source, state, pos, budget)),
@@ -631,7 +675,11 @@ impl PatternRule2 {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::WildcardPattern => {
                 from_node(pattern::parse_wildcard_pattern(source, state, pos, budget))
@@ -717,7 +765,11 @@ impl StatementRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::File => from_node(statement::parse_file(source, state, pos, budget)),
             Self::Statements => from_nodes(statement::parse_statements(source, state, pos, budget)),
@@ -781,7 +833,11 @@ impl StringRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::FstringMiddle => {
                 from_node(string::parse_fstring_middle(source, state, pos, budget))
@@ -845,7 +901,11 @@ impl TargetRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::StarTargets => from_node(target::parse_star_targets(source, state, pos, budget)),
             Self::StarTargetsListSeq => from_nodes(target::parse_star_targets_list_seq(
@@ -893,7 +953,11 @@ impl TypeParamRule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::TypeParams => {
                 from_nodes(type_param::parse_type_params(source, state, pos, budget))
@@ -922,7 +986,11 @@ impl Rule {
         state: &mut Parser,
         pos: usize,
         budget: usize,
-    ) -> Step<RuleValue> {
+    ) -> Step<RuleValue>
+        ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
+        panics_only_if { ¬ (specs.ValidMemo state.old) }
+    {
         match self {
             Self::Argument(rule) => rule.parse(source, state, pos, budget),
             Self::Compound(rule) => rule.parse(source, state, pos, budget),

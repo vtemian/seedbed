@@ -1,0 +1,90 @@
+from Prim.Native.Nat use ℕ, ◌-◌, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use restore_indent, zero-column
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use access, vector_item, decrement
+from Rattle.seedbed_python.specs.LexerStart use column
+from Rattle.seedbed_python.specs.Results use Agrees, Returns
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Some, length
+from native.Decide use dec_le
+from native.List use get_elem?
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Fits : rt.lexer-Lexer → Type 0
+Fits s = s.levels ≤ length s.outer_indents
+
+abbrev pub Effect : rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Effect old new =
+    (old.levels ≡ 0 → new ≡ record old { indent = record { tab_to_eight = 0; tab_as_one = 0 } }) ×
+    (0 < old.levels → (get_elem? old.outer_indents (old.levels - 1) ≡ Some new.indent) ×
+        (new ≡ record old { levels = old.levels - 1; indent = new.indent }))
+
+abbrev Run : Type 0
+Run = Computation model.Lexer ⦃cα = model.Lexer-coded⦄
+
+abbrev update : model.Lexer → Count → model.Column → Run
+update s i c = returned ⦃cα = model.Lexer-coded⦄ (record s { levels = i; indent = c })
+
+abbrev reset : model.Lexer → Run
+reset s = bind ⦃cα = model.Column-coded⦄ ⦃cβ = model.Lexer-coded⦄ zero-column (update s s.levels)
+
+abbrev load : model.Lexer → Count → Run
+load s i = bind ⦃cα = model.Column-coded⦄ ⦃cβ = model.Lexer-coded⦄
+    (access model.Column-coded s.outer_indents i) (update s i)
+
+abbrev pop : model.Lexer → Run
+pop s = bind ⦃cα = index_code⦄ ⦃cβ = model.Lexer-coded⦄
+    (UScalar-sub {ty = UScalarTy-Usize-con} s.levels one) (load s)
+
+abbrev Answer : model.Lexer → rt.lexer-Lexer → Type 0
+Answer s new = Returns model.Lexer-coded project.lexer-Lexer (restore_indent s) new
+
+empty : (s : model.Lexer) (new : rt.lexer-Lexer) → count s.levels ≡ 0 →
+    Effect (project.lexer-Lexer s) new → Answer s new
+empty s new zero h =
+    let eq = UScalar-eq_of_val_eq UScalarTy-Usize-con s.levels first zero in
+    let path = ite-eq_left (Eqᵖ Count s.levels first) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con s.levels first)
+        (≡ᵖ_intro Count s.levels first eq) Run (Aeneas-Std-Result-coded ⦃cα = model.Lexer-coded⦄) (reset s) (pop s) in
+    (record s { indent = column },
+        path ∙ advance model.Column-coded model.Lexer-coded zero-column column (update s s.levels) refl, h.0 zero)
+
+stacked : (s : model.Lexer) (new : rt.lexer-Lexer) → 0 < count s.levels →
+    Fits (project.lexer-Lexer s) → Effect (project.lexer-Lexer s) new → Answer s new
+stacked s new positive bound h =
+    let d = s.levels in
+    let path = ite-eq_right (Eqᵖ Count d first) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con d first)
+        (λ p. absurd (grind only (positive, ap count (≡ᵖ_elim Count index_code d first p))))
+        Run (Aeneas-Std-Result-coded ⦃cα = model.Lexer-coded⦄) (reset s) (pop s) in
+    let i = decrement d positive in
+    let c = vector_item model.Column-coded project.lexer-indentation-Column s.outer_indents i.0
+        (grind only (bound, positive, i.2)) in
+    let read = advance index_code model.Lexer-coded (UScalar-sub {ty = UScalarTy-Usize-con} d one) i.0 (load s) i.1 in
+    let set = advance model.Column-coded model.Lexer-coded (access model.Column-coded s.outer_indents i.0)
+        c.0 (update s i.0) c.1 in
+    let e = h.1 positive in
+    let found = sym e.0 ∙ ap (get_elem? (project.lexer-Lexer s).outer_indents) i.2 ∙ c.2 in
+    let same : new.indent ≡ project.lexer-indentation-Column c.0 = grind only found in
+    (record s { levels = i.0; indent = c.0 }, path ∙ read ∙ set,
+        e.1 ∙ (λ t. record (project.lexer-Lexer s) { levels = i.2 t; indent = same t }))
+
+unfoldable pub Restore : rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Restore old new = Fits old → Agrees model.Lexer-coded project.lexer-Lexer project.lexer-Lexer restore_indent old new
+
+pub restore_model : (old new : rt.lexer-Lexer) → Effect old new → Restore old new
+unfolding Restore
+restore_model old new effect fits s same =
+    let h = subst (λ u. Effect u new) same effect in
+    elim (dec_le (count s.levels) 0) [
+      | yes le ↦ empty s new (grind only le) h
+      | no bad ↦ stacked s new (grind only bad) (subst Fits same fits) h
+    ]

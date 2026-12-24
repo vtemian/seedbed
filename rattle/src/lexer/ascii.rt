@@ -16,21 +16,21 @@ pub(crate) fn byte_at(source: &[u8], pos: usize) -> u8
 pub(crate) fn is_name_start(byte: u8) -> bool
     ensures { result ≡ (is_ascii_alphabetic byte || eqb byte 95) }
 {
-    byte.is_ascii_alphabetic() || byte == b'_'
+    matches!(byte, b'a'..=b'z' | b'A'..=b'Z' | b'_')
 }
 
 #[total]
 pub(crate) fn is_name_continue(byte: u8) -> bool
     ensures { result ≡ (is_ascii_alphanumeric byte || eqb byte 95) }
 {
-    byte.is_ascii_alphanumeric() || byte == b'_'
+    is_name_start(byte) || is_digit(byte)
 }
 
 #[total]
 pub(crate) fn is_digit(byte: u8) -> bool
     ensures { result ≡ is_ascii_digit byte }
 {
-    byte.is_ascii_digit()
+    matches!(byte, b'0'..=b'9')
 }
 
 #[total]
@@ -41,18 +41,18 @@ pub(crate) fn is_line_end(byte: u8) -> bool
 }
 
 #[total]
-fn valid_block(block: &[u8]) -> bool
-    ensures { (result ≡ true) ↔ specs.ValidBlock block.now }
-{
-    block.len() == ASCII_BLOCK_WIDTH && block.is_ascii() && !block.contains(&0)
-}
-
-#[total]
 pub(super) fn ascii_block(source: &[u8], pos: usize) -> bool
     ensures { (result ≡ true) ↔ specs.BlockAt source.now pos }
 {
     if pos > source.len() || source.len() - pos < ASCII_BLOCK_WIDTH {
         return false;
     }
-    valid_block(&source[pos..pos + ASCII_BLOCK_WIDTH])
+    let mut index = 0;
+    let mut valid = true;
+    while index < ASCII_BLOCK_WIDTH {
+        let byte = source[pos + index];
+        valid = valid & (byte != 0) & (byte < 128);
+        index += 1;
+    }
+    valid
 }

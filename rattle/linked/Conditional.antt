@@ -1,0 +1,222 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.Cond use conditional-eq_def
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart023 use parse-disjunction
+from ml.SeedbedPython.FunsPart024 use conditional, conditional-body
+from ml.SeedbedPython.Types use TokenKind-kw_if-con as when, TokenKind-kw_else-con as otherwise
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Match, NativeStep, Finish,
+    follow, update, step
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Found, Act, Good, Post
+from Rattle.seedbed_python.specs.Disjunction use Immediate, Enabled as Test
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, attempt, chain, passed
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use ⊤, List, Option, Some, None, Ok, inl, inr
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev project_hit : Found → Hit
+project_hit = project.parser-Hit project.tree-NodeId
+
+abbrev Fallback : Type 1
+Fallback = Parser → Type 0
+
+abbrev Cases : Fallback → Post → Parser → Option Hit → Type 0
+Cases fail R mid None = fail mid
+Cases fail R mid (Some z) = R mid z
+
+abbrev Need : Rule → Domain → Post → Domain
+Need f P Q xs old i d = P xs old i d ×
+    ((mid : Parser) (z : Hit) → Exact f xs old mid i d (Ok (Some z)) → Q mid z)
+
+abbrev Request : Rule → Domain → Fallback → Post → Evidence
+Request f P fail R xs old new i d r = (mid : Parser) × (v : NativeStep) ×
+    Claim word_code project.tree-NodeId f P xs old mid i d v × Outcome mid new r (Cases fail R mid) v
+
+abbrev Both : Post → Post → Post
+Both R Q mid z = R mid z × Q mid z
+
+invoke : (f : Rule) (P : Domain) (fail : Fallback) (R Q : Post) (xs : List ℕ) (old new : Parser) (i d : ℕ)
+    (r : NativeStep) (src : Bytes) (s : model.Parser) (p b : Count) →
+    xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → d ≡ count b →
+    Request f P fail R xs old new i d r → Need f P Q xs old i d →
+    (k : Match → model.Parser → Run match_code) →
+    ((mid : Parser) (v : Match) (t : model.Parser) → mid ≡ project.parser-Parser t →
+        Cases fail (Both R Q) mid (hit v) → Agrees match_code hit (k v t) r new) →
+    Agrees match_code hit (attempt match_code match_code k (f src s p b)) r new
+invoke f P fail R Q xs old new i d r src s p b bytes same pos budget h ready k next =
+    let first = h.2 ready.0 in
+    let C = Cases fail (Both R Q) h.0 in
+    let ok : Outcome h.0 new r C h.1 = elim h.3 [
+      | inl failure ↦ inl failure
+      | inr out ↦ inr (elim out [
+          | inl missed ↦ inl missed
+          | inr found ↦ inr (found.0, found.1, (found.2,
+              ready.1 h.0 found.0 (subst (Exact f xs old h.0 i d) found.1 first)))
+        ])
+    ] in
+    chain match_code match_code k hit hit h.0 new r C (f src s p b) h.1 (first src s p b bytes same pos budget)
+        (passed h.0 new r C h.1 ok) (next h.0)
+
+abbrev keep : Match → model.Parser → Run match_code
+keep saved s = returned ⦃cα = state_code step_code⦄ (success saved, s)
+
+abbrev Kept : Hit → Parser → NativeStep → Fallback
+Kept body new r mid = (r ≡ Ok (Some body)) × (new ≡ mid)
+
+abbrev continue_with : Match → Act → Match → model.Parser → Run match_code
+continue_with saved act v s = elim v [ none ↦ keep saved s | some z ↦ act s z ]
+
+resume : (body : Found) (act : Act) (R : Post) (new : Parser) (r : NativeStep) →
+    Good act R new r → (mid : Parser) (v : Match) (t : model.Parser) → mid ≡ project.parser-Parser t →
+    Cases (Kept (project_hit body) new r) R mid (hit v) →
+    Agrees match_code hit (continue_with (some body) act v t) r new
+resume body act R new r good mid none t same h =
+    ((success (some body), t), refl, λ j. (h.0 j, (h.1 ∙ same) j))
+resume body act R new r good mid (some z) t same h = good mid t z same h
+
+mod _ (k : model.TokenKind) (f : Rule) where
+  abbrev branch : Bytes → Count → Match → Act → Act
+  branch src b saved act s z =
+      let inc = UScalar-add {ty = UScalarTy-Usize-con} z.end one in
+      let c = state_code step_code in
+      choose c s z.end k (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ inc (λ q.
+          attempt match_code match_code (continue_with saved act) (f src s q b))) (keep saved s)
+
+  mod _ (P : Domain) (xs : List ℕ) (d : ℕ) where
+    abbrev Seen : Post
+    Seen mid z = Has mid.tokens z.end (project.token-TokenKind k)
+
+    abbrev Next : Post → Post
+    Next Q mid z = Seen mid z → Need f P Q xs mid (z.end + 1) d
+
+    abbrev Tail : Hit → Parser → NativeStep → Post → Post
+    Tail body new r R mid z =
+        (Seen mid z → Request f P (Kept body new r) R xs mid new (z.end + 1) d r) ×
+        (¬ Seen mid z → Kept body new r mid)
+
+    take : (src : Bytes) (b : Count) → xs ≡ source src → d ≡ count b →
+        (body : Found) (new : Parser) (r : NativeStep) (act : Act) (R Q : Post) → Good act (Both R Q) new r →
+        Good (branch src b (some body) act) (Both (Tail (project_hit body) new r R) (Next Q)) new r
+    take src b bytes budget body new r act R Q good mid s z same h =
+        let A = Both (Tail (project_hit body) new r R) (Next Q) in
+        let a = subst (λ u. A u (project_hit z)) same h in
+        let c = state_code step_code in
+        let inc = UScalar-add {ty = UScalarTy-Usize-con} z.end one in
+        let cont = continue_with (some body) act in
+        let op = λ (q : Count). attempt match_code match_code cont (f src s q b) in
+        pick c s z.end k (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ inc op) (keep (some body) s) (update step) (r, new)
+            (λ seen.
+              let q = consume s z.end k seen in
+              let y = invoke f P (Kept (project_hit body) new r) R Q xs (project.parser-Parser s) new
+                  (count z.end + 1) d r src s q.0 b bytes refl q.2 budget (a.0.0 seen) (a.1 seen)
+                  cont (resume body act (Both R Q) new r good) in
+              (y.0, follow index_code c inc q.0 op y.0 q.1 y.1, y.2))
+            (λ bad. let x = a.0.1 bad in ((success (some body), s), refl, λ j. (x.0 j, x.1 j)))
+
+abbrev Done : Post
+Done mid z = ⊤
+
+abbrev build : Count → Found → Found → Act
+build p body test s other =
+    finish s (model.NodeKind-Expr-con (model.Expr-if_exp-con test.value body.value other.value)) p other.end
+
+abbrev Built : ℕ → Hit → Hit → Parser → NativeStep → Post
+Built i body test new r mid other =
+    Finish mid new (rt.tree-NodeKind.Expr (rt.tree-Expr.IfExp test.value body.value other.value)) i other.end r
+
+abbrev choose_else : Bytes → Count → Count → Match → Found → Act
+choose_else src p b saved body s test =
+    branch otherwise parse-expression src b saved (build p body test) s test
+
+abbrev after_body : Bytes → Count → Count → Match → model.Parser → Run match_code
+after_body src p b v s = elim v as (λ _. Run match_code) [
+  | none ↦ miss s
+  | some body ↦ branch when parse-disjunction src b v (choose_else src p b v body) s body
+]
+
+abbrev run : Rule
+run src s p b = attempt match_code match_code (after_body src p b) (conditional-body src s p b)
+
+mod _ (F : Domain) (xs : List ℕ) (d : ℕ) where
+  abbrev ElseNeed : Post
+  ElseNeed = Next otherwise parse-expression F xs d Done
+
+  abbrev IfNeed : Post
+  IfNeed = Next when parse-disjunction Test xs d ElseNeed
+
+  mod _ (new : Parser) (i : ℕ) (r : NativeStep) where
+    abbrev Else : Hit → Post
+    Else body mid test = Tail otherwise parse-expression F xs d body new r
+        (Built i body test new r) mid test
+
+    abbrev If : Post
+    If mid body = Tail when parse-disjunction Test xs d body new r (Else body) mid body
+
+    abbrev First : Fallback
+    First mid = Miss mid new r
+
+    complete : (src : Bytes) (p b : Count) → xs ≡ source src → i ≡ count p → d ≡ count b →
+        (body : Found) → Good (choose_else src p b (some body) body) (Both (Else (project_hit body)) ElseNeed) new r
+    unfolding Finish
+    complete src p b bytes pos budget body mid s test same h =
+        take otherwise parse-expression F xs d src b bytes budget body new r (build p body test)
+            (Built i (project_hit body) (project_hit test) new r) Done
+            (λ last t other eq proof. proof.0 t
+                (model.NodeKind-Expr-con (model.Expr-if_exp-con test.value body.value other.value))
+                p other.end eq refl pos refl) mid s test same h
+
+    start : (src : Bytes) (p b : Count) → xs ≡ source src → i ≡ count p → d ≡ count b →
+        (mid : Parser) (v : Match) (t : model.Parser) → mid ≡ project.parser-Parser t →
+        Cases First (Both If IfNeed) mid (hit v) → Agrees match_code hit (after_body src p b v t) r new
+    start src p b bytes pos budget mid none t same h = absent t new r (h.0, h.1 ∙ same)
+    start src p b bytes pos budget mid (some body) t same h =
+        take when parse-disjunction Test xs d src b bytes budget body new r (choose_else src p b (some body) body)
+            (Else (project_hit body)) ElseNeed (complete src p b bytes pos budget body) mid t body same h
+
+mod _ (F : Domain) where
+  abbrev Needs : Domain
+  Needs xs old i d = Need conditional-body Immediate (IfNeed F xs d) xs old i d
+
+  abbrev Path : Evidence
+  Path xs old new i d r = Request conditional-body Immediate (First F xs d new i r) (If F xs d new i r) xs old new i d r
+
+  pub apply_path : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Path xs old new i d r → Claim word_code project.tree-NodeId run Needs xs old new i d r
+  apply_path xs old new i d r h ready src s p b bytes same pos budget =
+      invoke conditional-body Immediate (First F xs d new i r) (If F xs d new i r) (IfNeed F xs d) xs old new i d r
+          src s p b bytes same pos budget h ready (after_body src p b) (start F xs d new i r src p b bytes pos budget)
+
+  abbrev pub entry : Plan word_code project.tree-NodeId
+  entry = depth word_code project.tree-NodeId (run, Needs, Path, apply_path)
+
+  abbrev pub Enabled : Domain
+  Enabled = entry.1
+
+  abbrev pub Conditional : Evidence
+  Conditional = Claim word_code project.tree-NodeId conditional Enabled
+
+  pub conditional_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      entry.2 xs old new i d r → Conditional xs old new i d r
+  conditional_model = prove word_code project.tree-NodeId conditional entry (λ j src s p b. conditional-eq_def src s p b j)

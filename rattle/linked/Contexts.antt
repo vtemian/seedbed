@@ -1,0 +1,142 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-val, Vec-len, Vec-len_val
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-sub
+from ml.Base.NatLaws use ble_of_le, Nat-sub_native
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Data.List.Basic use List-take, List-head?, List-reverse
+from ml.Init.Data.List.Lemmas use List-get_last?-eq-get_elem?, List-head?-reverse
+from ml.Init.Data.List.Nat.TakeDrop use List-length-take
+from ml.Init.Data.List.TakeDrop use List-get_elem?-take_of_lt
+from ml.Init.Data.Nat.MinMax use Nat-min-eq_left
+from ml.Init.GetElem use List-get?internal
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some,
+    List as LeanList, List-length, Nat-le_of_ble-eq_true, Nat-Ltᵖ, Nat-dec_lt, Unit-unit, ite
+from ml.Proofs.Lexical.StackMap use Proofs-Lexical-Stacks-live as live
+from ml.Proofs.Lexical.StackOps use top-eq
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-interpolated_string-top as top, strings_closed,
+    seedbed_python-lexer-interpolated_string-unterminated as unterminated
+from ml.SeedbedPython.Types use seedbed_python-lexer-interpolated_string-Context as Context,
+    seedbed_python-lexer-interpolated_string-Context-coded as ctx, closed-688da6917feb as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.Items use lookup
+from Rattle.seedbed_python.specs.Results use Agrees, Returns
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Option, Some, None, Ok, Err, cond, eqb
+from native.Decide use dec_le
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Native : Type 0
+Native = Option rt.lexer-interpolated_string-Context
+
+abbrev pub view : Maybe Context → Native
+view = project.optional project.lexer-interpolated_string-Context
+
+abbrev pub current : rt.lexer-Lexer → Native
+current s = cond (eqb s.context_levels 0) None (get_elem? s.contexts (s.context_levels - 1))
+
+describe : (xs : LeanList Context) (n : ℕ) → n ≤ List-length xs →
+    cond (eqb n 0) None (get_elem? (project.many project.lexer-interpolated_string-Context xs) (n - 1)) ≡
+        view (List-head? (List-reverse ⦃cα = ctx⦄ (List-take ⦃cα = ctx⦄ n xs)))
+describe xs zero le = refl
+describe xs (suc n) le =
+    let t = List-take ⦃cα = ctx⦄ (suc n) xs in
+    let h = Nat-le_of_ble-eq_true (suc n) (List-length xs) (ble_of_le le) in
+    let len = List-length-take Context ctx (suc n) xs ∙ Nat-min-eq_left (suc n) (List-length xs) h in
+    let pos : Nat-sub (List-length t) 1 ≡ n = grind only (Nat-sub_native (List-length t) 1, len) in
+    let eq = List-head?-reverse Context ctx t ∙ List-get_last?-eq-get_elem? Context ctx t ∙
+        ap (List-get?internal ⦃cα = ctx⦄ t) pos ∙
+        List-get_elem?-take_of_lt Context ctx xs n (suc n) (record { out = to_lt n (suc n) (grind) }) in
+    let at = lookup ctx project.lexer-interpolated_string-Context xs n ∙ sym (ap view eq) in
+    grind only at
+
+abbrev Run : Type 0
+Run = Computation (Maybe Context) ⦃cα = code⦄
+
+abbrev absent : Run
+absent = returned ⦃cα = code⦄ none
+
+outside : (d : Count) (len : ℕ) → len < count d → (otherwise : Run) →
+    ite (Eqᵖ Count d first) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con d first⦄ absent
+        (ite (Nat-Ltᵖ len (count d)) ⦃h = Nat-dec_lt len (count d)⦄ absent otherwise) ≡ absent
+outside d len lt otherwise =
+    let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    let rest = ite (Nat-Ltᵖ len (count d)) ⦃h = Nat-dec_lt len (count d)⦄ absent otherwise in
+    ite-eq_right (Eqᵖ Count d first) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con d first)
+        (λ p. absurd (grind only (lt, ap count (≡ᵖ_elim Count index_code d first p)))) Run c absent rest ∙
+    ite-eq_left (Nat-Ltᵖ len (count d)) (Nat-dec_lt len (count d)) (to_lt len (count d) lt) Run c absent otherwise
+
+inspect : (s : model.Lexer) → Returns code view (top s) (current (project.lexer-Lexer s))
+inspect s =
+    let n = count s.context_levels in
+    let xs = Vec-val ⦃cα = ctx⦄ s.contexts in
+    elim (dec_le n (List-length xs)) [
+      | yes le ↦
+          let h = Nat-le_of_ble-eq_true n (List-length xs) (ble_of_le le) in
+          let value = List-head? (live s) in
+          let r = complete code (top s) (λ x. Eqᵖ (Maybe Context) x value) (top-eq s h) in
+          let eq = ≡ᵖ_elim (Maybe Context) code r.0 value r.2 in
+          (r.0, r.1, describe xs n le ∙ sym (ap view eq))
+      | no bad ↦
+          let f = project.lexer-interpolated_string-Context in
+          let len = count (Vec-len ⦃cα = ctx⦄ s.contexts) in
+          let lt : len < n = grind only (bad, Vec-len_val Context ctx s.contexts) in
+          let miss = get_elem?-eq-none (project.many f xs) {n = n - 1} (grind only (size f xs, bad)) in
+          (none, outside s.context_levels len lt _, grind only miss)
+    ]
+
+unfoldable pub Matches : rt.lexer-Lexer → Native → Type 0
+Matches = Agrees code project.lexer-Lexer view top
+
+abbrev pub Top : rt.lexer-Lexer → Native → Type 0
+Top s v = (v ≡ current s) × Matches s v
+
+pub context_model : (s : rt.lexer-Lexer) (v : Native) → v ≡ current s → Top s v
+unfolding Matches
+context_model s v eq = (eq, λ m same.
+    let a = inspect m in
+    (a.0, a.1, eq ∙ ap current same ∙ a.2))
+
+abbrev pub verdict : Native → checked.Native
+verdict None = Ok tt
+verdict (Some x) = Err (rt.error-LexError.UnexpectedByte x.opening)
+
+abbrev close : Maybe Context → Computation model.closed-71a32647a847 ⦃cα = model.closed-1c7c9a184e81⦄
+close x = elim x as (λ _. Computation model.closed-71a32647a847 ⦃cα = model.closed-1c7c9a184e81⦄) [
+  | none ↦ returned ⦃cα = model.closed-1c7c9a184e81⦄ (success Unit-unit)
+  | some v ↦ bind ⦃cα = model.LexError-coded⦄ ⦃cβ = model.closed-1c7c9a184e81⦄
+      (unterminated v) (λ e. returned ⦃cα = model.closed-1c7c9a184e81⦄ (failure e))
+]
+
+observe : (x : Maybe Context) → Returns model.closed-1c7c9a184e81 checked.view (close x) (verdict (view x))
+observe none = (success Unit-unit, refl, refl)
+observe (some x) =
+    let e = model.LexError-unexpected_byte-con x.opening in
+    (failure e, advance model.LexError-coded model.closed-1c7c9a184e81 (unterminated x) e
+        (λ err. returned ⦃cα = model.closed-1c7c9a184e81⦄ (failure err)) refl, refl)
+
+unfoldable pub Exact : rt.lexer-Lexer → checked.Native → Type 0
+Exact = Agrees model.closed-1c7c9a184e81 project.lexer-Lexer checked.view strings_closed
+
+abbrev pub Closed : rt.lexer-Lexer → checked.Native → Type 0
+Closed s r = (r ≡ verdict (current s)) × Exact s r
+
+pub strings_closed_model : (s : rt.lexer-Lexer) (r : checked.Native) (v : Native) →
+    Top s v → r ≡ verdict v → Closed s r
+unfolding Matches Exact
+strings_closed_model s r v h eq = (eq ∙ ap verdict h.0, λ m same.
+    let a = h.1 m same in
+    let b = observe a.0 in
+    (b.0, advance code model.closed-1c7c9a184e81 (top m) a.0 close a.1 ∙ b.1, eq ∙ ap verdict a.2 ∙ b.2))

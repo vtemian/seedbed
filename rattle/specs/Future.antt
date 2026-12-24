@@ -1,0 +1,30 @@
+from Prim.Native.Char use code
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from Prim.Native.String use String, [] as empty, ◌∷◌ as cons
+from Rattle.seedbed_python.types use text-TextRange as TextRange
+from Rattle.seedbed_python.specs.ParserInput use SameText
+from native.List use get_or, length
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌
+
+abbrev pub AsciiSpan : List ℕ → ℕ → ℕ → Type 0
+AsciiSpan source start end =
+    (i : ℕ) → start ≤ i → i < end → i < length source → get_or source i 0 < 128
+
+abbrev codes : String → List ℕ
+codes empty = []
+codes (cons c rest) = code c ∷ codes rest
+
+abbrev pub ModuleName : List ℕ → TextRange → Type 0
+ModuleName source name = SameText source name (codes "__future__")
+
+abbrev pub Feature : List ℕ → TextRange → Type 0
+Feature source name =
+    let matches = λ (word : String). SameText source name (codes word) in
+    matches "nested_scopes" ⊎ matches "generators" ⊎ matches "division" ⊎
+    matches "absolute_import" ⊎ matches "with_statement" ⊎ matches "print_function" ⊎
+    matches "unicode_literals" ⊎ matches "barry_as_FLUFL" ⊎ matches "generator_stop" ⊎
+    matches "annotations"
+
+abbrev pub Allowed : List ℕ → TextRange → Type 0
+Allowed source name = (¬ AsciiSpan source name.start name.end) ⊎ Feature source name

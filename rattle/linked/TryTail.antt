@@ -1,0 +1,116 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.LoopTryHelpers use try_tail-eq_def
+from ml.SeedbedPython.FunsPart023 use try_tail
+from ml.SeedbedPython.FunsPart024 use parse_else_block, parse_finally_block
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes as Ids
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.BatchFile use pair, body, found, project_pair, pick
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.ElseBlock use Input as Else, Parse, FinalInput, Finally
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result, Ok, Err, Option, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Item : Type 0
+Item = rt.parser-Hit Ids
+
+abbrev pub Tail : Type 0
+Tail = rt.parser-compound-TryTail
+
+abbrev pub Output : Type 0
+Output = Result Tail rt.error-ParseError
+
+abbrev pack : Ids → ℕ → Option Item → Tail
+pack ids j x = record { orelse = ids; finalbody = (found j x).value; end = (found j x).end }
+
+abbrev finish : Vec Word → Count → Nodes → model.Parser → Run model.TryTail-coded
+finish ids q x s =
+    let put = λ (ys : Vec Word) (e : Count). returned ⦃cα = state_code (code model.TryTail-coded)⦄
+        (success record { orelse = ids; finalbody = ys; end = e }, s) in
+    elim x [
+      | none ↦ put empty q
+      | some z ↦ put z.value z.end
+    ]
+
+abbrev resume : Bytes → Count → Count → Nodes → model.Parser → Run model.TryTail-coded
+resume src b p x t = bind ⦃cα = pair⦄ ⦃cβ = state_code (code model.TryTail-coded)⦄ (body p x)
+    (λ q. attempt lists model.TryTail-coded (finish q.0 q.1) (parse_finally_block src t q.1 b))
+
+abbrev pub Input : Domain → Domain
+Input L xs old i d = Else L xs old i d × ((mid : Parser) (x : Option Item) →
+    Model vector values parse_else_block xs old mid i d (Ok x) → FinalInput L xs mid (found i x).end d)
+
+mod _ (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) where
+  abbrev End : Parser → Option Item → Type 0
+  End mid x = (ids : Ids) × (j : ℕ) × (ids ≡ (found i x).value) × (j ≡ (found i x).end) × (w : Out) ×
+      Finally L xs mid new j d w ×
+      (((err : rt.error-ParseError) × (w ≡ Err err) × (r ≡ Err err)) ⊎
+       ((y : Option Item) × (w ≡ Ok y) × (r ≡ Ok (pack ids j y))))
+
+  abbrev Calls : Type 0
+  Calls = (mid : Parser) × (v : Out) × Parse L xs old mid i d v ×
+      (((err : rt.error-ParseError) × (v ≡ Err err) × (r ≡ Err err) × (new ≡ mid)) ⊎
+       ((x : Option Item) × (v ≡ Ok x) × End mid x))
+
+  abbrev pub Exact : Type 0
+  Exact = (src : Bytes) (s : model.Parser) (p b : Count) → xs ≡ source src → old ≡ project.parser-Parser s →
+      i ≡ count p → d ≡ count b → Agrees model.TryTail-coded project.parser-compound-TryTail (try_tail src s b p) r new
+
+  abbrev pub Read : Type 0
+  Read = Input L xs old i d → Exact
+
+  build : (ids : Ids) (j : ℕ) (v : Vec Word) (q : Count) → ids ≡ values v → j ≡ count q →
+      (x : Nodes) (s : model.Parser) → new ≡ project.parser-Parser s → r ≡ Ok (pack ids j (view x)) →
+      Agrees model.TryTail-coded project.parser-compound-TryTail (finish v q x s) r new
+  build ids j v q items at none s same ok =
+      ((success record { orelse = v; finalbody = empty; end = q }, s), refl,
+        λ u. ((ok ∙ (λ t. Ok record { orelse = items t; finalbody = empty_eq t; end = at t })) u, same u))
+  build ids j v q items at (some z) s same ok =
+      ((success record { orelse = v; finalbody = z.value; end = z.end }, s), refl,
+        λ u. ((ok ∙ (λ t. Ok record { orelse = items t; finalbody = values z.value; end = count z.end })) u, same u))
+
+  pub try_tail_model : Calls → Read
+  try_tail_model a ready src s p b bytes same pos budget =
+      let c = model.TryTail-coded in
+      let f = project.parser-compound-TryTail in
+      let first = a.2 ready.0 in
+      let Q = λ (x : Option Item). End a.0 x × FinalInput L xs a.0 (found i x).end d in
+      let pass = Passed Q r new a.0 in
+      let ok : pass a.1 = elim a.3 [
+        | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+        | inr z ↦ subst pass (sym z.1)
+            (z.2, ready.1 a.0 z.0 (subst (Model vector values parse_else_block xs old a.0 i d) z.1 first))
+      ] in
+      let proof = chain lists c (resume src b p) view f a.0 new r Q (parse_else_block src s p b) a.1
+          (first src s p b bytes same pos budget) ok (λ x t at u.
+            let h = u.0 in
+            with_value pair project_pair c f (body p x)
+                (λ q. attempt lists c (finish q.0 q.1) (parse_finally_block src t q.1 b))
+                (h.0, h.1) r new (pick i p pos x h.0 h.1 h.2 h.3) (λ q eq.
+                let next = h.5 (subst (λ j. FinalInput L xs a.0 j d) (sym h.3) u.1) in
+                let P = λ (y : Option Item). r ≡ Ok (pack h.0 h.1 y) in
+                let last = Passed P r new new in
+                let done : last h.4 = elim h.6 [
+                  | inl bad ↦ subst last (sym bad.1) (bad.2, refl)
+                  | inr z ↦ subst last (sym z.1) z.2
+                ] in
+                chain lists c (finish q.0 q.1) view f new new r P (parse_finally_block src t q.1 b) h.4
+                    (next src t q.1 b bytes at (λ w. (eq w).1) budget) done
+                    (build h.0 h.1 q.0 q.1 (λ w. (eq w).0) (λ w. (eq w).1)))) in
+      (proof.0, try_tail-eq_def src s b p ∙ proof.1, proof.2)

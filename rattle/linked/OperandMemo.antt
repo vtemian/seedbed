@@ -1,0 +1,108 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Proofs.Parser.FirstRound use memo_dispatch-eq_def
+from ml.Proofs.Parser.TotalA use parse-star-expression-eq_def
+from ml.Proofs.Parser.TotalB use parse-bitwise_or-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-star-expression
+from ml.SeedbedPython.FunsPart024 use memo_dispatch, memoized, parse-bitwise_or
+from ml.SeedbedPython.Types use Memoized, Memoized-star_expression-con as star, Memoized-bitwise_or-con as bits,
+    BinaryLevel-bitwise_or-con as bor
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.BinaryLevels use bitwise_or_raw, input
+from Rattle.seedbed_python.specs.BinaryStart use Need
+from Rattle.seedbed_python.specs.Cached use simple
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, descend, down
+from Rattle.seedbed_python.specs.ColdMemo use Saved, resolve_call, Ready
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.NodeCalls use star_expression_raw, star_expression_raw-plan
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Steps use Passed
+from RattleGenerated.Prelude use Ok, List, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev tag : Memoized → Tag
+tag = project.parser-Memoized
+
+abbrev body : Memoized → Rule
+body w src s p d = memo_dispatch src s p d w
+
+abbrev call : Memoized → Rule
+call w src s p d = memoized src s p d w
+
+abbrev Raw : Memoized → ℕ → Domain
+Raw w f xs old i d = ((w ≡ bits) × Need bor (input bor f) xs old i d) ⊎
+    ((w ≡ star) × star_expression_raw-plan.1 xs old i d)
+
+abbrev pub Dispatch : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Dispatch xs old new i d name r = (w : Memoized) → name ≡ tag w → (f : ℕ) → Raw w f xs old i d →
+    Exact (body w) xs old new i d r
+
+pub dispatch_operand : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep) →
+    (name ≡ tag bits → bitwise_or_raw xs old new i d r) ×
+    (name ≡ tag star → star_expression_raw xs old new i d r) → Dispatch xs old new i d name r
+dispatch_operand xs old new i d name r h w eq f ready =
+    let Q = λ (u : Memoized). Exact (body u) xs old new i d r in
+    elim ready [
+      | inl a ↦ subst Q (sym a.0) (λ src s p b bytes same pos budget.
+          let child = h.0 (eq ∙ (λ j. tag (a.0 j))) f a.1 src s p b bytes same pos budget in
+          (child.0, memo_dispatch-eq_def src s p b bits ∙ child.1, child.2))
+      | inr a ↦ subst Q (sym a.0) (λ src s p b bytes same pos budget.
+          let child = h.1 (eq ∙ (λ j. tag (a.0 j))) a.1 src s p b bytes same pos budget in
+          (child.0, memo_dispatch-eq_def src s p b star ∙ child.1, child.2))
+    ]
+
+abbrev pub Lookup : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Lookup xs old new i d name r = (w : Memoized) → name ≡ tag w → (f : ℕ) →
+    (Get old i name rt.Unknown → Raw w f xs old i d) → Exact (call w) xs old new i d r
+
+pub lookup_operand : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e →
+    ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+        Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
+lookup_operand xs old new i d name r e read answer h w eq f ready =
+    resolve_call xs old new i d name r e read w eq
+        (λ fresh. let a = h fresh in
+          (a.0, a.1, a.2 w eq f (ready (subst (Get old i name) fresh read)), a.3))
+        (simple xs old new i d name r e read answer)
+
+abbrev pub Enabled : Memoized → ℕ → Domain
+Enabled w f xs old i d = (n : ℕ) → n + 1 ≡ d → Get old i (tag w) rt.Unknown → Raw w f xs old i n
+
+abbrev pub Available : Domain
+Available xs old i d = Ready old i d bits ⊎ ((f : ℕ) × Enabled bits f xs old i d)
+
+abbrev Entry : Memoized → Rule → Evidence
+Entry w op xs old new i d r = (f : ℕ) → Enabled w f xs old i d → Exact op xs old new i d r
+
+entry : (w : Memoized) (op : Rule) → op ≡ descend (call w) →
+    (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Lookup xs old new i n (tag w) r) → Entry w op xs old new i d r
+entry w op eq xs old new i d r h f ready =
+    subst (λ u. Exact u xs old new i d r) (sym eq)
+        (down (call w) xs old new i d r (λ n. (n + 1 ≡ d) × Lookup xs old new i n (tag w) r)
+          (h.0, λ pos. let a = h.1 pos in (a.0, a.1, (a.1, a.2)))
+          (λ n a. a.1 w refl f (ready n a.0)))
+
+abbrev pub Bitwise : Evidence
+Bitwise = Entry bits parse-bitwise_or
+
+abbrev pub Star : Evidence
+Star = Entry star parse-star-expression
+
+pub bitwise_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Lookup xs old new i n (tag bits) r) → Bitwise xs old new i d r
+bitwise_entry = entry bits parse-bitwise_or (λ j src s p d. parse-bitwise_or-eq_def src s p d j)
+
+pub star_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Lookup xs old new i n (tag star) r) → Star xs old new i d r
+star_entry = entry star parse-star-expression (λ j src s p d. parse-star-expression-eq_def src s p d j)

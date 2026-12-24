@@ -1,0 +1,146 @@
+from Prim.Native.Nat use ℕ, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use Usize-max, UScalarTy-Usize-con, inst_b_eq_u_scalar_1
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Base.Iter use Coded
+from ml.Base.NatLaws use Nat-beq_native
+from ml.Init.Core use bne, ite-eq_right
+from ml.Init.Prelude use Bool-not, inst_decidable_eq_bool, ite, Nat-Ltᵖ, Nat-dec_lt, Unit-unit
+from ml.Proofs.Lexical.LineStart use usize_bne
+from ml.SeedbedPython.FunsPart023 use lex_dedents, lex_dedents_loop
+from ml.SeedbedPython.FunsPart024 use lex_dedents_loop-eq_def
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, closed-71a32647a847 as Status
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.DedentLoop use Permit, Reserve, TrackDedents
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.Restore use Fits
+from Rattle.seedbed_python.specs.Setup use from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use OnReturn, exact
+from RattleGenerated.Prelude use Ok, Err, eqb, cond, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Run : {A : Type 0} → Coded A → Type 0
+Run {A} a = Computation A ⦃cα = a⦄
+
+leave : {A : Type 0} (a : Coded A) (n m : ℕ) (loop more : Run a) (x : A) (k : A → Run code) →
+    loop ≡ ite (Nat-Ltᵖ n m) ⦃h = Nat-dec_lt n m⦄ more (returned ⦃cα = a⦄ x) →
+    m ≤ n → bind ⦃cα = a⦄ ⦃cβ = code⦄ loop k ≡ k x
+leave a n m loop more x k eq le =
+    let path = ite-eq_right (Nat-Ltᵖ n m) (Nat-dec_lt n m)
+        (λ p. absurd (grind only (le, from_lt n m p))) (Run a) (Aeneas-Std-Result-coded ⦃cα = a⦄)
+        more (returned ⦃cα = a⦄ x) in
+    advance a code loop x k (eq ∙ path)
+
+abbrev different : Count → Count → Bool
+different = bne ⦃i1 = inst_b_eq_u_scalar_1 {ty = UScalarTy-Usize-con}⦄
+
+test : (x y : Count) → different x y ≡ Bool-not (eqb (count x) (count y))
+test x y = usize_bne x y ∙ ap Bool-not (Nat-beq_native (count x) (count y))
+
+abbrev done : model.Lexer → Status → Run code
+done s r = returned ⦃cα = code⦄ (r, s)
+
+abbrev tail : model.Lexer → Count → Bool → Bool → Run code
+tail s i a b =
+    ite (Eqᵖ Bool a true) ⦃h = inst_decidable_eq_bool a true⦄
+        (done s (failure (model.LexError-inconsistent_dedent-con i)))
+        (ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+            (done s (failure (model.LexError-inconsistent_tabs-con i))) (done s (success Unit-unit)))
+
+abbrev status : Count → Bool → Bool → Status
+status i a b = cond a (cond b (success Unit-unit) (failure (model.LexError-inconsistent_tabs-con i)))
+    (failure (model.LexError-inconsistent_dedent-con i))
+
+abbrev verdict : ℕ → Bool → Bool → checked.Native
+verdict i a b = cond a (cond b (Ok tt) (Err (rt.error-LexError.InconsistentTabs i)))
+    (Err (rt.error-LexError.InconsistentDedent i))
+
+select : (s : model.Lexer) (i : Count) (a b : Bool) →
+    (tail s i (Bool-not a) (Bool-not b) ≡ done s (status i a b)) ×
+    (verdict (count i) a b ≡ checked.view (status i a b))
+select s i false b = (refl, refl)
+select s i true false = (refl, refl)
+select s i true true = (refl, refl)
+
+abbrev result : rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → checked.Native
+result t c i = verdict i (eqb t.indent.tab_to_eight c.tab_to_eight) (eqb t.indent.tab_as_one c.tab_as_one)
+
+exit : (s : model.Lexer) (c : model.Column) (i : Count) → count s.indent.tab_to_eight ≤ count c.tab_to_eight →
+    (v : Status) × (lex_dedents s c i ≡ done s v) ×
+        (result (project.lexer-Lexer s) (project.lexer-indentation-Column c) (count i) ≡ checked.view v)
+exit s c i le =
+    let d = s.indent in
+    let a = eqb (count d.tab_to_eight) (count c.tab_to_eight) in
+    let b = eqb (count d.tab_as_one) (count c.tab_as_one) in
+    let last : lex_dedents s c i ≡ tail s i (different d.tab_to_eight c.tab_to_eight)
+        (different d.tab_as_one c.tab_as_one) =
+        leave _ (count c.tab_to_eight) (count d.tab_to_eight) (lex_dedents_loop s c i) _ _ _
+            (lex_dedents_loop-eq_def s c i) le in
+    let path : tail s i (different d.tab_to_eight c.tab_to_eight) (different d.tab_as_one c.tab_as_one) ≡
+        tail s i (Bool-not a) (Bool-not b) =
+        λ j. tail s i (test d.tab_to_eight c.tab_to_eight j) (test d.tab_as_one c.tab_as_one j) in
+    let h = select s i a b in
+    (status i a b, last ∙ path ∙ h.0, h.1)
+
+unfoldable pub Exact : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → checked.Native → Type 0
+Exact old new col pos r =
+    (limit : ℕ) → limit ≤ Usize-max → Fits old → Reserve limit old →
+    (s : model.Lexer) (c : model.Column) (i : Count) → old ≡ project.lexer-Lexer s →
+    col ≡ project.lexer-indentation-Column c → pos ≡ count i →
+    (t : model.Lexer) × (v : Status) × (lex_dedents s c i ≡ done t v) ×
+        (new ≡ project.lexer-Lexer t) × (r ≡ checked.view v) × Fits new × Reserve limit new
+
+unfoldable pub Match : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → checked.Native → Type 0
+Match old new col pos r =
+    Fits old → (s : model.Lexer) (c : model.Column) (i : Count) → old ≡ project.lexer-Lexer s →
+    col ≡ project.lexer-indentation-Column c → pos ≡ count i →
+    OnReturn code view (lex_dedents s c i) (r, new)
+
+abbrev pub Checked : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → checked.Native → Type 0
+Checked old new col pos r = Exact old new col pos r × Match old new col pos r ×
+    (old.indent.tab_to_eight ≡ col.tab_to_eight → old.indent.tab_as_one ≡ col.tab_as_one →
+        (new ≡ old) × (r ≡ Ok tt))
+
+abbrev Cases : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → checked.Native → Type 0
+Cases now new col pos r =
+    (new ≡ now) × now.indent.tab_to_eight ≤ col.tab_to_eight × (r ≡ result now col pos)
+
+finish : (old new : rt.lexer-Lexer) (col : rt.lexer-indentation-Column) (pos : ℕ) (r : checked.Native)
+    (now : rt.lexer-Lexer) → TrackDedents old now col pos →
+    Cases now new col pos r → (limit : ℕ) → limit ≤ Usize-max → Fits old →
+    (s : model.Lexer) (c : model.Column) (i : Count) → old ≡ project.lexer-Lexer s →
+    col ≡ project.lexer-indentation-Column c → pos ≡ count i → Permit limit old (lex_dedents s c i) →
+    (t : model.Lexer) × (v : Status) × (lex_dedents s c i ≡ done t v) ×
+        (new ≡ project.lexer-Lexer t) × (r ≡ checked.view v) × Fits new × (Reserve limit old → Reserve limit new)
+unfolding TrackDedents
+finish old new col pos r now track h limit bound fits s c i start column at permit =
+    let a = track.1 limit bound fits s c i start column at permit in
+    let end = exit a.0 c i (grind only (a.1, column, h.1)) in
+    let eq : result now col pos ≡ result (project.lexer-Lexer a.0) (project.lexer-indentation-Column c) (count i) =
+        λ j. result (a.1 j) (column j) (at j) in
+    (a.0, end.0, a.2 ∙ end.1, h.0 ∙ a.1, h.2 ∙ eq ∙ end.2,
+        subst Fits (sym h.0) a.3, λ reserve. subst (Reserve limit) (sym h.0) (a.4 reserve))
+
+pub dedent_model : (old new : rt.lexer-Lexer) (col : rt.lexer-indentation-Column) (pos : ℕ) (r : checked.Native)
+    (now : rt.lexer-Lexer) → TrackDedents old now col pos → Cases now new col pos r → Checked old new col pos r
+unfolding Exact Match TrackDedents
+dedent_model old new col pos r now track h =
+    let end = finish old new col pos r now track h in
+    ((λ limit bound fits reserve s c i start column at.
+        let a = end limit bound fits s c i start column at (inl reserve) in
+        (a.0, a.1, a.2, a.3, a.4, a.5, a.6 reserve)),
+     (λ fits s c i start column at z returned_eq.
+        let a = end Usize-max (grind) fits s c i start column at (inr (z, returned_eq)) in
+        exact code view (lex_dedents s c i) (r, new)
+            ((a.1, a.0), a.2, λ j. (a.4 j, a.3 j)) z returned_eq),
+     λ eight one.
+        let same = track.0 (grind only eight) in
+        (h.0 ∙ same, grind only (same, eight, one, h.2)))

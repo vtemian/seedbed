@@ -1,0 +1,106 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from ml.SeedbedPython.FunsPart022 use parse-star-named-expression as child, parse-star-expression as first
+from ml.SeedbedPython.FunsPart024 use starred, parse-tuple, parse-group, parse-list, parse-dict, parse-set,
+    parse-dictcomp, parse_yield_expr, yield_from
+from ml.SeedbedPython.Types use TokenKind-comma-con as comma, Memoized-star_expression-con as key,
+    Separated-comma_star_expression-con as tag, Memoized-bitwise_or-con as bits
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.AtomGate use Supported
+use Rattle.seedbed_python.specs.CallInput as call
+from Rattle.seedbed_python.specs.ChildNode use Rule, Hit, Exact
+use Rattle.seedbed_python.specs.Comprehension as comp
+use Rattle.seedbed_python.specs.DictDisplay as dictionary
+from Rattle.seedbed_python.specs.Edges use prefix
+from Rattle.seedbed_python.specs.FreshMemo use Enabled as Memo
+from Rattle.seedbed_python.specs.OperandMemo use Enabled as Operand
+from Rattle.seedbed_python.specs.OperandCursor use Rest
+from Rattle.seedbed_python.specs.Guarded use Domain, leaf
+from Rattle.seedbed_python.specs.NodeCalls use starred-plan
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PrimaryRaw use Later as Progress
+from Rattle.seedbed_python.specs.SliceInput use Named, Slices, choice, descent, open_at as opened
+from RattleGenerated.Prelude use Ok, Some, ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub before : Rule → Domain → Domain → Domain
+before = choice
+
+abbrev pub descend : Domain → Domain
+descend = descent
+
+abbrev after : Domain → Domain → Domain
+after P Q xs old i d = P xs old i d × ((mid : Parser) (h : Hit) →
+    Exact child xs old mid i d (Ok (Some h)) → Q xs mid h.end d)
+
+abbrev pub open_at : rt.token-TokenKind → Domain → Domain
+open_at = opened
+
+mod _ (F : Domain) where
+  abbrev pub Star : Domain
+  Star = descend (before starred starred-plan.1 (Named F))
+
+  abbrev next : Rule
+  next = (prefix comma (leaf word_code project.tree-NodeId child Star)).0
+
+  abbrev pub More : ℕ → Domain
+  More zero xs old i d = Unit {0}
+  More (suc n) xs old i d = open_at rt.Comma Star xs old i d × ((mid : Parser) (h : Hit) →
+      Exact next xs old mid i d (Ok (Some h)) → i < h.end → More n xs mid h.end d)
+
+  abbrev pub Names : Domain
+  Names = descend (after Star (λ xs old i d. (n : ℕ) → More n xs old i d))
+
+  abbrev tuple : Domain
+  tuple = descend (open_at rt.Lpar (after Star (open_at rt.Comma Names)))
+
+  abbrev from_value : Domain
+  from_value xs old i d = (Has old.tokens i rt.KwYield × Has old.tokens (i + 1) rt.KwFrom) → F xs old (i + 2) d
+
+  mod _ (n : ℕ) where
+    abbrev value : Domain
+    value = Memo key (before starred (open_at rt.Star (Operand bits n)) F)
+
+    abbrev values : Domain
+    values xs old i d = value xs old i d × ((mid : Parser) (h : Hit) →
+        Exact first xs old mid i d (Ok (Some h)) → Has mid.tokens h.end rt.Comma → Rest tag value xs mid h.end d)
+
+    abbrev yields : Domain
+    yields = descend (before yield_from from_value (open_at rt.KwYield (descend values)))
+
+    abbrev rhs : Domain
+    rhs = descend (before parse_yield_expr yields (descend values))
+
+    abbrev group : Domain
+    group = descend (open_at rt.Lpar (before parse_yield_expr yields (Named F)))
+
+mod _ (P : Domain × Domain) (n : ℕ) where
+  abbrev pub Parens : Domain
+  Parens xs old i d = Has old.tokens i rt.Lpar →
+      before parse-tuple (tuple P.0) (before parse-group (group P.0 n) (comp.generator P).1) xs old i d
+
+  abbrev pub Brackets : Domain
+  Brackets xs old i d = Has old.tokens i rt.Lsqb →
+      before parse-list (descend (open_at rt.Lsqb (Names P.0))) (comp.list P).1 xs old i d
+
+  abbrev pub Braces : Domain
+  Braces xs old i d = Has old.tokens i rt.Lbrace →
+      before parse-dict (dictionary.plan P.0).1
+        (before parse-set (descend (open_at rt.Lbrace (Names P.0)))
+          (before parse-dictcomp (comp.dict P).1 (comp.set P).1)) xs old i d
+
+  abbrev pub Strings : Domain
+  Strings xs old i d = Supported old i d ⊎ ((s : Parser) (j b : ℕ) → b < d → rhs P.0 n xs s j b)
+
+  abbrev pub Allowed : Domain
+  Allowed xs old i d = (m : ℕ) → m + 1 ≡ d → Strings xs old i m ×
+      ((mid : Parser) → mid.tokens ≡ old.tokens → Parens xs mid i m) ×
+      ((mid : Parser) → mid.tokens ≡ old.tokens → Brackets xs mid i m) ×
+      ((mid : Parser) → mid.tokens ≡ old.tokens → Braces xs mid i m)
+
+  abbrev pub Later : Domain
+  Later = Progress (comp.generator P).1 (open_at rt.Lpar (call.Input P.0)) Allowed (open_at rt.Lsqb (Slices P.0))

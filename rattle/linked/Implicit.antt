@@ -1,0 +1,94 @@
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌, ◌≤◌
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-sub
+from ml.Base.NatLaws use Nat-sub_native
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Data.List.BasicAux use List-get_d
+from ml.Init.Data.Option.Basic use Option-any
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
+    List-length, Nat-Ltᵖ, Nat-dec_lt, Bool-not
+from ml.Proofs.Lexical.LineLoop use ends_inside-eq, last-drop
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use ends_inside_a_line
+from ml.Spec.Lexical.Encoding use Spec-text-start
+from ml.Spec.Lexical.LineStructure use Spec-implicit_terminator
+from ml.Spec.Lexical.Strings use Spec-line-end
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use source, read
+from Rattle.seedbed_python.specs.Comments use project_bytes as view, end_path
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.EncodingNames use beginning
+from Rattle.seedbed_python.specs.Lines use line_end
+from Rattle.seedbed_python.specs.Lookahead use settle
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Spelling use Bytes, suffix
+from Rattle.seedbed_python.specs.Stopped use Bytes as Slice
+from Rattle.seedbed_python.specs.Utf8Bytes use mark
+from RattleGenerated.Prelude use List, cond, length
+from native.Decide use dec_le
+from native.List use get_or
+from std.Logic use ◌↔◌
+from std.Path use ap, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Inside : List ℕ → Type 0
+Inside xs = cond (mark xs) 3 0 < length xs × (line_end (get_or xs (length xs - 1) 0) ≡ false)
+
+abbrev implicit : Bytes → Bool
+implicit s = Spec-implicit_terminator (suffix s (Spec-text-start s))
+
+abbrev last : Bytes → ℕ
+last s = List-get_d ⦃cα = ℕ_coded⦄ s (Nat-sub (List-length s) 1) 0
+
+pub ending : (s : Bytes) → line_end (get_or (view s) (length (view s) - 1) 0) ≡ Spec-line-end (last s)
+ending s =
+    let len = size (λ x. x) s in
+    let pos = ap (λ n. n - 1) len ∙ sym (Nat-sub_native (List-length s) 1) in
+    let value = ap (λ p. get_or (view s) p 0) pos ∙ read s (Nat-sub (List-length s) 1) in
+    ap line_end value ∙ end_path (last s)
+
+abbrev test : Maybe ℕ → Bool
+test = Option-any (λ b. Bool-not (Spec-line-end b))
+
+nonempty : (s : Bytes) → Spec-text-start s < List-length s → implicit s ≡ Bool-not (Spec-line-end (last s))
+nonempty s lt =
+    let k = Spec-text-start s in
+    let n = List-length s in
+    let eq = ite-eq_left (Nat-Ltᵖ k n) (Nat-dec_lt k n) (to_lt k n lt)
+        (Maybe ℕ) (Option-coded ⦃cα = ℕ_coded⦄) (some (last s)) none in
+    ap test (last-drop s k ∙ eq)
+
+empty : (s : Bytes) → List-length s ≤ Spec-text-start s → implicit s ≡ false
+empty s le =
+    let k = Spec-text-start s in
+    let n = List-length s in
+    let eq = ite-eq_right (Nat-Ltᵖ k n) (Nat-dec_lt k n) (λ p. absurd (grind only (le, from_lt k n p)))
+        (Maybe ℕ) (Option-coded ⦃cα = ℕ_coded⦄) (some (last s)) none in
+    ap test (last-drop s k ∙ eq)
+
+inside : (s : Bytes) → (implicit s ≡ true) ↔ Inside (view s)
+inside s =
+    let len = size (λ x. x) s in
+    let start = beginning s (mark (view s)) (grind) in
+    elim (dec_le (List-length s) (Spec-text-start s)) [
+      | yes le ↦ grind only (le, start, len, empty s le)
+      | no bad ↦
+          let more : Spec-text-start s < List-length s = grind only bad in
+          grind only (more, start, len, ending s, nonempty s more)
+    ]
+
+unfoldable pub Exact : List ℕ → Bool → Type 0
+Exact xs b = (src : Slice) → xs ≡ source src → Returns Bool-coded (λ a. a) (ends_inside_a_line src) b
+
+abbrev pub End : List ℕ → Bool → Type 0
+End xs b = ((b ≡ true) ↔ Inside xs) × Exact xs b
+
+pub terminator_model : (xs : List ℕ) (b : Bool) → ((b ≡ true) ↔ Inside xs) → End xs b
+unfolding Exact
+terminator_model xs b h = (h, λ src same.
+    let s = spec_src src in
+    let r = complete Bool-coded (ends_inside_a_line src) (λ a. Eqᵖ Bool a (implicit s)) (ends_inside-eq src) in
+    let eq = ≡ᵖ_elim Bool Bool-coded r.0 (implicit s) r.2 in
+    let p = subst (λ v. (v ≡ true) ↔ Inside (source src)) (sym eq) (inside s) in
+    settle (r.0, r.1, p) b (subst (λ ys. (b ≡ true) ↔ Inside ys) same h))

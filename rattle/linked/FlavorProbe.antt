@@ -1,0 +1,107 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-max
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add, Usize-add_spec
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-add
+from ml.Base.NatLaws use ble_of_le
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
+    Nat-le_of_ble-eq_true
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two
+from ml.SeedbedPython.FunsPart022 use flavor_at, after-keyword
+from ml.SeedbedPython.Types use Flavor-plain-con as plain, Flavor-async-con as async, TokenKind-kw_async-con as prefix
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Spelling use sum
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use Option, Some, None
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Kind : Type 0
+Kind = rt.parser-compound-Flavor
+
+abbrev pub code : Coded (Maybe model.Flavor)
+code = Option-coded ⦃cα = model.Flavor-coded⦄
+
+abbrev pub view : Maybe model.Flavor → Option Kind
+view = project.optional project.parser-compound-Flavor
+
+abbrev give : Maybe model.Flavor → Run code
+give v = returned ⦃cα = code⦄ v
+
+abbrev pub Shape : Parser → ℕ → rt.token-TokenKind → Option Kind → Type 0
+Shape old i k r =
+    let first = Has old.tokens i k in
+    let both = Has old.tokens i rt.KwAsync × Has old.tokens (i + 1) k in
+    (first → r ≡ Some rt.parser-compound-Flavor.Plain) ×
+    (¬ first → both → r ≡ Some rt.parser-compound-Flavor.Async) ×
+    (¬ first → ¬ both → r ≡ None)
+
+abbrev pub At : Parser → ℕ → rt.token-TokenKind → Option Kind → Type 0
+At old i k r = Shape old i k r × ((s : model.Parser) (p : Count) (t : model.TokenKind) →
+    old ≡ project.parser-Parser s → i ≡ count p → k ≡ project.token-TokenKind t →
+    Returns code view (flavor_at s p t) r)
+
+detect : (s : model.Parser) (p : Count) (k : model.TokenKind) (r : Option Kind) →
+    Shape (project.parser-Parser s) (count p) (project.token-TokenKind k) r →
+    Returns code view (flavor_at s p k) r
+detect s p k r a =
+    let after = λ (q : Count). choose code s q k (give (some async)) (give none) in
+    let next = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) after in
+    pick code s p k (give (some plain)) (choose code s p prefix next (give none)) view r
+        (λ found. (some plain, refl, a.0 found))
+        (λ skip. pick code s p prefix next (give none) view r
+            (λ left.
+                let q = consume s p prefix left in
+                let z = pick code s q.0 k (give (some async)) (give none) view r
+                    (λ right. (some async, refl, a.1 skip (left, grind only (q.2, right))))
+                    (λ bad. (none, refl, a.2 skip (λ both. bad (grind only (q.2, both.1))))) in
+                (z.0, follow index_code code _ q.0 after z.0 q.1 z.1, z.2))
+            (λ bad. (none, refl, a.2 skip (λ both. bad both.0))))
+
+pub flavor_model : (old : Parser) (i : ℕ) (k : rt.token-TokenKind) (r : Option Kind) →
+    Shape old i k r → At old i k r
+flavor_model old i k r a = (a, λ s p t same pos tag.
+    detect s p t r (subst (λ P. P) (λ j. Shape (same j) (pos j) (tag j) r) a))
+
+abbrev pub position : ℕ → Kind → ℕ
+position i rt.parser-compound-Flavor.Plain = i + 1
+position i rt.parser-compound-Flavor.Async = i + 2
+
+advance : (p n : Count) → count p + count n < 18446744073709551616 →
+    Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} p n) (count p + count n)
+advance p n fits =
+    let m = Nat-add (count p) (count n) in
+    let path = sym (sum (count p) (count n)) in
+    let room : m ≤ Usize-max = grind only (path, fits, max64) in
+    let proof = Nat-le_of_ble-eq_true m Usize-max (ble_of_le room) in
+    let z = complete index_code (UScalar-add {ty = UScalarTy-Usize-con} p n)
+        (λ v. Eqᵖ ℕ (count v) m) (Usize-add_spec p n proof) in
+    (z.0, z.1, path ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count z.0) m z.2))
+
+read : (p : Count) (f : model.Flavor) → position (count p) (project.parser-compound-Flavor f) < 18446744073709551616 →
+    Returns index_code count (after-keyword p f) (position (count p) (project.parser-compound-Flavor f))
+read p plain h = advance p one h
+read p async h = advance p two h
+
+abbrev pub After : ℕ → Kind → ℕ → Type 0
+After i f j = (j ≡ position i f) × ((p : Count) (k : model.Flavor) → i ≡ count p →
+    f ≡ project.parser-compound-Flavor k → Returns index_code count (after-keyword p k) j)
+
+pub after_keyword_model : (i : ℕ) (f : Kind) (j : ℕ) → position i f < 18446744073709551616 → j ≡ position i f → After i f j
+after_keyword_model i f j room eq = (eq, λ p k pos tag.
+    let path : position i f ≡ position (count p) (project.parser-compound-Flavor k) = λ z. position (pos z) (tag z) in
+    let r = read p k (subst (λ n. n < 18446744073709551616) path room) in
+    (r.0, r.1, eq ∙ path ∙ r.2))

@@ -1,0 +1,20 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalarTy-U8-con
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.NativeAscii use source_bytes
+from ml.NativeEntry use Rejected, reject_early
+from Rattle.seedbed_python.specs.NativeAscii use project
+from Rattle.seedbed_python.specs.NativeBlanks use project_error
+from Rattle.seedbed_python.specs.NativeText use checked_error
+from Rattle.seedbed_python.specs.SourceText use FirstError
+from Rattle.seedbed_python.types use error-LexError as LexError
+from std.List use List
+from std.Path use subst, ◌≡◌
+
+abbrev pub Rejects : List ℕ → LexError → Type 0
+Rejects bytes e = (source : Slice (UScalar UScalarTy-U8-con)) →
+    bytes ≡ project (source_bytes source) → Rejected source (project_error e)
+
+pub reject_model : (bytes : List ℕ) (e : LexError) → FirstError bytes 0 e → Rejects bytes e
+reject_model bytes e bad source path =
+    reject_early source _ (checked_error (source_bytes source) e (subst (λ xs. FirstError xs 0 e) path bad))

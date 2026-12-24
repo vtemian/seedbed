@@ -1,0 +1,46 @@
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-Result-coded, Result-vis, Result-div, Result-cases, rust_effect-Input, MatchResult,
+    MatchResult-rec, Result-match, Result-match-ok, Result-match-div, Result-match-vis,
+    Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.WP use WP-Spec, WP-spec_ok, WP-spec_div, WP-spec_vis
+from ml.Base.Codes use of_prop
+from ml.Base.Iter use Coded, Coded→set
+from ml.Base.Prop use El, Ω
+from ml.Init.Prelude use PEmpty
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+pub cases : {A : Type 0} (a : Coded A) (P : Computation A ⦃cα = a⦄ → Type 0)
+    (op : Computation A ⦃cα = a⦄) →
+    ((x : A) → P (returned ⦃cα = a⦄ x)) → P (Result-div ⦃cα = a⦄) →
+    ((e : rust_effect-Input) (k : PEmpty {0} → Computation A ⦃cα = a⦄) → P (Result-vis ⦃cα = a⦄ e k)) → P op
+cases {A} a P op ok div vis =
+    let R = Computation A ⦃cα = a⦄ in
+    let M = MatchResult A ⦃cα = a⦄ in
+    let restore : M → R = MatchResult-rec ⦃cα = a⦄ {motive = λ _. R}
+        (returned ⦃cα = a⦄) (Result-div ⦃cα = a⦄) (Result-vis ⦃cα = a⦄) in
+    let inspect = Result-match ⦃cα = a⦄ in
+    let same = Result-cases ⦃cR = a⦄ {motive = λ t. restore (inspect t) ≡ t}
+        ⦃cmotive = λ t. of_prop (Coded→set (Aeneas-Std-Result-coded ⦃cα = a⦄) (restore (inspect t)) t)⦄
+        op (λ x. ap restore (Result-match-ok A a x))
+        (λ e k. ap restore (Result-match-vis A a e k))
+        (ap restore (Result-match-div A a)) in
+    subst P same (MatchResult-rec ⦃cα = a⦄ {motive = λ m. P (restore m)} ok div vis (inspect op))
+
+pub complete : {A : Type 0} (a : Coded A) (op : Computation A ⦃cα = a⦄) (P : A → Ω) →
+    WP-Spec ⦃cα = a⦄ op P → (x : A) × (op ≡ returned ⦃cα = a⦄ x) × El (P x)
+complete {A} a op P =
+    cases a (λ m. WP-Spec ⦃cα = a⦄ m P → (x : A) × (m ≡ returned ⦃cα = a⦄ x) × El (P x)) op
+        (λ x h. (x, refl, (WP-spec_ok A a P x).0 h))
+        (λ h. absurd ((WP-spec_div A a P).0 h))
+        (λ e k h. absurd ((WP-spec_vis A a P e k).0 h))
+
+pub at_return : {A : Type 0} (a : Coded A) (op : Computation A ⦃cα = a⦄) (x : A) (P : A → Ω) →
+    op ≡ returned ⦃cα = a⦄ x → WP-Spec ⦃cα = a⦄ op P → El (P x)
+at_return {A} a op x P eq h =
+    (WP-spec_ok A a P x).0 (subst (λ m. WP-Spec ⦃cα = a⦄ m P) eq h)
+
+pub advance : {A B : Type 0} (a : Coded A) (b : Coded B)
+    (op : Computation A ⦃cα = a⦄) (x : A) (k : A → Computation B ⦃cα = b⦄) →
+    op ≡ returned ⦃cα = a⦄ x → bind ⦃cα = a⦄ ⦃cβ = b⦄ op k ≡ k x
+advance {A} {B} a b op x k eq =
+    ap (λ m. bind ⦃cα = a⦄ ⦃cβ = b⦄ m k) eq ∙ bind_tc_ok A a B b x k

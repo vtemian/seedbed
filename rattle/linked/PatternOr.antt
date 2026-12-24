@@ -1,0 +1,159 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite
+from ml.Proofs.Parser.PatternOr use or_pattern_body as body, parse_or_pattern-eq
+from ml.SeedbedPython.FunsPart001 use first_item, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart022 use repeat_separated
+from ml.SeedbedPython.FunsPart023 use parse_closed_pattern as first, parse_or_pattern
+from ml.SeedbedPython.Types use Separated-vbar_closed_pattern-con as tag
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Goal, Plan, Store, Parser
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Match, NativeStep, Finish, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Found, Act, Post, Good, Outcome, on_hit, resume
+from Rattle.seedbed_python.specs.CompoundActions use vector
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Plan as Node, Domain, Claim, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.OperandCursor use Input, pattern, Rest
+from Rattle.seedbed_python.specs.Repeat use Compare, separated
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Singletons use First
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Result, Ok, Some, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev close : ℕ → ℕ → rt.tree-NodeList → Goal
+close i e ids mid new r = Finish mid new (rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchOr ids)) i e r
+
+abbrev build : (p : Count) (q : model.Sequence) →
+    Plan (Store (project.parser-Sequence q).items (close (count p) (count q.end)))
+unfolding Finish
+build p q = vector q.items (close (count p) (count q.end)) (λ ids.
+    let k = model.NodeKind-Pattern-con (model.Pattern-match_or-con ids) in
+    (λ s. finish s k p q.end, λ s old new r same h. h s k p q.end same refl refl refl))
+
+abbrev After : ℕ → Hit → Parser → NativeStep → Parser → Seq → Type 0
+After i x new r mid q = ((q.end ≡ x.end) × (r ≡ Ok (Some x)) × (new ≡ mid)) ⊎
+    (¬ (q.end ≡ x.end) × Store q.items (close i q.end) mid new r)
+
+mod _ (p : Count) (x : Found) where
+  abbrev decide : Match → model.Sequence → model.Parser → Run match_code
+  decide v q s = ite (Eqᵖ Count q.end x.end) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end x.end⦄
+      (returned ⦃cα = state_code step_code⦄ (success v, s))
+      ((build p q).0 s)
+
+  next : (new : Parser) (r : NativeStep) (mid : Parser) (q : model.Sequence) (s : model.Parser) →
+      mid ≡ project.parser-Parser s → After (count p) (project.parser-Hit project.tree-NodeId x) new r mid (project.parser-Sequence q) →
+      Agrees match_code hit (decide (some x) q s) r new
+  next new r mid q s st h =
+      let prop = Eqᵖ Count q.end x.end in
+      let dec = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end x.end in
+      let op = Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄ in
+      let left = returned ⦃cα = state_code step_code⦄ (success (some x), s) in
+      let right = (build p q).0 s in
+      elim h [
+        | inl a ↦
+            let e = UScalar-eq_of_val_eq UScalarTy-Usize-con q.end x.end a.0 in
+            ((success (some x), s), ite-eq_left prop dec (≡ᵖ_intro Count q.end x.end e)
+                (Run match_code) op left right, λ j. (a.1 j, (a.2 ∙ st) j))
+        | inr a ↦
+            let z = (build p q).1 s mid new r st a.1 in
+            (z.0, ite-eq_right prop dec (λ e. a.0 (ap count (≡ᵖ_elim Count index_code q.end x.end e)))
+                (Run match_code) op left right ∙ z.1, z.2)
+      ]
+
+mod _ (src : Bytes) (p b : Count) where
+  abbrev run : model.Parser → Match → Found → Run match_code
+  run s v x = bind ⦃cα = model.Sequence-coded⦄ ⦃cβ = state_code step_code⦄ (first_item x.value x.end)
+      (λ q. attempt model.Sequence-coded match_code (decide p x v) (repeat_separated src s b tag q))
+
+  abbrev act : Act
+  act s x = run s (some x) x
+
+  abbrev original : Match → model.Parser → Run match_code
+  original v s = elim v as (λ _. Run match_code) [ none ↦ miss s | some x ↦ run s v x ]
+
+  restore : (v : Match) (s : model.Parser) → original v s ≡ resume act v s
+  restore none s = refl
+  restore (some x) s = refl
+
+mod _ (C : Domain) where
+  abbrev Need : Domain
+  Need xs old i d = C xs old i d × ((mid : Parser) (h : Hit) →
+      Exact first xs old mid i d (Ok (Some h)) → Rest tag C xs mid h.end d)
+
+  abbrev Body : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+  Body xs new i d r mid h = (seed : Seq) × (last : Parser) × (out : Result Seq rt.error-ParseError) ×
+      First h.value h.end seed ×
+      (Rest tag C xs mid seed.end d → Compare (separated tag) xs mid d seed last out) ×
+      Passed (After i h new r last) r new last out
+
+  abbrev Ready : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+  Ready xs new i d r mid h = Body xs new i d r mid h × Rest tag C xs mid h.end d
+
+  good : (src : Bytes) (p b : Count) (new : Parser) (r : NativeStep) →
+      Good (act src p b) (Ready (source src) new (count p) (count b) r) new r
+  good src p b new r mid s x same h =
+      let a = h.0 in
+      let seed = a.3.1 x.value x.end refl refl in
+      let loop = a.4 (subst (λ j. Rest tag C (source src) mid j (count b)) (λ j. (sym a.3.0 j).end) h.1)
+          src s b seed.0 refl same refl seed.2 in
+      let call = λ (q : model.Sequence). attempt model.Sequence-coded match_code (decide p x (some x))
+          (repeat_separated src s b tag q) in
+      let out = chain model.Sequence-coded match_code (decide p x (some x)) project.parser-Sequence hit a.1 new r
+          (After (count p) (project.parser-Hit project.tree-NodeId x) new r a.1) _ a.2 loop a.5 (next p x new r a.1) in
+      (out.0, follow model.Sequence-coded (state_code step_code) _ seed.0 call _ seed.1 out.1, out.2)
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = (mid : Parser) × (v : NativeStep) ×
+      Claim word_code project.tree-NodeId first C xs old mid i d v × Outcome (Body xs new i d r) mid new r v
+
+  pub collect : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId body Need xs old new i d r
+  unfolding Add Finish
+  collect xs old new i d r h ready src s p b bytes same pos budget =
+      let left = h.2 ready.0 in
+      let next : Outcome (Ready xs new i d r) h.0 new r h.1 = elim h.3 [
+        | inl bad ↦ inl bad
+        | inr ok ↦ inr (elim ok [
+            | inl missed ↦ inl missed
+            | inr found ↦ inr (found.0, found.1, (found.2,
+                ready.1 h.0 found.0 (subst (Exact first xs old h.0 i d) found.1 left)))
+          ])
+      ] in
+      let extra = coe 0 1 (j. Outcome (Ready (bytes j) new (pos j) (budget j) r) h.0 new r h.1) next in
+      let a = on_hit (act src p b) (Ready (source src) new (count p) (count b) r)
+          h.0 new r h.1 (first src s p b) (left src s p b bytes same pos budget) extra (good src p b new r) in
+      (a.0, (λ j. attempt match_code match_code (λ v t. restore src p b v t j) (first src s p b)) ∙ a.1, a.2)
+
+  abbrev pub plan : Node word_code project.tree-NodeId
+  plan = depth word_code project.tree-NodeId (body, Need, Calls, collect)
+
+  abbrev pub Enabled : Domain
+  Enabled = plan.1
+
+abbrev pub Closed : Domain
+Closed = Input tag pattern
+
+mod _ (C : Domain) where
+  abbrev pub Or : Evidence
+  Or = Claim word_code project.tree-NodeId parse_or_pattern (Enabled C)
+
+  pub or_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (plan C).2 xs old new i d r → Or xs old new i d r
+  or_pattern_model = prove word_code project.tree-NodeId parse_or_pattern (plan C) parse_or_pattern-eq

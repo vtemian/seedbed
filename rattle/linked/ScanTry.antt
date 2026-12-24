@@ -1,0 +1,50 @@
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con as next, ControlFlow-break-con as stop
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Base.Iter use Coded
+from ml.SeedbedPython.Types use closed-8b3f377f8e74 as Residual, LexError, LexError-coded, closed-4bf015ba2bdc as convert
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Projection use error-LexError as error
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.TokenErrors use code, flow
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use Result, Ok, Err
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+mod _ {A B : Type 0} (a : Coded A) (b : Coded B) where
+  abbrev Op : Type 0
+  Op = Run (code b)
+
+  abbrev resume : (A → Op) → ControlFlow Residual A → Op
+  resume k cf = elim cf [
+    | next x ↦ k x
+    | stop e ↦ Result-from_residual B ⦃cT = b⦄ ⦃cF = LexError-coded⦄ convert e
+  ]
+
+  abbrev check : (A → Op) → Returned A LexError → Op
+  check k v = bind ⦃cα = flow a⦄ ⦃cβ = code b⦄ (Result-branch ⦃cT = a⦄ ⦃cE = LexError-coded⦄ v) (resume k)
+
+  abbrev pub attempt : Run (code a) → (A → Op) → Op
+  attempt op k = bind ⦃cα = code a⦄ ⦃cβ = code b⦄ op (check k)
+
+  mod _ {X Y : Type 0} (f : A → X) (g : B → Y) where
+    abbrev pub Forward : Op → (A → Op) → Result X rt.error-LexError → Type 0
+    Forward op k (Ok i) = (p : A) × (i ≡ f p) × (op ≡ k p)
+    Forward op k (Err e) = Returns (code b) (result g error) op (Err e)
+
+    forward : (k : A → Op) (v : Returned A LexError) → Forward (check k v) k (result f error v)
+    forward k (success x) =
+        (x, refl, bind_tc_ok (ControlFlow Residual A) (flow a) (Returned B LexError) (code b) (next x) (resume k))
+    forward k (failure e) =
+        (failure e, bind_tc_ok (ControlFlow Residual A) (flow a) (Returned B LexError) (code b)
+            (stop (failure e)) (resume k) ∙ bind_tc_ok LexError LexError-coded (Returned B LexError) (code b) e
+                (λ x. returned ⦃cα = code b⦄ (failure x)), refl)
+
+    pub step : (start : Op) (op : Run (code a)) (k : A → Op) (r : Result X rt.error-LexError) →
+        start ≡ attempt op k → Returns (code a) (result f error) op r → Forward start k r
+    step start op k r p h =
+        let eq = p ∙ advance (code a) (code b) op h.0 (check k) h.1 in
+        subst (λ P. P) (λ i. Forward (sym eq i) k (sym h.2 i)) (forward k h.0)

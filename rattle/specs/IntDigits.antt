@@ -1,0 +1,44 @@
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.seedbed_python.types use
+    check-Digits as Digits, Decimal, NotDecimal, token-Token as Token, Number,
+    error-ParseError as ParseError, InvalidSyntax
+from RattleGenerated.Prelude use
+    Bool, List, cond, Some, true, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?, get_or, length
+from std.Logic use ◌↔◌
+
+abbrev pub DecimalBytes : List ℕ → ℕ → ℕ → Type 0
+DecimalBytes s lo hi = (j : ℕ) → lo ≤ j → j < hi →
+    (is_ascii_digit (get_or s j 0) ≡ true) ⊎ (get_or s j 0 ≡ 95)
+
+unfoldable pub count : List ℕ → ℕ → ℕ → ℕ
+count s lo zero = 0
+count s lo (suc n) = count s lo n + cond (is_ascii_digit (get_or s (lo + n) 0)) 1 0
+
+abbrev pub Nonzero : List ℕ → ℕ → ℕ → Type 0
+Nonzero s lo hi = (j : ℕ) × lo ≤ j × j < hi ×
+    (is_ascii_digit (get_or s j 0) ≡ true) × ¬ (get_or s j 0 ≡ 48)
+
+abbrev pub Prefix : List ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+Prefix s lo hi n nz =
+    DecimalBytes s lo hi × (n ≡ count s lo (hi - lo)) × ((nz ≡ true) ↔ Nonzero s lo hi)
+
+abbrev pub Scan : List ℕ → ℕ → ℕ → Digits → Type 0
+Scan s lo hi digits = elim digits [
+  | NotDecimal ↦ ¬ DecimalBytes s lo hi
+  | Decimal n nz ↦ Prefix s lo hi n nz
+]
+
+abbrev pub TooLong : List ℕ → Token → Type 0
+TooLong s t =
+    let lo = t.range.start in
+    let hi = t.range.end in
+    (t.kind ≡ Number) × DecimalBytes s lo hi × 4300 < count s lo (hi - lo) × Nonzero s lo hi
+
+abbrev pub Valid : List ℕ → List Token → ℕ → Type 0
+Valid s ts i = (j : ℕ) → j < i → (t : Token) → get_elem? ts j ≡ Some t → ¬ TooLong s t
+
+abbrev pub First : List ℕ → List Token → ParseError → Type 0
+First s ts e = (i : ℕ) × (t : Token) × i < length ts × (get_elem? ts i ≡ Some t) ×
+    Valid s ts i × TooLong s t × (e ≡ InvalidSyntax t.range.start)

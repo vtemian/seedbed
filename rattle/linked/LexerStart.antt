@@ -1,0 +1,185 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Slice use Slice-len
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use inst_le_nat, PUnit-coded, inst_decidable_eq_bool, ite
+from ml.Proofs.TokenCapacity use token_capacity_spec
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as zero
+from ml.SeedbedPython.FunsPart023 use has_byte_order_mark, byte_order_mark_width as width,
+    seedbed_python-lexer-push as push, zero-column
+from ml.SeedbedPython.FunsPart024 use check_declaration, token_capacity, seedbed_python-lexer-start_state as start
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.Declaration use Marked, Ready, Initial, Encoding
+from Rattle.seedbed_python.specs.Emission use token_push, Push, added
+from Rattle.seedbed_python.specs.EncodingNames use declaration_model, Check
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.Setup use nil
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenErrors use code
+from Rattle.seedbed_python.specs.Utf8Bytes use Bom, bom_model, mark
+from RattleGenerated.Prelude use List, [], ◌∷◌, Result, Ok, Err, cond
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Native : Type 0
+Native = Result rt.lexer-Lexer rt.error-LexError
+
+abbrev pub view : model.closed-a4868e96740f → Native
+view = result project.lexer-Lexer project.error-LexError
+
+abbrev state : Coded model.closed-a4868e96740f
+state = code model.Lexer-coded
+
+abbrev Run : Type 0
+Run = Computation model.closed-a4868e96740f ⦃cα = state⦄
+
+abbrev pub column : model.Column
+column = record { tab_to_eight = zero; tab_as_one = zero }
+
+abbrev fresh : model.Lexer
+fresh = record {
+    pos = zero; depth = zero; at_line_start = true; line_has_token = false;
+    indent = column; outer_indents = Vec-new model.Column ⦃cα = model.Column-coded⦄; levels = zero;
+    brackets = Vec-new Byte ⦃cα = byte_code⦄;
+    contexts = Vec-new model.seedbed_python-lexer-interpolated_string-Context
+        ⦃cα = model.seedbed_python-lexer-interpolated_string-Context-coded⦄;
+    context_levels = zero; tokens = Vec-new model.Token ⦃cα = model.Token-coded⦄
+}
+
+abbrev initial : Bool → rt.lexer-Lexer
+initial b = record {
+    pos = cond b 3 0; depth = 0; at_line_start = true; line_has_token = false;
+    indent = record { tab_to_eight = 0; tab_as_one = 0 }; outer_indents = []; levels = 0;
+    brackets = []; contexts = []; context_levels = 0;
+    tokens = cond b [ record { kind = rt.ByteOrderMark; range = record { start = 0; end = 3 } } ] []
+}
+
+empty : initial false ≡ project.lexer-Lexer fresh
+empty = λ t. record {
+    pos = 0; depth = 0; at_line_start = true; line_has_token = false;
+    indent = record { tab_to_eight = 0; tab_as_one = 0 };
+    outer_indents = nil model.Column-coded project.lexer-indentation-Column t; levels = 0;
+    brackets = nil byte_code byte t;
+    contexts = nil model.seedbed_python-lexer-interpolated_string-Context-coded project.lexer-interpolated_string-Context t;
+    context_levels = 0; tokens = nil model.Token-coded project.token-Token t
+}
+
+abbrev done : Bool → Run
+done false = returned ⦃cα = state⦄ (success fresh)
+done true = bind ⦃cα = model.Lexer-coded⦄ ⦃cβ = state⦄ (push fresh model.TokenKind-byte_order_mark-con zero width)
+    (λ s. returned ⦃cα = state⦄ (success (record s { pos = width })))
+
+three : 3 ≡ count width
+unfolding width
+three = refl
+
+initialized : (b : Bool) → Returns state view (done b) (Ok (initial b))
+unfolding Push
+initialized false = (success fresh, refl, ap Ok empty)
+initialized true =
+    let after = added (initial false) rt.ByteOrderMark 0 3 in
+    let a = token_push (initial false) after rt.ByteOrderMark 0 3 refl (grind only max64)
+        fresh model.TokenKind-byte_order_mark-con zero width empty refl refl three in
+    (success (record a.0 { pos = width }), follow model.Lexer-coded state _ a.0 _ _ a.1 refl,
+        λ t. Ok (record (a.2 t) { pos = three t }))
+
+abbrev position : Bool → Count
+position true = width
+position false = zero
+
+pos : (b : Bool) → cond b 3 0 ≡ count (position b)
+pos true = three
+pos false = refl
+
+abbrev resume : Bool → model.closed-71a32647a847 → Run
+resume b r =
+    bind ⦃cα = model.closed-61a308bdb7f1⦄ ⦃cβ = state⦄
+        (Result-branch ⦃cT = PUnit-coded {0}⦄ ⦃cE = model.LexError-coded⦄ r)
+        (λ cf. elim cf [
+          | ControlFlow-continue-con _ ↦ done b
+          | ControlFlow-break-con e ↦ Result-from_residual model.Lexer ⦃cT = model.Lexer-coded⦄
+                ⦃cF = model.LexError-coded⦄ model.closed-4bf015ba2bdc e
+        ])
+
+abbrev attempt : Bytes → Bool → Run
+attempt src b = bind ⦃cα = model.closed-1c7c9a184e81⦄ ⦃cβ = state⦄
+    (check_declaration src (position b) b) (resume b)
+
+abbrev dispatch : Bytes → Bool → Run
+dispatch src b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ (attempt src true) (attempt src false)
+
+choose : (src : Bytes) (b : Bool) → dispatch src b ≡ attempt src b
+choose src false = refl
+choose src true = refl
+
+setup : (src : Bytes) (b : Bool) → Marked (source src) b → start src ≡ attempt src b
+unfolding Bom
+setup src b h =
+    let size = Slice-len ⦃cα = byte_code⦄ src in
+    let cap = complete index_code (token_capacity size) (λ n. (inst_le_nat).le (count n) 65536)
+        (token_capacity_spec size) in
+    let flag : b ≡ mark (source src) = grind only h in
+    let found = bom_model (source src) b flag src refl in
+    let branch = advance Bool-coded state (has_byte_order_mark src) found.0 (dispatch src) found.1 ∙
+        ap (dispatch src) (sym found.2) ∙ choose src b in
+    let capacity = advance index_code state (token_capacity size) cap.0
+        (λ _. bind ⦃cα = Bool-coded⦄ ⦃cβ = state⦄ (has_byte_order_mark src) (dispatch src)) cap.1 in
+    advance model.Column-coded state zero-column column _ refl ∙ capacity ∙ branch
+
+abbrev output : Bool → checked.Native → Native
+output b (Ok _) = Ok (initial b)
+output b (Err e) = Err e
+
+branch : (b : Bool) (x : model.closed-71a32647a847) → Returns state view (resume b x) (output b (checked.view x))
+branch b (success u) =
+    let z = initialized b in
+    (z.0, follow model.closed-61a308bdb7f1 state _ (ControlFlow-continue-con u) _ z.0 refl z.1, z.2)
+branch b (failure e) =
+    (failure e, follow model.closed-61a308bdb7f1 state _ (ControlFlow-break-con (failure e)) _ _ refl
+        (bind_tc_ok model.LexError model.LexError-coded model.closed-a4868e96740f state e
+            (λ x. returned ⦃cα = state⦄ (failure x))), refl)
+
+built : (src : Bytes) (r : checked.Native) (h : Encoding (source src) r) →
+    Returns state view (start src) (output h.0 r)
+unfolding Check
+built src r h =
+    let b = h.0 in
+    let k = cond b 3 0 in
+    let d = h.2 in
+    let a = declaration_model (source src) k b r d.0 d.1 d.2 h.1 refl src (position b) refl (pos b) in
+    let z = branch b a.0 in
+    let path = advance model.closed-1c7c9a184e81 state (check_declaration src (position b) b) a.0 (resume b) a.1 in
+    (z.0, setup src b h.1 ∙ path ∙ z.1, ap (output b) a.2 ∙ z.2)
+
+abbrev Evidence : List ℕ → Native → Type 0
+Evidence xs (Ok s) = Ready xs × Initial xs s
+Evidence xs (Err e) = Encoding xs (Err e)
+
+unfoldable pub Start : List ℕ → Native → Type 0
+Start xs r = (src : Bytes) → xs ≡ source src → Returns state view (start src) r
+
+pub lexer_start_model : (xs : List ℕ) (r : Native) → Evidence xs r → Start xs r
+unfolding Start
+lexer_start_model xs (Ok s) h src same =
+    let ok = subst Ready same h.0 in
+    let init = subst (λ ys. Initial ys s) same h.1 in
+    let eq : init.0 ≡ ok.0 = grind only (init.1, ok.1) in
+    let z = built src (Ok tt) ok in
+    (z.0, z.1, ap Ok (init.2 ∙ ap initial eq) ∙ z.2)
+lexer_start_model xs (Err e) h src same =
+    built src (Err e) (subst (λ ys. Encoding ys (Err e)) same h)

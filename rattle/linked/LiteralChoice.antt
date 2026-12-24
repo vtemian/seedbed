@@ -1,0 +1,127 @@
+from Prim.Native.Nat use ℕ
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.LiteralExprStep use parse-literal-expr-eq
+from ml.Proofs.Parser.LiteralPatternMv use or_else_mv
+from ml.Proofs.Parser.LiteralPatternSing use singleton_fn, constant_fn
+from ml.Proofs.Parser.LiteralPatternStep use parse-literal-pattern-eq
+from ml.SeedbedPython.FunsPart001 use signed_number_alone, parse-complex_number, match-value
+from ml.SeedbedPython.FunsPart023 use parse-literal-pattern, parse-literal-expr, parse-strings
+from ml.SeedbedPython.FunsPart024 use literal-strings
+from ml.SeedbedPython.Types use Singleton-none-con, Singleton-True-con, Singleton-False-con
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use Finish, Match, NativeStep, match_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Found, Hit, Exact
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Node, Domain, Claim, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, chain, passed
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.StringEntry use Enabled, Active
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, inl, inr
+from std.Path use refl, subst, ◌≡◌
+
+abbrev pub Value : Parser → Parser → ℕ → Hit → NativeStep → Type 0
+Value old new i h r = (s : model.Parser) (p : Count) (x : Found) → old ≡ project.parser-Parser s →
+    i ≡ count p → h ≡ project.parser-Hit project.tree-NodeId x → Agrees match_code hit (match-value s p x) r new
+
+pub match_value_model : (old new : Parser) (i : ℕ) (h : Hit) (r : NativeStep) →
+    Finish old new (rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchValue h.value)) i h.end r →
+    Value old new i h r
+unfolding Finish
+match_value_model old new i h r done s p x same pos eq =
+    done s (model.NodeKind-Pattern-con (model.Pattern-match_value-con x.value)) p x.end same
+        (λ j. rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchValue (eq j).value)) pos (λ j. (eq j).end)
+
+mod _ (f : Rule) (P : Domain) (tail : Node) where
+  abbrev Need : Domain
+  Need xs old i d = P xs old i d ×
+      ((mid : Parser) → Exact f xs old mid i d (Ok None) → tail.1 xs mid i d)
+
+  mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) where
+    abbrev After : Parser → Option Hit → Type 0
+    After mid None = tail.2 xs mid new i d r
+    After mid (Some h) = Value mid new i h r
+
+    abbrev Next : Parser → Option Hit → Type 0
+    Next mid None = Exact tail.0 xs mid new i d r
+    Next mid (Some h) = Value mid new i h r
+
+    abbrev Calls : Type 0
+    Calls = (mid : Parser) × (v : NativeStep) × Claim word_code project.tree-NodeId f P xs old mid i d v ×
+        Outcome mid new r (After mid) v
+
+    abbrev resume : Bytes → Count → Count → Match → model.Parser → Run match_code
+    resume src p b v s = elim v [
+      | none ↦ tail.0 src s p b
+      | some x ↦ match-value s p x
+    ]
+
+    continue_at : (mid : Parser) (src : Bytes) (p b : Count) → xs ≡ source src →
+        i ≡ count p → d ≡ count b → (v : Match) (s : model.Parser) → mid ≡ project.parser-Parser s →
+        Next mid (hit v) → Agrees match_code hit (resume src p b v s) r new
+    continue_at mid src p b text pos budget none s same a = a src s p b text same pos budget
+    continue_at mid src p b text pos budget (some x) s same a = a s p x same pos refl
+
+    pub compare : Calls → Claim word_code project.tree-NodeId (or_else_mv f tail.0) Need xs old new i d r
+    compare h ready src s p b text same pos budget =
+        let call = h.2 ready.0 in
+        let paths : Outcome h.0 new r (Next h.0) h.1 = elim h.3 [
+          | inl bad ↦ inl bad
+          | inr ok ↦ inr (elim ok [
+              | inl miss ↦
+                  let eq = subst (Exact f xs old h.0 i d) miss.0 call in
+                  inl (miss.0, tail.3 xs h.0 new i d r miss.1 (ready.1 h.0 eq))
+              | inr found ↦ inr (found.0, found.1, found.2)
+            ])
+        ] in
+        chain match_code match_code (resume src p b) hit hit h.0 new r (Next h.0) (f src s p b) h.1
+            (call src s p b text same pos budget) (passed h.0 new r (Next h.0) h.1 paths)
+            (continue_at h.0 src p b text pos budget)
+
+  abbrev wrap : Node
+  wrap = (or_else_mv f tail.0, Need, Calls, compare)
+
+abbrev any : Domain
+any xs old i d = Unit {0}
+
+abbrev constants : (model.seedbed_python-parser-pattern-Singleton → Rule) → Node
+constants k =
+    let f = project.tree-NodeId in
+    alt word_code f (k Singleton-none-con) any (alt word_code f (k Singleton-True-con) any
+        (leaf word_code f (k Singleton-False-con) any))
+
+abbrev pattern : Node
+pattern = depth word_code project.tree-NodeId (wrap signed_number_alone any (wrap parse-complex_number any
+    (wrap parse-strings Enabled (constants singleton_fn))))
+
+abbrev expression : Node
+expression =
+    let next = alt word_code project.tree-NodeId in
+    depth word_code project.tree-NodeId (next signed_number_alone any (next parse-complex_number any
+        (next literal-strings Active (constants constant_fn))))
+
+abbrev pub PatternInput : Domain
+PatternInput = pattern.1
+
+abbrev pub ExprInput : Domain
+ExprInput = expression.1
+
+abbrev pub Pattern : Evidence
+Pattern = Claim word_code project.tree-NodeId parse-literal-pattern PatternInput
+
+abbrev pub Expression : Evidence
+Expression = Claim word_code project.tree-NodeId parse-literal-expr ExprInput
+
+pub literal_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    pattern.2 xs old new i d r → Pattern xs old new i d r
+literal_pattern_model = prove word_code project.tree-NodeId parse-literal-pattern pattern parse-literal-pattern-eq
+
+pub literal_expr_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    expression.2 xs old new i d r → Expression xs old new i d r
+literal_expr_model = prove word_code project.tree-NodeId parse-literal-expr expression parse-literal-expr-eq
