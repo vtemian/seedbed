@@ -1,11 +1,11 @@
 use crate::error::ParseError;
 use crate::parser::full::{Kind, Parsed, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::token::{Goal, Mode, TokenKind};
 
-fn path_boundary(src: &[u8], mode: Mode, word_stop: usize, stop: usize) -> bool {
+fn path_boundary(src: Input<'_>, mode: Mode, word_stop: usize, stop: usize) -> bool {
     if word_stop < stop {
         match scan(src, stop, Goal::Normal, mode) {
             Ok(next) => next.leading.is_empty(),
@@ -18,6 +18,14 @@ fn path_boundary(src: &[u8], mode: Mode, word_stop: usize, stop: usize) -> bool 
 
 pub fn parse_jsdoc_namepath_type(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_jsdoc_namepath_type(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_jsdoc_namepath_type(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -119,5 +127,35 @@ mod tests {
         let mut probe = request();
         probe.context.type_probe = true;
         assert!(parse_jsdoc_namepath_type(src, &mut state, probe).is_ok());
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn active_namepath_rescan_keeps_the_goal_and_tests_its_boundary() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request();
+            q.pos = 1;
+            assert!(matches!(
+                super::read_jsdoc_namepath_type(active(b"X\n* module:pkg ,"), &mut state, q),
+                Err(ParseError::SyntaxError { offset: 14 })
+            ));
+            assert_eq!(state.log.checkpoint(), 0);
+            let src = b"X\n* module:pkg.T,";
+            let Ok(path) = super::read_jsdoc_namepath_type(active(src), &mut state, q) else {
+                panic!("expected active jsdoc path")
+            };
+            assert_eq!((path.span.start, path.span.stop), (4, src.len() - 1));
+            assert_eq!(state.log.checkpoint(), 1);
+            let token = state.log.token(0).unwrap();
+            assert!(matches!(token.goal, Goal::JsdocNamepath));
+            assert!(token.preceding_line_break());
+        }
     }
 }
