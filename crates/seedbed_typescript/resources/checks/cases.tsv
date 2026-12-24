@@ -312,5 +312,9 @@ flow/assignment_target__3.tsx	tsx	expression_statement.value	assignment_target.o
 flow/assignment_target__4.tsx	tsx	expression_statement.value	assignment_target.optional	pass
 flow/update_target__1.ts	ts	expression_statement.value	update_target.invalid	2:9
 flow/update_target__2.ts	ts	expression_statement.value	update_target.invalid	pass
+flow/update_target__3.ts	ts	expression_statement.value	update_target.optional	0:8
+flow/update_target__4.ts	ts	expression_statement.value	update_target.optional	pass
 flow/update_target__1.tsx	tsx	expression_statement.value	update_target.invalid	2:9
 flow/update_target__2.tsx	tsx	expression_statement.value	update_target.invalid	pass
+flow/update_target__3.tsx	tsx	expression_statement.value	update_target.optional	0:8
+flow/update_target__4.tsx	tsx	expression_statement.value	update_target.optional	pass
