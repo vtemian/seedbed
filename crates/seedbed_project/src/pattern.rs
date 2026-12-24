@@ -79,21 +79,21 @@ impl PathPattern {
 
     #[must_use]
     pub fn may_cover_below(&self, folder: &str) -> bool {
-        let mut states = self.start();
+        let mut states = start(&self.segments);
         for name in names(folder) {
             if is_matched(&states) {
                 return true;
             }
-            states = self.step(&states, name, Hidden::Matched);
+            states = step(&self.segments, &states, name, Hidden::Matched);
         }
         states.contains(&true)
     }
 
     pub(crate) fn walks(&self, path: &str, is_folder: bool) -> bool {
-        let mut states = self.start();
+        let mut states = start(&self.segments);
         let mut covered = is_matched(&states);
         for name in names(path) {
-            states = self.step(&states, name, Hidden::NamedOnly);
+            states = step(&self.segments, &states, name, Hidden::NamedOnly);
             covered = is_matched(&states) || (covered && !is_hidden(name));
         }
         let leads_on = states.iter().take(self.segments.len()).any(|state| *state);
@@ -104,20 +104,25 @@ impl PathPattern {
         &'run self,
         path: &'run str,
     ) -> impl Iterator<Item = usize> + 'run {
-        let mut states = self.start();
-        let first = is_matched(&states).then_some(0);
-        let later = names(path).enumerate().filter_map(move |(at, name)| {
-            states = self.step(&states, name, Hidden::Matched);
-            is_matched(&states).then_some(at + 1)
-        });
-        first.into_iter().chain(later)
+        depths(&self.segments, path)
+    }
+
+    pub(crate) fn deepest_named_depth(&self, path: &str) -> Option<usize> {
+        depths(self.named(), path).last()
+    }
+
+    fn named(&self) -> &[Segment] {
+        let kept = self
+            .segments
+            .iter()
+            .rposition(|segment| *segment != Segment::Any)
+            .map_or(0, |last| last + 1);
+        &self.segments[..kept]
     }
 
     pub(crate) fn without_trailing_double_stars(&self) -> Self {
         let mut shorter = self.clone();
-        while shorter.segments.last() == Some(&Segment::Any) {
-            shorter.segments.pop();
-        }
+        shorter.segments.truncate(self.named().len());
         let kept: Vec<&str> = names(&self.text).take(shorter.segments.len()).collect();
         shorter.text = if kept.is_empty() {
             HERE.to_owned()
@@ -126,36 +131,46 @@ impl PathPattern {
         };
         shorter
     }
+}
 
-    fn start(&self) -> Vec<bool> {
-        let mut states = vec![false; self.segments.len() + 1];
-        states[0] = true;
-        self.skip_double_stars(&mut states);
-        states
-    }
+fn depths<'run>(segments: &'run [Segment], path: &'run str) -> impl Iterator<Item = usize> + 'run {
+    let mut states = start(segments);
+    let first = is_matched(&states).then_some(0);
+    let later = names(path).enumerate().filter_map(move |(at, name)| {
+        states = step(segments, &states, name, Hidden::Matched);
+        is_matched(&states).then_some(at + 1)
+    });
+    first.into_iter().chain(later)
+}
 
-    fn step(&self, states: &[bool], name: &str, hidden: Hidden) -> Vec<bool> {
-        let mut next = vec![false; states.len()];
-        let any_takes = !(hidden == Hidden::NamedOnly && is_hidden(name));
-        for (at, segment) in self.segments.iter().enumerate() {
-            if !states[at] {
-                continue;
-            }
-            if *segment == Segment::Any {
-                next[at] |= any_takes;
-            } else if segment.takes(name, hidden) {
-                next[at + 1] = true;
-            }
+fn start(segments: &[Segment]) -> Vec<bool> {
+    let mut states = vec![false; segments.len() + 1];
+    states[0] = true;
+    skip_double_stars(segments, &mut states);
+    states
+}
+
+fn step(segments: &[Segment], states: &[bool], name: &str, hidden: Hidden) -> Vec<bool> {
+    let mut next = vec![false; states.len()];
+    let any_takes = !(hidden == Hidden::NamedOnly && is_hidden(name));
+    for (at, segment) in segments.iter().enumerate() {
+        if !states[at] {
+            continue;
         }
-        self.skip_double_stars(&mut next);
-        next
+        if *segment == Segment::Any {
+            next[at] |= any_takes;
+        } else if segment.takes(name, hidden) {
+            next[at + 1] = true;
+        }
     }
+    skip_double_stars(segments, &mut next);
+    next
+}
 
-    fn skip_double_stars(&self, states: &mut [bool]) {
-        for (at, segment) in self.segments.iter().enumerate() {
-            if states[at] && *segment == Segment::Any {
-                states[at + 1] = true;
-            }
+fn skip_double_stars(segments: &[Segment], states: &mut [bool]) {
+    for (at, segment) in segments.iter().enumerate() {
+        if states[at] && *segment == Segment::Any {
+            states[at + 1] = true;
         }
     }
 }

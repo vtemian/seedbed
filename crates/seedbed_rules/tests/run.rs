@@ -4,7 +4,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::thread;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use seedbed_project::{Config, ProjectError, Role, SourceFile};
     use seedbed_python::{Expr, NodeKind, TextRange};
@@ -348,6 +348,22 @@ mod tests {
             .count();
         assert_eq!(nested, 3);
         assert!(!rows(&report).iter().any(|row| row.contains("syntax-error")));
+    }
+
+    #[test]
+    fn many_interpolated_triple_quotes_on_one_line_are_scanned_in_linear_time() {
+        let pieces = "'\\\"\\\"\\\"{', ".repeat(20_000);
+        let source = format!("x = [{pieces}]\ny = '\\\"\\\"\\\"{{'\n");
+        let root = project("quoted", &[("quoted.py", source.as_bytes())]);
+        let rules: Vec<&Rule> = all()
+            .iter()
+            .copied()
+            .filter(|rule| rule.name == "interpolated-docstring")
+            .collect();
+        let started = Instant::now();
+        let report = run(&root, &[("quoted.py", Role::Production)], &rules).expect("readable");
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert_eq!(report.diagnostics.len(), 2);
     }
 
     #[cfg(unix)]

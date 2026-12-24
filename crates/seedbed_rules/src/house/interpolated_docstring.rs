@@ -1,4 +1,4 @@
-use seedbed_python::{TextRange, Token, TokenKind};
+use seedbed_python::TextRange;
 
 use crate::diagnostic::Diagnostics;
 use crate::rule::{Check, Origin, Rule};
@@ -9,7 +9,7 @@ const MESSAGE: &str = "user words interpolated inside raw triple quotes";
 
 pub(crate) const INTERPOLATED_DOCSTRING: Rule = Rule {
     name: "interpolated-docstring",
-    summary: "a string whose text puts a triple quote right before `{`",
+    summary: "a line that puts a triple quote right before `{`",
     advice: "put user words in a helper that fences them",
     origin: Origin::House,
     exempt_roles: &[],
@@ -18,33 +18,18 @@ pub(crate) const INTERPOLATED_DOCSTRING: Rule = Rule {
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     let source = file.ast.source().as_bytes();
-    let mut reported = 0;
-    for token in file.ast.tokens().iter().filter(|token| is_string(token)) {
-        for start in token.range.start..token.range.end {
-            if !opens_at(source, start) {
-                continue;
-            }
-            let line = file.place.lines.position(start).line;
-            if line > reported {
-                reported = line;
-                let range = TextRange { start, end: start };
-                found.push_range(&file.place, range, MESSAGE.to_owned());
-            }
-        }
+    let mut from = 0;
+    while let Some(start) = (from..source.len()).find(|at| opens_at(source, *at)) {
+        let range = TextRange { start, end: start };
+        found.push_range(&file.place, range, MESSAGE.to_owned());
+        from = line_end(source, start);
     }
 }
 
-fn is_string(token: &Token) -> bool {
-    matches!(
-        token.kind,
-        TokenKind::String
-            | TokenKind::FstringStart
-            | TokenKind::FstringMiddle
-            | TokenKind::FstringEnd
-            | TokenKind::TstringStart
-            | TokenKind::TstringMiddle
-            | TokenKind::TstringEnd
-    )
+fn line_end(source: &[u8], from: usize) -> usize {
+    (from..source.len())
+        .find(|at| matches!(source.get(*at), Some(b'\n' | b'\r')))
+        .unwrap_or(source.len())
 }
 
 fn opens_at(source: &[u8], start: usize) -> bool {

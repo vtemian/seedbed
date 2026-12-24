@@ -866,7 +866,8 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 
 - The role of a file comes from the entry that matches the deepest prefix of its path. At equal
   depth a plain path beats a pattern, then test beats script beats production. A file under a
-  `migrations` folder is a migration.
+  `migrations` folder is a migration. A trailing `**` adds no depth: `apps/**` matches as deep as
+  `apps`, and is still a pattern at a tie.
 - Discovery walks only the folders that can lead to a covered file. A hidden file or folder is
   entered only when a segment without wildcards names it. A pattern that covers no Python file in a
   full run is an error (exit 2), as a missing root is; a run over named paths does not check it.

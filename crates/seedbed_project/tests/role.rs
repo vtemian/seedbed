@@ -117,4 +117,28 @@ mod tests {
         assert_eq!(role(&config, "b/x"), Some(Role::Script));
         assert_eq!(role(&config, "b/long"), Some(Role::Production));
     }
+
+    #[test]
+    fn trailing_double_stars_add_no_depth() {
+        for (source, tests, path) in [
+            ("apps/**", "apps/*/tests", "apps/a/tests/x.py"),
+            ("src/**", "src/p/tests", "src/p/tests/x.py"),
+            ("**", "**/tests", "p/tests/x.py"),
+            ("apps/**/**", "apps/*/tests", "apps/a/tests/x.py"),
+        ] {
+            let config = config(&format!("source = [\"{source}\"]\ntests = [\"{tests}\"]\n"));
+            assert_eq!(role(&config, path), Some(Role::Test), "{source} {path}");
+        }
+        let config = config("source = [\"apps/**\", \"**\"]\ntests = [\"apps/*/tests\"]\n");
+        assert_eq!(role(&config, "apps/a/views.py"), Some(Role::Production));
+        assert_eq!(role(&config, "manage.py"), Some(Role::Production));
+    }
+
+    #[test]
+    fn an_entry_with_trailing_double_stars_is_still_a_pattern_at_equal_depth() {
+        let plain_source = config("source = [\"apps\"]\ntests = [\"apps/**\"]\n");
+        assert_eq!(role(&plain_source, "apps/a.py"), Some(Role::Production));
+        let plain_tests = config("source = [\"apps/**\"]\ntests = [\"apps\"]\n");
+        assert_eq!(role(&plain_tests, "apps/a.py"), Some(Role::Test));
+    }
 }
