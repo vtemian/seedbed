@@ -268,5 +268,9 @@ flow/labels__5.tsx	tsx	continue_statement.jump	labels.continue_target	3:14
 flow/labels__6.tsx	tsx	continue_statement.jump	labels.continue_target	pass
 flow/loop_head__1.ts	ts	for_statement.head	loop_head.multiple_declarations	10:11
 flow/loop_head__2.ts	ts	for_statement.head	loop_head.multiple_declarations	pass
+flow/loop_head__3.ts	ts	for_statement.head	loop_head.initializer	8:11
+flow/loop_head__4.ts	ts	for_statement.head	loop_head.initializer	pass
 flow/loop_head__1.tsx	tsx	for_statement.head	loop_head.multiple_declarations	10:11
 flow/loop_head__2.tsx	tsx	for_statement.head	loop_head.multiple_declarations	pass
+flow/loop_head__3.tsx	tsx	for_statement.head	loop_head.initializer	8:11
+flow/loop_head__4.tsx	tsx	for_statement.head	loop_head.initializer	pass
