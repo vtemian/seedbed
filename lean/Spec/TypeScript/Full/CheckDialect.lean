@@ -2,13 +2,13 @@ import Spec.TypeScript.Full.CheckSuite
 
 namespace Spec.TypeScript.Full
 
-private def jsxNameKey (src : Source) (name : Node) : Source :=
+def jsxNameKey (src : Source) (name : Node) : Source :=
   match name with
   | .mk _ .jsxNamespacedName (.child ns (.child localName .nil)) _ =>
     ns.span.bytes src ++ 58 :: localName.span.bytes src
   | _ => name.span.bytes src
 
-private def attributeProblem (src : Source) : List Source → List Node → Option (Bool × Span)
+def attributeProblem (src : Source) : List Source → List Node → Option (Bool × Span)
   | _, [] => none
   | seen, attr :: rest =>
     match attr with
@@ -21,7 +21,7 @@ private def attributeProblem (src : Source) : List Source → List Node → Opti
         | _ => attributeProblem src (key :: seen) rest
     | _ => attributeProblem src seen rest
 
-private def attributeCheck (duplicate : Bool) (env : CheckEnv) (v : Visit) : Option Span := do
+def attributeCheck (duplicate : Bool) (env : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.kind == .jsxAttributes)
   let (repeated, span) ← attributeProblem env.src [] (v.node.childrenAt "properties")
   guard (repeated == duplicate)
