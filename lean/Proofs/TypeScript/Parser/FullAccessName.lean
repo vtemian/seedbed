@@ -1,6 +1,6 @@
 import Proofs.TypeScript.Parser.FullNames
 import Proofs.TypeScript.Lexical.LineBreak
-import Spec.TypeScript.Full.NamedEval
+import Spec.TypeScript.Full.ReadNamedEval
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.named
@@ -41,42 +41,42 @@ theorem record_property_spec (src : Source) (s : full.Parser) (ctx : Initial.Con
     rw [full.decodeNode, ite_eq_left hb]
     rfl
 
-theorem parse_property_access_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_property_access_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_property_access src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .property_access ctx q.pos.val) ⦄ := by
-  unfold parse_property_access
+    read_property_access src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .property_access ctx q.pos.val) ⦄ := by
+  unfold read_property_access
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
     exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hd, Full.run_property_access, Full.propertyAccessReply, hm, hc]
+    rw [hd, Full.Read.run_property_access, Full.Read.propertyAccessReply, hm, hc]
     step as ⟨item, hi⟩
-    simp only [specGoal] at hi
+    simp only [specGoal, Full.Read.scan] at hi
     rw [← hi]
     cases item with
     | Err e =>
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok x =>
-      have hb := primary.scanned_bounds (x := x) hi.symm
-      have hit := record_property_spec (specSource src) s ctx q.pos.val x h h32 hb
+      have hb := reader.scanned_bounds (src := specSource src.src) (x := x) hi.symm
+      have hit := record_property_spec (specSource src.src) s ctx q.pos.val x h h32 hb
       by_cases ho : q.depth = 1#usize
       · simp only [specScan, ite_eq_left ho, ite_eq_left (show d = 0 by scalar_tac), WP.spec_ok]
         exact ⟨.refl h, rfl⟩
       simp only [specScan, ite_eq_right ho, ite_eq_right (show d ≠ 0 by scalar_tac),
         property_word_eq, Std.bind_ok]
       by_cases hw : Full.propertyWord (specToken x) = true
-      · simp only [ite_eq_left hw, Full.propertyLook]
+      · simp only [ite_eq_left hw, Full.Read.propertyLook]
         step with token.Token.preceding_line_break_spec x as ⟨b, hl⟩
         subst b
         by_cases hb' : (specToken x).precedingLineBreak = true
         · simp only [ite_eq_left hb']
           step as ⟨peek, hn⟩
-          simp only [specGoal] at hn
+          simp only [specGoal, Full.Read.scan] at hn
           rw [hm, show (specToken x).span.stop = x.span.stop.val by rfl, ← hn]
           cases peek with
           | Err e =>
@@ -91,5 +91,14 @@ theorem parse_property_access_spec (src : Slice U8) (s : full.Parser) (q : full.
           exact hit
       · simp only [ite_eq_right hw, WP.spec_ok]
         exact ⟨.refl h, rfl, rfl⟩
+
+theorem parse_property_access_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_property_access src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .property_access ctx q.pos.val) ⦄ := by
+  rw [parse_property_access]
+  simpa only [reader.Input.run_plain] using
+    read_property_access_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.named

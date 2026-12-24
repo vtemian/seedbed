@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Parser.FullNames
-import Spec.TypeScript.Full.NamedEval
+import Spec.TypeScript.Full.ReadNamedEval
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.named
@@ -19,12 +19,12 @@ private theorem parameter_decode {src : Source} {t : full.Parser} {p : full.Pars
   rw [full.decodeNode, ite_eq_left hb]
   simp [child, Full.Node.parameter, hv, Full.Node.inContext, full.fullFlags_project, specSpan]
 
-theorem parse_single_parameter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_single_parameter_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_single_parameter src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .single_parameter ctx q.pos.val) ⦄ := by
-  unfold parse_single_parameter
+    read_single_parameter src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .single_parameter ctx q.pos.val) ⦄ := by
+  unfold read_single_parameter
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
@@ -32,8 +32,8 @@ theorem parse_single_parameter_spec (src : Slice U8) (s : full.Parser) (q : full
   next =>
     step as ⟨d, hd⟩
     have he : q.depth.val = d.val + 1 := by scalar_tac
-    rw [he, Full.run_single_parameter]
-    step with primary.parse_identifier_reference_spec src s { q with depth := d } ctx hm hc h h32
+    rw [he, Full.Read.run_single_parameter]
+    step with primary.read_identifier_reference_spec src s { q with depth := d } ctx hm hc h h32
       as ⟨r, t, hp⟩
     obtain ⟨ext, post⟩ := hp
     cases r with
@@ -51,5 +51,14 @@ theorem parse_single_parameter_spec (src : Slice U8) (s : full.Parser) (q : full
       rw [hit, Full.singleParameterReply, rel.1, hc]
       refine full.push_node_spec ext h32 (parameter_decode ctx rel) ?_ tokens
       exact rel.2.1
+
+theorem parse_single_parameter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_single_parameter src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .single_parameter ctx q.pos.val) ⦄ := by
+  rw [parse_single_parameter]
+  simpa only [reader.Input.run_plain] using
+    read_single_parameter_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.named
