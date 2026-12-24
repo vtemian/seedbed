@@ -4,10 +4,11 @@ use super::{Frame, Reply, StatementFrame, Step, failed, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Items, Kind, NodeId, Parser};
+use crate::parser::reader::Input;
 use crate::parser::rule::{ItemsRule, NodeRule, Rule};
 use crate::token::TokenKind;
 
-pub(super) fn opening(src: &[u8], state: &mut Parser, lead: Lead) -> Step {
+pub(super) fn opening(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
     match import_token::take(src, state, lead.q.pos, TokenKind::LeftParen, Mode::Required) {
         Ok(span) => ask(
             advance(lead, span.stop),
@@ -18,14 +19,14 @@ pub(super) fn opening(src: &[u8], state: &mut Parser, lead: Lead) -> Step {
     }
 }
 
-fn body(src: &[u8], state: &Parser, lead: Lead, test: NodeId) -> Step {
+fn body(src: Input<'_>, state: &Parser, lead: Lead, test: NodeId) -> Step {
     match control::check(src, state, lead.q.pos, Gate::Brace) {
         Ok(()) => ask(lead, NodeRule::CaseBlock, Phase::SwitchBody(test)),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn close(src: &[u8], state: &mut Parser, lead: Lead, test: NodeId) -> Step {
+pub(super) fn close(src: Input<'_>, state: &mut Parser, lead: Lead, test: NodeId) -> Step {
     match import_token::take(
         src,
         state,
@@ -38,7 +39,7 @@ pub(super) fn close(src: &[u8], state: &mut Parser, lead: Lead, test: NodeId) ->
     }
 }
 
-pub(super) fn colon(src: &[u8], state: &mut Parser, lead: Lead, test: Option<NodeId>) -> Step {
+pub(super) fn colon(src: Input<'_>, state: &mut Parser, lead: Lead, test: Option<NodeId>) -> Step {
     match import_token::take(src, state, lead.q.pos, TokenKind::Colon, Mode::Required) {
         Ok(span) => {
             let next = advance(lead, span.stop);
@@ -52,7 +53,13 @@ pub(super) fn colon(src: &[u8], state: &mut Parser, lead: Lead, test: Option<Nod
     }
 }
 
-fn finish(src: &[u8], state: &mut Parser, lead: Lead, test: Option<NodeId>, items: Items) -> Step {
+fn finish(
+    src: Input<'_>,
+    state: &mut Parser,
+    lead: Lead,
+    test: Option<NodeId>,
+    items: Items,
+) -> Step {
     if let Err(e) = control::check(src, state, items.span.stop, Gate::End) {
         return failed(e);
     }
@@ -65,7 +72,7 @@ fn finish(src: &[u8], state: &mut Parser, lead: Lead, test: Option<NodeId>, item
 }
 
 pub(super) fn after_list(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     test: Option<NodeId>,

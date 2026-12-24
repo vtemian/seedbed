@@ -4,6 +4,7 @@ use super::{Frame, Reply, StatementFrame, Step, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parser, Request};
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
@@ -25,7 +26,7 @@ fn request(head: Head, fallback: bool) -> Step {
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match import_token::take(src, state, q.pos, TokenKind::LeftBrace, Mode::Token) {
         Ok(span) => request(list::begin(saved, q, span), false),
@@ -33,7 +34,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
+fn close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     let pos = head.items.span.stop;
     match import_token::take(src, state, pos, TokenKind::RightBrace, Mode::Required) {
         Err(e) => failed(e),
@@ -52,7 +53,7 @@ fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
 }
 
 pub(super) fn after_item(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: Head,
     fallback: bool,
