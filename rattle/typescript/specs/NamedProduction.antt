@@ -1,0 +1,157 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌≤◌, ◌<◌, ◌⊎◌
+mod NamedProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, close
+from Rattle.seedbed_typescript.specs.NamedProof cap use Named, Word
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use NamedBase, NamedSyntax
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Assertion, AssertionCalls
+from Rattle.seedbed_typescript.specs.DocRules cap use DocFunction, DocFunctionCalls
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.AtomDecision use word, keyword, assertion, function,
+    look, same, following, peek, line
+use Rattle.seedbed_typescript.specs.ReferenceProduction cap as refs
+use Rattle.seedbed_typescript.specs.ReferenceResult as ref-result
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+use Rattle.seedbed_typescript.specs.CompilerLookahead as tokens
+
+abbrev pub Execution : Mark → Parser → Parser → Step → Type 0
+Execution m = Named m false
+
+abbrev pub Predicate : Mark → Parser → Parser → Step → Type 0
+Predicate m a b r = (d : Assertion m a b r) × Children (AssertionCalls d)
+
+abbrev pub Function : Mark → Parser → Parser → Step → Type 0
+Function m a b r = (d : DocFunction m a b r) × Children (DocFunctionCalls d)
+
+abbrev pub Meaning : Mark → Parser → Parser → Step → Type 0
+Meaning m a b r =
+    let k = a.token.kind in
+    let ref = ref-result.Result cap m a b r in
+    let test = ts.Assertion (following a) (line a) in
+    let paren = ts.Function (following a) in
+    (ts.Word k → ref) ×
+    (ts.Primitive k (following a) → Emit k a b × r ≡ Ok tt) ×
+    (ts.Keyword k → following a ≡ tokens.ref_dot → ref) ×
+    (k ≡ 131 → (test → Predicate m a b r) × (¬ test → ref)) ×
+    (k ≡ 100 → (paren → Function m a b r) ×
+        (¬ paren → (q : Parser) × Emit 80 a q × b ≡ close m tokens.ref_reference q × r ≡ Ok tt)) ×
+    (k ≡ 1 → b ≡ a × r ≡ Err record { code = 1110; offset = a.end })
+
+change : {a b : Parser} {k l : ℕ} → k ≡ l → (Emit k a b ↔ Emit l a b)
+change eq = rw eq (λ x. x, λ x. x)
+
+pub forward : {m : Mark} {a b : Parser} {r : Step} → Execution m a b r → Meaning m a b r
+forward {a = a} {b} (d, sub) =
+    (λ h. let k = word.1 h in ref-result.result (d.0 k, λ g n. sub g (inr (inl (k, n)))),
+     λ h. elim h [
+       | inl v ↦ ((change {a = a} {b = b} v).1 (d.1 v).0, (d.1 v).1)
+       | inr v ↦
+           let k = keyword.1 v.0 in
+           let p = d.2 k.0 k.1 in
+           p.3 (grind only (v.1, (look {p = a}).0 p.1))
+     ],
+     λ h dot.
+         let k = keyword.1 h in
+         let p = d.2 k.0 k.1 in
+         let yes : p.0 ≡ 25 = grind only (dot, (look {p = a}).0 p.1) in
+         ref-result.result (p.2 yes, λ g n. sub g (inr (inr (inl (k, (yes, n)))))),
+     λ h.
+         let p = d.3 h in
+         let select = assertion {p = a} p.1 in
+         (λ t. let yes = select.1 t in
+             (p.2 yes, λ g n. sub g (inr (inr (inr (h, inl (yes, n)))))),
+          λ t. let no : p.0 < 80 = grind only (select, t) in
+             ref-result.result (p.3 no, λ g n. sub g (inr (inr (inr (h, inr (no, n))))))),
+     λ h.
+         let p = d.4 h in
+         let select = function {p = a} p.1 in
+         (λ t. let yes = select.1 t in (p.2 yes, λ g n. sub g (inl (h, (yes, n)))),
+          λ t. p.3 (λ k. t (select.0 k))),
+     d.5)
+
+pub reverse : {m : Mark} {a b : Parser} {r : Step} → Meaning m a b r → Execution m a b r
+reverse {m} {a} {b} {r} d =
+    let view = (look {p = a} {k = following a}).1 refl in
+    let text = (same {p = a} {k = peek a}).1 refl in
+    let test = assertion {p = a} text in
+    let small : peek a < 80 → ¬ (ts.Assertion (following a) (line a)) = λ lt. grind only (lt, test) in
+    let raw : NamedBase NamedSyntax m a b r =
+        (λ k. (refs.reverse (d.0 (word.0 k)).0.0.0).0,
+         λ k. let h = d.1 (inl k) in ((change {a = a} {b = b} k).0 h.0, h.1),
+         λ t n. let h = keyword.0 (t, n) in
+             (following a, view, λ dot. (refs.reverse (d.2 h dot).0.0.0).0, λ no. d.1 (inr (h, no))),
+         λ h. (peek a, text, λ yes. ((d.3 h).0 (test.0 yes)).0,
+             λ no. (refs.reverse ((d.3 h).1 (small no)).0.0.0).0),
+         λ h. (following a, view, λ yes. ((d.4 h).0 yes).0, (d.4 h).1), d.5) in
+    (raw, λ g n. elim n [
+      | inl x ↦ ((d.4 x.0).0 x.1.0).1 g x.1.1
+      | inr (inl x) ↦ (refs.reverse (d.0 (word.0 x.0)).0.0.0).1 g x.1
+      | inr (inr (inl x)) ↦ (refs.reverse (d.2 (keyword.0 x.0) x.1.0).0.0.0).1 g x.1.1
+      | inr (inr (inr x)) ↦ elim x.1 [
+          | inl y ↦ ((d.3 x.0).0 (test.0 y.0)).1 g y.1
+          | inr y ↦ (refs.reverse ((d.3 x.0).1 (small y.0)).0.0.0).1 g y.1
+        ]
+    ])
+
+pub agreement : {m : Mark} {a b : Parser} {r : Step} → (Execution m a b r ↔ Meaning m a b r)
+agreement = (forward, reverse)
+
+abbrev pub Domain : ℕ → Type 0
+Domain k = (k ≡ 1) ⊎ ts.Word k ⊎ (k ≡ 116) ⊎ ts.Keyword k ⊎ (k ≡ 131) ⊎ (k ≡ 100)
+
+pub domain : {k : ℕ} → (Domain k ↔ ((k ≡ 1) ⊎ Word k))
+domain = grind
+
+pub data Choice (m : Mark) (a b : Parser) (r : Step) : Type 0 where
+    eof : a.token.kind ≡ 1 → b ≡ a × r ≡ Err record { code = 1110; offset = a.end } → Choice m a b r
+    reference : ts.Word a.token.kind → ref-result.Result cap m a b r → Choice m a b r
+    leaf : ts.Primitive a.token.kind (following a) → Emit a.token.kind a b × r ≡ Ok tt → Choice m a b r
+    dotted : ts.Keyword a.token.kind → following a ≡ tokens.ref_dot → ref-result.Result cap m a b r → Choice m a b r
+    asserts : a.token.kind ≡ 131 → ts.Assertion (following a) (line a) → Predicate m a b r → Choice m a b r
+    plain : a.token.kind ≡ 131 → ¬ (ts.Assertion (following a) (line a)) →
+        ref-result.Result cap m a b r → Choice m a b r
+    signature : a.token.kind ≡ 100 → ts.Function (following a) → Function m a b r → Choice m a b r
+    identifier : a.token.kind ≡ 100 → ¬ (ts.Function (following a)) →
+        ((q : Parser) × Emit 80 a q × b ≡ close m tokens.ref_reference q × r ≡ Ok tt) → Choice m a b r
+
+pub choose : {m : Mark} {a b : Parser} {r : Step} → Domain a.token.kind → Meaning m a b r → Choice m a b r
+choose (inl h) d = eof h (d.5 h)
+choose (inr (inl h)) d = reference h (d.0 h)
+choose (inr (inr (inl h))) d = leaf (inl h) (d.1 (inl h))
+choose {a = a} (inr (inr (inr (inl k)))) d =
+    let cases : (following a ≡ tokens.ref_dot) ⊎ ¬ (following a ≡ tokens.ref_dot) = grind in
+    elim cases [
+      | inl h ↦ dotted k h (d.2 k h)
+      | inr n ↦ leaf (inr (k, n)) (d.1 (inr (k, n)))
+    ]
+choose {a = a} (inr (inr (inr (inr (inl k))))) d =
+    let test = ts.Assertion (following a) (line a) in
+    let cases : test ⊎ ¬ test = grind in
+    elim cases [
+      | inl h ↦ asserts k h ((d.3 k).0 h)
+      | inr n ↦ plain k n ((d.3 k).1 n)
+    ]
+choose {a = a} (inr (inr (inr (inr (inr k))))) d =
+    let test = ts.Function (following a) in
+    let cases : test ⊎ ¬ test = grind in
+    elim cases [
+      | inl h ↦ signature k h ((d.4 k).0 h)
+      | inr n ↦ identifier k n ((d.4 k).1 n)
+    ]
+
+pub recover : {m : Mark} {a b : Parser} {r : Step} → Choice m a b r → Meaning m a b r
+recover (eof k d) = (grind only (k), grind only (k), grind only (k), grind only (k), grind only (k), λ _. d)
+recover (reference k d) = (λ _. d, grind only (k), grind only (k), grind only (k), grind only (k), grind only (k))
+recover (leaf k d) = (grind only (k), λ _. d, grind only (k), grind only (k), grind only (k), grind only (k))
+recover (dotted k dot d) = (grind only (k), grind only (k, dot), λ _ _. d, grind only (k), grind only (k), grind only (k))
+recover (asserts k h d) = (grind only (k), grind only (k), grind only (k), λ _. (λ _. d, λ n. absurd (n h)),
+    grind only (k), grind only (k))
+recover (plain k n d) = (grind only (k), grind only (k), grind only (k), λ _. (λ h. absurd (n h), λ _. d),
+    grind only (k), grind only (k))
+recover (signature k h d) = (grind only (k), grind only (k), grind only (k), grind only (k),
+    λ _. (λ _. d, λ n. absurd (n h)), grind only (k))
+recover (identifier k n d) = (grind only (k), grind only (k), grind only (k), grind only (k),
+    λ _. (λ h. absurd (n h), λ _. d), grind only (k))
+
+pub selected : {m : Mark} {a b : Parser} {r : Step} → Domain a.token.kind → (Execution m a b r ↔ Choice m a b r)
+selected h = (λ d. choose h (forward d), λ d. reverse (recover d))

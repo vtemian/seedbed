@@ -580,6 +580,7 @@ pub mod TupleDriver
 pub mod MappedHeadDriver
 pub mod MappedDecision
 pub mod AtomDecision
+pub mod NamedProduction
 pub mod MappedDriver
 pub mod DocValueDriver
 pub mod DocFunctionDriver
