@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.StatementStartRun
 import Spec.TypeScript.Full.ModifierGroupHit
 
@@ -59,27 +61,27 @@ def route (k : TokenKind) : List DeclarationPart :=
 
 end DeclarationPart
 
-def declarationWork (src : Source) (call : Call Value) (ctx : Context) (pos : Nat)
+def declarationWork (src : Read.Input) (call : Call Value) (ctx : Context) (pos : Nat)
     (style : DeclarationStyle) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t => DeclarationPart.steps call ctx pos style (DeclarationPart.route t.kind)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {r : Rule}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {r : Rule}
 
 private theorem guarded_decl (k : TokenKind) (scope : Scope) (entry : Body r Node) :
-    eval src call ctx pos (.map Prod.snd (.seq (nextKind k) (.within scope entry))) =
-      match scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos (.map Prod.snd (.seq (nextKind k) (.within scope entry))) =
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok t =>
-        if t.kind = k then eval src call (ctx.enter scope) pos entry else .fail .miss := by
-  rw [eval_map, eval_seq, nextKind, eval, eval]
-  cases scan src pos .normal ctx.mode with
+        if t.kind = k then Doc.eval src.entry src.bytes call (ctx.enter scope) pos entry else .fail .miss := by
+  rw [Doc.eval_map, Doc.eval_seq, nextKind, Doc.eval, Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases h : t.kind = k
-    · simp only [beq_iff_eq, h, ↓reduceIte, bindReply_pure, eval_within]
-      cases eval src call (ctx.enter scope) pos entry <;> simp [bindReply, Derivation.append]
+    · simp only [beq_iff_eq, h, ↓reduceIte, bindReply_pure, Doc.eval_within]
+      cases Doc.eval src.entry src.bytes call (ctx.enter scope) pos entry <;> simp [bindReply, Derivation.append]
     · simp [h, bindReply]
 
 private theorem decl_assoc (a b c : Reply Node) :
@@ -94,10 +96,10 @@ private theorem decl_last (a : Reply Node) : choiceReply a (.fail .miss) = a := 
   | hit => rfl
 
 theorem eval_declarationWorker (style : DeclarationStyle) :
-    eval (owner := r) src call ctx pos (declarationWorker style.exported style.isAsync) =
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos (declarationWorker style.exported style.isAsync) =
       declarationWork src call ctx pos style := by
-  simp only [declarationWorker, eval_choice, guarded_decl, eval_ref, decl_assoc, declarationWork]
-  cases scan src pos .normal ctx.mode with
+  simp only [declarationWorker, Doc.eval_choice, guarded_decl, Doc.eval_ref, decl_assoc, declarationWork]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     simp only [DeclarationPart.route]

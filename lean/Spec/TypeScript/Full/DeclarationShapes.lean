@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadProgress
 import Spec.TypeScript.Full.DeclarationGroupRun
 import Spec.TypeScript.Full.Produces
 import Spec.TypeScript.Full.SpreadRun
@@ -83,9 +85,9 @@ private theorem produces_variableDecl : Produces variableStatement Bare := by
   refine Produces.choice ?_ (Produces.choice ?_ (Produces.choice ?_ (Produces.choice ?_ ?_)))
   all_goals apply built <;> rintro _ ⟨_, _, _⟩ <;> rfl
 
-private theorem read_bare {src : Source} {ctx : Context} {d pos stop : Nat}
+private theorem read_bare {src : Read.Input} {ctx : Context} {d pos stop : Nat}
     {n : Node} {tr : Derivation} {p : DeclarationPart}
-    (hit : p.read (run grammar src d) ctx pos = .hit n stop tr) : bareDeclaration n = true := by
+    (hit : p.read (Read.run grammar src d) ctx pos = .hit n stop tr) : bareDeclaration n = true := by
   cases p with
   | fnDecl => exact Produces.runHit functionDeclaration (R := Bare) (by intros; rfl) produces_fnDecl hit
   | classDecl => exact Produces.runHit classDeclaration (R := Bare) (by intros; rfl) produces_classDecl hit
@@ -101,20 +103,20 @@ private theorem read_bare {src : Source} {ctx : Context} {d pos stop : Nat}
   | exports => exact Produces.runHit exportDeclaration (R := Bare) (by intros; rfl) produces_exports hit
   | variableDecl => exact Produces.runHit variableStatement (R := Bare) (by intros; rfl) produces_variableDecl hit
 
-variable {src : Source} {ctx : Context} {pos stop d : Nat} {n : Node}
+variable {src : Read.Input} {ctx : Context} {pos stop d : Nat} {n : Node}
   {tr : Derivation} {extra : Rule → Bool} {style : DeclarationStyle}
 
 private theorem read_hit {p : DeclarationPart}
-    (hit : p.read (run (incremental extra) src d) ctx pos = .hit n stop tr) :
+    (hit : p.read (Read.run (incremental extra) src d) ctx pos = .hit n stop tr) :
     bareDeclaration n = true ∧ pos ≤ stop := by
   constructor
   · apply read_bare (p := p) (src := src) (ctx := ctx) (pos := pos) (d := d)
       (stop := stop) (tr := tr)
     cases p <;> simp only [DeclarationPart.read] at hit ⊢ <;> exact incremental_hit_full hit
-  · cases p <;> simp only [DeclarationPart.read] at hit <;> exact Initial.run_hit_le hit
+  · cases p <;> simp only [DeclarationPart.read] at hit <;> exact Read.run_hit_le hit
 
 private theorem queue_hit {ps : List DeclarationPart}
-    (hit : DeclarationPart.steps (run (incremental extra) src d) ctx pos style ps =
+    (hit : DeclarationPart.steps (Read.run (incremental extra) src d) ctx pos style ps =
         .hit n stop tr) : bareDeclaration n = true ∧ pos ≤ stop := by
   induction ps with
   | nil => cases hit
@@ -126,7 +128,7 @@ private theorem queue_hit {ps : List DeclarationPart}
     · exact read_hit hit
 
 theorem declarationWork_hit
-    (hit : declarationWork src (run (incremental extra) src d) ctx pos style = .hit n stop tr) :
+    (hit : declarationWork src (Read.run (incremental extra) src d) ctx pos style = .hit n stop tr) :
     bareDeclaration n = true ∧ pos ≤ stop := by
   rw [declarationWork] at hit
   split at hit
