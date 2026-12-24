@@ -34,7 +34,7 @@ theorem prior_cons (p : Nat) (kw : Bool) (seen : Prior) (n : Node) (xs : List No
     prior p kw seen (n :: xs) =
       if n.span.start < p then prior p kw (add kw seen n) xs else seen := by
   by_cases earlier : n.span.start < p <;>
-    simp [prior, List.takeWhile_cons, earlier, add, Bool.or_assoc]
+    simp [prior, earlier, add, Bool.or_assoc]
 
 theorem prior_eq (p : Nat) (k : TokenKind) (hk : k ∈ [TokenKind.kwExtends, .kwImplements])
     (xs : List Node) :

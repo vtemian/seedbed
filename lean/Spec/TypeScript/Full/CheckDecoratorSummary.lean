@@ -46,13 +46,14 @@ def summarize (pos : Nat) (st : State) (xs : List Node) : Summary :=
 def done (st : State) : Summary := ⟨st.prior, st.later, st.restricted⟩
 
 theorem nil (pos : Nat) (st : State) : summarize pos st [] = done st := by
-  cases h : st.prior.first <;> simp [summarize, done, h, List.takeWhile_nil, Option.orElse]
+  obtain ⟨⟨bad, exported, first⟩, closed, later, blocked⟩ := st
+  cases first <;> simp [summarize, done, Option.orElse]
 
 theorem cons (pos : Nat) (st : State) (n : Node) (xs : List Node) :
     summarize pos st (n :: xs) = summarize pos (advance pos st n) xs := by
   cases h : st.closed <;> by_cases lt : n.span.start < pos
   all_goals
-    simp [summarize, add, advance, List.takeWhile_cons, h, lt, Nat.not_le.mpr,
+    simp [summarize, add, advance, h, lt, Nat.not_le.mpr,
       Nat.not_lt.mp, Bool.or_assoc]
   all_goals cases hp : st.prior.first <;> rfl
 

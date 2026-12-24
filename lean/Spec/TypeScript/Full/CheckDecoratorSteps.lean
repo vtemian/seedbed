@@ -67,11 +67,18 @@ theorem classifier (env : CheckEnv) (v : Visit) :
         allowed_eq]
       cases canDecorate a.parent rest with
       | false =>
-        simp only [placement, pointsAtOwner, OperandCheck.tokenAt, Bool.not_false, ↓reduceIte]
-        generalize (if a.parent.kind.accessor || a.parent.kind == .methodDeclaration ||
-          a.parent.kind == .propertyDeclaration || a.parent.kind == .parameter
-          then a.parent.span.start else d.span.start) = p
-        cases Initial.scan env.src p .normal env.kind.mode <;> rfl
+        let start := if pointsAtOwner a.parent.kind then a.parent.span.start else d.span.start
+        let overload := a.parent.kind == .methodDeclaration && !a.parent.hasRole "body"
+        change (show Answer from do
+          let .ok t := Initial.scan env.src start .normal env.kind.mode | none
+          if overload then return (⟨"overload", by decide⟩, t.span)
+          return (⟨"placement", by decide⟩, t.span)) =
+            (show Answer from do
+              let span ← OperandCheck.tokenAt env start
+              if overload then return (⟨"overload", by decide⟩, span)
+              return (⟨"placement", by decide⟩, span))
+        unfold OperandCheck.tokenAt
+        cases Initial.scan env.src start .normal env.kind.mode <;> rfl
       | true =>
         simp only [consistent, summarize, empty, Bool.false_or, Bool.not_true, ↓reduceIte,
           Option.orElse, first_eq, forbidden, expression]

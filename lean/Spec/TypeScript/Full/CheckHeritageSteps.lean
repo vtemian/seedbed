@@ -45,7 +45,23 @@ theorem clause (env : CheckEnv) (path : List Ancestor) (s : Span) (flags : Flags
   cases path with
   | nil => rfl
   | cons a rest =>
-    simp only [prior_eq _ _ hk, List.head?_cons, Option.bind_some, heritageClauseIssue, stage]
+    let before := (a.parent.childrenAt "heritageClauses").takeWhile (·.span.start < s.start)
+    let repeated := before.any (fun n => clauseKeyword n == some k)
+    let key := Span.mk s.start xs.span.start
+    change (show Answer from do
+      if k == TokenKind.kwExtends then
+        if repeated then return (⟨"repeat_extends", by decide⟩, key)
+        if a.parent.kind.classLike then
+          if !before.isEmpty then return (⟨"late_extends", by decide⟩, key)
+          if let some second := xs.values[1]? then
+            let .ok t := Initial.scan env.src second.span.start .normal env.kind.mode | none
+            return (⟨"multiple_bases", by decide⟩, t.span)
+      else
+        if a.parent.kind == Kind.interfaceDeclaration then
+          return (⟨"interface_implements", by decide⟩, key)
+        if repeated then return (⟨"repeat_implements", by decide⟩, key)
+      common xs) = _
+    simp only [prior_eq _ _ hk, List.head?_cons, Option.bind_some, stage, repeated, before]
     generalize (a.parent.childrenAt "heritageClauses").takeWhile (·.span.start < s.start) = prior
     cases k == .kwExtends with
     | false =>
@@ -54,10 +70,16 @@ theorem clause (env : CheckEnv) (path : List Ancestor) (s : Span) (flags : Flags
     | true =>
       cases prior.any (fun n => clauseKeyword n == some k) <;>
         cases a.parent.kind.classLike <;> cases prior.isEmpty <;> try rfl
-      simp only [finish, OperandCheck.tokenAt, ↓reduceIte]
+      simp only [finish, OperandCheck.tokenAt, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
       cases xs.values[1]? with
       | none => rfl
       | some second =>
+        change (show Answer from do
+          let .ok t := Initial.scan env.src second.span.start .normal env.kind.mode | none
+          return (⟨"multiple_bases", by decide⟩, t.span)) =
+            (OperandCheck.tokenAt env second.span.start).map
+              (fun t => (⟨"multiple_bases", by decide⟩, t))
+        unfold OperandCheck.tokenAt
         cases Initial.scan env.src second.span.start .normal env.kind.mode <;> rfl
 
 def policy (owner : Kind) (extendsWord : Bool) : Option Bool :=
@@ -96,7 +118,6 @@ theorem classifier (env : CheckEnv) (v : Visit) :
         (v.node.atRole "expression").bind (element env v)
       else none := by
   rw [heritageIssue]
-  dsimp only
   split
   · rfl
   cases v.node.kind == .expressionWithTypeArguments with
@@ -105,7 +126,7 @@ theorem classifier (env : CheckEnv) (v : Visit) :
     cases v.node.atRole "expression" with
     | none => rfl
     | some e =>
-      simp only [Option.bind_some, element]
+      simp only [guard, ↓reduceIte, Option.pure_def, Option.bind_eq_bind, Option.bind_some, element]
       cases e.kind == .importKeyword && (v.node.itemsAt "typeArguments").isSome with
       | true => rfl
       | false =>
@@ -120,10 +141,9 @@ theorem classifier (env : CheckEnv) (v : Visit) :
             | none => rfl
             | some k =>
               rcases keywords h with rfl | rfl <;>
+                simp only [policy, report, Option.map_some, Option.bind_some] <;>
                 cases b.parent.kind.classLike <;> cases b.parent.kind == .interfaceDeclaration <;>
-                cases !e.entityNameExpression || e.flags.optionalChain <;>
-                simp only [policy, report, Bool.not_true, Bool.not_false, Bool.false_and,
-                  Bool.true_and, Option.map_some, Option.bind_some, ↓reduceIte] <;> try rfl
+                cases !e.entityNameExpression || e.flags.optionalChain <;> try rfl
               all_goals cases operandSpan env e <;> rfl
 
 end Spec.TypeScript.Full.Heritage
