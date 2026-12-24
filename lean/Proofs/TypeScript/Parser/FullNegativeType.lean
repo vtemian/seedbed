@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadLiteralType
+import Spec.TypeScript.Full.ReadValidity
+import Proofs.TypeScript.Parser.ParserLogical
 import Proofs.TypeScript.Parser.FullTypeWrapper
 import Spec.TypeScript.Full.LiteralTypeRun
 open Aeneas Aeneas.Std Result
@@ -107,31 +110,33 @@ private theorem negative_hit_spec {src : Source} {s : full.Parser} {ctx : Initia
       rw [finish]
       exact literal_wrapper_spec (ctx := ctx) (tr := tr) result' extendsState h32 tokens
 
-theorem negative_literal_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
+theorem negative_literal_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
     (pos : Nat) (minus : token.Token) (hm : ctx.mode = specMode s.mode)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (hi : Initial.scan (specSource src) pos .normal (specMode s.mode) = .ok (specToken minus)) :
-    negative_literal src s (full.project ctx) minus ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.negativeLiteralReply (specSource src) ctx pos (specToken minus)) ⦄ := by
-  unfold negative_literal Full.negativeLiteralReply
-  step with number_ahead_spec src minus.span.stop as ⟨ahead, ha⟩
-  rw [show (specToken minus).span.stop = minus.span.stop.val by rfl, ← ha]
+    (hi : Initial.Doc.Reader.scan ⟨specMode s.mode, src.spec.entry⟩ src.spec.bytes pos .normal = .ok (specToken minus)) :
+    negative_literal src s (full.project ctx) minus ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.negativeLiteralReply src.spec ctx pos (specToken minus)) ⦄ := by
+  unfold negative_literal Full.Read.negativeLiteralReply
+  step with read_number_ahead_spec src minus.span.stop s.mode as ⟨ahead, ha⟩
+  simp only [Full.Read.probe] at ha
+  rw [hm, show (specToken minus).span.stop = minus.span.stop.val by rfl, ← ha]
   cases ahead
   · simp
     exact ⟨.refl h, rfl, rfl⟩
   simp only [↓reduceIte]
   step as ⟨item, hx⟩
-  simp only [specGoal] at hx
-  rw [hm, ← hx]
+  simp only [specGoal, Full.Read.scan] at hx
+  rw [← hx]
   cases item with
   | Err e =>
     rw [WP.spec_ok]
     exact ⟨.refl h, rfl⟩
   | Ok x =>
-    have hb := primary.scanned_bounds (x := x) hx.symm
-    have bounds := (Initial.scan_valid (t := specToken x) hx.symm).1.1.bounds
-    have lo := (primary.scanned_bounds (x := minus) hi).1
-    have cover : minus.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ (specSource src).length :=
+    have hb := reader.scanned_bounds (x := x) hx.symm
+    have bounds := (Full.Read.scan_valid (src := src.spec) (mode := specMode s.mode)
+      (goal := .normal) (pos := minus.span.stop.val) (t := specToken x) hx.symm).1.1.bounds
+    have lo := (reader.scanned_bounds (x := minus) hi).1
+    have cover : minus.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ (specSource src.src).length :=
       ⟨Nat.le_trans lo bounds.1, bounds.2⟩
     simp only [kind_eq, Std.bind_ok, decide_eq_true_eq, specScan,
       show specTokenKind .NumericLiteral = .numericLiteral by rfl,

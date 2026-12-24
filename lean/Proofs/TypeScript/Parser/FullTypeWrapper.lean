@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.ParserProbe
 import Proofs.TypeScript.Parser.FullRecord
 import Spec.TypeScript.Full.LiteralTypeRun
 open Aeneas Aeneas.Std Result
@@ -21,6 +22,14 @@ theorem number_ahead_spec (src : Slice U8) (pos : Usize) :
     cases byte with
     | none => rw [WP.spec_ok]; rfl
     | some first => exact scanner.number_lead_spec src first
+
+theorem read_number_ahead_spec (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+    read_number_ahead src pos mode ⦃ r => r = Initial.numberAhead src.spec.bytes
+      (Full.Read.probe src.spec pos.val (specMode mode)) ⦄ := by
+  unfold read_number_ahead
+  step with reader.probe_spec src pos mode as ⟨after, ha⟩
+  rw [← ha]
+  exact number_ahead_spec src.src after
 
 theorem literal_wrapper_spec {src : Source} {s t : full.Parser} {ctx : Initial.Context}
     {child : full.Parsed} {v : Full.Node} {stop : Nat} {tr : Initial.Derivation}
