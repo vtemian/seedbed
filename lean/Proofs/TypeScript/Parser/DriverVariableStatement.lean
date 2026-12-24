@@ -70,7 +70,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | some kind =>
     simp only [Option.isSome_some, ↓reduceIte, WP.spec_ok]
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     let child := { q with context := { q.context with allow_in := true } }
     have context : child.context = full.project (ctx.enter .allowIn) := by
       simp only [child, hc]

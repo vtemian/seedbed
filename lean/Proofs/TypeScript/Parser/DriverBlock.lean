@@ -88,7 +88,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     | Ok next =>
       simp only [specScan, Initial.bindReply_pure, yield_expression.preceding_line_break_eq,
         Std.bind_ok, WP.spec_ok]
-      apply Delivers.tagged
+      refine Delivers.tagged _ _ _ ?_
       exact child_spec src s t ⟨s.log.live, {q with pos := span.stop}, span.start,
         (specToken next).precedingLineBreak⟩ ctx tr mode hc h h32 ih rfl ext seen lo
 

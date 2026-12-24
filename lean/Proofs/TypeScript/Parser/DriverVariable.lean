@@ -15,7 +15,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
         (q.depth.val + 1) .variable_declaration ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_variable_declaration _ rfl]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
-  apply Delivers.tagged
+  refine Delivers.tagged _ _ _ ?_
   apply Delivers.call (Nat.lt_succ_self _)
     (ih s q (.Node .BindingName) ctx rfl hm hc h)
   intro r t post

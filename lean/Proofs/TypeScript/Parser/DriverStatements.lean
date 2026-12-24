@@ -16,7 +16,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
     ⟨⟨q.pos, q.pos⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
   simp only [start, trace.Trace.checkpoint, list.begin_eq, request_eq, Std.bind_ok, WP.spec_ok]
   rw [Full.run_incremental_statement_list (extra := Full.driverRules) q.depth.val rfl]
-  apply Delivers.tagged
+  refine Delivers.tagged _ _ _ ?_
   by_cases le : q.pos.val ≤ src.spec.bytes.length
   · have forget (a : Initial.Reply (Initial.Items Full.Node)) :
         Initial.prependReply {} a = a := by cases a <;> simp [Initial.prependReply, Initial.Derivation.append]

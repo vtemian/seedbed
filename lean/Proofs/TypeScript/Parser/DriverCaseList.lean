@@ -104,7 +104,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     simp only [list.begin_eq, request_eq, Std.bind_ok, hit,
       Full.import_bind_hit, show left.span.start = span.start.val from congrArg Span.start hs]
     erw [WP.spec_ok]
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     exact rest_spec _ ⟨hc, rfl, rfl, rfl, ext, initial, seen⟩ h ih hm h32 (Nat.lt_succ_self _)
 
 end seedbed_typescript.parser.driver.case_list

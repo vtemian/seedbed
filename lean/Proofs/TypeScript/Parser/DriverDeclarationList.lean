@@ -13,7 +13,7 @@ private theorem resources (src : reader.Input) (s : full.Parser) (q : full.Reque
       (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)))
       (.Call (.Node .UsingDeclaration) q (.Retry q .AwaitUsing)) s := by
   rw [Full.resourceDeclarations]
-  apply Delivers.choice (ih.node (q := q) .UsingDeclaration rfl hm hc h)
+  refine Delivers.choice (ih.node (q := q) .UsingDeclaration rfl hm hc h) ?_
   intro t ext _
   rw [retry, WP.spec_ok]
   exact Delivers.forward (ih.node (q := q) .AwaitUsingDeclaration rfl

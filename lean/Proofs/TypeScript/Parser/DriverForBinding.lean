@@ -40,7 +40,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | true =>
     simp only [↓reduceIte, WP.spec_ok]
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     let child := {q with context := {q.context with allow_in := false}}
     have context : child.context = full.project (ctx.enter .disallowIn) := by
       simp only [child, hc]
@@ -81,7 +81,7 @@ theorem initial_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .for_init ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_for_init _ rfl, initial, WP.spec_ok]
-  apply Delivers.choice (ih.cursorNode (q := q) .ForBinding rfl hm hc h)
+  refine Delivers.choice (ih.cursorNode (q := q) .ForBinding rfl hm hc h) ?_
   intro t ext _
   let target := {q with context := {q.context with allow_in := false}}
   have context : target.context = full.project (ctx.enter .disallowIn) := by
