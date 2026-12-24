@@ -1114,6 +1114,11 @@ form requires the second group to advance from the first group's
 end. Both retry the closing parenthesis form at the original
 position with the state left by the comma attempt.
 
+`linked/LambdaGroups.antt` compares `parse_lambda_slash_with_default`.
+The defaulted group must advance beyond the plain group. The parser
+then reads `/` and tests a comma or a colon before combining the two
+lists. The colon attempt starts with the state left by a comma miss.
+
 `linked/ParameterStar.antt` compares the named and bare star forms.
 After a named argument the keyword-only group may be empty.
 After `*,` it must advance. The optional double-star argument
