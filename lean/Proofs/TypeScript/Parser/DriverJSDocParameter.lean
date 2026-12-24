@@ -65,8 +65,8 @@ private theorem typed_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     (ext : full.Extends s t) (hk : OptionalNode src.spec t key id)
     (prior : q.pos.val ≤ start.val)
     (before : ∀ p, key = some p → p.span.stop.val ≤ start.val)
-    (blank : key = none → t.log.tokens = s.log.tokens)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ seen) :
+    (blank : key = none → t.log.entries = s.log.entries)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ Full.HintReport.bare seen) :
     Delivers src (q.depth.val + 1) (result src q s
       (Full.jsdocParameterFinish ctx q.pos.val label id seen (committed key
         (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
@@ -87,7 +87,7 @@ private theorem typed_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     cases err with
     | Pending target =>
       simp only [after_typed, pending]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -116,7 +116,10 @@ private theorem typed_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     rw [hit, valid.end_eq, committed_hit, Full.jsdocParameterFinish, after_hit_eq _ _ _ _ unpacked]
     exact published (tr := ⟨seen ++ tr.tokens,
       ⟨.jsdoc_parameter, label, q.pos.val, item.stop.val⟩ :: tr.marks⟩) h32 grow hc
-      (hk.grow more) prior before valid.normalized (by simp [tokens, ht])
+      (hk.grow more) prior before valid.normalized (by
+        rw [Initial.Derivation.observed_clear _ _ .jsdoc_parameter label _ _ (by decide) (by decide),
+          Initial.Derivation.observed_prepend]
+        simp [tokens, ht])
 
 theorem parameter_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -183,7 +186,7 @@ theorem parameter_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       rcases result with ⟨rfl, size⟩ | ⟨p, rfl, rel, tokens⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨ext, size⟩
-      step with trace.Trace.trace_push_spec t.log colon ext.2.1 as ⟨r, log, push⟩
+      step with trace.Trace.push_entries t.log colon ext.2.1 as ⟨r, log, push⟩
       rcases push with ⟨rfl, rfl, size⟩ | ⟨rfl, valid, _, appended⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨ext, Or.inr
