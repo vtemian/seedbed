@@ -205,6 +205,11 @@ impl Semantic {
     }
 
     #[must_use]
+    pub fn may_name(&self, ast: &Ast, place: Place, paths: &[&str]) -> bool {
+        qualified::may_name(self, ast, place, paths)
+    }
+
+    #[must_use]
     pub fn exports(&self, ast: &Ast) -> Option<Exports> {
         exports::exports(self, ast)
     }

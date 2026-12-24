@@ -1,0 +1,6 @@
+5:9: parameter value is annotated object or Any, so the function works out its type; parse the value once where it enters (decision 0022) and take the typed result
+9:15: parameter a is annotated object or Any, so the function works out its type; parse the value once where it enters (decision 0022) and take the typed result
+9:33: parameter args is annotated object or Any, so the function works out its type; parse the value once where it enters (decision 0022) and take the typed result
+9:49: parameter kwargs is annotated object or Any, so the function works out its type; parse the value once where it enters (decision 0022) and take the typed result
+14:23: parameter item is annotated object or Any, so the function works out its type; parse the value once where it enters (decision 0022) and take the typed result
+15:19: parameter x is annotated object or Any, so the function works out its type; parse the value once where it enters (decision 0022) and take the typed result

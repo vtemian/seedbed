@@ -81,6 +81,37 @@ The reference reports a parameter on the line of its `def` or `lambda`. The rule
 line where it is written.
 `def compare(` then `    a,` on the next line.
 
+## nested-sequences
+
+### generic-alias-argument
+
+The reference follows an alias only when a type argument is its bare name, so a generic alias given
+arguments hides the list it stands for. The rule follows the alias either way: it is still a sequence
+type inside a sequence type.
+`type Tree[X] = list[X]` then `Tree[Tree[int]]`.
+
+### type-parameter-named-as-an-alias
+
+The reference keeps one table of alias names for the whole file, so a type parameter with the name
+of a sequence alias declared elsewhere reads as that sequence. The rule resolves the name in its
+scope, where it is the parameter.
+`type X = list[int]` in a function, then `type Box[X] = list[X]`.
+
+## no-coercion
+
+### keyword-arguments
+
+The reference reads the positional, star and keyword-only parameters and skips `**kwargs`. The
+definition names every parameter, and `**kwargs: Any` leaves the function to work out each value.
+`def handle(self, **options: Any):`.
+
+### own-any
+
+The reference takes any name spelled `Any` for `typing.Any`. The rule asks what the name is, and a
+class the file defines under that name is its own type. In the standard library this is `typing.py`
+itself.
+`class Any: ...` then `def f(x: Any):`.
+
 ## no-comments
 
 The reference prints the comment alone. The rule says `comment: <text>`, so `REWORDED` in

@@ -271,6 +271,80 @@ def name_as_written(difference: Difference) -> bool:
     return any(word != name and unicodedata.normalize("NFKC", word) == name for word in words)
 
 
+UNTYPED = re.compile(r"parameter (\S+) is annotated object or Any\b.*")
+NESTED_TYPE = "a tuple type is a type argument, or a list sits in a list or tuple"
+SEQUENCE_TYPES = ("list", "tuple", "Sequence")
+
+
+@cache
+def keyword_parameters(source: Path) -> set[tuple[int, str]]:
+    return {
+        (node.args.kwarg.lineno, node.args.kwarg.arg)
+        for node in ast.walk(ast.parse(source.read_bytes()))
+        if isinstance(node, FUNCTIONS) and node.args.kwarg is not None
+    }
+
+
+def keyword_arguments(difference: Difference) -> bool:
+    found = UNTYPED.fullmatch(difference.message)
+    if difference.only_in != "seedbed" or found is None:
+        return False
+    return (difference.line, found[1]) in keyword_parameters(difference.source)
+
+
+def own_any(difference: Difference) -> bool:
+    if difference.only_in != "reference" or UNTYPED.fullmatch(difference.message) is None:
+        return False
+    body = ast.parse(difference.source.read_bytes()).body
+    defined = any(isinstance(node, ast.ClassDef) and node.name == "Any" for node in body)
+    return defined and re.search(r":\s*Any\b", source_line(difference)) is not None
+
+
+def subscripted(node: ast.AST) -> str:
+    return node.value.id if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) else ""
+
+
+@cache
+def generic_argument_lines(source: Path) -> set[int]:
+    nodes = list(ast.walk(ast.parse(source.read_bytes())))
+    assigned = [(node.name, node.value) for node in nodes if isinstance(node, ast.TypeAlias)]
+    assigned += [(target, node.value) for node in nodes if isinstance(node, ast.Assign) for target in node.targets]
+    aliases = {
+        target.id for target, value in assigned if isinstance(target, ast.Name) and subscripted(value) in SEQUENCE_TYPES
+    }
+    return {
+        node.lineno
+        for node in nodes
+        if subscripted(node) in aliases.union(SEQUENCE_TYPES)
+        and any(subscripted(member) in aliases for member in ast.walk(node.slice))
+    }
+
+
+def generic_alias_argument(difference: Difference) -> bool:
+    if difference.only_in != "seedbed" or not difference.message.startswith(NESTED_TYPE):
+        return False
+    return difference.line in generic_argument_lines(difference.source)
+
+
+def hidden_alias(difference: Difference) -> bool:
+    if difference.only_in != "reference" or not difference.message.startswith(NESTED_TYPE):
+        return False
+    nodes = list(ast.walk(ast.parse(difference.source.read_bytes())))
+    aliases = {
+        node.name.id
+        for node in nodes
+        if isinstance(node, ast.TypeAlias) and subscripted(node.value) in SEQUENCE_TYPES
+    }
+    return any(
+        isinstance(member, ast.Name)
+        and member.id in aliases
+        and member.id in {parameter.name for parameter in node.type_params}
+        for node in nodes
+        if isinstance(node, ast.TypeAlias) and node.lineno == difference.line
+        for member in ast.walk(node.value)
+    )
+
+
 EXPECTED: dict[str, dict[str, Predicate]] = {
     "blank-after-def": {
         "comment-in-the-gap": comment_in_the_gap,
@@ -284,6 +358,11 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
     },
     "function-size": {"names-of-a-nested-definition": direct_definition_names},
     "names": {"name-as-written": name_as_written, "parameter-line": parameter_line},
+    "nested-sequences": {
+        "generic-alias-argument": generic_alias_argument,
+        "type-parameter-named-as-an-alias": hidden_alias,
+    },
+    "no-coercion": {"keyword-arguments": keyword_arguments, "own-any": own_any},
     "no-comments": {"suppression-comment": suppression_comment},
     "untyped-collections": {"any-in-signature": any_mention},
     "untyped-collections": {"any-in-signature": any_mention},
