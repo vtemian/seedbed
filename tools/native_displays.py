@@ -184,7 +184,7 @@ def choices(target, paths, signature, choice):
             facts = native_choices.descending(order)
         else:
             module, header = "expression", native_atoms.signature(name)
-            fallback = f"(λ ready. (known.{children[-1]}.ensures.opening ready).0)"
+            fallback = f"(λ ready. known.{children[-1]}.ensures.comprehension ready.0 ready.1)"
             order = native_choices.ordered(children, attempt, fallback)
             facts = {"-then-not-at": "(inr (grind default_tactic))"}
             for path, term in order.items():

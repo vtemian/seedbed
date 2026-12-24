@@ -1381,9 +1381,11 @@ its opening delimiter is absent.
 bracket through `parse_atom` and the first primary round. The tuple
 rule precedes a group, and a list precedes a list comprehension.
 Only a miss requires the next alternative at the updated state.
-The generator and list comprehension fallbacks still require the
-opening condition below. A matching brace remains outside this
-atom contract. Sequence patterns try brackets before parentheses.
+After a group or list misses, the generator or list comprehension
+can succeed, miss or return an error. Both use the preceding
+expression and target level when reached from a nested display.
+A matching brace remains outside this atom contract. Sequence
+patterns try brackets before parentheses.
 
 `linked/Opening.antt` and the generated `OpenRules` compare the
 nine enclosed expression rules and the grouped pattern directly

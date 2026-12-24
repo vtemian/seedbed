@@ -8,6 +8,7 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.AtomGate use Supported
 from Rattle.seedbed_python.specs.ChildNode use Rule, Hit, Exact
+use Rattle.seedbed_python.specs.Comprehension as comp
 from Rattle.seedbed_python.specs.Edges use prefix
 from Rattle.seedbed_python.specs.FreshMemo use Enabled as Memo
 from Rattle.seedbed_python.specs.OperandMemo use Enabled as Operand
@@ -36,9 +37,6 @@ after P Q xs old i d = P xs old i d × ((mid : Parser) (h : Hit) →
 
 abbrev pub open_at : rt.token-TokenKind → Domain → Domain
 open_at k P xs old i d = Has old.tokens i k → P xs old (i + 1) d
-
-abbrev away : rt.token-TokenKind → Domain
-away k xs old i d = 0 < d → ¬ Has old.tokens i k
 
 mod _ (F : Domain) where
   abbrev pub Star : Domain
@@ -75,19 +73,20 @@ mod _ (F : Domain) where
     abbrev group : Domain
     group = descend (open_at rt.Lpar (before parse_yield_expr yields (Named F)))
 
-    abbrev pub Parens : Domain
-    Parens xs old i d = Has old.tokens i rt.Lpar →
-        before parse-tuple tuple (before parse-group group (away rt.Lpar)) xs old i d
+mod _ (P : Domain × Domain) (n : ℕ) where
+  abbrev pub Parens : Domain
+  Parens xs old i d = Has old.tokens i rt.Lpar →
+      before parse-tuple (tuple P.0) (before parse-group (group P.0 n) (comp.generator P).1) xs old i d
 
-    abbrev pub Brackets : Domain
-    Brackets xs old i d = Has old.tokens i rt.Lsqb →
-        before parse-list (descend (open_at rt.Lsqb Names)) (away rt.Lsqb) xs old i d
+  abbrev pub Brackets : Domain
+  Brackets xs old i d = Has old.tokens i rt.Lsqb →
+      before parse-list (descend (open_at rt.Lsqb (Names P.0))) (comp.list P).1 xs old i d
 
-    abbrev pub Allowed : Domain
-    Allowed xs old i d = (m : ℕ) → m + 1 ≡ d → Supported old i m ×
-        ((mid : Parser) → mid.tokens ≡ old.tokens → Parens xs mid i m) ×
-        ((mid : Parser) → mid.tokens ≡ old.tokens → Brackets xs mid i m) ×
-        (¬ Has old.tokens i rt.Lbrace)
+  abbrev pub Allowed : Domain
+  Allowed xs old i d = (m : ℕ) → m + 1 ≡ d → Supported old i m ×
+      ((mid : Parser) → mid.tokens ≡ old.tokens → Parens xs mid i m) ×
+      ((mid : Parser) → mid.tokens ≡ old.tokens → Brackets xs mid i m) ×
+      (¬ Has old.tokens i rt.Lbrace)
 
-    abbrev pub Later : Domain
-    Later = Progress Allowed (open_at rt.Lsqb (Slices F))
+  abbrev pub Later : Domain
+  Later = Progress Allowed (open_at rt.Lsqb (Slices P.0))

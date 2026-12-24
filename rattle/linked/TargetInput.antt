@@ -53,16 +53,16 @@ removal D =
       before del_parenthesized (open_at rt.Lpar D)
         (before del_tuple (open_at rt.Lpar items) (open_at rt.Lsqb items)) xs old i d)
 
-abbrev members : ExprContext → Domain → ℕ → Domain → Domain
-members k F n atom =
-    let primary = Input F n in
+abbrev members : ExprContext → Domain × Domain → ℕ → Domain → Domain
+members k P n atom =
+    let primary = Input P n in
     before (λ src s p b. attribute-target src s p b k) primary
-        (before (λ src s p b. subscript-target src s p b k) (NextAt parse_t_primary primary (index F)) atom)
+        (before (λ src s p b. subscript-target src s p b k) (NextAt parse_t_primary primary (index P.0)) atom)
 
 abbrev pub Need : Domain → Domain
 Need F xs old i d = Has old.tokens i rt.Star → ¬ Has old.tokens (i + 1) rt.Star → F xs old (i + 1) d
 
-abbrev pub advance : Domain → ℕ → Family → Family
-advance F n v =
-    let w = Enabled store_key (members store F n (writing v.0 (elements n v))) in
-    (w, Enabled del_key (members del F n (removal v.1)), Enabled star_key (before starred-target (Need v.2) w))
+abbrev pub advance : Domain × Domain → ℕ → Family → Family
+advance P n v =
+    let w = Enabled store_key (members store P n (writing v.0 (elements n v))) in
+    (w, Enabled del_key (members del P n (removal v.1)), Enabled star_key (before starred-target (Need v.2) w))

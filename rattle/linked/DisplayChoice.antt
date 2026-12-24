@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from Prim.Native.Nat use ℕ, ◌+◌
 from ml.Proofs.Parser.TotalA use atom_parenthesized-eq_def, atom_bracketed-eq_def
 from ml.Proofs.Parser.TotalB use parse_sequence_pattern-eq_def
 from ml.SeedbedPython.FunsPart023 use atom_parenthesized
@@ -13,9 +13,11 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.Atom use Paths, parse_given, first, round_given
 from Rattle.seedbed_python.specs.AtomGate use Supported
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
+use Rattle.seedbed_python.specs.Comprehension as comp
 from Rattle.seedbed_python.specs.DisplayRules use parse_tuple_plan, parse_list_plan, bracket_sequence_plan,
     parenthesized_sequence_plan
 from Rattle.seedbed_python.specs.EdgeRules use parse_group-plan
+from Rattle.seedbed_python.specs.ExpressionEntry use inputs
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf, depth, prove
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Ordered use Evidence
@@ -52,14 +54,17 @@ mod _ (k : model.TokenKind) (g : Node) where
   abbrev pub guard : Node
   guard = (test, Enabled, Branch, run)
 
+abbrev fallback : (Domain × Domain → Node) → Domain
+fallback g xs old i d = (n : ℕ) × (g (inputs n)).1 xs old i d
+
 abbrev pub parens : Node
 parens = guard par (alt word_code project.tree-NodeId parse-tuple parse_tuple_plan.1
     (alt word_code project.tree-NodeId parse-group parse_group-plan.1
-        (leaf word_code project.tree-NodeId parse-genexp (λ xs old i d. 0 < d → ¬ Has old.tokens i rt.Lpar))))
+        (leaf word_code project.tree-NodeId parse-genexp (fallback comp.generator))))
 
 abbrev pub brackets : Node
 brackets = guard sqb (alt word_code project.tree-NodeId parse-list parse_list_plan.1
-    (leaf word_code project.tree-NodeId parse-listcomp (λ xs old i d. 0 < d → ¬ Has old.tokens i rt.Lsqb)))
+    (leaf word_code project.tree-NodeId parse-listcomp (fallback comp.list)))
 
 abbrev pub sequence : Domain → Node
 sequence C = depth word_code project.tree-NodeId

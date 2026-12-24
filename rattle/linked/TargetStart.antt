@@ -29,5 +29,5 @@ plan A J = alt word_code project.tree-NodeId t_primary-attribute Seed
 abbrev pub index : Domain → Domain
 index F xs old i d = Has old.tokens i rt.Lsqb → Slices F xs old (i + 1) d
 
-abbrev pub Input : Domain → ℕ → Domain
-Input F n = StartingAt key (Allowed F n) (plan (Allowed F n) (index F)).1
+abbrev pub Input : Domain × Domain → ℕ → Domain
+Input P n = StartingAt key (Allowed P n) (plan (Allowed P n) (index P.0)).1
