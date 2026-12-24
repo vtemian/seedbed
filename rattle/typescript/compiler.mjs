@@ -2054,6 +2054,14 @@ export function productionEvidence(parser) {
       choice: 'AssertionResult.Result 256 mark p.old p.new result'
     }
   }
+  const tupleEntry = (production, rule, choice, extra = {}) => ({
+    production, source: 'types', visibility: '', ...extra, clauses: {
+      derivation: 'Links.' + rule + ' p.old p.new result', choice: choice + ' p.old p.new result'
+    }
+  })
+  const tuple = tupleEntry('parse_tuple', 'Tuple mark', 'TupleResult.Result 256 mark', { requires: 'p.old.token.kind ≡ 23' })
+  const tupleMember = tupleEntry('parse_tuple_member', 'TupleMember', 'TupleMemberResult.Checked 256')
+  const tupleElement = tupleEntry('parse_tuple_type', 'TupleValue', 'TupleElementResult.Result 256')
   const atom = (kind, ...predicates) => ({
     grammar: 'AtomBranch', entries: [base], kind, predicateModule: 'CompilerAtoms', predicates
   })
@@ -2235,6 +2243,19 @@ export function productionEvidence(parser) {
     }],
     ['parseKeywordAndNoDot', {
       grammar: 'NamedSite', entries: [base], predicateModule: 'CompilerAtoms', predicates: ['Keyword', 'Primitive']
+    }],
+    ['parseTupleType', {
+      grammar: 'TupleProduction', entries: [tuple], predicateModule: 'CompilerAtoms',
+      predicates: ['tuple_open', 'tuple_close', 'tuple_root']
+    }],
+    ['parseTupleElementNameOrTupleElementType', {
+      grammar: 'TupleMember', entries: [tupleMember], predicateModule: 'CompilerAtoms',
+      predicates: ['tuple_dots', 'tuple_colon', 'tuple_question', 'tuple_diagnostic', 'tuple_named',
+        'TupleLabel', 'identifier']
+    }],
+    ['parseTupleElementType', {
+      grammar: 'TupleElement', entries: [tupleElement], predicateModule: 'CompilerAtoms',
+      predicates: ['tuple_dots', 'tuple_rest', 'tuple_nullable', 'tuple_optional', 'TupleOptional']
     }]
   ])
 }

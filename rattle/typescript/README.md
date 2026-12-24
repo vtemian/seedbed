@@ -2318,6 +2318,19 @@ rest lookahead, names, colons, element types and separators. It
 checks when a postfix nullable node becomes an optional element.
 Rewriting that node to a rest element in Rattle broke the proof.
 
+[TupleProduction](specs/TupleProduction.antt) relates a tuple run in both
+directions to the opening bracket, members separated by advancing commas
+and the closing bracket. [TupleMember](specs/TupleMember.antt) and
+[TupleElement](specs/TupleElement.antt) give the members and their types.
+[TupleResult](specs/TupleResult.antt), [TupleMemberResult](specs/TupleMemberResult.antt)
+and [TupleElementResult](specs/TupleElementResult.antt) attach uniqueness
+and the depth guarantees to all four returns of `parse_tuple`, all six of
+`parse_tuple_member` and all four of `parse_tuple_type`. The member clause
+assumes a valid cursor or one just after a consumed token. The list
+proof supplies that fact for each member after the bracket or a comma.
+Closing with node 203, reporting 1005 for a stalled list in the
+specification or finishing node 203 in Rattle each failed the trial.
+
 [DocFunctionProof](specs/DocFunctionProof.antt) proves agreement for JSDoc function types given the parameter and annotation calls. It includes the opening and closing parentheses, stalled lists, failed parameters and the final function type span. Changing the required closing parenthesis to a bracket failed the implementation proof.
 
 [ReferenceProof](specs/ReferenceProof.antt) proves agreement for type references, queries and import types. It compares both optional keywords, the import argument and options, qualified names, line-sensitive type arguments, spans and diagnostics given agreement of recursive calls. Substituting a type reference node for an import type failed the derivation and tree checks.

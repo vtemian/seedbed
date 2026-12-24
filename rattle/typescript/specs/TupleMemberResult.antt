@@ -45,6 +45,9 @@ abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
 Result cap a b r = Verified (Spec a) cap b r (Ready cap 3 a) ×
     (r ≡ Ok tt → fields.Item cap a b)
 
+abbrev pub Checked : ℕ → Parser → Parser → Step → Type 0
+Checked cap a b r = Site a → Result cap a b r
+
 pub result : {cap : ℕ} {a b : Parser} {r : Step} →
     Execution cap a b r → Site a → Result cap a b r
 result {cap} {a} d site =

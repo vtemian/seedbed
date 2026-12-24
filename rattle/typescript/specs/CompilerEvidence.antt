@@ -50,6 +50,13 @@ use Rattle.seedbed_typescript.specs.ReceiverSite as ReceiverSite
 use Rattle.seedbed_typescript.specs.CompilerAtoms as CompilerAtoms
 use Rattle.seedbed_typescript.specs.LiteralProduction as LiteralProduction
 use Rattle.seedbed_typescript.specs.NamedSite as NamedSite
+use Rattle.seedbed_typescript.specs.TupleProduction as TupleProduction
+use Rattle.seedbed_typescript.specs.TupleResult as TupleResult
+use Rattle.seedbed_typescript.specs.TupleMember as TupleMember
+use Rattle.seedbed_typescript.specs.TupleMemberResult as TupleMemberResult
+use Rattle.seedbed_typescript.specs.TupleHeading as TupleHeading
+use Rattle.seedbed_typescript.specs.TupleElement as TupleElement
+use Rattle.seedbed_typescript.specs.TupleElementResult as TupleElementResult
 
 pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
@@ -253,3 +260,22 @@ pub parseKeywordAndNoDot : {cap : ℕ} {a b : Parser} {r : Step} →
     (BaseProduction.Execution cap a b r ↔ NamedSite.Decision cap a b r) ×
     (BaseResult.Result cap a b r → NamedSite.Decision cap a b r)
 parseKeywordAndNoDot {cap} h = (NamedSite.decision cap h, NamedSite.observed cap h)
+
+pub parseTupleType : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    (TupleProduction.Execution cap m a b r ↔ TupleProduction.Meaning cap m a b r) ×
+    (TupleResult.Result cap m a b r → TupleProduction.Meaning cap m a b r)
+parseTupleType {cap} =
+    (TupleProduction.agreement cap, λ d. d.0.0.0)
+
+pub parseTupleElementNameOrTupleElementType : {cap : ℕ} {a b : Parser} {r : Step} →
+    TupleHeading.Site a →
+    (TupleMember.Execution cap a b r ↔ TupleMember.Meaning cap a b r) ×
+    (TupleMemberResult.Checked cap a b r → TupleMember.Meaning cap a b r)
+parseTupleElementNameOrTupleElementType {cap} site =
+    (TupleMember.agreement cap site, λ d. (d site).0.0.0)
+
+pub parseTupleElementType : {cap : ℕ} {a b : Parser} {r : Step} →
+    (TupleElement.Execution cap a b r ↔ TupleElement.Meaning cap a b r) ×
+    (TupleElementResult.Result cap a b r → TupleElement.Meaning cap a b r)
+parseTupleElementType {cap} =
+    (TupleElement.agreement cap, λ d. d.0.0.0)

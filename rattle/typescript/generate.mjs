@@ -364,6 +364,22 @@ function evidencePredicates(productions) {
         'parseAssertsTypePredicate {cap} = (AssertionProduction.agreement cap, λ d. d.0.0.0)')
       continue
     }
+    if (grammar === 'TupleProduction' || grammar === 'TupleMember' || grammar === 'TupleElement') {
+      const root = grammar === 'TupleProduction'
+      const member = grammar === 'TupleMember'
+      const result = root ? 'TupleResult' : grammar + 'Result'
+      modules.add(result)
+      if (member) modules.add('TupleHeading')
+      const args = (root ? 'm ' : '') + 'a b r'
+      proofs.push('',
+        `pub ${name} : {cap : ℕ} ${root ? '{m : Mark} ' : ''}{a b : Parser} {r : Step} →`,
+        ...(member ? ['    TupleHeading.Site a →'] : []),
+        `    (${grammar}.Execution cap ${args} ↔ ${grammar}.Meaning cap ${args}) ×`,
+        `    (${result}.${member ? 'Checked' : 'Result'} cap ${args} → ${grammar}.Meaning cap ${args})`,
+        `${name} {cap} ${member ? 'site ' : ''}=`,
+        `    (${grammar}.agreement cap${member ? ' site' : ''}, λ d. ${member ? '(d site)' : 'd'}.0.0.0)`)
+      continue
+    }
     if (grammar === 'ReceiverSite') {
       for (const mod of ['BaseProduction', 'BaseResult', 'CompilerAtoms']) modules.add(mod)
       if (name === 'parseThisTypeNode') {

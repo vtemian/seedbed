@@ -725,6 +725,8 @@ pub mod TupleElement
 pub mod TupleElementResult
 pub mod TupleMember
 pub mod TupleMemberResult
+pub mod TupleProduction
+pub mod TupleResult
 pub mod ParameterAgreement
 pub mod SignatureRows
 pub mod BindingRows

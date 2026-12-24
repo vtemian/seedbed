@@ -8,6 +8,9 @@ use Rattle.seedbed_typescript.specs.BaseResult as base-result
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.AssertionResult as assertion-result
 use Rattle.seedbed_typescript.specs.IndexProduction as index-test
+use Rattle.seedbed_typescript.specs.TupleElementResult as tuple-element
+use Rattle.seedbed_typescript.specs.TupleMemberResult as tuple-member
+use Rattle.seedbed_typescript.specs.TupleResult as tuple-result
 use Rattle.seedbed_typescript.specs.ArgumentResult as argument-result
 use Rattle.seedbed_typescript.specs.TypeLookahead as type-test
 use Rattle.seedbed_typescript.specs.SuffixDecision as suffix-test
@@ -898,3 +901,87 @@ pub parser-types-parse_assertion-returns-clause-choice :
 parser-types-parse_assertion-returns-clause-choice known =
     let d = parser-types-parse_assertion-returns-clause-derivation known in
     assertion-result.result (grind) (d.0, links.supply (links.AssertionCalls d.0) d.1)
+
+pub parser-types-parse_tuple_type-returns-in_err-parse_type-clause-choice :
+    needs.parser-types-parse_tuple_type-returns-in_err-parse_type-clause-choice-goal
+parser-types-parse_tuple_type-returns-in_err-parse_type-clause-choice known =
+    let d = parser-types-parse_tuple_type-returns-in_err-parse_type-clause-derivation known in
+    tuple-element.result (d.0, links.supply (links.TupleValueCalls d.0) d.1)
+
+pub parser-types-parse_tuple_type-returns-then-eat-clause-choice :
+    needs.parser-types-parse_tuple_type-returns-then-eat-clause-choice-goal
+parser-types-parse_tuple_type-returns-then-eat-clause-choice known =
+    let d = parser-types-parse_tuple_type-returns-then-eat-clause-derivation known in
+    tuple-element.result (d.0, links.supply (links.TupleValueCalls d.0) d.1)
+
+pub parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-choice :
+    needs.parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-choice-goal
+parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-choice known =
+    let d = parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-derivation known in
+    tuple-element.result (d.0, links.supply (links.TupleValueCalls d.0) d.1)
+
+pub parser-types-parse_tuple_type-returns-clause-choice :
+    needs.parser-types-parse_tuple_type-returns-clause-choice-goal
+parser-types-parse_tuple_type-returns-clause-choice known =
+    let d = parser-types-parse_tuple_type-returns-clause-derivation known in
+    tuple-element.result (d.0, links.supply (links.TupleValueCalls d.0) d.1)
+
+pub parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice :
+    needs.parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice-goal
+parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-choice known =
+    let d = parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-derivation known in
+    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+
+pub parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-choice :
+    needs.parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-choice-goal
+parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-choice known =
+    let d = parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-derivation known in
+    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+
+pub parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-choice :
+    needs.parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-choice-goal
+parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-choice known =
+    let d = parser-types-parse_tuple_member-returns-in_err-identifier_name-clause-derivation known in
+    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+
+pub parser-types-parse_tuple_member-returns-in_err-expect-clause-choice :
+    needs.parser-types-parse_tuple_member-returns-in_err-expect-clause-choice-goal
+parser-types-parse_tuple_member-returns-in_err-expect-clause-choice known =
+    let d = parser-types-parse_tuple_member-returns-in_err-expect-clause-derivation known in
+    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+
+pub parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-choice :
+    needs.parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-choice-goal
+parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-choice known =
+    let d = parser-types-parse_tuple_member-returns-in_err-parse_tuple_type-clause-derivation known in
+    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+
+pub parser-types-parse_tuple_member-returns-clause-choice :
+    needs.parser-types-parse_tuple_member-returns-clause-choice-goal
+parser-types-parse_tuple_member-returns-clause-choice known =
+    let d = parser-types-parse_tuple_member-returns-clause-derivation known in
+    tuple-member.result (d.0, links.supply (links.TupleMemberCalls d.0) d.1)
+
+pub parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice :
+    needs.parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice-goal
+parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-choice known =
+    let d = parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-derivation known in
+    tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
+
+pub parser-types-parse_tuple-returns-in_err-progress-clause-choice :
+    needs.parser-types-parse_tuple-returns-in_err-progress-clause-choice-goal
+parser-types-parse_tuple-returns-in_err-progress-clause-choice known =
+    let d = parser-types-parse_tuple-returns-in_err-progress-clause-derivation known in
+    tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
+
+pub parser-types-parse_tuple-returns-in_err-expect-clause-choice :
+    needs.parser-types-parse_tuple-returns-in_err-expect-clause-choice-goal
+parser-types-parse_tuple-returns-in_err-expect-clause-choice known =
+    let d = parser-types-parse_tuple-returns-in_err-expect-clause-derivation known in
+    tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
+
+pub parser-types-parse_tuple-returns-clause-choice :
+    needs.parser-types-parse_tuple-returns-clause-choice-goal
+parser-types-parse_tuple-returns-clause-choice known =
+    let d = parser-types-parse_tuple-returns-clause-derivation known in
+    tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
