@@ -74,9 +74,13 @@ fn add(prior: Prefix, tag: Tag) -> Prefix {
     }
 }
 
+fn closed_at(was: bool, pos: usize, start: usize) -> bool {
+    was || pos <= start
+}
+
 fn advance(pos: usize, st: State, info: &Header) -> State {
     let tag = info.tag;
-    let closed = st.closed || pos <= info.span.start;
+    let closed = closed_at(st.closed, pos, info.span.start);
     State {
         prior: if closed { st.prior } else { add(st.prior, tag) },
         closed,
