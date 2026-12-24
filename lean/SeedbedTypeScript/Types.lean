@@ -791,6 +791,12 @@ inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
 
+/-- [seedbed_typescript::parser::reader::Input]
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 8:0-11:1 -/
+structure parser.reader.Input where
+  src : Slice Std.U8
+  entry : Option Std.Usize
+
 /-- [seedbed_typescript::parser::full::NodeId]
     Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 136:0-136:25
     Visibility: public -/
@@ -836,12 +842,6 @@ structure parser.full.Context where
   declaration_export : Option Bool
   async_modifier : Bool
   class_member : Option parser.full.ClassMemberFlags
-
-/-- [seedbed_typescript::parser::reader::Input]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 8:0-11:1 -/
-structure parser.reader.Input where
-  src : Slice Std.U8
-  entry : Option Std.Usize
 
 /-- [seedbed_typescript::parser::reader::Packet]
     Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 19:0-22:1 -/
@@ -1528,7 +1528,7 @@ structure parser.specifier.Part where
   «name» : parser.full.Parsed
 
 /-- [seedbed_typescript::parser::clause::Bindings]
-    Source: 'crates/seedbed_typescript/src/parser/clause.rs', lines 102:0-106:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/clause.rs', lines 111:0-115:1 -/
 structure parser.clause.Bindings where
   «name» : Option parser.full.NodeId
   named : Option parser.full.NodeId
@@ -1832,7 +1832,7 @@ inductive parser.rule.Rule where
 | Chain : parser.rule.ChainRule → parser.rule.Rule
 
 /-- [seedbed_typescript::parser::dispatch::StageError]
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 47:0-50:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 45:0-48:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.StageError where
@@ -1877,7 +1877,7 @@ structure parser.full.Chain where
   stop : Std.Usize
 
 /-- [seedbed_typescript::parser::dispatch::Value]
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 52:0-60:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 50:0-58:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.Value where
