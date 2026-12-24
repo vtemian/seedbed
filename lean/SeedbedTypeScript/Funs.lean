@@ -67763,7 +67763,7 @@ def parser.full.file.at_token
   | error.ParseError.TooLarge => ok error.ParseError.TooLarge
 
 /-- [seedbed_typescript::parser::full::file::remember]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 144:0-156:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 144:0-153:1 -/
 def parser.full.file.remember
   (prior : Option error.ParseError) (current : Option error.ParseError)
   (offset : Std.Usize) :
@@ -67772,14 +67772,14 @@ def parser.full.file.remember
   match prior with
   | none =>
     match current with
-    | none => ok none
+    | none => ok prior
     | some error =>
       let pe ← parser.full.file.at_token error offset
       ok (some pe)
   | some _ => ok prior
 
 /-- [seedbed_typescript::parser::full::file::failure]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 158:0-171:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 155:0-168:1 -/
 def parser.full.file.failure
   (prior : Option error.ParseError) (error : parser.dispatch.StageError)
   (offset : Std.Usize) :
@@ -67799,14 +67799,14 @@ def parser.full.file.failure
   | parser.dispatch.StageError.Pending _ => ok error
 
 /-- [seedbed_typescript::parser::full::file::{impl core::clone::Clone for seedbed_typescript::parser::full::file::Cursor}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 173:9-173:14
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 170:9-170:14
     Visibility: public -/
 def parser.full.file.Cursor.Insts.CoreCloneClone.clone
   (self : parser.full.file.Cursor) : Result parser.full.file.Cursor := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file::{impl core::clone::Clone for seedbed_typescript::parser::full::file::Cursor}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 173:9-173:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 170:9-170:14 -/
 @[reducible]
 def parser.full.file.Cursor.Insts.CoreCloneClone : core.clone.Clone
   parser.full.file.Cursor := {
@@ -67814,7 +67814,7 @@ def parser.full.file.Cursor.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file::{impl core::marker::Copy for seedbed_typescript::parser::full::file::Cursor}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 173:16-173:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 170:16-170:20 -/
 @[reducible]
 def parser.full.file.Cursor.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.file.Cursor := {
@@ -67822,7 +67822,7 @@ def parser.full.file.Cursor.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::file::advance]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 184:0-225:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 181:0-222:1 -/
 def parser.full.file.advance
   (src : Slice Std.U8) (state : parser.full.Parser)
   (kind : parser.full.file.FileKind) (depth : Std.Usize)
@@ -67873,7 +67873,7 @@ def parser.full.file.advance
     ok (core.result.Result.Err se, state)
 
 /-- [seedbed_typescript::parser::full::file::gather]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 238:4-247:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 235:4-244:5 -/
 @[rust_loop]
 def parser.full.file.gather_loop
   (cursor : parser.full.file.Cursor) (src : Slice Std.U8)
@@ -67896,7 +67896,7 @@ def parser.full.file.gather_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::file::gather]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 227:0-248:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 224:0-245:1 -/
 @[reducible]
 def parser.full.file.gather
   (src : Slice Std.U8) (kind : parser.full.file.FileKind) (depth : Std.Usize)
@@ -67916,7 +67916,7 @@ def parser.full.Parser.empty
   ok { mode, log := t, nodes := (alloc.vec.Vec.new parser.full.Node) }
 
 /-- [seedbed_typescript::parser::full::file::first_pass]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 250:0-263:1
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 247:0-260:1
     Visibility: public -/
 def parser.full.file.first_pass
   (src : Slice Std.U8) (kind : parser.full.file.FileKind) (depth : Std.Usize) :

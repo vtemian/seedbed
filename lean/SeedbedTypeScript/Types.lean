@@ -4165,13 +4165,13 @@ structure parser.full.file.FirstPass where
   eof : text.Span
 
 /-- [seedbed_typescript::parser::full::file::Cursor]
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 174:0-177:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 171:0-174:1 -/
 structure parser.full.file.Cursor where
   pos : Std.Usize
   prior : Option error.ParseError
 
 /-- [seedbed_typescript::parser::full::file::Next]
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 179:0-182:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 176:0-179:1 -/
 @[discriminant isize]
 inductive parser.full.file.Next where
 | More :
