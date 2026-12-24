@@ -1,10 +1,12 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.FunctionNameRun
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-def functionStarReply (src : Source) (ctx : Context) (pos : Nat)
+def functionStarReply (src : Read.Input) (ctx : Context) (pos : Nat)
     (generator : Bool) : Reply (Option Node) :=
   if generator then
     bindReply (importToken src ctx pos .star) fun t p =>
@@ -23,14 +25,14 @@ def functionLabel (isAsync generator : Bool) : String :=
 def functionRule (expression : Bool) : Rule :=
   if expression then .function_expression else .function_declaration
 
-def functionTagged (src : Source) (ctx : Context) (pos d : Nat) (call : Call Value)
+def functionTagged (src : Read.Input) (ctx : Context) (pos d : Nat) (call : Call Value)
     (expression isAsync generator : Bool) (start : Nat) (mods : Option (Items Node))
     (star : Option Node) (anchor : Nat) : Reply Node :=
   markReply (functionRule expression) (functionLabel isAsync generator) pos
     (functionTailReply src ctx anchor d call
       ⟨start, mods, star, functionKind isAsync generator, expression⟩)
 
-def functionStarRead (src : Source) (ctx : Context) (pos d : Nat) (call : Call Value)
+def functionStarRead (src : Read.Input) (ctx : Context) (pos d : Nat) (call : Call Value)
     (expression isAsync : Bool) (start : Nat) (mods : Option (Items Node)) (p : Nat) : Reply Node :=
   let inner := if expression then ctx.enter .expression else ctx
   match importToken src inner p .star with
@@ -38,17 +40,17 @@ def functionStarRead (src : Source) (ctx : Context) (pos d : Nat) (call : Call V
   | .hit t q tr => prependReply tr (functionTagged src ctx pos d call expression isAsync true
       start mods (some (Node.inContext inner t.span .asteriskToken .nil)) q)
 
-variable {src : Source} {ctx : Context} {pos d : Nat} {call : Call Value}
+variable {src : Read.Input} {ctx : Context} {pos d : Nat} {call : Call Value}
   {kind : FunctionKind} {extra : Rule → Bool} {r : Rule}
 
 theorem eval_functionStar :
-    eval (owner := r) src call ctx pos (functionStar kind) =
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos (functionStar kind) =
       functionStarReply src ctx pos kind.isGenerator := by
   rw [functionStar, functionStarReply]
   split
-  · simp only [tokenNode, eval_map, eval_importMap, eval_importToken (k := .star) (by decide),
+  · simp only [tokenNode, Doc.eval_map, Doc.eval_importMap, eval_importToken (src := src) (k := .star) (by decide),
       bindReply_assoc, bindReply_pure]
-  rw [eval_map, eval_negative, eval_importToken (by decide)]
+  rw [Doc.eval_map, Doc.eval_negative, eval_importToken (src := src) (by decide)]
 
 theorem functionKind_async (a g : Bool) : (functionKind a g).isAsync = a := by
   cases a <;> cases g <;> rfl

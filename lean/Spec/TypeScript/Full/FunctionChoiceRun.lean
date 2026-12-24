@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.FunctionStarRun
 
 namespace Spec.TypeScript.Full
@@ -6,7 +7,7 @@ open Initial
 
 abbrev FunctionStart := Nat × Option (Items Node)
 
-def functionPartReply (src : Source) (ctx : Context) (pos d : Nat) (call : Call Value)
+def functionPartReply (src : Read.Input) (ctx : Context) (pos d : Nat) (call : Call Value)
     (expression isAsync generator : Bool) (head : Reply FunctionStart) : Reply Node :=
   let inner := if expression then ctx.enter .expression else ctx
   markReply (functionRule expression) (functionLabel isAsync generator) pos
@@ -15,7 +16,7 @@ def functionPartReply (src : Source) (ctx : Context) (pos d : Nat) (call : Call 
         functionTailReply src ctx q d call
           ⟨first.1, first.2, star, functionKind isAsync generator, expression⟩)
 
-def functionRoute (src : Source) (ctx : Context) (pos d : Nat) (call : Call Value)
+def functionRoute (src : Read.Input) (ctx : Context) (pos d : Nat) (call : Call Value)
     (expression isAsync : Bool) (head : Reply FunctionStart) : Reply Node :=
   bindReply head fun first p =>
     functionStarRead src ctx pos d call expression isAsync first.1 first.2 p
@@ -23,7 +24,7 @@ def functionRoute (src : Source) (ctx : Context) (pos d : Nat) (call : Call Valu
 def FunctionUnmarked (head : Reply FunctionStart) : Prop :=
   ∀ v p tr, head = .hit v p tr → tr.marks = []
 
-variable {src : Source} {ctx : Context} {pos d : Nat} {call : Call Value}
+variable {src : Read.Input} {ctx : Context} {pos d : Nat} {call : Call Value}
   {expression isAsync : Bool} {head : Reply FunctionStart}
 
 private theorem move_mark (r : Rule) (label : String) (p : Nat) {tr : Derivation}
