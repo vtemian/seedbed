@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.BinaryOmission
 
 namespace Spec.TypeScript.Full
@@ -35,19 +37,19 @@ theorem arrow_nonElision : Produces arrowFunction NonElision := by
 
 theorem conditional_nonElision : Produces conditionalExpression NonElision := by
   intro src d ctx pos stop tr value hit
-  obtain ⟨⟨test, tail⟩, pair, rfl⟩ := eval_mapWithContext_hit.mp hit
+  obtain ⟨⟨test, tail⟩, pair, rfl⟩ := Doc.eval_mapWithContext_hit.mp hit
   cases tail with
   | none =>
-    obtain ⟨_, _, _, head, _, _⟩ := eval_seq_hit.mp pair
-    obtain ⟨_, _, first, _⟩ := eval_tag_hit.mp head
+    obtain ⟨_, _, _, head, _, _⟩ := Doc.eval_seq_hit.mp pair
+    obtain ⟨_, _, first, _⟩ := Doc.eval_tag_hit.mp head
     exact Produces.ofRule logicalOr (by intros; rfl) logicalOr_nonElision first
   | some rest =>
     obtain ⟨_, _, _, _⟩ := rest
     intro bad
     cases bad
 
-theorem assignment_not_omitted {src d ctx pos stop tr} {node : Node}
-    (hit : run grammar src d .assignment_expression ctx pos = .hit node stop tr) :
+theorem assignment_not_omitted {src : Read.Input} {d ctx pos stop tr} {node : Node}
+    (hit : Read.run grammar src d .assignment_expression ctx pos = .hit node stop tr) :
     node.kind ≠ .omittedExpression := by
   cases d with
   | zero => cases hit

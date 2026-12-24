@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.EvalScope
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Suffix
@@ -30,59 +32,59 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-variable {src : Source} {ctx : Context} {pos stop d : Nat} {tr : Derivation} {value : Node}
+variable {src : Read.Input} {ctx : Context} {pos stop d : Nat} {tr : Derivation} {value : Node}
 
 theorem assignmentFallback_hit (hit :
-    eval src (run grammar src d) ctx pos assignmentFallback = .hit value stop tr) :
-    (∃ headTrace, run grammar src d .conditional_expression ctx pos = .hit value stop headTrace ∧
-      (value.kind.isLeftHandSide = false ∨ run grammar src d .assignment_operator ctx stop = .fail .miss)) ∨
+    Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos assignmentFallback = .hit value stop tr) :
+    (∃ headTrace, Read.run grammar src d .conditional_expression ctx pos = .hit value stop headTrace ∧
+      (value.kind.isLeftHandSide = false ∨ Read.run grammar src d .assignment_operator ctx stop = .fail .miss)) ∨
     ∃ head op right q p first middle last,
-      run grammar src d .conditional_expression ctx pos = .hit head q first ∧
-      head.kind.isLeftHandSide = true ∧ run grammar src d .assignment_operator ctx q = .hit op p middle ∧
-      run grammar src d .assignment_expression ctx p = .hit right stop last ∧
+      Read.run grammar src d .conditional_expression ctx pos = .hit head q first ∧
+      head.kind.isLeftHandSide = true ∧ Read.run grammar src d .assignment_operator ctx q = .hit op p middle ∧
+      Read.run grammar src d .assignment_expression ctx p = .hit right stop last ∧
       value = Node.binaryWithToken ctx head op right := by
-  obtain ⟨⟨head, tail⟩, h, rfl⟩ := eval_mapWithContext_hit.mp hit
+  obtain ⟨⟨head, tail⟩, h, rfl⟩ := Doc.eval_mapWithContext_hit.mp hit
   cases tail with
   | none =>
-    obtain ⟨hh, ht⟩ := eval_suffix_none.mp h
-    obtain ⟨_, first, hc, _⟩ := eval_tag_hit.mp hh
+    obtain ⟨hh, ht⟩ := Doc.eval_suffix_none.mp h
+    obtain ⟨_, first, hc, _⟩ := Doc.eval_tag_hit.mp hh
     refine .inl ⟨first, hc, ?_⟩
     rcases ht with disabled | miss
     · exact .inl disabled
     apply Or.inr
-    rw [eval_tag, ite_eq_left (by rfl), eval_seq] at miss
-    simp only [eval_cut, eval_ref] at miss
-    cases he : run grammar src d .assignment_operator ctx stop with
+    rw [Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_seq] at miss
+    simp only [Doc.eval_cut, Doc.eval_ref] at miss
+    cases he : Read.run grammar src d .assignment_operator ctx stop with
     | fail reason => cases reason <;> simp [he, bindReply, markReply] at miss ⊢
     | hit op p =>
-      cases hr : run grammar src d .assignment_expression ctx p with
+      cases hr : Read.run grammar src d .assignment_expression ctx p with
       | fail reason => cases reason <;> simp [he, hr, bindReply, markReply, cutReply] at miss
       | hit => simp [he, hr, bindReply, markReply, cutReply] at miss
   | some pair =>
     obtain ⟨op, right⟩ := pair
-    obtain ⟨q, _, _, hh, allow, ht, _⟩ := eval_suffix_some.mp h
-    obtain ⟨_, first, hc, _⟩ := eval_tag_hit.mp hh
-    obtain ⟨_, _, hs, _⟩ := eval_tag_hit.mp ht
-    obtain ⟨p, middle, last, ho, hr, _⟩ := eval_seq_hit.mp hs
-    exact .inr ⟨head, op, right, q, p, first, middle, last, hc, allow, ho, eval_cut_hit.mp hr, rfl⟩
+    obtain ⟨q, _, _, hh, allow, ht, _⟩ := Doc.eval_suffix_some.mp h
+    obtain ⟨_, first, hc, _⟩ := Doc.eval_tag_hit.mp hh
+    obtain ⟨_, _, hs, _⟩ := Doc.eval_tag_hit.mp ht
+    obtain ⟨p, middle, last, ho, hr, _⟩ := Doc.eval_seq_hit.mp hs
+    exact .inr ⟨head, op, right, q, p, first, middle, last, hc, allow, ho, Doc.eval_cut_hit.mp hr, rfl⟩
 
 theorem assignment_hit (hit :
-    run grammar src (d + 1) .assignment_expression ctx pos = .hit value stop tr) :
-    (∃ inner, run grammar src d .yield_expression ctx pos = .hit value stop inner ∧
+    Read.run grammar src (d + 1) .assignment_expression ctx pos = .hit value stop tr) :
+    (∃ inner, Read.run grammar src d .yield_expression ctx pos = .hit value stop inner ∧
       tr = { inner with marks := ⟨.assignment_expression, "yield", pos, stop⟩ :: inner.marks }) ∨
-    (run grammar src d .yield_expression ctx pos = .fail .miss ∧
-      ((∃ inner, run grammar src d .arrow_function ctx pos = .hit value stop inner ∧
+    (Read.run grammar src d .yield_expression ctx pos = .fail .miss ∧
+      ((∃ inner, Read.run grammar src d .arrow_function ctx pos = .hit value stop inner ∧
         tr = { inner with marks := ⟨.assignment_expression, "arrow", pos, stop⟩ :: inner.marks }) ∨
-      (run grammar src d .arrow_function ctx pos = .fail .miss ∧
-        eval src (run grammar src d) ctx pos assignmentFallback = .hit value stop tr))) := by
-  change eval src (run grammar src d) ctx pos assignmentExpression = _ at hit
-  rw [assignmentExpression, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref] at hit
-  cases hy : run grammar src d .yield_expression ctx pos with
+      (Read.run grammar src d .arrow_function ctx pos = .fail .miss ∧
+        Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos assignmentFallback = .hit value stop tr))) := by
+  change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos assignmentExpression = _ at hit
+  rw [assignmentExpression, Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref] at hit
+  cases hy : Read.run grammar src d .yield_expression ctx pos with
   | fail reason =>
     cases reason <;> simp [hy, markReply, choiceReply] at hit
     refine .inr ⟨rfl, ?_⟩
-    rw [eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref] at hit
-    cases ha : run grammar src d .arrow_function ctx pos with
+    rw [Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref] at hit
+    cases ha : Read.run grammar src d .arrow_function ctx pos with
     | fail why =>
       cases why <;> simp [ha, markReply, choiceReply] at hit
       exact .inr ⟨rfl, hit⟩

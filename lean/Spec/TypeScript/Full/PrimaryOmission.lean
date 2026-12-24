@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.Produces
 import Spec.TypeScript.ScopedSeq
 
@@ -32,11 +34,11 @@ private theorem atom_nonElision : Produces primaryAtom NonElision := by
 
 private theorem class_nonElision : Produces classExpression NonElision := by
   intro src d ctx pos stop tr value hit
-  obtain ⟨_, _, inner, _⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨mods, n⟩, pair, rfl⟩ := eval_map_hit.mp inner
-  obtain ⟨_, _, _, _, core, _⟩ := eval_scopedSeq_hit.mp pair
+  obtain ⟨_, _, inner, _⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨mods, n⟩, pair, rfl⟩ := Doc.eval_map_hit.mp inner
+  obtain ⟨_, _, _, _, core, _⟩ := Doc.eval_scopedSeq_hit.mp pair
   simp only [classCore] at core
-  obtain ⟨⟨_, _, _, _, _, _, _⟩, _, rfl⟩ := eval_mapWithContext_hit.mp core
+  obtain ⟨⟨_, _, _, _, _, _, _⟩, _, rfl⟩ := Doc.eval_mapWithContext_hit.mp core
   cases mods <;> intro bad <;> cases bad
 
 private theorem function_nonElision : Produces functionExpression NonElision := by
@@ -117,8 +119,8 @@ private theorem group_nonElision (ctx : Context) (head : Node) (part : AccessGro
 
 theorem leftHandSide_nonElision : Produces leftHandSide NonElision := by
   intro src d ctx pos stop tr value hit
-  obtain ⟨⟨head, parts⟩, pair, rfl⟩ := eval_mapWithContext_hit.mp hit
-  obtain ⟨_, _, _, first, _, _⟩ := eval_seq_hit.mp pair
+  obtain ⟨⟨head, parts⟩, pair, rfl⟩ := Doc.eval_mapWithContext_hit.mp hit
+  obtain ⟨_, _, _, first, _, _⟩ := Doc.eval_seq_hit.mp pair
   have keep (xs : List AccessGroup) (v : Node) (ok : NonElision v) :
       NonElision (xs.foldl (applyGroup ctx) v) := by
     induction xs generalizing v with
