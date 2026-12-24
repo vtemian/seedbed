@@ -153,10 +153,10 @@ fn check_heading(root: &Path, found: &mut ProjectDiagnostics, line: Line<'_>) {
     let start = line.text.len() - line.text.trim_start_matches('#').trim_start().len();
     let title = without_note(heading.text);
     let end = line.column_of(start + title.len());
+    let bare = line.without_code();
+    let words = bare.get(start..start + title.len()).unwrap_or_default();
     let mut named_in_title = quoted_paths(root, line, end);
-    if named_in_title.is_empty() {
-        named_in_title = written_names(line, start, title);
-    }
+    named_in_title.extend(written_names(line, start, words));
     for (column, name) in named_in_title {
         if starts_in_a_folder(root, &name) && !is_module(root, &name) {
             let position = Position {

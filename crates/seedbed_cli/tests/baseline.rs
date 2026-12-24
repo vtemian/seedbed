@@ -469,6 +469,17 @@ mod tests {
         assert!(text.contains(GONE_KEY), "{text}");
     }
 
+    #[test]
+    fn a_deleted_file_loses_its_process_start_count_beside_a_refused_file() {
+        let root = recorded_processes("process_deleted_refused");
+        write(&root, "app/other.py", BROKEN);
+        fs::remove_file(root.join("app/run.py")).expect("the file is removed");
+        seedbed(&root, &["baseline"]);
+        let text = baseline(&root);
+        assert!(!text.contains(RUN_KEY), "{text}");
+        assert!(text.contains(GONE_KEY), "{text}");
+    }
+
     #[cfg(unix)]
     #[test]
     fn findings_are_printed_when_the_baseline_cannot_be_written() {

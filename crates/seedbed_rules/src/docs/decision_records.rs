@@ -196,7 +196,7 @@ fn date_of(name: &str) -> Option<String> {
 
 fn links_of(text: &str) -> BTreeMap<(usize, String), usize> {
     let mut links = BTreeMap::new();
-    for line in lines(text) {
+    for line in lines(text).into_iter().filter(|line| !line.fenced) {
         let mentioned = mentions(&line);
         let linked = line.links();
         let relative = linked

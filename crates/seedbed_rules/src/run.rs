@@ -247,23 +247,21 @@ impl Runner<'_> {
         }
         for entry in allowances.unused() {
             if let Some(fault) = self.left_unused(report, scope, entry) {
-                self.fault(report, entry, fault);
+                self.fault(report, entry, &fault);
             }
         }
     }
 
-    fn left_unused(
-        &self,
-        report: &Report,
-        scope: Scope,
-        entry: AllowEntry<'_>,
-    ) -> Option<&'static str> {
+    fn left_unused(&self, report: &Report, scope: Scope, entry: AllowEntry<'_>) -> Option<String> {
         if self.refuses(entry.rule) {
             return looked_at(report, scope, entry)
-                .then_some("excuses nothing: a refused file cannot be allowed");
+                .then(|| "excuses nothing: a refused file cannot be allowed".to_owned());
         }
         let stale = scope == Scope::Whole && self.could_match(report, entry);
-        stale.then_some("matches no finding; delete it")
+        stale.then(|| {
+            named_instead(report, entry)
+                .unwrap_or_else(|| "matches no finding; delete it".to_owned())
+        })
     }
 
     fn refuses(&self, name: &str) -> bool {
@@ -449,6 +447,19 @@ impl Runner<'_> {
             .flat_map(|rule| Diagnostics::of(rule, |found| run(rule.check, found)))
             .collect()
     }
+}
+
+fn named_instead(report: &Report, entry: AllowEntry<'_>) -> Option<String> {
+    let subject = report
+        .diagnostics
+        .iter()
+        .filter(|found| found.rule == entry.rule && report.path(found.path) == entry.key)
+        .filter_map(|found| found.subject.as_deref())
+        .min()?;
+    Some(format!(
+        "matches only findings that have a name; write \"{}::{subject}\"",
+        entry.key
+    ))
 }
 
 fn looked_at(report: &Report, scope: Scope, entry: AllowEntry<'_>) -> bool {

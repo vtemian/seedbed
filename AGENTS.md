@@ -859,6 +859,7 @@ fn is_control(kind: &NodeKind) -> bool {
   `[tool.seedbed.allow.<rule>]`. The first form excuses the findings of that rule in that file that
   were pushed without a subject, the second those pushed with that subject, and neither excuses the
   other's. An entry without a reason, or one that excuses nothing in a full run, is itself a finding.
+  A bare path entry beside findings that have a subject is told to name one, as `<path>::<name>`.
 - The findings of a refused file cannot be allowed or recorded. An entry under
   `[tool.seedbed.allow.syntax-error]` excuses nothing and is itself a finding.
 - `enclosing_function` and `enclosing_class` are lexical: the decorators, defaults and annotations
@@ -996,10 +997,10 @@ and `exclude` and skipping hidden names.
   `scripts` or of one of those files by name, outside `scripts/`.
 - A backtick span may cross a line end but not a blank line, a fence, a heading, a table row or the
   start of a list item. A run of N backticks closes at the next run of N, else it is text, and an
-  escaped backtick opens nothing. A heading of `docs/architecture.md` that holds a backticked path is
-  judged by the span, not by the rest of its text.
+  escaped backtick opens nothing. A heading of `docs/architecture.md` is judged by the paths in its
+  code spans and by the names in the rest of its text.
 - `decision-records` numbers records from 0001. A link to a decision that does not exist is a finding
-  in a plan of any date. Plans must link a decision from the first one, which is the earliest plan
+  in a plan of any date. Links and mentions inside a fenced block are examples, not links. Plans must link a decision from the first one, which is the earliest plan
   that links an existing record.
 
 ### Fixtures

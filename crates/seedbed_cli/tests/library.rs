@@ -272,7 +272,7 @@ mod tests {
         let found = ran(&root, &[&QUOTING, &FUNCTIONS], &["check"]);
         assert_eq!(
             found.out,
-            "a.py:0:0: functions: allow entry `a.py` matches no finding; delete it\n\
+            "a.py:0:0: functions: allow entry `a.py` matches only findings that have a name; write \"a.py::load\"\n\
              a.py:1:1: functions: function load\n\
              b.py:0:0: quoting: allow entry `b.py` has no reason\n\
              gone.py:0:0: quoting: allow entry `gone.py` matches no finding; delete it\n"

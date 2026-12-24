@@ -1,5 +1,5 @@
 templates/embed.html:2:4: inline style attribute; use a class
 templates/embed.html:3:4: inline event handler attribute; attach it from a bundle under assets/javascript
 templates/events.html:1:18: inline event handler attribute; attach it from a bundle under assets/javascript
-templates/gone.html:0:0: allow entry `templates/gone.html` matches no finding; delete it
+templates/gone.html:0:0: allow entry `templates/gone.html` matches only findings that have a name; write "templates/gone.html::style"
 templates/gone.html:1:4: inline style attribute; use a class

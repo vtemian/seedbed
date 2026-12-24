@@ -139,6 +139,20 @@ mod tests {
     }
 
     #[test]
+    fn a_bare_path_beside_named_findings_says_how_to_name_one() {
+        let root = project("bare", &[("a.py", "def f(): pass\ndef g(): pass\n")]);
+        let tables = table("functions", &[("a.py", "x")]);
+        assert_eq!(
+            run(&root, &tables, &[&FUNCTIONS], true),
+            [
+                "a.py:0:0: functions: allow entry `a.py` matches only findings that have a name; write \"a.py::f\"",
+                "a.py:1:1: functions: function f",
+                "a.py:2:1: functions: function g",
+            ]
+        );
+    }
+
+    #[test]
     fn a_blank_reason_is_a_finding() {
         let root = project("blank", &[("a.py", "def f(): pass\n")]);
         let tables = table("functions", &[("a.py::f", "  ")]);

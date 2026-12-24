@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::iter::repeat_n;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Line<'text> {
@@ -117,6 +118,20 @@ impl<'text> Line<'text> {
         marker.is_some_and(|rest| rest.starts_with(' '))
     }
 
+    pub(super) fn without_code(&self) -> String {
+        let mut shown = String::new();
+        let mut at = 0;
+        for (open, close) in pairs(&ticks_of(&[*self])) {
+            let from = open.start + open.length - open.opens;
+            let to = close.start + close.length;
+            shown.push_str(self.text.get(at..from).unwrap_or_default());
+            shown.extend(repeat_n(' ', to - from));
+            at = to;
+        }
+        shown.push_str(self.text.get(at..).unwrap_or_default());
+        shown
+    }
+
     pub(super) fn links(&self) -> Vec<Piece<'text>> {
         self.text
             .match_indices("](")
@@ -190,7 +205,17 @@ fn ticks_of(block: &[Line<'_>]) -> Vec<Ticks> {
 }
 
 fn pair(block: &[Line<'_>], ticks: &[Ticks], found: &mut Vec<Span>) {
+    found.extend(pairs(ticks).into_iter().map(|(open, close)| Span {
+        number: open.number,
+        column: open.column + open.length - open.opens,
+        ticks: open.opens,
+        text: between(block, open, close),
+    }));
+}
+
+fn pairs(ticks: &[Ticks]) -> Vec<(Ticks, Ticks)> {
     let closers = closers(ticks);
+    let mut found = Vec::new();
     let mut at = 0;
     while let Some(open) = ticks.get(at) {
         let closer = closers.get(at).copied().flatten();
@@ -198,14 +223,10 @@ fn pair(block: &[Line<'_>], ticks: &[Ticks], found: &mut Vec<Span>) {
             at += 1;
             continue;
         };
-        found.push(Span {
-            number: open.number,
-            column: open.column + open.length - open.opens,
-            ticks: open.opens,
-            text: between(block, *open, *close),
-        });
+        found.push((*open, *close));
         at = last + 1;
     }
+    found
 }
 
 fn closers(ticks: &[Ticks]) -> Vec<Option<usize>> {

@@ -77,11 +77,18 @@ fn unseen<'run>(analysis: &'run Analysis, rule: &str) -> impl Fn(&str) -> bool +
                 }
                 None => {
                     analysis.partial && !analysis.removed(key)
-                        || check.reads_every_file() && !refused.is_empty()
+                        || check.reads_every_file() && !refused.is_empty() && !names_python(key)
                 }
             }
         }
     }
+}
+
+fn names_python(key: &str) -> bool {
+    let path = key.split_once("::").map_or(key, |(path, _)| path);
+    Path::new(path)
+        .extension()
+        .is_some_and(|extension| extension == "py" || extension == "pyi")
 }
 
 impl Baseline {
