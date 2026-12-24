@@ -296,5 +296,9 @@ flow/loop_head__13.tsx	tsx	for_statement.head	loop_head.destructured_in	8:11
 flow/loop_head__14.tsx	tsx	for_statement.head	loop_head.destructured_in	pass
 flow/loop_target__1.ts	ts	for_statement.head	loop_target.invalid	4:7
 flow/loop_target__2.ts	ts	for_statement.head	loop_target.invalid	pass
+flow/loop_target__3.ts	ts	for_statement.head	loop_target.optional	4:12
+flow/loop_target__4.ts	ts	for_statement.head	loop_target.optional	pass
 flow/loop_target__1.tsx	tsx	for_statement.head	loop_target.invalid	4:7
 flow/loop_target__2.tsx	tsx	for_statement.head	loop_target.invalid	pass
+flow/loop_target__3.tsx	tsx	for_statement.head	loop_target.optional	4:12
+flow/loop_target__4.tsx	tsx	for_statement.head	loop_target.optional	pass
