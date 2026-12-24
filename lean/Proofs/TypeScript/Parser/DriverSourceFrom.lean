@@ -7,17 +7,17 @@ open Spec.TypeScript
 
 open module_statement
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {source : module_source.Source} {v : Full.Node}
   {owner : Full.SourceOwner}
 
 theorem from_spec (h : Ready src s t head.lead ctx pos first)
-    (valid : Owner.Valid (specSource src) t head.owner owner) (required : Bool) :
+    (valid : Owner.Valid src.spec t head.owner owner) (required : Bool) :
     «from» src t head pos required ⦃ next u => delivers src s head.lead.q
-      (Initial.prependReply first (Full.sourceFrom (specSource src) ctx head.lead.start.val
+      (Initial.prependReply first (Full.sourceFrom src.spec ctx head.lead.start.val
         pos.val head.lead.q.depth.val owner required (calls src head.lead.q))) next u ⦄ := by
   rw [«from», Full.sourceFrom, scope_mode]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
@@ -47,7 +47,7 @@ theorem from_spec (h : Ready src s t head.lead ctx pos first)
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨h.ext, Or.inr
         (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h.ext.2.1))⟩
-    have bounds := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds
+    have bounds := (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds
     have more : full.Extends t {t with log} := full.Extends.append_log hv ht
     have ready := h.push (stop := x.span.stop) (tr := {tokens := [specToken x]})
       more bounds.1 bounds.2 (by simp [ht])
