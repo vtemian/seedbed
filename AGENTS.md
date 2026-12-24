@@ -966,9 +966,32 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
   test or script entry also covers it.
 - Rules test the `owners` lists with `PathPattern::covers`: an entry without a wildcard covers that
   file or everything under that folder.
+- `guides` lists Markdown files, as paths without `*` or `?`, that `doc-paths` reads besides every
+  `AGENTS.md` and `CLAUDE.md`. A listed file that does not exist is a finding on `pyproject.toml`.
 - `exclude` is not this syntax: it is a list of gitignore patterns. A pattern with no `/` before its
   end matches at any depth (`tests`, `test_*.py`), one with a `/` is anchored at the project root
   (`apps/*/tests`), `**/` matches at any depth and a trailing `/**` everything inside a folder.
+
+### Documentation rules
+
+`doc-paths`, `scripts-index` and `decision-records` live in `crates/seedbed_rules/src/docs/`, with
+folder fixtures under `resources/docs/`. They read Markdown through `docs/markdown.rs`, which knows
+lines, fences, `## ` headings, backtick spans and link targets, and nothing else. They find files with
+`seedbed_project::listed_files`, which walks the project, or one folder of it, honouring `.gitignore`
+and `exclude` and skipping hidden names.
+
+- `doc-paths` checks spans inside fenced blocks too. A span is a path when it holds a `/`, only
+  letters, digits and `_.-/`, and starts with a folder at the project root. A symbol after `::` is
+  looked up in the Python file: a definition, or a name bound outside every function.
+- `scripts-index` reads only the direct `.py` and `.sh` files of `scripts/`, and flags imports of
+  `scripts` or of one of those files by name, outside `scripts/`.
+- A backtick span may cross a line end but not a blank line, a fence, a heading, a table row or the
+  start of a list item. A run of N backticks closes at the next run of N, else it is text, and an
+  escaped backtick opens nothing. A heading of `docs/architecture.md` that holds a backticked path is
+  judged by the span, not by the rest of its text.
+- `decision-records` numbers records from 0001. A link to a decision that does not exist is a finding
+  in a plan of any date. Plans must link a decision from the first one, which is the earliest plan
+  that links an existing record.
 
 ### Fixtures
 
@@ -1011,7 +1034,8 @@ findings of both sides in the rule's exempt roles, and compares path, line and m
 line for every difference and fails on one that nobody explained. A rule with no script has a row
 with `none` as its tree and the reason in the `module` column: the run lists it as not compared. A
 new house rule needs one of the two rows, and a registered rule without a row fails the run after
-the others are compared.
+the others are compared. A rule in `TEMPLATE_RULES` of `diff_house.py` gives its script every
+tracked `*.html` file under a `templates` folder instead of the Python files.
 
 The run also fails when a tree has no file compared, or when a `.py` or `.pyi` file is left out of
 discovery, refused by seedbed or unreadable by the reference without a row in
@@ -1033,6 +1057,21 @@ difference.
 `src/backend` in kos and helmut with those of grimp, the graph behind import-linter. Any difference
 fails. grimp does not look into a folder without `__init__.py` inside a package, so the run lists the
 modules there and leaves them out.
+
+### Templates
+
+`seedbed_project::templates` lists the templates: the `*.html` files under a folder named
+`templates`, at the project's root or under an entry of `source`, `tests` or `scripts`, without what
+`.gitignore` and `exclude` leave out and without hidden folders that no entry names.
+`docs/markup.rs` reads their tags and attributes and is not a full HTML parser. It skips HTML and
+Django comments, reads no tags inside `script`, `style`, `textarea` or `title`, and treats `{% %}`
+and `{{ }}` as opaque, so their quotes do not split a tag.
+
+`template-markup` reports a `<script>` that has a body or no end tag, unless its `type` is
+`application/ld+json`, and every `style=` and `on<letters>=` attribute. Mail templates under an
+`email` folder are not judged. An allow entry that names the template's path is for an embed: it
+excuses the inline script only. A `style=` or `on<letters>=` finding has the attribute's name as its
+subject, so only `"<path>::<attribute>"` excuses it.
 
 ### Command line
 

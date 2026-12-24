@@ -16,7 +16,9 @@ mod uses;
 
 pub use allow::{AllowEntry, Allowances};
 pub use config::{Config, Contract, ContractKind, Owners, PythonVersion};
-pub use discover::{SourceFile, discover, hidden_by_ignores, unmatched_pattern};
+pub use discover::{
+    SourceFile, discover, hidden_by_ignores, listed_files, templates, unmatched_pattern,
+};
 pub use error::ProjectError;
 pub use facts::FileFacts;
 pub use files::{read_file, read_text};

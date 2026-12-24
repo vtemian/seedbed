@@ -1,3 +1,7 @@
+use crate::docs::decision_records::DECISION_RECORDS;
+use crate::docs::doc_paths::DOC_PATHS;
+use crate::docs::scripts_index::SCRIPTS_INDEX;
+use crate::docs::template_markup::TEMPLATE_MARKUP;
 use crate::house::blank_after_def::BLANK_AFTER_DEF;
 use crate::house::blank_after_return::BLANK_AFTER_RETURN;
 use crate::house::block_spacing::BLOCK_SPACING;
@@ -28,6 +32,8 @@ pub fn all() -> &'static [&'static Rule] {
         &BLANK_AFTER_RETURN,
         &BLOCK_SPACING,
         &COGNITIVE_COMPLEXITY,
+        &DECISION_RECORDS,
+        &DOC_PATHS,
         &FILE_SIZE,
         &FUNCTION_SIZE,
         &INTERPOLATED_DOCSTRING,
@@ -43,7 +49,9 @@ pub fn all() -> &'static [&'static Rule] {
         &NO_DOCSTRINGS,
         &NO_SUPPRESSIONS,
         &PRIVATE_NAMES,
+        &SCRIPTS_INDEX,
         &SYNTAX_ERROR,
+        &TEMPLATE_MARKUP,
         &UNTYPED_COLLECTIONS,
     ]
 }

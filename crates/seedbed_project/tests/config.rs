@@ -394,4 +394,21 @@ mod tests {
             .recv_timeout(std::time::Duration::from_secs(10))
             .expect("nothing blocks")
     }
+
+    #[test]
+    fn reads_the_guides_as_paths() {
+        let config = Config::parse(&seedbed("guides = [\"docs/guide.md\", \"./README.md\"]\n"))
+            .expect("valid");
+        assert_eq!(config.guides, ["docs/guide.md", "README.md"]);
+        let config = Config::parse(&seedbed("")).expect("valid");
+        assert!(config.guides.is_empty());
+    }
+
+    #[test]
+    fn refuses_a_guide_that_is_not_a_path() {
+        for guide in ["docs/*.md", "../out.md", "/root.md"] {
+            let refused = refusal(&seedbed(&format!("guides = [\"{guide}\"]\n")));
+            assert!(refused.contains("guides"), "{refused}");
+        }
+    }
 }

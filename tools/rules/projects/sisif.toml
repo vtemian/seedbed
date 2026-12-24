@@ -8,3 +8,7 @@ tests = [
     "**/test_*.py",
 ]
 scripts = ["assets/studio/tools", "docs", "scripts"]
+
+[tool.seedbed.allow.template-markup]
+"templates/web/components/google_analytics.html" = "the Google tag bootstrap is inline by Google's design"
+"templates/web/components/tiktok.html" = "the TikTok pixel bootstrap is inline by TikTok's design"

@@ -1,0 +1,22 @@
+<script type="application/ld+json">{"a": "<p style='x'>"}</script>
+<SCRIPT TYPE=Application/LD+JSON>
+  {}
+</SCRIPT>
+<script src="{% static 'a.js' %}" defer></script>
+<script src="b.js">
+  {# loaded from the bundle #}
+</script >
+<!-- <div style="a" onclick="b"><script>x()</script> -->
+{# <div style="a"> #}
+{% comment "old" %}
+<div style="a" onclick="b">
+<script>x()</script>
+{% endcomment %}
+<p>Set style=bold or onclick=go in the text</p>
+<div data-style="a" data-onclick="b" hx-on:click="c()" on="x"></div>
+<div title="a style=b onclick=c" alt='> style=d'></div>
+<textarea><p style="x"></textarea>
+<style>a::after { content: "<p onclick=x>" }</style>
+<a
+href="#">{% if a %}x{% endif %}</a>
+</p style="closing">

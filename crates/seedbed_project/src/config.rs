@@ -56,6 +56,7 @@ pub struct Config {
     pub owners: Owners,
     pub contracts: Vec<Contract>,
     pub allow: BTreeMap<String, BTreeMap<String, String>>,
+    pub guides: Vec<String>,
     pub target: Option<PythonVersion>,
 }
 
@@ -92,7 +93,7 @@ impl Config {
             return Err(ProjectError::MissingTable);
         };
         seedbed.allow_only(&[
-            "source", "tests", "scripts", "exclude", "owners", "imports", "allow",
+            "source", "tests", "scripts", "exclude", "owners", "imports", "allow", "guides",
         ])?;
         let config = Self {
             source: paths(&seedbed, "source")?,
@@ -102,6 +103,7 @@ impl Config {
             owners: owners(&seedbed)?,
             contracts: contracts(&seedbed)?,
             allow: allow(&seedbed)?,
+            guides: guides(&seedbed)?,
             target: target(&document)?,
         };
         config.check_roots()?;
@@ -139,6 +141,19 @@ fn paths(table: &Table<'_>, key: &str) -> Result<Vec<PathPattern>, ProjectError>
         .iter()
         .map(|entry| {
             PathPattern::new(entry).ok_or_else(|| table.invalid(key, entry, refusal(entry)))
+        })
+        .collect()
+}
+
+fn guides(seedbed: &Table<'_>) -> Result<Vec<String>, ProjectError> {
+    let listed = paths(seedbed, "guides")?;
+    listed
+        .iter()
+        .map(|guide| {
+            if guide.is_pattern() {
+                return Err(seedbed.invalid("guides", guide.as_str(), "is not the path of a file"));
+            }
+            Ok(guide.as_str().to_owned())
         })
         .collect()
 }

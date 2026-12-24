@@ -1,0 +1,12 @@
+apps/web/templates/web/part.html:2:1: inline script; move it to a bundle under assets/javascript
+templates/page.html:4:1: inline script; move it to a bundle under assets/javascript
+templates/page.html:5:1: inline script; move it to a bundle under assets/javascript
+templates/page.html:8:1: inline script; move it to a bundle under assets/javascript
+templates/page.html:9:1: inline script; move it to a bundle under assets/javascript
+templates/page.html:11:7: inline style attribute; use a class
+templates/page.html:12:4: inline style attribute; use a class
+templates/page.html:12:33: inline event handler attribute; attach it from a bundle under assets/javascript
+templates/page.html:14:17: inline style attribute; use a class
+templates/page.html:15:33: inline event handler attribute; attach it from a bundle under assets/javascript
+templates/page.html:16:19: inline style attribute; use a class
+templates/page.html:17:39: inline event handler attribute; attach it from a bundle under assets/javascript
