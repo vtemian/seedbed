@@ -51,8 +51,11 @@ private theorem target_spec (src : Slice U8) {info : Header} {key : Full.Node}
   | false => exact (WP.spec_ok _).mpr rfl
   | true =>
     rw [← hdr.span]
-    exact check_keys.spells_spec src info.span .Scalar
-      (Array.to_slice (Array.make 6#usize [116#u8, 97#u8, 114#u8, 103#u8, 101#u8, 116#u8]))
+    let word := Array.to_slice (Array.make 6#usize [116#u8, 97#u8, 114#u8, 103#u8, 101#u8, 116#u8])
+    have text : specSource word = Initial.ascii "target" := by rfl
+    rw [← text]
+    simp only [↓reduceIte, lift, Std.bind_ok, Bool.true_and]
+    exact check_keys.spells_spec src info.span .Scalar word
 
 variable {src : Slice U8} {x : SourceFile} {s : Stack} {fs : List Full.CheckCursor.Frame}
     {info : Header} {key : Full.Node}
