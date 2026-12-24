@@ -2942,7 +2942,9 @@ A class keyword requires a name followed by an equals sign. It stores
 the name only after the value pattern succeeds. Both branches return
 the key and value node IDs with the end of the value.
 
-`linked/PatternLoop.antt` compares `repeat_pair_item` at each comma.
+`linked/PairRun.antt` defines the optional key and value projection,
+the colon rule and the loop step for a pair of vectors.
+`linked/PatternLoop.antt` uses that step for `repeat_pair_item`.
 A strictly advancing hit extends both columns and moves the cursor.
 An absent comma, a miss or a nonadvancing hit leaves the sequence
 intact. The comparison retains the state after the last child call

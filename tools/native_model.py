@@ -7281,7 +7281,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "DictPair", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "PairRun", "DictPair", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",

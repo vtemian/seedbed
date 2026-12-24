@@ -1,66 +1,23 @@
-from Prim.Native.Nat use ℕ, ◌+◌, zero, suc, ◌≤◌, ◌<◌
-from ml.Aeneas.Std.Alloc.Vec.Root use Vec-push, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
-from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
-from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
-from ml.Base.Iter use Coded
-from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
-from Rattle.seedbed_python.specs.Results use Word
-from ml.Init.Core use ite-eq_left, ite-eq_right
-from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
+from Prim.Native.Nat use ℕ, ◌+◌, suc, ◌<◌
 from ml.Proofs.Parser.PatPairLoopEq use comma_g, pair-loop-unfold
 from ml.Proofs.Parser.LiteralPatternTotal use repeat-pair_item-eq_def as start
 from ml.SeedbedPython.FunsPart024 use repeat-pair_item as repeat, repeat-pair_item_loop as loop
-from ml.SeedbedPython.Types use closed-b26375005190 as Run, closed-14ec91493758 as run_code,
-    seedbed_python-parser-display-PairSequence as Gather, seedbed_python-parser-display-PairSequence-coded as code,
-    TokenKind-comma-con as comma, PairItem
-use ml.SeedbedPython.Types as model
+from ml.SeedbedPython.Types use TokenKind-comma-con as comma, PairItem
 use Rattle.seedbed_python.types as rt
-use Rattle.seedbed_python.specs.Projection as project
-from Rattle.seedbed_python.specs.Arena use word_code, append_room, vector_size, max64
-from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Choices use Model
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, prove, leaf
+from Rattle.seedbed_python.specs.NodeRun use Remaining as Rest
+from Rattle.seedbed_python.specs.PairRun use Program, pair as pair_code, ids, Out as Step, Hit, Seq, Answer, Added,
+    Live, After, iteration
 from Rattle.seedbed_python.specs.PatternAs use Input as Single
-from Rattle.seedbed_python.specs.PatternPair use Pair, pair as pair_code, ids, Ids, Out as Step, Mode, rule, Input, Item
+from Rattle.seedbed_python.specs.PatternPair use Mode, rule, Input, Item
 from Rattle.seedbed_python.specs.ParserInput use Has
-from Rattle.seedbed_python.specs.Series use prefix, matches, view
-from Rattle.seedbed_python.specs.Computation use advance
-from Rattle.seedbed_python.specs.Projection use parser-display-PairSequence as project_pairs, parser-pattern-PairItem as mode
-from Rattle.seedbed_python.specs.Extend use code as vec_code
-from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
-from Rattle.seedbed_python.specs.Steps use Agrees, chain, Outcome, passed, Passed
-from Rattle.seedbed_python.specs.Stopped use Bytes
-from Rattle.seedbed_python.specs.Storage use Count, count
-from RattleGenerated.Prelude use List, Result, Option, Some, None, Ok, length, [], ◌∷◌, ◌++◌, ◌⊎◌, inl, inr
-from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
-
-abbrev Parser : Type 0
-Parser = rt.parser-Parser
-
-abbrev pub Seq : Type 0
-Seq = rt.parser-display-PairSequence
-
-abbrev Hit : Type 0
-Hit = rt.parser-Hit Ids
-
-abbrev Answer : Type 0
-Answer = Result Seq rt.error-ParseError
-
-abbrev optional : Coded (Maybe Word)
-optional = Option-coded ⦃cα = word_code⦄
-
-abbrev keys : Coded (Vec (Maybe Word))
-keys = Vec-coded ⦃cα = optional⦄
-
-abbrev kept : Seq → Parser → Parser → Answer → Type 0
-kept q mid new out = (out ≡ Ok q) × (new ≡ mid)
-
-abbrev Added : Seq → Hit → Seq → Type 0
-Added q z next = (next.keys ≡ q.keys ++ [ z.value.0 ]) × (next.values ≡ q.values ++ [ z.value.1 ]) ×
-    (next.end ≡ z.end) × (length q.keys < 18446744073709551615) × (length q.values < 18446744073709551615)
-
-abbrev Found : Type 0
-Found = model.seedbed_python-parser-Hit Pair
+from Rattle.seedbed_python.specs.Series use prefix
+from Rattle.seedbed_python.specs.Projection use parser-pattern-PairItem as mode
+from Rattle.seedbed_python.specs.Steps use Outcome, passed, Passed
+from RattleGenerated.Prelude use List, Some, None, Ok, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌≡◌
 
 abbrev Child : Domain → List ℕ → Parser → Parser → ℕ → ℕ → Mode → Step → Type 0
 Child C xs old new i d w r = (Has old.tokens i rt.Comma × Item C xs old new (i + 1) d w r) ⊎
@@ -73,83 +30,21 @@ mod _ (k : PairItem) where
   abbrev Exact : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
   Exact = Model pair_code ids (comma_g k)
 
-  abbrev Tail : Domain → ℕ → Domain
-  Tail F zero xs old i d = Unit {0}
-  Tail F (suc n) xs old i d = (plan F).1 xs old i d × ((mid : Parser) (h : Hit) →
-      Exact xs old mid i d (Ok (Some h)) → i < h.end → Tail F n xs mid h.end d)
-
   abbrev pub Remaining : Domain → Domain
-  Remaining F xs old i d = (n : ℕ) → Tail F n xs old i d
+  Remaining F = Rest pair_code ids (comma_g k) (plan F).1
 
   comma_model : (C : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Mode) (r : Step) →
       Child C xs old new i d w r → w ≡ mode k → (plan (Single C)).1 xs old i d → Exact xs old new i d r
   comma_model C xs old new i d w r h tag = prove pair_code ids (comma_g k) (plan (Single C)) refl xs old new i d r
       (elim h [ | inl a ↦ inl (a.0, a.1 k tag) | inr a ↦ inr a ])
 
-  abbrev pub Live : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
-  Live xs old d initial new out = (src : Bytes) (s : model.Parser) (depth : Count) (q : Gather) →
-      xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count depth → initial ≡ project_pairs q →
-      Agrees code project_pairs (repeat src s depth k q) out new
-
-  abbrev After : List ℕ → ℕ → Seq → Parser → Parser → Answer → Option Hit → Type 0
-  After xs d q mid new out None = kept q mid new out
-  After xs d q mid new out (Some z) = ((z.end ≤ q.end) × kept q mid new out) ⊎
-      ((next : Seq) × (q.end < z.end) × Added q z next × Live xs mid d next new out)
-
-  mod _ (src : Bytes) (b : Count) (q : Gather) where
-    abbrev stop : model.Parser → Run
-    stop s = returned ⦃cα = run_code⦄ (success q, s)
-
-    abbrev append : model.Parser → Found → Run
-    append s h = bind ⦃cα = keys⦄ ⦃cβ = run_code⦄ (Vec-push ⦃cα = optional⦄ q.keys h.value.0)
-        (λ keys. bind ⦃cα = vec_code⦄ ⦃cβ = run_code⦄ (Vec-push ⦃cα = word_code⦄ q.values h.value.1)
-            (λ ids. loop src s b k record { keys = keys; values = ids; end = h.end }))
-
-    abbrev resume : Maybe Found → model.Parser → Run
-    resume x s = elim x [
-      | none ↦ stop s
-      | some z ↦ ite (Nat-Ltᵖ (count q.end) (count z.end)) ⦃h = Nat-dec_lt (count q.end) (count z.end)⦄
-          (append s z) (stop s)
-    ]
-
-    next : (xs : List ℕ) (mid new : Parser) (out : Answer) → xs ≡ source src →
-        (x : Maybe Found) (s : model.Parser) → mid ≡ project.parser-Parser s →
-        After xs (count b) (project_pairs q) mid new out (view ids x) → Agrees code project_pairs (resume x s) out new
-    next xs mid new out bytes none s same h = ((success q, s), refl, λ j. (h.0 j, (h.1 ∙ same) j))
-    next xs mid new out bytes (some z) s same (inl h) =
-        let i = count q.end in
-        let j = count z.end in
-        ((success q, s), ite-eq_right (Nat-Ltᵖ i j) (Nat-dec_lt i j)
-            (λ lt. absurd (grind only (h.0, from_lt i j lt))) Run (Aeneas-Std-Result-coded ⦃cα = run_code⦄)
-            _ (stop s), λ u. (h.1.0 u, (h.1.1 ∙ same) u))
-    next xs mid new out bytes (some z) s same (inr h) =
-        let a = append_room optional (project.optional project.tree-NodeId) q.keys z.value.0
-            (grind only (h.2.3, max64, vector_size optional (project.optional project.tree-NodeId) q.keys)) in
-        let c = append_room word_code project.tree-NodeId q.values z.value.1
-            (grind only (h.2.4, max64, vector_size word_code project.tree-NodeId q.values)) in
-        let pair : Gather = record { keys = a.0; values = c.0; end = z.end } in
-        let tail = h.3 src s b pair bytes same refl
-            (λ j. record { keys = (h.2.0 ∙ a.2) j; values = (h.2.1 ∙ c.2) j; end = h.2.2 j }) in
-        let i = count q.end in
-        let j = count z.end in
-        (tail.0, ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j) (to_lt i j h.1)
-            Run (Aeneas-Std-Result-coded ⦃cα = run_code⦄) (append s z) (stop s) ∙
-            advance keys run_code _ a.0 _ a.1 ∙ advance vec_code run_code _ c.0 _ c.1 ∙
-            sym (start src s b k pair) ∙ tail.1, tail.2)
-
-  iteration : (xs : List ℕ) (old : Parser) (d : ℕ) (initial : Seq) (mid : Parser) (v : Step)
-      (new : Parser) (out : Answer) → Exact xs old mid initial.end d v →
-      Passed (After xs d initial mid new out) out new mid v → Live xs old d initial new out
-  iteration xs old d initial mid v new out call pass src s b q bytes st budget init =
-      let p = coe 0 1 (j. Passed (After xs (budget j) (init j) mid new out) out new mid v) pass in
-      let a = chain (matches pair_code) code (resume src b q) (view ids) project_pairs mid new out
-          (After xs (count b) (project_pairs q) mid new out) (comma_g k src s q.end b) v
-          (call src s q.end b bytes st (λ j. (init j).end) budget) p (next src b q xs mid new out bytes) in
-      (a.0, start src s b k q ∙ pair-loop-unfold k src s b q ∙ a.1, a.2)
+  abbrev program : Program
+  program = (comma_g k, (λ src s b. repeat src s b k), (λ src s b. loop src s b k),
+      (λ j src s b q. start src s b k q j), (λ j src s b q. pair-loop-unfold k src s b q j))
 
 abbrev pub Repeat : Domain → List ℕ → Parser → ℕ → Mode → Seq → Parser → Answer → Type 0
 Repeat C xs old d w q new out = (k : PairItem) → w ≡ mode k →
-    Remaining k (Single C) xs old q.end d → Live k xs old d q new out
+    Remaining k (Single C) xs old q.end d → Live (program k) xs old d q new out
 
 mod _ (C : Domain) (xs : List ℕ) (old : Parser) (d : ℕ) (w : Mode) (seed : Seq) where
   abbrev pub Track : Parser → Seq → Type 0
@@ -167,13 +62,13 @@ mod _ (C : Domain) (xs : List ℕ) (old : Parser) (d : ℕ) (w : Mode) (seed : S
         let hit = subst (Exact k xs mid after q.end d) ok call in
         let rest : Remaining k (Single C) xs after h.end d = λ n. (ready (suc n)).1 after h hit more in
         let later = tail k tag (subst (λ j. Remaining k (Single C) xs after j d) (sym added.2) rest) in
-        iteration k xs mid d q after v new out call
-            (subst (Passed (After k xs d q after new out) out new after) (sym ok) (inr (u, more, added, later))))
+        iteration (program k) xs mid d q after v new out call
+            (subst (Passed (After (program k) xs d q after new out) out new after) (sym ok) (inr (u, more, added, later))))
 
   pub end_pattern_pairs : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : Step) →
       Track mid q → Child C xs mid after q.end d w v →
-      ((k : PairItem) → Outcome after new out (After k xs d q after new out) v) →
+      ((k : PairItem) → Outcome after new out (After (program k) xs d q after new out) v) →
       Repeat C xs old d w seed new out
   end_pattern_pairs new out mid q after v track child stop = track new out (λ k tag ready.
-      iteration k xs mid d q after v new out (comma_model k C xs mid after q.end d w v child tag (ready 1).0)
-          (passed after new out (After k xs d q after new out) v (stop k)))
+      iteration (program k) xs mid d q after v new out (comma_model k C xs mid after q.end d w v child tag (ready 1).0)
+          (passed after new out (After (program k) xs d q after new out) v (stop k)))

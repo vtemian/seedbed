@@ -1,0 +1,154 @@
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-push, Aeneas-Std-alloc-vec-Vec as Vec,
+    Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.SeedbedPython.Types use closed-b26375005190 as Run, closed-14ec91493758 as run_code,
+    seedbed_python-parser-display-PairSequence as Gather, seedbed_python-parser-display-PairSequence-coded as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code, append_room, vector_size, max64
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.ArgumentValues use optional
+from Rattle.seedbed_python.specs.Guarded use Plan, depth
+from Rattle.seedbed_python.specs.Series use prefix, matches, view, followed, done
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Projection use parser-display-PairSequence as project_pairs
+from Rattle.seedbed_python.specs.Extend use code as vec_code
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Steps use Agrees, attempt, chain, Passed
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result, Option, Some, None, Ok, length, [], ◌∷◌, ◌++◌, ◌⊎◌, inl, inr
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Seq : Type 0
+Seq = rt.parser-display-PairSequence
+
+abbrev pub Pair : Type 0
+Pair = Maybe Word × Word
+
+abbrev pub pair : Coded Pair
+pair = Prod-coded (Maybe Word) ⦃cα = optional⦄ Word ⦃cβ = word_code⦄
+
+abbrev pub Ids : Type 0
+Ids = Option rt.tree-NodeId × rt.tree-NodeId
+
+abbrev pub ids : Pair → Ids
+ids z = (project.optional project.tree-NodeId z.0, project.tree-NodeId z.1)
+
+abbrev pub Out : Type 0
+Out = Result (Option (rt.parser-Hit Ids)) rt.error-ParseError
+
+abbrev pub Proof : Type 1
+Proof = List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+
+abbrev pub Rule : Type 0
+Rule = PairFnT Pair ⦃cT = pair⦄
+
+abbrev pub entry : Plan word_code project.tree-NodeId → Plan word_code project.tree-NodeId → Plan pair ids
+entry key value = depth pair ids (followed pair ids word_code project.tree-NodeId key (λ x.
+    prefix pair ids model.TokenKind-colon-con (followed pair ids word_code project.tree-NodeId value
+        (λ y. done pair ids (some x, y)))))
+
+abbrev pub Hit : Type 0
+Hit = rt.parser-Hit Ids
+
+abbrev pub Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+abbrev keys : Coded (Vec (Maybe Word))
+keys = Vec-coded ⦃cα = optional⦄
+
+abbrev kept : Seq → Parser → Parser → Answer → Type 0
+kept q mid new out = (out ≡ Ok q) × (new ≡ mid)
+
+abbrev pub Added : Seq → Hit → Seq → Type 0
+Added q z next = (next.keys ≡ q.keys ++ [ z.value.0 ]) × (next.values ≡ q.values ++ [ z.value.1 ]) ×
+    (next.end ≡ z.end) × (length q.keys < 18446744073709551615) × (length q.values < 18446744073709551615)
+
+abbrev Found : Type 0
+Found = model.seedbed_python-parser-Hit Pair
+
+abbrev pub Loop : Type 0
+Loop = Bytes → model.Parser → Count → Gather → Run
+
+mod _ (loop : Loop) (src : Bytes) (b : Count) (q : Gather) where
+  abbrev stop : model.Parser → Run
+  stop s = returned ⦃cα = run_code⦄ (success q, s)
+
+  abbrev append : model.Parser → Found → Run
+  append s h = bind ⦃cα = keys⦄ ⦃cβ = run_code⦄ (Vec-push ⦃cα = optional⦄ q.keys h.value.0)
+      (λ keys. bind ⦃cα = vec_code⦄ ⦃cβ = run_code⦄ (Vec-push ⦃cα = word_code⦄ q.values h.value.1)
+          (λ ids. loop src s b record { keys = keys; values = ids; end = h.end }))
+
+  abbrev resume : Maybe Found → model.Parser → Run
+  resume x s = elim x [
+    | none ↦ stop s
+    | some z ↦ ite (Nat-Ltᵖ (count q.end) (count z.end)) ⦃h = Nat-dec_lt (count q.end) (count z.end)⦄
+        (append s z) (stop s)
+  ]
+
+abbrev pub unroll : Rule → Loop → Loop
+unroll f loop src s b q = attempt (matches pair) code (resume loop src b q) (f src s q.end b)
+
+abbrev pub Program : Type 0
+Program = (f : Rule) × (start : Loop) × (go : Loop) × (start ≡ go) × (go ≡ unroll f go)
+
+mod _ (prog : Program) where
+  abbrev pub Live : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+  Live xs old d initial new out = (src : Bytes) (s : model.Parser) (depth : Count) (q : Gather) →
+      xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count depth → initial ≡ project_pairs q →
+      Agrees code project_pairs (prog.1 src s depth q) out new
+
+  abbrev pub After : List ℕ → ℕ → Seq → Parser → Parser → Answer → Option Hit → Type 0
+  After xs d q mid new out None = kept q mid new out
+  After xs d q mid new out (Some z) = ((z.end ≤ q.end) × kept q mid new out) ⊎
+      ((next : Seq) × (q.end < z.end) × Added q z next × Live xs mid d next new out)
+
+  mod _ (src : Bytes) (b : Count) (q : Gather) where
+    next : (xs : List ℕ) (mid new : Parser) (out : Answer) → xs ≡ source src →
+        (x : Maybe Found) (s : model.Parser) → mid ≡ project.parser-Parser s →
+        After xs (count b) (project_pairs q) mid new out (view ids x) → Agrees code project_pairs (resume prog.2 src b q x s) out new
+    next xs mid new out bytes none s same h = ((success q, s), refl, λ j. (h.0 j, (h.1 ∙ same) j))
+    next xs mid new out bytes (some z) s same (inl h) =
+        let i = count q.end in
+        let j = count z.end in
+        ((success q, s), ite-eq_right (Nat-Ltᵖ i j) (Nat-dec_lt i j)
+            (λ lt. absurd (grind only (h.0, from_lt i j lt))) Run (Aeneas-Std-Result-coded ⦃cα = run_code⦄)
+            _ (stop prog.2 src b q s), λ u. (h.1.0 u, (h.1.1 ∙ same) u))
+    next xs mid new out bytes (some z) s same (inr h) =
+        let a = append_room optional (project.optional project.tree-NodeId) q.keys z.value.0
+            (grind only (h.2.3, max64, vector_size optional (project.optional project.tree-NodeId) q.keys)) in
+        let c = append_room word_code project.tree-NodeId q.values z.value.1
+            (grind only (h.2.4, max64, vector_size word_code project.tree-NodeId q.values)) in
+        let pair : Gather = record { keys = a.0; values = c.0; end = z.end } in
+        let tail = h.3 src s b pair bytes same refl
+            (λ j. record { keys = (h.2.0 ∙ a.2) j; values = (h.2.1 ∙ c.2) j; end = h.2.2 j }) in
+        let i = count q.end in
+        let j = count z.end in
+        (tail.0, ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j) (to_lt i j h.1)
+            Run (Aeneas-Std-Result-coded ⦃cα = run_code⦄) (append prog.2 src b q s z) (stop prog.2 src b q s) ∙
+            advance keys run_code _ a.0 _ a.1 ∙ advance vec_code run_code _ c.0 _ c.1 ∙
+            sym (λ u. prog.3 u src s b pair) ∙ tail.1, tail.2)
+
+  pub iteration : (xs : List ℕ) (old : Parser) (d : ℕ) (initial : Seq) (mid : Parser) (v : Out)
+      (new : Parser) (out : Answer) → Model pair ids prog.0 xs old mid initial.end d v →
+      Passed (After xs d initial mid new out) out new mid v → Live xs old d initial new out
+  iteration xs old d initial mid v new out call pass src s b q bytes st budget init =
+      let p = coe 0 1 (j. Passed (After xs (budget j) (init j) mid new out) out new mid v) pass in
+      let a = chain (matches pair) code (resume prog.2 src b q) (view ids) project_pairs mid new out
+          (After xs (count b) (project_pairs q) mid new out) (prog.0 src s q.end b) v
+          (call src s q.end b bytes st (λ j. (init j).end) budget) p (next src b q xs mid new out bytes) in
+      (a.0, (λ u. prog.3 u src s b q) ∙ (λ u. prog.4 u src s b q) ∙ a.1, a.2)
