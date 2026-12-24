@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadSigned
 import Proofs.TypeScript.Parser.FullTypeWord
 import Spec.TypeScript.Full.SignedEval
 open Aeneas Aeneas.Std Result
@@ -41,19 +42,19 @@ theorem record_at_spec {s : full.Parser} {src : Source} {x : token.Token}
     simp [core.result.Result.Insts.CoreOpsTry.branch]
     refine ⟨ext, _, _, _, rfl, ⟨rfl, rfl, rel.2⟩, tokens⟩
 
-theorem signed_tail_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
+theorem signed_tail_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
     (sign : token.Token) (kind : full.Kind) (required : token.TokenKind)
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (pos : Nat) (owner : Rule) (label : String) (value : Full.Node)
-    (hd : full.decodeNode (specSource src) (full.decode (specSource src) s.nodes.val)
+    (hd : full.decodeNode (specSource src.src) (full.decode (specSource src.src) s.nodes.val)
       ⟨sign.span, full.project ctx, kind⟩ = some value)
     (hs : value.span = specSpan sign.span) :
     signed_tail src s (full.project ctx) sign (kind, required) ⦃ r out =>
-      full.AtPost (specSource src) s r out (Full.signedTailReply (specSource src) ctx pos
+      full.AtPost (specSource src.src) s r out (Full.Read.signedTailReply src.spec ctx pos
         owner label (specToken sign) (specTokenKind required) value) ⦄ := by
-  unfold signed_tail Full.signedTailReply
+  unfold signed_tail Full.Read.signedTailReply
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
+  simp only [specGoal, Full.Read.scan] at hi
   rw [hm, show (specToken sign).span.stop = sign.span.stop.val by rfl, ← hi]
   cases item with
   | Err e =>

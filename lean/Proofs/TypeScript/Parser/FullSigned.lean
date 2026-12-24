@@ -17,13 +17,13 @@ private theorem required_kind (readonly : Bool) :
     specTokenKind (required readonly) = Full.modifierRequired readonly := by
   cases readonly <;> rfl
 
-private theorem modifier_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem modifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (readonly : Bool)
     (answer : Initial.Reply Full.Node) (hz : q.depth.val = 0 → answer = .fail .exhausted)
     (hp : ∀ d, q.depth.val = d + 1 →
-      answer = Full.modifierReply (specSource src) ctx q.pos.val readonly) :
-    modifier src s q readonly ⦃ r out => full.AtPost (specSource src) s r out answer ⦄ := by
+      answer = Full.Read.modifierReply src.spec ctx q.pos.val readonly) :
+    modifier src s q readonly ⦃ r out => full.AtPost (specSource src.src) s r out answer ⦄ := by
   unfold modifier
   split
   next =>
@@ -31,16 +31,16 @@ private theorem modifier_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
     exact ⟨.refl h, hz (by scalar_tac)⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hp d hd, Full.modifierReply, hm, hc]
+    rw [hp d hd, Full.Read.modifierReply, hm, hc]
     step as ⟨item, hi⟩
-    simp only [specGoal] at hi
+    simp only [specGoal, Full.Read.scan] at hi
     rw [← hi]
     cases item with
     | Err e =>
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok x =>
-      have hb := primary.scanned_bounds (x := x) hi.symm
+      have hb := reader.scanned_bounds (x := x) hi.symm
       simp only [required_eq, kind_eq, Std.bind_ok, decide_eq_true_eq, specScan, required_kind,
         show specTokenKind .Plus = .plus by rfl, show specTokenKind .Minus = .minus by rfl,
         show specTokenKind x.kind = (specToken x).kind by rfl]
@@ -73,28 +73,46 @@ private theorem modifier_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
       · simp only [ite_eq_right hn, WP.spec_ok]
         exact ⟨.refl h, rfl, rfl⟩
 
+theorem read_optional_modifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_optional_modifier src s q ⦃ r out => full.AtPost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .optional_modifier ctx q.pos.val) ⦄ := by
+  apply modifier_spec src s q ctx hm hc h h32 false
+  · intro hd
+    rw [hd] <;> rfl
+  · intro d hd
+    rw [hd]
+    exact Full.Read.run_optional_modifier d
+
 theorem parse_optional_modifier_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_optional_modifier src s q ⦃ r out => full.AtPost (specSource src) s r out
       (Initial.run Full.grammar (specSource src) q.depth.val .optional_modifier ctx q.pos.val) ⦄ := by
-  apply modifier_spec src s q ctx hm hc h h32 false
+  rw [parse_optional_modifier]
+  simpa only [reader.Input.run_plain] using
+    read_optional_modifier_spec ⟨src, none⟩ s q ctx hm hc h h32
+
+theorem read_readonly_modifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_readonly_modifier src s q ⦃ r out => full.AtPost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .readonly_modifier ctx q.pos.val) ⦄ := by
+  apply modifier_spec src s q ctx hm hc h h32 true
   · intro hd
-    simp only [hd, Initial.run, Initial.runFrom_zero]
+    rw [hd] <;> rfl
   · intro d hd
     rw [hd]
-    exact Full.run_optional_modifier d
+    exact Full.Read.run_readonly_modifier d
 
 theorem parse_readonly_modifier_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_readonly_modifier src s q ⦃ r out => full.AtPost (specSource src) s r out
       (Initial.run Full.grammar (specSource src) q.depth.val .readonly_modifier ctx q.pos.val) ⦄ := by
-  apply modifier_spec src s q ctx hm hc h h32 true
-  · intro hd
-    simp only [hd, Initial.run, Initial.runFrom_zero]
-  · intro d hd
-    rw [hd]
-    exact Full.run_readonly_modifier d
+  rw [parse_readonly_modifier]
+  simpa only [reader.Input.run_plain] using
+    read_readonly_modifier_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.signed
