@@ -38,6 +38,19 @@ theorem emit_spec (h : Ready src s t tail.head ctx scope kind pos first)
       simp only [node, fields, h.context, full.resolveFunctionDeclaration, hn, ts, params, ht, hb]
       rfl
     · rfl
+  | classConstructor =>
+    cases out
+    let fields : full.ObjectBody := ⟨tail.head.types, tail.parameters, ty, body⟩
+    let node : full.Node := ⟨⟨tail.head.key.start, pos⟩, tail.head.key.q.context, .Constructor fields⟩
+    have eq : emit t tail ty body pos = publish t node := by
+      simp only [emit, he]
+      rfl
+    rw [eq]
+    apply h.emit _ _ rfl
+    · rw [full.decodeNode, ite_eq_left ⟨h.lo, hi⟩]
+      simp only [node, fields, h.context, full.resolveConstructor, ts, params, ht, hb]
+      rfl
+    · rfl
   | @accessor getter ms mods kw id key hm hk hs =>
     cases out
     unfold full.Means at hk

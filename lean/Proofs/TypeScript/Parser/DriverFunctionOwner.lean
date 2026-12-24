@@ -52,6 +52,8 @@ inductive Owner.Valid (src : Source) (t : full.Parser) (ctx : Initial.Context) (
       {n : Option Full.Node} (hn : full.resolveOptional (full.decode src t.nodes.val) id = some n) :
       Valid src t ctx start (.Expression pos modifier star id)
         (expressed ctx pos start modifier star n)
+  | classConstructor : Valid src t ctx start .Constructor
+      (fun ts ps ty => .declaration (Full.Node.classConstructor ctx start.val ts ps ty))
   | accessor {getter : Bool} {ms : Option full.Items} {mods : Option (Initial.Items Full.Node)}
       {kw : Token} {id : full.NodeId} {key : Full.Node}
       (hm : full.resolveOptionalItems src (full.decode src t.nodes.val) ms = some mods)
@@ -91,6 +93,7 @@ theorem Owner.Valid.grow (h : Owner.Valid src s ctx start owner build)
   cases h with
   | declaration hn => exact .declaration (arrow.optional_grow hn hp)
   | expression hn => exact .expression (arrow.optional_grow hn hp)
+  | classConstructor => exact .classConstructor
   | accessor hm hk hs => exact .accessor (full.resolveOptionalItems_grow hm hp) (hk.grow hp) hs
   | method hm hk => exact .method (full.resolveOptionalItems_grow hm hp) (hk.grow hp)
 
