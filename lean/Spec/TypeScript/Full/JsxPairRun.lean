@@ -68,9 +68,9 @@ private theorem jsxScoped {scope : α → Scope} {a : Body r α} {b : Body r β}
     cases h : Doc.eval src.entry src.bytes call (ctx.enter (scope x)) q b <;> simp [h, bindReply, Derivation.append]
 
 private theorem jsxPairTail (head : Node) :
-    bindReply (Doc.eval src.entry src.bytes call (ctx.enter (jsxChildScope (src, head))) pos jsxElementTail)
-      (jsxJoined src ctx head) = jsxAfterOpen src ctx call head pos := by
-  rw [jsxElementTail_result, jsxAfterOpen]
+    bindReply (Doc.eval src.entry src.bytes call (ctx.enter (jsxChildScope (src.bytes, head))) pos jsxElementTail)
+      (jsxJoined src.bytes ctx head) = jsxAfterOpen src.bytes ctx call head pos := by
+  rw [jsxElementTail_result (src := src), jsxAfterOpen]
   split
   · rw [bindReply_pure]; rfl
   simp only [Doc.eval_map, Doc.eval_seq, Doc.eval_ref, Doc.eval_opt, bindReply_assoc, bindReply_pure]
@@ -81,7 +81,7 @@ theorem run_incremental_jsx_element (d : Nat) (on : extra .jsx_element = true) :
       if ctx.mode = .tsx then
         let read := Read.run (incremental extra) src d
         markReply .jsx_element "tag" pos
-          (bindReply (read .jsx_opening_element ctx pos) (jsxAfterOpen src ctx read))
+          (bindReply (read .jsx_opening_element ctx pos) (jsxAfterOpen src.bytes ctx read))
       else .fail .miss := by
   rw [Read.incremental_step (body := jsxElement) on rfl (by decide), Read.eval]
   change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos jsxElement = _
@@ -89,11 +89,11 @@ theorem run_incremental_jsx_element (d : Nat) (on : extra .jsx_element = true) :
   by_cases hm : ctx.mode = .tsx
   case neg => simp [enabled, Rule.alts, group, hm]
   rw [ite_eq_left (by simp [enabled, Rule.alts, group, hm]), ite_eq_left hm]
-  simp only [Doc.eval_importMap, jsxValidate, jsxScoped, Doc.eval_seq, Doc.eval_source, Doc.eval_ref,
+  simp only [Doc.eval_importMap, jsxValidate (src := src), jsxScoped (src := src), Doc.eval_seq, Doc.eval_source, Doc.eval_ref,
     bindReply_assoc, bindReply_pure]
   congr 2
   funext head q
-  exact jsxPairTail head
+  exact jsxPairTail (src := src) head
 
 theorem run_incremental_jsx_fragment (d : Nat) (on : extra .jsx_fragment = true) :
     Read.run (incremental extra) src (d + 1) .jsx_fragment ctx pos =
