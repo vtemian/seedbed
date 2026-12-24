@@ -34,7 +34,6 @@ use Rattle.seedbed_python.specs.NodeRun as run
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.PassStatements use start
-from Rattle.seedbed_python.specs.PieceRuns use f_middle, t_middle
 from Rattle.seedbed_python.specs.PrefixHas use Has as Raw
 from Rattle.seedbed_python.specs.Repeat use Compare as Repeated
 from Rattle.seedbed_python.specs.RepeatStep use Program
@@ -43,7 +42,7 @@ from Rattle.seedbed_python.specs.SingleNode use Cases, select, read, scan
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
-from Rattle.seedbed_python.specs.StringPieces use Input
+from Rattle.seedbed_python.specs.StringPieces use Input, f_middle, t_middle
 from Rattle.seedbed_python.specs.TokenChoice use choose
 from RattleGenerated.Prelude use List, Ok, Err, Some
 from native.List use get_elem?, get_elem?-eq-none
@@ -113,13 +112,13 @@ Tail = (op : Bytes → Count → model.Sequence → model.Parser → Run match_c
         (src : Bytes) (p : Count) (q : model.Sequence) (s : model.Parser) → xs ≡ source src → i ≡ count p →
         v ≡ project.parser-Sequence q → mid ≡ project.parser-Parser s → Agrees match_code hit (op src p q s) r new)
 
-mod _ (tail : Tail) (opening : model.TokenKind) (loop : Program) where
+mod _ (tail : Tail) (opening : model.TokenKind) (loop : Program) (P : Domain) where
   abbrev raw : Rule
   raw src s p d = read s p opening (λ j. attempt model.Sequence-coded match_code (tail.0 src p)
       (loop.1 src s d (record { items = empty; end = j })))
 
   abbrev Need : Domain
-  Need xs old i d = Has old.tokens i (project.token-TokenKind opening) → run.Input loop Input xs old (i + 1) d
+  Need xs old i d = Has old.tokens i (project.token-TokenKind opening) → run.Input loop P xs old (i + 1) d
 
   abbrev Branch : Evidence
   Branch xs old new i d r = Need xs old i d → Cases old new i (project.token-TokenKind opening) r
@@ -137,14 +136,14 @@ mod _ (tail : Tail) (opening : model.TokenKind) (loop : Program) where
             (tail.1 xs a.0 new i r) (loop.1 src s b seed) a.1 call a.3
             (λ q t state done. tail.2 xs a.0 new i r _ done src p q t bytes pos refl state)))
 
-abbrev display : Kind → model.TokenKind → model.TokenKind → Program → Node
+abbrev display : Kind → model.TokenKind → model.TokenKind → Program → Domain → Node
 display k stop = sequence (close k stop, End k stop, complete k stop)
 
 abbrev f : Node
-f = depth word_code project.tree-NodeId (display joined fe fs f_middle)
+f = depth word_code project.tree-NodeId (display joined fe fs f_middle Input)
 
 abbrev t : Node
-t = display template te ts t_middle
+t = display template te ts t_middle Input
 
 abbrev parsed : Node
 parsed = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId tstring-raw t.1)

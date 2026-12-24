@@ -30,7 +30,7 @@ from Rattle.seedbed_python.specs.NameActions use Conversion
 from Rattle.seedbed_python.specs.NodeText use Interpolation as Text
 from Rattle.seedbed_python.specs.OptionalChild use optional
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.PieceRuns use f_format, t_format
+from Rattle.seedbed_python.specs.StringPieces use Input, f_format, t_format
 from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Series use capture, followed, prefix
 from Rattle.seedbed_python.specs.SingleNode use Cases, select
@@ -123,36 +123,36 @@ plan t spec =
           marker (λ b. option conversion (λ c. option spec (λ z.
             close p e (record { value = x; debug = b; conversion = c; format = z }) t))))))))
 
-abbrev pub f : Node
-f = plan false (leaf word_code project.tree-NodeId parse-fstring_full_format_spec (format f_format).1)
+abbrev pub f : Domain → Node
+f P = plan false (leaf word_code project.tree-NodeId parse-fstring_full_format_spec (format f_format P).1)
 
-abbrev spec : Node
-spec = leaf word_code project.tree-NodeId parse-tstring_full_format_spec (format t_format).1
+abbrev spec : Domain → Node
+spec P = leaf word_code project.tree-NodeId parse-tstring_full_format_spec (format t_format P).1
 
-abbrev pub t : Node
-t = plan true spec
+abbrev pub t : Domain → Node
+t P = plan true (spec P)
 
-abbrev pub inner : Node
-inner = plan false spec
+abbrev pub inner : Domain → Node
+inner P = plan false (spec P)
 
 abbrev pub Formatted : Evidence
-Formatted = Claim word_code project.tree-NodeId field f.1
+Formatted = Claim word_code project.tree-NodeId field (f Input).1
 
 abbrev pub Interpolation : Evidence
-Interpolation = Claim word_code project.tree-NodeId interpolation t.1
+Interpolation = Claim word_code project.tree-NodeId interpolation (t Input).1
 
 abbrev pub Nested : Evidence
-Nested = Claim word_code project.tree-NodeId nested inner.1
+Nested = Claim word_code project.tree-NodeId nested (inner Input).1
 
 mod _ (g : Node) (E : Evidence) where
   abbrev Compare : Type 0
   Compare = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) → g.2 xs old new i d r → E xs old new i d r
 
-pub replacement_model : Compare f Formatted
-replacement_model = prove word_code project.tree-NodeId field f parse-fstring_replacement_field-eq
+pub replacement_model : Compare (f Input) Formatted
+replacement_model = prove word_code project.tree-NodeId field (f Input) parse-fstring_replacement_field-eq
 
-pub interpolation_field_model : Compare t Interpolation
-interpolation_field_model = prove word_code project.tree-NodeId interpolation t parse-tstring_replacement_field-eq
+pub interpolation_field_model : Compare (t Input) Interpolation
+interpolation_field_model = prove word_code project.tree-NodeId interpolation (t Input) parse-tstring_replacement_field-eq
 
-pub nested_format_model : Compare inner Nested
-nested_format_model = prove word_code project.tree-NodeId nested inner parse-tstring-format_spec_replacement_field-eq
+pub nested_format_model : Compare (inner Input) Nested
+nested_format_model = prove word_code project.tree-NodeId nested (inner Input) parse-tstring-format_spec_replacement_field-eq

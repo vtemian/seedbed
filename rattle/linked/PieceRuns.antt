@@ -1,13 +1,4 @@
 from Prim.Native.Nat use ℕ, ◌<◌
-from ml.Proofs.Parser.TotalA use repeat-fstring_middle-eq_def, repeat-tstring_middle-eq_def,
-    repeat-format_spec-eq_def, repeat-tstring-format_spec-eq_def
-from ml.SeedbedPython.FunsPart023 use parse-tstring-format_spec
-from ml.SeedbedPython.FunsPart024 use parse-fstring_middle, parse-tstring_middle, parse-fstring-format_spec,
-    repeat-fstring_middle, repeat-fstring_middle_loop, repeat-fstring_middle_loop-eq_def,
-    repeat-tstring_middle, repeat-tstring_middle_loop, repeat-tstring_middle_loop-eq_def,
-    repeat-format_spec, repeat-format_spec_loop, repeat-format_spec_loop-eq_def,
-    repeat-tstring-format_spec, repeat-tstring-format_spec_loop, repeat-tstring-format_spec_loop-eq_def
-use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
 from Rattle.seedbed_python.specs.Actions use NativeStep
@@ -18,7 +9,7 @@ from Rattle.seedbed_python.specs.Guarded use Claim
 use Rattle.seedbed_python.specs.NodeRun as run
 from Rattle.seedbed_python.specs.Repeat use Exit
 from Rattle.seedbed_python.specs.RepeatStep use Program
-from Rattle.seedbed_python.specs.StringPieces use Input
+from Rattle.seedbed_python.specs.StringPieces use Input, f_middle, t_middle, f_format, t_format
 from RattleGenerated.Prelude use Ok, Some, List, length, ◌++◌, ◌∷◌, []
 from std.Path use ◌≡◌
 
@@ -45,11 +36,6 @@ Invariant = List ℕ → Parser → ℕ → Seq → Parser → Seq → Type 0
 abbrev Result : Type 1
 Result = List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
 
-abbrev pub f_middle : Program
-f_middle = (parse-fstring_middle, repeat-fstring_middle, repeat-fstring_middle_loop,
-    λ j src s b q. repeat-fstring_middle-eq_def src s b q j,
-    λ j src s b q. repeat-fstring_middle_loop-eq_def src s b q j)
-
 abbrev pub TrackFMiddle : Invariant
 TrackFMiddle = run.Track f_middle Input
 
@@ -64,11 +50,6 @@ keep_f_middle = run.keep_run f_middle Input
 
 pub end_f_middle : End f_middle
 end_f_middle = run.end_run f_middle Input
-
-abbrev pub t_middle : Program
-t_middle = (parse-tstring_middle, repeat-tstring_middle, repeat-tstring_middle_loop,
-    λ j src s b q. repeat-tstring_middle-eq_def src s b q j,
-    λ j src s b q. repeat-tstring_middle_loop-eq_def src s b q j)
 
 abbrev pub TrackTMiddle : Invariant
 TrackTMiddle = run.Track t_middle Input
@@ -85,11 +66,6 @@ keep_t_middle = run.keep_run t_middle Input
 pub end_t_middle : End t_middle
 end_t_middle = run.end_run t_middle Input
 
-abbrev pub f_format : Program
-f_format = (parse-fstring-format_spec, repeat-format_spec, repeat-format_spec_loop,
-    λ j src s b q. repeat-format_spec-eq_def src s b q j,
-    λ j src s b q. repeat-format_spec_loop-eq_def src s b q j)
-
 abbrev pub TrackFFormat : Invariant
 TrackFFormat = run.Track f_format Input
 
@@ -104,11 +80,6 @@ keep_f_format = run.keep_run f_format Input
 
 pub end_f_format : End f_format
 end_f_format = run.end_run f_format Input
-
-abbrev pub t_format : Program
-t_format = (parse-tstring-format_spec, repeat-tstring-format_spec, repeat-tstring-format_spec_loop,
-    λ j src s b q. repeat-tstring-format_spec-eq_def src s b q j,
-    λ j src s b q. repeat-tstring-format_spec_loop-eq_def src s b q j)
 
 abbrev pub TrackTFormat : Invariant
 TrackTFormat = run.Track t_format Input
