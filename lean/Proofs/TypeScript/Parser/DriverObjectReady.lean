@@ -7,19 +7,19 @@ namespace seedbed_typescript.parser.driver.object_entry
 
 open Spec.TypeScript
 
-abbrev call (src : Slice U8) (q : full.Request) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+abbrev call (src : reader.Input) (q : full.Request) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
 
-abbrev Nodes (src : Slice U8) (s : full.Parser) (q : full.Request) (a : Initial.Reply Full.Node) :=
+abbrev Nodes (src : reader.Input) (s : full.Parser) (q : full.Request) (a : Initial.Reply Full.Node) :=
   Delivers src (q.depth.val + 1) (nodePost src s a)
 
-abbrev Data (src : Slice U8) (s : full.Parser) (q : full.Request) (pos : Nat)
+abbrev Data (src : reader.Input) (s : full.Parser) (q : full.Request) (pos : Nat)
     (a : Initial.Reply Full.Node) :=
   Delivers src (q.depth.val + 1) (cursorPost src pos s a)
 
 abbrev Modifiers := Option (Initial.Items Full.Node)
 
-structure Ready (src : Slice U8) (s t : full.Parser) (q : full.Request) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : q.context = full.project ctx
@@ -29,14 +29,14 @@ structure Ready (src : Slice U8) (s t : full.Parser) (q : full.Request) (ctx : I
   ext : full.Extends s t
   tokens : groups.recorded s t first
 
-def Lower (src : Source) (ctx : Initial.Context) (start : Usize) (pos : Nat) : Prop :=
+def Lower (src : Full.Read.Input) (ctx : Initial.Context) (start : Usize) (pos : Nat) : Prop :=
   start.val ≤ pos ∨ ∃ x : token.Token,
-    Initial.scan src pos .normal ctx.mode = .ok (specToken x) ∧ start = x.span.start
+    Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok (specToken x) ∧ start = x.span.start
 
 def Mods (src : Source) (t : full.Parser) (ms : Option full.Items) (mods : Modifiers) :=
   full.resolveOptionalItems src (full.decode src t.nodes.val) ms = some mods
 
-variable {src : Slice U8} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {first tr : Initial.Derivation} {start : Usize} {stop : Nat} {value : Full.Node}
   {ms : Option full.Items} {mods : Modifiers}
 
@@ -55,23 +55,23 @@ theorem Ready.atPos (h : Ready src s t q ctx first) (pos : Usize) :
     Ready src s t {q with pos} ctx first :=
   ⟨h.mode, h.context, h.valid, h.wide, h.children, h.ext, h.tokens⟩
 
-theorem Mods.grow (h : Mods (specSource src) t ms mods) (more : full.Extends t u) :
-    Mods (specSource src) u ms mods :=
+theorem Mods.grow (h : Mods src.spec t ms mods) (more : full.Extends t u) :
+    Mods src.spec u ms mods :=
   full.resolveOptionalItems_grow h more.2.2.1
 
-theorem Lower.named (h : Lower (specSource src) ctx start q.pos.val)
+theorem Lower.named (h : Lower src.spec ctx start q.pos.val)
     (hit : call src q .property_name ctx q.pos.val = .hit value stop tr) :
     start.val ≤ stop := by
   rcases h with lo | ⟨x, scan, rfl⟩
-  · exact lo.trans (Initial.run_hit_le hit)
-  exact (primary.scanned_bounds (x := x) scan).1.trans (Full.objectName_bound scan hit)
+  · exact lo.trans (Full.Read.run_hit_le hit)
+  exact (reader.scanned_bounds (x := x) scan).1.trans (Full.objectName_bound scan hit)
 
-theorem Lower.reference (h : Lower (specSource src) ctx start q.pos.val)
+theorem Lower.reference (h : Lower src.spec ctx start q.pos.val)
     (hit : call src q .identifier_reference ctx q.pos.val = .hit value stop tr) :
     start.val ≤ stop := by
   rcases h with lo | ⟨x, scan, rfl⟩
-  · exact lo.trans (Initial.run_hit_le hit)
-  exact (primary.scanned_bounds (x := x) scan).1.trans (Full.objectReference_bound scan hit)
+  · exact lo.trans (Full.Read.run_hit_le hit)
+  exact (reader.scanned_bounds (x := x) scan).1.trans (Full.objectReference_bound scan hit)
 
 theorem rollback_node (h : s.log.Valid) (ext : full.Extends s t) {depth : Nat} :
     paren_arrow.rollback t s.log.live ⦃ next u =>

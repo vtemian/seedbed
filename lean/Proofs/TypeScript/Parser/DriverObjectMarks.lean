@@ -13,9 +13,9 @@ abbrev symbol (ctx : Initial.Context) (k : token.TokenKind) : Option text.Span �
   if specTokenKind k = .question then full.objectQuestion (full.project ctx)
   else full.objectBang (full.project ctx)
 
-def nextMarker (src : Source) (ctx : Initial.Context) (pos : Nat)
+def nextMarker (src : Full.Read.Input) (ctx : Initial.Context) (pos : Nat)
     (k : token.TokenKind) (enabled : Bool) : Initial.Reply (Option Full.Node) :=
-  match Initial.scan src pos .normal ctx.mode with
+  match Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if enabled && t.kind == specTokenKind k then
@@ -24,19 +24,19 @@ def nextMarker (src : Source) (ctx : Initial.Context) (pos : Nat)
       .hit (some value) t.span.stop {tokens := [t]}
     else .hit none pos {}
 
-theorem marker_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (k : token.TokenKind)
+theorem marker_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (k : token.TokenKind)
     (enabled : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
-    (h : s.log.Valid) (bound : pos.val ≤ (specSource src).length) :
+    (h : s.log.Valid) (bound : pos.val ≤ src.spec.bytes.length) :
     marker src s pos k enabled ⦃ r out =>
       full.Extends s out ∧
       match r with
-      | .Err e => e ≠ .Miss ∧ full.FailurePost s out e (nextMarker (specSource src) ctx pos.val k enabled)
+      | .Err e => e ≠ .Miss ∧ full.FailurePost s out e (nextMarker src.spec ctx pos.val k enabled)
       | .Ok pair =>
-        ∃ tr, nextMarker (specSource src) ctx pos.val k enabled =
+        ∃ tr, nextMarker src.spec ctx pos.val k enabled =
           .hit (symbol ctx k pair.1) pair.2.val tr ∧ pos.val ≤ pair.2.val ∧
-          pair.2.val ≤ (specSource src).length ∧ groups.recorded s out tr ⦄ := by
+          pair.2.val ≤ src.spec.bytes.length ∧ groups.recorded s out tr ⦄ := by
   rw [marker, nextMarker]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -45,7 +45,7 @@ theorem marker_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (k : token.
     erw [WP.spec_ok]
     exact ⟨.refl h, (by intro bad; cases bad), rfl⟩
   | Ok x =>
-    have bounds := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds
+    have bounds := (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds
     simp only [specScan, kind_eq, Std.bind_ok, show (specToken x).kind = specTokenKind x.kind by rfl]
     by_cases accept : (enabled && specTokenKind x.kind == specTokenKind k) = true
     case neg =>
@@ -72,32 +72,32 @@ theorem marker_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (k : token.
 abbrev fields (ctx : Initial.Context) (m : Marks) :=
   (full.objectQuestion (full.project ctx) m.question, full.objectBang (full.project ctx) m.bang)
 
-variable {src : Slice U8} {s : full.Parser} {pos : Usize} {b : Bool} {ctx : Initial.Context}
+variable {src : reader.Input} {s : full.Parser} {pos : Usize} {b : Bool} {ctx : Initial.Context}
 
 private theorem marks_eq :
-    Full.objectMarks (specSource src) ctx pos.val b =
-      Initial.bindReply (nextMarker (specSource src) ctx pos.val .Question true) fun question p =>
-        Initial.bindReply (nextMarker (specSource src) ctx p .Bang b) fun bang q =>
+    Full.objectMarks src.spec ctx pos.val b =
+      Initial.bindReply (nextMarker src.spec ctx pos.val .Question true) fun question p =>
+        Initial.bindReply (nextMarker src.spec ctx p .Bang b) fun bang q =>
           .hit (question, bang) q {} := by
-  have q : nextMarker (specSource src) ctx pos.val .Question true =
-      Full.objectQuestion (specSource src) ctx pos.val := by
+  have q : nextMarker src.spec ctx pos.val .Question true =
+      Full.objectQuestion src.spec ctx pos.val := by
     unfold nextMarker Full.objectQuestion
-    cases Initial.scan (specSource src) pos.val .normal ctx.mode with
+    cases Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal with
     | error => rfl
     | ok x => simp [show specTokenKind .Question = .question by rfl]
   rw [Full.objectMarks, q]
   rfl
 
-theorem read_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (b : Bool) (ctx : Initial.Context)
+theorem read_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (b : Bool) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid)
-    (bound : pos.val ≤ (specSource src).length) :
+    (bound : pos.val ≤ src.spec.bytes.length) :
     read src s pos b ⦃ r out =>
       full.Extends s out ∧
       match r with
-      | .Err e => e ≠ .Miss ∧ full.FailurePost s out e (Full.objectMarks (specSource src) ctx pos.val b)
-      | .Ok m => ∃ tr, Full.objectMarks (specSource src) ctx pos.val b =
+      | .Err e => e ≠ .Miss ∧ full.FailurePost s out e (Full.objectMarks src.spec ctx pos.val b)
+      | .Ok m => ∃ tr, Full.objectMarks src.spec ctx pos.val b =
           .hit (fields ctx m) m.pos.val tr ∧ pos.val ≤ m.pos.val ∧
-          m.pos.val ≤ (specSource src).length ∧ groups.recorded s out tr ⦄ := by
+          m.pos.val ≤ src.spec.bytes.length ∧ groups.recorded s out tr ⦄ := by
   rw [read, marks_eq]
   apply WP.spec_bind (marker_spec src s pos .Question true ctx hm h bound)
   rintro ⟨r, t⟩ ⟨ext, result⟩

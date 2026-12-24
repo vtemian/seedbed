@@ -14,7 +14,7 @@ inductive Groups (src : Source) (t : full.Parser) (pos : Nat) :
       (bound : p ≤ pos) :
       Groups src t pos (some items) (some v)
 
-variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {mods : Modifiers} {ms : Option full.Items} {first : Initial.Derivation} {start : Usize}
 
 theorem Groups.resolve {src : Source} {pos : Nat} (h : Groups src t pos ms mods) :
@@ -24,7 +24,7 @@ theorem Groups.resolve {src : Source} {pos : Nat} (h : Groups src t pos ms mods)
   | some rel => exact Option.map_eq_some_iff.mpr ⟨_, rel.2, rfl⟩
 
 theorem async_eq (hc : q.context = full.project ctx)
-    (groups : Groups (specSource src) t q.pos.val ms mods) :
+    (groups : Groups src.spec t q.pos.val ms mods) :
     is_async t q ms = ok (Full.methodAsync ctx mods) := by
   simp only [is_async, hc, full.project, Full.methodAsync]
   cases ctx.flags.classMember with
@@ -35,24 +35,24 @@ theorem async_eq (hc : q.context = full.project ctx)
     | some rel => exact groups_static.async_spec rel
 
 private theorem star_low {x : token.Token}
-    (low : Lower (specSource src) ctx start q.pos.val)
-    (hit : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken x)) :
+    (low : Lower src.spec ctx start q.pos.val)
+    (hit : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken x)) :
     start.val ≤ x.span.stop.val := by
   rcases low with lo | ⟨first, eq, rfl⟩
-  · exact lo.trans (Initial.scan_valid hit).1.1.bounds.1
+  · exact lo.trans (reader.scan_valid hit).1.1.bounds.1
   rw [hit] at eq
   have same := congrArg (fun r : Token => r.span.start) (ScanResult.ok.inj eq)
   exact (show first.span.start.val = x.span.start.val from same.symm).le.trans
-    (primary.scanned_bounds (x := x) hit).1
+    (reader.scanned_bounds (x := x) hit).1
 
 theorem method_spec (h : Ready src s t q ctx first)
-    (groups : Groups (specSource src) t q.pos.val ms mods)
-    (low : Lower (specSource src) ctx start q.pos.val) (pos : Nat) :
+    (groups : Groups src.spec t q.pos.val ms mods)
+    (low : Lower src.spec ctx start q.pos.val) (pos : Nat) :
     method src t q (s.log.live, start) ms ⦃ next u => Nodes src s q
-      (Full.methodSelected (specSource src) ctx pos q.depth.val (call src q)
+      (Full.methodSelected src.spec ctx pos q.depth.val (call src q)
         start.val mods q.pos.val first) next u ⦄ := by
   simp only [method, async_eq h.context groups, Std.bind_ok, Full.methodSelected, Full.importToken]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
@@ -77,7 +77,7 @@ theorem method_spec (h : Ready src s t q ctx first)
     have more : full.Extends t {t with log} := full.Extends.append_log valid tokens
     have h' := (h.grow more (tr := {tokens := [specToken x]})
       (by simp [driver.groups.recorded, tokens])).atPos x.span.stop
-    have lower : Lower (specSource src) ctx start x.span.stop.val := Or.inl (star_low low hs.symm)
+    have lower : Lower src.spec ctx start x.span.stop.val := Or.inl (star_low low hs.symm)
     exact call_method h' (groups.resolve.grow more) lower (Full.methodAsync ctx mods) (some x.span)
 
 end seedbed_typescript.parser.driver.object_function
