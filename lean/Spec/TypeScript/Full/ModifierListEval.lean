@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
+import Spec.TypeScript.Full.ReadValidity
 import Spec.TypeScript.Full.ModifierEval
 import Spec.TypeScript.Lexical.Trace
 
@@ -52,6 +55,18 @@ private theorem modifier_single {x : Node}
   refine ⟨⟨valid.1.bounds.1, List.forall_mem_cons.mpr ⟨?_, by simp⟩, by simp⟩, rfl⟩
   exact ⟨leading_bound (s := t.span) (ss := t.leading.map Trivia.span) valid.1, width, Nat.le_refl _⟩
 
+private theorem Read.modifier_single {src : Read.Input} {x : Node}
+    (hit : Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos modifier = .hit x stop tr) :
+    ModifierOrder pos stop [x] tr.tokens := by
+  have ordinary : ∀ leaf ∈ modifierKeywords ++ [staticModifier], leaf.token ≠ .eof := by decide +kernel
+  obtain ⟨t, leaf, hs, hm, hk, _, _, he⟩ := Read.modifier_match hit
+  cases he
+  have valid := (Read.scan_valid (src := src) hs).1
+  have ne : t.kind ≠ .eof := hk ▸ ordinary leaf hm
+  have width : t.span.start < t.span.stop := by simpa [ne] using valid.2.2
+  refine ⟨⟨valid.1.bounds.1, List.forall_mem_cons.mpr ⟨?_, by simp⟩, by simp⟩, rfl⟩
+  exact ⟨valid.1.leading, width, Nat.le_refl _⟩
+
 theorem nonStatic_order {r : Rule}
     (steps : Repeated (fun p => eval src (run grammar src (d + 1)) ctx p (nonStaticModifier (r := r)))
       pos xs stop tr) : xs.countP isStaticModifier = 0 ∧ ModifierOrder pos stop xs tr.tokens := by
@@ -73,34 +88,55 @@ theorem nonStatic_order {r : Rule}
         exact ⟨by simp [hn, ih.1], (modifier_single hc).append ih.2⟩
       · contradiction
 
-theorem modifierChunk_hit
-    (hit : eval src (run grammar src (d + 1)) ctx pos modifierChunk = .hit xs stop tr) :
+theorem Read.nonStatic_order {src : Read.Input} {r : Rule}
+    (steps : Repeated (fun p => Doc.eval src.entry src.bytes (Read.run grammar src (d + 1)) ctx p (nonStaticModifier (r := r)))
+      pos xs stop tr) : xs.countP isStaticModifier = 0 ∧ ModifierOrder pos stop xs tr.tokens := by
+  induction steps with
+  | stop => exact ⟨rfl, ⟨Nat.le_refl _, by simp, by simp⟩, rfl⟩
+  | @next p a q first ys last rest step _ _ ih =>
+    obtain ⟨⟨t, _⟩, hp, rfl⟩ := Doc.eval_map_hit.mp step
+    obtain ⟨_, _, _, hg, hc, rfl⟩ := Doc.eval_seq_hit.mp hp
+    cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes p .normal with
+    | error => simp [Doc.eval, hs] at hg
+    | ok token =>
+      rw [Doc.peek_guard _ hs] at hg
+      split at hg
+      next ok =>
+        cases hg
+        change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx p modifier = _ at hc
+        have hn : isStaticModifier a = false := by
+          simpa [isStaticModifier, Read.modifier_static_iff hs hc] using ok
+        exact ⟨by simp [hn, ih.1], (Read.modifier_single hc).append ih.2⟩
+      · contradiction
+
+theorem modifierChunk_hit {src : Read.Input}
+    (hit : Doc.eval src.entry src.bytes (Read.run grammar src (d + 1)) ctx pos modifierChunk = .hit xs stop tr) :
     xs ≠ [] ∧ xs.countP isStaticModifier ≤ 1 ∧ ModifierOrder pos stop xs tr.tokens := by
-  obtain ⟨⟨head, rest⟩, hp, rfl⟩ := eval_map_hit.mp hit
-  obtain ⟨_, _, _, hh, ht, rfl⟩ := eval_seq_hit.mp hp
-  obtain ⟨hz, order⟩ := nonStatic_order (eval_many_hit.mp ht).2
-  change eval src (run grammar src d) ctx pos modifier = _ at hh
-  refine ⟨by simp, ?_, (modifier_single hh).append order⟩
+  obtain ⟨⟨head, rest⟩, hp, rfl⟩ := Doc.eval_map_hit.mp hit
+  obtain ⟨_, _, _, hh, ht, rfl⟩ := Doc.eval_seq_hit.mp hp
+  obtain ⟨hz, order⟩ := Read.nonStatic_order (Doc.eval_many_hit.mp ht).2
+  change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos modifier = _ at hh
+  refine ⟨by simp, ?_, (Read.modifier_single hh).append order⟩
   rw [List.countP_cons, hz]
   split <;> decide
 
-theorem modifierList_hit {items : Items Node}
-    (hit : run grammar src (d + 2) .modifier_list ctx pos = .hit items stop tr) :
+theorem modifierList_hit {src : Read.Input} {items : Items Node}
+    (hit : Read.run grammar src (d + 2) .modifier_list ctx pos = .hit items stop tr) :
     items.span = ⟨pos, stop⟩ ∧ items.trailingComma = false ∧ items.values ≠ [] ∧
       items.values.countP isStaticModifier ≤ 1 ∧ ModifierOrder pos stop items.values tr.tokens := by
-  change eval src (run grammar src (d + 1)) ctx pos modifierList = _ at hit
-  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨_, ⟨first, more⟩, _⟩, hp, rfl⟩ := eval_map_hit.mp hm
-  obtain ⟨_, _, _, ha, h, rfl⟩ := eval_seq_hit.mp hp
-  obtain ⟨_, _, _, hs, hb, rfl⟩ := eval_seq_hit.mp h
-  rw [eval_here] at ha hb
+  change Doc.eval src.entry src.bytes (Read.run grammar src (d + 1)) ctx pos modifierList = _ at hit
+  obtain ⟨_, _, hm, rfl⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨_, ⟨first, more⟩, _⟩, hp, rfl⟩ := Doc.eval_map_hit.mp hm
+  obtain ⟨_, _, _, ha, h, rfl⟩ := Doc.eval_seq_hit.mp hp
+  obtain ⟨_, _, _, hs, hb, rfl⟩ := Doc.eval_seq_hit.mp h
+  rw [Doc.eval_here] at ha hb
   cases ha
   cases hb
   cases more with
   | none =>
-    simpa [Derivation.append] using modifierChunk_hit (eval_suffix_none.mp hs).1
+    simpa [Derivation.append] using modifierChunk_hit (Doc.eval_suffix_none.mp hs).1
   | some rest =>
-    obtain ⟨_, _, _, h1, enabled, h2, rfl⟩ := eval_suffix_some.mp hs
+    obtain ⟨_, _, _, h1, enabled, h2, rfl⟩ := Doc.eval_suffix_some.mp hs
     obtain ⟨hn, _, left⟩ := modifierChunk_hit h1
     obtain ⟨_, hc, right⟩ := modifierChunk_hit h2
     have hz : first.countP isStaticModifier = 0 := by

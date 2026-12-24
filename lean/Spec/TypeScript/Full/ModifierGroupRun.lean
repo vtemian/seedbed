@@ -1,3 +1,7 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadModifierList
+import Spec.TypeScript.Full.ReadStage
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ModifierGroupBounds
 import Spec.TypeScript.Suffix
 
@@ -15,26 +19,26 @@ def groupLast (start pos : Nat) (values : List Node)
   | .fail why => .fail why
   | .hit xs q tr => .hit ⟨⟨start, q⟩, values ++ xs.values, false⟩ q tr
 
-def groupAfterRest (src : Source) (d : Nat) (ctx : Context) (start : Nat)
+def groupAfterRest (src : Read.Input) (d : Nat) (ctx : Context) (start : Nat)
     (seen : Bool) (rest : Reply (Items Node)) : Reply (Items Node) :=
   match rest with
   | .fail why => .fail why
   | .hit xs q tr =>
     if seen then .hit xs q tr
-    else prependReply tr (groupLast start q xs.values (run grammar src d .modifier_list ctx q))
+    else prependReply tr (groupLast start q xs.values (Read.run grammar src d .modifier_list ctx q))
 
-def groupTrailing (src : Source) (d : Nat) (ctx : Context) (start pos : Nat)
+def groupTrailing (src : Read.Input) (d : Nat) (ctx : Context) (start pos : Nat)
     (seen : Bool) (values : List Node) (answer : Reply (Items Node)) : Reply (Items Node) :=
   match answer with
   | .fail .miss => groupEnd start pos values
   | .fail why => .fail why
   | .hit xs q tr =>
     prependReply tr (groupAfterRest src d ctx start seen
-      (modifierRest src ctx q d start (values ++ xs.values) (src.length - q + 1)))
+      (Read.modifierRest src ctx q d start (values ++ xs.values) (src.bytes.length - q + 1)))
 
-def groupKeywords (src : Source) (d : Nat) (extra : Rule → Bool) (ctx : Context)
+def groupKeywords (src : Read.Input) (d : Nat) (extra : Rule → Bool) (ctx : Context)
     (start pos : Nat) (front : Option (List Node)) : Reply (Items Node) :=
-  match run grammar src d .modifier_list ctx pos with
+  match Read.run grammar src d .modifier_list ctx pos with
   | .fail .miss =>
     match front with
     | none => .fail .miss
@@ -42,30 +46,30 @@ def groupKeywords (src : Source) (d : Nat) (extra : Rule → Bool) (ctx : Contex
   | .fail why => .fail why
   | .hit xs q tr =>
     prependReply tr (groupTrailing src d ctx start q (xs.values.any isStaticModifier)
-      (front.getD [] ++ xs.values) (run (incremental extra) src d .decorator_list ctx q))
+      (front.getD [] ++ xs.values) (Read.run (incremental extra) src d .decorator_list ctx q))
 
-def modifierGroupsReply (src : Source) (d : Nat) (extra : Rule → Bool) (ctx : Context)
+def modifierGroupsReply (src : Read.Input) (d : Nat) (extra : Rule → Bool) (ctx : Context)
     (pos : Nat) : Reply (Items Node) :=
-  match run (incremental extra) src d .decorator_list ctx pos with
+  match Read.run (incremental extra) src d .decorator_list ctx pos with
   | .fail .miss => groupKeywords src d extra ctx pos pos none
   | .fail why => .fail why
   | .hit xs q tr => prependReply tr (groupKeywords src d extra ctx pos q (some xs.values))
 
-variable {src : Source} {ctx : Context} {pos start d : Nat} {r : Rule} {extra : Rule → Bool}
+variable {src : Read.Input} {ctx : Context} {pos start d : Nat} {r : Rule} {extra : Rule → Bool}
 
 theorem incremental_modifier_list (d : Nat) :
-    run (incremental extra) src d .modifier_list ctx pos = run grammar src d .modifier_list ctx pos := by
-  rw [run, incremental_available rfl]
+    Read.run (incremental extra) src d .modifier_list ctx pos = Read.run grammar src d .modifier_list ctx pos := by
+  rw [Read.incremental_available rfl]
   rfl
 
 private theorem eval_incremental_nonStatic :
-    eval src (run (incremental extra) src d) ctx pos (nonStaticModifier (r := r)) =
-      nonStaticModifierReply src ctx pos d := by
-  rw [← eval_nonStaticModifier (r := r)]
-  simp only [nonStaticModifier, eval_map, eval_seq, eval_ref,
-    show run (incremental extra) src d .modifier = run grammar src d .modifier from
-      incremental_available rfl]
-  rw [eval, eval, eval, eval]
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos (nonStaticModifier (r := r)) =
+      Read.nonStaticModifierReply src ctx pos d := by
+  rw [← Read.eval_nonStaticModifier (src := src) (r := r)]
+  simp only [nonStaticModifier, Doc.eval_map, Doc.eval_seq, Doc.eval_ref,
+    show Read.run (incremental extra) src d .modifier = Read.run grammar src d .modifier from
+      Read.incremental_available rfl]
+  rw [Doc.eval, Doc.eval, Doc.eval, Doc.eval]
 
 private def wrapKeywords (start pos : Nat) (front : Option (List Node))
     (answer : Reply (List Node)) : Reply (Items Node) :=
@@ -79,27 +83,27 @@ private def wrapKeywords (start pos : Nat) (front : Option (List Node))
 
 private theorem eval_keywordGroups (front : Option (List Node)) :
     wrapKeywords start pos front
-      (eval src (run (incremental extra) src d) ctx pos (keywordGroups (r := r))) =
+      (Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos (keywordGroups (r := r))) =
       groupKeywords src d extra ctx start pos front := by
-  simp only [keywordGroups, eval_map, eval_suffix, eval_seq, eval_ref, eval_opt,
+  simp only [keywordGroups, Doc.eval_map, Doc.eval_suffix, Doc.eval_seq, Doc.eval_ref, Doc.eval_opt,
     incremental_modifier_list, bindReply_assoc, bindReply_pure, groupKeywords]
-  cases run grammar src d .modifier_list ctx pos with
+  cases Read.run grammar src d .modifier_list ctx pos with
   | fail why => cases why <;> rfl
   | hit first q tr =>
-    simp only [trailingModifiers, eval_map, eval_seq, eval_ref, eval_many, eval_incremental_nonStatic,
+    simp only [trailingModifiers, Doc.eval_map, Doc.eval_seq, Doc.eval_ref, Doc.eval_many, eval_incremental_nonStatic (src := src),
       bindReply]
-    cases run (incremental extra) src d .decorator_list ctx q with
+    cases Read.run (incremental extra) src d .decorator_list ctx q with
     | fail why =>
       cases why <;> simp [optReply, groupTrailing, groupEnd, wrapKeywords, prependReply, Derivation.append]
     | hit ys p hd =>
-      simp only [groupTrailing, modifierRest]
-      cases more : gather (fun n => nonStaticModifierReply src ctx n d) p (src.length - p + 1) with
+      simp only [groupTrailing, Read.modifierRest]
+      cases more : gather (fun n => Read.nonStaticModifierReply src ctx n d) p (src.bytes.length - p + 1) with
       | fail why =>
         have ne : why ≠ .miss := by
           intro eq
           subst why
-          exact modifierRest_committed (src := src) (ctx := ctx) (pos := p) (d := d)
-            (start := start) (values := []) (fuel := src.length - p + 1) (by rw [modifierRest, more])
+          exact Read.modifierRest_committed (src := src) (ctx := ctx) (pos := p) (d := d)
+            (start := start) (values := []) (fuel := src.bytes.length - p + 1) (by rw [Read.modifierRest, more])
         cases why <;> first | contradiction | rfl
       | hit ns e hn =>
         simp only [optReply, Option.isSome_some, Bool.true_and]
@@ -108,7 +112,7 @@ private theorem eval_keywordGroups (front : Option (List Node)) :
           simp [groupAfterRest, wrapKeywords, prependReply, Derivation.append]
         | false =>
           simp only [Bool.not_false, ↓reduceIte, groupAfterRest, Bool.false_eq_true]
-          cases run grammar src d .modifier_list ctx e with
+          cases Read.run grammar src d .modifier_list ctx e with
           | fail why =>
             cases why <;> simp [groupLast, groupEnd, wrapKeywords, prependReply,
               Derivation.append]
@@ -116,21 +120,21 @@ private theorem eval_keywordGroups (front : Option (List Node)) :
             simp [groupLast, wrapKeywords, prependReply, Derivation.append]
 
 theorem eval_modifierGroups :
-    eval src (run (incremental extra) src d) ctx pos (modifierGroups (r := r)) =
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos (modifierGroups (r := r)) =
       modifierGroupsReply src d extra ctx pos := by
-  simp only [modifierGroups, eval_map, eval_seq, eval_choice, eval_here, eval_ref, eval_opt,
+  simp only [modifierGroups, Doc.eval_map, Doc.eval_seq, Doc.eval_choice, Doc.eval_here, Doc.eval_ref, Doc.eval_opt,
     bindReply_assoc, bindReply_pure, modifierGroupsReply]
-  cases run (incremental extra) src d .decorator_list ctx pos with
+  cases Read.run (incremental extra) src d .decorator_list ctx pos with
   | fail why =>
     cases why <;> try rfl
-    rw [← eval_keywordGroups (r := r)]
-    cases eval src (run (incremental extra) src d) ctx pos (keywordGroups (r := r)) with
+    rw [← eval_keywordGroups (src := src) (r := r)]
+    cases Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos (keywordGroups (r := r)) with
     | fail why => cases why <;> rfl
     | hit => simp [bindReply, choiceReply, wrapKeywords, Derivation.append]
   | hit xs q tr =>
     simp only [bindReply]
-    rw [← eval_keywordGroups (r := r) (pos := q)]
-    cases eval src (run (incremental extra) src d) ctx q (keywordGroups (r := r)) with
+    rw [← eval_keywordGroups (src := src) (r := r) (pos := q)]
+    cases Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx q (keywordGroups (r := r)) with
     | fail why =>
       cases why <;> simp [optReply, choiceReply, groupEnd, wrapKeywords,
         prependReply, Derivation.append]

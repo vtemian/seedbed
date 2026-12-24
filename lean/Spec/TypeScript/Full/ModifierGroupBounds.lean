@@ -1,3 +1,9 @@
+import Spec.TypeScript.Full.ReadGrowth
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadModifierList
+import Spec.TypeScript.Full.ReadProgress
+import Spec.TypeScript.Full.ReadStructural
+import Spec.TypeScript.Full.ReadValidity
 import Spec.TypeScript.Full.IncrementalGrowth
 import Spec.TypeScript.Full.ModifierGroupOrder
 import Spec.TypeScript.Full.ModifierListRun
@@ -30,62 +36,62 @@ theorem SpanOrder.first_bounds (order : SpanOrder pos stop xs) (ne : xs ≠ []) 
     obtain ⟨lo, lt, hi⟩ := order.bounds a (by simp)
     exact ⟨a.span.start, rfl, lo, Nat.lt_of_lt_of_le lt hi⟩
 
-private theorem deep_hit {r : Rule} {v : Value r} (n : Nat)
-    (hit : run (incremental extra) src d r ctx pos = .hit v stop tr) :
-    run grammar src (d + n) r ctx pos = .hit v stop tr := by
-  have done : ∀ s, run (incremental extra) src d r ctx pos ≠ .fail (.pending s) := by
+private theorem deep_hit {src : Read.Input} {r : Rule} {v : Value r} (n : Nat)
+    (hit : Read.run (incremental extra) src d r ctx pos = .hit v stop tr) :
+    Read.run grammar src (d + n) r ctx pos = .hit v stop tr := by
+  have done : ∀ s, Read.run (incremental extra) src d r ctx pos ≠ .fail (.pending s) := by
     intro s
     rw [hit]
     intro eq
     cases eq
-  rw [incremental_full done] at hit
-  have ready : run grammar src d r ctx pos ≠ .fail .exhausted := by simp [hit]
+  rw [Read.incremental_full done] at hit
+  have ready : Read.run grammar src d r ctx pos ≠ .fail .exhausted := by simp [hit]
   exact (run_mono (Nat.le_add_right d n) ready).trans hit
 
-private theorem keyword_start
-    (hit : run grammar src (d + 2) .modifier_list ctx pos = .hit items stop tr) :
-    pos ≤ src.length := by
-  rw [run_modifier_list (d + 1), modifierListReply, modifierChunkReply] at hit
-  cases first : run grammar src (d + 1) .modifier ctx pos with
+private theorem keyword_start {src : Read.Input}
+    (hit : Read.run grammar src (d + 2) .modifier_list ctx pos = .hit items stop tr) :
+    pos ≤ src.bytes.length := by
+  rw [Read.run_modifier_list (d + 1), Read.modifierListReply, Read.modifierChunkReply] at hit
+  cases first : Read.run grammar src (d + 1) .modifier ctx pos with
   | fail =>
     rw [first] at hit
     cases hit
   | hit =>
-    change eval src (run grammar src d) ctx pos modifier = _ at first
-    obtain ⟨_, _, hs, _⟩ := modifier_match first
-    have bounds := (scan_valid hs).1.1.bounds
+    change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos modifier = _ at first
+    obtain ⟨_, _, hs, _⟩ := Read.modifier_match first
+    have bounds := (Read.scan_valid (src := src) hs).1.1.bounds
     exact Nat.le_trans bounds.1 bounds.2
 
-private theorem decorator_start (ne : xs ≠ [])
-    (steps : Repeated (run grammar src (d + 2) .decorator ctx) pos xs stop tr) :
-    pos ≤ src.length := by
+private theorem decorator_start {src : Read.Input} (ne : xs ≠ [])
+    (steps : Repeated (Read.run grammar src (d + 2) .decorator ctx) pos xs stop tr) :
+    pos ≤ src.bytes.length := by
   cases steps with
   | stop => exact False.elim (ne rfl)
   | next step _ _ =>
     obtain ⟨_, _, _, hs, _⟩ := decorator_hit step
-    have bounds := (scan_valid hs).1.1.bounds
+    have bounds := (Read.scan_valid (src := src) hs).1.1.bounds
     exact Nat.le_trans bounds.1 bounds.2
 
-theorem incremental_modifier_list_bounds
-    (hit : run (incremental extra) src d .modifier_list ctx pos = .hit items stop tr) :
+theorem incremental_modifier_list_bounds {src : Read.Input}
+    (hit : Read.run (incremental extra) src d .modifier_list ctx pos = .hit items stop tr) :
     items.span = ⟨pos, stop⟩ ∧ items.trailingComma = false ∧ items.values ≠ [] ∧
-      items.values.length + pos ≤ stop ∧ stop ≤ src.length ∧
+      items.values.length + pos ≤ stop ∧ stop ≤ src.bytes.length ∧
       ∃ first, items.values.head?.map (·.span.start) = some first ∧ pos ≤ first ∧ first < stop := by
   have deep := deep_hit 2 hit
   obtain ⟨span, trailing, ne, _, order⟩ := modifierList_hit deep
-  have progress := Ranks.run_progress grammar_checked rfl (keyword_start deep) deep
+  have progress := Read.run_progress grammar_checked rfl (keyword_start deep) deep
   exact ⟨span, trailing, ne, order.toSpanOrder.length_add_le, progress.2,
     order.toSpanOrder.first_bounds ne⟩
 
-theorem incremental_decorator_list_bounds
-    (hit : run (incremental extra) src d .decorator_list ctx pos = .hit items stop tr) :
+theorem incremental_decorator_list_bounds {src : Read.Input}
+    (hit : Read.run (incremental extra) src d .decorator_list ctx pos = .hit items stop tr) :
     items.span = ⟨pos, stop⟩ ∧ items.trailingComma = false ∧ items.values ≠ [] ∧
-      items.values.length + pos ≤ stop ∧ stop ≤ src.length ∧
+      items.values.length + pos ≤ stop ∧ stop ≤ src.bytes.length ∧
       ∃ first, items.values.head?.map (·.span.start) = some first ∧ pos ≤ first ∧ first < stop := by
   have deep := deep_hit 3 hit
   obtain ⟨span, trailing, ne, _, steps, _⟩ := decoratorList_hit deep
   have order := (GroupOrder.decorators deep).2.2.spans
-  have progress := Ranks.run_progress grammar_checked rfl (decorator_start ne steps) deep
+  have progress := Read.run_progress grammar_checked rfl (decorator_start ne steps) deep
   exact ⟨span, trailing, ne, order.length_add_le, progress.2, order.first_bounds ne⟩
 
 private theorem remaining_stop (valid : pos ≤ src.length)
