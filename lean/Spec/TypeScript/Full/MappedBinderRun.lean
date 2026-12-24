@@ -1,18 +1,22 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadJump
+import Spec.TypeScript.Full.ReadStage
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.MappedReply
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
 
 private theorem binder_inner :
-    eval (owner := .mapped_type) src call ctx pos
+    Doc.eval (owner := .mapped_type) src.entry src.bytes call ctx pos
       (.cut (.seq (.ref .mapped_type_parameter) (opt (.ref .remap)))) =
       bindReply (cutReply pos (call .mapped_type_parameter ctx pos)) fun p q =>
         bindReply (optReply q (call .remap ctx q)) fun name stop => .hit (p, name) stop {} := by
-  rw [eval_cut, eval_seq, eval_ref]
-  simp only [eval_opt, eval_ref]
+  rw [Doc.eval_cut, Doc.eval_seq, Doc.eval_ref]
+  simp only [Doc.eval_opt, Doc.eval_ref]
   cases call .mapped_type_parameter ctx pos with
   | fail why => cases why <;> rfl
   | hit p q first =>
@@ -28,29 +32,29 @@ theorem mapped_close_cut {kind : TokenKind} :
   | fail why => cases why <;> first | rfl | exact False.elim (typeCloseReply_committed h)
 
 theorem eval_mappedBinder :
-    eval src call ctx pos mappedBinder =
+    Doc.eval src.entry src.bytes call ctx pos mappedBinder =
       bindReply (typeCloseRequired src ctx pos .leftBracket) fun left q =>
         bindReply (cutReply q (call .mapped_type_parameter ctx q)) fun p u =>
           bindReply (optReply u (call .remap ctx u)) fun name v =>
             bindReply (typeCloseReply src ctx v .rightBracket) fun right stop =>
               .hit ⟨left, (p, name), right⟩ stop {} := by
-  rw [mappedBinder, Form.delimited, eval_map, eval_seq,
-    eval_requiredRight (kind := .leftBracket) (by decide), typeCloseRequired]
-  simp only [eval_seq, bindReply_assoc, bindReply_pure]
+  rw [mappedBinder, Form.delimited, Doc.eval_map, Doc.eval_seq,
+    eval_requiredRight (src := src) (kind := .leftBracket) (by decide), typeCloseRequired]
+  simp only [Doc.eval_seq, bindReply_assoc, bindReply_pure]
   congr 1
   funext x q
   rw [binder_inner]
-  simp only [eval_cut, eval_typeCloseReply (kind := .rightBracket) (by decide), mapped_close_cut,
+  simp only [Doc.eval_cut, eval_typeCloseReply (src := src) (kind := .rightBracket) (by decide), mapped_close_cut,
     bindReply_assoc, bindReply_pure]
 
 theorem eval_mapped_stop :
-    eval (owner := .mapped_type) src (run (incremental extra) src d) ctx pos
-      (checkedStop (.ref .terminator)) = checkedStopReply src ctx pos d := by
-  have eq : run (incremental extra) src d .terminator = run grammar src d .terminator :=
-    incremental_available (extra := extra) (src := src) (entry := none)
+    Doc.eval (owner := .mapped_type) src.entry src.bytes (Read.run (incremental extra) src d) ctx pos
+      (checkedStop (.ref .terminator)) = Read.checkedStopReply src ctx pos d := by
+  have eq : Read.run (incremental extra) src d .terminator = Read.run grammar src d .terminator :=
+    Read.incremental_available (extra := extra) (src := src)
       (depth := d) (r := .terminator) rfl
-  rw [← eval_checkedStop (r := .mapped_type), checkedStop]
-  simp only [eval_opt, eval, eq]
+  rw [← Read.eval_checkedStop (src := src) (r := .mapped_type), checkedStop]
+  simp only [Doc.eval_opt, Doc.eval, eq]
 
 abbrev MappedContent := Option Node × Enclosed (Node × Option Node) ×
   Option Node × Option Node × Nat × Items Node
@@ -61,18 +65,18 @@ def MappedInput.finish (r : MappedInput) (start : Nat) (body : MappedContent) (p
   r.close ⟨start, ro, key.value.1, key.value.2, question, ty⟩ ms pos
 
 theorem eval_mappedBody (r : MappedInput) (left : Token) :
-    bindReply (eval r.src r.call r.ctx left.span.stop mappedBody)
+    bindReply (Doc.eval r.src.entry r.src.bytes r.call r.ctx left.span.stop mappedBody)
       (r.finish left.span.start) = r.front left := by
-  have ro : r.call .readonly_modifier = run grammar r.src r.depth .readonly_modifier :=
-    incremental_available (extra := r.extra) (src := r.src) (entry := none)
+  have ro : r.call .readonly_modifier = Read.run grammar r.src r.depth .readonly_modifier :=
+    Read.incremental_available (extra := r.extra) (src := r.src)
       (depth := r.depth) (r := .readonly_modifier) rfl
-  have marker : r.call .optional_modifier = run grammar r.src r.depth .optional_modifier :=
-    incremental_available (extra := r.extra) (src := r.src) (entry := none)
+  have marker : r.call .optional_modifier = Read.run grammar r.src r.depth .optional_modifier :=
+    Read.incremental_available (extra := r.extra) (src := r.src)
       (depth := r.depth) (r := .optional_modifier) rfl
   have ending (p : Nat) :
-      eval (owner := .mapped_type) r.src r.call r.ctx p (checkedStop (.ref .terminator)) =
-        checkedStopReply r.src r.ctx p r.depth := eval_mapped_stop (extra := r.extra)
-  simp only [mappedBody, eval_seq, eval_mappedBinder, eval_opt, eval_ref, ending, ro, marker,
+      Doc.eval (owner := .mapped_type) r.src.entry r.src.bytes r.call r.ctx p (checkedStop (.ref .terminator)) =
+        Read.checkedStopReply r.src r.ctx p r.depth := eval_mapped_stop (src := r.src) (extra := r.extra)
+  simp only [mappedBody, Doc.eval_seq, eval_mappedBinder (src := r.src), Doc.eval_opt, Doc.eval_ref, ending, ro, marker,
     bindReply_assoc, bindReply_pure, MappedInput.finish, MappedInput.front]
   rfl
 

@@ -44,7 +44,7 @@ def annotation (r : MappedInput) (start : Nat) (ro : Option Node) (param : Node)
 
 def marker (r : MappedInput) (start : Nat) (ro : Option Node) (param : Node)
     (name : Option Node) (pos : Nat) : Reply Node :=
-  bindReply (optReply pos (run grammar r.src r.depth .optional_modifier r.ctx pos))
+  bindReply (optReply pos (Read.run grammar r.src r.depth .optional_modifier r.ctx pos))
     (r.annotation start ro param name)
 
 def bracket (r : MappedInput) (start : Nat) (ro : Option Node) (param : Node)
@@ -62,7 +62,7 @@ def binder (r : MappedInput) (start : Nat) (ro : Option Node) (pos : Nat) : Repl
     (fun _ q => r.parameter start ro q)
 
 def front (r : MappedInput) (left : Token) : Reply Node :=
-  bindReply (optReply left.span.stop (run grammar r.src r.depth .readonly_modifier r.ctx left.span.stop))
+  bindReply (optReply left.span.stop (Read.run grammar r.src r.depth .readonly_modifier r.ctx left.span.stop))
     (r.binder left.span.start)
 
 theorem close_committed (r : MappedInput) (f : MappedFields) (ms : Items Node) (p : Nat) :
