@@ -114,7 +114,7 @@ private theorem afterDot {dot : Token}
   rw [run_qualified_name, qualifiedNameReply, hs] at miss
   simp only [ite_eq_left hk] at miss
   cases ht : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes dot.span.stop .normal with
-  | error => rw [ht] at miss; contradiction
+  | error => rw [ht] at miss; cases miss
   | ok t =>
     refine ⟨t, rfl, ?_⟩
     by_cases h : t.kind = .less
