@@ -23,6 +23,8 @@ structure Plan where
   children : Children src q.depth.val
   inside : ctx.flags.classMember.isSome = true
   kinds : ∀ ms, mods = some ms → Full.modifierKinds ms.values = true
+  declared : ∀ ms, mods = some ms → ctx.flags.classMember.any (·.declared) =
+    ms.values.any (fun n => n.kind == .declareKeyword)
 
 namespace Plan
 
@@ -54,6 +56,7 @@ theorem wrap_spec (p : Plan) (child : full.Request) (ctx : Initial.Context)
     (front : p.front.Valid p.source p.s t p.mods p.q.pos.val)
     (rel : full.NodeRel p.source t item v item.span.stop.val)
     (bare : Full.ClassResult ctx v)
+    (member : ctx.flags.classMember = p.ctx.flags.classMember)
     (advance : p.q.pos.val ≤ item.span.stop.val)
     (last : Initial.Derivation) (seen : trace.view t.log.entries =
       trace.view p.s.log.entries ++ (p.first.append last).observed) :
@@ -84,10 +87,12 @@ theorem wrap_spec (p : Plan) (child : full.Request) (ctx : Initial.Context)
       unfold full.Means at childOk
       rw [full.decodeNode, ite_eq_left (And.intro le hi)]
       change full.resolveModifiedClass p.source _ (specSpan n.span)
-        (full.fullFlags child.context) items item.id = _
-      refine Option.bind_eq_some_iff.mpr ⟨ms, ok, ?_⟩
-      refine Option.bind_eq_some_iff.mpr ⟨v, childOk, ?_⟩
-      exact ite_eq_left ⟨p.kinds ms eq.symm, bare.1, by rw [context, full.fullFlags_project]; exact bare.2, span⟩
+        (full.fullFlags child.context) items item.id (child.context.class_member.any (·.declared)) = _
+      refine full.resolveModifiedClass_publish ok childOk (p.kinds ms eq.symm) bare.1 ?_ span ?_
+      · rw [context, full.fullFlags_project]
+        exact bare.2
+      · simp only [context, full.project, member, ← p.declared ms eq.symm]
+        cases p.ctx.flags.classMember <;> rfl
     apply WP.spec_mono (publish_spec ext.2.1 p.wide decode span)
     rintro ⟨k, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨result, rfl, node⟩)⟩
     · exact Delivers.done ⟨ext.trans more, Or.inl size⟩

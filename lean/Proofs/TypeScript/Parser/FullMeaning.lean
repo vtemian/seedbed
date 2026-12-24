@@ -284,29 +284,43 @@ def addModifiers (mods : Initial.Items Full.Node) :
   | _ => none
 
 def resolveModifiedClass (src : Source) (t : Table) (span : Span) (flags : Full.Flags)
-    (mods : Items) (i : NodeId) :
+    (mods : Items) (i : NodeId) (declared : Bool) :
     Option Full.Node := do
   let ms ← resolveItems src t mods
   let n ← resolve t i
   if Full.modifierKinds ms.values = true ∧ Full.bareClassElement n = true ∧
-      n.flags = flags ∧ (Full.applyClassModifiers ms n).span = span then
+      n.flags = flags ∧ (Full.applyClassModifiers ms n).span = span ∧
+      declared = ms.values.any (fun m => m.kind == .declareKeyword) then
     some (Full.applyClassModifiers ms n)
   else none
 
+theorem resolveModifiedClass_publish {src : Source} {t : Table} {span : Span}
+    {flags : Full.Flags} {mods : Items} {i : NodeId} {declared : Bool}
+    {ms : Initial.Items Full.Node} {n : Full.Node}
+    (read : resolveItems src t mods = some ms) (found : resolve t i = some n)
+    (kinds : Full.modifierKinds ms.values = true) (bare : Full.bareClassElement n = true)
+    (context : n.flags = flags) (bounds : (Full.applyClassModifiers ms n).span = span)
+    (cached : declared = ms.values.any (fun m => m.kind == .declareKeyword)) :
+    resolveModifiedClass src t span flags mods i declared = some (Full.applyClassModifiers ms n) := by
+  refine Option.bind_eq_some_iff.mpr ⟨ms, read, ?_⟩
+  refine Option.bind_eq_some_iff.mpr ⟨n, found, ?_⟩
+  exact ite_eq_left ⟨kinds, bare, context, bounds, cached⟩
+
 theorem resolveModifiedClass_some {src : Source} {t : Table} {span : Span} {flags : Full.Flags}
     {mods : Items}
-    {i : NodeId} {v : Full.Node} (h : resolveModifiedClass src t span flags mods i = some v) :
+    {i : NodeId} {v : Full.Node} {declared : Bool}
+    (h : resolveModifiedClass src t span flags mods i declared = some v) :
     ∃ ms n, resolveItems src t mods = some ms ∧ resolve t i = some n ∧ Full.bareClassElement n = true ∧
       v.span = span ∧ v = Full.applyClassModifiers ms n := by
   obtain ⟨ms, ok, rest⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨n, hi, last⟩ := Option.bind_eq_some_iff.mp rest
   split at last
-  next valid => cases last; exact ⟨ms, n, ok, hi, valid.2.1, valid.2.2.2, rfl⟩
+  next valid => cases last; exact ⟨ms, n, ok, hi, valid.2.1, valid.2.2.2.1, rfl⟩
   next => contradiction
 
 theorem resolveModifiedClass_safe {src : Source} {t : Table} {span : Span} {flags : Full.Flags}
     {mods : Items} {i : NodeId} {v : Full.Node} {ms : Initial.Items Full.Node}
-    (h : resolveModifiedClass src t span flags mods i = some v)
+    {declared : Bool} (h : resolveModifiedClass src t span flags mods i declared = some v)
     (read : resolveItems src t mods = some ms) : Full.modifierKinds ms.values = true := by
   obtain ⟨_, eq, rest⟩ := Option.bind_eq_some_iff.mp h
   cases Option.some.inj (read.symm.trans eq)
@@ -625,6 +639,7 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .TupleType xs => (resolveItems src t xs).map fun items =>
       .mk span .tupleType (.many items .nil) flags
     | .ModifiedClassMember mods i => resolveModifiedClass src t span flags mods i
+        (n.context.class_member.any (·.declared))
     | .ClassStaticBlockDeclaration i =>
       (resolve t i).map fun v =>
         .mk span .classStaticBlockDeclaration (.optionalMany none (.child v .nil)) flags

@@ -28,7 +28,7 @@ private theorem request_spec (p : Plan) (phase : Phase) (fuel : Nat)
       have advance : p.q.pos.val ≤ item.span.stop.val := nodeRun_le hit
       simp only [hit, child_eq, Std.bind_ok]
       exact p.wrap_spec (phase.input p) (phase.scope p) rfl grow (h.front.grow more.2.2.1) ⟨rfl, span, means⟩
-        (Phase.bare hit) advance
+        (Phase.bare hit) (by cases phase <;> rfl) advance
         { tr with marks := ⟨.class_element, phase.label, p.q.pos.val, item.span.stop.val⟩ :: tr.marks }
         (by simp [seen, h.tokens])
     | Err e =>

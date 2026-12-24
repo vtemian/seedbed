@@ -36,7 +36,7 @@ private theorem grouped (src : reader.Input) (s : full.Parser) (q : full.Request
     simp only [groups.complete, after_groups, flags, Std.bind_ok]
     let scope := ctx.enter (Full.classMemberScope none)
     let p : Plan := ⟨src, s, { q with context := full.project scope }, ⟨s.log.live, none, q.pos⟩,
-      scope, none, {}, hm, rfl, h, h32, ih, rfl, by intro ms eq; cases eq⟩
+      scope, none, {}, hm, rfl, h, h32, ih, rfl, by intro ms eq; cases eq, by intro ms eq; cases eq⟩
     have ready : p.Ready t := ⟨ext, ⟨rfl, rfl, by intro x e; cases e⟩, by simp [p, ht]⟩
     simp only [hc]
     apply WP.spec_bind (p.body_spec ready)
@@ -58,7 +58,10 @@ private theorem grouped (src : reader.Input) (s : full.Parser) (q : full.Request
       scope, some v, history, hm, rfl, h, h32, ih, rfl, by
         intro ms eq
         cases Option.some.inj eq
-        exact Full.ModifierKinds.groups hit⟩
+        exact Full.ModifierKinds.groups hit, by
+        intro ms eq
+        cases Option.some.inj eq
+        rfl⟩
     have ready : p.Ready t := by
       refine ⟨ext, ⟨rfl, ?_, ?_⟩, ht⟩
       · exact Option.map_eq_some_iff.mpr ⟨v, rel.2, rfl⟩

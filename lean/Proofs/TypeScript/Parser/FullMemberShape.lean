@@ -19,7 +19,8 @@ inductive MemberShape : Full.Node → Prop where
 variable {src : Source} {t : Table} {span : Span} {flags : Full.Flags}
   {mods : Items} {i : NodeId} {v : Full.Node}
 
-theorem resolveModifiedClass_shape (h : resolveModifiedClass src t span flags mods i = some v) :
+theorem resolveModifiedClass_shape {declared : Bool}
+    (h : resolveModifiedClass src t span flags mods i declared = some v) :
     MemberShape v := by
   obtain ⟨_, ⟨_, kind, fields, _⟩, _, _, bare, _, rfl⟩ := resolveModifiedClass_some h
   cases kind <;> try contradiction
