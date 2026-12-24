@@ -17,13 +17,14 @@ private theorem slash_loop_spec (xs : Slice Glyph) {cs : List Char} (h : Represe
     obtain ⟨c, rest, rfl, key, tail⟩ := h.nonempty he
     have eq : x.code = 47#u32 ↔ c = '/' := by
       rw [scanner.space.u32_eq_iff, key]
-      exact Char.toNat_inj
+      exact @Char.toNat_inj c '/'
+    change (if x.code = 47#u32 then ok true else slash_loop ys) ⦃ r => r = (c :: rest).contains '/' ⦄
     simp only [eq]
     split
     · simp [‹c = '/'›]
-    · simpa [List.contains_cons, ‹c ≠ '/'›] using slash_loop_spec ys tail
+    · simpa [List.contains_cons, Ne.symm ‹c ≠ '/'›] using slash_loop_spec ys tail
 termination_by cs.length
-decreasing_by simp
+decreasing_by simp_all
 
 theorem declaration_spec (xs : Slice Glyph) {cs : List Char} (h : Represents xs cs) :
     declaration_loop xs ⦃ r => r = FileKind.declarationMarker cs ⦄ := by
@@ -40,12 +41,12 @@ theorem declaration_spec (xs : Slice Glyph) {cs : List Char} (h : Represents xs 
     have eq : m = true ↔ (c :: rest).take 3 = ['.', 'd', '.'] := by
       rw [hm, h]
       exact (congrArg (· = true) (code_take (c :: rest) ['.', 'd', '.'] 3)).to_iff.trans beq_iff_eq
-    rw [FileKind.marker_cons, ← eq]
+    simp only [FileKind.marker_cons, ← eq]
     split
     · simp
     · exact declaration_spec ys tail
 termination_by cs.length
-decreasing_by simp
+decreasing_by simp_all
 
 private theorem authority_spec (xs : Slice Glyph) {cs : List Char} (h : Represents xs cs) :
     authority_loop xs ⦃ r => r = FileKind.urlAuthority cs ⦄ := by
@@ -62,15 +63,14 @@ private theorem authority_spec (xs : Slice Glyph) {cs : List Char} (h : Represen
     have eq : m = true ↔ (c :: rest).take 3 = [':', '/', '/'] := by
       rw [hm, h]
       exact (congrArg (· = true) (code_take (c :: rest) [':', '/', '/'] 3)).to_iff.trans beq_iff_eq
-    rw [FileKind.authority_cons, ← eq]
+    simp only [FileKind.authority_cons, ← eq]
     split
     · step as ⟨after, ha⟩
       step with slash_loop_spec after (h.drop ha) as ⟨b, hb⟩
-      rw [WP.spec_ok, hb]
-      rfl
+      simp [hb]
     · exact authority_spec ys tail
 termination_by cs.length
-decreasing_by simp
+decreasing_by simp_all
 
 private theorem alpha (c : Char) :
     c.isAlpha = true ↔ (65 ≤ c.toNat ∧ c.toNat ≤ 90) ∨ (97 ≤ c.toNat ∧ c.toNat ≤ 122) := by
@@ -89,9 +89,12 @@ theorem root_spec (xs : Slice Glyph) {cs : List Char} (h : Represents xs cs) :
     obtain ⟨c, rest, rfl, key, tail⟩ := h.nonempty he
     have eq : x.code = 47#u32 ↔ c = '/' := by
       rw [scanner.space.u32_eq_iff, key]
-      exact Char.toNat_inj
+      exact @Char.toNat_inj c '/'
     rw [FileKind.root_cons]
-    simp only [eq, lift, Std.bind_ok]
+    dsimp only
+    simp only [lift, Std.bind_ok]
+    conv => lhs; change ite (x.code = 47#u32) _ _
+    simp only [eq]
     split
     · step as ⟨okSlash, yes⟩
       rw [adjusted_false, adjusted_false, tail] at yes
@@ -101,18 +104,19 @@ theorem root_spec (xs : Slice Glyph) {cs : List Char} (h : Represents xs cs) :
       · step as ⟨remain, hr⟩
         step with slash_loop_spec remain (tail.drop hr) as ⟨b, no⟩
         simp [no, ‹okSlash = true›]
-      · simp_all
-    have test := alpha c
+      · simp [‹¬okSlash = true›]
     have result := authority_spec xs h
+    apply WP.spec_bind (Pₘ := fun b => b = c.isAlpha)
+    · split_ifs <;> rw [WP.spec_ok, Bool.eq_iff_iff, alpha] <;> scalar_tac
+    rintro _ rfl
     split
-    · have drive : c.isAlpha = true := test.mpr (by scalar_tac)
+    · rename_i drive
       step as ⟨colon, yes⟩
       rw [adjusted_false, adjusted_false, tail] at yes
       have hh : colon = (rest.take 2 == [':', '/']) := yes.trans (code_take rest [':', '/'] 2)
       cases colon <;> simp only [← hh, drive, Bool.true_and, Bool.false_eq_true, ↓reduceIte]
       · exact result
-      · rfl
-    · have drive : c.isAlpha ≠ true := fun h => by have := test.mp h; scalar_tac
-      simpa [drive, authority] using result
+      · rw [WP.spec_ok]
+    · simpa [‹¬c.isAlpha = true›, authority] using result
 
 end seedbed_typescript.parser.full.file_name

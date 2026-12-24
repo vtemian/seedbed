@@ -71,12 +71,11 @@ theorem classify_spec (xs : Slice Glyph) {cs : List Char} (h : Represents xs cs)
 
 private theorem valid_scalar (c : Char) : Spec.Lexical.scalar_value c.toNat = true := by
   have valid : c.toNat < 0xd800 ∨ (0xdfff < c.toNat ∧ c.toNat < 0x110000) := by
-    obtain ⟨val, proof⟩ := c
-    simpa [isValidChar, UInt32.lt_iff_toNat_lt] using proof
+    exact c.valid
   rcases valid with lo | ⟨hi, bound⟩
-  · have le : c.toNat ≤ 0x10ffff := by scalar_tac
+  · have le : c.toNat ≤ 0x10ffff := le_trans lo.le (by decide)
     simp [Spec.Lexical.scalar_value, le, Nat.not_le.mpr lo]
-  · have le : c.toNat ≤ 0x10ffff := by scalar_tac
+  · have le : c.toNat ≤ 0x10ffff := Nat.le_of_lt_succ bound
     simp [Spec.Lexical.scalar_value, le, Nat.not_le.mpr hi]
 
 private theorem codes_of_text (cs : List Char) (p : Nat) :
@@ -93,14 +92,16 @@ private theorem codes_of_text (cs : List Char) (p : Nat) :
     have dec := Spec.Lexical.decode_of_prefix (bytes ++ tail) c.toNat (valid_scalar c) ⟨tail, rfl⟩
     have charEq := Spec.Lexical.characters_of_decode _ _ _ dec
     have first : (convert true ⟨c.toNat, p⟩).code = (if c = '\\' then '/' else c).toNat := by
-      have eq : c.toNat = 92 ↔ c = '\\' := Char.toNat_inj
+      have eq : c.toNat = 92 ↔ c = '\\' := @Char.toNat_inj c '\\'
       by_cases h : c = '\\' <;> simp [convert, eq, h]
     have rest := ih (p + bytes.length)
+    dsimp only at rest ⊢
     rw [show (c :: cs).flatMap (fun d => Spec.Lexical.utf8 d.toNat) = bytes ++ tail from rfl,
       charEq]
     simp only [show Spec.Lexical.utf8 c.toNat = bytes from rfl, List.drop_left,
-      Full.pragmaChars, List.map_cons, first, List.sum_cons, List.length_append, rest.1, rest.2,
-      and_self]
+      Full.pragmaChars, List.map_cons, first, List.sum_cons, List.length_append]
+    rw [rest.1, rest.2]
+    exact ⟨rfl, rfl⟩
 
 theorem of_name_spec (src : Slice U8) (path : String) (enc : specSource src = Spec.Lexical.utf8_text path) :
     of_name src ⦃ kind => kind.map file.FileKind.spec = FileKind.ofName path ⦄ := by
@@ -115,11 +116,14 @@ theorem of_name_spec (src : Slice U8) (path : String) (enc : specSource src = Sp
   cases r with
   | Err => contradiction
   | Ok _ =>
-    step with units_spec src _ true (Nat.zero_le _) (by simp [specSource]) as ⟨xs, _, eq⟩
+    step with units_spec src ⟨0#usize, Slice.len src⟩ true (Nat.zero_le _)
+      (by simp [specSource]) as ⟨xs, _, eq⟩
     have rel : Represents (alloc.vec.Vec.deref xs) (FileKind.pathChars path) := by
       have deref : (alloc.vec.Vec.deref xs).val = xs.val := by simp [alloc.vec.Vec.deref]
-      simp only [Represents, codes, letters, deref, eq, specSpan, Span.bytes, List.drop_zero, Nat.sub_zero]
-      have len : src.length = (specSource src).length := by simp [specSource]
+      have zero : (0#usize).val = 0 := rfl
+      simp only [Represents, codes, letters, deref, eq, specSpan, Span.bytes, zero,
+        List.drop_zero, Nat.sub_zero]
+      have len : (Slice.len src).val = (specSource src).length := by simp [specSource]
       rw [len, List.take_length, enc]
       exact text.2
     rw [FileKind.ofName_eq]
