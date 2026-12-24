@@ -45,7 +45,7 @@ theorem check_throw_using {src : Source} {x : SourceFile} {h : Handle} {n : Full
         | true =>
           simp only [Bool.true_and, ↓reduceIte, beq_iff_eq]
           by_cases same : value.span.start = value.span.stop
-          · simp [same, WP.spec_ok]
+          · simp [specSpan, same, WP.spec_ok]
           · have diff : value.span.start.val ≠ value.span.stop.val := by scalar_tac
             simp [same, diff, WP.spec_ok]
   · have off : (n.kind == .throwStatement) = false := by simp [on]

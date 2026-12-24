@@ -25,16 +25,20 @@ private theorem find_spec (src : Slice U8) (all : Complete (specSource src) x)
       Full.JumpCheck.fault (specSource src) ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   simp only [find, jump_eq, continuing_eq, hdr.tag, flow.ambient_eq hdr, Std.bind_ok,
     Full.JumpCheck.fault, Full.JumpCheck.trigger]
-  cases (n.kind == .continueStatement || n.kind == .breakStatement) with
-  | false => exact (WP.spec_ok _).mpr rfl
-  | true =>
-    cases n.flags.ambient with
-    | true => exact (WP.spec_ok _).mpr rfl
-    | false =>
-      simp only [Bool.true_and, Bool.not_false, ↓reduceIte]
+  split
+  next on =>
+    split
+    next ambient =>
+      simp only [on, ambient, Bool.true_and, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      exact (WP.spec_ok _).mpr rfl
+    next allowed =>
+      simp only [on, Bool.eq_false_iff.mpr allowed, Bool.true_and, Bool.not_false, ↓reduceIte]
       apply WP.spec_bind (key_spec src all node)
       intro label valid
       exact target_spec all path ⟨n.kind == .continueStatement, label, false⟩ valid
+  next off =>
+    simp only [Bool.eq_false_iff.mpr off, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+    exact (WP.spec_ok _).mpr rfl
 
 structure Slots.Rel (hits : Slots) (env : Full.CheckEnv) (v : Full.Visit) : Prop where
   unboundBreak : hits.unbound_break.map specSpan = Full.JumpCheck.unboundBreak.run env v

@@ -9,7 +9,7 @@ open parser.full.check_stack parser.full.check_view parser.full.source_file
 open Full.AbruptCheck hiding word boundary setter
 
 structure Returns.Rel (r : Returns) (env : Full.CheckEnv) (v : Full.Visit) : Prop where
-  outer : r.outside.map specSpan = outside.run env v
+  outer : r.outside.map specSpan = Full.AbruptCheck.outside.run env v
   block : r.in_static.map specSpan = inStatic.run env v
   value : r.setter.map specSpan = Full.AbruptCheck.setter.run env v
 
@@ -80,10 +80,10 @@ theorem returns_spec (src : Slice U8) {x : SourceFile} {h : Handle} {n : Full.No
   by_cases on : n.kind = .returnStatement
   · cases allowed : n.flags.ambient with
     | true =>
-      simp only [on, ↓reduceIte, Bool.not_true, Bool.false_eq_true]
+      simp only [on, ↓reduceIte]
       exact (WP.spec_ok _).mpr (silence env (.inr allowed))
     | false =>
-      simp only [on, ↓reduceIte, Bool.not_false]
+      simp only [on, ↓reduceIte]
       apply WP.spec_bind (boundary_spec all path)
       intro scope scopeEq
       apply WP.spec_bind (at_spec (k := 0#usize) (role := "expression") all node (by rw [on]; rfl))

@@ -52,7 +52,7 @@ private theorem second_loop_spec (all : Complete src x) (node : At src x h n)
       | true =>
         exact (WP.spec_ok _).mpr (congrArg some (congrArg Span.start hdr.span))
 termination_by (n.childrenAt "clauses").length - i.val
-decreasing_by scalar_decr_tac
+decreasing_by all_goals scalar_decr_tac
 
 private theorem second_spec (all : Complete src x) (node : At src x h n)
     (isBlock : n.kind = .caseBlock) :
