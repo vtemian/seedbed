@@ -17,7 +17,8 @@ theorem read_fixed_leaf_spec (src : reader.Input) (s : full.Parser) (q : full.Re
         x.span.stop.val ≤ (specSource src.src).length →
       full.decodeNode (specSource src.src) (full.decode (specSource src.src) s.nodes.val)
         ⟨x.span, full.project ctx, k⟩ = some (.inContext ctx (specSpan x.span) leaf.kind
-          (leaf.fields (specToken x)))) (hp : q.depth.val ≠ 0) :
+          (leaf.fields (specToken x)))) (hp : q.depth.val ≠ 0)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     read_fixed_leaf src s q tk k ⦃ r out => full.NodePost (specSource src.src) s r out
       (leaf.read ctx q.pos.val (Full.Read.scan src.spec q.pos.val .normal ctx.mode)) ⦄ := by
   have hn : q.depth ≠ 0#usize := by scalar_tac
@@ -35,6 +36,7 @@ theorem read_fixed_leaf_spec (src : reader.Input) (s : full.Parser) (q : full.Re
     by_cases hit : (specToken x).kind = leaf.token
     · simp only [ite_eq_left hit, hc, Full.Leaf.hit]
       exact record_spec h h32 (hd x (reader.scanned_bounds (x := x) hi.symm)) rfl
+        (by rw [Initial.Derivation.observed_clear _ _ _ _ _ _ quiet.1 quiet.2]; rfl)
     · simp only [ite_eq_right hit, WP.spec_ok]
       exact ⟨.refl h, rfl, rfl⟩
 

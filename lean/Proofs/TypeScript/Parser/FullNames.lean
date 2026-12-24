@@ -31,7 +31,8 @@ private theorem name_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
     (owner : Rule) (role : name_role.NameRole) (reference : Bool)
     (answer : Initial.Reply Full.Node) (hz : q.depth.val = 0 → answer = .fail .exhausted)
     (hp : ∀ d, q.depth.val = d + 1 → answer = Full.nameReply owner ctx q.pos.val
-      (accepts ctx role reference) (Full.Read.scan src.spec q.pos.val .normal ctx.mode)) :
+      (accepts ctx role reference) (Full.Read.scan src.spec q.pos.val .normal ctx.mode))
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     primary.name src s q role reference ⦃ r out => full.NodePost (specSource src.src) s r out answer ⦄ := by
   unfold primary.name
   split
@@ -61,6 +62,7 @@ private theorem name_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
         all_goals try exact (by rw [WP.spec_ok]; exact ⟨.refl h, rfl, rfl⟩)
         all_goals
           refine record_spec h h32 ?_ rfl
+            (by rw [Initial.Derivation.observed_clear _ _ _ _ _ _ quiet.1 quiet.2]; rfl)
           simp [full.decodeNode, hb, full.fullFlags_project, Full.Node.inContext, specToken]
       · rw [ite_eq_right ha, WP.spec_ok]
         refine ⟨.refl h, rfl, ?_⟩
