@@ -42,7 +42,9 @@ fn closed(mut text: &[Glyph]) -> bool {
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
 pub(super) fn directive(text: &[Glyph]) -> Option<Name> {
-    if !prefix(text, b"///", false) {
+    let slash = b'/';
+    let marker = [slash, slash, slash];
+    if !prefix(text, &marker, false) {
         return None;
     }
     let Some((left, body)) = split(skip(drop_units(text, 3), true)) else {
