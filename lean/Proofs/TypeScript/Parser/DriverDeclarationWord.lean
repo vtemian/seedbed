@@ -5,12 +5,12 @@ namespace seedbed_typescript.parser.driver.declarations
 
 open Spec.TypeScript
 
-theorem word_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem word_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (kind : full.DeclarationKind) (key : token.TokenKind) :
     word src s q kind key ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.variableWord (specSource src) ctx (entries src ctx q.depth.val)
+      (nodePost src s (Full.variableWord src.spec ctx (entries src ctx q.depth.val)
         kind.spec q.pos.val (specTokenKind key))) k u ⦄ := by
   simp only [word, trace.Trace.checkpoint, Std.bind_ok, Full.variableWord]
   apply WP.spec_bind (import_token.take_spec src s q.pos key (.Word q.context) ctx hm h hc)
@@ -31,22 +31,22 @@ theorem word_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [hit, Full.import_bind_hit, start]
     exact contents_spec src s t q ctx kind span tr hm hc h h32 ih ext lo hi seen
 
-theorem using_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem using_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     using_declaration src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .using_declaration ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_using_declaration _ rfl, using_declaration]
   apply WP.spec_mono (word_spec src s q ctx hm hc h h32 ih .Using .KwUsing)
   rintro ⟨k, u⟩ result
   exact result.tagged _ _ _
 
-theorem await_using_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem await_using_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     await_using src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .await_using_declaration ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_await_using_declaration _ rfl]
   simp only [await_using, trace.Trace.checkpoint, Std.bind_ok]

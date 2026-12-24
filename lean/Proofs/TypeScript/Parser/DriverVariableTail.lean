@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.variable
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {id : Full.Node} {bang ty : Option Full.Node} {first : Initial.Derivation}
 
 private def output (head : Head) (init : Option full.NodeId) : full.Node :=
@@ -20,12 +20,12 @@ private theorem Ready.emit (h : Ready src s t head ctx id bang ty first)
   let node := output head i
   let value := Full.variableValue ctx id bang ty v head.q.pos.val
   have bounds : node.span.start.val ≤ node.span.stop.val ∧
-      node.span.stop.val ≤ (specSource src).length := ⟨h.lo, h.hi⟩
+      node.span.stop.val ≤ src.spec.bytes.length := ⟨h.lo, h.hi⟩
   have span : value.span = specSpan node.span := by
     change (⟨id.span.start, head.q.pos.val⟩ : Span) = _
     rw [h.binding.2.1]
     rfl
-  have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+  have decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       node = some value := by
     have ident := h.binding.2.2
     unfold full.Means at ident

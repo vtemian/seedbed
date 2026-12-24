@@ -7,27 +7,27 @@ namespace seedbed_typescript.parser.driver.variable_statement
 
 open Spec.TypeScript
 
-private theorem finish_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem finish_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (group : full.Parsed) (decls : Full.Node) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (rel : full.NodeRel (specSource src) t group decls group.span.stop.val)
+    (rel : full.NodeRel src.spec t group decls group.span.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     finish src t q (.Ok (.Node group)) ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
-        (Full.variableStatementFinish (specSource src) ctx q.depth.val decls group.span.stop.val)))
+        (Full.variableStatementFinish src.spec ctx q.depth.val decls group.span.stop.val)))
       next u ⦄ := by
   let endReq := { q with pos := group.span.stop }
   have bounds := rel.2.2.bounds
   rw [rel.2.1] at bounds
   rw [finish, Full.variableStatementFinish]
-  apply WP.spec_bind (jump.checked_stop_spec src t endReq ctx hm hc ext.2.1 bounds.2)
+  apply WP.spec_bind (jump.read_checked_stop_spec src t endReq ctx hm hc ext.2.1 bounds.2)
   rintro ⟨r, u⟩ ⟨more, post⟩
   have grow := ext.trans more
   cases r with
   | Err e =>
     cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok] <;> apply Delivers.done
-    case Miss => exact False.elim (Full.checkedStopReply_committed post.2)
+    case Miss => exact False.elim (Full.Read.checkedStopReply_committed post.2)
     case TooLarge => exact ⟨grow, post⟩
     all_goals
       refine ⟨grow, ?_⟩
@@ -39,7 +39,7 @@ private theorem finish_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
     let node : full.Node := ⟨⟨group.span.start, ending⟩, q.context, .VariableStatement group.id⟩
     let value := Full.Node.inContext ctx (specSpan node.span) .variableStatement
       (.optionalMany none (.child decls .nil))
-    have decoded : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+    have decoded : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
         node = some value := by
       have child := (rel.grow more).2.2
       unfold full.Means at child
@@ -55,16 +55,16 @@ private theorem finish_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
     exact ⟨grow.trans bigger, _, _, _, rfl, ⟨p, rfl, result⟩,
       by simp [log, ht, seen, Initial.Derivation.append]⟩
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s.mode q ⦃ k => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .variable_statement ctx q.pos.val)) k s ⦄ := by
   rw [Full.run_incremental_variable_statement _ rfl, Full.variableStatementReply, start]
   apply WP.spec_bind (lead_spec src s.mode q.pos ctx hm)
   rintro _ rfl
-  cases Full.variableAhead (specSource src) ctx q.pos.val with
+  cases Full.variableAhead src.spec ctx q.pos.val with
   | none =>
     simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
@@ -78,8 +78,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.call (Nat.lt_succ_self _)
       (ih s child (.Node .DeclarationList) (ctx.enter .allowIn) rfl hm context h)
     intro r t answer
-    change dispatch.StagePost (NodeValue (specSource src)) s r t
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+    change dispatch.StagePost (NodeValue src.spec) s r t
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         q.depth.val .declaration_list (ctx.enter .allowIn) q.pos.val) at answer
     obtain ⟨ext, post⟩ := answer
     rw [Full.variableStatementBody]

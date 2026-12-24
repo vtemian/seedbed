@@ -6,11 +6,11 @@ namespace seedbed_typescript.parser.driver.declarations
 
 open Spec.TypeScript
 
-private theorem resources (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem resources (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s (Full.resourceDeclarations ctx q.pos.val
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)))
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)))
       (.Call (.Node .UsingDeclaration) q (.Retry q .AwaitUsing)) s := by
   rw [Full.resourceDeclarations]
   apply Delivers.choice (ih.node (q := q) .UsingDeclaration rfl hm hc h)
@@ -19,14 +19,14 @@ private theorem resources (src : Slice U8) (s : full.Parser) (q : full.Request)
   exact Delivers.forward (ih.node (q := q) .AwaitUsingDeclaration rfl
     (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1)
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .declaration_list ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_declaration_list _ rfl, Full.declarationListReply, start]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]

@@ -7,11 +7,11 @@ namespace seedbed_typescript.parser.driver.variable
 
 open Spec.TypeScript
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .variable_declaration ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_variable_declaration _ rfl]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
@@ -19,8 +19,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
   apply Delivers.call (Nat.lt_succ_self _)
     (ih s q (.Node .BindingName) ctx rfl hm hc h)
   intro r t post
-  change dispatch.StagePost (NodeValue (specSource src)) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src)
+  change dispatch.StagePost (NodeValue src.spec) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .binding_name ctx q.pos.val) at post
   obtain ⟨ext, reply⟩ := post
   cases r with
@@ -37,7 +37,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, span, means⟩, tokens⟩ := reply
-    have rel : full.NodeRel (specSource src) t p v p.span.stop.val := ⟨rfl, span, means⟩
+    have rel : full.NodeRel src.spec t p v p.span.stop.val := ⟨rfl, span, means⟩
     let head : Head := ⟨s.log.live, { q with pos := p.span.stop }, p, none, none⟩
     have limits := means.bounds
     rw [span] at limits

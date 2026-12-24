@@ -7,23 +7,23 @@ namespace seedbed_typescript.parser.driver.declarations
 
 open Spec.TypeScript
 
-theorem finish_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
+theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (kind : full.DeclarationKind) (absent : Bool) {depth : Nat}
     (hc : head.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t items)
+    (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     finish t head kind absent ⦃ next u => Delivers src depth (nodePost src s
-      (Initial.prependReply first (Full.variableFinish kind.spec absent (specSource src)
+      (Initial.prependReply first (Full.variableFinish kind.spec absent src.spec
         ctx head.start.val items))) next u ⦄ := by
   let node : full.Node := ⟨⟨head.start, head.items.span.stop⟩, head.context,
     .VariableDeclarationList kind head.items absent⟩
   let value := Full.Node.mk (specSpan node.span) .variableDeclarationList (.many items .nil)
     { Full.Flags.ofContext ctx with declarationKind := some kind.spec, missingDeclarations := absent }
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+  have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       node = some value := by
     have bounds : node.span.start.val ≤ node.span.stop.val ∧
-        node.span.stop.val ≤ (specSource src).length :=
+        node.span.stop.val ≤ src.spec.bytes.length :=
       ⟨valid.lo.trans valid.rel.bounds.1, valid.rel.bounds.2⟩
     rw [full.decodeNode, ite_eq_left bounds]
     simp only [node, hc, valid.rel.2]
