@@ -69,12 +69,16 @@ function preorder(root) {
 
 function rawRow(sample, file, layouts, result, input) {
   const { alternative, check, expected, path } = sample.fixture
-  const { id } = checks.get(check)
+  const { id, after } = checks.get(check)
   const { marks, nodes, reparsed, suite, active, trace } = result
   const range = expected === 'pass' ? null : expected.split(':').map(Number)
   const target = range && [id, range]
-  assert.deepEqual(suite.first?.slice(0, 2) ?? null, target, path)
-  assert.deepEqual(active.first?.slice(0, 2) ?? null, target, path)
+  for (const { first, all } of [suite, active]) {
+    if (range && after) {
+      assert.equal(first?.[0], after, path)
+      assert.deepEqual(all.filter(([key]) => key === id).map(([, span]) => span), [range], path)
+    } else assert.deepEqual(first?.slice(0, 2) ?? null, target, path)
+  }
   const marked = marks.filter(([key]) => key === alternative)
   assert.ok(marked.length, 'No committed ' + alternative)
   for (const [, [start, end]] of suite.all.filter(([key]) => key === id)) {

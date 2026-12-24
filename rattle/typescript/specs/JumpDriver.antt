@@ -1,9 +1,11 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, length, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
 mod JumpDriver (cap : ℕ) where
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.StatementForms use nameError
+from Rattle.seedbed_typescript.specs.TagError use Unfinished, thrown, threw
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Semicolon, mark, close
 from Rattle.seedbed_typescript.specs.JumpRules cap use
-    jump, allow-in, resume, JumpTail, HasOperand, Payload, operand-error, separator-error, jumped
+    jump, allow-in, resume, JumpTail, HasOperand, Payload, operand-error, unfinished, standalone, separator-error, jumped
 from Rattle.seedbed_typescript.specs.Goals use seq
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.BlockDriver use project
@@ -50,12 +52,35 @@ read a q moved cur evaluate =
               λ _ _ _. (refl, refl)), frame.unchanged cap q cur.0, λ h. absurd (none.0 h))
     ]
 
+fail : (a b : Parser) (r : Step) (e : Diagnostic) → Done cap a b r → ¬ (e.code ≡ 2321) → Done cap a b (Err e)
+fail _ _ _ _ d clear = (d.0, d.1, clear, λ ok. absurd (grind only (ok)))
+
 finish : (a q u : Parser) → Skip (allow-in a) q → Payload (jump a.token.kind) q u (Ok tt) →
     Done cap a u (Ok tt) → (HasOperand (jump a.token.kind) q → Run (seq true q u (Ok tt))) →
     Answer cap Semicolon u → Body target a
 finish a q u moved payload pre child (b, Err e, bad, done) =
-    (b, Err e, node (separator-error moved payload bad) (λ _ h. rw h.1 (child h.0)),
-        frame.compose a u b pre done, λ ok. absurd (grind only (ok)))
+    let k = jump a.token.kind in
+    let test : Unfinished k q u ⊎ ¬ (Unfinished k q u) = grind in
+    elim test [
+      | inl stop ↦
+          let name = nameError q.token.kind q.token.start u in
+          let head : (q.token.kind ≡ 138) ⊎ ¬ (q.token.kind ≡ 138) = grind in
+          elim head [
+            | inl same ↦
+                let row = frame.append cap (mark a) k u in
+                let result = frame.wrap cap k a u (mark a) pre in
+                (close (mark a) k (resume a u), Ok tt,
+                    node (standalone moved payload stop same refl) (λ _ h. rw h.1 (child h.0)), result,
+                    λ _. (row.1.0, row.1.1, grind only (pre.0.2, row.2), (result.3 refl).0))
+            | inr other ↦
+                (u, Err name, node (unfinished moved payload stop other refl) (λ _ h. rw h.1 (child h.0)),
+                    fail a u (Ok tt) name pre (grind only (pre.1.0)), λ ok. absurd (grind only (ok)))
+          ]
+      | inr good ↦
+          let d = frame.compose a u b pre done in
+          (b, Err (thrown k q b e), node (separator-error moved payload good bad refl) (λ _ h. rw h.1 (child h.0)),
+              fail a b (Err e) (thrown k q b e) d (threw k q b e d.2), λ ok. absurd (grind only (ok)))
+    ]
 finish a q u moved payload pre child (v, Ok _, sep, done) =
     let k = jump a.token.kind in
     let b = close (mark a) k (resume a v) in
@@ -67,8 +92,10 @@ finish a q u moved payload pre child (v, Ok _, sep, done) =
 
 complete : (a q : Parser) → Ready cap 6 a → Skip (allow-in a) q → Read (jump a.token.kind) q → Body target a
 complete a q cur moved (b, Err e, bad, done, child) =
-    (b, Err e, node (operand-error moved bad) (λ _ h. rw h.1 (child h.0)),
-        frame.compose a q b (frame.skip cap (allow-in a) q cur.0 moved) done, λ ok. absurd (grind only (ok)))
+    let k = jump a.token.kind in
+    let d = frame.compose a q b (frame.skip cap (allow-in a) q cur.0 moved) done in
+    (b, Err (thrown k q b e), node (operand-error moved bad refl) (λ _ h. rw h.1 (child h.0)),
+        fail a b (Err e) (thrown k q b e) d (threw k q b e d.2), λ ok. absurd (grind only (ok)))
 complete a q cur moved (u, Ok _, payload, done, child) =
     let pre = frame.compose a q u (frame.skip cap (allow-in a) q cur.0 moved) done in
     let next : Ready cap 6 u = frame.after a u cur pre (grind) in

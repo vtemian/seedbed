@@ -6,37 +6,37 @@ def CheckEnv.firstToken (env : CheckEnv) (n : Node) : Option Span := do
   let .ok t := Initial.scan env.src n.span.start .normal env.kind.mode | none
   return t.span
 
-private def needsDeclare (n : Node) : Bool :=
+def needsDeclare (n : Node) : Bool :=
   [Kind.classDeclaration, .functionDeclaration, .enumDeclaration, .moduleDeclaration,
     .variableStatement].contains n.kind &&
     !(n.hasModifier .declareKeyword || n.hasModifier .exportKeyword || n.hasModifier .defaultKeyword)
 
-private def executableStatement : Kind → Bool
+def executableStatement : Kind → Bool
   | .block | .emptyStatement | .expressionStatement | .debuggerStatement
   | .ifStatement | .doStatement | .whileStatement | .forStatement | .forInStatement
   | .forOfStatement | .continueStatement | .breakStatement | .returnStatement
   | .withStatement | .switchStatement | .labeledStatement | .throwStatement | .tryStatement => true
   | _ => false
 
-private def ambientNumber : Node → Bool
+def ambientNumber : Node → Bool
   | .mk _ .prefixUnaryExpression (.token .minus _ (.child n .nil)) _ =>
     n.kind == .numericLiteral || n.kind == .bigIntLiteral
   | n => n.kind == .numericLiteral || n.kind == .bigIntLiteral
 
-private def ambientLiteral (n : Node) : Bool :=
+def ambientLiteral (n : Node) : Bool :=
   ambientNumber n || [Kind.trueKeyword, .falseKeyword, .stringLiteral,
     .noSubstitutionTemplateLiteral].contains n.kind
 
-private def enumIndex : Node → Bool
+def enumIndex : Node → Bool
   | .mk _ .prefixUnaryExpression (.token .minus _ (.child n .nil)) _ => n.kind == .numericLiteral
   | n => [Kind.stringLiteral, .noSubstitutionTemplateLiteral, .numericLiteral].contains n.kind
 
-private def possibleEnum (n : Node) : Bool :=
+def possibleEnum (n : Node) : Bool :=
   (n.atRole "expression").any (·.entityNameExpression) &&
     (n.kind == .propertyAccessExpression ||
       (n.kind == .elementAccessExpression && (n.atRole "argumentExpression").any enumIndex))
 
-private def ambientInitialValue (env : CheckEnv) (v : Visit) :
+def ambientInitialValue (env : CheckEnv) (v : Visit) :
     Option (Alternative .ambient_check × Span) := do
   let n := v.node
   guard (n.kind == .variableDeclaration || n.kind == .propertyDeclaration)
@@ -50,7 +50,7 @@ private def ambientInitialValue (env : CheckEnv) (v : Visit) :
     return (⟨"constant", by decide⟩, ← operandSpan env init)
   return (⟨"initializer", by decide⟩, ← operandSpan env init)
 
-private def ambientIssue (env : CheckEnv) (v : Visit) :
+def ambientIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .ambient_check × Span) := do
   let n := v.node
   if n.kind == .sourceFile then

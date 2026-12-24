@@ -55,27 +55,27 @@ mod _ (F : Domain) where
   abbrev pub Names : Domain
   Names = descend (after Star (λ xs old i d. (n : ℕ) → More n xs old i d))
 
-  abbrev tuple : Domain
+  abbrev pub tuple : Domain
   tuple = descend (open_at rt.Lpar (after Star (open_at rt.Comma Names)))
 
   abbrev from_value : Domain
   from_value xs old i d = (Has old.tokens i rt.KwYield × Has old.tokens (i + 1) rt.KwFrom) → F xs old (i + 2) d
 
   mod _ (n : ℕ) where
-    abbrev value : Domain
+    abbrev pub value : Domain
     value = Memo key (before starred (open_at rt.Star (Operand bits n)) F)
 
-    abbrev values : Domain
+    abbrev pub values : Domain
     values xs old i d = value xs old i d × ((mid : Parser) (h : Hit) →
         Exact first xs old mid i d (Ok (Some h)) → Has mid.tokens h.end rt.Comma → Rest tag value xs mid h.end d)
 
-    abbrev yields : Domain
+    abbrev pub yields : Domain
     yields = descend (before yield_from from_value (open_at rt.KwYield (descend values)))
 
-    abbrev rhs : Domain
+    abbrev pub rhs : Domain
     rhs = descend (before parse_yield_expr yields (descend values))
 
-    abbrev group : Domain
+    abbrev pub group : Domain
     group = descend (open_at rt.Lpar (before parse_yield_expr yields (Named F)))
 
 mod _ (P : Domain × Domain) (n : ℕ) where

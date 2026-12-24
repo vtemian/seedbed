@@ -1,0 +1,146 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, Bool-coded, true, false, Prod-coded
+from ml.Base.Explicit use Eqᵖ
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one,
+    string-kind-proof_1 as lower, string-kind-proof_2 as upper, closed-114680827c17 as raw_lower, closed-72223bdeb2a3 as raw_upper
+from ml.SeedbedPython.FunsPart023 use byte_at, is_quote, string_prefix, string_prefix_loop as loop
+from ml.SeedbedPython.FunsPart024 use string_prefix_loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt, Quote, Matches
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq, member
+from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, [], ◌∷◌, cond, eqb, ◌||◌, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev code : Coded (Count × (Bool × Bool))
+code = Prod-coded Count ⦃cα = index_code⦄ (Bool × Bool) ⦃cβ = Prod-coded Bool ⦃cα = Bool-coded⦄ Bool ⦃cβ = Bool-coded⦄⦄
+
+abbrev Op : Type 0
+Op = Run code
+
+abbrev done : Count → Bool → Bool → Op
+done p r y = returned ⦃cα = code⦄ (p, (r, y))
+
+abbrev raws : List Byte
+raws = raw_lower ∷ raw_upper ∷ []
+
+abbrev marks : List Byte
+marks = U8-of_nat 98 lower ∷ U8-of_nat 66 upper ∷ []
+
+abbrev pub when : {A : Type 0} (a : Coded A) → Bool → Run a → Run a → Run a
+when a b u v = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ u v
+
+abbrev pub flag : Bool → Run Bool-coded
+flag = returned ⦃cα = Bool-coded⦄
+
+abbrev pub hit : ℕ → ℕ → ℕ → Bool → Bool
+hit b x y old = cond (eqb b x || (eqb b y || false)) true old
+
+push : (m old : Bool) → cond m (flag true) (flag old) ≡ flag (cond m true old)
+push true old = refl
+push false old = refl
+
+mod _ (src : Bytes) (q p : Count) (r y : Bool) where
+  abbrev next : Bool → Bool → Op
+  next u v = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) (λ j. loop src q j u v)
+
+  abbrev second : Byte → Bool → Op
+  second x u = bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (select Bool-coded x marks (flag true) (flag y)) (next u)
+
+  abbrev first : Byte → Op
+  first x = bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (select Bool-coded x raws (flag true) (flag r)) (second x)
+
+  abbrev test : Byte → Bool → Op
+  test x b = when code b (done p r y) (first x)
+
+  abbrev read : Byte → Op
+  read x = bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (is_quote x) (test x)
+
+  abbrev inspect : Op
+  inspect = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (byte_at src p) read
+
+  enter : count p < count q → loop src q p r y ≡ inspect
+  enter lt = string_prefix_loop-eq_def src q p r y ∙ ite-eq_left (Nat-Ltᵖ (count p) (count q))
+      (Nat-dec_lt (count p) (count q)) (to_lt (count p) (count q) lt) Op (Aeneas-Std-Result-coded ⦃cα = code⦄)
+      inspect (done p r y)
+
+  leave : ¬ (count p < count q) → loop src q p r y ≡ done p r y
+  leave ge = string_prefix_loop-eq_def src q p r y ∙ ite-eq_right (Nat-Ltᵖ (count p) (count q))
+      (Nat-dec_lt (count p) (count q)) (λ z. ge (from_lt (count p) (count q) z)) Op
+      (Aeneas-Std-Result-coded ⦃cα = code⦄) inspect (done p r y)
+
+  letters : (x : Byte) → first x ≡ next (hit (byte x) 114 82 r) (hit (byte x) 98 66 y)
+  letters x =
+      let u = hit (byte x) 114 82 r in
+      let v = hit (byte x) 98 66 y in
+      advance Bool-coded code _ u (second x)
+          (select_eq Bool-coded x raws (flag true) (flag r) ∙ push (member (byte x) raws) r) ∙
+      advance Bool-coded code _ v (next u)
+          (select_eq Bool-coded x marks (flag true) (flag y) ∙ push (member (byte x) marks) y)
+
+abbrev Read : List ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+Read xs i e b v = i < e × ByteAt xs i b × Quote b v
+
+step : (xs : List ℕ) (i e b : ℕ) (v : Bool) (src : Bytes) (q p : Count) (r y : Bool) →
+    xs ≡ source src → e ≡ count q → i ≡ count p → Read xs i e b v →
+    (x : Byte) × (b ≡ byte x) × (loop src q p r y ≡ test src q p r y x v)
+unfolding ByteAt Matches
+step xs i e b v src q p r y same stop pos h =
+    let x = h.1 src p same pos in
+    let w = h.2 x.0 x.2 in
+    (x.0, x.2, enter src q p r y (grind only (h.0, stop, pos)) ∙
+        advance byte_code code (byte_at src p) x.0 (read src q p r y) x.1 ∙
+        advance Bool-coded code (is_quote x.0) v (test src q p r y x.0) (w.1 ∙ ap flag (sym w.2)))
+
+abbrev pub Walk : List ℕ → ℕ → ℕ → ℕ → Bool → Bool → Type 0
+Walk xs start e i r y = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    (j : Count) × (i ≡ count j) × (loop src q p false false ≡ loop src q j r y)
+
+pub flags_begin : (xs : List ℕ) (start e : ℕ) → Walk xs start e start false false
+flags_begin xs start e src p q same pos stop = (p, pos, refl)
+
+pub flags_more : (xs : List ℕ) (start e i : ℕ) (r y : Bool) (j b : ℕ) (u v : Bool) →
+    Walk xs start e i r y → Read xs i e b false → e < 18446744073709551616 → j ≡ i + 1 →
+    u ≡ hit b 114 82 r → v ≡ hit b 98 66 y → Walk xs start e j u v
+flags_more xs start e i r y j b u v h read small at raw bytes src p q same pos stop =
+    let a = h src p q same pos stop in
+    let s = step xs i e b false src q a.0 r y same stop a.1 read in
+    let n = shift a.0 one (grind only (read.0, small, a.1)) in
+    let us = raw ∙ ap (λ k. hit k 114 82 r) s.1 in
+    let vs = bytes ∙ ap (λ k. hit k 98 66 y) s.1 in
+    (n.0, at ∙ ap (λ k. k + 1) a.1 ∙ n.2, a.2 ∙ s.2 ∙ letters src q a.0 r y s.0 ∙
+        advance index_code code _ n.0 (λ z. loop src q z (hit (byte s.0) 114 82 r) (hit (byte s.0) 98 66 y)) n.1 ∙
+        (λ k. loop src q n.0 (sym us k) (sym vs k)))
+
+abbrev pub Flags : List ℕ → ℕ → ℕ → rt.check-Prefix → Type 0
+Flags xs start e out = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    Returns model.seedbed_python-check-Prefix-coded project.check-Prefix (string_prefix src p q) out
+
+pub flags_end : (xs : List ℕ) (start e : ℕ) (out : rt.check-Prefix) →
+    Walk xs start e out.quote_at out.raw out.bytes →
+    ((¬ out.quote_at < e) ⊎ ((b : ℕ) × Read xs out.quote_at e b true)) → Flags xs start e out
+flags_end xs start e out h ending src p q same pos stop =
+    let a = h src p q same pos stop in
+    let j = a.0 in
+    let last : loop src q j out.raw out.bytes ≡ done j out.raw out.bytes = elim ending [
+      | inl ge ↦ leave src q j out.raw out.bytes (λ lt. ge (grind only (lt, a.1, stop)))
+      | inr s ↦ (step xs out.quote_at e s.0 true src q j out.raw out.bytes same stop a.1 s.1).2
+    ] in
+    (record { quote_at = j; raw = out.raw; bytes = out.bytes },
+        advance code model.seedbed_python-check-Prefix-coded _ (j, (out.raw, out.bytes)) _ (a.2 ∙ last),
+        λ k. record { quote_at = a.1 k; raw = out.raw; bytes = out.bytes })

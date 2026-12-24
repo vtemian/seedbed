@@ -109,9 +109,14 @@ private theorem assigned_loop_spec (all : Complete src file)
 termination_by (Full.CheckCursor.path fs).length - i.val
 decreasing_by all_goals scalar_decr_tac
 
+theorem assigned_from (all : Complete src file) (path : (projection src file).Path s fs)
+    (i : Usize) :
+    assigned file s i ⦃ r => r = Full.assignmentPath ((Full.CheckCursor.path fs).drop i.val) ⦄ :=
+  assigned_loop_spec all path i false
+
 theorem assigned_spec (all : Complete src file) (path : (projection src file).Path s fs) :
-    assigned file s ⦃ r => r = Full.assignmentPath (Full.CheckCursor.path fs) ⦄ := by
-  have seen := assigned_loop_spec all path 0#usize false
+    assigned file s 0#usize ⦃ r => r = Full.assignmentPath (Full.CheckCursor.path fs) ⦄ := by
+  have seen := assigned_from all path 0#usize
   rw [show (0#usize).val = 0 from rfl, List.drop_zero] at seen
   exact seen
 

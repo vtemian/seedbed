@@ -1,0 +1,147 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, cond, eqb, length, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌, ◌&&◌, ◌||◌
+from Prim.Native.Nat use ◌-◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Node as Node, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.RawProof use Exact
+
+abbrev blank : Node
+blank = record { kind = 0; start = 0; end = 0; first = 0 }
+
+abbrev pub node : List Node → ℕ → Node
+node xs i = get_or xs i blank
+
+abbrev pub Doc : ℕ → Type 0
+Doc k = 310 ≤ k × k ≤ 320
+
+abbrev pub Within : List Node → ℕ → Type 0
+Within xs i = (j : ℕ) × i ≤ j × j < length xs × (node xs j).kind ≡ 318 × (node xs j).first ≤ i
+
+abbrev pub Without : List Node → ℕ → ℕ → Type 0
+Without xs i j =
+    i ≤ j × ((k : ℕ) → i ≤ k → k < j → (node xs k).kind ≡ 318 → ¬ ((node xs k).first ≤ i))
+
+abbrev pub Keeps : ℕ → Bool → Bool → Bool → Type 0
+Keeps k moved comments stars =
+    ((4 ≤ k × k ≤ 5) × moved ≡ true) ⊎
+    ((2 ≤ k × k ≤ 3) × ((comments ≡ true) ⊎ (moved ≡ true))) ⊎
+    (k ≡ 42 × stars ≡ true)
+
+abbrev pub Pick : Bool → Bool → ℕ → ℕ → ℕ → Token → ℕ → Type 0
+Pick comments stars start i first t next =
+    (moved : Bool) × ((moved ≡ true) ↔ (first < start)) ×
+    (¬ (Keeps t.kind moved comments stars) → next ≡ start) ×
+    (Keeps t.kind moved comments stars → first ≡ start → next ≡ i) ×
+    (Keeps t.kind moved comments stars → ¬ (first ≡ start) → next ≡ first)
+
+pub data Walk (s : List ℕ) (comments stars : Bool) (start : ℕ) : ℕ → ℕ → ℕ → Type 0 where
+    done : {i first : ℕ} → (start ≤ i) ⊎ (length s ≤ i) → Walk s comments stars start i first first
+    cross : {i first : ℕ} {t : Token} → i < start → i < length s → Exact s i t → start < t.end →
+        Walk s comments stars start i first start
+    next : {i first after r : ℕ} {t : Token} → i < start → i < length s → Exact s i t → t.end ≤ start →
+        Pick comments stars start i first t after → Walk s comments stars start t.end after r →
+        Walk s comments stars start i first r
+
+pub pick-unique : {c w : Bool} {start i first x y : ℕ} {t : Token} →
+    Pick c w start i first t x → Pick c w start i first t y → x ≡ y
+pick-unique {c} {w} {start} {i} {first} {t = t} a b =
+    let same : a.0 ≡ b.0 = grind only (a.1, b.1) in
+    let keep : Keeps t.kind a.0 c w ⊎ ¬ (Keeps t.kind a.0 c w) = grind in
+    let fresh : (first ≡ start) ⊎ ¬ (first ≡ start) = grind in
+    elim keep [
+      | inr lost ↦ grind only (a.2 lost, b.2 (rw (← same) lost))
+      | inl kept ↦ elim fresh [
+          | inl eq ↦ grind only (a.3 kept eq, b.3 (rw (← same) kept) eq)
+          | inr ne ↦ grind only (a.4 kept ne, b.4 (rw (← same) kept) ne)
+        ]
+    ]
+
+pub unique : {s : List ℕ} {c w : Bool} {start i first r q : ℕ} →
+    Walk s c w start i first r → Walk s c w start i first q → r ≡ q
+unique (done _) (done _) = refl
+unique (done stop) (cross a b _ _) = absurd (grind only (stop, a, b))
+unique (done stop) (next a b _ _ _ _) = absurd (grind only (stop, a, b))
+unique (cross a b _ _) (done stop) = absurd (grind only (stop, a, b))
+unique (cross _ _ _ _) (cross _ _ _ _) = refl
+unique (cross {t = t} _ _ x big) (next {t = u} _ _ y small _ _) =
+    let same : t ≡ u = x.1 u y.0 in absurd (grind only (same, big, small))
+unique (next a b _ _ _ _) (done stop) = absurd (grind only (stop, a, b))
+unique (next {t = t} _ _ x small _ _) (cross {t = u} _ _ y big) =
+    let same : t ≡ u = x.1 u y.0 in absurd (grind only (same, big, small))
+unique {s} {c} {w} {start} {q = q} (next {i = i} {first = f} {after = n} {t = t} _ _ x _ p d)
+    (next {after = m} {t = u} _ _ y _ o e) =
+    let same : u ≡ t = y.1 t x.0 in
+    let e1 : Walk s c w start t.end m q = rw (← same) e in
+    let o1 : Pick c w start i f t m = rw (← same) o in
+    let eq : m ≡ n = pick-unique {t = t} o1 p in
+    unique d (rw (← eq) e1)
+
+pub before : {s : List ℕ} {c w : Bool} {start i first r : ℕ} → Walk s c w start i first r → first ≤ start → r ≤ start
+before (done _) h = h
+before (cross _ _ _ _) _ = grind
+before {start = start} (next {i = i} {first} {after} at _ _ _ p d) h =
+    before d (grind only (p, at, h))
+
+abbrev pub Boundary : List Node → ℕ → ℕ → Type 0
+Boundary xs i from =
+    let n = node xs i in
+    (0 < n.first → n.first ≤ i → from ≡ (node xs (n.first - 1)).end) ×
+    ((n.first ≡ 0) ⊎ (i < n.first) → from ≡ 0)
+
+abbrev pub Leading : List ℕ → List Node → ℕ → ℕ → Type 0
+Leading s xs i r =
+    let n = node xs i in
+    (from : ℕ) × (comments : Bool) × (stars : Bool) × Boundary xs i from ×
+    ((comments ≡ true) ↔ Doc n.kind) × ((stars ≡ true) ↔ Within xs i) ×
+    Walk s comments stars n.start from n.start r
+
+abbrev pub Start : List ℕ → List Node → ℕ → ℕ → Type 0
+Start s xs i r =
+    (length xs ≤ i → r ≡ length s) ×
+    (i < length xs → (node xs i).kind ≡ 80 → r ≡ (node xs i).start) ×
+    (i < length xs → ¬ ((node xs i).kind ≡ 80) → Leading s xs i r)
+
+flag : {a b : Bool} {P : Type 0} → (a ≡ true) ↔ P → (b ≡ true) ↔ P → a ≡ b
+flag x y = grind only (x, y)
+
+pub leading-unique : {s : List ℕ} {xs : List Node} {i r q : ℕ} → Leading s xs i r → Leading s xs i q → r ≡ q
+leading-unique {s} {xs} {i} {r} {q} (f, c, w, bf, bc, bw, d) (g, e, v, bg, be, bv, h) =
+    let n = node xs i in
+    let from : g ≡ f = grind only (bf, bg) in
+    let comments : e ≡ c = flag be bc in
+    let stars : v ≡ w = flag bv bw in
+    let h1 : Walk s e v n.start f n.start q = rw (← from) h in
+    let h2 : Walk s c v n.start f n.start q = rw (← comments) h1 in
+    let h3 : Walk s c w n.start f n.start q = rw (← stars) h2 in
+    unique d h3
+
+pub start-unique : {s : List ℕ} {xs : List Node} {i r q : ℕ} → Start s xs i r → Start s xs i q → r ≡ q
+start-unique {xs = xs} {i} a b =
+    let where-at : (length xs ≤ i) ⊎ (i < length xs) = grind in
+    elim where-at [
+      | inl out ↦ grind only (a.0 out, b.0 out)
+      | inr lt ↦
+          let kind : ((node xs i).kind ≡ 80) ⊎ ¬ ((node xs i).kind ≡ 80) = grind in
+          elim kind [
+            | inl name ↦ grind only (a.1 lt name, b.1 lt name)
+            | inr other ↦ leading-unique (a.2 lt other) (b.2 lt other)
+          ]
+    ]
+
+abbrev pub Exactly : List ℕ → List Node → ℕ → ℕ → Type 0
+Exactly s xs i r = Start s xs i r × ((q : ℕ) → Start s xs i q → r ≡ q)
+
+pub exactly : {s : List ℕ} {xs : List Node} {i r : ℕ} → Start s xs i r → Exactly s xs i r
+exactly d = (d, λ _ other. start-unique d other)
+
+abbrev pub Pending : List ℕ → Bool → Bool → ℕ → ℕ → ℕ → ℕ → Type 0
+Pending s c w start from i first =
+    first ≤ start × ((r : ℕ) → Walk s c w start i first r → Walk s c w start from start r)
+
+pub ready : {s : List ℕ} {c w : Bool} {start from : ℕ} → Pending s c w start from from start
+ready = (grind, λ _ d. d)
+
+pub advance : {s : List ℕ} {c w : Bool} {start from i first after : ℕ} {t : Token} →
+    Pending s c w start from i first → i < start → i < length s → Exact s i t → t.end ≤ start →
+    Pick c w start i first t after → Pending s c w start from t.end after
+advance h a b x le p = (grind only (h.0, p, a), λ r d. h.1 r (next a b x le p d))

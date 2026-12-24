@@ -30,7 +30,7 @@ def receiverIssue (env : CheckEnv) (v : Visit) :
   | .getAccessor | .setAccessor => return (⟨"accessor", by decide⟩, p.span)
   | _ => none
 
-private def propertyIssue (env : CheckEnv) (v : Visit) :
+def propertyIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .parameter_property × Span) := do
   let p := v.node
   guard (p.kind == .parameter)

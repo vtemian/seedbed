@@ -1,0 +1,100 @@
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded, Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalar-eq_of_val_eq, UScalarTy-U8-con, UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Ω, El, Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Decidable, decide-eq_true, of_decide-eq_true
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done
+from Rattle.seedbed_python.specs.PrefixFlags use when
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+use Rattle.seedbed_python.specs.Trace as trace
+from std.Bool use true≢false
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub holds : {P : Type 0} → P → Test (done true) P
+holds p = (true, refl, (λ _. p, λ _. refl))
+
+pub fails : {P : Type 0} → ¬ P → Test (done false) P
+fails f = (false, refl, (λ e. absurd (true≢false (sym e)), λ p. absurd (f p)))
+
+pub recast : {x : Run} {P Q : Type 0} → (P ↔ Q) → Test x P → Test x Q
+recast h t = (t.0, t.1, (λ e. h.0 (t.2.0 e), λ q. t.2.1 (h.1 q)))
+
+pub along : {x y : Run} {P : Type 0} → x ≡ y → Test y P → Test x P
+along eq t = (t.0, eq ∙ t.1, t.2)
+
+pub after : {A : Type 0} (a : Coded A) (op : trace.Run a) (v : A) (k : A → Run) {P : Type 0} →
+    op ≡ returned ⦃cα = a⦄ v → Test (k v) P → Test (bind ⦃cα = a⦄ ⦃cβ = Bool-coded⦄ op k) P
+after a op v k eq t = along (advance a Bool-coded op v k eq) t
+
+mod _ (P : Ω) (d : Decidable P) {A : Type 0} (link : El P ↔ A) where
+  abbrev pick : Run → Run → Run
+  pick x y = ite P ⦃h = d⦄ x y
+
+  pub chosen : (x y : Run) → A → pick x y ≡ x
+  chosen x y a = ite-eq_left P d (link.1 a) Run (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) x y
+
+  pub skipped : (x y : Run) → ¬ A → pick x y ≡ y
+  skipped x y f = ite-eq_right P d (λ p. f (link.0 p)) Run (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) x y
+
+  cases : (b : Bool) → d.decide ≡ b → A ⊎ (¬ A)
+  cases true eq = inl (link.0 (of_decide-eq_true P d eq))
+  cases false eq = inr (λ a. true≢false (sym (decide-eq_true P d (link.1 a)) ∙ eq))
+
+  pub decided : A ⊎ (¬ A)
+  decided = cases d.decide refl
+
+  pub if_both : {x : Run} {Q : Type 0} → (A → Test x Q) → Test (pick x (done false)) (A × Q)
+  if_both {x} t = elim decided [
+    | inl a ↦ let z = t a in along (chosen x (done false) a)
+        (z.0, z.1, (λ e. (a, z.2.0 e), λ q. z.2.1 q.1))
+    | inr f ↦ along (skipped x (done false) f) (fails (λ q. f q.0))
+  ]
+
+  pub if_either : {y : Run} {Q : Type 0} → (¬ A → Test y Q) → Test (pick (done true) y) (A ⊎ Q)
+  if_either {y} t = elim decided [
+    | inl a ↦ along (chosen (done true) y a) (holds (inl a))
+    | inr f ↦ let z = t f in along (skipped (done true) y f)
+        (z.0, z.1, (λ e. inr (z.2.0 e), λ q. elim q [ inl a ↦ absurd (f a) | inr r ↦ z.2.1 r ]))
+  ]
+
+pub equal_byte : (x k : Byte) → El (Eqᵖ Byte x k) ↔ (byte x ≡ byte k)
+equal_byte x k = (λ p. ap byte (≡ᵖ_elim Byte byte_code x k p),
+    λ e. ≡ᵖ_intro Byte x k (UScalar-eq_of_val_eq UScalarTy-U8-con x k e))
+
+pub equal_count : (x k : Count) → El (Eqᵖ Count x k) ↔ (count x ≡ count k)
+equal_count x k = (λ p. ap count (≡ᵖ_elim Count index_code x k p),
+    λ e. ≡ᵖ_intro Count x k (UScalar-eq_of_val_eq UScalarTy-Usize-con x k e))
+
+pub same_byte : (x k : Byte) → Test (done (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x k).decide) (byte x ≡ byte k)
+same_byte x k =
+    let P = Eqᵖ Byte x k in
+    let d = inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x k in
+    (d.decide, refl, (λ e. (equal_byte x k).0 (of_decide-eq_true P d e), λ e. decide-eq_true P d ((equal_byte x k).1 e)))
+
+abbrev follow_when : Run → (Bool → Run) → Run
+follow_when op k = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ op k
+
+pub and_then : {x y : Run} {P Q : Type 0} → Test x P → Test y Q →
+    Test (follow_when x (λ b. when Bool-coded b y (done false))) (P × Q)
+and_then {x} {y} {P} {Q} t u =
+    let run = λ (b : Bool). when Bool-coded b y (done false) in
+    elim t.0 as (λ b. x ≡ done b → ((b ≡ true) ↔ P) → Test (follow_when x run) (P × Q)) [
+      | true ↦ λ eq h. after Bool-coded x true run eq (u.0, u.1, (λ e. (h.0 refl, u.2.0 e), λ q. u.2.1 q.1))
+      | false ↦ λ eq h. after Bool-coded x false run eq (fails (λ q. true≢false (sym (h.1 q.0))))
+    ] t.1 t.2
+
+pub unless_then : {x y : Run} {P Q : Type 0} → Test x P → (P → Test y Q) →
+    Test (follow_when x (λ b. when Bool-coded b y (done true))) ((¬ P) ⊎ Q)
+unless_then {x} {y} {P} {Q} t u =
+    let run = λ (b : Bool). when Bool-coded b y (done true) in
+    elim t.0 as (λ b. x ≡ done b → ((b ≡ true) ↔ P) → Test (follow_when x run) ((¬ P) ⊎ Q)) [
+      | true ↦ λ eq h. let p = h.0 refl in let v = u p in after Bool-coded x true run eq
+          (v.0, v.1, (λ e. inr (v.2.0 e), λ q. elim q [ inl f ↦ absurd (f p) | inr r ↦ v.2.1 r ]))
+      | false ↦ λ eq h. after Bool-coded x false run eq (holds (inl (λ p. true≢false (sym (h.1 p)))))
+    ] t.1 t.2

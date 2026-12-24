@@ -8,12 +8,12 @@ def Node.typeOnlyModule : Node → Bool
   | .mk _ .exportDeclaration (.optionalMany _ (.flag typeOnly _)) _ => typeOnly
   | _ => false
 
-private def typeSpecifier : Node → Bool
+def typeSpecifier : Node → Bool
   | .mk _ .importSpecifier (.flag typeOnly _) _ | .mk _ .exportSpecifier (.flag typeOnly _) _ =>
     typeOnly
   | _ => false
 
-private def clauseIssue (env : CheckEnv) (n : Node) :
+def clauseIssue (env : CheckEnv) (n : Node) :
     Option (Alternative .import_clause_check × Span) := do
   let .mk span .importClause (.flag _ (.optionalToken phase _ (.optional name (.optional rest _)))) _ := n
     | none
@@ -27,7 +27,7 @@ private def clauseIssue (env : CheckEnv) (n : Node) :
   let bad ← (bindings.childrenAt "elements").find? typeSpecifier
   return (⟨"type_import", by decide⟩, ← env.firstToken bad)
 
-private def importClauseIssue (env : CheckEnv) (v : Visit) :
+def importClauseIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .import_clause_check × Span) := do
   let n := v.node
   if n.kind == .importClause then return ← clauseIssue env n

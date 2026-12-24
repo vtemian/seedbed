@@ -42,7 +42,7 @@ Seq = rt.parser-Sequence
 abbrev Answer : Type 0
 Answer = Result Seq rt.error-ParseError
 
-abbrev Tail : ℕ → List ℕ → ℕ → ℕ → Parser → ℕ → Type 0
+abbrev pub Tail : ℕ → List ℕ → ℕ → ℕ → Parser → ℕ → Type 0
 Tail f xs d zero old i = Unit {0}
 Tail f xs d (suc n) old i = Skip old i d false → Enabled f xs old i d × ((mid : Parser) (h : Hit) →
     Exact item xs old mid i d (Ok (Some h)) → Has mid.tokens h.end rt.Equal → Tail f xs d n mid (h.end + 1))

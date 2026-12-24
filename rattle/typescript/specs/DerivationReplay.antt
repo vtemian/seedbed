@@ -54,8 +54,8 @@ derive _ _ (missing-body misplaced allowed err) =
     missing-body misplaced allowed err
 derive h clear (body test d) =
     body test (derive h clear d)
-derive h _ (expression-error d) =
-    expression-error (sequence h d)
+derive h _ (expression-error d eq) =
+    expression-error (sequence h d) eq
 derive h clear (labeled {a = a} value name skip d end) =
     labeled (evaluated {a = a} h value) name skip (derive h clear d) end
 derive h _ (standalone-declare {a = a} value test token end) =

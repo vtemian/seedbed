@@ -153,9 +153,10 @@ separate. As Rust checks land, register each implementation and add matching
 fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
 per registered alternative and mode.
 
-The full Rust parser runs 57 checks in `Full.MethodCheck.active`. Use
-`make ts-checks ONLY=parameter` to select the parameter fixtures. The other
-full groups are `receiver`, `accessor`, `constructor`, `method`, `generator`,
+The full Rust parser runs 266 of the 334 checks, listed in `Full.FlowCheck.active`.
+`pending_functions.txt` names the rest. Use `make ts-checks ONLY=parameter` to
+select the parameter fixtures. The other
+full groups include `module`, `attribute`, `field`, `strict`, `context`, `flow`, `receiver`, `accessor`, `constructor`, `method`, `generator`,
 `enum`, `operator`, `tuple`, `index`, `angle` and `jsx`. The initial and full parsers
 each need a separate pair for duplicate JSX attributes. The full parser also
 checks empty initializers, comma expressions and the two module angle restrictions.
@@ -165,7 +166,7 @@ checks and the subset enabled in Rust. Keep the original priorities when
 filtering. For example, `enum_member_check.private_name` has priority 328.
 Compare all candidates at each visit before choosing a winner. For
 `type X={[k,]:T}` the trailing comma has the lower priority number, but the
-untyped parameter wins because it starts earlier. These 57 checks are
+untyped parameter wins because it starts earlier. The enabled checks are
 independent of the current regex diagnostic. The probe repeats their results
 for each regex context when comparing with the complete Lean traversal.
 
@@ -1134,8 +1135,8 @@ full parser separately as `full/<id>` in `pending_functions.txt` and
 and compiler source lists always use plain IDs.
 
 The full grammar has 623 alternatives across 249 rules. Rust has 59 direct
-rules and 190 recursive entries. The two pending lists now cover 17 file
-operations and 333 later syntax checks. The public file entry points
+rules and 190 recursive entries. The two pending lists each name the same
+68 later syntax checks. The public file entry points
 `parse` and `parse_checked` still use the initial grammar.
 
 `make ts-generate` writes `src/parser/rule.rs` from the full grammar and

@@ -1,3 +1,4 @@
+from Rattle.seedbed_typescript.specs.ClosingTag use Remaining
 from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, cond, eqb, ◌||◌, ℕ, ◌⊎◌, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
 from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape, Decoded
 from Rattle.seedbed_typescript.specs.Lexeme use Wide
@@ -154,7 +155,7 @@ TextEnd s start end answer =
 
 abbrev pub ChildError : Parser → Diagnostic → Diagnostic → Diagnostic → Type 0
 ChildError p absentTag error answer =
-    let unclosed = ¬ (error.code ≡ 2321) × End p in
+    let unclosed = ¬ (error.code ≡ 2321) × (End p ⊎ ¬ (Remaining p.source.now error.offset)) in
     (unclosed → answer ≡ absentTag) × (¬ unclosed → answer ≡ error)
 
 abbrev pub Closing : Parser → Type 0

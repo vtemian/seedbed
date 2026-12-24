@@ -121,15 +121,15 @@ class WrapperCalls(unittest.TestCase):
                 self.assertEqual("known.finish.ensures.model" in proof, key == "")
                 called = key in {"-in_err-found", "-else-found", ""}
                 self.assertEqual(f"known.{child}-found.ensures" in proof, called)
-                self.assertEqual(".ensures.primary" in proof, called and child == "parse_primary")
-                self.assertEqual(".ensures.lookup" in proof, called and token is not None and child != "parse_primary")
+                self.assertEqual(".ensures.whole" in proof, called and child in nodes.WHOLE)
+                self.assertNotIn(".ensures.lookup", proof)
         facts = nodes.evidence("await_primary_raw", bounds, native_model.child_call, native_model.choice_evidence)
-        self.assertIn("known.parse_primary.ensures.primary", facts[""])
+        self.assertIn("known.parse_primary.ensures.whole", facts[""])
         self.assertNotIn("known.parse_primary.", facts["-in-Some"])
         facts = nodes.evidence("star_expression_raw", bounds, native_model.child_call, native_model.choice_evidence)
         self.assertIn("known.starred-found.ensures.built", facts[""])
         self.assertNotIn("known.parse_expression.", facts["-in-Some"])
-        self.assertIn("known.parse_expression.ensures.lookup", facts[""])
+        self.assertIn("known.parse_expression.ensures.whole", facts[""])
 
     def test_children_need_a_unique_definition_or_local_match(self):
         index = {"lambda.star_parameters": (), "parameter.star_parameters": ()}

@@ -6,17 +6,16 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Arena use word_code
 use Rattle.seedbed_python.specs.CallInput as call
-from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.Comprehension use generator
 from Rattle.seedbed_python.specs.DisplayInput use Allowed, open_at
-from Rattle.seedbed_python.specs.Guarded use Node, Domain, alt, leaf
+from Rattle.seedbed_python.specs.Guarded use Node, Domain, Always, alt, leaf
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.PrimaryEntry use StartingAt
 from Rattle.seedbed_python.specs.PrimaryTail use NextAt
 from Rattle.seedbed_python.specs.SliceInput use Slices
 
 abbrev pub Seed : Domain
-Seed xs old i d = Ready old i d key
+Seed = Always
 
 abbrev pub Next : Domain → Domain
 Next = NextAt parse_t_primary Seed

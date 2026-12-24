@@ -1,9 +1,14 @@
 import Proofs.TypeScript.Parser.FullCheckAbrupt
 import Proofs.TypeScript.Parser.FullCheckContexts
+import Proofs.TypeScript.Parser.FullCheckSuspensions
+import Proofs.TypeScript.Parser.FullCheckVariables
 import Proofs.TypeScript.Parser.FullCheckWrites
 import Spec.TypeScript.Full.CheckFlowRank
 import Proofs.TypeScript.Check.FullTypeHits
 import Proofs.TypeScript.Check.FullJSDocTypeCheck
+import Proofs.TypeScript.Check.FullModuleHits
+import Proofs.TypeScript.Check.FullClassHits
+import Proofs.TypeScript.Parser.FullCheckOpenings
 import Proofs.TypeScript.Parser.FullCheckOperator
 import Proofs.TypeScript.Parser.FullCheckTuples
 import Proofs.TypeScript.Parser.FullCheckIndexGroup
@@ -16,6 +21,8 @@ namespace seedbed_typescript.parser.full.checked
 open Spec.TypeScript check_stack source_file
 
 structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Visit) : Prop where
+  directives : hits.directives.view = Full.DirectiveCheck.result env v
+  names : hits.names.view = Full.StrictCheck.result env v
   abrupt : hits.abrupt.Rel env v
   loopHead : hits.loop_head.Rel env v
   assign : hits.assignment_target.Rel (Full.WriteCheck.invalid.run env v)
@@ -26,14 +33,27 @@ structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Vis
     (Full.LoopCheck.optional.run env v)
   operators : hits.operators.Rel env v
   metaUse : hits.meta.view = Full.MetaCheck.result env v
+  privateUse : hits.private_use.view = Full.PrivateCheck.result env v
   superUse : hits.super_use.Rel env v
-  signatures : SignatureHits env v hits.parameters hits.receiver hits.accessor
+  signatures : SignatureHits env v hits.parameters hits.receiver hits.property
+    hits.accessor
+  rest : hits.rest.view = Full.PatternCheck.restRuns env v
+  spread : hits.spread.view = Full.PatternCheck.spreadRuns env v
+  resources : hits.resources.view = Full.ResourceCheck.result env v
+  waits : hits.waits.view = Full.SuspensionCheck.waitRuns env v
+  yields : hits.yields.map specSpan = Full.SuspensionCheck.yielded.run env v
+  defaults : hits.defaults.view = Full.SuspensionCheck.defaultRuns env v
+  lists : hits.variables.view = Full.VariableCheck.shapeRuns env v
+  binding : hits.binding.view = Full.VariableCheck.bindingRuns env v
   methods : MethodHits env v hits.ctor hits.method hits.generator
-  classes : HeritageHits env v hits.heritage hits.decorator
+  classes : ClassHits env v hits.heritage hits.class_private hits.fields hits.decorator
+  members : MemberHits env v hits.modifiers hits.member_modifier
   generics : GenericHits env v hits.generic_parameter hits.reserved_name hits.angles
   tuples : hits.tuples.Rel env v
   types : TypeHits env v hits.type_context hits.predicate hits.type_operator
   indices : hits.indices.Exact (Full.IndexCheck.ranks.filterMap (Full.SyntaxCheck.issue env v))
+  modules : ModuleHits env v hits.placement hits.ambient hits.ambient_module hits.namespaces
+    hits.import_clause hits.import_argument hits.attributes
   jsdoc : AllHits hits.jsdoc (Full.JSDocCheck.entries.filterMap (Full.SyntaxCheck.issue env v))
   dialect : Winner hits.dialect (Full.firstIssue
     ((Full.rankedChecks Full.DialectCheck.active).filterMap (Full.SyntaxCheck.issue env v)))
@@ -52,53 +72,70 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     intro b a previous
     rw [Full.runRanked_eq]
     exact earlier_spec previous rel.dialect
+  have opening := @openings_spec env v hits rel.directives rel.names
   have jump := @jumps_spec env v _ rel.abrupt
   have start := @abrupt_spec env v _ rel.abrupt
   have loops := @loop_heads_spec env v _ rel.loopHead
   have write := @writes_spec env v hits rel.assign rel.update
   have refs := @loop_targets_spec env v _ rel.loopTarget
   have op := @operators_spec env v _ rel.operators
-  have current := @contexts_spec env v hits rel.metaUse rel.superUse
+  have current := @contexts_spec env v hits rel.metaUse rel.privateUse rel.superUse
+  have pattern := @patterns_spec env v hits rel.rest rel.spread
+  have resource := @resources_spec env v hits rel.resources
+  have declared := @variables_spec env v hits rel.lists rel.binding
   have tuple := @tuples_spec env v _ rel.tuples
   have idx := @indices_spec env v _ rel.indices
-  have signatureGroup : Implements env v Full.SignatureCheck.signatures.entries
+  have signatureGroup : Implements env v Full.FlowCheck.signatures.entries
       (signatures hits) := by
     intro b a previous
     rw [signatures]
-    exact rel.signatures.append previous
+    exact rel.signatures.join (suspensions_spec rel.waits rel.yields rel.defaults) previous
   have methodGroup : Implements env v Full.MethodCheck.methods.entries (methods hits) := by
     intro b a previous
     rw [methods]
     exact rel.methods.apply previous
   have generic := @GenericHits.apply env v hits rel.generics
-  have classGroup : Implements env v Full.HeritageCheck.classes.entries (classes hits) := by
+  have classGroup : Implements env v Full.FlowCheck.classes.entries (classes hits) := by
     intro b a previous
     rw [classes]
     exact rel.classes.apply previous
+  have memberGroup : Implements env v Full.FlowCheck.members.entries (members hits) := by
+    intro b a previous
+    rw [members]
+    exact rel.members.apply previous
+  have moduleGroup : Implements env v Full.FlowCheck.modules.entries (modules hits) := by
+    intro b a previous
+    rw [modules]
+    exact rel.modules.apply previous
   have positions : Implements env v Full.TypeCheck.context.entries (type_positions hits) := by
     intro b a previous
     rw [type_positions]
     exact rel.types.pre previous
-  have remaining : Implements env v Full.TypeCheck.tail.entries (fun best => do
+  have remaining : Implements env v Full.FlowCheck.tail.entries (fun best => do
       let best ← type_positions hits best
       let best ← indices hits.indices best
       let best ← earlier best hits.type_operator
+      let best ← modules hits best
+      let best ← «variables» hits best
       let best ← earlier best hits.jsdoc
       earlier best hits.dialect) := by
-    rw [Full.TypeCheck.tail_entries]
+    rw [Full.FlowCheck.tail_entries]
     have js : Implements env v Full.JSDocCheck.entries (fun best => earlier best hits.jsdoc) :=
       AllHits.apply rel.jsdoc
     have operator : Implements env v Full.ChoiceTypeOperatorCheck.group.entries
         (fun best => earlier best hits.type_operator) := rel.types.post
     intro b a previous
-    exact (positions.append (idx.append (operator.append (js.append tail)))) previous
+    exact (positions.append (idx.append (operator.append
+      (moduleGroup.append (declared.append (js.append tail)))))) previous
   rw [Full.FlowCheck.ranked]
   intro b a previous
   rw [merge_local]
   have afterIssues := @Implements.append env v _ _ _ _ signatureGroup (methodGroup.append
-    (classGroup.append (generic.append (tuple.append remaining))))
-  have later := @Implements.append env v _ _ _ _ op (current.append afterIssues)
-  exact (jump.append (start.append (loops.append (write.append (refs.append later))))) previous
+    (classGroup.append (memberGroup.append (generic.append (tuple.append remaining)))))
+  have later := @Implements.append env v _ _ _ _ op (current.append
+    (pattern.append (resource.append afterIssues)))
+  exact (opening.append (jump.append (start.append (loops.append (write.append
+    (refs.append later)))))) previous
 
 variable {src : Slice U8} {x : SourceFile}
 
@@ -111,6 +148,11 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
     (external : x.external.isSome = env.externalModule) :
     Suite.candidates ⟨src, x⟩ h s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [Suite.candidates]
+  apply WP.spec_bind (check.directives.check_directives_using all node path env bytes)
+  intro directives directiveHit
+  apply WP.spec_bind (check.strict_names.check_strict_names_using all node path env bytes kind
+    external)
+  intro names nameHit
   apply WP.spec_bind (abrupt_candidates_spec all node path env bytes kind)
   intro abrupt abruptHit
   apply WP.spec_bind (check.loop_head.check_loop_head_using src all node path env bytes kind external)
@@ -127,17 +169,40 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   intro op opHit
   apply WP.spec_bind (check.meta.check_meta_check_using src all node path env bytes)
   intro metaUse metaHit
+  apply WP.spec_bind (check.private_check.check_private_check_using src all node path env bytes)
+  intro privateUse privateHit
   apply WP.spec_bind (check.super_check.check_super_check_using all node path env)
   intro superUse superHit
+  apply WP.spec_bind (check.pattern.check_rest_pattern_using src all node path env bytes kind)
+  intro rest restHit
+  apply WP.spec_bind (check.pattern.check_spread_pattern_using src all node path env bytes kind)
+  intro spread spreadHit
+  apply WP.spec_bind (check.variable_context.check_variable_context_using src all node path env
+    bytes kind external)
+  intro resources resourceHit
   apply WP.spec_bind (check.parameter_check.check_parameter_check_ready all node path env)
   intro parameters hp
   apply WP.spec_bind (check.receiver_check.check_receiver_check_ready all node path env bytes)
   intro receiver hr
+  apply WP.spec_bind (check.parameter_property.check_parameter_property_ready all node path env
+    bytes)
+  intro property ho
+  apply WP.spec_bind (check.suspension.check_await_check_using src all node path env bytes kind
+    external)
+  intro waits waitHit
+  apply WP.spec_bind (check.suspension.check_yield_check_using src all node env bytes kind
+    (Full.CheckCursor.path fs))
+  intro yields yieldHit
+  apply WP.spec_bind (check.suspension.check_parameter_default_using src all node path env bytes
+    kind)
+  intro defaults defaultHit
   apply WP.spec_bind (check.accessor_check.check_accessor_check_ready all node path env bytes)
   intro accessor ha
-  have signatures : SignatureHits env ⟨n, Full.CheckCursor.path fs⟩ parameters receiver accessor :=
+  have signatures : SignatureHits env ⟨n, Full.CheckCursor.path fs⟩ parameters receiver property
+      accessor :=
     ⟨Reports.exact_hits Full.ChoiceParameterCheck.registered hp,
      Reports.exact_hits Full.ChoiceReceiverCheck.registered hr,
+     Reports.exact_hits Full.ChoiceParameterProperty.registered ho,
      Reports.exact_hits Full.ChoiceAccessorCheck.registered ha⟩
   apply WP.spec_bind (check.constructor_check.plan.check_constructor_check_using all node env
     (Full.CheckCursor.path fs))
@@ -152,11 +217,26 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
      Reports.exact_hits Full.ChoiceGeneratorCheck.registered hg⟩
   apply WP.spec_bind (check.heritage_check.check_heritage_check_ready all node path env bytes kind)
   intro heritage hh
+  apply WP.spec_bind (check.class_private.check_class_private_ready all node env bytes)
+  intro hidden hPrivate
+  apply WP.spec_bind (check.field_check.check_fields_ready all node path env bytes kind)
+  rintro fields ⟨hField, initialHit⟩
   apply WP.spec_bind (check.decorator_check.check_decorator_check_ready all node path env bytes kind)
   intro decorator hd
-  have classes : HeritageHits env ⟨n, Full.CheckCursor.path fs⟩ heritage decorator :=
+  have classes : ClassHits env ⟨n, Full.CheckCursor.path fs⟩ heritage hidden fields
+      decorator :=
     ⟨Reports.exact_hits Full.ChoiceHeritageCheck.registered hh,
+     Reports.exact_hits Full.ChoiceClassPrivate.registered hPrivate,
+     Reports.exact_hits Full.ChoiceFieldCheck.registered hField, initialHit,
      Reports.exact_hits Full.ChoiceDecoratorCheck.registered hd⟩
+  apply WP.spec_bind (check.modifier_check.check_modifier_check_ready all node path env)
+  intro modifier hModifier
+  apply WP.spec_bind (check.member_modifier.check_member_modifier_ready all node path env bytes
+    kind)
+  intro member hMember
+  have memberHits : MemberHits env ⟨n, Full.CheckCursor.path fs⟩ modifier member :=
+    ⟨Reports.exact_hits Full.ChoiceModifierCheck.registered hModifier,
+     Reports.exact_hits Full.ChoiceMemberModifier.registered hMember⟩
   apply WP.spec_bind (check.generic_parameter.check_generic_parameter_ready all node path env
     bytes kind)
   intro generic hpGeneric
@@ -180,6 +260,40 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   apply WP.spec_bind (check.type_operator_check.check_type_operator_check_ready all node path
     env bytes kind)
   intro operator hop
+  apply WP.spec_bind (check.module_placement.check_module_placement_ready all node path env bytes
+    kind)
+  intro placement hPlacement
+  apply WP.spec_bind (check.ambient_check.check_ambient_check_ready all node path env bytes kind)
+  intro ambient hAmbient
+  apply WP.spec_bind (check.ambient_module_check.check_ambient_module_check_ready all node path
+    env bytes kind external)
+  intro ambientModule hAmbientModule
+  apply WP.spec_bind (check.namespace_check.check_namespace_check_ready all node path env kind
+    external)
+  intro namespaces hNamespaces
+  apply WP.spec_bind (check.import_clause_check.check_import_clause_check_ready all node path env
+    bytes kind)
+  intro clause hClause
+  apply WP.spec_bind (check.import_argument.check_import_argument_ready all node path env bytes
+    kind)
+  intro argument hArgument
+  apply WP.spec_bind (check.attribute_check.check_attribute_check_ready all node path env bytes
+    kind)
+  intro attributes hAttributes
+  have moduleHits : ModuleHits env ⟨n, Full.CheckCursor.path fs⟩ placement ambient
+      ambientModule namespaces clause argument attributes :=
+    ⟨Reports.exact_hits Full.ChoiceModulePlacement.registered hPlacement,
+     Reports.exact_hits Full.ChoiceAmbientCheck.registered hAmbient,
+     Reports.exact_hits Full.ChoiceAmbientModuleCheck.registered hAmbientModule,
+     Reports.exact_hits Full.ChoiceNamespaceCheck.registered hNamespaces,
+     Reports.exact_hits Full.ChoiceImportClauseCheck.registered hClause,
+     Reports.exact_hits Full.ChoiceImportArgument.registered hArgument,
+     Reports.exact_hits Full.ChoiceAttributeCheck.registered hAttributes⟩
+  apply WP.spec_bind (check.variable_list.check_variable_list_using all node path env)
+  intro lists variableHit
+  apply WP.spec_bind (check.variable_binding.check_variable_binding_using src all node path env
+    bytes)
+  intro binding bindingHit
   apply WP.spec_bind (check.jsdoc_type_check.check_jsdoc_type_check_ready all node env bytes kind
     (Full.CheckCursor.path fs))
   intro jsdoc hjsdoc
@@ -191,8 +305,10 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   intro last lastHit
   rw [Full.runRanked_eq] at lastHit
   exact (WP.spec_ok _).mpr
-    ⟨abruptHit, headsHit, assignHit, updateHit, targetsHit, opHit, metaHit, superHit,
-     signatures, methods, classes, generics, tupleHit, types, idxHit, hjsdoc, lastHit⟩
+    ⟨directiveHit, nameHit, abruptHit, headsHit, assignHit, updateHit, targetsHit, opHit, metaHit, privateHit,
+     superHit, signatures, restHit, spreadHit, resourceHit, waitHit, yieldHit, defaultHit,
+     variableHit, bindingHit, methods, classes, memberHits, generics, tupleHit, types, idxHit,
+     moduleHits, hjsdoc, lastHit⟩
 
 def grouped (src : Slice U8) (x : SourceFile) : Operations :=
   ⟨check_view.next x, fun h s =>

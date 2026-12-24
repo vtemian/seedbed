@@ -4,6 +4,7 @@ from Prim.Native.Nat use zero, suc
 from native.List use get_or
 from Rattle.core.specs.Lemmas.Auto use with_elements
 mod JsxChildDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.ClosingTag use Remaining, decide
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
 from Rattle.seedbed_typescript.specs.JsxTokens use End, Closing, unclosed, TextAt
@@ -39,12 +40,16 @@ push loc f a p pre next =
     bind p Item next
         (λ b err bad step.
             let d = frame.compose a p b pre.2 step in
-            let cases : End b ⊎ ¬ (End b) = grind only (step.2) in
+            let none = ¬ (Remaining b.source.now err.offset) in
+            let cases : (End b ⊎ none) ⊎ ¬ (End b ⊎ none) = elim (decide b.source.now err.offset) [
+              | inl found ↦ grind only (found)
+              | inr gone ↦ inl (inr gone)
+            ] in
             elim cases [
               | inl end ↦ inl (b, Err (unclosed loc f),
                   (child-error pre.0 bad.0 (λ _. refl, λ miss. absurd (miss (step.2, end))),
                       λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ], λ ok. absurd (grind only (ok))),
-                  (d.0, d.1, grind only (end), λ ok. absurd (grind only (ok))))
+                  (d.0, d.1, grind only (step.2), λ ok. absurd (grind only (ok))))
               | inr inside ↦ inl (b, Err err,
                   (child-error pre.0 bad.0 (λ hit. absurd (inside hit.1), λ _. refl),
                       λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ], λ ok. absurd (grind only (ok))), d)

@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use Bool, true, false, ℕ, length, Ok, Err, inl, inr, refl, ◌+◌, ◌≡◌, ◌≤◌, ◌<◌, ◌⊎◌
 mod JsxChildProof (cap : ℕ) where
 from native.List use get_or
+from Rattle.seedbed_typescript.specs.ClosingTag use Remaining, decide
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.TailRules cap use Continue
@@ -22,8 +23,11 @@ after : (missing : Diagnostic) (b : Parser) (u : Step) (r s : Continue) →
     After missing b u r → After missing b u s → r ≡ s
 after _ _ (Ok _) _ _ l u = grind only (l, u)
 after _ b (Err e) _ _ l u =
-    let absent = ¬ (e.code ≡ 2321) × End b in
-    let cases : absent ⊎ ¬ absent = grind in
+    let absent = ¬ (e.code ≡ 2321) × (End b ⊎ ¬ (Remaining b.source.now e.offset)) in
+    let cases : absent ⊎ ¬ absent = elim (decide b.source.now e.offset) [
+      | inl more ↦ grind only (more)
+      | inr none ↦ grind only (none)
+    ] in
     elim cases [
       | inl h ↦ grind only (l.1.0 h, u.1.0 h, l.2, u.2)
       | inr n ↦ grind only (l.1.1 n, u.1.1 n, l.2, u.2)

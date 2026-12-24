@@ -12,25 +12,25 @@ def Node.externalSpecifier (n : Node) : Option Node := do
     guard (n.kind == .importDeclaration || n.kind == .exportDeclaration)
     n.atRole "moduleSpecifier"
 
-private def augmentation (env : CheckEnv) : List Ancestor → Bool
+def augmentation (env : CheckEnv) : List Ancestor → Bool
   | [file] => file.parent.kind == .sourceFile && env.externalModule
   | [block, outer, file] =>
     block.parent.kind == .moduleBlock && outer.parent.ambientModule &&
       file.parent.kind == .sourceFile && !env.externalModule
   | _ => false
 
-private def separatorOrEnd : List Nat → Bool
+def separatorOrEnd : List Nat → Bool
   | [] | 47 :: _ | 92 :: _ => true
   | _ => false
 
-private def relativeName : List Nat → Bool
+def relativeName : List Nat → Bool
   | 46 :: 46 :: tail | 46 :: tail => separatorOrEnd tail
   | 47 :: _ | 92 :: _ => true
   | letter :: 58 :: tail =>
     ((65 ≤ letter && letter ≤ 90) || (97 ≤ letter && letter ≤ 122)) && separatorOrEnd tail
   | _ => false
 
-private def moduleNameIssue (env : CheckEnv) (v : Visit) :
+def moduleNameIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .ambient_module_check × Span) := do
   let n := v.node
   if n.hasModifier .exportKeyword then
@@ -49,7 +49,7 @@ private def moduleNameIssue (env : CheckEnv) (v : Visit) :
   guard (relativeName value)
   return (⟨"relative", by decide⟩, name.span)
 
-private def ambientModuleIssue (env : CheckEnv) (v : Visit) :
+def ambientModuleIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .ambient_module_check × Span) := do
   let n := v.node
   if n.ambientModule then return ← moduleNameIssue env v

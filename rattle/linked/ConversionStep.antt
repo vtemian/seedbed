@@ -1,0 +1,179 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Base.Iter use Coded
+from ml.SeedbedPython.FunsPart001 use TokenKind-core_cmp_partial_eq_token_kind-eq as same, closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use conversion-name-ok, conversion-follows, conversion_step, is_significant, refuse
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CheckTests use after, and_then, if_both, equal_count, recast
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use NameOk, name_test
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Lookahead use Test, done, settle
+from Rattle.seedbed_python.specs.ParserInput use significant
+from Rattle.seedbed_python.specs.PrefixFlags use when
+from Rattle.seedbed_python.specs.Results use Returns, result, significant_model
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Result, Ok, Err, cond
+from std.Bool use true≢false
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Kind : Type 0
+Kind = rt.token-TokenKind
+
+abbrev pub name_kind : Kind → Bool
+name_kind rt.token-TokenKind.Name = true
+name_kind _ = false
+
+abbrev pub bang_kind : Kind → Bool
+bang_kind rt.token-TokenKind.Exclamation = true
+bang_kind _ = false
+
+table_name : (k : model.TokenKind) → same k model.TokenKind-name-con ≡ done (name_kind (project.token-TokenKind k))
+unfolding ml.Init.Prelude.get_num_bits
+table_name model.TokenKind-name-con = refl
+table_name _ = refl
+
+table_bang : (k : model.TokenKind) → same k model.TokenKind-exclamation-con ≡ done (bang_kind (project.token-TokenKind k))
+unfolding ml.Init.Prelude.get_num_bits
+table_bang model.TokenKind-exclamation-con = refl
+table_bang _ = refl
+
+abbrev pub Name : List ℕ → rt.token-Token → Bool → Type 0
+Name xs tok out = ((out ≡ true) ↔ NameOk xs tok.range.start tok.range.end) × ((src : Bytes) (t : model.Token) →
+    xs ≡ source src → tok ≡ project.token-Token t → Returns Bool-coded (λ b. b) (conversion-name-ok src t) out)
+
+pub accepted_model : (xs : List ℕ) (tok : rt.token-Token) (out : Bool) →
+    ((out ≡ true) ↔ NameOk xs tok.range.start tok.range.end) → Name xs tok out
+accepted_model xs tok out h = (h, λ src t text token. settle (name_test src t) out
+    (subst (λ P. (out ≡ true) ↔ P) (λ i. NameOk (text i) (token i).range.start (token i).range.end) h))
+
+abbrev pub Follow : List ℕ → rt.token-Token → rt.check-Bang → Type 0
+Follow xs tok bang = (name_kind tok.kind ≡ true) × ((tok.range.start ≡ bang.stop) ×
+    NameOk xs tok.range.start tok.range.end)
+
+abbrev Bang : Type 0
+Bang = model.seedbed_python-check-Bang
+
+kind_test : (k : model.TokenKind) → Test (same k model.TokenKind-name-con) (name_kind (project.token-TokenKind k) ≡ true)
+kind_test k = (name_kind (project.token-TokenKind k), table_name k, (λ e. e, λ e. e))
+
+follow_test : (src : Bytes) (t : model.Token) (b : Bang) →
+    Test (conversion-follows src t b) (Follow (source src) (project.token-Token t) (project.check-Bang b))
+follow_test src t b =
+    let p = t.range.start in
+    and_then (kind_test t.kind) (if_both (Eqᵖ Count p b.stop) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con p b.stop)
+        (equal_count p b.stop) (λ _. name_test src t))
+
+abbrev pub Follows : List ℕ → rt.token-Token → rt.check-Bang → Bool → Type 0
+Follows xs tok bang out = (src : Bytes) (t : model.Token) (b : Bang) → xs ≡ source src → tok ≡ project.token-Token t →
+    bang ≡ project.check-Bang b → conversion-follows src t b ≡ done out
+
+pub conversion_follow_model : (xs : List ℕ) (tok : rt.token-Token) (bang : rt.check-Bang) (out : Bool) →
+    ((out ≡ true) ↔ Follow xs tok bang) → Follows xs tok bang out
+conversion_follow_model xs tok bang out h src t b text token old =
+    let r = settle (follow_test src t b) out
+        (subst (λ P. (out ≡ true) ↔ P) (λ i. Follow (text i) (token i) (old i)) h) in
+    r.1 ∙ ap done (sym r.2)
+
+abbrev state : Coded Bang
+state = model.seedbed_python-check-Bang-coded
+
+abbrev pub Native : Type 0
+Native = Result rt.check-Bang rt.error-ParseError
+
+abbrev pub view : Returned Bang model.ParseError → Native
+view = result project.check-Bang project.error-ParseError
+
+abbrev Op : Type 0
+Op = Run (code state)
+
+abbrev give : Returned Bang model.ParseError → Op
+give = returned ⦃cα = code state⦄
+
+abbrev pub Converted : List ℕ → rt.token-Token → rt.check-Bang → Native → Type 0
+Converted xs tok bang out = (src : Bytes) (t : model.Token) (b : Bang) → xs ≡ source src → tok ≡ project.token-Token t →
+    bang ≡ project.check-Bang b → Returns (code state) view (conversion_step src t b) out
+
+abbrev pub waited : rt.token-Token → Bool → Native
+waited tok f = cond f (Ok record { waiting = false; stop = 0 }) (Err (rt.error-ParseError.InvalidSyntax tok.range.start))
+
+abbrev pub started : rt.token-Token → rt.check-Bang → Native
+started tok bang = cond (bang_kind tok.kind) (Ok record { waiting = true; stop = tok.range.end }) (Ok bang)
+
+mod _ (src : Bytes) (t : model.Token) (b : Bang) where
+  abbrev clear : Returned Bang model.ParseError
+  clear = success record { waiting = false; stop = first }
+
+  abbrev refused : Op
+  refused = bind ⦃cα = model.ParseError-coded⦄ ⦃cβ = code state⦄ (refuse t.range.start) (λ e. give (failure e))
+
+  abbrev answer : Bool → Op
+  answer f = when (code state) f (give clear) refused
+
+  abbrev pend : Op
+  pend = bind ⦃cα = Bool-coded⦄ ⦃cβ = code state⦄ (conversion-follows src t b) answer
+
+  abbrev mark : Returned Bang model.ParseError
+  mark = success record { waiting = true; stop = t.range.end }
+
+  abbrev begin : Bool → Op
+  begin f = when (code state) f (give mark) (give (success b))
+
+  abbrev scan : Op
+  scan = bind ⦃cα = Bool-coded⦄ ⦃cβ = code state⦄ (same t.kind model.TokenKind-exclamation-con) begin
+
+  abbrev body : Bool → Op
+  body w = when (code state) w pend scan
+
+  abbrev enter : Bool → Op
+  enter s = when (code state) s (body b.waiting) (give (success b))
+
+  answered : (f : Bool) → Returns (code state) view (answer f) (waited (project.token-Token t) f)
+  answered true = (clear, refl, refl)
+  answered false = (failure (model.ParseError-invalid_syntax-con t.range.start),
+      advance model.ParseError-coded (code state) (refuse t.range.start) _ (λ e. give (failure e)) refl, refl)
+
+  marked : (f : Bool) → Returns (code state) view (begin f)
+      (cond f (Ok record { waiting = true; stop = (project.token-Token t).range.end }) (Ok (project.check-Bang b)))
+  marked true = (mark, refl, refl)
+  marked false = (success b, refl, refl)
+
+abbrev pub Evidence : List ℕ → rt.token-Token → rt.check-Bang → Native → Type 0
+Evidence xs tok bang out = ((significant tok.kind ≡ false) × (out ≡ Ok bang)) ⊎
+    ((significant tok.kind ≡ true) × (((bang.waiting ≡ true) × (f : Bool) × Follows xs tok bang f × (out ≡ waited tok f)) ⊎
+        ((bang.waiting ≡ false) × (out ≡ started tok bang))))
+
+pub converted_model : (xs : List ℕ) (tok : rt.token-Token) (bang : rt.check-Bang) (out : Native) →
+    Evidence xs tok bang out → Converted xs tok bang out
+converted_model xs tok bang out h src t b text token old =
+    let open_gate = λ (v : Bool) (eq : significant tok.kind ≡ v).
+        let s = significant_model tok.kind v (sym eq) t.kind (λ i. (token i).kind) in
+        advance Bool-coded (code state) (is_significant t.kind) v (enter src t b) (s.1 ∙ ap done (sym s.2)) in
+    let shown = λ (v : Bool) (eq : bang.waiting ≡ v). ap (body src t b) (sym (λ i. (old i).waiting) ∙ eq) in
+    elim h [
+      | inl a ↦ (success b, open_gate false a.0, a.1 ∙ ap Ok old)
+      | inr c ↦ elim c.1 [
+          | inl w ↦
+              let q = answered src t b w.1 in
+              (q.0, open_gate true c.0 ∙ shown true w.0 ∙
+                  advance Bool-coded (code state) (conversion-follows src t b) w.1 (answer src t b) (w.2 src t b text token old) ∙ q.1,
+                w.3 ∙ (λ i. waited (token i) w.1) ∙ q.2)
+          | inr w ↦
+              let k = bang_kind (project.token-TokenKind t.kind) in
+              let q = marked src t b k in
+              (q.0, open_gate true c.0 ∙ shown false w.0 ∙
+                  advance Bool-coded (code state) (same t.kind model.TokenKind-exclamation-con) k (begin src t b) (table_bang t.kind) ∙ q.1,
+                w.1 ∙ (λ i. started (token i) (old i)) ∙ q.2)
+        ]
+    ]

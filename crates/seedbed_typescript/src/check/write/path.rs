@@ -81,8 +81,8 @@ fn object(tag: Tag) -> bool {
     matches!(tag, Tag::ObjectLiteralExpression)
 }
 
-pub(super) fn assigned(file: &SourceFile, stack: &Stack) -> bool {
-    let mut i = 0;
+pub(in crate::check) fn assigned(file: &SourceFile, stack: &Stack, start: usize) -> bool {
+    let mut i = start;
     let mut need_object = false;
     while i < stack.depth() {
         let Some(frame) = stack.ancestor(i) else {

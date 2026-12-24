@@ -76,7 +76,7 @@ mod _ (F : Domain) where
   abbrev starred : Domain
   starred xs old i d = Has old.tokens i rt.Star → F xs old (i + 1) d
 
-  abbrev Item : Domain
+  abbrev pub Item : Domain
   Item = choice parse-slice One (descent starred)
 
   abbrev tuple : Domain

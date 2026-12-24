@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod StatementRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, issue, mark, Expect, close, Reject, Skip, Semicolon, enter
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, issue, mark, Expect, close, Reject, Skip, enter
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence
 from Rattle.seedbed_typescript.specs.StatementForms use LabelHead, UnterminatedName, nameError, Form, statement,
     choice, required, expression, prefix, block, flow, protected, handled, handler, iteration, selection, cases, clause
@@ -10,6 +10,8 @@ from Rattle.seedbed_typescript.specs.ConditionRules cap use More, Condition, Flo
     Finish, Catch, CaseError, InClause, Clause, Discriminant, Evaluated
 from Rattle.seedbed_typescript.specs.StatementEntry cap use Outcome, Misplaced, Restricted, BodyError, control
 from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.TagError use Ended, report
+from RattleGenerated.Prelude use length
 use Rattle.seedbed_typescript.specs.LoopRules cap as loops
 
 pub data Derive : Form → Parser → Parser → Step → Type 0 where
@@ -47,8 +49,9 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Reject (BodyError a.token.kind) a b e → Derive required a b (Err e)
     body : {a b : Parser} {r : Step} → Misplaced a false → Derive statement a b r → Derive required a b r
 
-    expression-error : {a b : Parser} {e : Diagnostic} →
-        Sequence true record a { no_in = false } b (Err e) → Derive expression a b (Err e)
+    expression-error : {a b : Parser} {d e : Diagnostic} →
+        Sequence true record a { no_in = false } b (Err d) → e ≡ report b (length a.nodes) a.depth d →
+        Derive expression a b (Err e)
     labeled : {a p q x b : Parser} {r : Step} → Evaluated a p → LabelHead p → Skip p q →
         Derive required q x r → Finish (mark a) 257 x b r → Derive expression a b r
     standalone-declare : {a p b : Parser} → Evaluated a p → UnterminatedName p →
@@ -56,7 +59,7 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
     bad-name : {a b : Parser} {e : Diagnostic} → Evaluated a b → UnterminatedName b →
         ¬ (a.token.kind ≡ 138) → e ≡ nameError a.token.kind a.token.start b → Derive expression a b (Err e)
     bare : {a p x b : Parser} {r : Step} → Evaluated a p → ¬ (LabelHead p) → ¬ (UnterminatedName p) →
-        Semicolon p x r → Finish (mark a) 245 x b r → Derive expression a b r
+        Ended (length a.nodes) a.depth p x r → Finish (mark a) 245 x b r → Derive expression a b r
 
     header-error : {m : Mark} {a q b : Parser} {e : Diagnostic} →
         Skip a q → ¬ (a.token.kind ≡ 92) → Condition q b (Err e) → Derive (flow m) a b (Err e)

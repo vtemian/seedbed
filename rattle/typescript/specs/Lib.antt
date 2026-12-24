@@ -57,6 +57,7 @@ pub mod Quoted
 pub mod QuoteProof
 pub mod Numbers
 pub mod NumberProof
+pub mod ClosingTag
 pub mod JsxTokens
 pub mod JsxOpeningError
 pub mod JsxRules
@@ -80,6 +81,7 @@ pub mod JumpRules
 pub mod StatementEntry
 pub mod ConditionRules
 pub mod StatementForms
+pub mod TagError
 pub mod ChoiceRules
 pub mod StatementRules
 pub mod StatementSteps
@@ -765,3 +767,4 @@ pub mod CopyView
 pub mod FileBudget
 pub mod DeclarationFile
 pub mod Induction
+pub mod Origin

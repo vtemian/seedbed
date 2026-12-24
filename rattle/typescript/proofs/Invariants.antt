@@ -15,6 +15,14 @@ from Rattle.seedbed_typescript.crate.given use
     ascii-scan_digits-given, ascii-scan_part-given, ascii-scan_space-given
 from Rattle.seedbed_typescript.specs.Ascii use Prefix, digit, part, space
 from native.List use length
+use Rattle.seedbed_typescript.specs.Origin as origin
+use Rattle.seedbed_typescript.specs.JsxOpeningError as opening
+use Rattle.seedbed_typescript.specs.TagError as tags
+use Rattle.seedbed_typescript.specs.ClosingTag as closing-tag
+from Rattle.seedbed_typescript.crate.given use parser-context-closes-given
+from Rattle.seedbed_typescript.crate.given use parser-statement-template_head-given, parser-statement-single_operand-given
+from Rattle.seedbed_typescript.crate.given use parser-context-declared-given
+from Rattle.seedbed_typescript.crate.given use origin-in_doc_function-given, origin-leading-given
 from Rattle.seedbed_typescript.crate.given use check-spans-given, check-children-given
 from Rattle.seedbed_typescript.specs.ForestCheck use Remaining
 from Rattle.seedbed_typescript.crate.given use parser-external-marker_child-given, parser-external-module_declarations-given,
@@ -125,6 +133,45 @@ abbrev pub parser-external-module_declarations {𝓁} : parser-external-module_d
 parser-external-module_declarations = record {
   loop-pos = λ now. siblings.Remaining indicator.Declaration now.nodes.now 0 now.hi now.pos;
   loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub origin-in_doc_function {𝓁} : origin-in_doc_function-given {𝓁, _}
+origin-in_doc_function = record {
+  loop-j = λ now. origin.Without now.nodes.now now.i now.j;
+  loop-j-measure = λ now. length now.nodes - now.j;
+}
+
+abbrev pub parser-statement-template_head {𝓁} : parser-statement-template_head-given {𝓁, _}
+parser-statement-template_head = record {
+  loop-i = λ now. now.i ≤ length now.nodes.now ×
+      tags.climb now.nodes.now now.first now.i now.i ≡ tags.head now.nodes.now now.first;
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub parser-statement-single_operand {𝓁} : parser-statement-single_operand-given {𝓁, _}
+parser-statement-single_operand = record {
+  loop-i = λ now. now.i ≤ now.end ×
+      tags.single now.nodes.now now.first now.i now.i ≡ tags.single now.nodes.now now.first now.end now.end;
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub parser-context-closes {𝓁} : parser-context-closes-given {𝓁, _}
+parser-context-closes = record {
+  loop-i = λ now. now.start ≤ now.i × ¬ (closing-tag.Within now.s.now now.start now.i);
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-context-declared {𝓁} : parser-context-declared-given {𝓁, _}
+parser-context-declared = record {
+  loop-i = λ now. opening.Trim now.p.now.source.now
+      (get_or now.p.now.nodes (now.first - 1) record { kind = 0; start = 0; end = 0; first = 0 }).start now.i;
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub origin-leading {𝓁} : origin-leading-given {𝓁, _}
+origin-leading = record {
+  loop-i = λ now. origin.Pending now.source.now now.comments now.stars now.start now.from now.i now.first;
+  loop-i-measure = λ now. length now.source - now.i;
 }
 
 abbrev pub check-children {𝓁} : check-children-given {𝓁, _}

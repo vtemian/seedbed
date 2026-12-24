@@ -5,20 +5,36 @@ use std::sync::{Mutex, PoisonError};
 use seedbed_typescript::full;
 use seedbed_typescript::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
 use seedbed_typescript::full::checked::{
-    ANGLE_ARROW, ANGLE_ASSERTION, ASSIGNMENT_INVALID, ASSIGNMENT_OPTIONAL, BREAK_TARGET,
-    CONTINUE_TARGET, CROSS_FUNCTION, Candidates, DUPLICATE_DEFAULT, DUPLICATE_LABEL,
-    ENUM_MEMBER_PRIVATE_NAME, JSX_COMMA_EXPRESSION, JSX_EMPTY_ATTRIBUTE, JSX_REPEATED_NAME,
-    LOOP_ANNOTATION, LOOP_ASYNC, LOOP_AWAIT, LOOP_DESTRUCTURED, LOOP_INITIALIZER, LOOP_INVALID,
-    LOOP_MULTIPLE, LOOP_OPTIONAL, LOOP_STATIC, META_DEFER, META_NEW_TARGET, META_WRONG,
-    OPERATOR_COALESCING, OPERATOR_DELETE_OPERAND, OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG,
-    RETURN_OUTSIDE, SETTER_VALUE, STATIC_RETURN, SUPER_BASE, SUPER_CALL, SUPER_COMPUTED,
-    SUPER_MEMBER, Suite, THROW_LINE_BREAK, TUPLE_MISPLACED_REST, TUPLE_OPTIONAL_AFTER_REST,
-    TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST, TUPLE_REQUIRED, TUPLE_TRAILING_OPTIONAL,
-    UNBOUND_BREAK, UNBOUND_CONTINUE, UPDATE_INVALID, UPDATE_OPTIONAL, merge_local,
+    ANGLE_ARROW, ANGLE_ASSERTION, ASSIGNMENT_INVALID, ASSIGNMENT_OPTIONAL, AWAIT_CONTEXT,
+    AWAIT_SCRIPT, AWAIT_STATIC, AWAIT_USING, BINDING_DESTRUCTURING, BINDING_LET, BINDING_MISSING,
+    BINDING_RESOURCE, BREAK_TARGET, CONTINUE_TARGET, CROSS_FUNCTION, Candidates, DEFAULT_AWAIT,
+    DEFAULT_YIELD, DEFINITE_CONTEXT, DEFINITE_INITIALIZER, DEFINITE_TYPE, DIRECTIVE_PARAMETER,
+    DIRECTIVE_STATEMENT, DUPLICATE_DEFAULT, DUPLICATE_LABEL, ENUM_MEMBER_PRIVATE_NAME,
+    FIELD_ABSTRACT, JSX_COMMA_EXPRESSION, JSX_EMPTY_ATTRIBUTE, JSX_REPEATED_NAME, LOOP_ANNOTATION,
+    LOOP_ASYNC, LOOP_AWAIT, LOOP_DESTRUCTURED, LOOP_INITIALIZER, LOOP_INVALID, LOOP_MULTIPLE,
+    LOOP_OPTIONAL, LOOP_STATIC, META_DEFER, META_NEW_TARGET, META_WRONG, OPERATOR_COALESCING,
+    OPERATOR_DELETE_OPERAND, OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG, PRIVATE_MISPLACED,
+    PRIVATE_OUTSIDE, PRIVATE_RESERVED, RESOURCE_AMBIENT, RESOURCE_CASE, RESOURCE_IN,
+    RESOURCE_MODIFIERS, REST_COMMA, REST_INITIALIZER, REST_LAST, REST_RENAMED, RETURN_OUTSIDE,
+    SETTER_VALUE, SPREAD_INITIALIZER, SPREAD_LAST_ARRAY, SPREAD_LAST_OBJECT, SPREAD_NESTED,
+    SPREAD_OPTIONAL, SPREAD_TARGET, STATIC_RESOURCE, STATIC_RETURN, STRICT_CONTEXTUAL,
+    STRICT_DELETE, STRICT_LABEL, STRICT_RESERVED, STRICT_RESTRICTED, STRICT_WITH, SUPER_BASE,
+    SUPER_CALL, SUPER_COMPUTED, SUPER_MEMBER, Suite, THROW_LINE_BREAK, TUPLE_MISPLACED_REST,
+    TUPLE_OPTIONAL_AFTER_REST, TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST, TUPLE_REQUIRED,
+    TUPLE_TRAILING_OPTIONAL, UNBOUND_BREAK, UNBOUND_CONTINUE, UPDATE_INVALID, UPDATE_OPTIONAL,
+    VARIABLE_EMPTY, VARIABLE_TRAILING, VARIABLE_UNBLOCKED, YIELD_CONTEXT, merge_local,
 };
 use seedbed_typescript::{Mode, Span};
 
-const CHECKS: [(&str, usize); 137] = [
+const CHECKS: [(&str, usize); 266] = [
+    ("directives.non_simple_parameter", DIRECTIVE_PARAMETER),
+    ("directives.directive_statement", DIRECTIVE_STATEMENT),
+    ("strict_names.reserved", STRICT_RESERVED),
+    ("strict_names.contextual", STRICT_CONTEXTUAL),
+    ("strict_names.restricted", STRICT_RESTRICTED),
+    ("strict_names.with_statement", STRICT_WITH),
+    ("strict_names.delete_identifier", STRICT_DELETE),
+    ("strict_names.labelled_declaration", STRICT_LABEL),
     ("control_flow.unbound_break", UNBOUND_BREAK),
     ("control_flow.unbound_continue", UNBOUND_CONTINUE),
     ("control_flow.cross_function", CROSS_FUNCTION),
@@ -50,10 +66,27 @@ const CHECKS: [(&str, usize); 137] = [
     ("meta_check.wrong_name", META_WRONG),
     ("meta_check.defer_call", META_DEFER),
     ("meta_check.new_target", META_NEW_TARGET),
+    ("private_check.constructor", PRIVATE_RESERVED),
+    ("private_check.outside_class", PRIVATE_OUTSIDE),
+    ("private_check.position", PRIVATE_MISPLACED),
     ("super_check.computed", SUPER_COMPUTED),
     ("super_check.call", SUPER_CALL),
     ("super_check.member", SUPER_MEMBER),
     ("super_check.base", SUPER_BASE),
+    ("rest_pattern.last", REST_LAST),
+    ("rest_pattern.comma", REST_COMMA),
+    ("rest_pattern.renamed", REST_RENAMED),
+    ("rest_pattern.initializer", REST_INITIALIZER),
+    ("spread_pattern.last_array", SPREAD_LAST_ARRAY),
+    ("spread_pattern.last_object", SPREAD_LAST_OBJECT),
+    ("spread_pattern.initializer", SPREAD_INITIALIZER),
+    ("spread_pattern.nested", SPREAD_NESTED),
+    ("spread_pattern.target", SPREAD_TARGET),
+    ("spread_pattern.optional", SPREAD_OPTIONAL),
+    ("variable_context.unblocked", VARIABLE_UNBLOCKED),
+    ("variable_context.resource_modifiers", RESOURCE_MODIFIERS),
+    ("variable_context.await_using", AWAIT_USING),
+    ("variable_context.static_resource", STATIC_RESOURCE),
     ("parameter_check.rest_last", 70),
     ("parameter_check.rest_comma", 71),
     ("parameter_check.rest_optional", 72),
@@ -66,6 +99,16 @@ const CHECKS: [(&str, usize); 137] = [
     ("receiver_check.constructor", 79),
     ("receiver_check.arrow", 80),
     ("receiver_check.accessor", 81),
+    ("parameter_property.owner", 82),
+    ("parameter_property.name", 83),
+    ("parameter_property.pattern", 84),
+    ("parameter_property.rest", 85),
+    ("await_check.context", AWAIT_CONTEXT),
+    ("await_check.static", AWAIT_STATIC),
+    ("await_check.script", AWAIT_SCRIPT),
+    ("yield_check.context", YIELD_CONTEXT),
+    ("parameter_default.await", DEFAULT_AWAIT),
+    ("parameter_default.yield", DEFAULT_YIELD),
     ("accessor_check.type_parameters", 92),
     ("accessor_check.getter_arity", 93),
     ("accessor_check.setter_arity", 94),
@@ -96,10 +139,40 @@ const CHECKS: [(&str, usize); 137] = [
     ("heritage_check.implements_name", 119),
     ("heritage_check.extends_name", 120),
     ("heritage_check.invalid_import", 121),
+    ("class_private.static_instance", 122),
+    ("class_private.duplicate", 123),
+    ("field_check.constructor_name", 124),
+    ("field_check.optional_accessor", 125),
+    ("field_check.interface_initializer", 126),
+    ("field_check.type_initializer", 127),
+    ("field_check.definite_initializer", 128),
+    ("field_check.definite_type", 129),
+    ("field_check.definite_context", 130),
+    ("field_check.abstract_initializer", FIELD_ABSTRACT),
     ("decorator_check.placement", 132),
     ("decorator_check.overload", 133),
     ("decorator_check.export_sides", 134),
     ("decorator_check.expression", 135),
+    ("modifier_check.illegal", 136),
+    ("modifier_check.duplicate", 137),
+    ("modifier_check.visibility", 138),
+    ("modifier_check.order", 139),
+    ("modifier_check.conflict", 140),
+    ("modifier_check.namespace_default", 141),
+    ("modifier_check.abstract_owner", 142),
+    ("modifier_check.private_visibility", 143),
+    ("modifier_check.private_modifier", 144),
+    ("modifier_check.async_owner", 145),
+    ("modifier_check.async_ambient", 146),
+    ("modifier_check.constructor", 147),
+    ("modifier_check.parameter", 148),
+    ("member_modifier.constant", 149),
+    ("member_modifier.readonly", 150),
+    ("member_modifier.accessor", 151),
+    ("member_modifier.abstract", 152),
+    ("member_modifier.type_member", 153),
+    ("member_modifier.class_member", 154),
+    ("member_modifier.module_member", 155),
     ("generic_parameter.required", 171),
     ("generic_parameter.constraint", 172),
     ("generic_parameter.reserved", 173),
@@ -146,6 +219,73 @@ const CHECKS: [(&str, usize); 137] = [
     ("type_operator_check.class_property", 214),
     ("type_operator_check.property", 215),
     ("type_operator_check.placement", 216),
+    ("module_placement.import", 217),
+    ("module_placement.export", 218),
+    ("module_placement.assignment", 219),
+    ("module_placement.default", 220),
+    ("module_placement.namespace", 221),
+    ("module_placement.module", 222),
+    ("module_placement.keyword", 223),
+    ("ambient_check.declare", 224),
+    ("ambient_check.implementation", 225),
+    ("ambient_check.statement", 226),
+    ("ambient_check.initializer", 227),
+    ("ambient_check.constant", 228),
+    ("ambient_check.redundant", 229),
+    ("ambient_check.assignment", 230),
+    ("ambient_module_check.quoted", 231),
+    ("ambient_module_check.global", 232),
+    ("ambient_module_check.augmentation", 233),
+    ("ambient_module_check.relative", 234),
+    ("ambient_module_check.nested", 235),
+    ("ambient_module_check.exported", 236),
+    ("ambient_module_check.pattern", 237),
+    ("ambient_module_check.relative_reference", 238),
+    ("ambient_module_check.augmentation_import", 239),
+    ("ambient_module_check.augmentation_export", 240),
+    ("namespace_check.external_import", 241),
+    ("namespace_check.reexport", 242),
+    ("namespace_check.local_export", 243),
+    ("namespace_check.assignment", 244),
+    ("namespace_check.default", 245),
+    ("namespace_check.nested", 246),
+    ("namespace_check.script", 247),
+    ("namespace_check.declaration", 248),
+    ("import_clause_check.type_default", 249),
+    ("import_clause_check.defer_default", 250),
+    ("import_clause_check.defer_named", 251),
+    ("import_clause_check.type_import", 252),
+    ("import_clause_check.type_export", 253),
+    ("import_clause_check.type_alias", 254),
+    ("import_clause_check.string_export", 255),
+    ("import_clause_check.declare", 256),
+    ("import_argument.module", 257),
+    ("import_argument.type", 258),
+    ("import_argument.call_type", 259),
+    ("import_argument.arity", 260),
+    ("import_argument.spread", 261),
+    ("attribute_check.string", 262),
+    ("attribute_check.count", 263),
+    ("attribute_check.key", 264),
+    ("attribute_check.mode", 265),
+    ("attribute_check.type_only", 266),
+    ("attribute_check.value_only", 267),
+    ("attribute_check.obsolete", 268),
+    ("variable_list.empty", VARIABLE_EMPTY),
+    ("variable_list.trailing_comma", VARIABLE_TRAILING),
+    ("variable_list.resource_in", RESOURCE_IN),
+    ("variable_list.ambient_resource", RESOURCE_AMBIENT),
+    ("variable_list.case_resource", RESOURCE_CASE),
+    ("variable_binding.missing_initializer", BINDING_MISSING),
+    ("variable_binding.destructuring", BINDING_DESTRUCTURING),
+    ("variable_binding.resource_pattern", BINDING_RESOURCE),
+    (
+        "variable_binding.definite_initializer",
+        DEFINITE_INITIALIZER,
+    ),
+    ("variable_binding.definite_type", DEFINITE_TYPE),
+    ("variable_binding.definite_context", DEFINITE_CONTEXT),
+    ("variable_binding.let_name", BINDING_LET),
     ("jsdoc_type_check.documentation_only", 324),
     ("jsdoc_type_check.prefix", 325),
     ("jsdoc_type_check.postfix", 326),
@@ -206,16 +346,35 @@ struct Log {
 }
 
 impl Log {
-    fn record(&mut self, values: &Candidates) {
-        let before = self.hits.len();
+    fn spans(&mut self, rows: &[(usize, Option<Span>)]) {
+        for &(priority, span) in rows {
+            if let Some(span) = span {
+                self.hits.push(Issue { priority, span });
+            }
+        }
+    }
+
+    fn openings(&mut self, values: &Candidates) {
+        self.spans(&[
+            (DIRECTIVE_PARAMETER, values.directives.parameter),
+            (DIRECTIVE_STATEMENT, values.directives.statement),
+            (STRICT_RESERVED, values.names.reserved),
+            (STRICT_CONTEXTUAL, values.names.contextual),
+            (STRICT_RESTRICTED, values.names.restricted),
+            (STRICT_WITH, values.names.with_statement),
+            (STRICT_DELETE, values.names.delete_identifier),
+            (STRICT_LABEL, values.names.labelled_declaration),
+        ]);
+    }
+
+    fn flow(&mut self, values: &Candidates) {
         let flow = &values.abrupt;
         let jumps = &flow.control.jumps;
         let returns = &flow.control.returns;
         let head = &values.loop_head;
         let target = &values.loop_target;
         let op = &values.operators;
-        let tuple = &values.tuples;
-        for (priority, span) in [
+        self.spans(&[
             (UNBOUND_BREAK, jumps.unbound_break),
             (UNBOUND_CONTINUE, jumps.unbound_continue),
             (CROSS_FUNCTION, jumps.crossing),
@@ -244,48 +403,113 @@ impl Log {
             (OPERATOR_OPTIONAL_TAG, op.optional_tag),
             (OPERATOR_DELETE_OPERAND, op.delete_operand),
             (OPERATOR_DELETE_PRIVATE, op.delete_private),
+        ]);
+    }
+
+    fn names(&mut self, values: &Candidates) {
+        self.spans(&[
             (META_WRONG, values.meta.wrong),
             (META_DEFER, values.meta.missing_call),
             (META_NEW_TARGET, values.meta.new_target),
+            (PRIVATE_RESERVED, values.private_use.reserved),
+            (PRIVATE_OUTSIDE, values.private_use.outside),
+            (PRIVATE_MISPLACED, values.private_use.misplaced),
             (SUPER_COMPUTED, values.super_use.computed),
             (SUPER_CALL, values.super_use.call),
             (SUPER_MEMBER, values.super_use.member),
             (SUPER_BASE, values.super_use.base),
-        ] {
-            if let Some(span) = span {
-                self.hits.push(Issue { priority, span });
-            }
-        }
+            (REST_LAST, values.rest.last),
+            (REST_COMMA, values.rest.comma),
+            (REST_RENAMED, values.rest.renamed),
+            (REST_INITIALIZER, values.rest.initializer),
+            (SPREAD_LAST_ARRAY, values.spread.last_array),
+            (SPREAD_LAST_OBJECT, values.spread.last_object),
+            (SPREAD_INITIALIZER, values.spread.initializer),
+            (SPREAD_NESTED, values.spread.nested),
+            (SPREAD_TARGET, values.spread.target),
+            (SPREAD_OPTIONAL, values.spread.optional),
+            (VARIABLE_UNBLOCKED, values.resources.unblocked),
+            (RESOURCE_MODIFIERS, values.resources.resource_modifiers),
+            (AWAIT_USING, values.resources.await_using),
+            (STATIC_RESOURCE, values.resources.static_resource),
+        ]);
+    }
+
+    fn members(&mut self, values: &Candidates) {
         self.hits.extend(values.parameters);
         self.hits.extend(values.receiver);
+        self.hits.extend(values.property);
+        self.spans(&[
+            (AWAIT_CONTEXT, values.waits.context),
+            (AWAIT_STATIC, values.waits.in_static),
+            (AWAIT_SCRIPT, values.waits.script),
+            (YIELD_CONTEXT, values.yields),
+            (DEFAULT_AWAIT, values.defaults.awaits),
+            (DEFAULT_YIELD, values.defaults.yields),
+        ]);
         self.hits.extend(values.accessor);
         self.hits.extend(values.ctor);
         self.hits.extend(values.method);
         self.hits.extend(values.generator);
         self.hits.extend(values.heritage);
+        self.hits.extend(values.class_private);
+        self.hits.extend(values.fields.problem);
+        self.spans(&[(FIELD_ABSTRACT, values.fields.initializer)]);
         self.hits.extend(values.decorator);
+        self.hits.extend(values.modifiers);
+        self.hits.extend(values.member_modifier);
         self.hits.extend(values.generic_parameter);
         self.hits.extend(values.reserved_name);
         self.hits.extend(values.angles);
-        for (priority, span) in [
+    }
+
+    fn types(&mut self, values: &Candidates) {
+        let tuple = &values.tuples;
+        self.spans(&[
             (TUPLE_REQUIRED, tuple.required),
             (TUPLE_REPEATED_REST, tuple.repeated),
             (TUPLE_OPTIONAL_AFTER_REST, tuple.after_rest),
             (TUPLE_OPTIONAL_REST, tuple.optional_rest),
             (TUPLE_TRAILING_OPTIONAL, tuple.trailing),
             (TUPLE_MISPLACED_REST, tuple.misplaced),
-        ] {
-            if let Some(span) = span {
-                self.hits.push(Issue { priority, span });
-            }
-        }
+        ]);
         self.hits.extend(values.type_context);
         self.hits.extend(values.predicate);
         self.hits.extend(values.indices.first);
         self.hits.extend(values.indices.second);
         self.hits.extend(values.type_operator);
+        self.hits.extend(values.placement);
+        self.hits.extend(values.ambient);
+        self.hits.extend(values.ambient_module);
+        self.hits.extend(values.namespaces);
+        self.hits.extend(values.import_clause);
+        self.hits.extend(values.import_argument);
+        self.hits.extend(values.attributes);
+        self.spans(&[
+            (VARIABLE_EMPTY, values.variables.empty),
+            (VARIABLE_TRAILING, values.variables.trailing_comma),
+            (RESOURCE_IN, values.variables.resource_in),
+            (RESOURCE_AMBIENT, values.variables.ambient_resource),
+            (RESOURCE_CASE, values.variables.case_resource),
+            (BINDING_MISSING, values.binding.missing_initializer),
+            (BINDING_DESTRUCTURING, values.binding.destructuring),
+            (BINDING_RESOURCE, values.binding.resource_pattern),
+            (DEFINITE_INITIALIZER, values.binding.definite_initializer),
+            (DEFINITE_TYPE, values.binding.definite_type),
+            (DEFINITE_CONTEXT, values.binding.definite_context),
+            (BINDING_LET, values.binding.let_name),
+        ]);
         self.hits.extend(values.jsdoc);
         self.hits.extend(values.dialect);
+    }
+
+    fn record(&mut self, values: &Candidates) {
+        let before = self.hits.len();
+        self.openings(values);
+        self.flow(values);
+        self.names(values);
+        self.members(values);
+        self.types(values);
         let count = self.hits.len() - before;
         if count != 0 {
             self.groups.push(format!("[{},{count}]", self.visits.len()));

@@ -1,0 +1,114 @@
+#![dialect(Rust)]
+
+use crate::Node;
+use crate::kind::*;
+use crate::lexer::scan;
+
+ghost { use Rattle.seedbed_typescript.specs.Origin as origin };
+
+#[total]
+fn in_doc_function(nodes: &[Node], i: usize) -> bool
+    ensures { (result ≡ true) ↔ origin.Within nodes.now i }
+{
+    let mut j = i;
+    while j < nodes.len() {
+        if nodes[j].kind == JSDOC_FUNCTION_TYPE && nodes[j].first <= i {
+            return true;
+        }
+        j += 1;
+    }
+    false
+}
+
+#[total]
+fn keeps(kind: usize, moved: bool, comments: bool, stars: bool) -> bool
+    ensures { (result ≡ true) ↔ origin.Keeps kind moved comments stars }
+{
+    match kind {
+        NEW_LINE_TRIVIA | WHITESPACE_TRIVIA => moved,
+        SINGLE_LINE_COMMENT_TRIVIA | MULTI_LINE_COMMENT_TRIVIA => comments || moved,
+        ASTERISK => stars,
+        _ => false,
+    }
+}
+
+#[total]
+fn leading(source: &[u8], from: usize, start: usize, comments: bool, stars: bool) -> usize
+    ensures walk { origin.Walk source.now comments stars start from start result }
+    ensures bound { result ≤ start }
+{
+    let mut first = start;
+    let mut i = from;
+    while i < start && i < source.len() {
+        let token = scan(source, i);
+        if token.end > start {
+            return start;
+        }
+        if !keeps(token.kind, first < start, comments, stars) {
+            first = start;
+        } else if first == start {
+            first = i;
+        }
+        i = token.end;
+    }
+    first
+}
+
+#[total]
+fn boundary(nodes: &[Node], i: usize) -> usize
+    requires { i < length nodes.now }
+    ensures { origin.Boundary nodes.now i result }
+{
+    let first = nodes[i].first;
+    if first > 0 && first <= i { nodes[first - 1].end } else { 0 }
+}
+
+#[total]
+pub fn compiler_start(source: &[u8], nodes: &[Node], i: usize) -> usize
+    ensures exact { origin.Exactly source.now nodes.now i result }
+    ensures bound { i < length nodes.now → result ≤ (origin.node nodes.now i).start }
+{
+    if i >= nodes.len() {
+        return source.len();
+    }
+    let node = nodes[i];
+    if node.kind == IDENTIFIER {
+        return node.start;
+    }
+    let from = boundary(nodes, i);
+    let comments = node.kind >= JSDOC_TYPE_EXPRESSION && node.kind <= JSDOC_NAMEPATH_TYPE;
+    leading(source, from, node.start, comments, in_doc_function(nodes, i))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compiler_start;
+    use crate::parse;
+
+    fn starts(source: &[u8], kind: usize) -> Vec<usize> {
+        let Ok(nodes) = parse(source, false) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for i in 0..nodes.len() {
+            if nodes[i].kind == kind {
+                out.push(compiler_start(source, &nodes, i));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn doc_types_start_at_the_first_leading_comment() {
+        assert_eq!(starts(b"type T = [/* gap */ ?infer T?];", 315), [10]);
+        assert_eq!(starts(b"let x: /*a*/ /*b*/ T![];", 316), [7]);
+        assert_eq!(starts(b"let x: /*a*/ T[];", 189), [13]);
+    }
+
+    #[test]
+    fn a_skipped_star_starts_every_type_but_a_name() {
+        let source = b"type T = function(A |\n* B): void";
+        assert_eq!(starts(source, 184), [18, 22]);
+        assert_eq!(starts(source, 80), [5, 18, 24]);
+    }
+}

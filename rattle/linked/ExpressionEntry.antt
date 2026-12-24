@@ -79,7 +79,7 @@ abbrev open_expr : Rule
 open_expr src s p b = decide (can_try_primary s p b) (shortcut src s p b) (expression_full src s p b)
 
 mod _ (P : Domain × Domain) (level : ℕ) (xs : List ℕ) (old : Parser) (i d : ℕ) where
-  abbrev Retry : Parser → Option Hit → Type 0
+  abbrev pub Retry : Parser → Option Hit → Type 0
   Retry mid None = lamb.Enabled P.0 xs mid i d
   Retry mid (Some z) = End mid z.end false → lamb.Enabled P.0 xs mid i d
 

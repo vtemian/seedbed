@@ -127,7 +127,7 @@ iteration w xs i d new r old left v inspect h src p b s z bytes pos budget same 
     (a.0, loops-eq w src p b s z ∙ a.1, a.2)
 
 mod _ (w : BinaryLevel) (P : Domain) (xs : List ℕ) (i d : ℕ) where
-  abbrev Tail : ℕ → Post
+  abbrev pub Tail : ℕ → Post
   Tail zero old left = Unit {0}
   Tail (suc n) old left = (op : rt.tree-Operator) →
       Inspect old left.end (project.parser-expression-BinaryLevel w) (Some op) →

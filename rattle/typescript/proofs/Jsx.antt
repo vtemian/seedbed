@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget
+from RattleGenerated.Prelude use refl, ◌≡◌, ThisTarget
 mod Jsx {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Jsx as rule
@@ -194,7 +194,7 @@ parser-context-attributes-prove known =
            | inl value ↦ elim value.if-at-then-eat.branch [
                | inl braces ↦ links.jsx-braces {p = key.borrow-tag_name.new}
                    {q = key.borrow-eat.new} {x = key.if-eat.p} (grind) (grind) (grind) (grind) (grind) (grind)
-               | inr other ↦ elim other.if-at-else-at-2.branch [
+               | inr other ↦ elim other.after-if-at-else-at.branch [
                    | inl nested ↦ (rule.initialized {p = key.borrow-tag_name.new} {q = key.borrow-eat.new} {x = key.if-eat.p}
                        (grind) (grind) (grind) (rule.element (grind) (grind) (grind)) (grind), grind)
                    | inr text ↦ (rule.initialized {p = key.borrow-tag_name.new} {q = key.borrow-eat.new} {x = key.if-eat.p}
@@ -242,7 +242,7 @@ pub parser-context-attributes-returns-then-not-closing_slash-clause-derivation :
 parser-context-attributes-returns-then-not-closing_slash-clause-derivation known =
     (rule.failed known.loop-p.invariant.2.0 (grind)
         (rule.initialized {p = known.borrow-tag_name.new} {q = known.borrow-eat.new} {x = known.args.p.new}
-            (grind) (grind) (grind) (rule.adjacent (grind) (grind) (grind)) (grind)),
+            (grind) (grind) (grind) (rule.adjacent (grind) (grind) (grind) (grind)) (grind)),
         (known.loop-p.invariant.2.1, grind))
 
 pub parser-context-attributes-returns-in_err-attribute_string-clause-derivation :
@@ -401,7 +401,7 @@ pub parser-context-parse_jsx-prove :
 parser-context-parse_jsx-prove known =
     ((known.borrow-expect.new, known.borrow-tag_name.new,
         grind, grind, grind, grind, grind, grind, grind, grind),
-     grind only (known.at.ensures, known.if-at.branch))
+     grind only (known.at.ensures, known.after-if-at.branch))
 
 pub parser-context-parse_jsx-prove-2 :
     needs.parser-context-parse_jsx-prove-2-goal
@@ -428,11 +428,37 @@ pub parser-context-parse_jsx-returns-in_err-tag_name-clause-derivation :
 parser-context-parse_jsx-returns-in_err-tag_name-clause-derivation known =
     links.checked-jsx (rule.bad-tag {p = known.borrow-expect.new} (grind) (grind) (grind)) tt
 
+pub parser-context-closes-returns : needs.parser-context-closes-returns-goal
+parser-context-closes-returns known =
+    (λ no. absurd (grind only (no)), λ h. absurd (known.loop-i.invariant.1
+        (h.0, h.1, grind, h.3)))
+
+pub parser-context-nth_is-returns : needs.parser-context-nth_is-returns-goal
+parser-context-nth_is-returns known =
+    let d = known.nth.ensures in
+    (λ hit. let same : known.nth.result ≡ known.args.kind = grind only (hit) in rw (← same) d.trace,
+     λ hit. grind only (d.prediction.0 known.args.kind hit))
+
+pub parser-context-nth_operand-returns : needs.parser-context-nth_operand-returns-goal
+parser-context-nth_operand-returns known =
+    let d = known.nth-next.ensures in
+    (λ hit. (known.nth-next.result, d.trace, grind),
+     λ hit. let same = d.prediction.0 hit.0 hit.1 in
+        grind only (hit.2, same, known.is_name.ensures, known.after-if-is_name.branch))
+
 pub parser-context-jsx_attribute_error-prove : needs.parser-context-jsx_attribute_error-prove-goal
 parser-context-jsx_attribute_error-prove known =
-    opening.recognize known.args.p.now.source.now known.start.result
+    opening.recognize known.args.p.now.source.now known.jsx_resume-start.result
         known.attribute_end-close.result known.attribute_end-slash.result known.attribute_end-next.result
         (grind) (grind) (grind) (grind)
+
+pub parser-context-jsx_attribute_error-returns-then-start-len-clause-choice :
+    needs.parser-context-jsx_attribute_error-returns-then-start-len-clause-choice-goal
+parser-context-jsx_attribute_error-returns-then-start-len-clause-choice known =
+    let far : ¬ (opening.Adjacent known.args.top.first known.args.depth known.args.p.now known.args.error) = λ near.
+        grind only (known.adjacent_jsx.ensures.value.1 near, known.if-adjacent_jsx.is) in
+    let kept = opening.past {p = known.args.p.now} known.jsx_resume-start.ensures.value (grind) in
+    (λ near. absurd (far near), λ _ gone. absurd (kept gone), λ _ _. refl)
 
 pub parser-context-parse_jsx-returns-in-Err-clause-derivation :
     needs.parser-context-parse_jsx-returns-in-Err-clause-derivation-goal

@@ -2,14 +2,14 @@ import Spec.TypeScript.Full.CheckAccessor
 
 namespace Spec.TypeScript.Full
 
-private def constantSpan (env : CheckEnv) (owner : Node) : Option Span := do
+def constantSpan (env : CheckEnv) (owner : Node) : Option Span := do
   if let some name := owner.atRole "name" then return name.span
   guard (owner.kind == .«constructor»)
   let mods ← owner.itemsAt "modifiers"
   let .ok t := Initial.scan env.src mods.span.stop .normal env.kind.mode | none
   return ⟨owner.span.start, t.span.stop⟩
 
-private def memberModifierIssue (env : CheckEnv) (v : Visit) :
+def memberModifierIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .member_modifier × Span) := do
   let a :: b :: _ := v.path | none
   let m := v.node

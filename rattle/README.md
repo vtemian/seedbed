@@ -308,6 +308,16 @@ Each kernel checked 188,584 items on the Rattle side. The 6,384 statement
 checks still passed. For each of the three drivers, erasing the proof
 annotations preserved the quoted MIR and the O3 executable byte for byte.
 
+### Rust changes missing from Rattle
+
+The Rattle library follows the Rust parser at `288fa986`. The next section
+compares those two versions. Eleven later Rust optimizations have no Rattle
+counterpart, including zero-initialized memo rows, shared simple statements,
+bounded digit scans, 16-byte string scans and four-space indentation steps.
+Their Lean proofs unfold the new Rust helpers. A fresh `make -C rattle verify`
+needs the same changes in `rattle/src` before those proofs can be replayed.
+The fixture comparison still requires equal output from both implementations.
+
 ### Python 3.14.10 proof comparison
 
 The Rust sources at `288fa986` and the Rattle library at `7eb46961`
@@ -915,6 +925,23 @@ Index zero covers depth exhaustion. Each successor follows another
 expression call, including an unknown cache entry, subject to the
 child rules' conditions. The index occurs only in proofs.
 
+`linked/ExpressionReady.antt` proves these conditions for every source,
+parser state and position. The induction on the index shows that the
+condition at index n holds for each budget below n. Every recursive
+call spends budget, so the successor of the budget is always enough.
+`linked/WholeCalls.antt` applies this to `parse_primary`,
+`parse_t_primary`, `parse_bitwise_or` and `parse_expression`. Their
+`whole` contracts have no condition on the memo table or the tokens.
+
+`linked/SimpleReady.antt`, `linked/ParameterReady.antt` and
+`linked/PatternReady.antt` do the same for simple statements,
+parameter lists and match patterns. The pattern levels follow the
+same induction on the budget. `linked/CompoundReady.antt` proves the
+conditions of each compound statement from those of the statements in
+its body, then of a whole file for any source and any token stream.
+`linked/WholeFile.antt` uses it to state `parse` and `parse_checked`
+without grammar conditions.
+
 `linked/Edges.antt` and the generated `EdgeRules` check ten rules
 that consume one token before trying their child. These include
 annotations, defaults, function returns, raise causes and assert
@@ -1120,6 +1147,10 @@ position with the state left by the comma attempt.
 The defaulted group must advance beyond the plain group. The parser
 then reads `/` and tests a comma or a colon before combining the two
 lists. The colon attempt starts with the state left by a comma miss.
+
+`linked/LambdaStar.antt` compares the lambda star forms with the
+lambda child rules. `linked/LambdaReady.antt` proves the conditions of
+the lambda parameter rules from the condition on their default values.
 
 `linked/ParameterStar.antt` compares the named and bare star forms.
 After a named argument the keyword-only group may be empty.
@@ -3565,6 +3596,8 @@ Each sibling gets the same index. The index is a proof parameter independent of
 the parser's depth budget. The file and its diagnostic retry can use
 different indices. Each still needs the header and simple statement
 conditions on the paths that call those parsers.
+`CompoundReady.lines_ready` proves them all with one more than the
+budget as the index.
 
 `linked/StreamFile.antt` applies the same EOF and allocation proofs
 to the wider statement loop. Public `parse` needs the loop condition
@@ -3572,7 +3605,8 @@ at depth 798 for each initial parser built from the tokens. Only a
 file miss requires a second loop at depth 799, from token zero in the
 parser left by the file attempt. This retry determines the diagnostic
 offset or propagates a parser error. The comparison covers the entire
-returned tree or error. The statement conditions remain premises.
+returned tree or error. `CompoundReady.total_input` proves both loop
+conditions for every source and token stream.
 
 `linked/BatchParse.antt` lifts the keyword result to public `parse` with
 the conditions applied to the filtered token stream at position
@@ -3600,6 +3634,8 @@ parser on the same bytes and token vector. It needs the source length
 bound, a successful specified tokenization and `StreamFile.Input`.
 The parser's frame proof preserves the token stream across any retry.
 `Whole.empty_stream` discharges both loop conditions at EOF.
+`Whole.whole_file` needs only the source length bound and a successful
+specified tokenization.
 The raw result satisfies `FileAgrees`. A parser error transfers
 directly to `CheckedAgrees`. A successful parse still requires
 `Quiet` tokens and a `Flat` tree for this checker proof.
@@ -3811,9 +3847,15 @@ The build rechecks the imported AnTT definitions, compares the executable
 tokens with the extraction inputs and checks that all quoted MIR modules
 and the optimized benchmark are byte-identical between the linked and
 ordinary builds. It saves the axiom list as `implementation.verdict.axioms`.
-The whole-file result for general input still needs the remaining token
-and interpolated text cases in the lexer loop,
-the remaining parser paths and the checks on nonempty trees.
+`Whole.tokenize_correct` covers the tokenizer for general input. The
+`whole` contract of `parse` covers every source and token stream.
+`parse_checked` returns the parser's error on every refused file. On
+success its contract still assumes that the tokens are `Quiet` and the
+tree is `Flat`. `check_mixed_bytes` and `check_conversions` match their
+extracted functions on every source and token stream, including the
+offset of a refusal. `linked/CheckLoop.antt` proves the token loop they
+share. The escape, digit, future import and complex part checks and
+the combined `check_stream` remain open for general input.
 
 ## Comparing the two Rattle builds
 

@@ -53,7 +53,10 @@ fn await_uses_the_final_module_and_nearest_function() {
     ] {
         assert!(read(text.as_bytes(), FileKind::Ts, 256, 64).is_ok());
     }
-    assert!(read(b"for await(x of xs);", FileKind::Dts, 256, 64).is_ok());
+    assert!(matches!(
+        read(b"for await(x of xs);", FileKind::Dts, 256, 64),
+        Err(Error::Violation(Issue { priority: 226, .. }))
+    ));
 }
 
 #[test]
@@ -72,7 +75,7 @@ fn wrapper_walk_preserves_the_outer_operand() {
     assert!(read(b"for ((<T>obj.x) of xs);", FileKind::Ts, 256, 64).is_ok());
     assert!(matches!(
         read(b"for (f() of xs);", FileKind::Dts, 256, 64),
-        Err(Error::Violation(Issue { priority: 30, .. }))
+        Err(Error::Violation(Issue { priority: 226, .. }))
     ));
 }
 

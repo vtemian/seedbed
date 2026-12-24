@@ -6,18 +6,18 @@ def Node.withoutParens : Node → Node
   | .mk _ .parenthesizedExpression (.child inner .nil) _ => inner.withoutParens
   | n => n
 
-private def restBindingName (v : Visit) : Option Node := do
+def restBindingName (v : Visit) : Option Node := do
   guard (v.node.kind == .bindingElement && (v.node.atRole "dotDotDotToken").isSome)
   v.node.atRole "name"
 
-private def restMembers : Node → Option (Initial.Items Node)
+def restMembers : Node → Option (Initial.Items Node)
   | .mk _ .arrayBindingPattern (.many xs _) _
   | .mk _ .objectBindingPattern (.many xs _) _
   | .mk _ .arrayLiteralExpression (.many xs _) _
   | .mk _ .objectLiteralExpression (.many xs _) _ => some xs
   | _ => none
 
-private def restPosition (v : Visit) : Option (Bool × Option Span) := do
+def restPosition (v : Visit) : Option (Bool × Option Span) := do
   let a :: outer := v.path | none
   let xs ← restMembers a.parent
   if a.parent.kind.literalPattern then
@@ -27,48 +27,48 @@ private def restPosition (v : Visit) : Option (Bool × Option Span) := do
   let comma := if xs.trailingComma then some (Span.mk (xs.span.stop - 1) xs.span.stop) else none
   return (last.span == v.node.span, comma)
 
-private def restNotLast (_ : CheckEnv) (v : Visit) : Option Span := do
+def restNotLast (_ : CheckEnv) (v : Visit) : Option Span := do
   let name ← restBindingName v
   guard (!(← restPosition v).1)
   return name.span
 
-private def restComma (_ : CheckEnv) (v : Visit) : Option Span := do
+def restComma (_ : CheckEnv) (v : Visit) : Option Span := do
   let (true, comma) ← restPosition v | none
   comma
 
-private def restRenamed (_ : CheckEnv) (v : Visit) : Option Span := do
+def restRenamed (_ : CheckEnv) (v : Visit) : Option Span := do
   let name ← restBindingName v
   guard ((v.node.atRole "propertyName").isSome)
   return name.span
 
-private def restDefault (env : CheckEnv) (v : Visit) : Option Span := do
+def restDefault (env : CheckEnv) (v : Visit) : Option Span := do
   let name ← restBindingName v
   guard (v.node.atRole "initializer").isSome
   let .ok eq := Initial.scan env.src name.span.stop .normal env.kind.mode | none
   guard (eq.kind == .equal)
   return eq.span
 
-private def spreadNotLast (kind : Kind) (_ : CheckEnv) (v : Visit) : Option Span := do
+def spreadNotLast (kind : Kind) (_ : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.kind == kind)
   guard (!(← restPosition v).1)
   return v.node.span
 
-private def spreadDefault (_ : CheckEnv) (v : Visit) : Option Span := do
+def spreadDefault (_ : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.kind == .spreadElement && (← restPosition v).1)
   let expr ← v.node.atRole "expression"
   guard expr.simpleAssignment
   return (← expr.atRole "operatorToken").span
 
-private def objectRest (v : Visit) : Option Node := do
+def objectRest (v : Visit) : Option Node := do
   guard (v.node.kind == .spreadAssignment && (restPosition v).isSome)
   v.node.atRole "expression"
 
-private def nestedRest (_ : CheckEnv) (v : Visit) : Option Span := do
+def nestedRest (_ : CheckEnv) (v : Visit) : Option Span := do
   let expr ← objectRest v
   guard expr.withoutParens.kind.literalPattern
   return expr.span
 
-private def spreadReference (optional : Bool) (env : CheckEnv) (v : Visit) : Option Span := do
+def spreadReference (optional : Bool) (env : CheckEnv) (v : Visit) : Option Span := do
   let expr ← objectRest v
   guard (!expr.withoutParens.kind.literalPattern && !expr.simpleAssignment &&
     expr.badReference optional)

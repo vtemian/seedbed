@@ -1,12 +1,11 @@
-from RattleGenerated.Prelude use ℕ, List, false, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from RattleGenerated.Prelude use ℕ, List, true, false, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Prim.Native.Nat use ◌-◌
 from native.List use get_or
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash
+from Rattle.seedbed_typescript.specs.Ascii use part
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash, Nth, Name
 from Rattle.seedbed_typescript.specs.JsxTokens use unclosed
 from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd
-
-abbrev pub Probe : Parser → Diagnostic → Type 0
-Probe p e = e.code ≡ 1003 × e.offset ≡ p.token.start × ClosingSlash p
 
 abbrev pub Ending : List ℕ → ℕ → Type 0
 Ending s start =
@@ -14,12 +13,74 @@ Ending s start =
     (i : ℕ) × start ≤ i × i < length s × get_or s i 0 ≡ 62 ×
         ((j : ℕ) → start ≤ j → j < i → ¬ (get_or s j 0 ≡ 47))
 
-abbrev pub Missing : Parser → Diagnostic → Type 0
-Missing p e = Probe p e × Ending p.source.now (p.token.end + 1)
+abbrev pub Peek : Parser → ℕ → ℕ → Type 0
+Peek p n k = Nth p n k
 
-abbrev pub Diagnosis : ℕ → Parser → Diagnostic → Diagnostic → Type 0
-Diagnosis loc p e answer =
-    (Missing p e → answer ≡ unclosed loc false) × (¬ (Missing p e) → answer ≡ e)
+abbrev pub Operand : Parser → Type 0
+Operand p = (d : ℕ) × Nth p 1 d × (Name d ⊎ (d ≡ 9))
+
+abbrev pub Follow : Parser → Type 0
+Follow p = Peek p 1 30 ⊎ (Operand p × Peek p 2 30)
+
+abbrev pub Closing : ℕ → Parser → Diagnostic → Type 0
+Closing depth p e =
+    ClosingSlash p × ((e.code ≡ 1003) ⊎ (e.code ≡ 1145) ⊎
+        (depth ≤ 4 × ((e.code ≡ 1005 × p.depth ≡ depth) ⊎ (e.code ≡ 1109 × p.depth < depth + 4))))
+
+abbrev pub Compared : ℕ → Parser → Diagnostic → Type 0
+Compared depth p e =
+    depth ≤ 4 × p.token.kind ≡ 32 × e.code ≡ 1109 × p.depth < depth + 4 × Follow p
+
+abbrev pub Next : Parser → ℕ → Type 0
+Next p i = AttributeEnd p.source.now p.token.end 60 i × get_or p.source.now (i + 1) 0 ≡ 47
+
+abbrev pub Resume : ℕ → Parser → Diagnostic → ℕ → Type 0
+Resume depth p e start =
+    (Closing depth p e × start ≡ p.token.end + 1) ⊎
+    (Compared depth p e × (i : ℕ) × Next p i × start ≡ i + 2)
+
+abbrev pub Found : ℕ → Parser → Diagnostic → ℕ → Type 0
+Found depth p e start =
+    (start < length p.source.now → Resume depth p e start) ×
+    ((i : ℕ) → Resume depth p e i → i < length p.source.now → start ≡ i)
+
+abbrev pub Blank : List ℕ → ℕ → ℕ → Type 0
+Blank s start end = (i : ℕ) → start ≤ i → i < end →
+    (9 ≤ get_or s i 0 × get_or s i 0 ≤ 13) ⊎ (get_or s i 0 ≡ 32)
+
+abbrev pub Word : List ℕ → ℕ → Type 0
+Word s end = (i : ℕ) × i < end × part (get_or s i 0) ≡ true × Blank s (i + 1) end
+
+abbrev pub Trim : List ℕ → ℕ → ℕ → Type 0
+Trim s end i = i ≤ end × Blank s i end
+
+abbrev pub Declared : ℕ → Parser → Type 0
+Declared first p =
+    let n = get_or p.nodes (first - 1) record { kind = 0; start = 0; end = 0; first = 0 } in
+    0 < first × first ≤ length p.nodes × n.kind ≡ 80 × Word p.source.now n.start
+
+abbrev pub Sibling : ℕ → Parser → Diagnostic → Type 0
+Sibling depth p e = e.code ≡ 1003 × p.depth ≡ depth × p.token.kind ≡ 30 × ¬ (ClosingSlash p)
+
+abbrev pub Ahead : Parser → Type 0
+Ahead p = p.token.kind ≡ 26 × Peek p 1 30 × ¬ (Peek p 2 44)
+
+abbrev pub Spread : ℕ → ℕ → Parser → Diagnostic → Type 0
+Spread first depth p e =
+    e.code ≡ 1109 × p.depth ≡ depth + 2 × Ahead p × Declared first p
+
+abbrev pub Adjacent : ℕ → ℕ → Parser → Diagnostic → Type 0
+Adjacent first depth p e =
+    depth ≤ 4 × e.offset ≡ p.token.start × (Sibling depth p e ⊎ Spread first depth p e)
+
+abbrev pub Missing : ℕ → Parser → Diagnostic → Type 0
+Missing depth p e = e.offset ≡ p.token.start × (i : ℕ) × Resume depth p e i × Ending p.source.now i
+
+abbrev pub Diagnosis : ℕ → Mark → ℕ → Parser → Diagnostic → Diagnostic → Type 0
+Diagnosis loc top depth p e answer =
+    (Adjacent top.first depth p e → answer ≡ record { code = 2657; offset = top.start }) ×
+    (¬ (Adjacent top.first depth p e) → Missing depth p e → answer ≡ unclosed loc false) ×
+    (¬ (Adjacent top.first depth p e) → ¬ (Missing depth p e) → answer ≡ e)
 
 pub recognize : (s : List ℕ) (start close slash next : ℕ) → start ≤ length s →
     AttributeEnd s start 62 close → AttributeEnd s start 47 slash → AttributeEnd s start 60 next →
@@ -34,8 +95,55 @@ recognize s start close slash next room gt bar lt =
         let later : d.1 < slash = grind only (bar.0.0, d.3, bar.1, d.5 slash bar.0.0, d.4) in
         (grind only (limit, later), grind only (room, lt.0.1, lt.1, d.0 next lt.0.0)))
 
-pub unique : {loc : ℕ} {p : Parser} {e x y : Diagnostic} → Diagnosis loc p e x → Diagnosis loc p e y → x ≡ y
-unique l r = grind only (l, r)
+pub same-stop : {s : List ℕ} {start quote i j : ℕ} →
+    AttributeEnd s start quote i → AttributeEnd s start quote j → i ≡ j
+same-stop {i = i} {j} x y =
+    let order : (i < j) ⊎ (j < i) ⊎ (i ≡ j) = grind in
+    grind only (order, x, y)
 
-pub depth : {loc : ℕ} {p : Parser} {e x : Diagnostic} → Diagnosis loc p e x → (x.code ≡ 2321 ↔ e.code ≡ 2321)
-depth d = grind only (d)
+pub same-next : {p : Parser} {i j : ℕ} → Next p i → Next p j → i ≡ j
+same-next x y = same-stop x.0 y.0
+
+pub same-start : {depth i j : ℕ} {p : Parser} {e : Diagnostic} →
+    Resume depth p e i → Resume depth p e j → i ≡ j
+same-start (inl x) (inl y) = grind only (x.1, y.1)
+same-start (inl x) (inr y) = absurd (grind only (x.0.0.1, y.0.1))
+same-start (inr x) (inl y) = absurd (grind only (x.0.1, y.0.0.1))
+same-start {p = p} (inr x) (inr y) = grind only (same-next {p = p} x.2 y.2, x.3, y.3)
+
+pub past : {depth start : ℕ} {p : Parser} {e : Diagnostic} →
+    Found depth p e start → length p.source.now ≤ start → ¬ (Missing depth p e)
+past {p = p} found out gone =
+    let room : gone.1 < length p.source.now = grind only (gone.3.2, gone.3.3) in
+    let same = found.1 gone.1 gone.2 room in
+    grind only (same, room, out)
+
+stable : (x y : Diagnostic) → ¬ (¬ (x ≡ y)) → x ≡ y
+stable x y absent =
+    let cases : (x ≡ y) ⊎ ¬ (x ≡ y) = grind in
+    elim cases [ | inl eq ↦ eq | inr ne ↦ absurd (absent ne) ]
+
+pub unique : {loc depth : ℕ} {top : Mark} {p : Parser} {e x y : Diagnostic} →
+    Diagnosis loc top depth p e x → Diagnosis loc top depth p e y → x ≡ y
+unique {depth = depth} {top} {p} {e} {x} {y} l r = stable x y (λ ne.
+    let far : ¬ (Adjacent top.first depth p e) = λ h. ne (grind only (l.0 h, r.0 h)) in
+    let kept : ¬ (Missing depth p e) = λ h. ne (grind only (l.1 far h, r.1 far h)) in
+    ne (grind only (l.2 far kept, r.2 far kept)))
+
+present : {depth : ℕ} {p : Parser} {e : Diagnostic} → Missing depth p e → ¬ (e.code ≡ 2321)
+present d = elim d.2 [ | inl x ↦ grind only (x.0.1) | inr x ↦ grind only (x.0.2) ]
+
+near : {first depth : ℕ} {p : Parser} {e : Diagnostic} → Adjacent first depth p e → ¬ (e.code ≡ 2321)
+near d = elim d.2 [ | inl x ↦ grind only (x.0) | inr x ↦ grind only (x.0) ]
+
+pub depth : {loc deep : ℕ} {top : Mark} {p : Parser} {e x : Diagnostic} →
+    Diagnosis loc top deep p e x → (x.code ≡ 2321 ↔ e.code ≡ 2321)
+depth {deep = deep} {top} {p} {e} {x} d =
+    let cases : (x.code ≡ 2321 ↔ e.code ≡ 2321) ⊎ ¬ (x.code ≡ 2321 ↔ e.code ≡ 2321) = grind in
+    elim cases [
+      | inl same ↦ same
+      | inr ne ↦
+          let far : ¬ (Adjacent top.first deep p e) = λ h. ne (grind only (d.0 h, near h)) in
+          let kept : ¬ (Missing deep p e) = λ h. ne (grind only (d.1 far h, present h)) in
+          absurd (ne (grind only (d.2 far kept)))
+    ]

@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
 from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
 from ml.Base.Data use Prod-coded
 from ml.Base.Iter use Coded
@@ -119,8 +119,11 @@ Body F xs mid new i d r a =
 abbrev Param : List ℕ → Parser → Parser → ℕ → ℕ → Option Hit → Type 0
 Param xs old mid i d v = Exact parse-lambda-params xs old mid (i + 1) d (Ok v)
 
+abbrev pub Everywhere : Domain → List ℕ → ℕ → Type 0
+Everywhere F xs d = (s : Parser) (j b : ℕ) → b < d → F xs s j b
+
 abbrev Allowed : Domain → Domain
-Allowed F xs old i d = d ≤ 1 × ((mid : Parser) (v : Option Hit) → Param xs old mid i d v →
+Allowed F xs old i d = Everywhere F xs d × ((mid : Parser) (v : Option Hit) → Param xs old mid i d v →
     Has mid.tokens (parts (i + 1) v).1 rt.token-TokenKind.Colon →
     F xs mid ((parts (i + 1) v).1 + 1) d)
 
@@ -133,7 +136,7 @@ Tail F xs mid new i d r v = (a : Option Id × ℕ) × (a ≡ parts (i + 1) v) ×
 
 abbrev Args : Domain → Evidence
 Args F xs old new i d r = (mid : Parser) × (v : NativeStep) ×
-    (d ≤ 1 → Exact parse-lambda-params xs old mid (i + 1) d v) ×
+    (Everywhere F xs d → Exact parse-lambda-params xs old mid (i + 1) d v) ×
     (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
         ((m : Option Hit) × (v ≡ Ok m) × Tail F xs mid new i d r m))
 

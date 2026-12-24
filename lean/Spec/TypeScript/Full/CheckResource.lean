@@ -3,11 +3,11 @@ import Spec.TypeScript.Full.CheckJump
 
 namespace Spec.TypeScript.Full
 
-private def statementKind (v : Visit) : Option DeclarationKind := do
+def statementKind (v : Visit) : Option DeclarationKind := do
   guard (v.node.kind == .variableStatement)
   (← v.node.atRole "declarationList").flags.declarationKind
 
-private def unblocked (_ : CheckEnv) (v : Visit) : Option Span := do
+def resourceUnblocked (_ : CheckEnv) (v : Visit) : Option Span := do
   let kind ← statementKind v
   guard (kind != .var)
   let a ← v.path.find? (·.parent.kind != .labeledStatement)
@@ -15,14 +15,14 @@ private def unblocked (_ : CheckEnv) (v : Visit) : Option Span := do
   guard (owner.iteration || owner == .ifStatement || owner == .withStatement)
   return v.node.span
 
-private def resourceModifier (_ : CheckEnv) (v : Visit) : Option Span := do
+def resourceModifier (_ : CheckEnv) (v : Visit) : Option Span := do
   let kind ← statementKind v
   guard kind.resource
   let m ← (v.node.childrenAt "modifiers").find? fun m =>
     m.kind == .exportKeyword || m.kind == .defaultKeyword || m.kind == .declareKeyword
   return m.span
 
-private def resourceAwait (inStatic : Bool) (env : CheckEnv) (v : Visit) : Option Span := do
+def resourceAwait (inStatic : Bool) (env : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.kind == .variableDeclarationList && !v.node.flags.ambient &&
     v.node.flags.declarationKind == some .awaitUsing)
   let a ← v.path.head?
@@ -37,7 +37,7 @@ private def resourceAwait (inStatic : Bool) (env : CheckEnv) (v : Visit) : Optio
   return word.span
 
 def resourceChecks : List SyntaxCheck :=
-  [⟨.variable_context, ⟨"unblocked", by decide⟩, rfl, unblocked⟩,
+  [⟨.variable_context, ⟨"unblocked", by decide⟩, rfl, resourceUnblocked⟩,
    ⟨.variable_context, ⟨"resource_modifiers", by decide⟩, rfl, resourceModifier⟩,
    ⟨.variable_context, ⟨"await_using", by decide⟩, rfl, resourceAwait false⟩,
    ⟨.variable_context, ⟨"static_resource", by decide⟩, rfl, resourceAwait true⟩]

@@ -26,7 +26,7 @@ enum Transition {
     Done(Option<Fault>),
 }
 
-fn labeled(tag: Tag) -> bool {
+pub(super) fn labeled(tag: Tag) -> bool {
     matches!(tag, Tag::LabeledStatement)
 }
 
@@ -43,7 +43,7 @@ pub(super) fn callable(tag: Tag) -> bool {
     )
 }
 
-fn iteration(tag: Tag) -> bool {
+pub(super) fn iteration(tag: Tag) -> bool {
     matches!(
         tag,
         Tag::ForStatement

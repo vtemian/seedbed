@@ -1,0 +1,177 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.Types use Separated, Separated-comma_star_expression-con as star_item,
+    Separated-comma_type_param-con as parameter_item, Separated-semi_simple_stmt-con as line_item
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.AnnotatedName as named
+use Rattle.seedbed_python.specs.AnnotatedTarget as placed
+use Rattle.seedbed_python.specs.Annotation as annotation
+use Rattle.seedbed_python.specs.AssignedTargets as targets
+use Rattle.seedbed_python.specs.Assignment as assignment
+use Rattle.seedbed_python.specs.Augmented as augmented
+use Rattle.seedbed_python.specs.BatchEntry as batch
+use Rattle.seedbed_python.specs.ChainedAssignment as chained
+use Rattle.seedbed_python.specs.CommaLists as lists
+use Rattle.seedbed_python.specs.DeleteStmt as deletion
+use Rattle.seedbed_python.specs.ExpressionEntry as expr
+use Rattle.seedbed_python.specs.KeywordCases as keywords
+use Rattle.seedbed_python.specs.OptionalNode as optional
+use Rattle.seedbed_python.specs.SingleTarget as single
+use Rattle.seedbed_python.specs.StarEntry as star
+use Rattle.seedbed_python.specs.StarList as stars
+use Rattle.seedbed_python.specs.StatementEntry as statement
+use Rattle.seedbed_python.specs.StatementItems as items
+use Rattle.seedbed_python.specs.StatementSuffix as suffix
+use Rattle.seedbed_python.specs.TargetFinal as final
+use Rattle.seedbed_python.specs.TargetLoop as loops
+use Rattle.seedbed_python.specs.TypeAlias as alias
+use Rattle.seedbed_python.specs.TypeParameters as parameters
+use Rattle.seedbed_python.specs.TypeVariable as variable
+use Rattle.seedbed_python.specs.YieldExpr as yields
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.ExpressionReady use rest, comma_rest, index, expression_ready, targets_ready,
+    bitwise_ready, target_ready, removed_ready
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.LambdaExpr use Everywhere
+from Rattle.seedbed_python.specs.NamedExpr use Expr
+from Rattle.seedbed_python.specs.OperandCursor use Rest
+from RattleGenerated.Prelude use List, true
+
+abbrev pub Always : Domain → List ℕ → Type 0
+Always P xs = (s : Parser) (i b : ℕ) → P xs s i b
+
+mod _ (xs : List ℕ) where
+  pub expr_ready : Always Expr xs
+  expr_ready s i b = (suc b, expression_ready xs (suc b) s i b (grind only))
+
+  pub rest_ready : (k : Separated) (P : Domain) → Always P xs → Always (Rest k P) xs
+  rest_ready k P h s i b = rest xs (suc b) k P (λ t j c _. h t j c) s i b (grind only)
+
+  mod _ (n : ℕ) where
+    abbrev Good : Domain → Type 0
+    Good P = Everywhere P xs n
+
+    f : Good (expr.roll n)
+    f = expression_ready xs n
+
+    pub item_ready : Good (star.Enabled n)
+    item_ready s i b less m eq _ =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. bitwise_ready xs n s (i + 1) m small), λ mid _. f mid i m small)
+
+    pub stars_ready : Good (stars.Enabled n)
+    stars_ready s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (item_ready s i m small, λ mid h _ _. rest xs n star_item (star.Enabled n) item_ready mid h.end m small)
+
+    pub yield_ready : Good (yields.expression n).1
+    yield_ready s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. f s (i + 2) m small), λ mid _ _. stars_ready mid (i + 1) m small)
+
+    pub line_ready : Good (yields.line n).1
+    line_ready s i b less m eq = yield_ready s i m (grind only (eq, less))
+
+    pub annotated_ready : Good (yields.annotated n).1
+    annotated_ready s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (yield_ready s i m small, λ mid _. stars_ready mid i m small)
+
+    pub member_ready : Good (final.single n).1
+    member_ready s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (target_ready xs n s i m small, λ mid _. (target_ready xs n mid i m small, λ last h _.
+          index xs n (expr.roll n) f (expr.inputs n).1 (targets_ready xs n) last h.end m small))
+
+    pub back_ready : Good (optional.back n).1
+    back_ready s i b less m eq _ = stars_ready s (i + 1) m (grind only (eq, less))
+
+    value_ready : Good (annotation.Need n)
+    value_ready s i b less _ = annotated_ready s (i + 1) b less
+
+    annotated_expr : Good (named.Expr n)
+    annotated_expr s i b less = (f s i b less, λ mid h _. value_ready mid h.end b less)
+
+    name_ready : Good (named.Input n)
+    name_ready s i b less _ = annotated_expr s (i + 2) b less
+
+    chain : (b : ℕ) → b < n → (fuel : ℕ) (s : Parser) (i : ℕ) → targets.Tail n xs b fuel s i
+    chain b less zero s i = tt
+    chain b less (suc e) s i = λ _. (targets_ready xs n s i b less, λ mid h _ _. chain b less e mid (h.end + 1))
+
+    chain_ready : Good (chained.Input n)
+    chain_ready s i b less = ((λ fuel. chain b less fuel s i), λ mid q _ _. annotated_ready mid q.end b less)
+
+    remove_ready : Good (lists.plan (loops.deleting n) true).1
+    remove_ready s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (removed_ready xs n s i m small, λ mid h _.
+          comma_rest xs n (loops.deleting n) (removed_ready xs n) mid h.end m small)
+
+  single_ready : (n : ℕ) → Everywhere (single.roll n) xs n
+  single_ready zero = λ s i b less. grind only less
+  single_ready (suc n) = λ s i b less m eq.
+      let small : m < n = grind only (eq, less) in
+      (member_ready n s i m small, λ mid _ _ _. single_ready n mid (i + 1) m small)
+
+  mod _ (n : ℕ) where
+    placed_ready : Everywhere (placed.Input n) xs n
+    placed_ready s i b less =
+        (((λ _. single_ready n s (i + 1) b less), λ mid _. member_ready n mid i b less),
+          λ mid h _ _. annotated_expr n mid (h.end + 1) b less)
+
+    augmented_ready : Everywhere (augmented.Input n) xs n
+    augmented_ready s i b less = (single_ready n s i b less, λ mid h _ last op _. annotated_ready n last op.end b less)
+
+    pub assignment_ready : Everywhere (assignment.Input n) xs n
+    assignment_ready s i b less _ m eq =
+        let small : m < n = grind only (eq, less) in
+        (name_ready n s i m small, λ s1 _. (placed_ready s1 i m small, λ s2 _.
+          (chain_ready n s2 i m small, λ s3 _. augmented_ready s3 i m small)))
+
+  parameter_ready : Always variable.plan.1 xs
+  parameter_ready s i b m eq =
+      ((λ _. ((λ c down _. expr_ready s _ c), λ mid v _ c down _. expr_ready mid _ c)),
+       λ mid _. ((λ _ c down _. (suc c, item_ready (suc c) mid _ c (grind only))),
+         λ last _ _ c down _. expr_ready last _ c))
+
+  pub parameters_ready : Always parameters.Input xs
+  parameters_ready s i b m eq _ c down =
+      (parameter_ready s (i + 1) c, λ mid h _. rest_ready parameter_item variable.plan.1 parameter_ready mid h.end c)
+
+  alias_ready : Always alias.Enabled xs
+  alias_ready s i b m eq _ = (parameters_ready s (i + 2) m, λ mid x _ _. expr_ready mid _ m)
+
+  raise_ready : Always suffix.retry.1 xs
+  raise_ready s i b m eq = ((λ _. (expr_ready s (i + 1) m, λ mid h _ _. expr_ready mid (h.end + 1) m)), λ _ _. tt)
+
+  assert_ready : Always suffix.checked.1 xs
+  assert_ready s i b m eq _ = (expr_ready s (i + 1) m, λ mid h _ _. expr_ready mid (h.end + 1) m)
+
+  delete_ready : Always deletion.deletePlan.1 xs
+  delete_ready s i b m eq _ = (suc m, remove_ready (suc m) s (i + 1) m (grind only))
+
+  keyword_ready : Always keywords.Enabled xs
+  keyword_ready s i b =
+      ((λ _. (suc b, back_ready (suc b) s i b (grind only))), λ _ _.
+      ((λ _. tt), λ s2 _.
+      ((λ _. raise_ready s2 i b), λ _ _.
+      ((λ _. tt), λ s4 _.
+      ((λ _. delete_ready s4 i b), λ s5 _.
+      ((λ _. (suc b, line_ready (suc b) s5 i b (grind only))), λ s6 _.
+      ((λ _. assert_ready s6 i b), λ _ _.
+      ((λ _. tt), λ _ _.
+      ((λ _. tt), λ _ _.
+      ((λ _. tt), λ _ _ _. tt))))))))))
+
+  pub line_statement_ready : Always statement.Enabled xs
+  line_statement_ready s i b m eq _ =
+      ((λ _. keyword_ready s i m), λ _. (suc m,
+        (assignment_ready (suc m) s i m (grind only), λ s1 _.
+        ((λ _. alias_ready s1 i m), λ s2 _.
+        (stars_ready (suc m) s2 i m (grind only), λ s3 _. keyword_ready s3 i m)))))
+
+  pub simple_ready : Always batch.SimpleInput xs
+  simple_ready s i b m eq =
+      (line_statement_ready s i m, λ mid _. (line_statement_ready mid i m, λ last h _.
+        rest_ready line_item statement.Enabled line_statement_ready last h.end m))

@@ -5,7 +5,7 @@ namespace Spec.TypeScript.Full
 def DeclarationKind.resource (kind : DeclarationKind) : Bool :=
   kind == .usingResource || kind == .awaitUsing
 
-private def listShape (trailing : Bool) (_ : CheckEnv) (v : Visit) : Option Span := do
+def listShape (trailing : Bool) (_ : CheckEnv) (v : Visit) : Option Span := do
   let .mk _ .variableDeclarationList (.many xs .nil) _ := v.node | none
   if trailing then
     guard xs.trailingComma
@@ -13,7 +13,7 @@ private def listShape (trailing : Bool) (_ : CheckEnv) (v : Visit) : Option Span
   guard xs.values.isEmpty
   return xs.span
 
-private def resourceList (v : Visit) : Option (Alternative .variable_list) := do
+def resourceList (v : Visit) : Option (Alternative .variable_list) := do
   guard (v.node.kind == .variableDeclarationList)
   let kind ← v.node.flags.declarationKind
   guard kind.resource
@@ -25,11 +25,11 @@ private def resourceList (v : Visit) : Option (Alternative .variable_list) := do
   guard v.node.flags.ambient
   return ⟨"ambient_resource", by decide⟩
 
-private def resourceError (key : Alternative .variable_list) (_ : CheckEnv) (v : Visit) : Option Span := do
+def resourceError (key : Alternative .variable_list) (_ : CheckEnv) (v : Visit) : Option Span := do
   guard (resourceList v == some key)
   return v.node.span
 
-private def variableIssue (v : Visit) : Option (Alternative .variable_binding × Span) := do
+def variableIssue (v : Visit) : Option (Alternative .variable_binding × Span) := do
   guard (v.node.kind == .variableDeclaration)
   let a :: b :: _ := v.path | none
   guard (a.parent.kind == .variableDeclarationList)
@@ -48,13 +48,13 @@ private def variableIssue (v : Visit) : Option (Alternative .variable_binding ×
   guard (ambient || b.parent.kind != .variableStatement)
   return (⟨"definite_context", by decide⟩, bang.span)
 
-private def variableError (key : Alternative .variable_binding) (_ : CheckEnv) (v : Visit) :
+def variableError (key : Alternative .variable_binding) (_ : CheckEnv) (v : Visit) :
     Option Span := do
   let (found, span) ← variableIssue v
   guard (found == key)
   return span
 
-private def variableOwner : List Ancestor → Option DeclarationKind
+def variableOwner : List Ancestor → Option DeclarationKind
   | a :: b :: rest =>
     if a.role != "name" then none
     else if a.parent.kind == .bindingElement && b.parent.kind.bindingPattern then variableOwner rest
@@ -63,7 +63,7 @@ private def variableOwner : List Ancestor → Option DeclarationKind
     else none
   | _ => none
 
-private def letName (env : CheckEnv) (v : Visit) : Option Span := do
+def letName (env : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.identifierIs env.src "let")
   let kind ← variableOwner v.path
   guard (kind != .var)

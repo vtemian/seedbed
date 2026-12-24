@@ -1,7 +1,8 @@
+from Rattle.seedbed_typescript.specs.TagError use Ended, report, reported
 from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, length, refl, ◌<◌, ◌≡◌, ◌⊎◌
 mod EvaluationDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue, enter
+from Rattle.seedbed_typescript.specs.Grammar use Step, Semicolon, mark, close, issue, enter
 from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced, Restricted, BodyError
 from Rattle.seedbed_typescript.specs.StatementRules cap use
     expression-error, standalone-declare, bad-name, labeled, bare, body, restricted-body, missing-body
@@ -56,6 +57,14 @@ Bodies n = (p : Parser) → Ready cap 7 p → cost cap 1 p < n → Required p
 abbrev pub Inputs : ℕ → Type 0
 Inputs n = Below n × Bodies n
 
+abbrev Separated : ℕ → ℕ → Parser → Type 0
+Separated first deep p = (b : Parser) × (r : Step) × Ended first deep p b r × Done cap p b r
+
+separate : (first deep : ℕ) (p : Parser) → token.Answer cap Semicolon p → Separated first deep p
+separate _ _ _ (b, Ok _, d, done) = (b, Ok tt, d, done)
+separate first deep _ (b, Err e, d, done) =
+    (b, Err (report b first deep e), (e, d, refl), (done.0, done.1, reported first deep b e done.2, λ ok. absurd (grind only (ok))))
+
 decide : (a x : Parser) → Ready cap 6 a → Run (seq true (inner a) x (Ok tt)) →
     Done cap a (restore a x) (Ok tt) → 0 < length x.nodes → Bodies (cost cap 2 a) → Body evaluated a
 decide a x cur pre d added evaluate =
@@ -87,14 +96,16 @@ decide a x cur pre d added evaluate =
           rejected evaluated a p e failed
               (node (bad-name reading bad.0 bad.1 refl) (λ _ eq. rw eq pre))
       | inr (inr (inr plain)) ↦
-          let sep = token.semi cap p ready.0 in
+          let sep = separate (length a.nodes) a.depth p (token.semi cap p ready.0) in
           complete evaluated a 245 sep.0 sep.1 (inl refl) (frame.compose a p sep.0 d sep.3)
               (node (bare reading plain.0 plain.1 sep.2 (finished a 245 sep.0 sep.1)) (λ _ eq. rw eq pre))
     ]
 
 after : (a : Parser) → Ready cap 6 a → Bodies (cost cap 2 a) → Answer (inner a) → Body evaluated a
 after a _ _ (b, Err e, bad, d, _) =
-    rejected evaluated a b e d (node (expression-error (project bad)) (λ _ eq. rw eq bad))
+    let moved = report b (length a.nodes) a.depth e in
+    let done : Done cap a b (Err moved) = (d.0, d.1, reported (length a.nodes) a.depth b e d.2, λ ok. absurd (grind only (ok))) in
+    rejected evaluated a b moved done (node (expression-error (project bad) refl) (λ _ eq. rw eq bad))
 after a cur evaluate (x, Ok _, pre, d, built) =
     decide a x cur pre d (grind only ((built refl).0.0)) evaluate
 

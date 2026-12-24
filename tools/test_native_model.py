@@ -188,7 +188,9 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.conditional-found.ensures.condition f"), 3)
         self.assertEqual(proof.count("known.parse_lambdef.ensures.lambda f"), 1)
         self.assertEqual(proof.count("empty_arguments-args.ensures.model"), 2)
-        self.assertIn("known.parse_lambda_params-found.ensures.ordered", proof)
+        self.assertNotIn("known.parse_lambda_params-found.ensures.ordered", proof)
+        self.assertEqual(proof.count("known.parse_lambda_params-found.ensures.model"),
+                         proof.count("lambdaready.lambda_ready known.args.source.now f"))
         self.assertIn("known.parse_expression-found.ensures.expr f", proof)
 
     def test_starred_entry_uses_bitwise_or_before_retrying_expression(self):
@@ -250,7 +252,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.call_with_generator-found.ensures.member n"), 7)
         self.assertEqual(proof.count("known.call-found.ensures.member n"), 5)
         self.assertEqual(proof.count("known.attribute-found.ensures.member"), 9)
-        self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 4)
+        self.assertEqual(proof.count("known.parse_primary-found.ensures.whole ready"), 4)
         self.assertIn("known.element-value.value", proof)
         for child, count in (("call_with_generator", 7), ("call", 5), ("subscript", 3)):
             self.assertEqual(proof.count(f"known.{child}-found.ensures.member"), count)
@@ -264,7 +266,7 @@ class ImplementationLinks(unittest.TestCase):
         linked = (self.root / path).read_text()
         self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
         proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 25)
+        self.assertEqual(proof.count("known.parse_primary-found.ensures.whole ready"), 25)
         self.assertEqual(proof.count("known.parse_genexp-found.ensures.comprehension"), 5)
         self.assertEqual(proof.count("known.parse_slices-found.ensures.tuple"), 4)
         self.assertEqual(proof.count("known.cached_argument.ensures.model"), 8)
@@ -577,6 +579,86 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"_{kind.lower()}_run ", body)
         self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
                          port_runtime.erase("parser/parameter", source.read_text()).split())
+
+    def test_whole_contracts_reuse_the_layered_clause_of_the_same_return(self):
+        cases = (("expression", "parse_primary", "nested"), ("expression", "parse_bitwise_or", "operand"),
+                 ("expression", "parse_expression", "expr"), ("target", "parse_t_primary", "growing"))
+        for module in ("expression", "target"):
+            path = f"src/parser/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.whole_calls(self.root)
+        proof = self.lib.read_text()
+        for module, name, label in cases:
+            for branch in ("", "-in_err-budget"):
+                head = f"parser-{module}-{name}-returns{branch}-clause"
+                body = proof.split(f"{head}-whole known =", 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"({head}-{label} known)", body)
+
+    def test_public_whole_contracts_reuse_the_stream_clause_of_the_same_return(self):
+        for path in ("src/parser.rt", "src/check.rt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.whole_files(self.root)
+        proof = self.lib.read_text()
+        cases = {
+            "parser-parse": ("-in_err-state", "-in_err-found", "-in_err-refusal", ""),
+            "check-parse_checked": ("-in_err-arena", "-in_err-check", ""),
+        }
+        for name, branches in cases.items():
+            for branch in branches:
+                head = f"{name}-returns{branch}-clause"
+                body = proof.split(f"{head}-whole known =", 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"({head}-action known)", body)
+        for path in ("src/parser.rt", "src/check.rt"):
+            self.assertIn("ensures whole { wholefile.", (self.root / path).read_text())
+
+    def test_token_checks_carry_the_extracted_loop_in_their_invariants(self):
+        for path in ("src/check.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.native_check.string_flags(self.root, native_model.paths)
+        native_model.native_check.token_loops(self.root, native_model.paths)
+        source = (self.root / "src/check.rt").read_text()
+        invariants = (self.root / "proofs/Invariants.antt").read_text()
+        proof = self.lib.read_text()
+        self.assertIn("ensures model { prefixflags.Flags source.now start end result }", source)
+        for name, module, walk, state in (
+            ("check_mixed_bytes", "mixedloop", "WalkMixed", "run"),
+            ("check_conversions", "conversionloop", "WalkConversion", "bang"),
+        ):
+            self.assertIn(f"ensures model {{ {module}.Finished source.now tokens.now result }}", source)
+            body = invariants.split(f"check-{name} = record {{", 1)[1].split("\n}", 1)[0]
+            self.assertIn(f"loop-index = λ now. {walk} now.source.now now.tokens.now now.index now.{state};", body)
+            for goal in ("loop-index-init", "loop-index-preserved", f"returns-in_err-{state}-clause-model"):
+                self.assertEqual(1, proof.count(f"\ncheck-{name}-{goal} known ="))
+
+    def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
+        path = "src/parser/lambda.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        (self.root / "specs").mkdir()
+        native_model.parameter_star(self.root, is_lambda=True)
+        native_model.parameter_tail(self.root, is_lambda=True)
+        native_model.parameter_parts(self.root, is_lambda=True)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        for module in ("LambdaTail", "LambdaParts"):
+            text = (self.root / f"specs/{module}.antt").read_text()
+            self.assertNotIn("parser-parameter-", text)
+            self.assertNotIn("FunsPart022", text)
+        proof = self.lib.read_text()
+
+        def body(name):
+            return proof.split(f"parser-lambda-{name}-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+
+        star = body("parse_lambda_star_etc")
+        offsets = [star.index(f"known.{name}-found.ensures") for name in
+                   ("star_with_name", "star_without_name", "parse_lambda_kwds")]
+        self.assertEqual(offsets, sorted(offsets))
+        full = body("parse_lambda_parameters")
+        self.assertIn("known.in_ok-budget.field-0", full)
+        offsets = [full.index(f"known.{name}_parameters") for name in
+                   ("slash_no_default", "slash_with_default", "plain", "defaulted", "star")]
+        self.assertEqual(offsets, sorted(offsets))
+        self.assertIn("known.parse_lambda_parameters.ensures.model", body("parse_lambda_params"))
 
     def test_lambda_default_loops_use_their_own_pair_sequences_and_entry_equations(self):
         path = "src/parser/lambda.rt"
@@ -1058,7 +1140,7 @@ class ImplementationLinks(unittest.TestCase):
                          port_runtime.erase("parser/target", linked).split())
         self.assertIn("targetattribute.Target source.now state.old state.new pos budget ctx result", linked)
         proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse_t_primary-found.ensures.lookup ready"), 6)
+        self.assertEqual(proof.count("known.parse_t_primary-found.ensures.whole ready"), 6)
         self.assertEqual(proof.count("known.parse_t_primary-found.ensures.growing n ready"), 6)
         for rule, accepted in (("t_primary_attribute", "true"), ("attribute_target", "false")):
             term = proof.split(f"{rule}-returns-clause-target_attr known =", 1)[1].split("\n\n", 1)[0]
@@ -1475,7 +1557,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
         self.assertIn("way.t_primary_raw.ensures.target_member n", proof)
-        self.assertEqual(proof.count("known.parse_t_primary-found.ensures.lookup ready"), 19)
+        self.assertEqual(proof.count("known.parse_t_primary-found.ensures.whole ready"), 19)
         self.assertEqual(proof.count("known.parse_genexp-found.ensures.comprehension"), 7)
         self.assertEqual(proof.count("known.parse_arguments-found.ensures.model"), 7)
         self.assertEqual(proof.count("known.match-found-2.value-field-2"), 6)

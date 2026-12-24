@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, inl, inr, length, refl, ◌⊎◌, ◌≡◌
 mod JsxAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Prediction use Angle, angled
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use enter, close, mark
 from Rattle.seedbed_typescript.specs.Goals use jsx-element, type-arguments
@@ -27,7 +28,7 @@ arguments (types.snoc pre h) =
 types-at : {a x : Parser} {i j loc : ℕ} → (d : jsx.Named a i j loc x) →
     Runs (jsx.TagArguments d.1 x) → types.Meaning d.1 x
 types-at {x = x} d next =
-    let split : (d.1.token.kind ≡ 30) ⊎ ¬ (d.1.token.kind ≡ 30) = grind in
+    let split : Angle d.1 ⊎ ¬ (Angle d.1) = angled d.1 in
     elim split [
       | inl h ↦ types.derive (next (type-arguments d.1 x (Ok tt)) (h, refl))
       | inr h ↦ (nil, types.empty, grind only (d.9 h, vacant d.1.nodes))

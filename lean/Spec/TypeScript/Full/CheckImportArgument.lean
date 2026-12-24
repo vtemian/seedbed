@@ -8,7 +8,7 @@ def importTarget (src : Source) : Node → Bool
     name.identifierIs src "defer"
   | _ => false
 
-private def importArgumentIssue (env : CheckEnv) (v : Visit) :
+def importArgumentIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .import_argument × Span) := do
   let n := v.node
   if n.kind == .importType then

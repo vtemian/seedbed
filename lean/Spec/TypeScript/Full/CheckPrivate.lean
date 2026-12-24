@@ -2,7 +2,7 @@ import Spec.TypeScript.Full.CheckAccessor
 
 namespace Spec.TypeScript.Full
 
-private def privateMemberKey (src : Source) (member : Node) : Option (List Nat × Span) := do
+def privateMemberKey (src : Source) (member : Node) : Option (List Nat × Span) := do
   guard (member.kind == .propertyDeclaration || member.kind == .methodDeclaration ||
     member.kind.accessor)
   let name ← member.atRole "name"
@@ -10,10 +10,10 @@ private def privateMemberKey (src : Source) (member : Node) : Option (List Nat �
   let key ← replayName src (name.span.start + 1) name.span.stop
   return (key, name.span)
 
-private def compatiblePrivate (a b : Kind) : Bool :=
+def compatiblePrivate (a b : Kind) : Bool :=
   (a == .methodDeclaration && b == .methodDeclaration) || (a.accessor && b.accessor && a != b)
 
-private def privateCollision (src : Source) :
+def privateCollision (src : Source) :
     List (List Nat × Bool × Kind) → List Node → Option (Alternative .class_private × Span)
   | _, [] => none
   | seen, member :: rest =>
@@ -29,7 +29,7 @@ private def privateCollision (src : Source) :
         else some (⟨"duplicate", by decide⟩, span)
       | none => privateCollision src ((key, isStatic, member.kind) :: seen) rest
 
-private def privateIssue (env : CheckEnv) (v : Visit) :
+def privateIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .class_private × Span) := do
   guard v.node.kind.classLike
   privateCollision env.src [] (v.node.childrenAt "members")

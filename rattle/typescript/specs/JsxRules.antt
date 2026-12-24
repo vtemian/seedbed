@@ -6,13 +6,13 @@ from native.List use get_or
 from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, enter, Reset, Expect, mark, close, issue
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence
 from Rattle.seedbed_typescript.specs.Roots use Builds, Jsx
-from Rattle.seedbed_typescript.specs.Prediction use Adjacent, overlap
+from Rattle.seedbed_typescript.specs.Prediction use Angle, Adjacent, overlap
 from Rattle.seedbed_typescript.specs.JsxOpeningError use Diagnosis
 from Rattle.seedbed_typescript.specs.ItemRules cap use Body
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Arguments
 from Rattle.seedbed_typescript.specs.JsxTokens use Opened, MissingDots, End, AttributeString, Priority, TagName, Stop,
     list-mark, TextAt, TextEnd, TextStart, unclosed, ChildError, Closing, ArgumentError, leave, Finish
-from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, guarded, empty as absent-call, seq, jsx-element, type-arguments
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, provided, empty as absent-call, seq, jsx-element, type-arguments
 
 pub data Container (attribute spread : Bool) (a : Parser) : Parser → Step → Type 0 where
     opening : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → Container attribute spread a b (Err e)
@@ -30,11 +30,11 @@ pub data Container (attribute spread : Bool) (a : Parser) : Parser → Step → 
 
 pub data Value (a : Parser) : Parser → Step → Type 0 where
     braces : {b : Parser} {r : Step} → a.token.kind ≡ 19 → Container true false a b r → Value a b r
-    element : {b : Parser} {r : Step} → a.token.kind ≡ 30 → Body a b r →
+    element : {b : Parser} {r : Step} → Angle a → Body a b r →
         (r ≡ Ok tt → Builds Jsx a b × ¬ (Adjacent a b)) → Value a b r
-    adjacent : {b : Parser} → Adjacent a b → Body a b (Ok tt) → Builds Jsx a b → Value a b (Err (overlap a))
+    adjacent : {b : Parser} → Angle a → Adjacent a b → Body a b (Ok tt) → Builds Jsx a b → Value a b (Err (overlap a))
     text : {b : Parser} {r : Step} → a.token.kind ≡ 11 → AttributeString a b r → Value a b r
-    bad-value : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 19) → ¬ (a.token.kind ≡ 30) →
+    bad-value : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 19) → ¬ (Angle a) →
         ¬ (a.token.kind ≡ 11) → Priority a 1145 e → b ≡ a → Value a b (Err e)
 
 pub data Attribute (a : Parser) : Parser → Step → Type 0 where
@@ -94,7 +94,7 @@ abbrev pub Named : Parser → ℕ → ℕ → ℕ → Parser → Type 0
 Named a first last loc x =
     (p y : Parser) × Start a p × ¬ (p.token.kind ≡ 32) × first ≡ length p.nodes × loc ≡ p.token.start ×
     TagName true p y (Ok tt) × last ≡ length y.nodes ×
-    (y.token.kind ≡ 30 → Arguments y x (Ok tt)) × (¬ (y.token.kind ≡ 30) → x ≡ y)
+    (Angle y → Arguments y x (Ok tt)) × (¬ (Angle y) → x ≡ y)
 
 pub data Head (a : Parser) (f : Bool) (first last loc : ℕ) : Parser → Type 0 where
     fragment : {p : Parser} → Start a p → p.token.kind ≡ 32 → f ≡ true →
@@ -108,10 +108,10 @@ pub data Element (a : Parser) : Parser → Step → Type 0 where
     bad-tag : {p b : Parser} {e : Diagnostic} → Start a p → ¬ (p.token.kind ≡ 32) → TagName true p b (Err e) →
         Element a b (Err e)
     bad-types : {p x b : Parser} {err e : Diagnostic} → Start a p → ¬ (p.token.kind ≡ 32) →
-        TagName true p x (Ok tt) → x.token.kind ≡ 30 → Arguments x b (Err err) → ArgumentError p.token.start b err e →
+        TagName true p x (Ok tt) → Angle x → Arguments x b (Err err) → ArgumentError p.token.start b err e →
         Element a b (Err e)
     bad-attributes : {i j loc : ℕ} {x b : Parser} {err e : Diagnostic} → Named a i j loc x →
-        Attributes x b (Err err) → Diagnosis loc b err e → Element a b (Err e)
+        Attributes x b (Err err) → Diagnosis loc (mark a) (a.depth + 1) b err e → Element a b (Err e)
     self-closing : {i j loc : ℕ} {x p q z b : Parser} {r : Step} → Named a i j loc x →
         Attributes x p (Ok tt) → Expect 44 p q (Ok tt) → Expect 32 q z r →
         b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ leave (close (mark a) 286 z) ] → Element a b r
@@ -133,7 +133,7 @@ ContainerCalls (populated {x} {y} _ _ _ _ _) = one (seq true x y (Ok tt))
 abbrev pub ValueCalls : {a b : Parser} {r : Step} → Value a b r → Calls
 ValueCalls (braces _ d) = ContainerCalls d
 ValueCalls {a} {b} {r} (element _ _ _) = one (jsx-element a b r)
-ValueCalls {a} {b} (adjacent _ _ _) = one (jsx-element a b (Ok tt))
+ValueCalls {a} {b} (adjacent _ _ _ _) = one (jsx-element a b (Ok tt))
 ValueCalls (text _ _) = absent-call
 ValueCalls (bad-value _ _ _ _ _) = absent-call
 
@@ -170,7 +170,7 @@ ChildrenCalls (text-error pre _ _ _ _) = ForestCalls pre
 ChildrenCalls (no-progress pre d _ _) = both (ForestCalls pre) (ChildCalls d)
 
 abbrev pub TagArguments : Parser → Parser → Calls
-TagArguments y x = guarded y.token.kind 30 (λ _. one (type-arguments y x (Ok tt)))
+TagArguments y x = provided (Angle y) (λ _. one (type-arguments y x (Ok tt)))
 
 abbrev pub HeadCalls : {a : Parser} {f : Bool} {i j loc : ℕ} {p : Parser} → Head a f i j loc p → Calls
 HeadCalls (fragment _ _ _ _ _ _) = absent-call

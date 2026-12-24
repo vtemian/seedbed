@@ -1,0 +1,19 @@
+from Prim.Native.Nat use ℕ
+from ml.SeedbedPython.FunsPart022 use parse-simple_stmt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Guarded use Claim, Always
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.SimpleReady use line_statement_ready
+from Rattle.seedbed_python.specs.CompoundReady use total_input
+from Rattle.seedbed_python.specs.StatementEntry use Statement
+from RattleGenerated.Prelude use List
+
+abbrev pub Simple : Evidence
+Simple = Claim word_code project.tree-NodeId parse-simple_stmt Always
+
+pub simple_whole : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Statement xs old new i d r → Simple xs old new i d r
+simple_whole xs old new i d r h _ = h (line_statement_ready xs old i d)

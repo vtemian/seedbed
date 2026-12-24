@@ -21,7 +21,7 @@ agreement k start p h e =
     (λ eq. (code, grind only (h), grind only (h, eq)), λ d. grind only (d.1, d.2))
 
 abbrev pub Check : {a b : Parser} {r : Step} → Derive expression a b r → Type 0
-Check (expression-error _) = ⊤
+Check (expression-error _ _) = ⊤
 Check (labeled _ _ _ _ _) = ⊤
 Check (standalone-declare _ _ _ _) = ⊤
 Check (bad-name {a} {b} {e} _ _ _ _) =
@@ -29,7 +29,7 @@ Check (bad-name {a} {b} {e} _ _ _ _) =
 Check (bare _ _ _ _ _) = ⊤
 
 pub derive : {a b : Parser} {r : Step} → (d : Derive expression a b r) → Check d
-derive (expression-error _) = tt
+derive (expression-error _ _) = tt
 derive (labeled _ _ _ _ _) = tt
 derive (standalone-declare _ _ _ _) = tt
 derive (bad-name {a} {b} {e} ev name _ eq) = λ h.

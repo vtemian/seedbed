@@ -320,11 +320,25 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
-    if (recovery === 'tuple-trivia') {
+    if (!recovery || recovery === 'tuple-trivia') {
       for (const [i, label] of ['', 'x: ', '...x?: '].entries()) {
         example('tuple-comment-' + i, 'type T = [' + label + '/* gap */ ?infer T?];', 0)
       }
-      return
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'doc-starts') {
+      const types = [
+        '/*c*/ *', '(/*c*/ ?)', '/*c*/ T!', '/*c*/ T[]!', '//c\n?T', ' \n /*a*/ /*b*/ !T', '?/*c*/ ??T', '/*c*/ (?T)',
+        '(/*c*/ ?T)', 'A</*c*/ *, /*d*/ ?T>', '/*c*/ A | /*d*/ !B', 'keyof /*c*/ ?T', '`a${/*c*/ ?T}b`',
+        '{x: /*c*/ *; [k: string]: /*d*/ !T}', '(x: /*c*/ *) => /*d*/ ?T', 'T extends /*c*/ !A ? /*d*/ *: /*e*/ ?B',
+        'function(/*c*/ T, /*d*/ ?U): /*e*/ *', 'function(/*c*/ ...T=)', '/*c*/ function(this: /*d*/ *)',
+        'function(A |\n* B)', 'function(A |\n* ?B)', 'function(A |/*\n*/ * ?B)', 'function(\n* /*c*/ [T], ?U)',
+        'function(...\n* A |\n* number)', 'function((x: T) =>\n* ?)', '/*é🍐*/ ?T', '/*c*/ T', '/*c*/ T[]'
+      ]
+      types.forEach((type, i) => {
+        for (const ext of ['.ts', '.tsx']) example('doc-start-' + i, 'let x: ' + type + ';', 0, ext)
+      })
+      if (recovery) return
     }
     if (!recovery || recovery === 'angle-recovery') {
       const valid = [
@@ -414,7 +428,7 @@ function generatedFixtures(test, recovery = false) {
     }
     const attrErrors = ['{}', '{ x }', '{..x}', '{.x}', '{...}', '{...', '{...a', '{...a,b',
       'v={a', 'v={', 'v={b,c', 'v={...x}', 'v={.x}', 'v={a,b,}', 'v={a...b}']
-    if (recovery === 'jsx-recovery') {
+    if (!recovery || recovery === 'jsx-recovery') {
       for (const [i, start] of ['<A>{', '<A>{...'].entries()) {
         for (const [j, tail] of ['', ' ', '  /*', '/*c*/', '//x', ' \n', '   /*c*/\n'].entries()) {
           example('jsx-recovery-empty-' + i + '-' + j, 'const x = ' + start + tail, 1, '.tsx')
@@ -424,15 +438,34 @@ function generatedFixtures(test, recovery = false) {
       for (const [i, body] of attrErrors.entries()) {
         example('jsx-recovery-' + i, 'const a = <C ' + body + ' >x</C>;', 1, '.tsx')
       }
-      return
+      const contexts = ['A <B/>', 'A < /A>', 'A>{x}<', 'A><B {...<C x></A>', 'A {...<B/>} <', 'A x={1} <B/>',
+        'A x=<B/> <C/>', 'A.b <C/>', 'A <', 'A </A>', 'A x </A>', 'A x= </A>',
+        'A>{a b}', 'A>{a b}<B/>', 'A><B></C>', '><A></B>', '>{a b}', 'A><B x={1 2}/>',
+        'A x=</A>', 'A.b </A.b>', 'A>{a b}</A>', 'A><B>{a b}</B></A>']
+      for (const [i, source] of contexts.entries()) {
+        example('jsx-context-' + i, 'const x = <' + source + ';', 1, '.tsx')
+      }
+      if (recovery) return
     }
     const braceTails = ['`;', ' "unterminated', ' "\\u"', ' 01', ' @', ' /*', ';', '', '  ', ' \n ',
       ' /*ok*/', ' \n"unterminated', ' \\?', ' +', ' ]', ' )', ' ;', ' \u0001']
-    if (recovery === 'template-recovery') {
+    if (!recovery || recovery === 'template-recovery') {
       for (const [i, tail] of braceTails.entries()) {
         example('tag-recovery-' + i, 'tag`${T' + tail, 1)
       }
-      return
+      const operands = ['tag`a` b;', 'tag`${1}` b;', 'tag`${a b}`;', 'tag`${a, b c}`;', 'tag`${T b', 'tag`${T 1',
+        'a.b`${T b', 'f()`${T b', 'new T`${T b', 'tag`${`', 'tag`${}`;', 'x = tag`a` b;', 'f(tag`${a b}`);',
+        'x y;', 'type y;', 'interface y;', 'async y;', '(a) b;', 'a.b c;']
+      for (const [i, operand] of operands.entries()) {
+        for (const [j, prefix] of ['', 'throw ', 'if (1) ', 'function f() { return '].entries()) {
+          for (const ext of ['.ts', '.tsx']) example('tag-operand-' + i + '-' + j, prefix + operand, 1, ext)
+        }
+      }
+      for (const [i, source] of ['throw declare y;', 'throw declare\ny;', 'throw declare;', 'throw x', 'throw tag`a`\nb;',
+        'tag`a`\nb;'].entries()) {
+        for (const ext of ['.ts', '.tsx']) example('tag-accepted-' + i, source, 0, ext)
+      }
+      if (recovery) return
     }
     const unaryTags = ['<A/>', '<></>', '<A/> < b', '<A/> ** x', '<1/>', '<1', '<+/>', '<;', '<', '</>', '<A/><B/>']
     for (const [i, op] of ['+', '-', '!', '~', 'delete ', 'typeof ', 'void ', 'await '].entries()) {
@@ -2639,7 +2672,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'tuple-trivia', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
