@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.ReferenceResult as reference-result
 use Rattle.seedbed_typescript.specs.ConstituentAgreement 256 as constituent-test
 use Rattle.seedbed_typescript.specs.SeriesAgreement 256 as series-test
 use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
@@ -896,3 +897,38 @@ pub parser-types-parse_constituent-returns-in_err-function_type-clause-choice :
     needs.parser-types-parse_constituent-returns-in_err-function_type-clause-choice-goal
 parser-types-parse_constituent-returns-in_err-function_type-clause-choice known =
     constituent-test.forward (links.constituent-run (parser-types-parse_constituent-returns-in_err-function_type-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-expect-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-expect-clause-choice-goal
+parser-types-parse_reference-returns-in_err-expect-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-expect-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-parse_type-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-parse_type-clause-choice-goal
+parser-types-parse_reference-returns-in_err-parse_type-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-parse_type-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-parse_attributes-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-parse_attributes-clause-choice-goal
+parser-types-parse_reference-returns-in_err-parse_attributes-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-parse_attributes-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-expect-2-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-expect-2-clause-choice-goal
+parser-types-parse_reference-returns-in_err-expect-2-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-expect-2-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-entity_name-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-entity_name-clause-choice-goal
+parser-types-parse_reference-returns-in_err-entity_name-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-entity_name-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-choice-goal
+parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-derivation known))
+
+pub parser-types-parse_reference-returns-clause-choice :
+    needs.parser-types-parse_reference-returns-clause-choice-goal
+parser-types-parse_reference-returns-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-clause-derivation known))

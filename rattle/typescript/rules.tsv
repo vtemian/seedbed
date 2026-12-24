@@ -112,7 +112,7 @@ parse_jsdoc_function	composition	derivation=Links.DocFunction,compiler=DocFuncti
 entity_head	terminal	transition=Modules.EntityHead	EntityDriver.head
 entity_right	terminal	transition=Modules.EntityRight	EntityDriver.right
 entity_name	composition	derivation=Modules.Entity,compiler=EntityFields.Named	EntityDriver.total
-parse_reference	composition	derivation=Modules.Reference,compiler=ReferenceAgreement.Meaning	ReferenceDriver.total
+parse_reference	composition	derivation=Modules.Reference,compiler=ReferenceAgreement.Meaning,choice=ReferenceResult.Result	ReferenceDriver.total
 parse_attributes	composition	derivation=Links.Options,compiler=SourceFields.OptionsMeaning	AttributeDriver.options
 parse_template_type	composition	derivation=Links.TypeTemplate,compiler=TemplateTypeAgreement.Meaning	TemplateDriver.literal
 parse_tuple	composition	derivation=Links.Tuple,compiler=TupleAgreement.Meaning	TupleDriver.total

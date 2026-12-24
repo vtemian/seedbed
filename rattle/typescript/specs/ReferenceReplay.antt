@@ -32,7 +32,7 @@ origin : {lo hi : ℕ} {a y : Parser} {query imported : Bool} →
 origin _ (inl d) = (inl d, none)
 origin h (inr d) = let moved = source h d.2 in (inr (d.0, d.1, moved.0, d.3), moved.1)
 
-reference : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+pub reference : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : Reference lo (NamedSyntax lo) m a b r) →
     (u : Reference hi (NamedSyntax hi) m a b r) × Carries (ReferenceCalls lo d) (ReferenceCalls hi u)
 unfolding argument

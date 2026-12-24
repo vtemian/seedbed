@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.ReferenceResult as reference_result };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentResult as argument_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericResult as generic_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericParameter as generic_parameter };
@@ -1098,6 +1099,7 @@ pub(super) fn entity_name(p: &mut Parser, strict: bool, missing: usize) -> Step
 #[total]
 fn parse_reference(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { modules.Reference links.NamedType mark p.old p.new result }
+    ensures choice { reference_result.Result 256 mark p.old p.new result }
     ensures compiler { result ≡ Ok tt → references.Meaning 256 mark p.old p.new }
     ensures form {
         result ≡ Ok tt → forms.Span mark p.new × length p.old.nodes < length p.new.nodes ×
