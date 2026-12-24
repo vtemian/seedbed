@@ -8,6 +8,7 @@ import Spec.TypeScript.Full.Operator
 import Spec.TypeScript.Full.Rules.Arrow
 import Spec.TypeScript.Full.Rules.ImportClause
 import Spec.TypeScript.Full.TypeKeywordEval
+import Spec.TypeScript.Full.ModifierListKinds
 import Spec.TypeScript.Full.ClassBare
 import Spec.TypeScript.Full.TypeMemberRun
 import Spec.TypeScript.Full.TypePrefixOp
@@ -287,7 +288,8 @@ def resolveModifiedClass (src : Source) (t : Table) (span : Span) (flags : Full.
     Option Full.Node := do
   let ms ← resolveItems src t mods
   let n ← resolve t i
-  if Full.bareClassElement n = true ∧ n.flags = flags ∧ (Full.applyClassModifiers ms n).span = span then
+  if Full.modifierKinds ms.values = true ∧ Full.bareClassElement n = true ∧
+      n.flags = flags ∧ (Full.applyClassModifiers ms n).span = span then
     some (Full.applyClassModifiers ms n)
   else none
 
@@ -299,7 +301,18 @@ theorem resolveModifiedClass_some {src : Source} {t : Table} {span : Span} {flag
   obtain ⟨ms, ok, rest⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨n, hi, last⟩ := Option.bind_eq_some_iff.mp rest
   split at last
-  next valid => cases last; exact ⟨ms, n, ok, hi, valid.1, valid.2.2, rfl⟩
+  next valid => cases last; exact ⟨ms, n, ok, hi, valid.2.1, valid.2.2.2, rfl⟩
+  next => contradiction
+
+theorem resolveModifiedClass_safe {src : Source} {t : Table} {span : Span} {flags : Full.Flags}
+    {mods : Items} {i : NodeId} {v : Full.Node} {ms : Initial.Items Full.Node}
+    (h : resolveModifiedClass src t span flags mods i = some v)
+    (read : resolveItems src t mods = some ms) : Full.modifierKinds ms.values = true := by
+  obtain ⟨_, eq, rest⟩ := Option.bind_eq_some_iff.mp h
+  cases Option.some.inj (read.symm.trans eq)
+  obtain ⟨_, _, last⟩ := Option.bind_eq_some_iff.mp rest
+  split at last
+  next valid => exact valid.1
   next => contradiction
 
 def resolveConstructor (src : Source) (t : Table) (tail : ObjectBody) :
@@ -317,7 +330,8 @@ def resolveModifiedDeclaration (src : Source) (t : Table) (span : Span)
     Option Full.Node := do
   let ms ← resolveItems src t mods
   let n ← resolve t i
-  if Full.bareDeclaration n = true ∧ (Full.declarationModifiers (Full.styledModifiers ms amb) n).span = span then
+  if Full.modifierKinds ms.values = true ∧ Full.bareDeclaration n = true ∧
+      (Full.declarationModifiers (Full.styledModifiers ms amb) n).span = span then
     some (Full.declarationModifiers (Full.styledModifiers ms amb) n)
   else none
 
@@ -329,7 +343,18 @@ theorem resolveModifiedDeclaration_some {src : Source} {t : Table} {span : Span}
   obtain ⟨ms, ok, rest⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨n, hi, last⟩ := Option.bind_eq_some_iff.mp rest
   split at last
-  next valid => cases last; exact ⟨ms, n, ok, hi, valid.1, valid.2, rfl⟩
+  next valid => cases last; exact ⟨ms, n, ok, hi, valid.2.1, valid.2.2, rfl⟩
+  next => contradiction
+
+theorem resolveModifiedDeclaration_safe {src : Source} {t : Table} {span : Span}
+    {mods : Items} {i : NodeId} {amb : Bool} {v : Full.Node} {ms : Initial.Items Full.Node}
+    (h : resolveModifiedDeclaration src t span mods i amb = some v)
+    (read : resolveItems src t mods = some ms) : Full.modifierKinds ms.values = true := by
+  obtain ⟨_, eq, rest⟩ := Option.bind_eq_some_iff.mp h
+  cases Option.some.inj (read.symm.trans eq)
+  obtain ⟨_, _, last⟩ := Option.bind_eq_some_iff.mp rest
+  split at last
+  next valid => exact valid.1
   next => contradiction
 
 def resolveModifiedMember (src : Source) (t : Table) (span : Span) (flags : Full.Flags)

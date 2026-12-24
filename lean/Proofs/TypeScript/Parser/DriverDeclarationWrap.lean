@@ -14,6 +14,7 @@ variable {src : Slice U8} {s t u : full.Parser} {q : full.Request}
 private theorem wrap_spec (item : full.Parsed) (n : Full.Node) (last : Initial.Derivation)
     (wide : U32.max < Usize.max) (ext : full.Extends s u)
     (mods : full.ItemsRel (specSource src) u a v a.span.stop.val)
+    (kinds : Full.modifierKinds v.values = true)
     (first : v.values.head?.map (·.span.start) = some word.val)
     (low : word.val ≤ item.span.stop.val) (bare : Full.bareDeclaration n = true)
     (node : full.NodeRel (specSource src) u item n item.span.stop.val)
@@ -40,7 +41,7 @@ private theorem wrap_spec (item : full.Parsed) (n : Full.Node) (last : Initial.D
       style.ambient = _
     refine Option.bind_eq_some_iff.mpr ⟨v, mods.2, ?_⟩
     refine Option.bind_eq_some_iff.mpr ⟨n, node.2.2, ?_⟩
-    exact ite_eq_left ⟨bare, span⟩
+    exact ite_eq_left ⟨kinds, bare, span⟩
   apply WP.spec_mono (publish_spec ext.2.1 wide decode span)
   rintro ⟨k, state⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨result, rfl, rel⟩)⟩
   · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
@@ -52,6 +53,7 @@ def modified (q : full.Request) (s : full.Parser) (a : full.Items) (word : Usize
 
 theorem modified_complete (h : s.log.Valid) (wide : U32.max < Usize.max) (ext : full.Extends s t)
     (mods : full.ItemsRel (specSource src) t a v a.span.stop.val)
+    (kinds : Full.modifierKinds v.values = true)
     (first : v.values.head?.map (·.span.start) = some word.val) (low : word.val ≤ q.pos.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     let head := modified q s a word style
@@ -82,7 +84,7 @@ theorem modified_complete (h : s.log.Valid) (wide : U32.max < Usize.max) (ext : 
     rw [hit]
     simp only [head, modified, finish, Std.bind_ok, Full.declarationApply, Initial.prependReply]
     exact wrap_spec (q := q) (style := style) (tr := tr) item n last wide grow
-      (mods.grow more.2.2.1) first (low.trans advance) bare rel
+      (mods.grow more.2.2.1) kinds first (low.trans advance) bare rel
       (by rw [tokens, ht]; simp [Initial.Derivation.append])
 
 end seedbed_typescript.parser.driver.declaration

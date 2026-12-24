@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ModifierKinds
 import Proofs.TypeScript.Parser.DriverClassCandidates
 import Proofs.TypeScript.Parser.DriverGroupsStart
 import Proofs.TypeScript.Parser.DriverGroupsStatic
@@ -35,7 +36,7 @@ private theorem grouped (src : Slice U8) (s : full.Parser) (q : full.Request) (c
     simp only [groups.complete, after_groups, flags, Std.bind_ok]
     let scope := ctx.enter (Full.classMemberScope none)
     let p : Plan := ⟨src, s, { q with context := full.project scope }, ⟨s.log.live, none, q.pos⟩,
-      scope, none, {}, hm, rfl, h, h32, ih, rfl⟩
+      scope, none, {}, hm, rfl, h, h32, ih, rfl, by intro ms eq; cases eq⟩
     have ready : p.Ready t := ⟨ext, ⟨rfl, rfl, by intro x e; cases e⟩, by simp [p, ht]⟩
     simp only [hc]
     apply WP.spec_bind (p.body_spec ready)
@@ -54,7 +55,10 @@ private theorem grouped (src : Slice U8) (s : full.Parser) (q : full.Request) (c
       ⟨.class_element, "modifiers", q.pos.val, a.span.stop.val⟩ :: tr.marks }
     let scope := ctx.enter (Full.classMemberScope (some v))
     let p : Plan := ⟨src, s, ⟨a.span.stop, q.depth, full.project scope⟩, ⟨s.log.live, some a, first⟩,
-      scope, some v, history, hm, rfl, h, h32, ih, rfl⟩
+      scope, some v, history, hm, rfl, h, h32, ih, rfl, by
+        intro ms eq
+        cases Option.some.inj eq
+        exact Full.ModifierKinds.groups hit⟩
     have ready : p.Ready t := by
       refine ⟨ext, ⟨rfl, ?_, ?_⟩, ht⟩
       · exact Option.map_eq_some_iff.mpr ⟨v, rel.2, rfl⟩

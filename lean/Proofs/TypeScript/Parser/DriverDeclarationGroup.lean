@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ModifierKinds
 import Proofs.TypeScript.Parser.DriverDeclarationWrap
 import Proofs.TypeScript.Parser.DriverGroupsStart
 import Proofs.TypeScript.Parser.DriverClassExport
@@ -61,7 +62,8 @@ private theorem accept_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
       split <;> exact m
     have start := worker_spec (head := head) mode rfl ext.2.1 ih
       (modified_complete (q := child) (style := project style) (ctx := scope)
-        (tr := tr) (word := word) h h32 ext rel (heads.trans (congrArg some eq.symm))
+        (tr := tr) (word := word) h h32 ext rel (Full.ModifierKinds.groups hit)
+        (heads.trans (congrArg some eq.symm))
         (eq.symm ▸ lo) ht)
     cases (Full.declarationStyle v).exported with
     | none => exact start

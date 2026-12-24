@@ -22,6 +22,7 @@ structure Plan where
   wide : U32.max < Usize.max
   children : Children src q.depth.val
   inside : ctx.flags.classMember.isSome = true
+  kinds : ∀ ms, mods = some ms → Full.modifierKinds ms.values = true
 
 namespace Plan
 
@@ -87,7 +88,7 @@ theorem wrap_spec (p : Plan) (child : full.Request) (ctx : Initial.Context)
         (full.fullFlags child.context) items item.id = _
       refine Option.bind_eq_some_iff.mpr ⟨ms, ok, ?_⟩
       refine Option.bind_eq_some_iff.mpr ⟨v, childOk, ?_⟩
-      exact ite_eq_left ⟨bare.1, by rw [context, full.fullFlags_project]; exact bare.2, span⟩
+      exact ite_eq_left ⟨p.kinds ms eq.symm, bare.1, by rw [context, full.fullFlags_project]; exact bare.2, span⟩
     apply WP.spec_mono (publish_spec ext.2.1 p.wide decode span)
     rintro ⟨k, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨result, rfl, node⟩)⟩
     · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
