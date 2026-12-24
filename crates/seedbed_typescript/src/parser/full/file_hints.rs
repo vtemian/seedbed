@@ -206,10 +206,7 @@ pub(super) fn fold(
     let mut acc = empty();
     let mut i = 0;
     while i < pass.entries.len() {
-        let found = match hints(src, pass, &pass.entries[i], table, depth) {
-            Ok(value) => value,
-            Err(e) => return Err(e),
-        };
+        let found = hints(src, pass, &pass.entries[i], table, depth)?;
         acc = merge(acc, found);
         i += 1;
     }
