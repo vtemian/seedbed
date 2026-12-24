@@ -11,7 +11,7 @@ use alloc::vec::Vec;
 
 pub(super) struct Head {
     lead: Lead,
-    is_namespace: bool,
+    ns: bool,
     names: Vec<Parsed>,
     pos: usize,
 }
@@ -28,10 +28,10 @@ fn next(head: Head) -> Step {
     )
 }
 
-fn begin(lead: Lead, is_namespace: bool) -> Step {
+fn begin(lead: Lead, ns: bool) -> Step {
     next(Head {
         lead,
-        is_namespace,
+        ns,
         names: Vec::new(),
         pos: lead.pos,
     })
@@ -94,7 +94,7 @@ fn node(head: &Head, start: usize, ident: NodeId, body: Parsed, nested: bool) ->
         kind: Kind::ModuleDeclaration {
             name: ident,
             body: Some(body.id),
-            namespace_keyword: head.is_namespace,
+            namespace_keyword: head.ns,
             nested_namespace: nested,
             global_augmentation: false,
         },
