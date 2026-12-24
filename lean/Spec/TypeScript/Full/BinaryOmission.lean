@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.UnaryOmission
 
 namespace Spec.TypeScript.Full
@@ -31,8 +33,8 @@ private theorem assertionSuffix_nonElision : Produces assertionSuffix buildsNode
   have later : Produces afterType buildsNode :=
     Produces.choice tails_nonElision (Produces.choice tails_nonElision tails_nonElision)
   intro src d ctx pos stop tr value hit left
-  obtain ⟨⟨build, ops⟩, pair, rfl⟩ := eval_map_hit.mp hit
-  obtain ⟨_, _, _, first, rest, _⟩ := eval_seq_hit.mp pair
+  obtain ⟨⟨build, ops⟩, pair, rfl⟩ := Doc.eval_map_hit.mp hit
+  obtain ⟨_, _, _, first, rest, _⟩ := Doc.eval_seq_hit.mp pair
   exact Produces.fold (Q := NonElision) (fun n (f : Node → Node) => f n)
     later rest (build left) (entry first left)
 
