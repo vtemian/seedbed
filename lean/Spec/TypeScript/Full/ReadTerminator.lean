@@ -95,7 +95,7 @@ theorem terminator_miss_doWhile {d : Nat}
     (h : Read.run grammar src d .terminator ctx pos = .fail .miss) :
     ∃ t, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧ insertion .doWhile t = some .doWhile := by
   cases d with
-  | zero => contradiction
+  | zero => cases h
   | succ d =>
     rw [run_terminator_step] at h
     cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
@@ -108,9 +108,9 @@ theorem terminator_miss_doWhile {d : Nat}
       cases d
       · simp [terminatorReply, semi] at h
       by_cases eof : t.kind = .eof
-      · simp [terminatorReply, semi, insertion, eof, automaticReply, markReply] at h
+      · simp [terminatorReply, insertion, eof, automaticReply, markReply] at h
       by_cases close : t.kind = .rightBrace
-      · simp [terminatorReply, semi, insertion, eof, close, automaticReply, markReply] at h
+      · simp [terminatorReply, insertion, close, automaticReply, markReply] at h
       cases line : t.precedingLineBreak
       · simp [insertion, semi, eof, close, line]
       simp [terminatorReply, semi, insertion, eof, close, line, automaticReply, markReply] at h
