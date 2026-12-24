@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.FullMeaning
+import Proofs.TypeScript.Parser.FullHintNormalize
 import Spec.TypeScript.Full.Body
 open Aeneas Aeneas.Std
 
@@ -8,7 +9,7 @@ open Spec.TypeScript
 
 def Extends (s out : Parser) : Prop :=
   out.mode = s.mode ∧ out.log.Valid ∧ s.nodes.val <+: out.nodes.val ∧
-  s.log.tokens <+: out.log.tokens
+  s.log.entries <+: out.log.entries
 
 theorem Extends.refl {s : Parser} (h : s.log.Valid) : Extends s s :=
   ⟨rfl, h, by simp, by simp⟩
@@ -19,7 +20,7 @@ theorem Extends.trans {s t out : Parser} (h : Extends s t) (h' : Extends t out) 
 def FailurePost {B : Type} (s out : Parser) (e : error.ParseError)
     (answer : Initial.Reply B) : Prop :=
   match e with
-  | .Miss => out.log.tokens = s.log.tokens ∧ answer = .fail .miss
+  | .Miss => out.log.entries = s.log.entries ∧ answer = .fail .miss
   | .Lexical err => answer = .fail (.lexical (specLexError err))
   | .SyntaxError offset => answer = .fail (.syntaxError offset.val)
   | .Exhausted => answer = .fail .exhausted
@@ -28,7 +29,7 @@ def FailurePost {B : Type} (s out : Parser) (e : error.ParseError)
 def HitPost {B : Type} (s out : Parser) (rel : B → Nat → Prop)
     (answer : Initial.Reply B) : Prop :=
   ∃ v stop tr, answer = .hit v stop tr ∧ rel v stop ∧
-    out.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens
+    seedbed_typescript.trace.view out.log.entries = seedbed_typescript.trace.view s.log.entries ++ tr.observed
 
 def Post {A B : Type} (rel : Parser → A → B → Nat → Prop) (s : Parser)
     (r : core.result.Result A error.ParseError) (out : Parser) (answer : Initial.Reply B) : Prop :=
@@ -52,16 +53,16 @@ theorem NodeRel.grow {src : Source} {s out : Parser} {p : Parsed} {v : Full.Node
   ⟨h.1, h.2.1, h.2.2.grow hp.2.2.1⟩
 
 theorem Extends.append_log {s : Parser} {log : trace.Trace} {x : token.Token}
-    (h : log.Valid) (ht : log.tokens = s.log.tokens ++ [x]) :
+    (h : log.Valid) (ht : log.entries = s.log.entries ++ [trace.blank x]) :
     Extends s { s with log } := by
   refine ⟨rfl, h, by simp, ?_⟩
-  change s.log.tokens <+: log.tokens
+  change s.log.entries <+: log.entries
   rw [ht]
   exact List.prefix_append ..
 
 theorem Post.retry {A B : Type} {rel : Parser → A → B → Nat → Prop} {s t out : Parser}
     {r : core.result.Result A error.ParseError} {answer : Initial.Reply B}
-    (ext : Extends s t) (tokens : t.log.tokens = s.log.tokens)
+    (ext : Extends s t) (tokens : t.log.entries = s.log.entries)
     (post : Post rel t r out answer) : Post rel s r out answer := by
   obtain ⟨grow, result⟩ := post
   refine ⟨ext.trans grow, ?_⟩

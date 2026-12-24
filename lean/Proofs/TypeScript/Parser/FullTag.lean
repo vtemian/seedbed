@@ -8,7 +8,8 @@ open Spec.TypeScript
 
 theorem full.Post.mark {A B : Type} {rel : full.Parser → A → B → Nat → Prop}
     {s out : full.Parser} {r : core.result.Result A error.ParseError} {ans : Initial.Reply B}
-    (h : full.Post rel s r out ans) (owner : Rule) (label : String) (pos : Nat) :
+    (h : full.Post rel s r out ans) (owner : Rule) (label : String) (pos : Nat)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     full.Post rel s r out (Initial.markReply owner label pos ans) := by
   obtain ⟨ext, post⟩ := h
   refine ⟨ext, ?_⟩
@@ -20,22 +21,25 @@ theorem full.Post.mark {A B : Type} {rel : full.Parser → A → B → Nat → P
     all_goals rw [post]; rfl
   | Ok p =>
     obtain ⟨v, stop, tr, rfl, hv, ht⟩ := post
-    exact ⟨v, stop, { tr with marks := ⟨owner, label, pos, stop⟩ :: tr.marks }, rfl, hv, ht⟩
+    refine ⟨v, stop, { tr with marks := ⟨owner, label, pos, stop⟩ :: tr.marks }, rfl, hv, ?_⟩
+    rw [Initial.Derivation.observed_quiet _ _ _ _ _ quiet.1 quiet.2]
+    exact ht
 
 theorem full.Post.tagged {A B : Type} {rel : full.Parser → A → B → Nat → Prop}
     {m : Result (core.result.Result A error.ParseError × full.Parser)}
     {s : full.Parser} {ans : Initial.Reply B} {owner : Rule} {label : String} {pos : Nat}
-    (h : m ⦃ r out => full.Post rel s r out ans ⦄) :
+    (h : m ⦃ r out => full.Post rel s r out ans ⦄)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     m ⦃ r out => full.Post rel s r out (Initial.markReply owner label pos ans) ⦄ := by
   apply WP.spec_mono h
   rintro ⟨_, _⟩ hp
-  exact hp.mark owner label pos
+  exact hp.mark owner label pos quiet
 
 theorem full.Post.prepend {A B : Type} {rel : full.Parser → A → B → Nat → Prop}
     {s t out : full.Parser} {r : core.result.Result A error.ParseError}
     {first : Initial.Derivation} {answer : Initial.Reply B}
     (ext : full.Extends s t)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (committed : answer ≠ .fail .miss) (post : full.Post rel t r out answer) :
     full.Post rel s r out (Initial.prependReply first answer) := by
   obtain ⟨more, result⟩ := post
@@ -48,7 +52,7 @@ theorem full.Post.prepend {A B : Type} {rel : full.Parser → A → B → Nat �
     all_goals rw [result]; rfl
   | Ok p =>
     obtain ⟨v, stop, tr, rfl, hv, ht⟩ := result
-    exact ⟨v, stop, first.append tr, rfl, hv, by simp [ht, tokens, Initial.Derivation.append]⟩
+    exact ⟨v, stop, first.append tr, rfl, hv, by simp [ht, tokens]⟩
 
 private abbrev ChoiceResult (A : Type) := core.result.Result A error.ParseError × full.Parser
 
