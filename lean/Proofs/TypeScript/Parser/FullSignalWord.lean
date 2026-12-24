@@ -14,16 +14,20 @@ def Word.text : Word → List Nat
   | .Defer => Initial.ascii "defer"
   | .This => Initial.ascii "this"
   | .Meta => Initial.ascii "meta"
+  | .New => Initial.ascii "new"
+  | .Constructor => Initial.ascii "constructor"
 
 private theorem width_spec (w : Word) : width w ⦃ r => r.val = w.text.length ⦄ := by
   cases w <;> exact (WP.spec_ok _).mpr rfl
 
 private theorem letter_spec (w : Word) (i : Usize) (h : i.val < w.text.length) :
     letter w i ⦃ r => r.val = w.text[i.val] ⦄ := by
-  have bound : i.val < 5 := Nat.lt_of_lt_of_le h (by cases w <;> decide)
-  have positions : i = 0#usize ∨ i = 1#usize ∨ i = 2#usize ∨ i = 3#usize ∨ i = 4#usize := by
+  have bound : i.val < 11 := Nat.lt_of_lt_of_le h (by cases w <;> decide)
+  have positions : i = 0#usize ∨ i = 1#usize ∨ i = 2#usize ∨ i = 3#usize ∨
+      i = 4#usize ∨ i = 5#usize ∨ i = 6#usize ∨ i = 7#usize ∨ i = 8#usize ∨
+      i = 9#usize ∨ i = 10#usize := by
     scalar_tac
-  rcases positions with rfl | rfl | rfl | rfl | rfl <;> cases w <;>
+  rcases positions with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases w <;>
     first | exact (WP.spec_ok _).mpr rfl | (exfalso; revert h; decide)
 
 private theorem spell_steps (src : Slice U8) (span : text.Span) (w : Word) (pos i : Usize) :

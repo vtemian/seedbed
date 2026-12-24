@@ -273,3 +273,29 @@ fn doc_parameters_mask_names_and_doc_types_hide_await_but_pass_meta() {
     assert_eq!(result.candidates, [false, false]);
     assert!(!result.possible);
 }
+
+#[test]
+fn decoded_words_are_exact() {
+    for (bytes, word) in [
+        (br"th\u0069s".as_slice(), Word::This),
+        (br"n\u{65}w".as_slice(), Word::New),
+        (br"con\u0073tructor".as_slice(), Word::Constructor),
+    ] {
+        assert!(spells(
+            bytes,
+            Span {
+                start: 0,
+                stop: bytes.len()
+            },
+            word
+        ));
+        assert!(!spells(
+            bytes,
+            Span {
+                start: 0,
+                stop: bytes.len() - 1
+            },
+            word
+        ));
+    }
+}

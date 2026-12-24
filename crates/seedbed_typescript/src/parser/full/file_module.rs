@@ -148,17 +148,21 @@ fn token(active: bool, k: TokenKind) -> Row {
 }
 
 #[derive(Clone, Copy)]
-enum Word {
+pub(crate) enum Word {
     Await,
     Defer,
     Meta,
     This,
+    New,
+    Constructor,
 }
 
 fn width(word: Word) -> usize {
     match word {
         Word::Await | Word::Defer => 5,
         Word::Meta | Word::This => 4,
+        Word::New => 3,
+        Word::Constructor => 11,
     }
 }
 
@@ -181,11 +185,24 @@ fn letter(word: Word, i: usize) -> u32 {
         (Word::This, 1) => 104,
         (Word::This, 2) => 105,
         (Word::This, 3) => 115,
-        (Word::Await | Word::Defer | Word::Meta | Word::This, _) => 0,
+        (Word::New, 0) => 110,
+        (Word::New, 1) => 101,
+        (Word::New, 2) => 119,
+        (Word::Constructor, 0 | 7) => 99,
+        (Word::Constructor, 1 | 9) => 111,
+        (Word::Constructor, 2) => 110,
+        (Word::Constructor, 3) => 115,
+        (Word::Constructor, 4 | 8) => 116,
+        (Word::Constructor, 5 | 10) => 114,
+        (Word::Constructor, 6) => 117,
+        (
+            Word::Await | Word::Defer | Word::Meta | Word::This | Word::New | Word::Constructor,
+            _,
+        ) => 0,
     }
 }
 
-fn spells(src: &[u8], span: Span, word: Word) -> bool {
+pub(crate) fn spells(src: &[u8], span: Span, word: Word) -> bool {
     let mut pos = span.start;
     let mut i = 0;
     while i < width(word) {
