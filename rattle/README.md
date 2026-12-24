@@ -1238,9 +1238,15 @@ Otherwise the final subscript gets the caller's context.
 
 `linked/TargetCalls.antt` follows the target dispatch through
 attribute, subscript, generator, call and atom in order. Each miss
-passes its state to the next choice. A generator match must
-pass the target lookahead before allocation. The ordinary call
-alternative still requires an absent opening parenthesis.
+passes its state to the next choice. Both call forms must pass
+the target lookahead before allocation.
+
+`linked/CallRest.antt` follows a target call through both parentheses.
+An argument miss supplies two empty lists and the position just
+after the opening token. A hit supplies both lists and its end.
+Either way, the closing token is tested in the returned state.
+A successful lookahead at the next position allows both lists
+to be stored and the call node to be finished at that position.
 
 `linked/TargetGrowth.antt` connects `parse_t_primary` to the same
 growth loop as expression primaries. A fresh entry starts with

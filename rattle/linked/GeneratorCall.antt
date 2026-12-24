@@ -45,7 +45,7 @@ Ids = rt.tree-NodeList
 abbrev pub Both : Nodes → Nodes → (Ids → Ids → Goal) → Goal
 Both xs ys next = Store xs (λ a. Store ys (next a))
 
-pub both : (xs ys : Nodes) (v w : Slice Word) → xs ≡ slice word_code project.tree-NodeId v →
+unfoldable pub both : (xs ys : Nodes) (v w : Slice Word) → xs ≡ slice word_code project.tree-NodeId v →
     ys ≡ slice word_code project.tree-NodeId w → (next : Ids → Ids → Goal) →
     ((a k : model.NodeList) → Plan (next (project.tree-NodeList a) (project.tree-NodeList k))) →
     Plan (Both xs ys next)

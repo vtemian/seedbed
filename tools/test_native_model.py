@@ -1354,11 +1354,13 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.t_primary_raw.ensures.target_member n", proof)
         self.assertEqual(proof.count("known.parse_t_primary-found.ensures.lookup ready"), 19)
         self.assertEqual(proof.count("known.parse_genexp-found.ensures.comprehension"), 7)
-        self.assertEqual(proof.count("known.followed_by_lookahead.ensures.model"), 5)
+        self.assertEqual(proof.count("known.parse_arguments-found.ensures.model"), 7)
+        self.assertEqual(proof.count("known.match-found-2.value-field-2"), 6)
+        self.assertEqual(proof.count("known.followed_by_lookahead.ensures.model"), 10)
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 3)
-        self.assertEqual(proof.count("known.add_list-keywords.ensures.model"), 2)
+        self.assertEqual(proof.count("known.add_list-keywords.ensures.model"), 4)
         for child, label, count in (("attribute", "target_attr", 9), ("subscript", "target_sub n", 7),
-                                    ("generator", "target_call n", 5), ("call", "target_call", 3)):
+                                    ("generator", "target_call n", 5), ("call", "target_call n", 3)):
             self.assertEqual(proof.count(f"known.t_primary_{child}-found.ensures.{label}"), count)
         self.assertEqual(proof.count("known.t_primary_atom.ensures.target_base"), 1)
 
