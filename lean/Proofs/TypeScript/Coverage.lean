@@ -639,7 +639,8 @@ theorem coverage.parse_rule : ∀ (src : Slice U8) (s : parser.full.Parser)
 open Spec.TypeScript in
 theorem coverage.probe_incremental : ∀ (src : Slice U8) (s : parser.full.Parser)
     (q : parser.full.Request) (d : parser.rule.Rule) (ctx : Initial.Context)
-    (_ : ctx.mode = specMode s.mode) (_ : q.context = parser.full.project ctx)
+    (_ : ctx.mode = specMode s.mode)
+    (_ : parser.driver.EntryContext (specSource src) s (parser.rule.decode d) q.context ctx)
     (_ : s.log.Valid) (_ : U32.max < Usize.max),
     parser.driver.probe_incremental src s q d ⦃ r out =>
       parser.dispatch.StagePost (parser.dispatch.ValueRel (specSource src)) s r out

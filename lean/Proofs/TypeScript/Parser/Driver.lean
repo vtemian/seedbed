@@ -99,6 +99,7 @@ import Proofs.TypeScript.Parser.DriverBlock
 import Proofs.TypeScript.Parser.DriverDeclarationAhead
 import Proofs.TypeScript.Parser.DriverStatements
 import Proofs.TypeScript.Parser.DriverTypeReference
+import Proofs.TypeScript.Parser.DriverJsx
 import Proofs.TypeScript.Parser.DriverConstructor
 import Proofs.TypeScript.Parser.DriverMapped
 import Proofs.TypeScript.Parser.DriverMappedParameter
@@ -126,6 +127,18 @@ private def beginBinary (s : full.Parser) (q : full.Request) (level : binary.Lev
 private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     (fallback : Result (Step × full.Parser)) :
     Rule → Result (Step × full.Parser)
+  | .jsx_element => begin_jsx src s q .Element
+  | .jsx_fragment => begin_jsx src s q .Fragment
+  | .jsx_opening_element => begin_jsx src s q .Opening
+  | .jsx_self_closing_element => begin_jsx src s q .Single
+  | .jsx_child => begin_jsx src s q .Child
+  | .jsx_children => begin_jsx src s q .Children
+  | .jsx_attribute => begin_jsx src s q .Attribute
+  | .jsx_attributes => begin_jsx src s q .Attributes
+  | .jsx_attribute_value => begin_jsx src s q .Value
+  | .jsx_expression => begin_jsx src s q .Expression
+  | .jsx_spread_attribute => begin_jsx src s q .SpreadAttribute
+  | .jsx_spread_child => begin_jsx src s q .SpreadChild
   | .initializer => initializer src s q
   | .assignment_expression => ok (.Call (.Node .YieldExpression) q (.AfterYield q), s)
   | .yield_expression => yield_expression.start src s q
@@ -441,7 +454,7 @@ private theorem keep_parser {entry : Result Step} {s : full.Parser}
   exact result
 
 private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (r : Rule)
-    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : EntryContext (specSource src) s r q.context ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (fallback : Result (Step × full.Parser)) (active : Full.driverRules r = true) :
     beginRule src s q fallback r ⦃ next t => Delivers src (q.depth.val + 1) (fun v out =>
@@ -449,6 +462,18 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
         (Initial.run (Full.incremental Full.driverRules) (specSource src)
           (q.depth.val + 1) r ctx q.pos.val)) next t ⦄ := by
   cases r with
+  | jsx_element => exact jsx_element_spec src s q ctx hm hc h h32 ih
+  | jsx_fragment => exact jsx_fragment_spec src s q ctx hm hc h h32 ih
+  | jsx_opening_element => exact jsx_opening_element_spec src s q ctx hm hc h h32 ih
+  | jsx_self_closing_element => exact jsx_self_closing_element_spec src s q ctx hm hc h h32 ih
+  | jsx_child => exact jsx_child_spec src s q ctx hm hc h h32 ih
+  | jsx_children => exact jsx_children_spec src s q ctx hm hc h h32 ih
+  | jsx_attribute => exact jsx_attribute_spec src s q ctx hm hc h h32 ih
+  | jsx_attributes => exact jsx_attributes_spec src s q ctx hm hc h h32 ih
+  | jsx_attribute_value => exact jsx_attribute_value_spec src s q ctx hm hc h h32 ih
+  | jsx_expression => exact jsx_expression_spec src s q ctx hm hc h h32 ih
+  | jsx_spread_attribute => exact jsx_spread_attribute_spec src s q ctx hm hc h h32 ih
+  | jsx_spread_child => exact jsx_spread_child_spec src s q ctx hm hc h h32 ih
   | initializer => exact initializer_spec src s q ctx hm hc h h32 ih
   | assignment_expression =>
     apply ready
@@ -734,14 +759,15 @@ theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Chil
       rw [ite_eq_left active, hd, ← eq]
       exact beginRule_spec src s { q with depth := i } _ ctx hm hc h h32 (eq.symm ▸ ih) _ active
     rw [ite_eq_right active, forward_answer _ _ _ _ _ active, forward]
-    apply WP.spec_bind (dispatch.parse_rule_entry_spec src s q k ctx hm hc h h32)
+    have projected := EntryContext.inactive hc active
+    apply WP.spec_bind (dispatch.parse_rule_entry_spec src s q k ctx hm projected h h32)
     rintro ⟨v, t⟩ result
     simp
     exact Delivers.done result
 
 theorem probe_incremental_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (k : rule.Rule) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
-    (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    (hc : EntryContext (specSource src) s (rule.decode k) q.context ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     probe_incremental src s q k ⦃ r out =>
       dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out
         (Initial.run (Full.incremental Full.driverRules) (specSource src)
@@ -773,7 +799,7 @@ private theorem completed {α : Type} {src : Source} {s out : full.Parser} {r : 
 
 theorem probe_incremental_full (src : Slice U8) (s : full.Parser) (q : full.Request)
     (k : rule.Rule) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
-    (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    (hc : EntryContext (specSource src) s (rule.decode k) q.context ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     probe_incremental src s q k ⦃ r out => (∀ d, r ≠ .Err (.Pending d)) →
       dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out
         (Initial.run Full.grammar (specSource src) q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
