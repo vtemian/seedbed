@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Cursor use Valid, point, Moves
 from Rattle.seedbed_typescript.specs.Grammar use enter, advance, issue, Following, scanned, octal, Skip, Emit
 use Rattle.seedbed_typescript.specs.Cursor as cursor
-use Rattle.seedbed_typescript.specs.RawDriver as raw
+use Rattle.seedbed_typescript.specs.DocScan as doc
 
 abbrev pub budget : List ℕ → ℕ
 budget s = 7 + 8 * length s
@@ -59,8 +59,8 @@ smaller p q le inc bound equal = grind only (le, inc, bound, equal)
 pub diagnostic : {p : Parser} {n : ℕ} → Fresh p → ¬ (n ≡ 2321) → ¬ ((issue p.token n).code ≡ 2321)
 diagnostic h safe = grind only (h.0, safe)
 
-pub following : {s : List ℕ} {p t : Token} {line : Bool} → Following s p t line → ¬ (t.code ≡ 2321)
-following (scanned d _) = (raw.safe d).1
+pub following : {s : List ℕ} {p t : Token} {mode line : Bool} → Following s p mode t line → ¬ (t.code ≡ 2321)
+following (scanned d _) = (doc.bounds d.1).4
 following (octal _ _ code _ eq) = grind only (code, eq)
 
 pub pending : (p : Parser) (t : Token) (line : Bool) → Fresh p → Pending (advance p t line).error

@@ -27,11 +27,11 @@ first {a} d =
     let t = look a.source.now a.token.end in
     nth {p = a} (t.0, next here (doc.raw-read.1 t.2), refl) d
 
-following : {s : List ℕ} {a b : Token} {line : Bool} → Following s a b line →
+following : {s : List ℕ} {a b : Token} {line : Bool} → Following s a false b line →
     let t = look s a.end in
     t.0.kind ≡ b.kind × t.0.end ≡ b.end × t.1 ≡ line
-following {s} {a} (scanned d _) = grind only ((look s a.end).3 _ _ d)
-following {s} {a} (octal d _ _ _ eq) = grind only ((look s a.end).3 _ _ d, eq)
+following {s} {a} (scanned d _) = grind only ((look s a.end).3 _ _ (doc.raw-read.0 d))
+following {s} {a} (octal d _ _ _ eq) = grind only ((look s a.end).3 _ _ (doc.raw-read.0 d), eq)
 
 binding : {loop : Bool} {a p : Parser} {answer : Bool} → Skip a p → Binding loop p answer →
     ((answer ≡ true) ↔ BindingStart loop a.source.now a.token.end)

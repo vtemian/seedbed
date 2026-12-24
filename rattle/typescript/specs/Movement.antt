@@ -2,7 +2,6 @@ from RattleGenerated.Prelude use List, ℕ, Bool, length, false, ◌↔◌, ◌�
 use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Tokens use Previous, Significant
-from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Next, Reset, Skip, Emit, advance, emitted, close, mark
 from Rattle.seedbed_typescript.specs.Prediction use Steps, here, next, Nth
 use Rattle.seedbed_typescript.specs.LookProof as look
@@ -14,15 +13,15 @@ previous (inr a) (inl b) = absurd (grind only (a.0.0, b))
 previous {i = i} {j} (inr a) (inr b) =
     grind only (a.0.1 j, b.0.1 i, a.0.0, b.0.0, a.1, b.1)
 
-pub following : {s : List ℕ} {p t u : Token} {l m : Bool} →
-    Following s p t l → Following s p u m → t ≡ u × l ≡ m
-following (scanned x _) (scanned y _) = look.unique x y
+pub following : {s : List ℕ} {p t u : Token} {mode l m : Bool} →
+    Following s p mode t l → Following s p mode u m → t ≡ u × l ≡ m
+following (scanned x _) (scanned y _) = doc.agree x y
 following (scanned x absent) (octal y minus code _ _) =
-    absurd (grind only (look.unique x y, absent, minus, code))
+    absurd (grind only (doc.agree x y, absent, minus, code))
 following (octal x minus code _ _) (scanned y absent) =
-    absurd (grind only (look.unique x y, absent, minus, code))
+    absurd (grind only (doc.agree x y, absent, minus, code))
 following {s} {u = u} (octal {t = z} x _ _ a first) (octal y _ _ b second) =
-    let same = look.unique x y in
+    let same = doc.agree x y in
     let position : Previous s z.start u.offset = grind only (same.0, b) in
     grind only (same, previous a position, first, second)
 
@@ -47,15 +46,15 @@ steps (next x h) (next {line = l} y k) eq =
 pub nth : {p : Parser} {n k l : ℕ} → Nth p n k → Nth p n l → k ≡ l
 nth x y = grind only (steps x.1 y.1 refl, x.2, y.2)
 
-first-kind : {s : List ℕ} {p t : Token} {line : Bool} →
-    Following s p t line → (u : Token) × Look s p.end u line × u.kind ≡ t.kind
+first-kind : {s : List ℕ} {p t : Token} {mode line : Bool} →
+    Following s p mode t line → (u : Token) × doc.Read s p.end mode u line × u.kind ≡ t.kind
 first-kind {t = t} (scanned x _) = (t, x, refl)
 first-kind (octal {t = u} x _ _ _ eq) = (u, x, grind only (eq))
 
 pub predict : {p b : Parser} {k : ℕ} → Nth p 1 k → Next p b → k ≡ b.token.kind
 predict {p} x y =
     let step = first-kind y.1 in
-    nth {p = p} x (step.0, next here (doc.raw-read.1 step.1), step.2)
+    nth {p = p} x (step.0, next here step.1, step.2)
 
 abbrev pub Prediction : Parser → ℕ → ℕ → Type 0
 Prediction p n k =
@@ -70,31 +69,31 @@ Adjust s p t u =
     (p.kind ≡ 41 → t.code ≡ 1121 → Previous s t.start u.offset × u ≡ record t { offset = u.offset })
 
 pub Selected : Parser → Parser → Type 0
-Selected a b = (t : Token) × look.Restart a.source.now a.token.end t b.line ×
+Selected a b = (t : Token) × doc.Restart a.source.now a.token.end false t b.line ×
     Adjust a.source.now a.token t b.token
 
 picked : {a b : Parser} → Next a b → Selected a b
 unfolding Selected
-picked {b = b} (_, scanned d absent) = (b.token, look.restart d, (λ _. refl, λ k h. absurd (absent (k, h))))
-picked (_, octal {t = t} d k h prev eq) = (t, look.restart d, (λ n. absurd (n (k, h)), λ _ _. (prev, eq)))
+picked {b = b} (_, scanned d absent) = (b.token, doc.restart d, (λ _. refl, λ k h. absurd (absent (k, h))))
+picked (_, octal {t = t} d k h prev eq) = (t, doc.restart d, (λ n. absurd (n (k, h)), λ _ _. (prev, eq)))
 
 pub selected : {a b : Parser} → Skip a b → Selected a b
 selected d = picked d.0
 
-adjusted : {s : List ℕ} {p t u : Token} {line : Bool} →
-    Look s p.end t line → Adjust s p t u → Significant (length s) p.end u × Following s p u line
+adjusted : {s : List ℕ} {p t u : Token} {mode line : Bool} →
+    doc.Read s p.end mode t line → Adjust s p t u → Significant (length s) p.end u × Following s p mode u line
 adjusted {p = p} {t} d h =
     let cases : (p.kind ≡ 41 × t.code ≡ 1121) ⊎ ¬ (p.kind ≡ 41 × t.code ≡ 1121) = grind in
     elim cases [
       | inl pair ↦
           let fix = h.1 pair.0 pair.1 in
-          (grind only (look.significant d, fix.1), octal d pair.0 pair.1 fix.0 fix.1)
-      | inr absent ↦ rw (h.0 absent) (look.significant d, scanned d absent)
+          (grind only ((doc.bounds d.1).0, fix.1), octal d pair.0 pair.1 fix.0 fix.1)
+      | inr absent ↦ rw (h.0 absent) ((doc.bounds d.1).0, scanned d absent)
     ]
 
 recover : {a b : Parser} → Selected a b → Next a b
 unfolding Selected
-recover {a} (_, scan, change) = adjusted {p = a.token} (look.inspected.1 scan.0) change
+recover {a} (_, scan, change) = adjusted {p = a.token} (doc.inspected.1 scan.0) change
 
 pub restart : {a b : Parser} {i : ℕ} → Reset a i b ↔
     (look.Inspected a.source.now i false b.token b.line ×

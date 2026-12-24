@@ -1,4 +1,5 @@
 from RattleGenerated.Prelude use cond, eqb, ℕ, List, Bool, true, false, [], None, Ok, Err, length, inl, inr, refl, ◌∷◌, ◌++◌, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Step, pending, Skip, advance, scanned, mark, close, Semicolon, enter
 from Rattle.seedbed_typescript.specs.Derivations 256 use Run, statement, variable-statement, variables, node
@@ -35,7 +36,7 @@ realize {a} {b} {r = Err e} depth k run target pos stop =
     absurd (grind only (eq.1))
 
 pub skip : (a : Parser) (t : Token) (d : At a.source.now a.token.end t) → Skip a (advance a t d.0)
-skip a t d = ((significant d.1, scanned d.1 (grind only (d.2))), refl)
+skip a t d = ((significant d.1, scanned (doc.raw-read.1 d.1) (grind only (d.2))), refl)
 
 pub clean : {s : List ℕ} {i : ℕ} {t : Token} {a : Parser} →
     At s i t → a.source.now ≡ s → a.token ≡ t → a.error ≡ None → pending a ≡ None

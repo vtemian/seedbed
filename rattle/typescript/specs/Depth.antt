@@ -1,3 +1,4 @@
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, Following, scanned, octal
 from Rattle.seedbed_typescript.specs.File use Initial
@@ -51,9 +52,11 @@ pub initial : {s : List ℕ} {tsx : Bool} {a : Parser} {n : ℕ} →
     Braces s 0 (suc n) → Initial s tsx a → At 0 n a
 initial bytes init = ((brace-look (first bytes) init.3).0, init.7, rw init.0 (rest bytes))
 
-following : {s : List ℕ} {i : ℕ} {t u : Token} {line : Bool} →
-    Open i t → Brace s (i + 1) → Following s t u line → Open (i + 1) u
-following prev byte (scanned look _) = (brace-look byte (rw prev.2 at look)).0
+following : {s : List ℕ} {i : ℕ} {t u : Token} {mode line : Bool} →
+    Open i t → Brace s (i + 1) → Following s t mode u line → Open (i + 1) u
+following prev byte (scanned (_, doc.plain look _) _) = (brace-look byte (rw prev.2 at look)).0
+following prev byte (scanned (_, doc.starred look hit _) _) =
+    absurd (grind only ((brace-look byte (rw prev.2 at look)).0.0, hit.2))
 following prev _ (octal _ kind _ _ _) = absurd (grind only (kind, prev.0))
 
 pub advance : {a b : Parser} {i n : ℕ} →

@@ -5,7 +5,6 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as
 from Rattle.seedbed_typescript.specs.Tokens use Continuation, Back, Previous, Significant
 from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Reset, Skip, Emit, advance, emitted, close, mark
 from Rattle.seedbed_typescript.specs.Prediction use Steps, here, next, Nth
-from Rattle.seedbed_typescript.specs.LookProof use significant
 from Rattle.seedbed_typescript.specs.RawDriver use look
 use Rattle.seedbed_typescript.specs.Movement as movement
 
@@ -24,28 +23,28 @@ pub previous : (s : List ℕ) (end : ℕ) → (j : ℕ) × Previous s end j
 previous s zero = (0, inl (refl, refl))
 previous s (suc i) = back s (suc i) i (grind, λ j lo hi. absurd (grind only (lo, hi)))
 
-pub following : (s : List ℕ) (p : Token) →
-    (t : Token) × (line : Bool) × Significant (length s) p.end t × Following s p t line
-following s p =
-    let d = look s p.end in
+pub following : (s : List ℕ) (p : Token) (mode : Bool) →
+    (t : Token) × (line : Bool) × Significant (length s) p.end t × Following s p mode t line
+following s p mode =
+    let d = doc.total s p.end mode in
     let cases : (p.kind ≡ 41 × d.0.code ≡ 1121) ⊎ ¬ (p.kind ≡ 41 × d.0.code ≡ 1121) = grind in
     elim cases [
-      | inr ordinary ↦ (d.0, d.1, significant d.2, scanned d.2 ordinary)
+      | inr ordinary ↦ (d.0, d.1, d.3.1.0, scanned (d.2, d.3.0) ordinary)
       | inl minus ↦
           let pos = previous s d.0.start in
-          (record d.0 { offset = pos.0 }, d.1, significant d.2, octal d.2 minus.0 minus.1 pos.1 refl)
+          (record d.0 { offset = pos.0 }, d.1, d.3.1.0, octal (d.2, d.3.0) minus.0 minus.1 pos.1 refl)
     ]
 
 pub skip : (p : Parser) → (q : Parser) × Skip p q × ((b : Parser) → Skip p b → q ≡ b)
 skip p =
-    let next-token = following p.source.now p.token in
+    let next-token = following p.source.now p.token false in
     let q = advance p next-token.0 next-token.1 in
     let d : Skip p q = ((next-token.2, next-token.3), refl) in
     (q, d, λ _ other. movement.skip {a = p} d other)
 
 pub emit : (k : ℕ) (p : Parser) → (q : Parser) × Emit k p q × ((b : Parser) → Emit k p b → q ≡ b)
 emit k p =
-    let next-token = following p.source.now p.token in
+    let next-token = following p.source.now p.token false in
     let q = close (mark p) k (emitted k p next-token.0 next-token.1) in
     let d : Emit k p q = ((next-token.2, next-token.3), refl) in
     (q, d, λ _ other. movement.emit {a = p} d other)

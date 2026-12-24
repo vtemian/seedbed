@@ -1,3 +1,4 @@
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node, parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Skip, Following, scanned, octal, enter
@@ -9,7 +10,7 @@ use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.File as file
 use Rattle.seedbed_typescript.specs.BlockGrammar as spec
 from Prim.Native.Nat use suc
-from RattleGenerated.Prelude use List, ℕ, Bool, true, None, Ok, Err, [], ◌∷◌, length, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, None, Ok, Err, [], ◌∷◌, length, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
 
 abbrev TokenSpan : ℕ → ℕ → ℕ → Token → Type 0
 TokenSpan k i j t = t.kind ≡ k × t.start ≡ i × t.end ≡ j × t.code ≡ 0
@@ -41,8 +42,8 @@ right h = visible (grind) (λ t raw.
     grind only (raw.0, sym, h.1))
 
 pub plain : {s : List ℕ} {t u : Token} {line : Bool} →
-    ¬ (t.kind ≡ 41) → Following s t u line → scan.Look s t.end u line
-plain _ (scanned look _) = look
+    ¬ (t.kind ≡ 41) → Following s t false u line → scan.Look s t.end u line
+plain _ (scanned look _) = doc.raw-read.0 look
 plain not-minus (octal _ kind _ _ _) = absurd (not-minus kind)
 
 abbrev pub Cursor : List ℕ → ℕ → ℕ → List Node → Parser → Type 0

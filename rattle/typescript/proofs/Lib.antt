@@ -312,12 +312,12 @@ parser-impl-Parser-a-reset-returns-clause-restart known =
 pub parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition {𝓁} :
     parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition-goal {𝓁}
 parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition known =
-    ((grind, octal {t = known.borrow-reset.new.token} (grind) (grind) (grind) (grind) (grind)), grind)
+    ((grind, octal {t = known.borrow-reset.new.token} (doc-scan.raw-read.1 (grind)) (grind) (grind) (grind) (grind)), grind)
 
 pub parser-impl-Parser-a-bump-returns-clause-transition {𝓁} :
     parser-impl-Parser-a-bump-returns-clause-transition-goal {𝓁}
 parser-impl-Parser-a-bump-returns-clause-transition known =
-    ((grind, scanned (grind) (grind)), grind)
+    ((grind, scanned (doc-scan.raw-read.1 (grind)) (grind)), grind)
 
 pub parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-selected {𝓁} :
     parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-selected-goal {𝓁}
