@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
+import Spec.TypeScript.Full.ReadWords
 import Spec.TypeScript.Full.ConstraintExpressionRun
 import Spec.TypeScript.Full.ParameterDefaultRun
 import Spec.TypeScript.Full.TypeKeywordEval
@@ -6,9 +9,9 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def typeBoundReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) :
+def typeBoundReply (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value) :
     Reply (Option (Sum Node Node)) :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok keyword =>
     if keyword.kind = .kwExtends then
@@ -23,24 +26,24 @@ def typeBoundReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value
           expressionBoundFinish src ctx pos keyword first (call .unary_expression ctx keyword.span.stop)
     else .hit none pos {}
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {keyword : Token}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {keyword : Token}
 
 private theorem bound_closed {why : Failure}
-    (hk : eval src call ctx pos (typeKeyword (r := .type_parameter) .kwExtends) = .fail why) :
-    eval src call ctx pos (opt typeBound) = optReply pos (.fail why) := by
-  have he : eval src call ctx pos expressionConstraint = .fail why := by
-    rw [expressionConstraint, eval_tag, ite_eq_left (by rfl), eval, eval, hk]
+    (hk : Doc.eval src.entry src.bytes call ctx pos (typeKeyword (r := .type_parameter) .kwExtends) = .fail why) :
+    Doc.eval src.entry src.bytes call ctx pos (opt typeBound) = optReply pos (.fail why) := by
+  have he : Doc.eval src.entry src.bytes call ctx pos expressionConstraint = .fail why := by
+    rw [expressionConstraint, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, hk]
     rfl
-  have hp : eval src call ctx pos parameterConstraint = .fail why := by
-    rw [parameterConstraint, eval_tag, ite_eq_left (by rfl), eval, eval, hk]
+  have hp : Doc.eval src.entry src.bytes call ctx pos parameterConstraint = .fail why := by
+    rw [parameterConstraint, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, hk]
     rfl
-  rw [eval_opt, typeBound, eval_choice, eval_map, eval_map, he, hp]
+  rw [Doc.eval_opt, typeBound, Doc.eval_choice, Doc.eval_map, Doc.eval_map, he, hp]
   cases why <;> rfl
 
 private theorem route_type (route : constraintRoute src ctx pos = .ok none) :
-    eval src call ctx pos (typeAhead (r := .type_parameter)) = .hit () pos {} ∨
-      (eval src call ctx pos (typeAhead (r := .type_parameter)) = .fail .miss ∧
-        eval src call ctx pos (expressionStart (r := .type_parameter)) = .fail .miss) := by
+    Doc.eval src.entry src.bytes call ctx pos (typeAhead (r := .type_parameter)) = .hit () pos {} ∨
+      (Doc.eval src.entry src.bytes call ctx pos (typeAhead (r := .type_parameter)) = .fail .miss ∧
+        Doc.eval src.entry src.bytes call ctx pos (expressionStart (r := .type_parameter)) = .fail .miss) := by
   unfold constraintRoute at route
   split at route
   next e hs =>
@@ -58,57 +61,57 @@ private theorem route_type (route : constraintRoute src ctx pos = .ok none) :
       next he => exact .inr ⟨ite_eq_right h, ite_eq_right he⟩
 
 private theorem bound_type
-    (hk : eval src call ctx pos
+    (hk : Doc.eval src.entry src.bytes call ctx pos
       (typeKeyword (r := .type_parameter) .kwExtends) =
         .hit keyword keyword.span.stop {tokens := [keyword]})
     (route : constraintRoute src ctx keyword.span.stop = .ok none) :
-    eval src call ctx pos (opt typeBound) =
+    Doc.eval src.entry src.bytes call ctx pos (opt typeBound) =
       typeParamToken (fun n => some (.inl n)) "constrained" pos keyword
         (call .type ctx keyword.span.stop) := by
   have choice := route_type (call := call) route
-  have he : eval src call ctx pos expressionConstraint = .fail .miss := by
-    rw [expressionConstraint, eval_tag, ite_eq_left (by rfl), eval, eval, hk]
+  have he : Doc.eval src.entry src.bytes call ctx pos expressionConstraint = .fail .miss := by
+    rw [expressionConstraint, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, hk]
     dsimp only
-    rw [eval, eval_negative]
+    rw [Doc.eval, Doc.eval_negative]
     rcases choice with yes | ⟨no, miss⟩
     · rw [yes]; rfl
     · rw [no]
       dsimp only [negativeReply]
-      rw [eval, miss]
+      rw [Doc.eval, miss]
       rfl
-  have hp : eval src call ctx pos parameterConstraint =
+  have hp : Doc.eval src.entry src.bytes call ctx pos parameterConstraint =
       typeParamToken id "constrained" pos keyword (call .type ctx keyword.span.stop) := by
-    have gate : eval (owner := .type_parameter) src call ctx
+    have gate : Doc.eval (owner := .type_parameter) src.entry src.bytes call ctx
         keyword.span.stop (.choice typeAhead (.negative expressionStart)) =
         .hit () keyword.span.stop {} := by
-      rw [eval_choice, eval_negative]
+      rw [Doc.eval_choice, Doc.eval_negative]
       rcases choice with yes | ⟨no, miss⟩
       · rw [yes]; rfl
       · rw [no, miss]; rfl
-    rw [parameterConstraint, eval_tag, ite_eq_left (by rfl), eval, eval, hk]
+    rw [parameterConstraint, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, hk]
     dsimp only
-    rw [eval_cut, eval, gate]
+    rw [Doc.eval_cut, Doc.eval, gate]
     dsimp only
-    rw [eval_ref]
+    rw [Doc.eval_ref]
     cases call .type ctx keyword.span.stop with
     | fail why => cases why <;> rfl
     | hit => rfl
-  rw [eval_opt, typeBound, eval_choice, eval, he]
+  rw [Doc.eval_opt, typeBound, Doc.eval_choice, Doc.eval, he]
   dsimp only [choiceReply]
-  rw [eval, hp]
+  rw [Doc.eval, hp]
   cases call .type ctx keyword.span.stop with
   | fail why => cases why <;> rfl
   | hit => rfl
 
 private theorem bound_lexical {e : Diagnostic}
-    (hk : eval src call ctx pos (typeKeyword (r := .type_parameter) .kwExtends) =
+    (hk : Doc.eval src.entry src.bytes call ctx pos (typeKeyword (r := .type_parameter) .kwExtends) =
       .hit keyword keyword.span.stop {tokens := [keyword]})
     (route : constraintRoute src ctx keyword.span.stop = .error e) :
-    eval src call ctx pos (opt typeBound) = .fail (.lexical e) := by
-  have he : eval src call ctx pos expressionConstraint = .fail (.lexical e) := by
-    rw [expressionConstraint, eval_tag, ite_eq_left (by rfl), eval, eval, hk]
+    Doc.eval src.entry src.bytes call ctx pos (opt typeBound) = .fail (.lexical e) := by
+  have he : Doc.eval src.entry src.bytes call ctx pos expressionConstraint = .fail (.lexical e) := by
+    rw [expressionConstraint, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval, hk]
     dsimp only
-    rw [eval, eval_negative]
+    rw [Doc.eval, Doc.eval_negative]
     unfold constraintRoute at route
     split at route
     next err hs =>
@@ -118,21 +121,21 @@ private theorem bound_lexical {e : Diagnostic}
         cases route
         rw [typeAhead_error hs, ite_eq_right no]
         dsimp only [negativeReply]
-        rw [eval, expressionStart, eval, eval, eval, eval, hs]
+        rw [Doc.eval, expressionStart, Doc.eval, Doc.eval, Doc.eval, Doc.eval, hs]
         rfl
     · split at route
       · contradiction
       split at route <;> contradiction
-  rw [eval_opt, typeBound, eval_choice, eval_map, he]
+  rw [Doc.eval_opt, typeBound, Doc.eval_choice, Doc.eval_map, he]
   rfl
 
 theorem eval_opt_typeBound :
-    eval src call ctx pos (opt typeBound) =
+    Doc.eval src.entry src.bytes call ctx pos (opt typeBound) =
       typeBoundReply src ctx pos call := by
-  have hk := eval_typeKeyword (r := .type_parameter) (src := src)
+  have hk := Read.eval_typeKeyword (src := src) (r := .type_parameter) (src := src)
     (call := call) (ctx := ctx) (pos := pos) .kwExtends (by decide)
   rw [typeBoundReply]
-  cases hs : scan src pos .normal ctx.mode with
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error e =>
     rw [hs] at hk
     exact bound_closed (why := .lexical e) hk
@@ -154,6 +157,6 @@ theorem eval_opt_typeBound :
       | ok selected =>
         cases selected with
         | none => exact bound_type hk route
-        | some => exact eval_expressionBound hk route
+        | some => exact eval_expressionBound (src := src) hk route
 
 end Spec.TypeScript.Full

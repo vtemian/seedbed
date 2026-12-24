@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.TypeArgumentsEval
 
 namespace Spec.TypeScript.Full
@@ -7,32 +9,32 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
   {value : Node} {tr : Derivation}
 
-theorem typeParenClose_strict (strict : ctx.flags.typeProbe = false) :
-    eval src call ctx pos typeParenClose =
-      eval src call ctx pos (requiredRight (r := .parenthesized_type) .rightParen) :=
+theorem typeParenClose_strict {src : Read.Input} (strict : ctx.flags.typeProbe = false) :
+    Doc.eval src.entry src.bytes call ctx pos typeParenClose =
+      Doc.eval src.entry src.bytes call ctx pos (requiredRight (r := .parenthesized_type) .rightParen) :=
   typeClose_strict strict
 
-theorem typeParenClose_missing {t : Token} (probe : ctx.flags.typeProbe = true)
-    (hs : scan src pos .typeDelimiter ctx.mode = .ok t) (hk : t.kind ≠ .rightParen) :
-    eval src call ctx pos typeParenClose =
+theorem typeParenClose_missing {src : Read.Input} {t : Token} (probe : ctx.flags.typeProbe = true)
+    (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .typeDelimiter = .ok t) (hk : t.kind ≠ .rightParen) :
+    Doc.eval src.entry src.bytes call ctx pos typeParenClose =
       .hit ⟨.rightParen, ⟨pos, pos⟩, [], .typeDelimiter, .plain⟩ pos {} :=
   typeClose_missing .rightParen probe hs hk
 
-theorem parenthesizedType_hit (strict : ctx.flags.typeProbe = false) :
-    eval src call ctx pos parenthesizedType = .hit value stop tr ↔
+theorem parenthesizedType_hit {src : Read.Input} (strict : ctx.flags.typeProbe = false) :
+    Doc.eval src.entry src.bytes call ctx pos parenthesizedType = .hit value stop tr ↔
       ∃ left child q inner right,
-        scan src pos .normal ctx.mode = .ok left ∧ left.kind = .leftParen ∧
+        Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok left ∧ left.kind = .leftParen ∧
         call .type ctx left.span.stop = .hit child q inner ∧
-        scan src q .normal ctx.mode = .ok right ∧ right.kind = .rightParen ∧
+        Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal = .ok right ∧ right.kind = .rightParen ∧
         stop = right.span.stop ∧
         value = Node.inContext ctx ⟨left.span.start, stop⟩ .parenthesizedType (.child child .nil) ∧
         tr = ⟨left :: (inner.tokens ++ [right]),
           ⟨.parenthesized_type, "group", pos, stop⟩ :: inner.marks⟩ := by
-  rw [parenthesizedType, eval_tag_hit, and_iff_right (by rfl)]
-  simp only [eval_mapWithContext_hit, eval_delimited_hit, typeParenClose_strict strict]
+  rw [parenthesizedType, Doc.eval_tag_hit, and_iff_right (by rfl)]
+  simp only [Doc.eval_mapWithContext_hit, Doc.eval_delimited_hit, typeParenClose_strict strict]
   constructor
   · rintro ⟨_, ⟨e, ⟨_, q, _, inner, _, hl, hc, hr, rfl⟩, rfl⟩, rfl⟩
-    obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hl
+    obtain ⟨hs, hk, rfl, rfl⟩ := Read.normalToken_hit hl
     obtain ⟨ht, hu, rfl, rfl⟩ := requiredRight_hit hr
     exact ⟨e.left, e.value, q, inner, e.right, hs, hk, hc, ht, hu, rfl, rfl,
       by simp [Derivation.append]⟩
@@ -41,8 +43,8 @@ theorem parenthesizedType_hit (strict : ctx.flags.typeProbe = false) :
     let last : Derivation := { tokens := [right] }
     refine ⟨first.append (inner.append last), ⟨⟨left, child, right⟩,
       ⟨left.span.stop, q, first, inner, last, ?_, hc, ?_, rfl⟩, rfl⟩, ?_⟩
-    · simp [tok, eval, hs, hk, first]
-    · simp [requiredRight, tok, eval, ht, hu, last, Derivation.append]
+    · simp [tok, Doc.eval, hs, hk, first]
+    · simp [requiredRight, tok, Doc.eval, ht, hu, last, Derivation.append]
     · simp [first, last, Derivation.append]
 
 theorem thisType_result :
@@ -64,12 +66,12 @@ theorem thisType_result :
         simp [eval, tok, hs, hk, escaped, markReply]
     · simp [eval, tok, hs, hk, markReply]
 
-theorem typeRule_result :
-    eval src call ctx pos typeRule =
+theorem typeRule_result {src : Read.Input} :
+    Doc.eval src.entry src.bytes call ctx pos typeRule =
       choiceReply (markReply .type "function" pos (call .function_type (ctx.enter .type) pos))
         (choiceReply (markReply .type "constructor" pos (call .constructor_type (ctx.enter .type) pos))
           (markReply .type "conditional" pos (call .conditional_type (ctx.enter .type) pos))) := by
-  rw [typeRule, eval_within, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref,
-    eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref, eval_tag, ite_eq_left (by rfl), eval_ref]
+  rw [typeRule, Doc.eval_within, Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref,
+    Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref]
 
 end Spec.TypeScript.Full

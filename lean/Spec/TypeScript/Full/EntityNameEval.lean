@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.CallEval
 
 namespace Spec.TypeScript.Full
@@ -7,9 +9,9 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop d : Nat}
   {value : Node} {tr : Derivation}
 
-theorem missingQualifiedName_strict (strict : ctx.flags.typeProbe = false) :
-    eval src call ctx pos missingQualifiedName = .fail .miss := by
-  simp [missingQualifiedName, eval, strict]
+theorem missingQualifiedName_strict {src : Read.Input} (strict : ctx.flags.typeProbe = false) :
+    Doc.eval src.entry src.bytes call ctx pos missingQualifiedName = .fail .miss := by
+  simp [missingQualifiedName, Doc.eval, strict]
 
 theorem missingQualifiedName_result {t : Token} (hs : scan src pos .normal ctx.mode = .ok t) :
     eval src call ctx pos missingQualifiedName =
@@ -19,61 +21,69 @@ theorem missingQualifiedName_result {t : Token} (hs : scan src pos .normal ctx.m
   cases hp : ctx.flags.typeProbe <;> cases hw : propertyWord t <;>
     simp [missingQualifiedName, eval, hp, hs, hw, Derivation.append]
 
-theorem missingQualifiedName_hit :
-    eval src call ctx pos missingQualifiedName = .hit value stop tr ↔
-      ctx.flags.typeProbe = true ∧ (∃ t, scan src pos .normal ctx.mode = .ok t ∧
+theorem Read.missingQualifiedName_result {src : Read.Input} {t : Token} (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) :
+    Doc.eval src.entry src.bytes call ctx pos missingQualifiedName =
+      if ctx.flags.typeProbe && !propertyWord t then
+        .hit (Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil)) pos {}
+      else .fail .miss := by
+  cases hp : ctx.flags.typeProbe <;> cases hw : propertyWord t <;>
+    simp [missingQualifiedName, Doc.eval, hp, hs, hw, Derivation.append]
+
+theorem missingQualifiedName_hit {src : Read.Input} :
+    Doc.eval src.entry src.bytes call ctx pos missingQualifiedName = .hit value stop tr ↔
+      ctx.flags.typeProbe = true ∧ (∃ t, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧
         propertyWord t = false) ∧ value = Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil) ∧
         stop = pos ∧ tr = {} := by
   cases hp : ctx.flags.typeProbe with
   | false => simp [missingQualifiedName_strict hp]
   | true =>
-    cases hs : scan src pos .normal ctx.mode with
-    | error => simp [missingQualifiedName, eval, hp, hs]
+    cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
+    | error => simp [missingQualifiedName, Doc.eval, hp, hs]
     | ok t =>
-      rw [missingQualifiedName_result hs]
+      rw [Read.missingQualifiedName_result hs]
       cases hw : propertyWord t <;> simp [hp, hw] <;> grind
 
-theorem qualifiedName_hit (strict : ctx.flags.typeProbe = false)
-    (hit : eval src call ctx pos qualifiedName = .hit value stop tr) :
+theorem qualifiedName_hit {src : Read.Input} (strict : ctx.flags.typeProbe = false)
+    (hit : Doc.eval src.entry src.bytes call ctx pos qualifiedName = .hit value stop tr) :
     value.kind ≠ .privateIdentifier ∧ ∃ dot t inner,
-      scan src pos .normal ctx.mode = .ok dot ∧ dot.kind = .dot ∧
-      scan src dot.span.stop .normal ctx.mode = .ok t ∧ t.kind ≠ .less ∧
+      Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok dot ∧ dot.kind = .dot ∧
+      Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes dot.span.stop .normal = .ok t ∧ t.kind ≠ .less ∧
       call .property_access ctx dot.span.stop = .hit value stop inner ∧
       tr = ⟨dot :: inner.tokens, ⟨.qualified_name, "dot", pos, stop⟩ :: inner.marks⟩ := by
-  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨dot, t, n⟩, h, rfl⟩ := eval_map_hit.mp hm
-  obtain ⟨_, _, _, hd, htail, rfl⟩ := eval_seq_hit.mp h
-  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit hd
-  obtain ⟨_, _, _, hg, hv, rfl⟩ := eval_seq_hit.mp htail
-  obtain ⟨hr, hn⟩ := eval_validate_hit.mp hv
-  simp only [eval_choice, missingQualifiedName_strict strict, choiceReply] at hr
-  obtain ⟨⟨_, _⟩, ha, rfl⟩ := eval_map_hit.mp hr
-  obtain ⟨_, _, inner, hp, hc, rfl⟩ := eval_seq_hit.mp ha
-  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hp).1
-  cases ht : scan src dot.span.stop .normal ctx.mode with
-  | error => simp [eval, ht] at hg
+  obtain ⟨_, _, hm, rfl⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨dot, t, n⟩, h, rfl⟩ := Doc.eval_map_hit.mp hm
+  obtain ⟨_, _, _, hd, htail, rfl⟩ := Doc.eval_seq_hit.mp h
+  obtain ⟨hs, hk, rfl, rfl⟩ := Read.normalToken_hit hd
+  obtain ⟨_, _, _, hg, hv, rfl⟩ := Doc.eval_seq_hit.mp htail
+  obtain ⟨hr, hn⟩ := Doc.eval_validate_hit.mp hv
+  simp only [Doc.eval_choice, missingQualifiedName_strict strict, choiceReply] at hr
+  obtain ⟨⟨_, _⟩, ha, rfl⟩ := Doc.eval_map_hit.mp hr
+  obtain ⟨_, _, inner, hp, hc, rfl⟩ := Doc.eval_seq_hit.mp ha
+  obtain ⟨_, rfl, rfl⟩ := Doc.peek_hit_iff.mp (Doc.eval_validate_hit.mp hp).1
+  cases ht : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes dot.span.stop .normal with
+  | error => simp [Doc.eval, ht] at hg
   | ok u =>
-    rw [peek_guard _ ht] at hg
+    rw [Doc.peek_guard _ ht] at hg
     by_cases hu : u.kind = .less
     · simp [hu] at hg
     simp [hu] at hg
     obtain ⟨rfl, rfl, rfl⟩ := hg
     exact ⟨by simpa [strict] using hn, dot, u, inner, hs, hk, ht, hu,
-      eval_cut_hit.mp hc, by simp [Derivation.append]⟩
+      Doc.eval_cut_hit.mp hc, by simp [Derivation.append]⟩
 
-theorem qualifiedName_private {dot t : Token}
-    (hs : scan src pos .normal ctx.mode = .ok dot) (hd : dot.kind = .dot)
-    (ht : scan src dot.span.stop .normal ctx.mode = .ok t)
+theorem qualifiedName_private {src : Read.Input} {dot t : Token}
+    (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok dot) (hd : dot.kind = .dot)
+    (ht : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes dot.span.stop .normal = .ok t)
     (hk : t.kind ≠ .less) (hw : propertyWord t = true)
     (hc : call .property_access ctx dot.span.stop = .hit value stop tr)
     (hp : value.kind = .privateIdentifier) :
-    eval src call ctx pos qualifiedName =
+    Doc.eval src.entry src.bytes call ctx pos qualifiedName =
       if ctx.flags.typeProbe then
         .hit value stop ⟨dot :: tr.tokens, ⟨.qualified_name, "dot", pos, stop⟩ :: tr.marks⟩
       else .fail (.syntaxError value.span.stop) := by
-  rw [qualifiedName, eval_tag, ite_eq_left (by rfl)]
+  rw [qualifiedName, Doc.eval_tag, ite_eq_left (by rfl)]
   cases hb : ctx.flags.typeProbe <;>
-    simp [eval, tok, hs, hd, ht, hk, missingQualifiedName_result ht, requiredProperty,
+    simp [Doc.eval, tok, hs, hd, ht, hk, Read.missingQualifiedName_result ht, requiredProperty,
       hw, hc, hp, hb, markReply, Derivation.append]
 
 def EntityEnd (src : Source) (ctx : Context) (p stop : Nat) (tr : Derivation) : Prop :=
