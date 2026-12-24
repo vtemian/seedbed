@@ -3,7 +3,7 @@ mod ArgumentsAt (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Step, Split, Expect, Emit, issue, mark
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
-from Rattle.seedbed_typescript.specs.Lexeme use Look
+use Rattle.seedbed_typescript.specs.DocScan as scanner
 from Rattle.seedbed_typescript.specs.Prediction use Parentheses, start, peel, Argument
 from Rattle.seedbed_typescript.specs.DocRules cap use Start, DocStart, Receiver, DocPath, DocParameter
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Arguments, Prefix
@@ -15,13 +15,12 @@ use Rattle.seedbed_typescript.specs.TypeArguments cap as ty
 use Rattle.seedbed_typescript.specs.DocRules cap as docRules
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.Maximal as max
-use Rattle.seedbed_typescript.specs.LookProof as look
 use Rattle.seedbed_typescript.specs.BodyAt cap as body
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.CommaProof as comma
 
 abbrev Test : Parser → Token → Token → Type 0
-Test a t u = t.kind ≡ 21 × (line : Bool) × Look a.source.now t.end u line
+Test a t u = t.kind ≡ 21 × (line : Bool) × scanner.Ahead a t.end u line
 
 abbrev Halt : Token → Type 0
 Halt t = ¬ (t.kind ≡ 21)
@@ -37,14 +36,14 @@ bit l r = grind only (l, r)
 pub argument : {a : Parser} {x y : Bool} → Argument a x → Argument a y → x ≡ y
 argument {a} {x} {y} l r =
     let same = max.unique {step = Test a} {halt = Halt}
-        (λ _ _ _ p q. (look.unique p.2 q.2).0) (λ _ _ h d. h d.0)
+        (λ _ _ _ p q. (scanner.agree p.2 q.2).0) (λ _ _ h d. h d.0)
         (rewind l.1 (max.done l.2.0)) (rewind r.1 (max.done r.2.0)) in
     let cases : (l.0.kind ≡ 41) ⊎ ¬ (l.0.kind ≡ 41) = grind in
     elim cases [
       | inl h ↦
           let p = l.2.1 h in
           let q = r.2.1 (rw (← same) h) in
-          let eq = look.unique {u = q.0} {b = q.1} p.2 (rw same q.2) in
+          let eq = scanner.agree {u = q.0} {b = q.1} p.2 (rw same q.2) in
           bit {y = y} p.3 (rw eq.0 q.3)
       | inr h ↦ bit {y = y} (l.2.2 h) (rw same (r.2.2 (rw (← same) h)))
     ]

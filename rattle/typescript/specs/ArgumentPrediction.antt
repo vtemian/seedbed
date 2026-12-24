@@ -7,8 +7,7 @@ from Rattle.seedbed_typescript.specs.ConstraintRules use ExpressionBound
 from Rattle.seedbed_typescript.specs.Operators use precedence
 from Rattle.seedbed_typescript.specs.DepthRoom use State
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
-from Rattle.seedbed_typescript.specs.RawDriver use look
-from Rattle.seedbed_typescript.specs.LookProof use significant
+use Rattle.seedbed_typescript.specs.DocScan as doc
 
 peeling : (n : ℕ) (a : Parser) (t : Token) → Parentheses a t →
     t.end ≤ length a.source.now → (t.kind ≡ 21 → t.start < t.end) →
@@ -19,8 +18,8 @@ peeling (suc n) a t pre le width bound =
     elim cases [
       | inr end ↦ (t, pre, end)
       | inl left ↦
-          let u = look a.source.now t.end in
-          let sig = significant u.2 in
+          let u = doc.ahead a t.end in
+          let sig = (doc.bounds u.2.1).0 in
           peeling n a u.0 (peel pre left u.2) (sig.2 le)
               (λ k. grind only (sig.1, sig.4.0, k)) (grind only (bound, width left, sig.0))
     ]
@@ -33,7 +32,7 @@ total a cur =
     let cases : (k ≡ 41) ⊎ ¬ (k ≡ 41) = grind only (t.2) in
     elim cases [
       | inl minus ↦
-          let u = look a.source.now t.0.end in
+          let u = doc.ahead a t.0.end in
           let d = flag ((u.0.kind ≡ 9) ⊎ (u.0.kind ≡ 10)) (grind only (minus)) in
           (d.0, (t.0, t.1, (t.2, λ _. (u.0, u.1, u.2, d.1), λ bad. absurd (bad minus))))
       | inr other ↦

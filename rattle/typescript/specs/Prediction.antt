@@ -105,7 +105,7 @@ TypeCandidate k =
 pub data Parentheses (a : Parser) : Token → Type 0 where
     start : Parentheses a a.token
     peel : {t u : Token} {line : Bool} →
-        Parentheses a t → t.kind ≡ 21 → Look a.source.now t.end u line → Parentheses a u
+        Parentheses a t → t.kind ≡ 21 → doc.Ahead a t.end u line → Parentheses a u
 
 abbrev pub Argument : Parser → Bool → Type 0
 Argument a answer =
@@ -114,7 +114,7 @@ Argument a answer =
     let reserved = (k ≡ 135 × a.in_async ≡ true) ⊎ (k ≡ 127 × a.generator ≡ true) in
     let parameter = (k ≡ 22) ⊎ (k ≡ 60) ⊎ (k ≡ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) in
     ¬ (k ≡ 21) ×
-    (k ≡ 41 → (u : Token) × (line : Bool) × Look a.source.now t.end u line ×
+    (k ≡ 41 → (u : Token) × (line : Bool) × doc.Ahead a t.end u line ×
         ((answer ≡ true) ↔ ((u.kind ≡ 9) ⊎ (u.kind ≡ 10)))) ×
     (¬ (k ≡ 41) → ((answer ≡ true) ↔
         ((a.token.kind ≡ 21 × parameter) ⊎ (a.token.kind ≡ 28) ⊎
@@ -247,17 +247,17 @@ IndexTail p k t answer =
     let l = t.kind in
     let pair = ModifierKind k × ContextName p l in
     (¬ (l ≡ 58) → ((answer ≡ true) ↔ (pair ⊎ (l ≡ 59) ⊎ (l ≡ 28)))) ×
-    (l ≡ 58 → (u : Token) × (line : Bool) × Look p.source.now t.end u line ×
+    (l ≡ 58 → (u : Token) × (line : Bool) × doc.Ahead p t.end u line ×
         ((answer ≡ true) ↔ ((u.kind ≡ 24) ⊎ (u.kind ≡ 28) ⊎ (u.kind ≡ 59))))
 
 abbrev pub Index : Parser → Bool → Type 0
 Index p answer =
     (¬ (p.token.kind ≡ 23) → answer ≡ false) ×
-    (p.token.kind ≡ 23 → (t : Token) × (line : Bool) × Look p.source.now p.token.end t line ×
+    (p.token.kind ≡ 23 → (t : Token) × (line : Bool) × doc.Ahead p p.token.end t line ×
         let k = t.kind in
         let candidate = ModifierKind k ⊎ ContextName p k in
         (¬ candidate → ((answer ≡ true) ↔ ((k ≡ 24) ⊎ (k ≡ 26)))) ×
-        (candidate → (u : Token) × (newline : Bool) × Look p.source.now t.end u newline ×
+        (candidate → (u : Token) × (newline : Bool) × doc.Ahead p t.end u newline ×
             IndexTail p k u answer))
 
 abbrev pub ImportFollower : ℕ → Type 0

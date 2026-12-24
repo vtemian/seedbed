@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Names use LiteralProperty
 from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
 from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
-from Rattle.seedbed_typescript.specs.RawDriver use look
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.DepthRoom use State
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
@@ -17,7 +17,7 @@ index-tail p k t =
     let cases : (l ≡ 58) ⊎ ¬ (l ≡ 58) = grind in
     elim cases [
       | inl optional ↦
-          let u = look p.source.now t.end in
+          let u = doc.ahead p t.end in
           let d = flag ((u.0.kind ≡ 24) ⊎ (u.0.kind ≡ 28) ⊎ (u.0.kind ≡ 59)) (grind only (optional)) in
           (d.0, (λ bad. absurd (bad optional), λ _. (u.0, u.1, u.2, d.1)))
       | inr ordinary ↦
@@ -32,7 +32,7 @@ index a =
     elim cases [
       | inr miss ↦ (false, (λ _. refl, λ bad. absurd (miss bad)))
       | inl left ↦
-          let t = look a.source.now a.token.end in
+          let t = doc.ahead a a.token.end in
           let k = t.0.kind in
           let candidate = ModifierKind k ⊎ ContextName a k in
           let choice : candidate ⊎ ¬ candidate = grind only (left) in
@@ -42,7 +42,7 @@ index a =
                 (d.0, (λ bad. absurd (bad left),
                     λ _. (t.0, t.1, t.2, (λ _. d.1, λ bad. absurd (other bad)))))
             | inl hit ↦
-                let u = look a.source.now t.0.end in
+                let u = doc.ahead a t.0.end in
                 let d = index-tail a k u.0 in
                 (d.0, (λ bad. absurd (bad left),
                     λ _. (t.0, t.1, t.2, (λ bad. absurd (bad hit), λ _. (u.0, u.1, u.2, d.1)))))

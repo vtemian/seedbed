@@ -296,11 +296,11 @@ fn starts_argument(p: &Parser) -> bool
 {
     let mut token = p.token;
     while token.kind == OPEN_PAREN {
-        token = significant(p.source, token.end).0;
+        token = p.scan_at(token.end).0;
     }
     let k = token.kind;
     if k == MINUS {
-        let next = significant(p.source, token.end).0;
+        let next = p.scan_at(token.end).0;
         return matches!(next.kind, NUMERIC_LITERAL | BIG_INT_LITERAL);
     }
     if p.at(OPEN_PAREN) {
@@ -1378,7 +1378,7 @@ pub(super) fn is_index_signature(p: &Parser) -> bool
     if !p.at(OPEN_BRACKET) {
         return false;
     }
-    let first = significant(p.source, p.token.end).0;
+    let first = p.scan_at(p.token.end).0;
     let k = first.kind;
     if matches!(k, DOT_DOT_DOT | CLOSE_BRACKET) {
         return true;
@@ -1387,9 +1387,9 @@ pub(super) fn is_index_signature(p: &Parser) -> bool
     if !modifier && !context_name(p, k) {
         return false;
     }
-    let second = significant(p.source, first.end).0;
+    let second = p.scan_at(first.end).0;
     if second.kind == QUESTION {
-        return matches!(significant(p.source, second.end).0.kind, COLON | COMMA | CLOSE_BRACKET);
+        return matches!(p.scan_at(second.end).0.kind, COLON | COMMA | CLOSE_BRACKET);
     }
     matches!(second.kind, COLON | COMMA) || (modifier && context_name(p, second.kind))
 }
@@ -1586,6 +1586,24 @@ mod tests {
             error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
             schedule: &[], left: 0, reparsing: false,
             doc: false, doc_token: false,
+        }
+    }
+
+    #[test]
+    fn argument_and_index_lookahead_follow_doc_scanning() {
+        let mut p = parser(b"-\n* 1");
+        assert!(!super::starts_argument(&p));
+        p.doc = true;
+        assert!(super::starts_argument(&p));
+        let mut p = parser(b"((\n* ;");
+        assert!(super::starts_argument(&p));
+        p.doc = true;
+        assert!(!super::starts_argument(&p));
+        for s in [&b"[\n* k: T]"[..], b"[k\n* : T]", b"[k?\n* : T]"] {
+            let mut p = parser(s);
+            assert!(!super::is_index_signature(&p));
+            p.doc = true;
+            assert!(super::is_index_signature(&p));
         }
     }
 

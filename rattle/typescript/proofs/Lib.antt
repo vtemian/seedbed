@@ -543,7 +543,7 @@ parser-types-starts_argument-loop-token-init known = (predict.start, grind)
 pub parser-types-starts_argument-loop-token-preserved {𝓁} :
     parser-types-starts_argument-loop-token-preserved-goal {𝓁}
 parser-types-starts_argument-loop-token-preserved known =
-    (predict.peel known.loop-token.invariant.0 known.loop-token-test.is known.significant-token.ensures.trace.0, grind)
+    (predict.peel known.loop-token.invariant.0 known.loop-token-test.is known.scan_at-token.ensures.trace, grind)
 
 pub parser-expression-type_args-returns-then-code-eq2321-clause-run {𝓁} :
     parser-expression-type_args-returns-then-code-eq2321-clause-run-goal {𝓁}
