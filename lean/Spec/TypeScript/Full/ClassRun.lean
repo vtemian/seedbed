@@ -38,7 +38,7 @@ private theorem classScoped {α β} (scope : α → Scope) (a : Body r α) (b : 
   cases eval src call ctx pos a with
   | fail => rfl
   | hit x p =>
-    cases eval src call (ctx.enter (scope x)) p b <;> simp [bindReply, Derivation.append]
+    cases h : eval src call (ctx.enter (scope x)) p b <;> simp [bindReply, h, Derivation.append]
 
 private theorem classContext :
     eval (owner := r) src call ctx pos .context = .hit ctx pos {} := rfl
@@ -47,9 +47,9 @@ theorem eval_classCore (expression : Bool) (mods : Option (Items Node)) :
     bindReply (eval (owner := r) src call ctx pos (classCore expression))
       (fun v q => .hit (classApply mods v) q {}) =
       classCoreReply src ctx pos call expression mods := by
-  simp only [classCore, eval_importMap, eval_seq, eval_cut, eval_opt_className,
-    eval_importWord (by decide : TokenKind.kwClass ≠ .eof), eval_opt, eval_ref, classScoped,
-    classContext, eval_heritageClauses, eval_classGate, bindReply_assoc, bindReply_pure,
+  simp only [classCore, eval_importMap, eval_seq, eval_cut, eval_opt_className]
+  simp only [eval_importWord (by decide : TokenKind.kwClass ≠ .eof), eval_opt, eval_ref, classScoped,
+    classContext, eval_seq, eval_heritageClauses, eval_classGate, bindReply_assoc, bindReply_pure,
     import_cut_bind, cut_className, import_cut_opt, cut_classGather, cut_classGate,
     import_cut_hit, classCoreReply, classNamed, classParameters, classHeritage, classMembers,
     ClassLead.node, classScope]
@@ -85,6 +85,9 @@ theorem run_incremental_class_expression (d : Nat) (on : extra .class_expression
   rw [classExpression, eval_tag, ite_eq_left (by rfl), eval_map, classScoped,
     eval_classDecorators, bindReply_assoc, classExpressionReply]
   simp only [bindReply_assoc, bindReply_pure, classExpressionScope,
-    ← eval_classCore (r := .class_expression), classApply]
+    ← eval_classCore (r := .class_expression)]
+  congr 2
+  funext mods p
+  cases mods <;> rfl
 
 end Spec.TypeScript.Full

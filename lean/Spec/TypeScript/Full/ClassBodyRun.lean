@@ -33,15 +33,17 @@ theorem cut_classGather {read : Nat → Reply Node} {values : List Node} {fuel :
   cases hg : gather read pos fuel with
   | hit => simp
   | fail why =>
-    cases why <;> try simp
+    cases why <;> simp
     exact False.elim (gather_committed hg)
 
+private def classBodyMembers : Body .class_body (Items Node) :=
+  .map (fun (p, xs, q) => Items.mk ⟨p, q⟩ xs false)
+    (.seq .here (.seq (.many (.ref .class_element)) .here))
+
 private theorem eval_classMembers :
-    eval (owner := .class_body) src call ctx pos
-      (.map (fun (p, xs, q) => Items.mk ⟨p, q⟩ xs false)
-        (.seq .here (.seq (.many (.ref .class_element)) .here))) =
+    eval src call ctx pos classBodyMembers =
       decoratorRest (call .class_element ctx) pos pos [] (src.length - pos + 1) := by
-  simp only [eval_map, eval_seq, eval_ref, eval_here, eval_many, bindReply_assoc,
+  simp only [classBodyMembers, eval_map, eval_seq, eval_ref, eval_here, eval_many, bindReply_assoc,
     bindReply_pure, decoratorRest]
   cases gather (call .class_element ctx) pos (src.length - pos + 1) <;>
     simp [bindReply, Derivation.append]
@@ -52,7 +54,11 @@ theorem run_incremental_class_body (d : Nat) (on : extra .class_body = true) :
   rw [run, incremental_step (body := classBody) on rfl]
   change eval src (run (incremental extra) src d) ctx pos classBody = _
   rw [classBody, eval_tag, ite_eq_left (by rfl)]
-  simp only [Form.delimited, eval_classMembers, eval_map, eval_seq, eval_cut,
+  change markReply .class_body "braces" pos
+    (eval (owner := .class_body) src (run (incremental extra) src d) ctx pos
+      (.map (fun e => Delimited.mk e.span e.value)
+        (.delimited (tok .leftBrace) classBodyMembers (requiredRight .rightBrace)))) = _
+  simp only [Form.delimited, eval_map, eval_seq, eval_cut, eval_classMembers,
     eval_importToken (by decide : TokenKind.leftBrace ≠ .eof),
     eval_importRequired (by decide : TokenKind.rightBrace ≠ .eof), import_cut_required,
     cut_classGather, bindReply_assoc, bindReply_pure, classBodyReply, classMembersRest,
