@@ -121,7 +121,7 @@ theorem block_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
           from h))⟩
       have ext : full.Extends s {s with log} := full.Extends.append_log valid tokens
       rw [WP.spec_ok]
-      apply Delivers.tagged
+      refine Delivers.tagged _ _ _ ?_
       have child := static_call ready (kw := kw) hs.symm ext tokens
       unfold inside at child
       rw [hc]

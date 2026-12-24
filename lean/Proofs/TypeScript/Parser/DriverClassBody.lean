@@ -133,7 +133,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
   cases r with
   | Err e =>
     cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok]
-    all_goals apply Delivers.tagged; apply Delivers.done; refine ⟨ext, ?_⟩
+    all_goals refine Delivers.tagged _ _ _ ?_; apply Delivers.done; refine ⟨ext, ?_⟩
     case Miss => exact ⟨post.1, by rw [post.2]; rfl⟩
     case TooLarge => exact post
     all_goals rw [post]; rfl

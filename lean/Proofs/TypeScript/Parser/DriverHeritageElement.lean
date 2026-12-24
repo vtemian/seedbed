@@ -30,7 +30,7 @@ theorem element_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     | true =>
       simp only [heritage_look.Answer, Initial.bindReply_pure, trace.Trace.checkpoint,
         ↓reduceIte, Std.bind_ok, WP.spec_ok]
-      apply Delivers.tagged
+      refine Delivers.tagged _ _ _ ?_
       apply Delivers.call (Nat.lt_succ_self _)
         (ih s q (.Node .LeftHandSide) ctx rfl hm hc h)
       intro reply t post

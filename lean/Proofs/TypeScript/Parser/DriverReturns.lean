@@ -52,7 +52,7 @@ theorem signature_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     have mode : (ctx.enter .signatureReturn).mode = specMode t.mode :=
       (Initial.Context.enter_mode _ _).trans hm
     have ext : full.Extends s t := full.Extends.append_log hv ht
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     exact Delivers.cursor_cut (q := child) (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
       { tokens := [specToken x] } h ext (by simp [ht])
       (ih t child (.Node .TypeOrPredicate) (ctx.enter .signatureReturn) rfl mode project hv)

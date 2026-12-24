@@ -16,7 +16,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
     ⟨⟨q.pos, q.pos⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
   simp only [start, trace.Trace.checkpoint, list.begin_eq, request_eq, Std.bind_ok, WP.spec_ok]
   rw [Full.run_incremental_decorator_list (extra := Full.driverRules) q.depth.val rfl]
-  apply Delivers.tagged
+  refine Delivers.tagged _ _ _ ?_
   rw [Full.decoratorListReply]
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .Decorator) ctx rfl hm hc h)
   intro r t post

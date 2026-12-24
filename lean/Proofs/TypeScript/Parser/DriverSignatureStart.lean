@@ -57,7 +57,7 @@ theorem construct_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
         ext (by simp [seen]) (.construct rfl) lo)
       intro next result
       rw [WP.spec_ok]
-      apply Delivers.tagged
+      refine Delivers.tagged _ _ _ ?_
       exact result
 
 theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)

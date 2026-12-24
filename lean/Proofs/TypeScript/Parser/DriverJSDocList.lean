@@ -103,7 +103,7 @@ theorem parameters_spec (src : reader.Input) (s : full.Parser) (q : full.Request
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
     simp only [request_eq, Std.bind_ok, WP.spec_ok]
-    apply Delivers.tagged
+    refine Delivers.tagged _ _ _ ?_
     let head : list.Head := ⟨s.log.live, left.span.start, q.depth, q.context,
       ⟨⟨left.span.stop, left.span.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
     have opening := list.Head.Valid.initial src.spec { s with log } s.log.live left.span.start
