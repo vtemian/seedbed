@@ -60,16 +60,19 @@ pub data DocValue (a : Parser) : Parser → Step → Type 0 where
 abbrev pub EndPath : ℕ → Type 0
 EndPath k = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (k ≡ 28)
 
+abbrev pub PathStart : Parser → Parser → Type 0
+PathStart a p = Skip (record a { doc = true }) (record p { doc = true }) × p.doc ≡ a.doc
+
 abbrev pub PathScan : Parser → Parser → Type 0
 PathScan a x =
-    (p : Parser) × (stop : ℕ) × Skip a p × ¬ (EndPath p.token.kind) ×
+    (p : Parser) × (stop : ℕ) × PathStart a p × ¬ (EndPath p.token.kind) ×
     PathEnd p.source.now p.token.end stop × Skip (record p { token = record p.token { end = stop } }) x
 
 abbrev pub Spaced : Parser → Type 0
 Spaced x = x.end < length x.source.now × Horizontal (get_or x.source.now x.end 0)
 
 pub data DocPath (a : Parser) : Parser → Step → Type 0 where
-    path-empty : {p b : Parser} → a.token.kind ≡ 144 → Skip a p → EndPath p.token.kind →
+    path-empty : {p b : Parser} → a.token.kind ≡ 144 → PathStart a p → EndPath p.token.kind →
         b ≡ close (mark a) 320 p → DocPath a b (Ok tt)
     path-space : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 144 → PathScan a b → Spaced b →
         e ≡ record { code = 1005; offset = b.end } → DocPath a b (Err e)

@@ -56,14 +56,14 @@ value {cap} {a} {r = Ok _} (doc.parameter-value {variadic} {display} {p} {q} {x}
     ]
 
 path : {cap : ℕ} {a b : Parser} → doc.DocPath cap a b (Ok tt) → Grows a b
-path {a = a} (doc.path-empty {p} _ token _ end) = root {a = a} {b = p} {k = 320} (skip a p token) end
+path {a = a} (doc.path-empty {p} _ token _ end) = root {a = a} {b = p} {k = 320} (skip (record a { doc = true }) (record p { doc = true }) token.0) end
 path {a = a} (doc.path-ok {x} _ d _ end) =
     let t = record d.0.token { end = d.1 } in
     let tail = skip (record d.0 { token = t }) x d.5 in
     let step : Grows d.0 x = combine enabled (rows enabled tail)
         (λ _. rw d.5.1 (cursor.revised d.0 x t d.5.0 (λ cur.
             (grind only (cur.0, cur.1, d.4.0.0), grind only (cur.2, d.4.0.1))))) in
-    root {a = a} {b = x} {k = 320} (compose (skip a d.0 d.2) step) end
+    root {a = a} {b = x} {k = 320} (compose (skip (record a { doc = true }) (record d.0 { doc = true }) d.2.0) step) end
 
 pub parameter : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (doc-parameter a b r)
 parameter {r = Err _} _ _ = tt

@@ -496,18 +496,18 @@ parser-types-parse_doc_value-returns-clause-derivation known =
 pub parser-types-parse_doc_path-returns-then-matches-clause-transition :
     needs.parser-types-parse_doc_path-returns-then-matches-clause-transition-goal
 parser-types-parse_doc_path-returns-then-matches-clause-transition known =
-    rule.path-empty {p = known.borrow-bump.new} (grind) (grind) (grind) (grind)
+    rule.path-empty {p = record known.borrow-bump.new { doc = known.args.p.old.doc }} (grind) (grind) (grind) (grind)
 
 pub parser-types-parse_doc_path-returns-then-not-matches-clause-transition :
     needs.parser-types-parse_doc_path-returns-then-not-matches-clause-transition-goal
 parser-types-parse_doc_path-returns-then-not-matches-clause-transition known =
-    rule.path-space (grind) (known.borrow-bump.new, known.doc_path_end-end.result,
+    rule.path-space (grind) (record known.borrow-bump.new { doc = known.args.p.old.doc }, known.doc_path_end-end.result,
           grind, grind, grind, grind) (grind with_elements) (grind)
 
 pub parser-types-parse_doc_path-returns-clause-transition :
     needs.parser-types-parse_doc_path-returns-clause-transition-goal
 parser-types-parse_doc_path-returns-clause-transition known =
-    rule.path-ok {x = known.borrow-bump-2.new} (grind) (known.borrow-bump.new, known.doc_path_end-end.result,
+    rule.path-ok {x = known.borrow-bump-2.new} (grind) (record known.borrow-bump.new { doc = known.args.p.old.doc }, known.doc_path_end-end.result,
           grind, grind, grind, grind) (grind with_elements) (grind)
 
 pub parser-types-parse_doc_parameter-prove :

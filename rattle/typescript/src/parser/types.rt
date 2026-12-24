@@ -944,7 +944,10 @@ fn parse_doc_path(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
+    let outer = p.doc;
+    p.doc = true;
     p.bump();
+    p.doc = outer;
     if matches!(p.kind(), COMMA | CLOSE_BRACE | END_OF_FILE) {
         p.finish(mark, JSDOC_NAMEPATH_TYPE);
         return Ok(());
@@ -1605,6 +1608,30 @@ mod tests {
             p.doc = true;
             assert!(super::is_index_signature(&p));
         }
+    }
+
+    #[test]
+    fn namepath_restores_the_enclosing_doc_mode() {
+        let mut p = parser(b"module\n* ,\n* next");
+        assert!(p.at(super::MODULE_KW));
+        assert!(super::parse_doc_path(&mut p).is_ok());
+        assert_eq!(p.end, 6);
+        assert!(p.at(super::COMMA));
+        assert!(!p.doc && p.doc_token);
+        p.bump();
+        assert!(p.at(super::ASTERISK));
+        let mut p = parser(b"module\n* :pkg,\n* next");
+        p.doc = true;
+        assert!(p.at(super::MODULE_KW));
+        assert!(super::parse_doc_path(&mut p).is_ok());
+        assert_eq!(p.end, 13);
+        assert!(p.doc && p.at(super::COMMA));
+        p.bump();
+        assert!(p.at(super::IDENTIFIER));
+        let mut p = parser(b"module\n* : path");
+        assert!(p.at(super::MODULE_KW));
+        assert!(super::parse_doc_path(&mut p).is_err());
+        assert!(!p.doc);
     }
 
     #[test]

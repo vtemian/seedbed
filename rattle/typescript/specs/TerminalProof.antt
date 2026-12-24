@@ -4,6 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Take, Expect, Semicolon, 
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Name
 from Rattle.seedbed_typescript.specs.Modules use AttributeName, EntityHead, EntityRight, AfterDot
 from Rattle.seedbed_typescript.specs.Types use MappedModifier, SameLine, PathScan
+from Rattle.seedbed_typescript.specs.DocRules 256 use PathStart
 from Rattle.seedbed_typescript.specs.DocRules use DocPath, path-empty, path-space, path-ok
 from Rattle.seedbed_typescript.specs.Methods use FieldEnd
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, PathStop, AttributeEnd
@@ -181,19 +182,24 @@ quote-end {s} {q = q} = first {stop = λ i. get_or s i 0 ≡ q} {size = length s
 pub path-end : {s : List ℕ} {lo x y : ℕ} → PathEnd s lo x → PathEnd s lo y → x ≡ y
 path-end {s} = first {stop = λ i. PathStop (get_or s i 0)} {size = length s}
 
+path-start : {a b c : Parser} → PathStart a b → PathStart a c → b ≡ c
+path-start {a} {b} {c} x y =
+    grind only (move.skip {a = record a { doc = true }} {b = record b { doc = true }} {c = record c { doc = true }}
+        x.0 y.0, x.1, y.1)
+
 path : {a b c : Parser} → PathScan a b → PathScan a c → b ≡ c
 path {a} {b} {c} x y =
-    let same = move.skip {a = a} x.2 y.2 in
+    let same = path-start {a = a} x.2 y.2 in
     let end = path-end {s = x.0.source.now} {lo = x.0.token.end} {y = y.1} x.4 (rw same y.4) in
     move.skip {a = record x.0 { token = record x.0.token { end = x.1 } }} {b = b} {c = c} x.5
         (grind only (same, end, y.5))
 
 pub doc-path : {cap : ℕ} → Unique (DocPath cap)
-doc-path a _ _ _ _ (path-empty _ x _ l) (path-empty _ y _ r) = grind only (move.skip {a = a} x y, l, r)
-doc-path a _ _ _ _ (path-empty _ x stop _) (path-space _ y _ _) = absurd (grind only (move.skip {a = a} x y.2, stop, y.3))
-doc-path a _ _ _ _ (path-empty _ x stop _) (path-ok _ y _ _) = absurd (grind only (move.skip {a = a} x y.2, stop, y.3))
-doc-path a _ _ _ _ (path-space _ x _ _) (path-empty _ y stop _) = absurd (grind only (move.skip {a = a} x.2 y, stop, x.3))
-doc-path a _ _ _ _ (path-ok _ x _ _) (path-empty _ y stop _) = absurd (grind only (move.skip {a = a} x.2 y, stop, x.3))
+doc-path a _ _ _ _ (path-empty _ x _ l) (path-empty _ y _ r) = grind only (path-start {a = a} x y, l, r)
+doc-path a _ _ _ _ (path-empty _ x stop _) (path-space _ y _ _) = absurd (grind only (path-start {a = a} x y.2, stop, y.3))
+doc-path a _ _ _ _ (path-empty _ x stop _) (path-ok _ y _ _) = absurd (grind only (path-start {a = a} x y.2, stop, y.3))
+doc-path a _ _ _ _ (path-space _ x _ _) (path-empty _ y stop _) = absurd (grind only (path-start {a = a} x.2 y, stop, x.3))
+doc-path a _ _ _ _ (path-ok _ x _ _) (path-empty _ y stop _) = absurd (grind only (path-start {a = a} x.2 y, stop, x.3))
 doc-path a _ _ _ _ (path-space _ x _ l) (path-space _ y _ r) = grind only (path {a = a} x y, l, r)
 doc-path a _ _ _ _ (path-ok _ x _ l) (path-ok _ y _ r) = grind only (path {a = a} x y, l, r)
 doc-path a _ _ _ _ (path-space _ x h _) (path-ok _ y k _) = absurd (grind only (path {a = a} x y, h, k))

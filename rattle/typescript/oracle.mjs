@@ -136,6 +136,26 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'doc-path') {
+      const accepted = [
+        'module\n* :pkg, T', 'module\n* , T', 'module\r* "x", T', 'module\r\n * :a.b#c, T',
+        'module/*\n*/ * :a, T', 'module// hi\n* :z, T', 'module\u2028* :pkg, T', 'module\u2029* , T',
+        'module\n* /*c*/ :a, T', 'module\n* :pkg, module\n* :b, T', 'this: module\n* :pkg, T'
+      ]
+      const rejected = [
+        'module\n* : path, T', 'module\n* :pkg , T', 'module\n*\n* :path, T', 'module\n* }',
+        'module\n* ,\n* T', 'module\n* :x, T * =', 'module * :pkg, T', 'module\n*= :pkg, T',
+        'module\n** :x, T', 'module\n*', 'module\n* :path'
+      ]
+      for (const [status, rows] of [accepted, rejected].entries()) {
+        for (const [i, row] of rows.entries()) {
+          for (const ext of ['.ts', '.tsx']) {
+            example(`doc-path-${status}-${i}`, `type T = function(${row}): void`, status, ext)
+          }
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'doc-optional') {
       const leading = [
         'T\n* =', '...T\n* =', 'T/*\n*/ * =', 'this: T\n* =', 'new: T\n* =', 'A | B\n* =',
@@ -2560,7 +2580,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['name-diagnostics', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['name-diagnostics', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

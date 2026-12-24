@@ -5,7 +5,7 @@ mod DocValueDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark
 from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, Leading, DocLead, anchored, DocCue, DocOptional, DocStart, missing-value, parameter-value,
-    EndPath, PathScan, Spaced, DocPath, path-empty, path-space, path-ok
+    EndPath, PathStart, PathScan, Spaced, DocPath, path-empty, path-space, path-ok
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, doc-value
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, PathStop
 from Rattle.seedbed_typescript.specs.Runs use cut
@@ -22,13 +22,15 @@ use Rattle.seedbed_typescript.specs.Cursor as cursor
 
 pub path : (a : Parser) → State a → a.token.kind ≡ 144 → Answer cap DocPath a
 path a cur keyword =
-    let first = skip a in
-    let p = first.0 in
-    let pre = frame.skip cap a p cur first.1 in
+    let active = record a { doc = true } in
+    let first = skip active in
+    let p = record first.0 { doc = a.doc } in
+    let start : PathStart a p = ((first.1.0, grind only (first.1.1)), refl) in
+    let pre : Done cap a p (Ok tt) = frame.skip cap active first.0 cur first.1 in
     let now = frame.state a p cur pre in
     let cases : EndPath p.token.kind ⊎ ¬ (EndPath p.token.kind) = grind only (keyword) in
     elim cases [
-      | inl end ↦ (close (mark a) 320 p, Ok tt, path-empty keyword first.1 end refl,
+      | inl end ↦ (close (mark a) 320 p, Ok tt, path-empty keyword start end refl,
           frame.wrap cap 320 a p (mark a) pre)
       | inr other ↦
           let d = cut (λ j. PathStop (get_or p.source.now j 0)) p.token.end (length p.source.now)
@@ -42,7 +44,7 @@ path a cur keyword =
                (room.following x.1.0.1, rw x.1.1 (room.pending w x.0.token x.0.line now.1)),
                tt, λ _. (grind only (x.1.1), rw x.1.1 (cursor.revised p x.0 t x.1.0
                    (λ _. (grind only (now.0.0, now.0.1, d.1.0), d.1.1))))) in
-          let scan : PathScan a x.0 = (p, d.0, first.1, other, stop, x.1) in
+          let scan : PathScan a x.0 = (p, d.0, start, other, stop, x.1) in
           let full = frame.compose a p x.0 pre step in
           let spaces : Spaced x.0 ⊎ ¬ (Spaced x.0) = grind only (keyword) in
           elim spaces [

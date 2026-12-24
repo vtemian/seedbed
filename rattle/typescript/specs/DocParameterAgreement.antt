@@ -19,9 +19,9 @@ Path a b = Layout 320 nil × Builds a b 320 nil
 
 pub path : {a b : Parser} → DocPath a b (Ok tt) → Path a b
 path {a} {b} (path-empty {p} _ token _ end) =
-    (js-doc-namepath-type, finish a p b 320 (skip a p token) end)
+    (js-doc-namepath-type, finish a p b 320 (skip (record a { doc = true }) (record p { doc = true }) token.0) end)
 path {a} {b} (path-ok {x} _ d _ end) =
-    (js-doc-namepath-type, finish a x b 320 {v = nil} (grind only (d.2.1, d.5.1, vacant a.nodes)) end)
+    (js-doc-namepath-type, finish a x b 320 {v = nil} (grind only (d.2.0.1, d.5.1, vacant a.nodes)) end)
 
 pub data Name (start : ℕ) : View → Type 0 where
     omitted : Name start nil
