@@ -16,6 +16,7 @@ use Rattle.seedbed_typescript.specs.JsxTagProof as tags
 use Rattle.seedbed_typescript.specs.JsxAttributeProof cap as attrs
 use Rattle.seedbed_typescript.specs.JsxChildProof cap as kids
 use Rattle.seedbed_typescript.specs.JsxEndProof cap as end
+use Rattle.seedbed_typescript.specs.JsxOpeningError as repair
 
 abbrev Content : Parser → Bool → ℕ → ℕ → ℕ → Clause
 Content a f i j loc mode x b r =
@@ -69,13 +70,29 @@ args loc _ b c r s (inr l) (inr u) =
     let eq = l.2 c u.1 u.2 in
     (eq.0, answer loc b l.1 r s l.3 (rw (eq.0, eq.1) u.3))
 
+abbrev Diagnosis : ℕ → Parser → Step → Step → Type 0
+Diagnosis _ _ (Ok _) r = r ≡ Ok tt
+Diagnosis loc b (Err err) r = (e : Diagnostic) × repair.Diagnosis loc b err e × r ≡ Err e
+
+diagnosis : (loc : ℕ) (b : Parser) (u r s : Step) → Diagnosis loc b u r → Diagnosis loc b u s → r ≡ s
+diagnosis _ _ (Ok _) _ _ l u = grind only (l, u)
+diagnosis _ b (Err _) _ _ l u = grind only (repair.unique {p = b} l.1 u.1, l.2, u.2)
+
+abbrev Attributes : ℕ → Clause
+Attributes loc mode a b r = (u : Step) × attrs.Plan mode a b u × Diagnosis loc b u r
+
+attributes : (loc : ℕ) → Agrees (Attributes loc)
+attributes loc a b c r s l u =
+    let eq = attrs.agree a b c l.0 u.0 l.1 u.1 in
+    (eq.0, diagnosis loc b l.0 r s l.2 (rw (eq.0, eq.1) u.2))
+
 abbrev Tail : Parser → Parser → Clause
-Tail a p mode y = Then (Args p.token.start) (Then attrs.Plan (Closing a p y)) mode y
+Tail a p mode y = Then (Args p.token.start) (Then (Attributes p.token.start) (Closing a p y)) mode y
 
 tail : (a p : Parser) → Agrees (Tail a p)
 tail a p y =
-    bind {f = Args p.token.start} {g = Then attrs.Plan (Closing a p y)} (args p.token.start)
-        (bind {f = attrs.Plan} {g = Closing a p y} attrs.agree (closing a p y)) y
+    bind {f = Args p.token.start} {g = Then (Attributes p.token.start) (Closing a p y)} (args p.token.start)
+        (bind {f = Attributes p.token.start} {g = Closing a p y} (attributes p.token.start) (closing a p y)) y
 
 abbrev Name : Clause
 Name _ = TagName true
@@ -116,7 +133,7 @@ generic _ d sub =
 
 named : (mode : Bool) {a x b : Parser} {i j loc : ℕ} {r : Step} → (d : Named a i j loc x) →
     ((g : Goal) → Need (TagArguments d.1 x) g → Evidence mode g) →
-    Then attrs.Plan (Closing a d.0 d.1) mode x b r → Plan mode a b r
+    Then (Attributes d.0.token.start) (Closing a d.0 d.1) mode x b r → Plan mode a b r
 named mode {a} d sub rest =
     inr (d.2.0, next d.2.1 (inr (d.3, next d.6 (next (generic mode {a = a} d sub) rest))))
 
@@ -129,7 +146,7 @@ head : (mode : Bool) {a q b : Parser} {f : Bool} {i j loc : ℕ} {r : Step} → 
 head mode {a} (jsx.fragment h k t x y z) _ rest =
     inr (h.0, next h.1 (inl (k, shift a mode t x (grind only (x, y)) z rest)))
 head mode {a} (jsx.named d t list n) sub rest =
-    named mode d (λ g k. sub g (inl k)) (next (attrs.plan mode list (λ g k. sub g (inr k)))
+    named mode d (λ g k. sub g (inl k)) (next (Ok tt, attrs.plan mode list (λ g k. sub g (inr k)), refl)
         (inr (n, shift a mode t d.4 d.7 d.5 rest)))
 
 plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Element a b r) →
@@ -139,10 +156,11 @@ plan _ (jsx.angle lt h) _ = inr (lt, stop h)
 plan _ (jsx.bad-tag h n e) _ = inr (h.0, next h.1 (inr (n, stop e)))
 plan _ (jsx.bad-types {err = err} {e} h n d k _ answer) sub =
     inr (h.0, next h.1 (inr (n, next d (stop (inr (k, Err err, sub _ refl, (e, answer, refl)))))))
-plan mode (jsx.bad-attributes d list) sub =
-    named mode d (λ g k. sub g (inl k)) (stop (attrs.plan mode list (λ g k. sub g (inr k))))
+plan mode (jsx.bad-attributes {err = err} {e} d list fixed) sub =
+    named mode d (λ g k. sub g (inl k)) (stop (Err err, attrs.plan mode list (λ g k. sub g (inr k)),
+        (e, rw (← d.5) fixed, refl)))
 plan mode (jsx.self-closing {q = q} {z} d list h u eq) sub =
-    named mode d (λ g k. sub g (inl k)) (next (attrs.plan mode list (λ g k. sub g (inr k)))
+    named mode d (λ g k. sub g (inl k)) (next (Ok tt, attrs.plan mode list (λ g k. sub g (inr k)), refl)
         (inl (q, z, h, u, eq)))
 plan mode (jsx.bad-head h d) sub = head mode h sub (stop d)
 plan mode (jsx.paired-element {y = y} {u} h k eq children d) sub =

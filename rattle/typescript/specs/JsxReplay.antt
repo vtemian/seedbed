@@ -3,6 +3,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use Need, jsx-element
 from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+use Rattle.seedbed_typescript.specs.JsxOpeningError as opening
 from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, same, join, guard
 from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
 from Rattle.seedbed_typescript.specs.ArgumentReplay use list as arguments
@@ -130,9 +131,9 @@ transport h clear (bad-types {err = err} intro test tag lt d answer) =
     let ok : ¬ (err.code ≡ 2321) = λ limit.
         let eq = answer.0 (λ probe. absurd (grind only (probe, limit))) in clear (grind only (eq, limit)) in
     (bad-types (grind only (h, intro.0), intro.1) test tag lt (arguments h d ok).0 answer, same ok)
-transport {a = a} h clear (bad-attributes d attrs) =
-    let moved = attributes h clear attrs in
-    (bad-attributes (name {a = a} h d) moved.0, join (guard (λ _. same tt)) moved.1)
+transport {a = a} h clear (bad-attributes {b = b} d attrs answer) =
+    let moved = attributes h (λ limit. clear ((opening.depth {p = b} answer).1 limit)) attrs in
+    (bad-attributes (name {a = a} h d) moved.0 answer, join (guard (λ _. same tt)) moved.1)
 transport {a = a} h _ (self-closing d attrs slash right end) =
     let moved = attributes h tt attrs in
     (self-closing (name {a = a} h d) moved.0 slash right end, join (guard (λ _. same tt)) moved.1)

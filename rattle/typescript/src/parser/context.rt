@@ -607,7 +607,9 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
             }
         }
         prove! { links.JsxNamed args.p.old first last name p.old };
-        attributes(p)?;
+        if let Err(error) = attributes(p) {
+            return Err(jsx_attribute_error(p, name, error));
+        }
         if p.eat(SLASH) {
             p.expect(GREATER_THAN)?;
             p.finish(mark, JSX_SELF_CLOSING_ELEMENT);
@@ -644,7 +646,25 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
 
 #[cfg(test)]
 mod tests {
-    use super::{Diagnostic, Parser, jsx_attribute_error, significant};
+    use super::{Diagnostic, Parser, jsx_attribute_error, parse, significant};
+
+    #[test]
+    fn generic_opening_needs_its_own_angle() {
+        fn check(s: &[u8], code: usize, offset: usize) {
+            let Err(error) = parse(s, true) else {
+                assert!(false);
+                return;
+            };
+            assert_eq!(error.code, code);
+            assert_eq!(error.offset, offset);
+        }
+        check(b"const x = <A<T></A>;", 17008, 11);
+        check(b"const x = <A.B<T,></A.B>;", 17008, 11);
+        check(b"const x = <A x</A>;", 17008, 11);
+        check(b"const x = <A<T></A/>;", 1003, 15);
+        check(b"const x = <A<T></A></A>;", 1003, 15);
+        assert!(parse(b"const x = <A<T>></A>;", true).is_ok());
+    }
 
     #[test]
     fn closing_angle_without_an_opening_end() {

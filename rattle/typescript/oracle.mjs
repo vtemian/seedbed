@@ -312,7 +312,7 @@ function generatedFixtures(test, recovery = false) {
         for (const [j, args] of lists.concat(incomplete).entries()) {
           for (const [k, rest] of endings.concat(['>', '']).entries()) {
             const invalid = k >= endings.length || j >= lists.length
-            if (invalid === Boolean(recovery)) {
+            if (!recovery || invalid) {
               example('jsx-generic-' + i + '-' + j + '-' + k, 'const x = ' + head + args + rest, Number(invalid), '.tsx')
             }
           }

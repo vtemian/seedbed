@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl,
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, ◌+◌, cond, eqb, inl, inr, refl,
     ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod JsxHeadDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
@@ -17,6 +17,7 @@ from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
 from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
 from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use Element
 from Rattle.seedbed_typescript.specs.JsxStringDriver use stop
+use Rattle.seedbed_typescript.specs.JsxOpeningError as opening
 from Rattle.seedbed_typescript.specs.JsxNameDriver cap use total as tag
 use Rattle.seedbed_typescript.specs.TypeArgumentDriver cap as args
 use Rattle.seedbed_typescript.specs.JsxAttributeDriver cap as attrs
@@ -78,13 +79,37 @@ pub below : (a p : Parser) → a.depth < cap → Done cap (enter a) p (Ok tt) �
     Inputs (cost cap 0 a) → attrs.Inputs (cost cap 3 p)
 below a p lt pre d = attrs.narrow (cost cap 0 a) (cost cap 3 p) (grind only (lt, (pre.3 refl).0)) d.0
 
+diagnose : (loc : ℕ) (b : Parser) (e : Diagnostic) → (answer : Diagnostic) × opening.Diagnosis loc b e answer
+diagnose loc b e =
+    let cases : opening.Probe b e ⊎ ¬ (opening.Probe b e) = grind in
+    elim cases [
+      | inr n ↦ (e, (λ h. absurd (n h.0), λ _. refl))
+      | inl h ↦
+          let s = b.source.now in
+          let start = b.token.end + 1 in
+          let gt = stop s start 62 in
+          let slash = stop s start 47 in
+          let lt = stop s start 60 in
+          let found = opening.recognize s start gt.0 slash.0 lt.0 (grind only (h)) gt.1 slash.1 lt.1 in
+          let test = gt.0 < slash.0 × lt.0 ≡ length s in
+          let split : test ⊎ ¬ test = grind in
+          elim split [
+            | inl ok ↦ (unclosed loc false, (λ _. refl, λ bad. absurd (bad (h, found.0 ok))))
+            | inr miss ↦ (e, (λ bad. absurd (miss (found.1 bad.1)), λ _. refl))
+          ]
+    ]
+
 attributes : (a x : Parser) (i j loc : ℕ) → a.depth < cap → (name : Named a i j loc x) →
     ((g : Goal) → Need (TagArguments name.1 x) g → Run g) → Done cap (enter a) x (Ok tt) →
     Ready cap 6 x → Inputs (cost cap 0 a) → Next a
 attributes a x i j loc lt name calls pre cur inputs =
     bind x attrs.ListRule (attrs.total x cur (below a x lt pre inputs))
-        (λ b e bad tail. inl (failure a b e lt (frame.compose (enter a) x b pre tail)
-            (node (bad-attributes name bad.0) (λ g h. elim h [ | inl l ↦ calls g l | inr r ↦ bad.1 g r ]))))
+        (λ b e bad tail.
+            let fixed = diagnose loc b e in
+            let full = frame.compose (enter a) x b pre tail in
+            let clear : ¬ (fixed.0.code ≡ 2321) = λ limit. full.2 ((opening.depth {p = b} fixed.1).0 limit) in
+            inl (failure a b fixed.0 lt (full.0, full.1, clear, λ ok. absurd (grind only (ok)))
+                (node (bad-attributes name bad.0 fixed.1) (λ g h. elim h [ | inl l ↦ calls g l | inr r ↦ bad.1 g r ]))))
         (λ p d tail.
             let step = frame.compose (enter a) x p pre tail in
             let ready : Ready cap 6 p = frame.after x p cur tail (grind only (lt)) in

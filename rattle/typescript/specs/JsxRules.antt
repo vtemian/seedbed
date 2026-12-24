@@ -7,6 +7,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, enter, Reset, 
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence
 from Rattle.seedbed_typescript.specs.Roots use Builds, Jsx
 from Rattle.seedbed_typescript.specs.Prediction use Adjacent, overlap
+from Rattle.seedbed_typescript.specs.JsxOpeningError use Diagnosis
 from Rattle.seedbed_typescript.specs.ItemRules cap use Body
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Arguments
 from Rattle.seedbed_typescript.specs.JsxTokens use Opened, MissingDots, End, AttributeString, Priority, TagName, Stop,
@@ -109,8 +110,8 @@ pub data Element (a : Parser) : Parser → Step → Type 0 where
     bad-types : {p x b : Parser} {err e : Diagnostic} → Start a p → ¬ (p.token.kind ≡ 32) →
         TagName true p x (Ok tt) → x.token.kind ≡ 30 → Arguments x b (Err err) → ArgumentError p.token.start b err e →
         Element a b (Err e)
-    bad-attributes : {i j loc : ℕ} {x b : Parser} {e : Diagnostic} → Named a i j loc x →
-        Attributes x b (Err e) → Element a b (Err e)
+    bad-attributes : {i j loc : ℕ} {x b : Parser} {err e : Diagnostic} → Named a i j loc x →
+        Attributes x b (Err err) → Diagnosis loc b err e → Element a b (Err e)
     self-closing : {i j loc : ℕ} {x p q z b : Parser} {r : Step} → Named a i j loc x →
         Attributes x p (Ok tt) → Expect 44 p q (Ok tt) → Expect 32 q z r →
         b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ leave (close (mark a) 286 z) ] → Element a b r
@@ -180,7 +181,7 @@ JsxElementCalls (depth _ _) = absent-call
 JsxElementCalls (angle _ _) = absent-call
 JsxElementCalls (bad-tag _ _ _) = absent-call
 JsxElementCalls (bad-types {x} {b} {err} _ _ _ _ _ _) = one (type-arguments x b (Err err))
-JsxElementCalls (bad-attributes {x} name attrs) = both (TagArguments name.1 x) (JsxListCalls attrs)
+JsxElementCalls (bad-attributes {x} name attrs _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 JsxElementCalls (self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
 JsxElementCalls (bad-head h _) = HeadCalls h
 JsxElementCalls (paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
