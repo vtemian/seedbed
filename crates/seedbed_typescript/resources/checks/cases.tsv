@@ -244,5 +244,9 @@ flow/control_flow__5.tsx	tsx	return_statement.return	control_flow.setter_value	1
 flow/control_flow__6.tsx	tsx	return_statement.return	control_flow.setter_value	pass
 flow/control_flow__7.ts	ts	break_statement.jump	control_flow.unbound_break	0:6
 flow/control_flow__8.ts	ts	break_statement.jump	control_flow.unbound_break	pass
+flow/control_flow__9.ts	ts	continue_statement.jump	control_flow.unbound_continue	0:9
+flow/control_flow__10.ts	ts	continue_statement.jump	control_flow.unbound_continue	pass
 flow/control_flow__7.tsx	tsx	break_statement.jump	control_flow.unbound_break	0:6
 flow/control_flow__8.tsx	tsx	break_statement.jump	control_flow.unbound_break	pass
+flow/control_flow__9.tsx	tsx	continue_statement.jump	control_flow.unbound_continue	0:9
+flow/control_flow__10.tsx	tsx	continue_statement.jump	control_flow.unbound_continue	pass
