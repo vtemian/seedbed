@@ -30,11 +30,11 @@ pub(crate) fn {group.fun}(file: &SourceFile, node: Handle) -> Option<Issue> {{
 """
 
 
-def arm_proof(arm, rank):
+def arm_proof(arm, rank, scope):
     probe, slot, role = arm["selector"], arm["slot"], arm["role"]
     pos = "decide" if probe == "inner_range" else "rfl"
     return f"""  apply observe.arm_spec (priority := {rank}#usize)
-    (read := observe.{probe} file h {slot}#usize)
+    (g := {scope}.group) (n := n) (read := observe.{probe} file h {slot}#usize)
   · decide
   · exact observe.{probe}_spec (slot := {slot}#usize) (role := "{role}") all incoming
       (by rw [on]; {pos})"""
@@ -74,7 +74,7 @@ def bridge(group, plan):
     ranks = dict(group.rows)
     tag = plan["tag"]
     owner = tag[:1].lower() + tag[1:]
-    reads = "\n".join(arm_proof(a, ranks[a["label"]]) for a in plan["arms"])
+    reads = "\n".join(arm_proof(a, ranks[a["label"]], scope) for a in plan["arms"])
     return f"""import Proofs.TypeScript.Check.FullObserve
 import Proofs.TypeScript.Parser.FullCheckComplete
 import Spec.TypeScript.Full.Check{group.scope}
@@ -119,7 +119,7 @@ theorem fold_spec
     (path : List Full.Ancestor) :
     Implements env ⟨n, path⟩ {scope}.group.entries (fun best => do
       let hit ← {fun} file h
-      earlier best hit) := by
+      check_stack.earlier best hit) := by
   intro best answer prior
   exact Reports.implements {scope}.registered ({fun}_using all incoming env path) prior
 
@@ -151,7 +151,7 @@ theorem fold_spec
     (path : (projection (specSource src) file).Path s fs) :
     Implements f.env ⟨n, Full.CheckCursor.path fs⟩ {scope}.group.entries (fun best => do
       let hit ← {contextual_read(group)}
-      earlier best hit) := by
+      check_stack.earlier best hit) := by
   intro best answer prior
   exact Reports.implements {scope}.registered ({fun}_using valid incoming path) prior
 

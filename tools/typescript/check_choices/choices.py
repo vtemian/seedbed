@@ -141,7 +141,7 @@ def mark_proof(group):
     arms = [f"""theorem emit_{k}_spec (s : text.Span) (m : Span) (span : specSpan s = m) :
     emit_{k} s ⦃ i => Reports Full.{group.scope}.group (some i)
       (some ({key(k)}, m)) ⦄ :=
-  (WP.spec_ok _).mpr (.hit (by decide) span)
+  (WP.spec_ok _).mpr (.hit (by dsimp only; decide) span)
 """ for k, _ in group.rows]
     return f"""import Proofs.TypeScript.Parser.FullCheckChoice
 import Spec.TypeScript.Full.Check{group.scope}

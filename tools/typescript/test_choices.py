@@ -38,6 +38,8 @@ class CatalogueTests(unittest.TestCase):
         self.assertIn("check.example_check.plan.check_example_check file h", proof)
         self.assertIn("← plan_exact", proof)
         self.assertIn("priority := 2#usize", proof)
+        self.assertIn("(g := Full.ChoiceExampleCheck.group) (n := n)", proof)
+        self.assertIn("check_stack.earlier best hit", proof)
 
     def test_contextual_body_is_not_generated(self):
         self.model["plans"] = []
