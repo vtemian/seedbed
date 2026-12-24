@@ -69,23 +69,26 @@ theorem advance_target (src : Source) (continuing : Bool) (label : Option Name)
       (!continuing && a.parent.kind == .switchStatement)) <;> rfl
 
 def trigger (n : Node) : Bool :=
-  (n.kind == .continueStatement || n.kind == .breakStatement) && !n.flags.ambient
+  (n.kind == Kind.continueStatement || n.kind == .breakStatement) && !n.flags.ambient
 
 def fault (src : Source) (v : Visit) : Option JumpFault :=
   if trigger v.node then
-    findTarget src (v.node.kind == .continueStatement) (key src v.node) false v.path
+    findTarget src (v.node.kind == Kind.continueStatement) (key src v.node) false v.path
   else none
 
 theorem select (want : JumpFault) (env : CheckEnv) (v : Visit) :
     jumpError want env v = if fault env.src v == some want then some v.node.span else none := by
   change (do
     guard (trigger v.node)
-    guard (findTarget env.src (v.node.kind == .continueStatement)
+    guard (findTarget env.src (v.node.kind == Kind.continueStatement)
       (key env.src v.node) false v.path == some want)
     return v.node.span) = _
   unfold fault
-  cases trigger v.node <;>
-    cases findTarget env.src (v.node.kind == .continueStatement)
+  cases trigger v.node with
+  | false => rfl
+  | true =>
+    simp only [↓reduceIte]
+    cases findTarget env.src (v.node.kind == Kind.continueStatement)
       (key env.src v.node) false v.path == some want <;> rfl
 
 end Spec.TypeScript.Full.JumpCheck

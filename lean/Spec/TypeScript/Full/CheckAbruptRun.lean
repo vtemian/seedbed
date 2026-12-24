@@ -38,11 +38,11 @@ private theorem range_eq (env : CheckEnv) (n : Node) :
   | ok tok =>
     by_cases h : tok.kind = .kwDefault
     · cases second : Initial.scan env.src tok.span.stop .normal env.kind.mode with
-      | error => simp [rawRange, defaultRange, word, read, h, second]
+      | error => simp [rawRange, defaultRange, word, guard, read, h, second]
       | ok colon =>
         by_cases k : colon.kind = .colon <;>
-          simp [rawRange, defaultRange, word, read, h, second, k]
-    · simp [rawRange, defaultRange, word, read, h]
+          simp [rawRange, defaultRange, word, guard, read, h, second, k] <;> rfl
+    · simp [rawRange, defaultRange, word, guard, read, h]; rfl
 
 theorem duplicate_run (env : CheckEnv) (v : Visit) :
     duplicate.run env v = if v.node.kind == .caseBlock then
@@ -69,6 +69,7 @@ theorem lineBreak_run (env : CheckEnv) (v : Visit) :
     guard (n.kind == Kind.identifier && n.span.start == n.span.stop)
     return n.span) = _
   rw [guarded, ← funext eq]
+  rfl
 
 def boundary (path : List Ancestor) : Option Kind :=
   (path.find? (·.parent.kind.jumpBoundary)).map (·.parent.kind)
