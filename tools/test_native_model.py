@@ -1625,10 +1625,10 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("first_model known.args.value known.args.end _ known.singleton_seq.result "
                       "known.singleton_seq.ensures.model", proof)
 
-    def test_comma_loops_prove_absent_separator_child_failure_and_strict_progress(self):
+    def test_prefix_loops_prove_absent_separator_child_failure_and_strict_progress(self):
         inv = self.root / "proofs/Invariants.antt"
         inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
-        files = {f"parser/{module}" for module, *_ in native_model.COMMA_LOOPS}
+        files = {f"parser/{module}" for module, *_ in native_model.PREFIX_LOOPS}
         for name in files:
             path = f"src/{name}.rt"
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
@@ -1639,7 +1639,8 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / path).read_text()
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
-        for module, rule, child, label, spec in native_model.COMMA_LOOPS:
+        self.assertIn("commas.Track commas.conditions", inv.read_text())
+        for module, rule, child, label, spec in native_model.PREFIX_LOOPS:
             if module == "target":
                 self.assertIn(f"targets.Track targets.{spec} ", inv.read_text())
                 self.assertEqual(proof.count(f"λ f. commas.end_comma (targets.{spec} f) "), 3)

@@ -1161,13 +1161,14 @@ It checks for a semicolon or newline after the targets before
 storing the list and building the deletion node. Each target
 call requires an exhausted budget or an existing memo result.
 
-`linked/CommaLoop.antt` proves that testing for a comma before
-calling an item parser has the same effect as repeating a rule
-that includes the comma. The invariant relates the accumulated
-items and the current position to the original sequence. It stops
-on a missing comma, a miss or a nonadvancing hit. The five loops
-use their respective child conditions for deletion targets, starred
-targets, starred named expressions and the two pattern forms.
+`linked/CommaLoop.antt` proves that testing a token before calling
+an item parser has the same effect as repeating a rule that includes
+that token. The invariant relates the accumulated items and the
+current position to the original sequence. A missing prefix, a miss
+or a nonadvancing hit stops the loop. Comprehension filters test
+`if` before reading a disjunction. The five comma loops use their
+respective child conditions for deletion targets, starred targets,
+starred named expressions and the two pattern forms.
 `linked/CommaLists.antt` connects each first item to its loop.
 A miss returns no list and a hit seeds the sequence with one item.
 Four rules consume an optional trailing comma. Positional patterns

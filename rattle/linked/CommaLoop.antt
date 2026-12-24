@@ -14,8 +14,10 @@ use ml.SeedbedPython.FunsPart024 as later
 use ml.Proofs.Parser.TargetTotal as TargetTotal
 use ml.Proofs.Parser.StarTargetTotal as StarTargetTotal
 use ml.Proofs.Parser.TotalA as TotalA
+use ml.Proofs.Parser.TotalB as TotalB
 use ml.Proofs.Parser.LiteralPatternTotal as LiteralPatternTotal
 from Rattle.seedbed_python.specs.ColdMemo use Ready
+from Rattle.seedbed_python.specs.Disjunction use Enabled as Test
 from Rattle.seedbed_python.specs.NamedExpr use star
 from Rattle.seedbed_python.specs.PatternAs use Input as Single, Maybe
 use ml.SeedbedPython.Types as model
@@ -50,10 +52,10 @@ Seq = rt.parser-Sequence
 abbrev Answer : Type 0
 Answer = Result Seq rt.error-ParseError
 
-abbrev item : Rule → Domain → Plan word_code project.tree-NodeId
-item f P = prefix comma (leaf word_code project.tree-NodeId f P)
+abbrev item : model.TokenKind → Rule → Domain → Plan word_code project.tree-NodeId
+item k f P = prefix k (leaf word_code project.tree-NodeId f P)
 
-mod _ (f : Rule) (go : Loop) (src : Bytes) (s : model.Parser) (d : Count) (q : model.Sequence) where
+mod _ (k : model.TokenKind) (f : Rule) (go : Loop) (src : Bytes) (s : model.Parser) (d : Count) (q : model.Sequence) where
   abbrev read : Count → Run
   read j = attempt match_code model.Sequence-coded (λ v t. branch go src d q t v) (f src s j d)
 
@@ -64,7 +66,7 @@ mod _ (f : Rule) (go : Loop) (src : Bytes) (s : model.Parser) (d : Count) (q : m
   done = returned ⦃cα = code⦄ (success q, s)
 
   abbrev body : Run
-  body = choose code s q.end comma more done
+  body = choose code s q.end k more done
 
   abbrev call : Count → StepRun match_code
   call j = f src s j d
@@ -72,36 +74,36 @@ mod _ (f : Rule) (go : Loop) (src : Bytes) (s : model.Parser) (d : Count) (q : m
   abbrev next : StepRun match_code
   next = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} q.end one) call
 
-  pub align : (P : Domain) (b : Bool) → ((b ≡ true) ↔ Seen s q.end comma) →
-      body ≡ unroll (item f P).0 go src s d q
+  pub align : (P : Domain) (b : Bool) → ((b ≡ true) ↔ Seen s q.end k) →
+      body ≡ unroll (item k f P).0 go src s d q
   align P true h =
-      let a = consume s q.end comma (h.0 refl) in
+      let a = consume s q.end k (h.0 refl) in
       let run = attempt match_code model.Sequence-coded (λ v t. branch go src d q t v) in
-      chosen code s q.end comma more done (h.0 refl) ∙ advance index_code code _ a.0 read a.1 ∙
-      sym (ap run (chosen (state_code step_code) s q.end comma next (miss s) (h.0 refl) ∙
+      chosen code s q.end k more done (h.0 refl) ∙ advance index_code code _ a.0 read a.1 ∙
+      sym (ap run (chosen (state_code step_code) s q.end k next (miss s) (h.0 refl) ∙
           advance index_code (state_code step_code) _ a.0 call a.1))
   align P false h =
-      let away = λ (seen : Seen s q.end comma). true≢false (sym (h.1 seen)) in
+      let away = λ (seen : Seen s q.end k). true≢false (sym (h.1 seen)) in
       let c = state_code step_code in
-      let eq = rejected c s q.end comma next (miss s) away ∙
+      let eq = rejected c s q.end k next (miss s) away ∙
           bind_tc_ok Step step_code (Step × model.Parser) c (success none) (λ v. returned ⦃cα = c⦄ (v, s)) in
-      rejected code s q.end comma more done away ∙
+      rejected code s q.end k more done away ∙
           sym (advance c code _ (success none, s) (resume match_code model.Sequence-coded (λ v t. branch go src d q t v)) eq ∙
               advance (flow match_code) code _ (ControlFlow-continue-con none) _ refl)
 
 abbrev pub Spec : Type 1
-Spec = (f : Rule) × Domain × (entry : Loop) × (go : Loop) × (entry ≡ go) × (go ≡ body f go)
+Spec = (f : Rule) × Domain × (entry : Loop) × (go : Loop) × (entry ≡ go) × (k : model.TokenKind) × (go ≡ body k f go)
 
 abbrev pub using : Spec → Domain → Spec
-using g F = (g.0, F, g.2, g.3, g.4, g.5)
+using g F = (g.0, F, g.2, g.3, g.4, g.5, g.6)
 
 mod _ (g : Spec) where
   abbrev read_item : Plan word_code project.tree-NodeId
-  read_item = item g.0 g.1
+  read_item = item g.5 g.0 g.1
 
   abbrev pub program : Program
-  program = (read_item.0, g.2, g.3, g.4, g.5 ∙ (λ j src s d q.
-      let a = probe s q.end comma in align g.0 g.3 src s d q g.1 a.0 a.2 j))
+  program = (read_item.0, g.2, g.3, g.4, g.6 ∙ (λ j src s d q.
+      let a = probe s q.end g.5 in align g.5 g.0 g.3 src s d q g.1 a.0 a.2 j))
 
   abbrev pub Tail : ℕ → Domain
   Tail zero xs old i d = Unit {0}
@@ -141,28 +143,33 @@ mod _ (g : Spec) where
 
 abbrev pub deleting : Spec
 deleting = (late.parse_del_target, (λ xs old i d. Ready old i d model.Memoized-del_target-con), later.repeat_del_target,
-    later.repeat_del_target-loop, (λ j src s b q. TargetTotal.repeat_del_target-eq_def src s b q j),
+    later.repeat_del_target-loop, (λ j src s b q. TargetTotal.repeat_del_target-eq_def src s b q j), comma,
     λ j src s b q. later.repeat_del_target-loop-eq_def src s b q j)
 
 abbrev pub target : Spec
 target = (late.parse-star-target, (λ xs old i d. Ready old i d model.Memoized-star_target-con), late.repeat-star-target,
-    late.repeat-star-target-loop, (λ j src s b q. StarTargetTotal.repeat-star-target-eq_def src s b q j),
+    late.repeat-star-target-loop, (λ j src s b q. StarTargetTotal.repeat-star-target-eq_def src s b q j), comma,
     λ j src s b q. late.repeat-star-target-loop-eq_def src s b q j)
 
 abbrev pub named : Spec
 named = (early.parse-star-named-expression, star.1, later.repeat-star-named-expression,
-    later.repeat-star-named-expression-loop, (λ j src s b q. TotalA.repeat-star-named-expression-eq_def src s b q j),
+    later.repeat-star-named-expression-loop, (λ j src s b q. TotalA.repeat-star-named-expression-eq_def src s b q j), comma,
     λ j src s b q. later.repeat-star-named-expression-loop-eq_def src s b q j)
 
 abbrev pub maybe_at : Domain → Spec
 maybe_at C = (later.parse_maybe_star-pattern, Maybe (Single C), later.repeat_maybe_star-pattern,
-    later.repeat_maybe_star-pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_maybe_star-pattern-eq_def src s b q j),
+    later.repeat_maybe_star-pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_maybe_star-pattern-eq_def src s b q j), comma,
     λ j src s b q. later.repeat_maybe_star-pattern-loop-eq_def src s b q j)
 
 abbrev pub positional_at : Domain → Spec
 positional_at C = (early.parse-pattern, Single C, later.repeat_positional_pattern,
-    later.repeat_positional_pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_positional_pattern-eq_def src s b q j),
+    later.repeat_positional_pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_positional_pattern-eq_def src s b q j), comma,
     λ j src s b q. later.repeat_positional_pattern-loop-eq_def src s b q j)
 
 abbrev pub PatternRepeat : (Domain → Spec) → Domain → List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
 PatternRepeat g C = Repeat (g C)
+
+abbrev pub conditions : Spec
+conditions = (late.parse-disjunction, Test, later.repeat_if_condition, late.repeat_if_condition_loop,
+    (λ j src s b q. TotalB.repeat_if_condition-eq_def src s b q j), model.TokenKind-kw_if-con,
+    λ j src s b q. late.repeat_if_condition_loop-eq_1 src s b q j)

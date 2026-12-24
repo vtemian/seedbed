@@ -2087,6 +2087,9 @@ COMMA_LOOPS = (
 )
 
 
+PREFIX_LOOPS = (*COMMA_LOOPS, ("comprehension", "if_condition", "parse_disjunction", "logic", "conditions"))
+
+
 def target_item(rule, *, repeat=False, descend=False):
     call = f"known.parse_{rule}-found"
     old = "known.loop-state.state" if repeat else "known.args.state.old"
@@ -2112,7 +2115,7 @@ def comma_loops(target):
     if layers not in lib.read_text():
         use += layers
     text = link.replace_once(lib.read_text(), needs, "from Prim.Native.Nat use ◌+◌\n" + use + needs)
-    for module, rule, child, label, spec in COMMA_LOOPS:
+    for module, rule, child, label, spec in PREFIX_LOOPS:
         name = f"repeat_{rule}"
         prefix = f"parser-{module}-{name}"
         signature = f"""fn {name}(
