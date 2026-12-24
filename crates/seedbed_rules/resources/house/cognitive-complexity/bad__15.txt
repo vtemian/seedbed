@@ -1,0 +1,5 @@
+1:1: nested_def has a cognitive complexity of 16 (at most 15)
+35:1: nested_async_def has a cognitive complexity of 16 (at most 15)
+69:1: nested_lambda has a cognitive complexity of 16 (at most 15)
+101:1: nested_class has a cognitive complexity of 16 (at most 15)
+135:1: nested_default has a cognitive complexity of 16 (at most 15)

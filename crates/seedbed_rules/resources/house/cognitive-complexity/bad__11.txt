@@ -1,0 +1,1 @@
+1:1: try_blocks_at_depth has a cognitive complexity of 16 (at most 15)

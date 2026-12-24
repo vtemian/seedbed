@@ -9,4 +9,16 @@ why the rule is right, with one line of code that shows it. `tools/rules/expecte
 predicate that recognises the class, under the same rule and the same name. The tool fails when one
 of the two has a name that the other lacks. A bug is fixed, never listed here.
 
-No rule has an entry yet.
+## function-size
+
+### names-of-a-nested-definition
+
+The reference skips a `def` or `class` nested below a statement, but enters one that is itself a
+statement of the body and counts its local names for the outer function too. The rule counts the
+names of the function's own scope, so a function holds the same number wherever its inner
+definition sits. A lone inner function with these names was enough to report the outer one:
+
+```python
+def outer():
+    def inner(): a = b = c = d = e = f = g = h = i = 0
+```

@@ -1,0 +1,1 @@
+1:1: long_chain has a cognitive complexity of 700 (at most 15)

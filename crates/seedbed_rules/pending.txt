@@ -3,11 +3,9 @@ blank-after-def
 blank-after-return
 block-spacing
 classes
-cognitive-complexity
 decision-records
 doc-paths
 file-size
-function-size
 guarded-awaits
 import-contracts
 import-time-config

@@ -1,0 +1,4 @@
+1:1: two_handlers has a cognitive complexity of 16 (at most 15)
+38:1: handler_body_is_deeper has a cognitive complexity of 16 (at most 15)
+72:1: star_handlers has a cognitive complexity of 16 (at most 15)
+109:1: nested_handler has a cognitive complexity of 16 (at most 15)
