@@ -31,6 +31,20 @@ private theorem classify_spec {src : Source} {s : Parser} {t : Table}
       simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok, Full.indicatorChoice, flag,
         Indicator.choice]
 
+theorem from_table_spec (src : Slice U8) (selected : file_reparse.Selected)
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : selected.Valid (specSource src) kind f)
+    (parsed : Full.parseFile (specSource src) kind.spec = .ok f)
+    {t : Table} (seen : Scanned (specSource src) selected.state t) :
+    from_table t selected ⦃ result =>
+      Full.indicatorBody.run kind.spec (specSource src) = some result.1.choice ∧
+      resolveOptional (decode (specSource src) selected.state.nodes.val) result.2 =
+        some f.indicator ⦄ := by
+  unfold from_table
+  step with roots_spec seen selected.statements valid.resolved as ⟨id, resolved⟩
+  step with classify_spec seen resolved as ⟨label, eq⟩
+  exact ⟨(Full.indicatorBody_run parsed).trans (congrArg some eq.symm), resolved⟩
+
 theorem parse_external_module_indicator_spec (src : Slice U8) (selected : file_reparse.Selected)
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : selected.Valid (specSource src) kind f)
@@ -41,8 +55,6 @@ theorem parse_external_module_indicator_spec (src : Slice U8) (selected : file_r
         some f.indicator ⦄ := by
   unfold parse_external_module_indicator
   step with scan_spec inspect_spec inspect_total src selected.state as ⟨t, seen⟩
-  step with roots_spec seen selected.statements valid.resolved as ⟨id, resolved⟩
-  step with classify_spec seen resolved as ⟨label, eq⟩
-  exact ⟨(Full.indicatorBody_run parsed).trans (congrArg some eq.symm), resolved⟩
+  exact from_table_spec src selected valid parsed seen
 
 end seedbed_typescript.parser.full.file_module

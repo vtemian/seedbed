@@ -23,10 +23,15 @@ def ChoicePost (src : Source) (kind : file.FileKind) (depth : Nat) : ChoiceResul
     ∃ reason why, stage = .Parse reason ∧ file.Syntax reason why ∧
       Full.parseFile src kind.spec = .error (.inl why) ∧ NoChoices src kind
 
-theorem read_choices_spec (src : Slice U8) (kind : file.FileKind) (depth : Usize)
+def Accepted (src : Source) (kind : file.FileKind) (depth : Nat) :
+    core.result.Result file_reparse.Selected Failure → Prop
+  | .Err error => ChoicePost src kind depth (.Err error)
+  | .Ok selected => ∃ f, Full.parseFile src kind.spec = .ok f ∧ selected.Valid src kind f
+
+theorem accepted_spec (src : Slice U8) (kind : file.FileKind) (depth : Usize)
     (h32 : U32.max < Usize.max) :
-    read_choices src kind depth ⦃ r => ChoicePost (specSource src) kind depth.val r ⦄ := by
-  rw [read_choices]
+    accepted src kind depth ⦃ r => Accepted (specSource src) kind depth.val r ⦄ := by
+  rw [accepted]
   apply WP.spec_bind (file_reparse.read_selected_spec src kind depth h32)
   intro result read
   cases result with
@@ -48,11 +53,23 @@ theorem read_choices_spec (src : Slice U8) (kind : file.FileKind) (depth : Usize
           .error (.inr problem.view) := checked.symm
       exact ⟨rejected, Full.module_operations_error rejected⟩
     | none =>
-      have parsed : Full.parseFile (specSource src) kind.spec = .ok f := checked.symm
-      apply WP.spec_bind (file_module.parse_external_module_indicator_spec src selected valid parsed)
-      rintro ⟨label, id⟩ ⟨same, _⟩
-      step with parse_reparse_module_spec src selected valid parsed as ⟨plan, choice⟩
-      exact ⟨⟨f, parsed⟩, same, choice⟩
+      rw [WP.spec_ok]
+      exact ⟨f, checked.symm, valid⟩
+
+theorem read_choices_spec (src : Slice U8) (kind : file.FileKind) (depth : Usize)
+    (h32 : U32.max < Usize.max) :
+    read_choices src kind depth ⦃ r => ChoicePost (specSource src) kind depth.val r ⦄ := by
+  rw [read_choices]
+  apply WP.spec_bind (accepted_spec src kind depth h32)
+  intro result post
+  cases result with
+  | Err error => exact (WP.spec_ok _).mpr post
+  | Ok selected =>
+    obtain ⟨f, parsed, valid⟩ := post
+    apply WP.spec_bind (file_module.parse_external_module_indicator_spec src selected valid parsed)
+    rintro ⟨label, id⟩ ⟨same, _⟩
+    step with parse_reparse_module_spec src selected valid parsed as ⟨plan, choice⟩
+    exact ⟨⟨f, parsed⟩, same, choice⟩
 
 theorem ChoicePost.enough {src : Source} {kind : file.FileKind} {depth : Nat}
     {stage : dispatch.StageError} (h : ChoicePost src kind depth (.Err (.Parse stage)))
