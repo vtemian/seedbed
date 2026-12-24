@@ -20,18 +20,19 @@ theorem entered_spec {src : reader.Input} {s t : full.Parser} {head : Head} {lef
       trace.view log.entries = trace.view s.log.entries ++ (recorded head.owner label pos stop raw).observed →
       tail src {t with log} ⟨head, left⟩ ⦃ next u => post next u ⦄) :
     entered src t ⟨head, left⟩ ⦃ next u => post next u ⦄ := by
-  cases owner : head.owner with
+  obtain ⟨owner, saved, inner⟩ := head
+  cases owner with
   | Member =>
-    simp only [entered, owner, Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
+    simp [entered]
     apply go t.log ext
-    rw [owner, recorded, Initial.Derivation.observed_quiet _ _ _ _ _ (by decide) (by decide)]
-    exact seen
+    have quiet : (recorded .Member label pos stop raw).observed = raw.observed :=
+      Initial.Derivation.observed_quiet raw .member_expression label pos stop (by decide) (by decide)
+    exact seen.trans (congrArg (trace.view s.log.entries ++ ·) quiet.symm)
   | Left =>
-    simp only [entered, owner, ↓reduceIte, Std.bind_ok]
+    simp [entered]
     apply WP.spec_bind (full.signal ext seen seg positive .left label pos)
     rintro log ⟨more, observed⟩
     apply go log more
-    rw [owner]
     exact observed
 
 namespace Path

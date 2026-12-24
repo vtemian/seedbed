@@ -89,7 +89,7 @@ private theorem candidate_spec (src : reader.Input) (s t : full.Parser) (head : 
     have endBound := means.bounds.2
     rw [span] at endBound
     have le : head.inner.pos.val ≤ src.spec.bytes.length := (nodeRun_le hit).trans endBound
-    have lt := (nodeProgress c.target (by cases c <;> rfl) _ _ _ _ le hit).1
+    have lt := (nodeProgress c.target (by cases c <;> rfl) le hit).1
     simp only [hit, Initial.markReply, Initial.choiceReply]
     rw [Full.accessReply_hit rfl, resume, resume_member, after_head]
     apply entered_spec (ctx := ctx) c.label more tokens (nodeSegment le hit) lt
