@@ -35,7 +35,8 @@ theorem stop_spec (h : Ready src s t tail.head ctx scope kind pos first)
   rw [after_body, expression_eq, valid.head.own.target types ps v]
   cases eq : build types ps v with
   | expression f =>
-    simp only [expressionTarget, Std.bind_ok, ↓reduceIte, failed, WP.spec_ok]
+    simp only [expressionTarget, Std.bind_ok, ↓reduceIte, failed]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨h.ext, rfl⟩
   | declaration f =>
     simp only [expressionTarget, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, endReply]

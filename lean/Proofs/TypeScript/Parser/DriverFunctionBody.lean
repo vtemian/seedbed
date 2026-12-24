@@ -38,7 +38,8 @@ theorem body_spec (h : Ready src s t tail.head ctx scope kind pos first)
         rw [post.2]
         exact stop_spec (h.move more post.1) current resolved hi
       all_goals
-        simp only [after_body, WP.spec_ok]
+        simp only [after_body]
+        erw [WP.spec_ok]
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact post
