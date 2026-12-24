@@ -1,10 +1,11 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Prediction use Parentheses, start, peel, Argument, Nth
-from Rattle.seedbed_typescript.specs.TokenDomain use Kind, read, current
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, read, current, after
 from Rattle.seedbed_typescript.specs.DepthRoom use State
 from Rattle.seedbed_typescript.specs.ArgumentsAt 256 use argument as unique
-from Rattle.seedbed_typescript.specs.ArgumentPrediction use total, bound
+from Rattle.seedbed_typescript.specs.ArgumentPrediction use total, bound, Room, choose
+from Rattle.seedbed_typescript.specs.Grammar use Skip
 from Rattle.seedbed_typescript.specs.ConstraintRules use ExpressionBound
 from Rattle.seedbed_typescript.specs.CompilerOperators use YieldToken, YieldImport
 use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
@@ -88,17 +89,27 @@ constraint {a = a} d h =
           | inr imp ↦ absurd (grind only (absent, imp.0))
         ])
 
-pub fallback : {cap : ℕ} {a : Parser} {answer : Bool} →
-    State a → (ExpressionBound cap a answer ↔ Branch a answer)
-fallback {cap} {a} {answer} s =
-    let d = bound cap a s in
-    let h = current s.0 in
+branches : {cap : ℕ} {a : Parser} {answer : Bool} →
+    Kind a.token.kind → ((flag : Bool) × ExpressionBound cap a flag) →
+    (ExpressionBound cap a answer ↔ Branch a answer)
+branches {cap} {answer = answer} h d =
     (λ arg. constraint {cap = cap} arg h, λ test.
         let same : d.0 ≡ answer = grind only (test, constraint {cap = cap} d.1 h) in
         rw (← same) d.1)
+
+pub fallback : {cap : ℕ} {a : Parser} {answer : Bool} →
+    State a → (ExpressionBound cap a answer ↔ Branch a answer)
+fallback {cap} {a} s = branches {cap = cap} (current s.0) (bound cap a s)
 
 abbrev pub ArgumentChoice : Parser → Bool → Type 0
 ArgumentChoice a answer = Kind a.token.kind → Test a answer
 
 abbrev pub ConstraintChoice : Parser → Bool → Type 0
 ConstraintChoice a answer = Kind a.token.kind → Branch a answer
+
+pub skipped : {a b : Parser} → Skip a b → Room b
+skipped d k = grind only (k, d.0.0, d.1)
+
+pub next : {cap : ℕ} {a b : Parser} {answer : Bool} →
+    Skip a b → (ExpressionBound cap b answer ↔ Branch b answer)
+next {cap} {a} {b} s = branches {cap = cap} (after {a = a} s) (choose cap b (skipped {a = a} s))

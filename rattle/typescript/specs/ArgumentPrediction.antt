@@ -24,10 +24,21 @@ peeling (suc n) a t pre le width bound =
               (λ k. grind only (sig.1, sig.4.0, k)) (grind only (bound, width left, sig.0))
     ]
 
-pub total : (a : Parser) → State a → (answer : Bool) × Argument a answer
-total a cur =
-    let t = peeling (suc (length a.source.now)) a a.token start cur.0.2
-        (λ k. cur.0.4 (grind only (k))) (grind only (cur.0.2)) in
+abbrev pub Room : Parser → Type 0
+Room a = a.token.kind ≡ 21 → a.token.start < a.token.end × a.token.end ≤ length a.source.now
+
+last : (a : Parser) → Room a → (u : Token) × Parentheses a u × ¬ (u.kind ≡ 21)
+last a cur =
+    let cases : (a.token.kind ≡ 21) ⊎ ¬ (a.token.kind ≡ 21) = grind in
+    elim cases [
+      | inr n ↦ (a.token, start, n)
+      | inl k ↦ peeling (suc (length a.source.now)) a a.token start (cur k).1
+          (λ _. (cur k).0) (grind only (cur k))
+    ]
+
+test : (a : Parser) → Room a → (answer : Bool) × Argument a answer
+test a cur =
+    let t = last a cur in
     let k = t.0.kind in
     let cases : (k ≡ 41) ⊎ ¬ (k ≡ 41) = grind only (t.2) in
     elim cases [
@@ -44,12 +55,21 @@ total a cur =
           (d.0, (t.0, t.1, (t.2, λ bad. absurd (other bad), λ _. d.1)))
     ]
 
-pub bound : (cap : ℕ) (a : Parser) → State a → (answer : Bool) × ExpressionBound cap a answer
-bound cap a cur =
+room : (a : Parser) → State a → Room a
+room _ cur k = (cur.0.4 (grind only (k)), cur.0.2)
+
+pub total : (a : Parser) → State a → (answer : Bool) × Argument a answer
+total a cur = test a (room a cur)
+
+pub choose : (cap : ℕ) (a : Parser) → Room a → (answer : Bool) × ExpressionBound cap a answer
+choose cap a cur =
     let k = a.token.kind in
-    let typed = total a cur in
+    let typed = test a cur in
     let operator = 0 < precedence k × ¬ (a.no_in ≡ true × k ≡ 103) in
     let starter = (k ≡ 21) ⊎ (46 ≤ k × k ≤ 47) ⊎ (k ≡ 55) ⊎ (k ≡ 60) ⊎ (k ≡ 69) ⊎
         (k ≡ 81) ⊎ (k ≡ 86) ⊎ (k ≡ 91) ⊎ (k ≡ 108) ⊎ (k ≡ 127) ⊎ (k ≡ 135) in
-    let d = flag (typed.0 ≡ false × (operator ⊎ starter)) (grind only (cur.0.2)) in
+    let d = flag (typed.0 ≡ false × (operator ⊎ starter)) (grind) in
     (d.0, (typed.0, typed.1, d.1))
+
+pub bound : (cap : ℕ) (a : Parser) → State a → (answer : Bool) × ExpressionBound cap a answer
+bound cap a cur = choose cap a (room a cur)
