@@ -21,8 +21,12 @@ private theorem round_trip (how : Full.SourceKey.Spelling) : (spelling how).view
   cases how <;> rfl
 
 private def by_route (src : Slice U8) (s : text.Span) : Route → Result Direct
-  | .text mode => do return .Public (← check_keys.read src s (spelling mode))
-  | .privateName => do return .Private (← check_keys.read src s .Private)
+  | .text mode => do
+    let x ← check_keys.read src s (spelling mode)
+    ok (.Public x)
+  | .privateName => do
+    let x ← check_keys.read src s .Private
+    ok (.Private x)
   | .numeric => ok .Numeric
   | .computed => ok .Computed
   | .missing => ok (.Public none)
