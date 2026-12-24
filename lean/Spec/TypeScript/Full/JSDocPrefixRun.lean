@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ConstituentRun
 import Spec.TypeScript.Full.JSDocTypeEval
 
@@ -20,8 +23,8 @@ def docFinish (ctx : Context) (pos : Nat) (question : Bool) (t : Token)
     .hit (Node.jsdocPrefix ctx question t.span.start value) stop
       ⟨t :: tr.tokens, ⟨rule, label, pos, stop⟩ :: tr.marks⟩
 
-def docBangChild (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+def docBangChild (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value) : Reply Node :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if bangReferenceName t.kind then
@@ -30,17 +33,17 @@ def docBangChild (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) 
 
 def docQuestionHole (k : TokenKind) : Bool := k == .rightBracket || k == .colon
 
-def docQuestionChild (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) : Reply Node :=
+def docQuestionChild (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value) : Reply Node :=
   if ctx.flags.typeProbe then
-    match scan src pos .normal ctx.mode with
+    match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
     | .error e => .fail (.lexical e)
     | .ok t => if docQuestionHole t.kind then .hit (Node.missingType ctx pos) pos {}
       else call .type ctx pos
   else call .type ctx pos
 
-def docQuestionAfter (src : Source) (ctx : Context) (pos : Nat) (t : Token)
+def docQuestionAfter (src : Read.Input) (ctx : Context) (pos : Nat) (t : Token)
     (call : Call Value) : Reply Node :=
-  match scan src t.span.stop .typeDelimiter ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .typeDelimiter with
   | .error e => .fail (.lexical e)
   | .ok next =>
     if unknownBoundary next.kind then
@@ -48,11 +51,11 @@ def docQuestionAfter (src : Source) (ctx : Context) (pos : Nat) (t : Token)
         ⟨[t], [⟨.jsdoc_question_type, "unknown", pos, t.span.stop⟩]⟩
     else docFinish ctx pos true t (docQuestionChild src ctx t.span.stop call)
 
-def docPrefixReply (src : Source) (ctx : Context) (pos : Nat) (question : Bool)
+def docPrefixReply (src : Read.Input) (ctx : Context) (pos : Nat) (question : Bool)
     (call : Call Value) : Reply Node :=
   let goal := if question then Goal.typeDelimiter else .normal
   let opener := if question then TokenKind.question else .bang
-  match scan src pos goal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos goal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = opener then
@@ -61,31 +64,31 @@ def docPrefixReply (src : Source) (ctx : Context) (pos : Nat) (question : Bool)
         (docBangChild src ctx t.span.stop call))
     else .fail .miss
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
 
 private theorem bangChild :
-    eval src call ctx pos bangOperand = constituentReply src ctx pos .intersection
+    Doc.eval src.entry src.bytes call ctx pos bangOperand = constituentReply src ctx pos .intersection
       (docBangChild src ctx pos call) := by
-  rw [bangOperand, eval_constituentReply, docBangChild, eval_choice]
-  simp only [eval]
-  cases scan src pos .normal ctx.mode with
+  rw [bangOperand, eval_constituentReply (src := src), docBangChild, Doc.eval_choice]
+  simp only [Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     cases hk : bangReferenceName t.kind <;> cases ht : call .type_reference ctx pos <;>
       simp [hk, ht, choiceReply, Derivation.append]
 
 theorem eval_docBang :
-    eval src call ctx pos jsdocNonNullableType = docPrefixReply src ctx pos false call := by
-  rw [jsdocNonNullableType, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval, tok, eval]
+    Doc.eval src.entry src.bytes call ctx pos jsdocNonNullableType = docPrefixReply src ctx pos false call := by
+  rw [jsdocNonNullableType, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext, Doc.eval, tok, Doc.eval]
   simp only [docPrefixReply, Bool.false_eq_true, ↓reduceIte]
-  cases scan src pos .normal ctx.mode with
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = .bang
     case neg => simp [hk, markReply]
     have he : t.kind ≠ .eof := by rw [hk]; decide
     simp only [ite_eq_left (And.intro hk he), ite_eq_left hk]
-    rw [eval_cut, bangChild, docFinish]
+    rw [Doc.eval_cut, bangChild, docFinish]
     cases cutReply t.span.stop (constituentReply src ctx t.span.stop .intersection
       (docBangChild src ctx t.span.stop call)) <;> rfl
 
@@ -94,16 +97,16 @@ private def operand : Body .jsdoc_question_type Node :=
     t.kind == .rightBracket || t.kind == .colon) (.peek .normal))) (.ref .type)
 
 private theorem questionChild :
-    eval src call ctx pos operand = docQuestionChild src ctx pos call := by
-  rw [operand, eval_choice, eval_ref, docQuestionChild]
+    Doc.eval src.entry src.bytes call ctx pos operand = docQuestionChild src ctx pos call := by
+  rw [operand, Doc.eval_choice, Doc.eval_ref, docQuestionChild]
   cases hp : ctx.flags.typeProbe with
-  | false => simp [missingTypeAt, eval, hp, choiceReply]
+  | false => simp [missingTypeAt, Doc.eval, hp, choiceReply]
   | true =>
-    cases hs : scan src pos .normal ctx.mode with
-    | error => simp [missingTypeAt, eval, hp, hs, choiceReply]
+    cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
+    | error => simp [missingTypeAt, Doc.eval, hp, hs, choiceReply]
     | ok t =>
       cases hk : docQuestionHole t.kind <;>
-        simp only [missingTypeAt, eval, hp, hs, ← show docQuestionHole t.kind =
+        simp only [missingTypeAt, Doc.eval, hp, hs, ← show docQuestionHole t.kind =
           (t.kind == .rightBracket || t.kind == .colon) by rfl, hk, ↓reduceIte] <;> rfl
 
 private def token : Body .jsdoc_question_type Token := .tok .typeDelimiter .question
@@ -119,21 +122,21 @@ private def nullable : Body .jsdoc_question_type Node :=
     (.seq token (.cut operand)))
 
 theorem eval_docQuestion :
-    eval src call ctx pos jsdocQuestionType = docPrefixReply src ctx pos true call := by
-  change eval src call ctx pos (.choice unknown nullable) = _
-  rw [eval_choice, unknown, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval,
-    nullable, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval]
-  simp only [docPrefixReply, ↓reduceIte, token, eval_cut, questionChild]
-  rw [eval]
-  cases hs : scan src pos .typeDelimiter ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos jsdocQuestionType = docPrefixReply src ctx pos true call := by
+  change Doc.eval src.entry src.bytes call ctx pos (.choice unknown nullable) = _
+  rw [Doc.eval_choice, unknown, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext, Doc.eval,
+    nullable, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext, Doc.eval]
+  simp only [docPrefixReply, ↓reduceIte, token, Doc.eval_cut, questionChild]
+  rw [Doc.eval]
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .typeDelimiter with
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = .question
     case neg => simp [hk, markReply, choiceReply]
     have he : t.kind ≠ .eof := by rw [hk]; decide
     simp only [ite_eq_left (And.intro hk he), ite_eq_left hk, docQuestionAfter]
-    rw [eval, eval]
-    cases scan src t.span.stop .typeDelimiter ctx.mode with
+    rw [Doc.eval, Doc.eval]
+    cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .typeDelimiter with
     | error => rfl
     | ok next =>
       simp only
@@ -144,16 +147,16 @@ theorem eval_docQuestion :
         cases cutReply t.span.stop (docQuestionChild src ctx t.span.stop call) <;> rfl
 
 theorem run_incremental_jsdoc_question_type (d : Nat) (on : extra .jsdoc_question_type = true) :
-    run (incremental extra) src (d + 1) .jsdoc_question_type ctx pos =
-      docPrefixReply src ctx pos true (run (incremental extra) src d) := by
-  rw [run, incremental_step (body := jsdocQuestionType) on rfl]
-  exact eval_docQuestion (call := run (incremental extra) src d)
+    Read.run (incremental extra) src (d + 1) .jsdoc_question_type ctx pos =
+      docPrefixReply src ctx pos true (Read.run (incremental extra) src d) := by
+  rw [Read.incremental_step (body := jsdocQuestionType) on rfl (by decide), Read.eval]
+  exact eval_docQuestion (src := src) (call := Read.run (incremental extra) src d)
 
 theorem run_incremental_jsdoc_non_nullable_type (d : Nat)
     (on : extra .jsdoc_non_nullable_type = true) :
-    run (incremental extra) src (d + 1) .jsdoc_non_nullable_type ctx pos =
-      docPrefixReply src ctx pos false (run (incremental extra) src d) := by
-  rw [run, incremental_step (body := jsdocNonNullableType) on rfl]
-  exact eval_docBang (call := run (incremental extra) src d)
+    Read.run (incremental extra) src (d + 1) .jsdoc_non_nullable_type ctx pos =
+      docPrefixReply src ctx pos false (Read.run (incremental extra) src d) := by
+  rw [Read.incremental_step (body := jsdocNonNullableType) on rfl (by decide), Read.eval]
+  exact eval_docBang (src := src) (call := Read.run (incremental extra) src d)
 
 end Spec.TypeScript.Full

@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.TypeSeriesEval
 
 namespace Spec.TypeScript.Full
@@ -62,25 +64,25 @@ theorem jsdocQuestionType_hit (strict : ctx.flags.typeProbe = false)
       next hb => cases hg; exact ⟨t, next, hs, hk, hn, by rw [hb]; exact ⟨rfl, rfl, rfl⟩⟩
       · contradiction
 
-theorem jsdocNonNullableType_hit (strict : ctx.flags.typeProbe = false)
-    (hit : eval src call ctx pos jsdocNonNullableType = .hit value stop tr) :
-    ∃ t next n inner, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .bang ∧
-      scan src t.span.stop .normal ctx.mode = .ok next ∧
+theorem jsdocNonNullableType_hit {src : Read.Input} (strict : ctx.flags.typeProbe = false)
+    (hit : Doc.eval src.entry src.bytes call ctx pos jsdocNonNullableType = .hit value stop tr) :
+    ∃ t next n inner, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧ t.kind = .bang ∧
+      Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .normal = .ok next ∧
       choiceReply (if bangReferenceName next.kind then call .type_reference ctx t.span.stop
         else .fail .miss) (call .primary_type ctx t.span.stop) = .hit n stop inner ∧
       value = Node.inContext ctx ⟨t.span.start, n.span.stop⟩ .jSDocNonNullableType
         (.child n (.flag false .nil)) ∧
       tr = ⟨t :: inner.tokens, ⟨.jsdoc_non_nullable_type, "bang", pos, stop⟩ :: inner.marks⟩ := by
-  obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨t, n⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp h
-  obtain ⟨_, _, inner, ht, hc, rfl⟩ := eval_seq_hit.mp hp
-  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit ht
-  simp only [eval_cut_hit, bangOperand, eval_choice, missingConstituent_strict strict] at hc
-  cases hn : scan src t.span.stop .normal ctx.mode with
-  | error => simp [choiceReply, eval, hn] at hc
+  obtain ⟨_, _, h, rfl⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨t, n⟩, hp, rfl⟩ := Doc.eval_mapWithContext_hit.mp h
+  obtain ⟨_, _, inner, ht, hc, rfl⟩ := Doc.eval_seq_hit.mp hp
+  obtain ⟨hs, hk, rfl, rfl⟩ := Read.normalToken_hit ht
+  simp only [Doc.eval_cut_hit, bangOperand, Doc.eval_choice, missingConstituent_strict strict] at hc
+  cases hn : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .normal with
+  | error => simp [choiceReply, Doc.eval, hn] at hc
   | ok next =>
     refine ⟨t, next, n, inner, hs, hk, hn, ?_, rfl, rfl⟩
     cases hb : bangReferenceName next.kind <;> cases hr : call .type_reference ctx t.span.stop <;>
-      simpa [eval, hn, hb, hr, choiceReply, Derivation.append] using hc
+      simpa [Doc.eval, hn, hb, hr, choiceReply, Derivation.append] using hc
 
 end Spec.TypeScript.Full
