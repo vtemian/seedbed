@@ -20,21 +20,6 @@ set_option maxRecDepth 2048
 
 namespace seedbed_typescript
 
-/-- [seedbed_typescript::check::CheckError]
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 9:0-13:1
-    Visibility: public -/
-@[discriminant isize]
-inductive check.CheckError where
-| DuplicateJsxAttribute : Std.Usize → check.CheckError
-| InvalidTree : check.CheckError
-| InvalidSpan : check.CheckError
-
-/-- [seedbed_typescript::tree::NodeId]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 18:0-18:25
-    Visibility: public -/
-@[reducible]
-def tree.NodeId := Std.Usize
-
 /-- [seedbed_typescript::text::Span]
     Source: 'crates/seedbed_typescript/src/text.rs', lines 2:0-5:1
     Visibility: public -/
@@ -42,251 +27,18 @@ structure text.Span where
   start : Std.Usize
   stop : Std.Usize
 
-/-- [seedbed_typescript::tree::Items]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 20:0-24:1
-    Visibility: public -/
-structure tree.Items where
-  span : text.Span
-  values : alloc.vec.Vec tree.NodeId
-  trailing_comma : Bool
+/-- [seedbed_typescript::check::attribute::key::Key]
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 6:0-9:1 -/
+structure check.attribute.key.Key where
+  first : text.Span
+  second : Option text.Span
 
-/-- [seedbed_typescript::token::TokenKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 41:0-201:1
+/-- [seedbed_typescript::source::ByteStep]
+    Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
     Visibility: public -/
-@[discriminant isize]
-inductive token.TokenKind where
-| Identifier : token.TokenKind
-| PrivateIdentifier : token.TokenKind
-| NumericLiteral : token.TokenKind
-| BigIntLiteral : token.TokenKind
-| StringLiteral : token.TokenKind
-| Regex : token.TokenKind
-| KwBreak : token.TokenKind
-| KwCase : token.TokenKind
-| KwCatch : token.TokenKind
-| KwClass : token.TokenKind
-| KwConst : token.TokenKind
-| KwContinue : token.TokenKind
-| KwDebugger : token.TokenKind
-| KwDefault : token.TokenKind
-| KwDelete : token.TokenKind
-| KwDo : token.TokenKind
-| KwElse : token.TokenKind
-| KwEnum : token.TokenKind
-| KwExport : token.TokenKind
-| KwExtends : token.TokenKind
-| KwFalse : token.TokenKind
-| KwFinally : token.TokenKind
-| KwFor : token.TokenKind
-| KwFunction : token.TokenKind
-| KwIf : token.TokenKind
-| KwImport : token.TokenKind
-| KwIn : token.TokenKind
-| KwInstanceof : token.TokenKind
-| KwNew : token.TokenKind
-| KwNull : token.TokenKind
-| KwReturn : token.TokenKind
-| KwSuper : token.TokenKind
-| KwSwitch : token.TokenKind
-| KwThis : token.TokenKind
-| KwThrow : token.TokenKind
-| KwTrue : token.TokenKind
-| KwTry : token.TokenKind
-| KwTypeof : token.TokenKind
-| KwVar : token.TokenKind
-| KwVoid : token.TokenKind
-| KwWhile : token.TokenKind
-| KwWith : token.TokenKind
-| KwImplements : token.TokenKind
-| KwInterface : token.TokenKind
-| KwLet : token.TokenKind
-| KwPackage : token.TokenKind
-| KwPrivate : token.TokenKind
-| KwProtected : token.TokenKind
-| KwPublic : token.TokenKind
-| KwStatic : token.TokenKind
-| KwYield : token.TokenKind
-| KwAbstract : token.TokenKind
-| KwAccessor : token.TokenKind
-| KwAs : token.TokenKind
-| KwAsserts : token.TokenKind
-| KwAssert : token.TokenKind
-| KwAny : token.TokenKind
-| KwAsync : token.TokenKind
-| KwAwait : token.TokenKind
-| KwBoolean : token.TokenKind
-| KwConstructor : token.TokenKind
-| KwDeclare : token.TokenKind
-| KwGet : token.TokenKind
-| KwInfer : token.TokenKind
-| KwIntrinsic : token.TokenKind
-| KwIs : token.TokenKind
-| KwKeyof : token.TokenKind
-| KwModule : token.TokenKind
-| KwNamespace : token.TokenKind
-| KwNever : token.TokenKind
-| KwOut : token.TokenKind
-| KwReadonly : token.TokenKind
-| KwRequire : token.TokenKind
-| KwNumber : token.TokenKind
-| KwObject : token.TokenKind
-| KwSatisfies : token.TokenKind
-| KwSet : token.TokenKind
-| KwString : token.TokenKind
-| KwSymbol : token.TokenKind
-| KwType : token.TokenKind
-| KwUndefined : token.TokenKind
-| KwUnique : token.TokenKind
-| KwUnknown : token.TokenKind
-| KwUsing : token.TokenKind
-| KwFrom : token.TokenKind
-| KwGlobal : token.TokenKind
-| KwBigint : token.TokenKind
-| KwOverride : token.TokenKind
-| KwOf : token.TokenKind
-| KwDefer : token.TokenKind
-| LeftParen : token.TokenKind
-| RightParen : token.TokenKind
-| LeftBrace : token.TokenKind
-| RightBrace : token.TokenKind
-| LeftBracket : token.TokenKind
-| RightBracket : token.TokenKind
-| Comma : token.TokenKind
-| Colon : token.TokenKind
-| Semicolon : token.TokenKind
-| Dot : token.TokenKind
-| Ellipsis : token.TokenKind
-| Question : token.TokenKind
-| QuestionDot : token.TokenKind
-| At : token.TokenKind
-| Backtick : token.TokenKind
-| Hash : token.TokenKind
-| Less : token.TokenKind
-| LessSlash : token.TokenKind
-| Greater : token.TokenKind
-| LessEqual : token.TokenKind
-| GreaterEqual : token.TokenKind
-| EqualEqual : token.TokenKind
-| NotEqual : token.TokenKind
-| StrictEqual : token.TokenKind
-| StrictNotEqual : token.TokenKind
-| Arrow : token.TokenKind
-| Plus : token.TokenKind
-| Minus : token.TokenKind
-| Star : token.TokenKind
-| Power : token.TokenKind
-| Slash : token.TokenKind
-| Percent : token.TokenKind
-| Increment : token.TokenKind
-| Decrement : token.TokenKind
-| LeftShift : token.TokenKind
-| RightShift : token.TokenKind
-| UnsignedRightShift : token.TokenKind
-| Ampersand : token.TokenKind
-| Bar : token.TokenKind
-| Caret : token.TokenKind
-| Bang : token.TokenKind
-| Tilde : token.TokenKind
-| LogicalAnd : token.TokenKind
-| LogicalOr : token.TokenKind
-| Nullish : token.TokenKind
-| Equal : token.TokenKind
-| PlusAssign : token.TokenKind
-| MinusAssign : token.TokenKind
-| StarAssign : token.TokenKind
-| PowerAssign : token.TokenKind
-| SlashAssign : token.TokenKind
-| PercentAssign : token.TokenKind
-| LeftShiftAssign : token.TokenKind
-| RightShiftAssign : token.TokenKind
-| UnsignedRightShiftAssign : token.TokenKind
-| AmpersandAssign : token.TokenKind
-| BarAssign : token.TokenKind
-| CaretAssign : token.TokenKind
-| LogicalAndAssign : token.TokenKind
-| LogicalOrAssign : token.TokenKind
-| NullishAssign : token.TokenKind
-| NoSubstitutionTemplateLiteral : token.TokenKind
-| TemplateHead : token.TokenKind
-| TemplateMiddle : token.TokenKind
-| TemplateTail : token.TokenKind
-| JsxText : token.TokenKind
-| JsxTextAllWhiteSpaces : token.TokenKind
-| JsdocNamepath : token.TokenKind
-| Eof : token.TokenKind
-
-/-- [seedbed_typescript::tree::NodeKind]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 26:0-111:1
-    Visibility: public -/
-@[discriminant isize]
-inductive tree.NodeKind where
-| Identifier : tree.NodeKind
-| NumberKeyword : tree.NodeKind
-| ThisKeyword : tree.NodeKind
-| TypeReference : tree.NodeId → Option tree.Items → tree.NodeKind
-| TypeParameter : tree.NodeId → tree.NodeKind
-| Parameter : tree.NodeId → Option tree.NodeId → tree.NodeKind
-| NumericLiteral : tree.NodeKind
-| BigIntLiteral : tree.NodeKind
-| StringLiteral : tree.NodeKind
-| RegularExpressionLiteral : tree.NodeKind
-| ParenthesizedExpression : tree.NodeId → tree.NodeKind
-| SlashToken : tree.NodeKind
-| GreaterThanGreaterThanToken : tree.NodeKind
-| EqualsGreaterThanToken : tree.NodeKind
-| BinaryExpression :
-  tree.NodeId →
-  tree.NodeId →
-  tree.NodeId →
-  tree.NodeKind
-| PropertyAccessExpression : tree.NodeId → tree.NodeId → tree.NodeKind
-| CallExpression :
-  tree.NodeId →
-  Option tree.Items →
-  tree.Items →
-  tree.NodeKind
-| ArrowFunction :
-  tree.Items →
-  tree.Items →
-  tree.NodeId →
-  tree.NodeId →
-  tree.NodeKind
-| JsxSelfClosingElement :
-  tree.NodeId →
-  Option tree.Items →
-  tree.NodeId →
-  tree.NodeKind
-| JsxAttributes : tree.Items → tree.NodeKind
-| JsxAttribute : tree.NodeId → tree.NodeId → tree.NodeKind
-| JsxExpression : tree.NodeId → tree.NodeKind
-| SourceFile : tree.Items → tree.NodeId → tree.NodeKind
-| EndOfFileToken : tree.NodeKind
-| VariableStatement : tree.NodeId → tree.NodeKind
-| VariableDeclarationList : token.TokenKind → tree.Items → tree.NodeKind
-| VariableDeclaration :
-  tree.NodeId →
-  Option tree.NodeId →
-  tree.NodeId →
-  tree.NodeKind
-| ExpressionStatement : tree.NodeId → tree.NodeKind
-| IfStatement :
-  tree.NodeId →
-  tree.NodeId →
-  Option tree.NodeId →
-  tree.NodeKind
-
-/-- [seedbed_typescript::tree::Node]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 113:0-116:1
-    Visibility: public -/
-structure tree.Node where
-  span : text.Span
-  kind : tree.NodeKind
-
-/-- [seedbed_typescript::tree::Arena]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 118:0-120:1
-    Visibility: public -/
-structure tree.Arena where
-  nodes : alloc.vec.Vec tree.Node
+structure source.ByteStep where
+  value : Std.U8
+  next : Std.Usize
 
 /-- [seedbed_typescript::parser::full::check_view::Tag]
     Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 12:0-254:1
@@ -542,6 +294,171 @@ structure token.TokenFlags where
   fixed : Bool
   braced : Bool
 
+/-- [seedbed_typescript::token::TokenKind]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 41:0-201:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.TokenKind where
+| Identifier : token.TokenKind
+| PrivateIdentifier : token.TokenKind
+| NumericLiteral : token.TokenKind
+| BigIntLiteral : token.TokenKind
+| StringLiteral : token.TokenKind
+| Regex : token.TokenKind
+| KwBreak : token.TokenKind
+| KwCase : token.TokenKind
+| KwCatch : token.TokenKind
+| KwClass : token.TokenKind
+| KwConst : token.TokenKind
+| KwContinue : token.TokenKind
+| KwDebugger : token.TokenKind
+| KwDefault : token.TokenKind
+| KwDelete : token.TokenKind
+| KwDo : token.TokenKind
+| KwElse : token.TokenKind
+| KwEnum : token.TokenKind
+| KwExport : token.TokenKind
+| KwExtends : token.TokenKind
+| KwFalse : token.TokenKind
+| KwFinally : token.TokenKind
+| KwFor : token.TokenKind
+| KwFunction : token.TokenKind
+| KwIf : token.TokenKind
+| KwImport : token.TokenKind
+| KwIn : token.TokenKind
+| KwInstanceof : token.TokenKind
+| KwNew : token.TokenKind
+| KwNull : token.TokenKind
+| KwReturn : token.TokenKind
+| KwSuper : token.TokenKind
+| KwSwitch : token.TokenKind
+| KwThis : token.TokenKind
+| KwThrow : token.TokenKind
+| KwTrue : token.TokenKind
+| KwTry : token.TokenKind
+| KwTypeof : token.TokenKind
+| KwVar : token.TokenKind
+| KwVoid : token.TokenKind
+| KwWhile : token.TokenKind
+| KwWith : token.TokenKind
+| KwImplements : token.TokenKind
+| KwInterface : token.TokenKind
+| KwLet : token.TokenKind
+| KwPackage : token.TokenKind
+| KwPrivate : token.TokenKind
+| KwProtected : token.TokenKind
+| KwPublic : token.TokenKind
+| KwStatic : token.TokenKind
+| KwYield : token.TokenKind
+| KwAbstract : token.TokenKind
+| KwAccessor : token.TokenKind
+| KwAs : token.TokenKind
+| KwAsserts : token.TokenKind
+| KwAssert : token.TokenKind
+| KwAny : token.TokenKind
+| KwAsync : token.TokenKind
+| KwAwait : token.TokenKind
+| KwBoolean : token.TokenKind
+| KwConstructor : token.TokenKind
+| KwDeclare : token.TokenKind
+| KwGet : token.TokenKind
+| KwInfer : token.TokenKind
+| KwIntrinsic : token.TokenKind
+| KwIs : token.TokenKind
+| KwKeyof : token.TokenKind
+| KwModule : token.TokenKind
+| KwNamespace : token.TokenKind
+| KwNever : token.TokenKind
+| KwOut : token.TokenKind
+| KwReadonly : token.TokenKind
+| KwRequire : token.TokenKind
+| KwNumber : token.TokenKind
+| KwObject : token.TokenKind
+| KwSatisfies : token.TokenKind
+| KwSet : token.TokenKind
+| KwString : token.TokenKind
+| KwSymbol : token.TokenKind
+| KwType : token.TokenKind
+| KwUndefined : token.TokenKind
+| KwUnique : token.TokenKind
+| KwUnknown : token.TokenKind
+| KwUsing : token.TokenKind
+| KwFrom : token.TokenKind
+| KwGlobal : token.TokenKind
+| KwBigint : token.TokenKind
+| KwOverride : token.TokenKind
+| KwOf : token.TokenKind
+| KwDefer : token.TokenKind
+| LeftParen : token.TokenKind
+| RightParen : token.TokenKind
+| LeftBrace : token.TokenKind
+| RightBrace : token.TokenKind
+| LeftBracket : token.TokenKind
+| RightBracket : token.TokenKind
+| Comma : token.TokenKind
+| Colon : token.TokenKind
+| Semicolon : token.TokenKind
+| Dot : token.TokenKind
+| Ellipsis : token.TokenKind
+| Question : token.TokenKind
+| QuestionDot : token.TokenKind
+| At : token.TokenKind
+| Backtick : token.TokenKind
+| Hash : token.TokenKind
+| Less : token.TokenKind
+| LessSlash : token.TokenKind
+| Greater : token.TokenKind
+| LessEqual : token.TokenKind
+| GreaterEqual : token.TokenKind
+| EqualEqual : token.TokenKind
+| NotEqual : token.TokenKind
+| StrictEqual : token.TokenKind
+| StrictNotEqual : token.TokenKind
+| Arrow : token.TokenKind
+| Plus : token.TokenKind
+| Minus : token.TokenKind
+| Star : token.TokenKind
+| Power : token.TokenKind
+| Slash : token.TokenKind
+| Percent : token.TokenKind
+| Increment : token.TokenKind
+| Decrement : token.TokenKind
+| LeftShift : token.TokenKind
+| RightShift : token.TokenKind
+| UnsignedRightShift : token.TokenKind
+| Ampersand : token.TokenKind
+| Bar : token.TokenKind
+| Caret : token.TokenKind
+| Bang : token.TokenKind
+| Tilde : token.TokenKind
+| LogicalAnd : token.TokenKind
+| LogicalOr : token.TokenKind
+| Nullish : token.TokenKind
+| Equal : token.TokenKind
+| PlusAssign : token.TokenKind
+| MinusAssign : token.TokenKind
+| StarAssign : token.TokenKind
+| PowerAssign : token.TokenKind
+| SlashAssign : token.TokenKind
+| PercentAssign : token.TokenKind
+| LeftShiftAssign : token.TokenKind
+| RightShiftAssign : token.TokenKind
+| UnsignedRightShiftAssign : token.TokenKind
+| AmpersandAssign : token.TokenKind
+| BarAssign : token.TokenKind
+| CaretAssign : token.TokenKind
+| LogicalAndAssign : token.TokenKind
+| LogicalOrAssign : token.TokenKind
+| NullishAssign : token.TokenKind
+| NoSubstitutionTemplateLiteral : token.TokenKind
+| TemplateHead : token.TokenKind
+| TemplateMiddle : token.TokenKind
+| TemplateTail : token.TokenKind
+| JsxText : token.TokenKind
+| JsxTextAllWhiteSpaces : token.TokenKind
+| JsdocNamepath : token.TokenKind
+| Eof : token.TokenKind
+
 /-- [seedbed_typescript::token::Goal]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 27:0-38:1
     Visibility: public -/
@@ -610,13 +527,13 @@ inductive token.Mode where
 | Tsx : token.Mode
 
 /-- [seedbed_typescript::parser::full::NodeId]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 157:0-157:25
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 158:0-158:25
     Visibility: public -/
 @[reducible]
 def parser.full.NodeId := Std.Usize
 
 /-- [seedbed_typescript::parser::full::Items]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 165:0-169:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 166:0-170:1
     Visibility: public -/
 structure parser.full.Items where
   span : text.Span
@@ -624,7 +541,7 @@ structure parser.full.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::parser::full::ObjectBody]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 228:0-233:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 229:0-234:1
     Visibility: public -/
 structure parser.full.ObjectBody where
   types : Option parser.full.Items
@@ -633,7 +550,7 @@ structure parser.full.ObjectBody where
   body : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::full::ObjectField]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 222:0-226:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 223:0-227:1
     Visibility: public -/
 structure parser.full.ObjectField where
   «name» : parser.full.NodeId
@@ -641,7 +558,7 @@ structure parser.full.ObjectField where
   bang : Option text.Span
 
 /-- [seedbed_typescript::parser::full::FunctionFields]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 214:0-220:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 215:0-221:1
     Visibility: public -/
 structure parser.full.FunctionFields where
   star : Option text.Span
@@ -651,7 +568,7 @@ structure parser.full.FunctionFields where
   result : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::full::DeclarationKind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 206:0-212:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 207:0-213:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.DeclarationKind where
@@ -662,7 +579,7 @@ inductive parser.full.DeclarationKind where
 | AwaitUsing : parser.full.DeclarationKind
 
 /-- [seedbed_typescript::parser::full::Access]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 185:0-191:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 186:0-192:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Access where
@@ -676,7 +593,7 @@ inductive parser.full.Access where
 | NonNull : parser.full.Access
 
 /-- [seedbed_typescript::parser::full::TypeOperator]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 179:0-183:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 180:0-184:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.TypeOperator where
@@ -685,7 +602,7 @@ inductive parser.full.TypeOperator where
 | Readonly : parser.full.TypeOperator
 
 /-- [seedbed_typescript::parser::full::ImportPhase]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 172:0-176:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 173:0-177:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.ImportPhase where
@@ -694,7 +611,7 @@ inductive parser.full.ImportPhase where
 | Deferred : parser.full.ImportPhase
 
 /-- [seedbed_typescript::parser::full::Kind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 235:0-555:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 236:0-556:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Kind where
@@ -1254,7 +1171,7 @@ inductive parser.full.Kind where
   parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::JsxEntry]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 82:0-88:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 83:0-89:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.JsxEntry where
@@ -1265,7 +1182,7 @@ inductive parser.full.JsxEntry where
 | Parent : parser.full.NodeId → parser.full.JsxEntry
 
 /-- [seedbed_typescript::parser::full::ClassMemberFlags]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 75:0-79:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 76:0-80:1
     Visibility: public -/
 structure parser.full.ClassMemberFlags where
   is_async : Bool
@@ -1273,7 +1190,7 @@ structure parser.full.ClassMemberFlags where
   accessor : Bool
 
 /-- [seedbed_typescript::parser::full::Context]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 95:0-113:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 96:0-114:1
     Visibility: public -/
 structure parser.full.Context where
   ambient : Bool
@@ -1295,7 +1212,7 @@ structure parser.full.Context where
   class_member : Option parser.full.ClassMemberFlags
 
 /-- [seedbed_typescript::parser::full::Node]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 557:0-561:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 558:0-562:1
     Visibility: public -/
 structure parser.full.Node where
   span : text.Span
@@ -1303,7 +1220,7 @@ structure parser.full.Node where
   kind : parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Parser]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 569:0-573:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 570:0-574:1
     Visibility: public -/
 structure parser.full.Parser where
   mode : token.Mode
@@ -1429,53 +1346,95 @@ structure parser.full.check_view.Header where
   span : text.Span
   flags : parser.full.check_view.Flags
 
-/-- [seedbed_typescript::tree::Tree]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 11:0-15:1
-    Visibility: public -/
-structure tree.Tree where
-  root : tree.NodeId
-  arena : tree.Arena
-  log : trace.Trace
+/-- [seedbed_typescript::check::attribute::Entry]
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 56:0-60:1 -/
+structure check.attribute.Entry where
+  spelling : check.attribute.key.Key
+  span : text.Span
+  empty : Option text.Span
 
-/-- [seedbed_typescript::tree::children::Children]
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 4:0-8:1
+/-- [seedbed_typescript::parser::full::check_view::ListMeta]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 465:0-469:1
     Visibility: public -/
-structure tree.children.Children where
-  parent : tree.NodeId
-  field : Std.U8
-  index : Std.Usize
+structure parser.full.check_view.ListMeta where
+  span : text.Span
+  count : Std.Usize
+  trailing_comma : Bool
 
-/-- [seedbed_typescript::tree::walk::Walk]
-    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 12:0-16:1
+/-- [seedbed_typescript::check::dialect::Angle]
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 6:0-9:1 -/
+@[discriminant isize]
+inductive check.dialect.Angle where
+| Assertion : check.dialect.Angle
+| Arrow : check.dialect.Angle
+
+/-- [seedbed_typescript::check::dialect::Jsx]
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 59:0-63:1 -/
+structure check.dialect.Jsx where
+  duplicate : Option text.Span
+  empty : Option text.Span
+  comma : Option text.Span
+
+/-- [seedbed_typescript::parser::full::check_stack::Issue]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 75:0-78:1
     Visibility: public -/
-structure tree.walk.Walk where
-  start : Option tree.NodeId
-  path : alloc.vec.Vec tree.children.Children
+structure parser.full.check_stack.Issue where
+  priority : Std.Usize
+  span : text.Span
+
+/-- [seedbed_typescript::check::index::Report]
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 7:0-10:1 -/
+structure check.index.Report where
+  problem : Option parser.full.check_stack.Issue
+  comma : Option parser.full.check_stack.Issue
+
+/-- [seedbed_typescript::check::index::Policy]
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 12:0-15:1 -/
+@[discriminant isize]
+inductive check.index.Policy where
+| Owner : Bool → check.index.Policy
+| Parameter : check.index.Policy
+
+/-- [seedbed_typescript::parser::full::check_stack::Cursor]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 18:0-21:1
+    Visibility: public -/
+structure parser.full.check_stack.Cursor where
+  slot : Std.Usize
+  item : Std.Usize
+
+/-- [seedbed_typescript::parser::full::check_stack::Frame]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 31:0-35:1
+    Visibility: public -/
+structure parser.full.check_stack.Frame where
+  parent : parser.full.check_stack.Handle
+  role : parser.full.check_stack.Role
+  rest : parser.full.check_stack.Cursor
+
+/-- [seedbed_typescript::parser::full::check_stack::Stack]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 37:0-40:1
+    Visibility: public -/
+structure parser.full.check_stack.Stack where
+  slots : alloc.vec.Vec parser.full.check_stack.Frame
   live : Std.Usize
 
-/-- [seedbed_typescript::tree::walk::Event]
-    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 7:0-10:1
-    Visibility: public -/
+/-- [seedbed_typescript::check::operand::Route]
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 9:0-16:1 -/
 @[discriminant isize]
-inductive tree.walk.Event where
-| Enter : tree.NodeId → tree.walk.Event
-| Leave : tree.NodeId → tree.walk.Event
+inductive check.operand.Route where
+| Function : check.operand.Route
+| Class : check.operand.Route
+| Yield : check.operand.Route
+| Satisfies : check.operand.Route
+| Arrow : check.operand.Route
+| Whole : check.operand.Route
 
-/-- [seedbed_typescript::tree::children::Slot]
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 16:0-20:1 -/
+/-- [seedbed_typescript::scanner::run::Run]
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-9:1 -/
 @[discriminant isize]
-inductive tree.children.Slot where
-| Child : tree.NodeId → tree.children.Slot
-| Skip : tree.children.Slot
-| End : tree.children.Slot
-
-/-- [seedbed_typescript::tree::children::WalkError]
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 11:0-14:1
-    Visibility: public -/
-@[discriminant isize]
-inductive tree.children.WalkError where
-| InvalidNode : tree.children.WalkError
-| InvalidChild : tree.children.WalkError
+inductive scanner.run.Run where
+| LineText : scanner.run.Run
+| BeforeBreak : scanner.run.Run
+| BeforeClose : scanner.run.Run
 
 /-- [seedbed_typescript::error::LexError]
     Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-31:1
@@ -1511,61 +1470,12 @@ inductive error.LexError where
 | UnexpectedJsxGreater : Std.Usize → error.LexError
 | NonTextFile : error.LexError
 
-/-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 34:0-40:1
-    Visibility: public -/
-@[discriminant isize]
-inductive error.ParseError where
-| Miss : error.ParseError
-| Lexical : error.LexError → error.ParseError
-| SyntaxError : Std.Usize → error.ParseError
-| Exhausted : error.ParseError
-| TooLarge : error.ParseError
-
-/-- [seedbed_typescript::checked::CheckedError]
-    Source: 'crates/seedbed_typescript/src/checked.rs', lines 7:0-10:1
-    Visibility: public -/
-@[discriminant isize]
-inductive checked.CheckedError where
-| Parse : error.ParseError → checked.CheckedError
-| Check : check.CheckError → checked.CheckedError
-
-/-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 129:0-133:1
-    Visibility: public -/
-structure parser.Parser where
-  mode : token.Mode
-  log : trace.Trace
-  arena : tree.Arena
-
-/-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 94:0-97:1
-    Visibility: public -/
-structure parser.Parsed where
-  id : tree.NodeId
-  span : text.Span
-
-/-- [seedbed_typescript::source::ByteStep]
-    Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
-    Visibility: public -/
-structure source.ByteStep where
-  value : Std.U8
-  next : Std.Usize
-
 /-- [seedbed_typescript::scanner::utf8::ScalarStep]
     Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 4:0-7:1
     Visibility: public -/
 structure scanner.utf8.ScalarStep where
   value : Std.U32
   next : Std.Usize
-
-/-- [seedbed_typescript::scanner::run::Run]
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-9:1 -/
-@[discriminant isize]
-inductive scanner.run.Run where
-| LineText : scanner.run.Run
-| BeforeBreak : scanner.run.Run
-| BeforeClose : scanner.run.Run
 
 /-- [seedbed_typescript::scanner::jsx::JsxText]
     Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 102:0-105:1
@@ -1821,6 +1731,247 @@ inductive scanner.jsdoc.PathName where
 | Literal : scanner.jsdoc.PathName
 | Escaped : scanner.jsdoc.PathName
 
+/-- [seedbed_typescript::check::operator::nullish::Token]
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 6:0-11:1 -/
+@[discriminant isize]
+inductive check.operator.nullish.Token where
+| Question : check.operator.nullish.Token
+| Or : check.operator.nullish.Token
+| And : check.operator.nullish.Token
+| Logical : check.operator.nullish.Token
+
+/-- [seedbed_typescript::check::operator::Slots]
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 9:0-14:1
+    Visibility: public -/
+structure check.operator.Slots where
+  coalescing : Option text.Span
+  optional_tag : Option text.Span
+  delete_operand : Option text.Span
+  delete_private : Option text.Span
+
+/-- [seedbed_typescript::check::tuple::Work]
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 76:0-80:1 -/
+@[discriminant isize]
+inductive check.tuple.Work where
+| End : check.tuple.Work
+| Visit :
+  parser.full.check_stack.Handle →
+  check.tuple.Work →
+  check.tuple.Work
+| Children :
+  parser.full.check_stack.Handle →
+  parser.full.check_stack.Cursor →
+  Bool →
+  check.tuple.Work →
+  check.tuple.Work
+
+/-- [seedbed_typescript::parser::full::check_stack::Edge]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 24:0-28:1
+    Visibility: public -/
+structure parser.full.check_stack.Edge where
+  child : parser.full.check_stack.Handle
+  role : parser.full.check_stack.Role
+  rest : parser.full.check_stack.Cursor
+
+/-- [seedbed_typescript::check::tuple::Problem]
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 132:0-138:1 -/
+@[discriminant isize]
+inductive check.tuple.Problem where
+| Required : text.Span → check.tuple.Problem
+| Repeated : text.Span → check.tuple.Problem
+| AfterRest : text.Span → check.tuple.Problem
+| Trailing : text.Span → check.tuple.Problem
+| Misplaced : text.Span → check.tuple.Problem
+
+/-- [seedbed_typescript::check::tuple::Hits]
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 191:0-198:1
+    Visibility: public -/
+structure check.tuple.Hits where
+  required : Option text.Span
+  repeated : Option text.Span
+  after_rest : Option text.Span
+  optional_rest : Option text.Span
+  trailing : Option text.Span
+  misplaced : Option text.Span
+
+/-- [seedbed_typescript::check::CheckError]
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 16:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive check.CheckError where
+| DuplicateJsxAttribute : Std.Usize → check.CheckError
+| InvalidTree : check.CheckError
+| InvalidSpan : check.CheckError
+
+/-- [seedbed_typescript::tree::NodeId]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 18:0-18:25
+    Visibility: public -/
+@[reducible]
+def tree.NodeId := Std.Usize
+
+/-- [seedbed_typescript::tree::Items]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 20:0-24:1
+    Visibility: public -/
+structure tree.Items where
+  span : text.Span
+  values : alloc.vec.Vec tree.NodeId
+  trailing_comma : Bool
+
+/-- [seedbed_typescript::tree::NodeKind]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 26:0-111:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.NodeKind where
+| Identifier : tree.NodeKind
+| NumberKeyword : tree.NodeKind
+| ThisKeyword : tree.NodeKind
+| TypeReference : tree.NodeId → Option tree.Items → tree.NodeKind
+| TypeParameter : tree.NodeId → tree.NodeKind
+| Parameter : tree.NodeId → Option tree.NodeId → tree.NodeKind
+| NumericLiteral : tree.NodeKind
+| BigIntLiteral : tree.NodeKind
+| StringLiteral : tree.NodeKind
+| RegularExpressionLiteral : tree.NodeKind
+| ParenthesizedExpression : tree.NodeId → tree.NodeKind
+| SlashToken : tree.NodeKind
+| GreaterThanGreaterThanToken : tree.NodeKind
+| EqualsGreaterThanToken : tree.NodeKind
+| BinaryExpression :
+  tree.NodeId →
+  tree.NodeId →
+  tree.NodeId →
+  tree.NodeKind
+| PropertyAccessExpression : tree.NodeId → tree.NodeId → tree.NodeKind
+| CallExpression :
+  tree.NodeId →
+  Option tree.Items →
+  tree.Items →
+  tree.NodeKind
+| ArrowFunction :
+  tree.Items →
+  tree.Items →
+  tree.NodeId →
+  tree.NodeId →
+  tree.NodeKind
+| JsxSelfClosingElement :
+  tree.NodeId →
+  Option tree.Items →
+  tree.NodeId →
+  tree.NodeKind
+| JsxAttributes : tree.Items → tree.NodeKind
+| JsxAttribute : tree.NodeId → tree.NodeId → tree.NodeKind
+| JsxExpression : tree.NodeId → tree.NodeKind
+| SourceFile : tree.Items → tree.NodeId → tree.NodeKind
+| EndOfFileToken : tree.NodeKind
+| VariableStatement : tree.NodeId → tree.NodeKind
+| VariableDeclarationList : token.TokenKind → tree.Items → tree.NodeKind
+| VariableDeclaration :
+  tree.NodeId →
+  Option tree.NodeId →
+  tree.NodeId →
+  tree.NodeKind
+| ExpressionStatement : tree.NodeId → tree.NodeKind
+| IfStatement :
+  tree.NodeId →
+  tree.NodeId →
+  Option tree.NodeId →
+  tree.NodeKind
+
+/-- [seedbed_typescript::tree::Node]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 113:0-116:1
+    Visibility: public -/
+structure tree.Node where
+  span : text.Span
+  kind : tree.NodeKind
+
+/-- [seedbed_typescript::tree::Arena]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 118:0-120:1
+    Visibility: public -/
+structure tree.Arena where
+  nodes : alloc.vec.Vec tree.Node
+
+/-- [seedbed_typescript::tree::Tree]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 11:0-15:1
+    Visibility: public -/
+structure tree.Tree where
+  root : tree.NodeId
+  arena : tree.Arena
+  log : trace.Trace
+
+/-- [seedbed_typescript::tree::children::Children]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 4:0-8:1
+    Visibility: public -/
+structure tree.children.Children where
+  parent : tree.NodeId
+  field : Std.U8
+  index : Std.Usize
+
+/-- [seedbed_typescript::tree::walk::Walk]
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 12:0-16:1
+    Visibility: public -/
+structure tree.walk.Walk where
+  start : Option tree.NodeId
+  path : alloc.vec.Vec tree.children.Children
+  live : Std.Usize
+
+/-- [seedbed_typescript::tree::walk::Event]
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 7:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.walk.Event where
+| Enter : tree.NodeId → tree.walk.Event
+| Leave : tree.NodeId → tree.walk.Event
+
+/-- [seedbed_typescript::tree::children::Slot]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 16:0-20:1 -/
+@[discriminant isize]
+inductive tree.children.Slot where
+| Child : tree.NodeId → tree.children.Slot
+| Skip : tree.children.Slot
+| End : tree.children.Slot
+
+/-- [seedbed_typescript::tree::children::WalkError]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 11:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.children.WalkError where
+| InvalidNode : tree.children.WalkError
+| InvalidChild : tree.children.WalkError
+
+/-- [seedbed_typescript::error::ParseError]
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 34:0-40:1
+    Visibility: public -/
+@[discriminant isize]
+inductive error.ParseError where
+| Miss : error.ParseError
+| Lexical : error.LexError → error.ParseError
+| SyntaxError : Std.Usize → error.ParseError
+| Exhausted : error.ParseError
+| TooLarge : error.ParseError
+
+/-- [seedbed_typescript::checked::CheckedError]
+    Source: 'crates/seedbed_typescript/src/checked.rs', lines 7:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive checked.CheckedError where
+| Parse : error.ParseError → checked.CheckedError
+| Check : check.CheckError → checked.CheckedError
+
+/-- [seedbed_typescript::parser::Parser]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 129:0-133:1
+    Visibility: public -/
+structure parser.Parser where
+  mode : token.Mode
+  log : trace.Trace
+  arena : tree.Arena
+
+/-- [seedbed_typescript::parser::Parsed]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 94:0-97:1
+    Visibility: public -/
+structure parser.Parsed where
+  id : tree.NodeId
+  span : text.Span
+
 /-- [seedbed_typescript::parser::Terminal]
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 54:0-57:1
     Visibility: public -/
@@ -1885,14 +2036,14 @@ structure parser.reader.Reader where
   entry : Option Std.Usize
 
 /-- [seedbed_typescript::parser::full::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 564:0-567:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 565:0-568:1
     Visibility: public -/
 structure parser.full.Parsed where
   id : parser.full.NodeId
   span : text.Span
 
 /-- [seedbed_typescript::parser::full::Request]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 141:0-145:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 142:0-146:1
     Visibility: public -/
 structure parser.full.Request where
   pos : Std.Usize
@@ -2242,14 +2393,14 @@ inductive parser.terminator.Terminator where
   parser.terminator.Terminator
 
 /-- [seedbed_typescript::parser::full::Suffix]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 193:0-196:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 194:0-197:1
     Visibility: public -/
 structure parser.full.Suffix where
   action : parser.full.Access
   stop : Std.Usize
 
 /-- [seedbed_typescript::parser::full::Chain]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 198:0-203:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 199:0-204:1
     Visibility: public -/
 structure parser.full.Chain where
   question : parser.full.NodeId
@@ -4506,43 +4657,6 @@ structure parser.driver.Stack where
   slots : alloc.vec.Vec (parser.driver.Frame × (Option Std.Usize))
   live : Std.Usize
 
-/-- [seedbed_typescript::parser::full::check_stack::Cursor]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 18:0-21:1
-    Visibility: public -/
-structure parser.full.check_stack.Cursor where
-  slot : Std.Usize
-  item : Std.Usize
-
-/-- [seedbed_typescript::parser::full::check_stack::Edge]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 24:0-28:1
-    Visibility: public -/
-structure parser.full.check_stack.Edge where
-  child : parser.full.check_stack.Handle
-  role : parser.full.check_stack.Role
-  rest : parser.full.check_stack.Cursor
-
-/-- [seedbed_typescript::parser::full::check_stack::Frame]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 31:0-35:1
-    Visibility: public -/
-structure parser.full.check_stack.Frame where
-  parent : parser.full.check_stack.Handle
-  role : parser.full.check_stack.Role
-  rest : parser.full.check_stack.Cursor
-
-/-- [seedbed_typescript::parser::full::check_stack::Stack]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 37:0-40:1
-    Visibility: public -/
-structure parser.full.check_stack.Stack where
-  slots : alloc.vec.Vec parser.full.check_stack.Frame
-  live : Std.Usize
-
-/-- [seedbed_typescript::parser::full::check_stack::Issue]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 75:0-78:1
-    Visibility: public -/
-structure parser.full.check_stack.Issue where
-  priority : Std.Usize
-  span : text.Span
-
 /-- Trait declaration: [seedbed_typescript::parser::full::check_stack::View]
     Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 102:0-105:1
     Visibility: public -/
@@ -4571,18 +4685,27 @@ inductive parser.full.check_stack.Task where
   parser.full.check_stack.Cursor →
   parser.full.check_stack.Task
 
-/-- [seedbed_typescript::parser::full::check_view::ListMeta]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 465:0-469:1
+/-- [seedbed_typescript::parser::full::checked::Pair]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 29:0-32:1
     Visibility: public -/
-structure parser.full.check_view.ListMeta where
-  span : text.Span
-  count : Std.Usize
-  trailing_comma : Bool
+structure parser.full.checked.Pair where
+  first : Option parser.full.check_stack.Issue
+  second : Option parser.full.check_stack.Issue
+
+/-- [seedbed_typescript::parser::full::checked::Candidates]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 34:0-39:1
+    Visibility: public -/
+structure parser.full.checked.Candidates where
+  operators : check.operator.Slots
+  tuples : check.tuple.Hits
+  indices : parser.full.checked.Pair
+  dialect : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Suite]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 7:0-9:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 41:0-44:1
     Visibility: public -/
 structure parser.full.checked.Suite where
+  src : Slice Std.U8
   file : parser.full.source_file.SourceFile
 
 /-- [seedbed_typescript::parser::full::pragma::PragmaIssue]
@@ -4605,7 +4728,7 @@ inductive parser.full.file_operation.Failure where
   parser.full.file_operation.Failure
 
 /-- [seedbed_typescript::parser::full::checked::Error]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 44:0-48:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 158:0-162:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.checked.Error where

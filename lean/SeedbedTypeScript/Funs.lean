@@ -33,118 +33,118 @@ impl_def Slice.Insts.CoreCmpPartialEqSlice {T : Type _} {U : Type _}
     cmpPartialEqInst)
 }
 
-/-- [seedbed_typescript::check::{impl core::clone::Clone for seedbed_typescript::check::CheckError}::clone]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 8:9-8:14
+/-- [seedbed_typescript::check::attribute::key::{impl core::clone::Clone for seedbed_typescript::check::attribute::key::Key}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 5:9-5:14
     Visibility: public -/
-def check.CheckError.Insts.CoreCloneClone.clone
-  (self : check.CheckError) : Result check.CheckError := do
+def check.attribute.key.Key.Insts.CoreCloneClone.clone
+  (self : check.attribute.key.Key) : Result check.attribute.key.Key := do
   ok self
 
-/-- Trait implementation: [seedbed_typescript::check::{impl core::clone::Clone for seedbed_typescript::check::CheckError}]
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 8:9-8:14 -/
+/-- Trait implementation: [seedbed_typescript::check::attribute::key::{impl core::clone::Clone for seedbed_typescript::check::attribute::key::Key}]
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 5:9-5:14 -/
 @[reducible]
-def check.CheckError.Insts.CoreCloneClone : core.clone.Clone check.CheckError
-  := {
-  clone := check.CheckError.Insts.CoreCloneClone.clone
+def check.attribute.key.Key.Insts.CoreCloneClone : core.clone.Clone
+  check.attribute.key.Key := {
+  clone := check.attribute.key.Key.Insts.CoreCloneClone.clone
 }
 
-/-- Trait implementation: [seedbed_typescript::check::{impl core::marker::Copy for seedbed_typescript::check::CheckError}]
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 8:16-8:20 -/
+/-- Trait implementation: [seedbed_typescript::check::attribute::key::{impl core::marker::Copy for seedbed_typescript::check::attribute::key::Key}]
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 5:16-5:20 -/
 @[reducible]
-def check.CheckError.Insts.CoreMarkerCopy : core.marker.Copy check.CheckError
-  := {
-  cloneInst := check.CheckError.Insts.CoreCloneClone
+def check.attribute.key.Key.Insts.CoreMarkerCopy : core.marker.Copy
+  check.attribute.key.Key := {
+  cloneInst := check.attribute.key.Key.Insts.CoreCloneClone
 }
 
-/-- [seedbed_typescript::check::earlier]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 15:0-23:1 -/
-def check.earlier
-  (a : Option Std.Usize) (b : Option Std.Usize) :
-  Result (Option Std.Usize)
+/-- [seedbed_typescript::check::attribute::key::separator]:
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 12:0-23:1 -/
+def check.attribute.key.separator
+  (key : check.attribute.key.Key) :
+  Result (Option (Std.U8 × check.attribute.key.Key))
   := do
-  match a with
-  | none => ok b
-  | some x =>
-    match b with
-    | none => ok a
-    | some y => if x <= y
-                then ok a
-                else ok b
+  match key.second with
+  | none => ok none
+  | some span => ok (some (58#u8, { first := span, second := none }))
 
-/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::node]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 138:4-144:5
+/-- [seedbed_typescript::source::read_byte]:
+    Source: 'crates/seedbed_typescript/src/source.rs', lines 7:0-16:1
     Visibility: public -/
-def tree.Arena.node
-  (self : tree.Arena) (id : tree.NodeId) : Result (Option tree.Node) := do
-  let i := alloc.vec.Vec.len self.nodes
-  if id < i
+def source.read_byte
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option source.ByteStep)
+  := do
+  let i := Slice.len bytes
+  if pos < i
   then
-    let n ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice tree.Node)
-        self.nodes id
-    ok (some n)
+    let i1 ← Slice.index_usize bytes pos
+    let i2 ← pos + 1#usize
+    ok (some { value := i1, next := i2 })
   else ok none
 
-/-- [seedbed_typescript::check::attribute_name]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 25:0-40:1 -/
-def check.attribute_name
-  (src : Slice Std.U8) (arena : tree.Arena) (id : tree.NodeId) :
-  Result (core.result.Result (Option text.Span) check.CheckError)
+/-- [seedbed_typescript::check::attribute::key::take]:
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 25:0-43:1 -/
+def check.attribute.key.take
+  (src : Slice Std.U8) (key : check.attribute.key.Key) :
+  Result (Option (Std.U8 × check.attribute.key.Key))
   := do
-  let o ← tree.Arena.node arena id
-  match o with
-  | none => ok (core.result.Result.Err check.CheckError.InvalidTree)
-  | some attr =>
-    match attr.kind with
-    | tree.NodeKind.Identifier => ok (core.result.Result.Ok none)
-    | tree.NodeKind.NumberKeyword => ok (core.result.Result.Ok none)
-    | tree.NodeKind.ThisKeyword => ok (core.result.Result.Ok none)
-    | tree.NodeKind.TypeReference _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.TypeParameter _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.Parameter _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.NumericLiteral => ok (core.result.Result.Ok none)
-    | tree.NodeKind.BigIntLiteral => ok (core.result.Result.Ok none)
-    | tree.NodeKind.StringLiteral => ok (core.result.Result.Ok none)
-    | tree.NodeKind.RegularExpressionLiteral => ok (core.result.Result.Ok none)
-    | tree.NodeKind.ParenthesizedExpression _ =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.SlashToken => ok (core.result.Result.Ok none)
-    | tree.NodeKind.GreaterThanGreaterThanToken =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.EqualsGreaterThanToken => ok (core.result.Result.Ok none)
-    | tree.NodeKind.BinaryExpression _ _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.PropertyAccessExpression _ _ =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.CallExpression _ _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.ArrowFunction _ _ _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.JsxSelfClosingElement _ _ _ =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.JsxAttributes _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.JsxAttribute «name» _ =>
-      let o1 ← tree.Arena.node arena «name»
-      match o1 with
-      | none => ok (core.result.Result.Err check.CheckError.InvalidTree)
-      | some key =>
-        if key.span.start > key.span.stop
-        then ok (core.result.Result.Err check.CheckError.InvalidSpan)
-        else
-          let i := Slice.len src
-          if key.span.stop > i
-          then ok (core.result.Result.Err check.CheckError.InvalidSpan)
-          else ok (core.result.Result.Ok (some key.span))
-    | tree.NodeKind.JsxExpression _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.SourceFile _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.EndOfFileToken => ok (core.result.Result.Ok none)
-    | tree.NodeKind.VariableStatement _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.VariableDeclarationList _ _ =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.VariableDeclaration _ _ _ =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.ExpressionStatement _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.IfStatement _ _ _ => ok (core.result.Result.Ok none)
+  if key.first.start < key.first.stop
+  then
+    let o ← source.read_byte src key.first.start
+    match o with
+    | none => check.attribute.key.separator key
+    | some byte =>
+      ok (some (byte.value,
+        { key with first := { key.first with start := byte.next } }))
+  else check.attribute.key.separator key
+
+/-- [seedbed_typescript::check::attribute::key::stream]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 46:4-61:1 -/
+@[rust_loop]
+def check.attribute.key.stream_loop
+  (src : Slice Std.U8) (left : check.attribute.key.Key)
+  (right : check.attribute.key.Key) :
+  Result Bool
+  := do
+  let a ← check.attribute.key.take src left
+  let b ← check.attribute.key.take src right
+  match a with
+  | none => ok (core.option.Option.is_none b)
+  | some p =>
+    let (x, l) := p
+    match b with
+    | none => ok false
+    | some p1 =>
+      let (y, r) := p1
+      if x != y
+      then ok false
+      else check.attribute.key.stream_loop src l r
+partial_fixpoint
+
+/-- [seedbed_typescript::check::attribute::key::stream]:
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 45:0-61:1 -/
+@[reducible]
+def check.attribute.key.stream
+  (src : Slice Std.U8) (left : check.attribute.key.Key)
+  (right : check.attribute.key.Key) :
+  Result Bool
+  := do
+  check.attribute.key.stream_loop src left right
+
+/-- [seedbed_typescript::check::attribute::key::plain]:
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 63:0-65:1 -/
+def check.attribute.key.plain
+  (src : Slice Std.U8) (key : check.attribute.key.Key) : Result Bool := do
+  let b := core.option.Option.is_none key.second
+  if b
+  then
+    if key.first.start <= key.first.stop
+    then let i := Slice.len src
+         ok (key.first.stop <= i)
+    else ok false
+  else ok false
 
 /-- [seedbed_typescript::check::same_name]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 42:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 49:0-51:1 -/
 def check.same_name
   (src : Slice Std.U8) (a : text.Span) (b : text.Span) : Result Bool := do
   let s ←
@@ -155,84 +155,57 @@ def check.same_name
       Std.U8) src { start := b.start, «end» := b.stop }
   core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 s s1
 
-/-- [seedbed_typescript::check::seen]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 54:4-63:1 -/
-@[rust_loop]
-def check.seen_loop
-  (src : Slice Std.U8) (arena : tree.Arena) (attrs : tree.Items)
-  (limit : Std.Usize) (key : text.Span) (i : Std.Usize) :
-  Result (core.result.Result Bool check.CheckError)
+/-- [seedbed_typescript::check::attribute::key::equal]:
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 67:0-73:1 -/
+def check.attribute.key.equal
+  (src : Slice Std.U8) (left : check.attribute.key.Key)
+  (right : check.attribute.key.Key) :
+  Result Bool
   := do
-  if i < limit
+  let b ← check.attribute.key.plain src left
+  if b
   then
-    let ni ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice tree.NodeId)
-        attrs.values i
-    let r ← check.attribute_name src arena ni
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      match val with
-      | none =>
-        let i1 ← i + 1#usize
-        check.seen_loop src arena attrs limit key i1
-      | some prev =>
-        let b ← check.same_name src prev key
-        if b
-        then ok (core.result.Result.Ok true)
-        else
-          let i1 ← i + 1#usize
-          check.seen_loop src arena attrs limit key i1
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        Bool (core.convert.FromSame check.CheckError) residual
-  else ok (core.result.Result.Ok false)
+    let b1 ← check.attribute.key.plain src right
+    if b1
+    then check.same_name src left.first right.first
+    else check.attribute.key.stream src left right
+  else check.attribute.key.stream src left right
+
+/-- [seedbed_typescript::check::attribute::key::contains]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 77:4-84:1 -/
+@[rust_loop]
+def check.attribute.key.contains_loop
+  (src : Slice Std.U8) (seen : Slice check.attribute.key.Key)
+  (key : check.attribute.key.Key) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len seen
+  if i < i1
+  then
+    let k ← Slice.index_usize seen i
+    let b ← check.attribute.key.equal src k key
+    if b
+    then ok true
+    else
+      let i2 ← i + 1#usize
+      check.attribute.key.contains_loop src seen key i2
+  else ok false
 partial_fixpoint
 
-/-- [seedbed_typescript::check::seen]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 46:0-63:1 -/
+/-- [seedbed_typescript::check::attribute::key::contains]:
+    Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 75:0-84:1 -/
 @[reducible]
-def check.seen
-  (src : Slice Std.U8) (arena : tree.Arena) (attrs : tree.Items)
-  (limit : Std.Usize) (key : text.Span) :
-  Result (core.result.Result Bool check.CheckError)
+def check.attribute.key.contains
+  (src : Slice Std.U8) (seen : Slice check.attribute.key.Key)
+  (key : check.attribute.key.Key) :
+  Result Bool
   := do
-  check.seen_loop src arena attrs limit key 0#usize
+  check.attribute.key.contains_loop src seen key 0#usize
 
-/-- [seedbed_typescript::check::duplicate_at]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 65:0-79:1 -/
-def check.duplicate_at
-  (src : Slice Std.U8) (arena : tree.Arena) (attrs : tree.Items)
-  (i : Std.Usize) :
-  Result (core.result.Result (Option Std.Usize) check.CheckError)
-  := do
-  let ni ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice tree.NodeId)
-      attrs.values i
-  let r ← check.attribute_name src arena ni
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    match val with
-    | none => ok (core.result.Result.Ok none)
-    | some key =>
-      let r1 ← check.seen src arena attrs i key
-      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        if val1
-        then ok (core.result.Result.Ok (some key.start))
-        else ok (core.result.Result.Ok none)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          (Option Std.Usize) (core.convert.FromSame check.CheckError) residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      (Option Std.Usize) (core.convert.FromSame check.CheckError) residual
-
-/-- [seedbed_typescript::check::is_enum_member]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 81:0-83:1 -/
-def check.is_enum_member (tag : parser.full.check_view.Tag) : Result Bool := do
+/-- [seedbed_typescript::check::attribute::namespaced]:
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 11:0-13:1 -/
+def check.attribute.namespaced
+  (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
   | parser.full.check_view.Tag.SourceFile => ok false
   | parser.full.check_view.Tag.EndOfFileToken => ok false
@@ -242,7 +215,256 @@ def check.is_enum_member (tag : parser.full.check_view.Tag) : Result Bool := do
   | parser.full.check_view.Tag.ModuleBlock => ok false
   | parser.full.check_view.Tag.ModuleDeclaration => ok false
   | parser.full.check_view.Tag.EnumDeclaration => ok false
-  | parser.full.check_view.Tag.EnumMember => ok true
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok true
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::attribute::expression]:
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 15:0-17:1 -/
+def check.attribute.expression
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
   | parser.full.check_view.Tag.VariableStatement => ok false
   | parser.full.check_view.Tag.VariableDeclarationList => ok false
   | parser.full.check_view.Tag.VariableDeclaration => ok false
@@ -404,7 +626,7 @@ def check.is_enum_member (tag : parser.full.check_view.Tag) : Result Bool := do
   | parser.full.check_view.Tag.JsxNamespacedName => ok false
   | parser.full.check_view.Tag.JsxAttribute => ok false
   | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
-  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok true
   | parser.full.check_view.Tag.JsxFragment => ok false
   | parser.full.check_view.Tag.JsxOpeningFragment => ok false
   | parser.full.check_view.Tag.JsxClosingFragment => ok false
@@ -478,9 +700,9 @@ def check.is_enum_member (tag : parser.full.check_view.Tag) : Result Bool := do
   | parser.full.check_view.Tag.BarBarEqualsToken => ok false
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
-/-- [seedbed_typescript::check::is_private_identifier]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 85:0-87:1 -/
-def check.is_private_identifier
+/-- [seedbed_typescript::check::attribute::property]:
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 19:0-21:1 -/
+def check.attribute.property
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
   | parser.full.check_view.Tag.SourceFile => ok false
@@ -529,7 +751,7 @@ def check.is_private_identifier
   | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
   | parser.full.check_view.Tag.ExportAssignment => ok false
   | parser.full.check_view.Tag.Identifier => ok false
-  | parser.full.check_view.Tag.PrivateIdentifier => ok true
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
   | parser.full.check_view.Tag.QuestionDotToken => ok false
   | parser.full.check_view.Tag.QuestionToken => ok false
   | parser.full.check_view.Tag.StringKeyword => ok false
@@ -649,6 +871,255 @@ def check.is_private_identifier
   | parser.full.check_view.Tag.JsxOpeningElement => ok false
   | parser.full.check_view.Tag.JsxClosingElement => ok false
   | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok true
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::attribute::attributes]:
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 23:0-25:1 -/
+def check.attribute.attributes
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok true
   | parser.full.check_view.Tag.JsxText => ok false
   | parser.full.check_view.Tag.JsxNamespacedName => ok false
   | parser.full.check_view.Tag.JsxAttribute => ok false
@@ -815,7 +1286,7 @@ def parser.full.check_view.one
   ok { role := role, value := (parser.full.check_view.Value.One child) }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 599:4-605:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 600:4-606:5
     Visibility: public -/
 def parser.full.Parser.node
   (self : parser.full.Parser) (id : parser.full.NodeId) :
@@ -19859,7 +20330,7 @@ def parser.full.source_file.SourceFile.span
   ok self.range
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Context}::root]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 117:4-137:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 118:4-138:5
     Visibility: public -/
 def parser.full.Context.root : Result parser.full.Context := do
   ok
@@ -22001,9 +22472,1734 @@ def parser.full.check_view.header
       | none => ok none
       | some n => parser.full.check_view.part.virtual_header n part
 
-/-- [seedbed_typescript::check::check_enum_member_check]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 89:0-99:1 -/
-def check.check_enum_member_check
+/-- [seedbed_typescript::check::attribute::spelling]:
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 27:0-43:1 -/
+def check.attribute.spelling
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  («name» : parser.full.check_view.Header) :
+  Result check.attribute.key.Key
+  := do
+  let b ← check.attribute.namespaced «name».tag
+  if b
+  then
+    let o ← parser.full.check_view.child file node 0#usize 0#usize
+    match o with
+    | none => ok { first := «name».span, second := none }
+    | some ns =>
+      let o1 ← parser.full.check_view.header file ns
+      match o1 with
+      | none => ok { first := «name».span, second := none }
+      | some left =>
+        let o2 ← parser.full.check_view.child file node 1#usize 0#usize
+        match o2 with
+        | none => ok { first := «name».span, second := none }
+        | some «local» =>
+          let o3 ← parser.full.check_view.header file «local»
+          match o3 with
+          | none => ok { first := «name».span, second := none }
+          | some right =>
+            ok { first := left.span, second := (some right.span) }
+  else ok { first := «name».span, second := none }
+
+/-- [seedbed_typescript::check::attribute::empty]:
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 45:0-54:1 -/
+def check.attribute.empty
+  (file : parser.full.source_file.SourceFile)
+  (value : Option parser.full.check_stack.Handle) :
+  Result (Option text.Span)
+  := do
+  match value with
+  | none => ok none
+  | some node =>
+    let o ← parser.full.check_view.header file node
+    match o with
+    | none => ok none
+    | some info =>
+      let b ← check.attribute.expression info.tag
+      if b
+      then
+        let o1 ← parser.full.check_view.child file node 1#usize 0#usize
+        let b1 := core.option.Option.is_none o1
+        if b1
+        then ok (some info.span)
+        else ok none
+      else ok none
+
+/-- [seedbed_typescript::check::attribute::read]:
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 62:0-78:1 -/
+def check.attribute.read
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option check.attribute.Entry)
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => ok none
+  | some info =>
+    let b ← check.attribute.property info.tag
+    if b
+    then
+      let o1 ← parser.full.check_view.child file node 0#usize 0#usize
+      match o1 with
+      | none => ok none
+      | some id =>
+        let o2 ← parser.full.check_view.header file id
+        match o2 with
+        | none => ok none
+        | some «name» =>
+          let spelling ← check.attribute.spelling file id «name»
+          let value ← parser.full.check_view.child file node 1#usize 0#usize
+          let o3 ← check.attribute.empty file value
+          ok (some { spelling, span := «name».span, empty := o3 })
+    else ok none
+
+/-- [seedbed_typescript::check::attribute::properties]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 83:4-98:1 -/
+@[rust_loop]
+def check.attribute.properties_loop
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (count : Std.Usize)
+  (seen : alloc.vec.Vec check.attribute.key.Key) (i : Std.Usize) :
+  Result (Option (Bool × text.Span))
+  := do
+  if i < count
+  then
+    let o ← parser.full.check_view.child file node 0#usize i
+    match o with
+    | none =>
+      let i1 ← i + 1#usize
+      check.attribute.properties_loop src file node count seen i1
+    | some handle =>
+      let o1 ← check.attribute.read file handle
+      match o1 with
+      | none =>
+        let i1 ← i + 1#usize
+        check.attribute.properties_loop src file node count seen i1
+      | some entry =>
+        let s := alloc.vec.Vec.deref seen
+        let b ← check.attribute.key.contains src s entry.spelling
+        if b
+        then ok (some (true, entry.span))
+        else
+          match entry.empty with
+          | none =>
+            let seen1 ← alloc.vec.Vec.push seen entry.spelling
+            let i1 ← i + 1#usize
+            check.attribute.properties_loop src file node count seen1 i1
+          | some span => ok (some (false, span))
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_typescript::check::attribute::properties]:
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 80:0-98:1 -/
+@[reducible]
+def check.attribute.properties
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (count : Std.Usize) :
+  Result (Option (Bool × text.Span))
+  := do
+  check.attribute.properties_loop src file node count (alloc.vec.Vec.new
+    check.attribute.key.Key) 0#usize
+
+/-- [seedbed_typescript::parser::full::check_view::items]:
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 472:0-493:1
+    Visibility: public -/
+def parser.full.check_view.items
+  (file : parser.full.source_file.SourceFile)
+  (h : parser.full.check_stack.Handle) (slot : Std.Usize) :
+  Result (Option parser.full.check_view.ListMeta)
+  := do
+  let o ← parser.full.check_view.field file h slot
+  match o with
+  | none => ok none
+  | some f =>
+    match f.value with
+    | parser.full.check_view.Value.One _ => ok none
+    | parser.full.check_view.Value.Many o1 =>
+      match o1 with
+      | none => ok none
+      | some xs =>
+        let i := alloc.vec.Vec.len xs.values
+        ok (some
+          { span := xs.span, count := i, trailing_comma := xs.trailing_comma })
+    | parser.full.check_view.Value.Ambient xs =>
+      let i := alloc.vec.Vec.len xs.values
+      ok (some
+        { span := xs.span, count := i, trailing_comma := xs.trailing_comma })
+    | parser.full.check_view.Value.Singleton span _ =>
+      ok (some { span, count := 1#usize, trailing_comma := false })
+    | parser.full.check_view.Value.Token _ => ok none
+    | parser.full.check_view.Value.Flag _ => ok none
+    | parser.full.check_view.Value.Derived => ok none
+
+/-- [seedbed_typescript::check::attribute::attribute_problem]:
+    Source: 'crates/seedbed_typescript/src/check/attribute.rs', lines 100:0-112:1 -/
+def check.attribute.attribute_problem
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option (Bool × text.Span))
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => ok none
+  | some info =>
+    let b ← check.attribute.attributes info.tag
+    if b
+    then
+      let o1 ← parser.full.check_view.items file node 0#usize
+      match o1 with
+      | none => ok none
+      | some list => check.attribute.properties src file node list.count
+    else ok none
+
+/-- [seedbed_typescript::check::dialect::restricted]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 11:0-16:1 -/
+def check.dialect.restricted
+  (kind : parser.full.file.FileKind) : Result Bool := do
+  match kind with
+  | parser.full.file.FileKind.Ts => ok false
+  | parser.full.file.FileKind.Tsx => ok false
+  | parser.full.file.FileKind.Mts => ok true
+  | parser.full.file.FileKind.Cts => ok true
+  | parser.full.file.FileKind.Dts => ok false
+  | parser.full.file.FileKind.Dmts => ok true
+  | parser.full.file.FileKind.Dcts => ok true
+
+/-- [seedbed_typescript::check::dialect::jsx_expression]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 18:0-20:1 -/
+def check.dialect.jsx_expression
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok true
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::dialect::binary_expression]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 22:0-24:1 -/
+def check.dialect.binary_expression
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok true
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::dialect::type_parameter]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 26:0-28:1 -/
+def check.dialect.type_parameter
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok true
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::dialect::arrow_function]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 30:0-32:1 -/
+def check.dialect.arrow_function
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok true
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::dialect::assertion_expression]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 34:0-36:1 -/
+def check.dialect.assertion_expression
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok true
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::parser::full::check_view::comma_tag]:
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 495:0-497:1 -/
+def parser.full.check_view.comma_tag
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok true
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::parser::full::check_view::is_comma_token]:
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 500:0-505:1
+    Visibility: public -/
+def parser.full.check_view.is_comma_token
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result Bool
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => ok false
+  | some info => parser.full.check_view.comma_tag info.tag
+
+/-- [seedbed_typescript::check::dialect::comma_operand]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 38:0-47:1 -/
+def check.dialect.comma_operand
+  (file : parser.full.source_file.SourceFile)
+  (expr : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.header file expr
+  match o with
+  | none => ok none
+  | some value =>
+    let b ← check.dialect.binary_expression value.tag
+    if b
+    then
+      let o1 ← parser.full.check_view.child file expr 1#usize 0#usize
+      match o1 with
+      | none => ok none
+      | some operator =>
+        let b1 ← parser.full.check_view.is_comma_token file operator
+        if b1
+        then ok (some value.span)
+        else ok none
+    else ok none
+
+/-- [seedbed_typescript::check::dialect::comma]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 49:0-57:1 -/
+def check.dialect.comma
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
   Result (Option text.Span)
@@ -22012,465 +24208,3079 @@ def check.check_enum_member_check
   match o with
   | none => ok none
   | some info =>
-    let b ← check.is_enum_member info.tag
+    let b ← check.dialect.jsx_expression info.tag
     if b
     then
-      let o1 ← parser.full.check_view.child file node 0#usize 0#usize
+      let o1 ← parser.full.check_view.child file node 1#usize 0#usize
       match o1 with
       | none => ok none
-      | some key =>
-        let o2 ← parser.full.check_view.header file key
-        match o2 with
-        | none => ok none
-        | some «name» =>
-          let b1 ← check.is_private_identifier «name».tag
-          if b1
-          then ok (some «name».span)
-          else ok none
+      | some expr => check.dialect.comma_operand file expr
     else ok none
 
-/-- [seedbed_typescript::check::check_duplicate_jsx_attribute]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 114:4-120:1 -/
-@[rust_loop]
-def check.check_duplicate_jsx_attribute_loop
-  (src : Slice Std.U8) (arena : tree.Arena) (properties : tree.Items)
-  (best : Option Std.Usize) (i : Std.Usize) :
-  Result (core.result.Result (Option Std.Usize) check.CheckError)
+/-- [seedbed_typescript::check::dialect::check_jsx_check]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 65:0-77:1 -/
+def check.dialect.check_jsx_check
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result check.dialect.Jsx
   := do
-  let i1 := alloc.vec.Vec.len properties.values
-  if i < i1
-  then
-    let r ← check.duplicate_at src arena properties i
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let best1 ← check.earlier best val
-      let i2 ← i + 1#usize
-      check.check_duplicate_jsx_attribute_loop src arena properties best1 i2
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option Std.Usize) (core.convert.FromSame check.CheckError) residual
-  else ok (core.result.Result.Ok best)
-partial_fixpoint
+  let problem ← check.attribute.attribute_problem src file node
+  let (duplicate, empty) ←
+    match problem with
+    | none => ok (none, none)
+    | some p =>
+      let (b, span) := p
+      if b
+      then ok (some span, none)
+      else ok (none, some span)
+  let o ← check.dialect.comma file node
+  ok { duplicate, empty, comma := o }
 
-/-- [seedbed_typescript::check::check_duplicate_jsx_attribute]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 101:0-120:1 -/
-def check.check_duplicate_jsx_attribute
-  (src : Slice Std.U8) (arena : tree.Arena) (id : tree.NodeId) :
-  Result (core.result.Result (Option Std.Usize) check.CheckError)
+/-- [seedbed_typescript::check::dialect::parameter]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 80:0-88:1 -/
+def check.dialect.parameter
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
   := do
-  let o ← tree.Arena.node arena id
+  let o ← parser.full.check_view.header file node
   match o with
-  | none => ok (core.result.Result.Err check.CheckError.InvalidTree)
-  | some node =>
-    match node.kind with
-    | tree.NodeKind.Identifier => ok (core.result.Result.Ok none)
-    | tree.NodeKind.NumberKeyword => ok (core.result.Result.Ok none)
-    | tree.NodeKind.ThisKeyword => ok (core.result.Result.Ok none)
-    | tree.NodeKind.TypeReference _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.TypeParameter _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.Parameter _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.NumericLiteral => ok (core.result.Result.Ok none)
-    | tree.NodeKind.BigIntLiteral => ok (core.result.Result.Ok none)
-    | tree.NodeKind.StringLiteral => ok (core.result.Result.Ok none)
-    | tree.NodeKind.RegularExpressionLiteral => ok (core.result.Result.Ok none)
-    | tree.NodeKind.ParenthesizedExpression _ =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.SlashToken => ok (core.result.Result.Ok none)
-    | tree.NodeKind.GreaterThanGreaterThanToken =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.EqualsGreaterThanToken => ok (core.result.Result.Ok none)
-    | tree.NodeKind.BinaryExpression _ _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.PropertyAccessExpression _ _ =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.CallExpression _ _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.ArrowFunction _ _ _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.JsxSelfClosingElement _ _ _ =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.JsxAttributes properties =>
-      check.check_duplicate_jsx_attribute_loop src arena properties none
-        0#usize
-    | tree.NodeKind.JsxAttribute _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.JsxExpression _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.SourceFile _ _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.EndOfFileToken => ok (core.result.Result.Ok none)
-    | tree.NodeKind.VariableStatement _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.VariableDeclarationList _ _ =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.VariableDeclaration _ _ _ =>
-      ok (core.result.Result.Ok none)
-    | tree.NodeKind.ExpressionStatement _ => ok (core.result.Result.Ok none)
-    | tree.NodeKind.IfStatement _ _ _ => ok (core.result.Result.Ok none)
-
-/-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::of]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 182:4-188:5
-    Visibility: public -/
-def tree.children.Children.of
-  (parent : tree.NodeId) : Result tree.children.Children := do
-  ok { parent, field := 0#u8, index := 0#usize }
-
-/-- [seedbed_typescript::tree::walk::{seedbed_typescript::tree::walk::Walk}::enter]:
-    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 28:4-37:5 -/
-def tree.walk.Walk.enter
-  (self : tree.walk.Walk) (id : tree.NodeId) :
-  Result (tree.walk.Event × tree.walk.Walk)
-  := do
-  let frame ← tree.children.Children.of id
-  let i := alloc.vec.Vec.len self.path
-  let v ←
-    if self.live < i
-    then
-      do
-      let (_, index_mut_back) ←
-        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-          tree.children.Children) self.path self.live
-      ok (index_mut_back frame)
-    else alloc.vec.Vec.push self.path frame
-  let i1 ← self.live + 1#usize
-  ok (tree.walk.Event.Enter id, { self with path := v, live := i1 })
-
-/-- [seedbed_typescript::tree::children::one]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 22:0-28:1 -/
-def tree.children.one
-  (id : tree.NodeId) (index : Std.Usize) : Result tree.children.Slot := do
-  if index = 0#usize
-  then ok (tree.children.Slot.Child id)
-  else ok tree.children.Slot.Skip
-
-/-- [seedbed_typescript::tree::children::triple]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 68:0-75:1 -/
-def tree.children.triple
-  (first : tree.NodeId) (second : tree.NodeId) (third : tree.NodeId)
-  (field : Std.U8) (i : Std.Usize) :
-  Result tree.children.Slot
-  := do
-  match field with
-  | 0#uscalar => tree.children.one first i
-  | 1#uscalar => tree.children.one second i
-  | 2#uscalar => tree.children.one third i
-  | _ => ok tree.children.Slot.End
-
-/-- [seedbed_typescript::tree::children::pair]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 60:0-66:1 -/
-def tree.children.pair
-  (first : tree.NodeId) (second : tree.NodeId) (field : Std.U8) (i : Std.Usize)
-  :
-  Result tree.children.Slot
-  := do
-  match field with
-  | 0#uscalar => tree.children.one first i
-  | 1#uscalar => tree.children.one second i
-  | _ => ok tree.children.Slot.End
-
-/-- [seedbed_typescript::tree::children::single]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 53:0-58:1 -/
-def tree.children.single
-  (value : tree.NodeId) (field : Std.U8) (i : Std.Usize) :
-  Result tree.children.Slot
-  := do
-  match field with
-  | 0#uscalar => tree.children.one value i
-  | _ => ok tree.children.Slot.End
-
-/-- [seedbed_typescript::tree::children::many]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 37:0-43:1 -/
-def tree.children.many
-  (items : tree.Items) (index : Std.Usize) : Result tree.children.Slot := do
-  let i := alloc.vec.Vec.len items.values
-  if index < i
-  then
-    let ni ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice tree.NodeId)
-        items.values index
-    ok (tree.children.Slot.Child ni)
-  else ok tree.children.Slot.Skip
-
-/-- [seedbed_typescript::tree::children::arguments]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 46:0-51:1 -/
-def tree.children.arguments
-  (items : Option tree.Items) (index : Std.Usize) :
-  Result tree.children.Slot
-  := do
-  match items with
-  | none => ok tree.children.Slot.Skip
-  | some items1 => tree.children.many items1 index
-
-/-- [seedbed_typescript::tree::children::optional]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 30:0-35:1 -/
-def tree.children.optional
-  (id : Option tree.NodeId) (index : Std.Usize) :
-  Result tree.children.Slot
-  := do
-  match id with
-  | none => ok tree.children.Slot.Skip
-  | some id1 => tree.children.one id1 index
-
-/-- [seedbed_typescript::tree::children::slot]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 77:0-178:1 -/
-def tree.children.slot
-  (kind : tree.NodeKind) (field : Std.U8) (i : Std.Usize) :
-  Result tree.children.Slot
-  := do
-  match kind with
-  | tree.NodeKind.Identifier => ok tree.children.Slot.End
-  | tree.NodeKind.NumberKeyword => ok tree.children.Slot.End
-  | tree.NodeKind.ThisKeyword => ok tree.children.Slot.End
-  | tree.NodeKind.TypeReference «name» args =>
-    match field with
-    | 0#uscalar => tree.children.one «name» i
-    | 1#uscalar => tree.children.arguments args i
-    | _ => ok tree.children.Slot.End
-  | tree.NodeKind.TypeParameter value => tree.children.single value field i
-  | tree.NodeKind.Parameter «name» annotation =>
-    match field with
-    | 0#uscalar => tree.children.one «name» i
-    | 1#uscalar => tree.children.optional annotation i
-    | _ => ok tree.children.Slot.End
-  | tree.NodeKind.NumericLiteral => ok tree.children.Slot.End
-  | tree.NodeKind.BigIntLiteral => ok tree.children.Slot.End
-  | tree.NodeKind.StringLiteral => ok tree.children.Slot.End
-  | tree.NodeKind.RegularExpressionLiteral => ok tree.children.Slot.End
-  | tree.NodeKind.ParenthesizedExpression value =>
-    tree.children.single value field i
-  | tree.NodeKind.SlashToken => ok tree.children.Slot.End
-  | tree.NodeKind.GreaterThanGreaterThanToken => ok tree.children.Slot.End
-  | tree.NodeKind.EqualsGreaterThanToken => ok tree.children.Slot.End
-  | tree.NodeKind.BinaryExpression lhs op rhs =>
-    tree.children.triple lhs op rhs field i
-  | tree.NodeKind.PropertyAccessExpression base «name» =>
-    tree.children.pair base «name» field i
-  | tree.NodeKind.CallExpression base types args =>
-    match field with
-    | 0#uscalar => tree.children.one base i
-    | 1#uscalar => tree.children.arguments types i
-    | 2#uscalar => tree.children.many args i
-    | _ => ok tree.children.Slot.End
-  | tree.NodeKind.ArrowFunction types params arrow body =>
-    match field with
-    | 0#uscalar => tree.children.many types i
-    | 1#uscalar => tree.children.many params i
-    | 2#uscalar => tree.children.one arrow i
-    | 3#uscalar => tree.children.one body i
-    | _ => ok tree.children.Slot.End
-  | tree.NodeKind.JsxSelfClosingElement tag_name types attrs =>
-    match field with
-    | 0#uscalar => tree.children.one tag_name i
-    | 1#uscalar => tree.children.arguments types i
-    | 2#uscalar => tree.children.one attrs i
-    | _ => ok tree.children.Slot.End
-  | tree.NodeKind.JsxAttributes properties =>
-    match field with
-    | 0#uscalar => tree.children.many properties i
-    | _ => ok tree.children.Slot.End
-  | tree.NodeKind.JsxAttribute «name» value =>
-    tree.children.pair «name» value field i
-  | tree.NodeKind.JsxExpression value => tree.children.single value field i
-  | tree.NodeKind.SourceFile statements end_of_file =>
-    match field with
-    | 0#uscalar => tree.children.many statements i
-    | 1#uscalar => tree.children.one end_of_file i
-    | _ => ok tree.children.Slot.End
-  | tree.NodeKind.EndOfFileToken => ok tree.children.Slot.End
-  | tree.NodeKind.VariableStatement value => tree.children.single value field i
-  | tree.NodeKind.VariableDeclarationList _ properties =>
-    match field with
-    | 0#uscalar => tree.children.many properties i
-    | _ => ok tree.children.Slot.End
-  | tree.NodeKind.VariableDeclaration «name» annotation initializer =>
-    match field with
-    | 0#uscalar => tree.children.one «name» i
-    | 1#uscalar => tree.children.optional annotation i
-    | 2#uscalar => tree.children.one initializer i
-    | _ => ok tree.children.Slot.End
-  | tree.NodeKind.ExpressionStatement value =>
-    tree.children.single value field i
-  | tree.NodeKind.IfStatement condition yes otherwise =>
-    match field with
-    | 0#uscalar => tree.children.one condition i
-    | 1#uscalar => tree.children.one yes i
-    | 2#uscalar => tree.children.optional otherwise i
-    | _ => ok tree.children.Slot.End
-
-/-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::next]: loop 0:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 194:12-209:5
-    Visibility: public -/
-@[rust_loop]
-def tree.children.Children.next_loop
-  (i : Std.Usize) (ni : tree.NodeId) (i1 : Std.U8) (node : tree.Node) :
-  Result ((core.result.Result (Option tree.NodeId) tree.children.WalkError) ×
-    tree.NodeId × Std.U8 × Std.Usize)
-  := do
-  let s ← tree.children.slot node.kind i1 i
-  match s with
-  | tree.children.Slot.Child id =>
-    if id >= ni
-    then
-      ok (core.result.Result.Err tree.children.WalkError.InvalidChild, ni, i1,
-        i)
-    else
-      let i2 ← i + 1#usize
-      ok (core.result.Result.Ok (some id), ni, i1, i2)
-  | tree.children.Slot.Skip =>
-    let i2 ← i1 + 1#u8
-    tree.children.Children.next_loop 0#usize ni i2 node
-  | tree.children.Slot.End => ok (core.result.Result.Ok none, ni, i1, i)
-partial_fixpoint
-
-/-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::next]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 190:4-209:5
-    Visibility: public -/
-def tree.children.Children.next
-  (self : tree.children.Children) (arena : tree.Arena) :
-  Result ((core.result.Result (Option tree.NodeId) tree.children.WalkError) ×
-    tree.children.Children)
-  := do
-  let o ← tree.Arena.node arena self.parent
-  match o with
-  | none =>
-    ok (core.result.Result.Err tree.children.WalkError.InvalidNode, self)
-  | some node =>
-    let (r, ni, i, i1) ←
-      tree.children.Children.next_loop self.index self.parent self.field node
-    ok (r, { parent := ni, field := i, index := i1 })
-
-/-- [seedbed_typescript::tree::walk::{seedbed_typescript::tree::walk::Walk}::next]:
-    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 39:4-59:5
-    Visibility: public -/
-def tree.walk.Walk.next
-  (self : tree.walk.Walk) (arena : tree.Arena) :
-  Result ((core.result.Result (Option tree.walk.Event) tree.children.WalkError)
-    × tree.walk.Walk)
-  := do
-  match self.start with
-  | none =>
-    if self.live = 0#usize
-    then ok (core.result.Result.Ok none, self)
-    else
-      let top ← self.live - 1#usize
-      let frame ←
-        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-          tree.children.Children) self.path top
-      let (r, frame1) ← tree.children.Children.next frame arena
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        match val with
-        | none =>
-          ok (core.result.Result.Ok (some (tree.walk.Event.Leave
-            frame1.parent)), { self with live := top })
-        | some id =>
-          let (_, index_mut_back) ←
-            alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-              tree.children.Children) self.path top
-          let v := index_mut_back frame1
-          let (e, self1) ← tree.walk.Walk.enter { self with path := v } id
-          ok (core.result.Result.Ok (some e), self1)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r1 ←
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            (Option tree.walk.Event) (core.convert.FromSame
-            tree.children.WalkError) residual
-        ok (r1, self)
-  | some root =>
-    let o ← tree.Arena.node arena root
-    let b := core.option.Option.is_none o
+  | none => ok none
+  | some info =>
+    let b ← check.dialect.type_parameter info.tag
     if b
-    then ok (core.result.Result.Err tree.children.WalkError.InvalidNode, self)
-    else
-      let (e, self1) ← tree.walk.Walk.enter { self with start := none } root
-      ok (core.result.Result.Ok (some e), self1)
+    then
+      let o1 ← parser.full.check_view.child file node 2#usize 0#usize
+      let b1 := core.option.Option.is_some o1
+      if b1
+      then ok none
+      else ok (some info.span)
+    else ok (some info.span)
 
-/-- [seedbed_typescript::tree::walk::{seedbed_typescript::tree::walk::Walk}::from_root]:
-    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 20:4-26:5
-    Visibility: public -/
-def tree.walk.Walk.from_root (root : tree.NodeId) : Result tree.walk.Walk := do
-  ok
-    {
-      start := (some root),
-      path := (alloc.vec.Vec.new tree.children.Children),
-      live := 0#usize
-    }
-
-/-- [seedbed_typescript::check::check]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 125:4-140:1
-    Visibility: public -/
-@[rust_loop]
-def check.check_loop
-  (a : tree.Arena) (src : Slice Std.U8) (walk : tree.walk.Walk)
-  (best : Option Std.Usize) :
-  Result (core.result.Result Unit check.CheckError)
+/-- [seedbed_typescript::check::dialect::arrow]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 90:0-99:1 -/
+def check.dialect.arrow
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
   := do
-  let (r, walk1) ← tree.walk.Walk.next walk a
-  match r with
-  | core.result.Result.Ok o =>
+  let o ← parser.full.check_view.items file node 1#usize
+  match o with
+  | none => ok none
+  | some group =>
+    if group.count = 1#usize
+    then
+      if group.trailing_comma
+      then ok none
+      else
+        let o1 ← parser.full.check_view.child file node 1#usize 0#usize
+        match o1 with
+        | none => ok none
+        | some param => check.dialect.parameter file param
+    else ok none
+
+/-- [seedbed_typescript::check::dialect::check_angle_check]:
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 102:0-122:1 -/
+def check.dialect.check_angle_check
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (angle : check.dialect.Angle) :
+  Result (Option text.Span)
+  := do
+  let fk ← parser.full.source_file.SourceFile.kind file
+  let b ← check.dialect.restricted fk
+  if b
+  then
+    let o ← parser.full.check_view.header file node
+    match o with
+    | none => ok none
+    | some info =>
+      match angle with
+      | check.dialect.Angle.Assertion =>
+        let b1 ← check.dialect.assertion_expression info.tag
+        if b1
+        then ok (some info.span)
+        else ok none
+      | check.dialect.Angle.Arrow =>
+        let b1 ← check.dialect.arrow_function info.tag
+        if b1
+        then check.dialect.arrow file node
+        else ok none
+  else ok none
+
+/-- [seedbed_typescript::check::index::signature]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 17:0-19:1 -/
+def check.index.signature
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok true
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::index::class_like]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 21:0-23:1 -/
+def check.index.class_like
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok true
+  | parser.full.check_view.Tag.ClassExpression => ok true
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::parser::full::check_stack::{seedbed_typescript::parser::full::check_stack::Stack}::ancestor]:
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 61:4-66:5
+    Visibility: public -/
+def parser.full.check_stack.Stack.ancestor
+  (self : parser.full.check_stack.Stack) (distance : Std.Usize) :
+  Result (Option parser.full.check_stack.Frame)
+  := do
+  if distance >= self.live
+  then ok none
+  else
+    let i ← self.live - 1#usize
+    let i1 ← i - distance
+    let f ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.full.check_stack.Frame) self.slots i1
+    ok (some f)
+
+/-- [seedbed_typescript::check::index::in_class]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 25:0-32:1 -/
+def check.index.in_class
+  (file : parser.full.source_file.SourceFile)
+  (path : parser.full.check_stack.Stack) :
+  Result Bool
+  := do
+  let o ← parser.full.check_stack.Stack.ancestor path 0#usize
+  match o with
+  | none => ok false
+  | some frame =>
+    let o1 ← parser.full.check_view.header file frame.parent
+    match o1 with
+    | none => ok false
+    | some owner => check.index.class_like owner.tag
+
+/-- [seedbed_typescript::check::index::decorator]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 34:0-36:1 -/
+def check.index.decorator
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok true
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::index::rejected]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 38:0-45:1 -/
+def check.index.rejected
+  (tag : parser.full.check_view.Tag) (policy : check.index.Policy) :
+  Result Bool
+  := do
+  match policy with
+  | check.index.Policy.Owner «class» =>
+    let b ←
+      match tag with
+      | parser.full.check_view.Tag.SourceFile => ok false
+      | parser.full.check_view.Tag.EndOfFileToken => ok false
+      | parser.full.check_view.Tag.ExpressionStatement => ok false
+      | parser.full.check_view.Tag.Block => ok false
+      | parser.full.check_view.Tag.EmptyStatement => ok false
+      | parser.full.check_view.Tag.ModuleBlock => ok false
+      | parser.full.check_view.Tag.ModuleDeclaration => ok false
+      | parser.full.check_view.Tag.EnumDeclaration => ok false
+      | parser.full.check_view.Tag.EnumMember => ok false
+      | parser.full.check_view.Tag.VariableStatement => ok false
+      | parser.full.check_view.Tag.VariableDeclarationList => ok false
+      | parser.full.check_view.Tag.VariableDeclaration => ok false
+      | parser.full.check_view.Tag.IfStatement => ok false
+      | parser.full.check_view.Tag.LabeledStatement => ok false
+      | parser.full.check_view.Tag.BreakStatement => ok false
+      | parser.full.check_view.Tag.ContinueStatement => ok false
+      | parser.full.check_view.Tag.ReturnStatement => ok false
+      | parser.full.check_view.Tag.ThrowStatement => ok false
+      | parser.full.check_view.Tag.WithStatement => ok false
+      | parser.full.check_view.Tag.DebuggerStatement => ok false
+      | parser.full.check_view.Tag.WhileStatement => ok false
+      | parser.full.check_view.Tag.DoStatement => ok false
+      | parser.full.check_view.Tag.ForStatement => ok false
+      | parser.full.check_view.Tag.ForInStatement => ok false
+      | parser.full.check_view.Tag.ForOfStatement => ok false
+      | parser.full.check_view.Tag.AwaitKeyword => ok false
+      | parser.full.check_view.Tag.SwitchStatement => ok false
+      | parser.full.check_view.Tag.CaseBlock => ok false
+      | parser.full.check_view.Tag.CaseClause => ok false
+      | parser.full.check_view.Tag.DefaultClause => ok false
+      | parser.full.check_view.Tag.TryStatement => ok false
+      | parser.full.check_view.Tag.CatchClause => ok false
+      | parser.full.check_view.Tag.ImportSpecifier => ok false
+      | parser.full.check_view.Tag.ExportSpecifier => ok false
+      | parser.full.check_view.Tag.NamedImports => ok false
+      | parser.full.check_view.Tag.NamedExports => ok false
+      | parser.full.check_view.Tag.NamespaceImport => ok false
+      | parser.full.check_view.Tag.NamespaceExport => ok false
+      | parser.full.check_view.Tag.ImportClause => ok false
+      | parser.full.check_view.Tag.ImportDeclaration => ok false
+      | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+      | parser.full.check_view.Tag.ExternalModuleReference => ok false
+      | parser.full.check_view.Tag.ExportDeclaration => ok false
+      | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+      | parser.full.check_view.Tag.ExportAssignment => ok false
+      | parser.full.check_view.Tag.Identifier => ok false
+      | parser.full.check_view.Tag.PrivateIdentifier => ok false
+      | parser.full.check_view.Tag.QuestionDotToken => ok false
+      | parser.full.check_view.Tag.QuestionToken => ok false
+      | parser.full.check_view.Tag.StringKeyword => ok false
+      | parser.full.check_view.Tag.VoidKeyword => ok false
+      | parser.full.check_view.Tag.DeclareKeyword => ok false
+      | parser.full.check_view.Tag.AbstractKeyword => ok false
+      | parser.full.check_view.Tag.AccessorKeyword => ok false
+      | parser.full.check_view.Tag.AsyncKeyword => ok false
+      | parser.full.check_view.Tag.ConstKeyword => ok false
+      | parser.full.check_view.Tag.DefaultKeyword => ok false
+      | parser.full.check_view.Tag.ExportKeyword => ok false
+      | parser.full.check_view.Tag.OutKeyword => ok false
+      | parser.full.check_view.Tag.OverrideKeyword => ok false
+      | parser.full.check_view.Tag.PrivateKeyword => ok false
+      | parser.full.check_view.Tag.ProtectedKeyword => ok false
+      | parser.full.check_view.Tag.PublicKeyword => ok false
+      | parser.full.check_view.Tag.ReadonlyKeyword => ok true
+      | parser.full.check_view.Tag.StaticKeyword => ok false
+      | parser.full.check_view.Tag.NullKeyword => ok false
+      | parser.full.check_view.Tag.TrueKeyword => ok false
+      | parser.full.check_view.Tag.FalseKeyword => ok false
+      | parser.full.check_view.Tag.ThisKeyword => ok false
+      | parser.full.check_view.Tag.SuperKeyword => ok false
+      | parser.full.check_view.Tag.ImportKeyword => ok false
+      | parser.full.check_view.Tag.MetaProperty => ok false
+      | parser.full.check_view.Tag.NumericLiteral => ok false
+      | parser.full.check_view.Tag.BigIntLiteral => ok false
+      | parser.full.check_view.Tag.StringLiteral => ok false
+      | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+      | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+      | parser.full.check_view.Tag.TemplateHead => ok false
+      | parser.full.check_view.Tag.TemplateMiddle => ok false
+      | parser.full.check_view.Tag.TemplateTail => ok false
+      | parser.full.check_view.Tag.TemplateExpression => ok false
+      | parser.full.check_view.Tag.TemplateSpan => ok false
+      | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+      | parser.full.check_view.Tag.TemplateLiteralType => ok false
+      | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+      | parser.full.check_view.Tag.ElementAccessExpression => ok false
+      | parser.full.check_view.Tag.CallExpression => ok false
+      | parser.full.check_view.Tag.NewExpression => ok false
+      | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+      | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+      | parser.full.check_view.Tag.NonNullExpression => ok false
+      | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+      | parser.full.check_view.Tag.OmittedExpression => ok false
+      | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+      | parser.full.check_view.Tag.TupleType => ok false
+      | parser.full.check_view.Tag.NamedTupleMember => ok false
+      | parser.full.check_view.Tag.OptionalType => ok false
+      | parser.full.check_view.Tag.RestType => ok false
+      | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+      | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+      | parser.full.check_view.Tag.HeritageClause => ok false
+      | parser.full.check_view.Tag.ClassDeclaration => ok false
+      | parser.full.check_view.Tag.ClassExpression => ok false
+      | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+      | parser.full.check_view.Tag.SemicolonClassElement => ok false
+      | parser.full.check_view.Tag.Constructor => ok false
+      | parser.full.check_view.Tag.PropertyDeclaration => ok false
+      | parser.full.check_view.Tag.AnyKeyword => ok false
+      | parser.full.check_view.Tag.UnknownKeyword => ok false
+      | parser.full.check_view.Tag.NumberKeyword => ok false
+      | parser.full.check_view.Tag.BigIntKeyword => ok false
+      | parser.full.check_view.Tag.SymbolKeyword => ok false
+      | parser.full.check_view.Tag.BooleanKeyword => ok false
+      | parser.full.check_view.Tag.UndefinedKeyword => ok false
+      | parser.full.check_view.Tag.NeverKeyword => ok false
+      | parser.full.check_view.Tag.ObjectKeyword => ok false
+      | parser.full.check_view.Tag.ThisType => ok false
+      | parser.full.check_view.Tag.LiteralType => ok false
+      | parser.full.check_view.Tag.ParenthesizedType => ok false
+      | parser.full.check_view.Tag.TypePredicate => ok false
+      | parser.full.check_view.Tag.AssertsKeyword => ok false
+      | parser.full.check_view.Tag.TypeReference => ok false
+      | parser.full.check_view.Tag.QualifiedName => ok false
+      | parser.full.check_view.Tag.TypeQuery => ok false
+      | parser.full.check_view.Tag.ImportType => ok false
+      | parser.full.check_view.Tag.ImportAttribute => ok false
+      | parser.full.check_view.Tag.ImportAttributes => ok false
+      | parser.full.check_view.Tag.UnionType => ok false
+      | parser.full.check_view.Tag.IntersectionType => ok false
+      | parser.full.check_view.Tag.ConditionalType => ok false
+      | parser.full.check_view.Tag.InferType => ok false
+      | parser.full.check_view.Tag.TypeParameter => ok false
+      | parser.full.check_view.Tag.FunctionType => ok false
+      | parser.full.check_view.Tag.ConstructorType => ok false
+      | parser.full.check_view.Tag.ArrayType => ok false
+      | parser.full.check_view.Tag.IndexedAccessType => ok false
+      | parser.full.check_view.Tag.TypeOperator => ok false
+      | parser.full.check_view.Tag.JSDocNullableType => ok false
+      | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+      | parser.full.check_view.Tag.JSDocAllType => ok false
+      | parser.full.check_view.Tag.JSDocUnknownType => ok false
+      | parser.full.check_view.Tag.JSDocOptionalType => ok false
+      | parser.full.check_view.Tag.JSDocVariadicType => ok false
+      | parser.full.check_view.Tag.JSDocFunctionType => ok false
+      | parser.full.check_view.Tag.JSDocNamepathType => ok false
+      | parser.full.check_view.Tag.FunctionDeclaration => ok false
+      | parser.full.check_view.Tag.FunctionExpression => ok false
+      | parser.full.check_view.Tag.MethodDeclaration => ok false
+      | parser.full.check_view.Tag.ArrowFunction => ok false
+      | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+      | parser.full.check_view.Tag.Parameter => ok false
+      | parser.full.check_view.Tag.Decorator => ok false
+      | parser.full.check_view.Tag.CallSignature => ok false
+      | parser.full.check_view.Tag.ConstructSignature => ok false
+      | parser.full.check_view.Tag.PropertySignature => ok false
+      | parser.full.check_view.Tag.MethodSignature => ok false
+      | parser.full.check_view.Tag.IndexSignature => ok false
+      | parser.full.check_view.Tag.GetAccessor => ok false
+      | parser.full.check_view.Tag.SetAccessor => ok false
+      | parser.full.check_view.Tag.TypeLiteral => ok false
+      | parser.full.check_view.Tag.MappedType => ok false
+      | parser.full.check_view.Tag.JsxElement => ok false
+      | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+      | parser.full.check_view.Tag.JsxOpeningElement => ok false
+      | parser.full.check_view.Tag.JsxClosingElement => ok false
+      | parser.full.check_view.Tag.JsxAttributes => ok false
+      | parser.full.check_view.Tag.JsxText => ok false
+      | parser.full.check_view.Tag.JsxNamespacedName => ok false
+      | parser.full.check_view.Tag.JsxAttribute => ok false
+      | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+      | parser.full.check_view.Tag.JsxExpression => ok false
+      | parser.full.check_view.Tag.JsxFragment => ok false
+      | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+      | parser.full.check_view.Tag.JsxClosingFragment => ok false
+      | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+      | parser.full.check_view.Tag.BinaryExpression => ok false
+      | parser.full.check_view.Tag.ConditionalExpression => ok false
+      | parser.full.check_view.Tag.ColonToken => ok false
+      | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+      | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+      | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+      | parser.full.check_view.Tag.AsExpression => ok false
+      | parser.full.check_view.Tag.SatisfiesExpression => ok false
+      | parser.full.check_view.Tag.DeleteExpression => ok false
+      | parser.full.check_view.Tag.TypeOfExpression => ok false
+      | parser.full.check_view.Tag.VoidExpression => ok false
+      | parser.full.check_view.Tag.AwaitExpression => ok false
+      | parser.full.check_view.Tag.YieldExpression => ok false
+      | parser.full.check_view.Tag.SpreadElement => ok false
+      | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+      | parser.full.check_view.Tag.ComputedPropertyName => ok false
+      | parser.full.check_view.Tag.PropertyAssignment => ok false
+      | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+      | parser.full.check_view.Tag.SpreadAssignment => ok false
+      | parser.full.check_view.Tag.ExclamationToken => ok false
+      | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+      | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+      | parser.full.check_view.Tag.BindingElement => ok false
+      | parser.full.check_view.Tag.DotDotDotToken => ok false
+      | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+      | parser.full.check_view.Tag.AsteriskToken => ok false
+      | parser.full.check_view.Tag.SlashToken => ok false
+      | parser.full.check_view.Tag.PercentToken => ok false
+      | parser.full.check_view.Tag.PlusToken => ok false
+      | parser.full.check_view.Tag.MinusToken => ok false
+      | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+        ok false
+      | parser.full.check_view.Tag.LessThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanToken => ok false
+      | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+      | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+      | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+      | parser.full.check_view.Tag.InKeyword => ok false
+      | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+      | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.AmpersandToken => ok false
+      | parser.full.check_view.Tag.CaretToken => ok false
+      | parser.full.check_view.Tag.BarToken => ok false
+      | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+      | parser.full.check_view.Tag.BarBarToken => ok false
+      | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+      | parser.full.check_view.Tag.CommaToken => ok false
+      | parser.full.check_view.Tag.EqualsToken => ok false
+      | parser.full.check_view.Tag.PlusEqualsToken => ok false
+      | parser.full.check_view.Tag.MinusEqualsToken => ok false
+      | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+      | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+      | parser.full.check_view.Tag.SlashEqualsToken => ok false
+      | parser.full.check_view.Tag.PercentEqualsToken => ok false
+      | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken =>
+        ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+        =>
+        ok false
+      | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+      | parser.full.check_view.Tag.BarEqualsToken => ok false
+      | parser.full.check_view.Tag.CaretEqualsToken => ok false
+      | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+      | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+      | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+    if b
+    then ok false
+    else
+      let b1 ←
+        if «class»
+        then
+          match tag with
+          | parser.full.check_view.Tag.SourceFile => ok false
+          | parser.full.check_view.Tag.EndOfFileToken => ok false
+          | parser.full.check_view.Tag.ExpressionStatement => ok false
+          | parser.full.check_view.Tag.Block => ok false
+          | parser.full.check_view.Tag.EmptyStatement => ok false
+          | parser.full.check_view.Tag.ModuleBlock => ok false
+          | parser.full.check_view.Tag.ModuleDeclaration => ok false
+          | parser.full.check_view.Tag.EnumDeclaration => ok false
+          | parser.full.check_view.Tag.EnumMember => ok false
+          | parser.full.check_view.Tag.VariableStatement => ok false
+          | parser.full.check_view.Tag.VariableDeclarationList => ok false
+          | parser.full.check_view.Tag.VariableDeclaration => ok false
+          | parser.full.check_view.Tag.IfStatement => ok false
+          | parser.full.check_view.Tag.LabeledStatement => ok false
+          | parser.full.check_view.Tag.BreakStatement => ok false
+          | parser.full.check_view.Tag.ContinueStatement => ok false
+          | parser.full.check_view.Tag.ReturnStatement => ok false
+          | parser.full.check_view.Tag.ThrowStatement => ok false
+          | parser.full.check_view.Tag.WithStatement => ok false
+          | parser.full.check_view.Tag.DebuggerStatement => ok false
+          | parser.full.check_view.Tag.WhileStatement => ok false
+          | parser.full.check_view.Tag.DoStatement => ok false
+          | parser.full.check_view.Tag.ForStatement => ok false
+          | parser.full.check_view.Tag.ForInStatement => ok false
+          | parser.full.check_view.Tag.ForOfStatement => ok false
+          | parser.full.check_view.Tag.AwaitKeyword => ok false
+          | parser.full.check_view.Tag.SwitchStatement => ok false
+          | parser.full.check_view.Tag.CaseBlock => ok false
+          | parser.full.check_view.Tag.CaseClause => ok false
+          | parser.full.check_view.Tag.DefaultClause => ok false
+          | parser.full.check_view.Tag.TryStatement => ok false
+          | parser.full.check_view.Tag.CatchClause => ok false
+          | parser.full.check_view.Tag.ImportSpecifier => ok false
+          | parser.full.check_view.Tag.ExportSpecifier => ok false
+          | parser.full.check_view.Tag.NamedImports => ok false
+          | parser.full.check_view.Tag.NamedExports => ok false
+          | parser.full.check_view.Tag.NamespaceImport => ok false
+          | parser.full.check_view.Tag.NamespaceExport => ok false
+          | parser.full.check_view.Tag.ImportClause => ok false
+          | parser.full.check_view.Tag.ImportDeclaration => ok false
+          | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+          | parser.full.check_view.Tag.ExternalModuleReference => ok false
+          | parser.full.check_view.Tag.ExportDeclaration => ok false
+          | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+          | parser.full.check_view.Tag.ExportAssignment => ok false
+          | parser.full.check_view.Tag.Identifier => ok false
+          | parser.full.check_view.Tag.PrivateIdentifier => ok false
+          | parser.full.check_view.Tag.QuestionDotToken => ok false
+          | parser.full.check_view.Tag.QuestionToken => ok false
+          | parser.full.check_view.Tag.StringKeyword => ok false
+          | parser.full.check_view.Tag.VoidKeyword => ok false
+          | parser.full.check_view.Tag.DeclareKeyword => ok false
+          | parser.full.check_view.Tag.AbstractKeyword => ok false
+          | parser.full.check_view.Tag.AccessorKeyword => ok false
+          | parser.full.check_view.Tag.AsyncKeyword => ok false
+          | parser.full.check_view.Tag.ConstKeyword => ok false
+          | parser.full.check_view.Tag.DefaultKeyword => ok false
+          | parser.full.check_view.Tag.ExportKeyword => ok false
+          | parser.full.check_view.Tag.OutKeyword => ok false
+          | parser.full.check_view.Tag.OverrideKeyword => ok false
+          | parser.full.check_view.Tag.PrivateKeyword => ok false
+          | parser.full.check_view.Tag.ProtectedKeyword => ok false
+          | parser.full.check_view.Tag.PublicKeyword => ok false
+          | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+          | parser.full.check_view.Tag.StaticKeyword => ok true
+          | parser.full.check_view.Tag.NullKeyword => ok false
+          | parser.full.check_view.Tag.TrueKeyword => ok false
+          | parser.full.check_view.Tag.FalseKeyword => ok false
+          | parser.full.check_view.Tag.ThisKeyword => ok false
+          | parser.full.check_view.Tag.SuperKeyword => ok false
+          | parser.full.check_view.Tag.ImportKeyword => ok false
+          | parser.full.check_view.Tag.MetaProperty => ok false
+          | parser.full.check_view.Tag.NumericLiteral => ok false
+          | parser.full.check_view.Tag.BigIntLiteral => ok false
+          | parser.full.check_view.Tag.StringLiteral => ok false
+          | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+          | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral =>
+            ok false
+          | parser.full.check_view.Tag.TemplateHead => ok false
+          | parser.full.check_view.Tag.TemplateMiddle => ok false
+          | parser.full.check_view.Tag.TemplateTail => ok false
+          | parser.full.check_view.Tag.TemplateExpression => ok false
+          | parser.full.check_view.Tag.TemplateSpan => ok false
+          | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+          | parser.full.check_view.Tag.TemplateLiteralType => ok false
+          | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+          | parser.full.check_view.Tag.ElementAccessExpression => ok false
+          | parser.full.check_view.Tag.CallExpression => ok false
+          | parser.full.check_view.Tag.NewExpression => ok false
+          | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+          | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+          | parser.full.check_view.Tag.NonNullExpression => ok false
+          | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+          | parser.full.check_view.Tag.OmittedExpression => ok false
+          | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+          | parser.full.check_view.Tag.TupleType => ok false
+          | parser.full.check_view.Tag.NamedTupleMember => ok false
+          | parser.full.check_view.Tag.OptionalType => ok false
+          | parser.full.check_view.Tag.RestType => ok false
+          | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+          | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+          | parser.full.check_view.Tag.HeritageClause => ok false
+          | parser.full.check_view.Tag.ClassDeclaration => ok false
+          | parser.full.check_view.Tag.ClassExpression => ok false
+          | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+          | parser.full.check_view.Tag.SemicolonClassElement => ok false
+          | parser.full.check_view.Tag.Constructor => ok false
+          | parser.full.check_view.Tag.PropertyDeclaration => ok false
+          | parser.full.check_view.Tag.AnyKeyword => ok false
+          | parser.full.check_view.Tag.UnknownKeyword => ok false
+          | parser.full.check_view.Tag.NumberKeyword => ok false
+          | parser.full.check_view.Tag.BigIntKeyword => ok false
+          | parser.full.check_view.Tag.SymbolKeyword => ok false
+          | parser.full.check_view.Tag.BooleanKeyword => ok false
+          | parser.full.check_view.Tag.UndefinedKeyword => ok false
+          | parser.full.check_view.Tag.NeverKeyword => ok false
+          | parser.full.check_view.Tag.ObjectKeyword => ok false
+          | parser.full.check_view.Tag.ThisType => ok false
+          | parser.full.check_view.Tag.LiteralType => ok false
+          | parser.full.check_view.Tag.ParenthesizedType => ok false
+          | parser.full.check_view.Tag.TypePredicate => ok false
+          | parser.full.check_view.Tag.AssertsKeyword => ok false
+          | parser.full.check_view.Tag.TypeReference => ok false
+          | parser.full.check_view.Tag.QualifiedName => ok false
+          | parser.full.check_view.Tag.TypeQuery => ok false
+          | parser.full.check_view.Tag.ImportType => ok false
+          | parser.full.check_view.Tag.ImportAttribute => ok false
+          | parser.full.check_view.Tag.ImportAttributes => ok false
+          | parser.full.check_view.Tag.UnionType => ok false
+          | parser.full.check_view.Tag.IntersectionType => ok false
+          | parser.full.check_view.Tag.ConditionalType => ok false
+          | parser.full.check_view.Tag.InferType => ok false
+          | parser.full.check_view.Tag.TypeParameter => ok false
+          | parser.full.check_view.Tag.FunctionType => ok false
+          | parser.full.check_view.Tag.ConstructorType => ok false
+          | parser.full.check_view.Tag.ArrayType => ok false
+          | parser.full.check_view.Tag.IndexedAccessType => ok false
+          | parser.full.check_view.Tag.TypeOperator => ok false
+          | parser.full.check_view.Tag.JSDocNullableType => ok false
+          | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+          | parser.full.check_view.Tag.JSDocAllType => ok false
+          | parser.full.check_view.Tag.JSDocUnknownType => ok false
+          | parser.full.check_view.Tag.JSDocOptionalType => ok false
+          | parser.full.check_view.Tag.JSDocVariadicType => ok false
+          | parser.full.check_view.Tag.JSDocFunctionType => ok false
+          | parser.full.check_view.Tag.JSDocNamepathType => ok false
+          | parser.full.check_view.Tag.FunctionDeclaration => ok false
+          | parser.full.check_view.Tag.FunctionExpression => ok false
+          | parser.full.check_view.Tag.MethodDeclaration => ok false
+          | parser.full.check_view.Tag.ArrowFunction => ok false
+          | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+          | parser.full.check_view.Tag.Parameter => ok false
+          | parser.full.check_view.Tag.Decorator => ok false
+          | parser.full.check_view.Tag.CallSignature => ok false
+          | parser.full.check_view.Tag.ConstructSignature => ok false
+          | parser.full.check_view.Tag.PropertySignature => ok false
+          | parser.full.check_view.Tag.MethodSignature => ok false
+          | parser.full.check_view.Tag.IndexSignature => ok false
+          | parser.full.check_view.Tag.GetAccessor => ok false
+          | parser.full.check_view.Tag.SetAccessor => ok false
+          | parser.full.check_view.Tag.TypeLiteral => ok false
+          | parser.full.check_view.Tag.MappedType => ok false
+          | parser.full.check_view.Tag.JsxElement => ok false
+          | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+          | parser.full.check_view.Tag.JsxOpeningElement => ok false
+          | parser.full.check_view.Tag.JsxClosingElement => ok false
+          | parser.full.check_view.Tag.JsxAttributes => ok false
+          | parser.full.check_view.Tag.JsxText => ok false
+          | parser.full.check_view.Tag.JsxNamespacedName => ok false
+          | parser.full.check_view.Tag.JsxAttribute => ok false
+          | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+          | parser.full.check_view.Tag.JsxExpression => ok false
+          | parser.full.check_view.Tag.JsxFragment => ok false
+          | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+          | parser.full.check_view.Tag.JsxClosingFragment => ok false
+          | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+          | parser.full.check_view.Tag.BinaryExpression => ok false
+          | parser.full.check_view.Tag.ConditionalExpression => ok false
+          | parser.full.check_view.Tag.ColonToken => ok false
+          | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+          | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+          | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+          | parser.full.check_view.Tag.AsExpression => ok false
+          | parser.full.check_view.Tag.SatisfiesExpression => ok false
+          | parser.full.check_view.Tag.DeleteExpression => ok false
+          | parser.full.check_view.Tag.TypeOfExpression => ok false
+          | parser.full.check_view.Tag.VoidExpression => ok false
+          | parser.full.check_view.Tag.AwaitExpression => ok false
+          | parser.full.check_view.Tag.YieldExpression => ok false
+          | parser.full.check_view.Tag.SpreadElement => ok false
+          | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+          | parser.full.check_view.Tag.ComputedPropertyName => ok false
+          | parser.full.check_view.Tag.PropertyAssignment => ok false
+          | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+          | parser.full.check_view.Tag.SpreadAssignment => ok false
+          | parser.full.check_view.Tag.ExclamationToken => ok false
+          | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+          | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+          | parser.full.check_view.Tag.BindingElement => ok false
+          | parser.full.check_view.Tag.DotDotDotToken => ok false
+          | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+          | parser.full.check_view.Tag.AsteriskToken => ok false
+          | parser.full.check_view.Tag.SlashToken => ok false
+          | parser.full.check_view.Tag.PercentToken => ok false
+          | parser.full.check_view.Tag.PlusToken => ok false
+          | parser.full.check_view.Tag.MinusToken => ok false
+          | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+          | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+          | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken
+            =>
+            ok false
+          | parser.full.check_view.Tag.LessThanToken => ok false
+          | parser.full.check_view.Tag.GreaterThanToken => ok false
+          | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+          | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+          | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+          | parser.full.check_view.Tag.InKeyword => ok false
+          | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+          | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+          | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+          | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+          | parser.full.check_view.Tag.AmpersandToken => ok false
+          | parser.full.check_view.Tag.CaretToken => ok false
+          | parser.full.check_view.Tag.BarToken => ok false
+          | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+          | parser.full.check_view.Tag.BarBarToken => ok false
+          | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+          | parser.full.check_view.Tag.CommaToken => ok false
+          | parser.full.check_view.Tag.EqualsToken => ok false
+          | parser.full.check_view.Tag.PlusEqualsToken => ok false
+          | parser.full.check_view.Tag.MinusEqualsToken => ok false
+          | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+          | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+          | parser.full.check_view.Tag.SlashEqualsToken => ok false
+          | parser.full.check_view.Tag.PercentEqualsToken => ok false
+          | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+          | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken =>
+            ok false
+          |
+            parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+            =>
+            ok false
+          | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+          | parser.full.check_view.Tag.BarEqualsToken => ok false
+          | parser.full.check_view.Tag.CaretEqualsToken => ok false
+          | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken =>
+            ok false
+          | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+          | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+        else ok false
+      ok (¬ b1)
+  | check.index.Policy.Parameter =>
+    let b ← check.index.decorator tag
+    ok (¬ b)
+
+/-- [seedbed_typescript::check::index::scan_modifiers]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 50:4-60:1 -/
+@[rust_loop]
+def check.index.scan_modifiers_loop
+  (i : Std.Usize) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (slot : Std.Usize)
+  (policy : check.index.Policy) :
+  Result (Option parser.full.check_view.Header)
+  := do
+  let o ← parser.full.check_view.child file node slot i
+  match o with
+  | none => ok none
+  | some handle =>
+    let o1 ← parser.full.check_view.header file handle
+    match o1 with
+    | none => ok none
+    | some info =>
+      let b ← check.index.rejected info.tag policy
+      if b
+      then ok o1
+      else
+        let i1 ← i + 1#usize
+        check.index.scan_modifiers_loop i1 file node slot policy
+partial_fixpoint
+
+/-- [seedbed_typescript::check::index::scan_modifiers]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 48:0-60:1 -/
+@[reducible]
+def check.index.scan_modifiers
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (slot : Std.Usize)
+  (policy : check.index.Policy) :
+  Result (Option parser.full.check_view.Header)
+  := do
+  check.index.scan_modifiers_loop 0#usize file node slot policy
+
+/-- [seedbed_typescript::parser::full::roles::locate]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/roles.rs', lines 7:4-14:1 -/
+@[rust_loop]
+def parser.full.roles.locate_loop
+  (slot : Std.Usize) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (role : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  let o ← parser.full.check_view.field file node slot
+  match o with
+  | none => ok none
+  | some f =>
+    let i := f.role
+    if i = role
+    then ok (some slot)
+    else
+      let slot1 ← slot + 1#usize
+      parser.full.roles.locate_loop slot1 file node role
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::roles::locate]:
+    Source: 'crates/seedbed_typescript/src/parser/full/roles.rs', lines 5:0-14:1 -/
+@[reducible]
+def parser.full.roles.locate
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (role : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  parser.full.roles.locate_loop 0#usize file node role
+
+/-- [seedbed_typescript::check::index::bad]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 62:0-67:1 -/
+def check.index.bad
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (policy : check.index.Policy) :
+  Result (Option parser.full.check_view.Header)
+  := do
+  let o ← parser.full.roles.locate file node 2#usize
+  match o with
+  | none => ok none
+  | some slot => check.index.scan_modifiers file node slot policy
+
+/-- [seedbed_typescript::parser::full::roles::first]:
+    Source: 'crates/seedbed_typescript/src/parser/full/roles.rs', lines 16:0-21:1 -/
+def parser.full.roles.first
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (role : Std.Usize) :
+  Result (Option parser.full.check_stack.Handle)
+  := do
+  let o ← parser.full.roles.locate file node role
+  match o with
+  | none => ok none
+  | some slot => parser.full.check_view.child file node slot 0#usize
+
+/-- [seedbed_typescript::parser::full::roles::read]:
+    Source: 'crates/seedbed_typescript/src/parser/full/roles.rs', lines 23:0-28:1 -/
+def parser.full.roles.read
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (role : Std.Usize) :
+  Result (Option parser.full.check_view.Header)
+  := do
+  let o ← parser.full.roles.first file node role
+  match o with
+  | none => ok none
+  | some h => parser.full.check_view.header file h
+
+/-- [seedbed_typescript::check::index::tail]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 69:0-97:1 -/
+def check.index.tail
+  (file : parser.full.source_file.SourceFile)
+  (owner : parser.full.check_stack.Handle)
+  (param : parser.full.check_stack.Handle) (key : text.Span) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let o ← parser.full.roles.read file param 5#usize
+  match o with
+  | none =>
+    let o1 ← parser.full.roles.first file param 7#usize
+    let b := core.option.Option.is_some o1
+    if b
+    then ok (some { priority := 206#usize, span := key })
+    else
+      let o2 ← parser.full.roles.first file param 6#usize
+      let b1 := core.option.Option.is_none o2
+      if b1
+      then ok (some { priority := 207#usize, span := key })
+      else
+        let o3 ← parser.full.check_view.child file owner 2#usize 0#usize
+        let b2 := core.option.Option.is_none o3
+        if b2
+        then
+          let o4 ← parser.full.check_view.header file owner
+          match o4 with
+          | none => ok none
+          | some info => ok (some { priority := 208#usize, span := info.span })
+        else ok none
+  | some q => ok (some { priority := 205#usize, span := q.span })
+
+/-- [seedbed_typescript::check::index::parameter]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 100:0-123:1 -/
+def check.index.parameter
+  (file : parser.full.source_file.SourceFile)
+  (owner : parser.full.check_stack.Handle)
+  (param : parser.full.check_stack.Handle) (count : Std.Usize) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let o ← parser.full.roles.read file param 4#usize
+  match o with
+  | none => ok none
+  | some key =>
+    if count != 1#usize
+    then ok (some { priority := 201#usize, span := key.span })
+    else
+      let o1 ← parser.full.roles.read file param 3#usize
+      match o1 with
+      | none =>
+        let o2 ← check.index.bad file param check.index.Policy.Parameter
+        let b := core.option.Option.is_some o2
+        if b
+        then ok (some { priority := 204#usize, span := key.span })
+        else check.index.tail file owner param key.span
+      | some dots => ok (some { priority := 203#usize, span := dots.span })
+
+/-- [seedbed_typescript::check::index::trailing]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 125:0-135:1 -/
+def check.index.trailing
+  (list : parser.full.check_view.ListMeta) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  if list.count = 1#usize
+  then
+    if list.trailing_comma
+    then
+      if list.span.stop = 0#usize
+      then
+        ok (some
+          { priority := 202#usize, span := { list.span with start := 0#usize }
+          })
+      else
+        let start ← list.span.stop - 1#usize
+        ok (some { priority := 202#usize, span := { list.span with start } })
+    else ok none
+  else ok none
+
+/-- [seedbed_typescript::check::index::parameters]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 137:0-149:1 -/
+def check.index.parameters
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (span : text.Span)
+  (list : parser.full.check_view.ListMeta) :
+  Result check.index.Report
+  := do
+  let o ← parser.full.check_view.child file node 1#usize 0#usize
+  let (list1, problem) ←
     match o with
     | none =>
-      match best with
-      | none => ok (core.result.Result.Ok ())
-      | some offset =>
-        ok (core.result.Result.Err (check.CheckError.DuplicateJsxAttribute
-          offset))
-    | some e =>
-      match e with
-      | tree.walk.Event.Enter id =>
-        let r1 ← check.check_duplicate_jsx_attribute src a id
-        let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          let best1 ← check.earlier best val
-          check.check_loop a src walk1 best1
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            Unit (core.convert.FromSame check.CheckError) residual
-      | tree.walk.Event.Leave _ => check.check_loop a src walk1 best
-  | core.result.Result.Err _ =>
-    ok (core.result.Result.Err check.CheckError.InvalidTree)
+      ok (list, some ({ priority := 201#usize, span } :
+        parser.full.check_stack.Issue))
+    | some param =>
+      do
+      let problem1 ← check.index.parameter file node param list.count
+      ok (list, problem1)
+  let o1 ← check.index.trailing list1
+  ok { problem, comma := o1 }
+
+/-- [seedbed_typescript::check::index::check_index_check]:
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 151:0-177:1 -/
+def check.index.check_index_check
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result check.index.Report
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => ok { problem := none, comma := none }
+  | some info =>
+    let b ← check.index.signature info.tag
+    if b
+    then
+      let b1 ← check.index.in_class file path
+      let o1 ← check.index.bad file node (check.index.Policy.Owner b1)
+      match o1 with
+      | none =>
+        let o2 ← parser.full.check_view.items file node 1#usize
+        match o2 with
+        | none => ok { problem := none, comma := none }
+        | some list => check.index.parameters file node info.span list
+      | some m =>
+        let b2 ← check.index.decorator m.tag
+        if b2
+        then ok { problem := none, comma := none }
+        else
+          ok
+            {
+              problem := (some { priority := 200#usize, span := m.span }),
+              comma := none
+            }
+    else ok { problem := none, comma := none }
+
+/-- [seedbed_typescript::check::operand::route]:
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 18:0-35:1 -/
+def check.operand.route
+  (tag : parser.full.check_view.Tag) : Result check.operand.Route := do
+  let b ←
+    match tag with
+    | parser.full.check_view.Tag.SourceFile => ok false
+    | parser.full.check_view.Tag.EndOfFileToken => ok false
+    | parser.full.check_view.Tag.ExpressionStatement => ok false
+    | parser.full.check_view.Tag.Block => ok false
+    | parser.full.check_view.Tag.EmptyStatement => ok false
+    | parser.full.check_view.Tag.ModuleBlock => ok false
+    | parser.full.check_view.Tag.ModuleDeclaration => ok false
+    | parser.full.check_view.Tag.EnumDeclaration => ok false
+    | parser.full.check_view.Tag.EnumMember => ok false
+    | parser.full.check_view.Tag.VariableStatement => ok false
+    | parser.full.check_view.Tag.VariableDeclarationList => ok false
+    | parser.full.check_view.Tag.VariableDeclaration => ok false
+    | parser.full.check_view.Tag.IfStatement => ok false
+    | parser.full.check_view.Tag.LabeledStatement => ok false
+    | parser.full.check_view.Tag.BreakStatement => ok false
+    | parser.full.check_view.Tag.ContinueStatement => ok false
+    | parser.full.check_view.Tag.ReturnStatement => ok false
+    | parser.full.check_view.Tag.ThrowStatement => ok false
+    | parser.full.check_view.Tag.WithStatement => ok false
+    | parser.full.check_view.Tag.DebuggerStatement => ok false
+    | parser.full.check_view.Tag.WhileStatement => ok false
+    | parser.full.check_view.Tag.DoStatement => ok false
+    | parser.full.check_view.Tag.ForStatement => ok false
+    | parser.full.check_view.Tag.ForInStatement => ok false
+    | parser.full.check_view.Tag.ForOfStatement => ok false
+    | parser.full.check_view.Tag.AwaitKeyword => ok false
+    | parser.full.check_view.Tag.SwitchStatement => ok false
+    | parser.full.check_view.Tag.CaseBlock => ok false
+    | parser.full.check_view.Tag.CaseClause => ok false
+    | parser.full.check_view.Tag.DefaultClause => ok false
+    | parser.full.check_view.Tag.TryStatement => ok false
+    | parser.full.check_view.Tag.CatchClause => ok false
+    | parser.full.check_view.Tag.ImportSpecifier => ok false
+    | parser.full.check_view.Tag.ExportSpecifier => ok false
+    | parser.full.check_view.Tag.NamedImports => ok false
+    | parser.full.check_view.Tag.NamedExports => ok false
+    | parser.full.check_view.Tag.NamespaceImport => ok false
+    | parser.full.check_view.Tag.NamespaceExport => ok false
+    | parser.full.check_view.Tag.ImportClause => ok false
+    | parser.full.check_view.Tag.ImportDeclaration => ok false
+    | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+    | parser.full.check_view.Tag.ExternalModuleReference => ok false
+    | parser.full.check_view.Tag.ExportDeclaration => ok false
+    | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+    | parser.full.check_view.Tag.ExportAssignment => ok false
+    | parser.full.check_view.Tag.Identifier => ok false
+    | parser.full.check_view.Tag.PrivateIdentifier => ok false
+    | parser.full.check_view.Tag.QuestionDotToken => ok false
+    | parser.full.check_view.Tag.QuestionToken => ok false
+    | parser.full.check_view.Tag.StringKeyword => ok false
+    | parser.full.check_view.Tag.VoidKeyword => ok false
+    | parser.full.check_view.Tag.DeclareKeyword => ok false
+    | parser.full.check_view.Tag.AbstractKeyword => ok false
+    | parser.full.check_view.Tag.AccessorKeyword => ok false
+    | parser.full.check_view.Tag.AsyncKeyword => ok false
+    | parser.full.check_view.Tag.ConstKeyword => ok false
+    | parser.full.check_view.Tag.DefaultKeyword => ok false
+    | parser.full.check_view.Tag.ExportKeyword => ok false
+    | parser.full.check_view.Tag.OutKeyword => ok false
+    | parser.full.check_view.Tag.OverrideKeyword => ok false
+    | parser.full.check_view.Tag.PrivateKeyword => ok false
+    | parser.full.check_view.Tag.ProtectedKeyword => ok false
+    | parser.full.check_view.Tag.PublicKeyword => ok false
+    | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+    | parser.full.check_view.Tag.StaticKeyword => ok false
+    | parser.full.check_view.Tag.NullKeyword => ok false
+    | parser.full.check_view.Tag.TrueKeyword => ok false
+    | parser.full.check_view.Tag.FalseKeyword => ok false
+    | parser.full.check_view.Tag.ThisKeyword => ok false
+    | parser.full.check_view.Tag.SuperKeyword => ok false
+    | parser.full.check_view.Tag.ImportKeyword => ok false
+    | parser.full.check_view.Tag.MetaProperty => ok false
+    | parser.full.check_view.Tag.NumericLiteral => ok false
+    | parser.full.check_view.Tag.BigIntLiteral => ok false
+    | parser.full.check_view.Tag.StringLiteral => ok false
+    | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+    | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+    | parser.full.check_view.Tag.TemplateHead => ok false
+    | parser.full.check_view.Tag.TemplateMiddle => ok false
+    | parser.full.check_view.Tag.TemplateTail => ok false
+    | parser.full.check_view.Tag.TemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateSpan => ok false
+    | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateLiteralType => ok false
+    | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+    | parser.full.check_view.Tag.ElementAccessExpression => ok false
+    | parser.full.check_view.Tag.CallExpression => ok false
+    | parser.full.check_view.Tag.NewExpression => ok false
+    | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+    | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+    | parser.full.check_view.Tag.NonNullExpression => ok false
+    | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+    | parser.full.check_view.Tag.OmittedExpression => ok false
+    | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+    | parser.full.check_view.Tag.TupleType => ok false
+    | parser.full.check_view.Tag.NamedTupleMember => ok false
+    | parser.full.check_view.Tag.OptionalType => ok false
+    | parser.full.check_view.Tag.RestType => ok false
+    | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+    | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+    | parser.full.check_view.Tag.HeritageClause => ok false
+    | parser.full.check_view.Tag.ClassDeclaration => ok false
+    | parser.full.check_view.Tag.ClassExpression => ok false
+    | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+    | parser.full.check_view.Tag.SemicolonClassElement => ok false
+    | parser.full.check_view.Tag.Constructor => ok false
+    | parser.full.check_view.Tag.PropertyDeclaration => ok false
+    | parser.full.check_view.Tag.AnyKeyword => ok false
+    | parser.full.check_view.Tag.UnknownKeyword => ok false
+    | parser.full.check_view.Tag.NumberKeyword => ok false
+    | parser.full.check_view.Tag.BigIntKeyword => ok false
+    | parser.full.check_view.Tag.SymbolKeyword => ok false
+    | parser.full.check_view.Tag.BooleanKeyword => ok false
+    | parser.full.check_view.Tag.UndefinedKeyword => ok false
+    | parser.full.check_view.Tag.NeverKeyword => ok false
+    | parser.full.check_view.Tag.ObjectKeyword => ok false
+    | parser.full.check_view.Tag.ThisType => ok false
+    | parser.full.check_view.Tag.LiteralType => ok false
+    | parser.full.check_view.Tag.ParenthesizedType => ok false
+    | parser.full.check_view.Tag.TypePredicate => ok false
+    | parser.full.check_view.Tag.AssertsKeyword => ok false
+    | parser.full.check_view.Tag.TypeReference => ok false
+    | parser.full.check_view.Tag.QualifiedName => ok false
+    | parser.full.check_view.Tag.TypeQuery => ok false
+    | parser.full.check_view.Tag.ImportType => ok false
+    | parser.full.check_view.Tag.ImportAttribute => ok false
+    | parser.full.check_view.Tag.ImportAttributes => ok false
+    | parser.full.check_view.Tag.UnionType => ok false
+    | parser.full.check_view.Tag.IntersectionType => ok false
+    | parser.full.check_view.Tag.ConditionalType => ok false
+    | parser.full.check_view.Tag.InferType => ok false
+    | parser.full.check_view.Tag.TypeParameter => ok false
+    | parser.full.check_view.Tag.FunctionType => ok false
+    | parser.full.check_view.Tag.ConstructorType => ok false
+    | parser.full.check_view.Tag.ArrayType => ok false
+    | parser.full.check_view.Tag.IndexedAccessType => ok false
+    | parser.full.check_view.Tag.TypeOperator => ok false
+    | parser.full.check_view.Tag.JSDocNullableType => ok false
+    | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+    | parser.full.check_view.Tag.JSDocAllType => ok false
+    | parser.full.check_view.Tag.JSDocUnknownType => ok false
+    | parser.full.check_view.Tag.JSDocOptionalType => ok false
+    | parser.full.check_view.Tag.JSDocVariadicType => ok false
+    | parser.full.check_view.Tag.JSDocFunctionType => ok false
+    | parser.full.check_view.Tag.JSDocNamepathType => ok false
+    | parser.full.check_view.Tag.FunctionDeclaration => ok false
+    | parser.full.check_view.Tag.FunctionExpression => ok true
+    | parser.full.check_view.Tag.MethodDeclaration => ok false
+    | parser.full.check_view.Tag.ArrowFunction => ok false
+    | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+    | parser.full.check_view.Tag.Parameter => ok false
+    | parser.full.check_view.Tag.Decorator => ok false
+    | parser.full.check_view.Tag.CallSignature => ok false
+    | parser.full.check_view.Tag.ConstructSignature => ok false
+    | parser.full.check_view.Tag.PropertySignature => ok false
+    | parser.full.check_view.Tag.MethodSignature => ok false
+    | parser.full.check_view.Tag.IndexSignature => ok false
+    | parser.full.check_view.Tag.GetAccessor => ok false
+    | parser.full.check_view.Tag.SetAccessor => ok false
+    | parser.full.check_view.Tag.TypeLiteral => ok false
+    | parser.full.check_view.Tag.MappedType => ok false
+    | parser.full.check_view.Tag.JsxElement => ok false
+    | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+    | parser.full.check_view.Tag.JsxOpeningElement => ok false
+    | parser.full.check_view.Tag.JsxClosingElement => ok false
+    | parser.full.check_view.Tag.JsxAttributes => ok false
+    | parser.full.check_view.Tag.JsxText => ok false
+    | parser.full.check_view.Tag.JsxNamespacedName => ok false
+    | parser.full.check_view.Tag.JsxAttribute => ok false
+    | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+    | parser.full.check_view.Tag.JsxExpression => ok false
+    | parser.full.check_view.Tag.JsxFragment => ok false
+    | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+    | parser.full.check_view.Tag.JsxClosingFragment => ok false
+    | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+    | parser.full.check_view.Tag.BinaryExpression => ok false
+    | parser.full.check_view.Tag.ConditionalExpression => ok false
+    | parser.full.check_view.Tag.ColonToken => ok false
+    | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+    | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+    | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+    | parser.full.check_view.Tag.AsExpression => ok false
+    | parser.full.check_view.Tag.SatisfiesExpression => ok false
+    | parser.full.check_view.Tag.DeleteExpression => ok false
+    | parser.full.check_view.Tag.TypeOfExpression => ok false
+    | parser.full.check_view.Tag.VoidExpression => ok false
+    | parser.full.check_view.Tag.AwaitExpression => ok false
+    | parser.full.check_view.Tag.YieldExpression => ok false
+    | parser.full.check_view.Tag.SpreadElement => ok false
+    | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+    | parser.full.check_view.Tag.ComputedPropertyName => ok false
+    | parser.full.check_view.Tag.PropertyAssignment => ok false
+    | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+    | parser.full.check_view.Tag.SpreadAssignment => ok false
+    | parser.full.check_view.Tag.ExclamationToken => ok false
+    | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+    | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+    | parser.full.check_view.Tag.BindingElement => ok false
+    | parser.full.check_view.Tag.DotDotDotToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+    | parser.full.check_view.Tag.AsteriskToken => ok false
+    | parser.full.check_view.Tag.SlashToken => ok false
+    | parser.full.check_view.Tag.PercentToken => ok false
+    | parser.full.check_view.Tag.PlusToken => ok false
+    | parser.full.check_view.Tag.MinusToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+      ok false
+    | parser.full.check_view.Tag.LessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanToken => ok false
+    | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+    | parser.full.check_view.Tag.InKeyword => ok false
+    | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+    | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandToken => ok false
+    | parser.full.check_view.Tag.CaretToken => ok false
+    | parser.full.check_view.Tag.BarToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+    | parser.full.check_view.Tag.BarBarToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+    | parser.full.check_view.Tag.CommaToken => ok false
+    | parser.full.check_view.Tag.EqualsToken => ok false
+    | parser.full.check_view.Tag.PlusEqualsToken => ok false
+    | parser.full.check_view.Tag.MinusEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.SlashEqualsToken => ok false
+    | parser.full.check_view.Tag.PercentEqualsToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+      =>
+      ok false
+    | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarEqualsToken => ok false
+    | parser.full.check_view.Tag.CaretEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+  if b
+  then ok check.operand.Route.Function
+  else
+    let b1 ←
+      match tag with
+      | parser.full.check_view.Tag.SourceFile => ok false
+      | parser.full.check_view.Tag.EndOfFileToken => ok false
+      | parser.full.check_view.Tag.ExpressionStatement => ok false
+      | parser.full.check_view.Tag.Block => ok false
+      | parser.full.check_view.Tag.EmptyStatement => ok false
+      | parser.full.check_view.Tag.ModuleBlock => ok false
+      | parser.full.check_view.Tag.ModuleDeclaration => ok false
+      | parser.full.check_view.Tag.EnumDeclaration => ok false
+      | parser.full.check_view.Tag.EnumMember => ok false
+      | parser.full.check_view.Tag.VariableStatement => ok false
+      | parser.full.check_view.Tag.VariableDeclarationList => ok false
+      | parser.full.check_view.Tag.VariableDeclaration => ok false
+      | parser.full.check_view.Tag.IfStatement => ok false
+      | parser.full.check_view.Tag.LabeledStatement => ok false
+      | parser.full.check_view.Tag.BreakStatement => ok false
+      | parser.full.check_view.Tag.ContinueStatement => ok false
+      | parser.full.check_view.Tag.ReturnStatement => ok false
+      | parser.full.check_view.Tag.ThrowStatement => ok false
+      | parser.full.check_view.Tag.WithStatement => ok false
+      | parser.full.check_view.Tag.DebuggerStatement => ok false
+      | parser.full.check_view.Tag.WhileStatement => ok false
+      | parser.full.check_view.Tag.DoStatement => ok false
+      | parser.full.check_view.Tag.ForStatement => ok false
+      | parser.full.check_view.Tag.ForInStatement => ok false
+      | parser.full.check_view.Tag.ForOfStatement => ok false
+      | parser.full.check_view.Tag.AwaitKeyword => ok false
+      | parser.full.check_view.Tag.SwitchStatement => ok false
+      | parser.full.check_view.Tag.CaseBlock => ok false
+      | parser.full.check_view.Tag.CaseClause => ok false
+      | parser.full.check_view.Tag.DefaultClause => ok false
+      | parser.full.check_view.Tag.TryStatement => ok false
+      | parser.full.check_view.Tag.CatchClause => ok false
+      | parser.full.check_view.Tag.ImportSpecifier => ok false
+      | parser.full.check_view.Tag.ExportSpecifier => ok false
+      | parser.full.check_view.Tag.NamedImports => ok false
+      | parser.full.check_view.Tag.NamedExports => ok false
+      | parser.full.check_view.Tag.NamespaceImport => ok false
+      | parser.full.check_view.Tag.NamespaceExport => ok false
+      | parser.full.check_view.Tag.ImportClause => ok false
+      | parser.full.check_view.Tag.ImportDeclaration => ok false
+      | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+      | parser.full.check_view.Tag.ExternalModuleReference => ok false
+      | parser.full.check_view.Tag.ExportDeclaration => ok false
+      | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+      | parser.full.check_view.Tag.ExportAssignment => ok false
+      | parser.full.check_view.Tag.Identifier => ok false
+      | parser.full.check_view.Tag.PrivateIdentifier => ok false
+      | parser.full.check_view.Tag.QuestionDotToken => ok false
+      | parser.full.check_view.Tag.QuestionToken => ok false
+      | parser.full.check_view.Tag.StringKeyword => ok false
+      | parser.full.check_view.Tag.VoidKeyword => ok false
+      | parser.full.check_view.Tag.DeclareKeyword => ok false
+      | parser.full.check_view.Tag.AbstractKeyword => ok false
+      | parser.full.check_view.Tag.AccessorKeyword => ok false
+      | parser.full.check_view.Tag.AsyncKeyword => ok false
+      | parser.full.check_view.Tag.ConstKeyword => ok false
+      | parser.full.check_view.Tag.DefaultKeyword => ok false
+      | parser.full.check_view.Tag.ExportKeyword => ok false
+      | parser.full.check_view.Tag.OutKeyword => ok false
+      | parser.full.check_view.Tag.OverrideKeyword => ok false
+      | parser.full.check_view.Tag.PrivateKeyword => ok false
+      | parser.full.check_view.Tag.ProtectedKeyword => ok false
+      | parser.full.check_view.Tag.PublicKeyword => ok false
+      | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+      | parser.full.check_view.Tag.StaticKeyword => ok false
+      | parser.full.check_view.Tag.NullKeyword => ok false
+      | parser.full.check_view.Tag.TrueKeyword => ok false
+      | parser.full.check_view.Tag.FalseKeyword => ok false
+      | parser.full.check_view.Tag.ThisKeyword => ok false
+      | parser.full.check_view.Tag.SuperKeyword => ok false
+      | parser.full.check_view.Tag.ImportKeyword => ok false
+      | parser.full.check_view.Tag.MetaProperty => ok false
+      | parser.full.check_view.Tag.NumericLiteral => ok false
+      | parser.full.check_view.Tag.BigIntLiteral => ok false
+      | parser.full.check_view.Tag.StringLiteral => ok false
+      | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+      | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+      | parser.full.check_view.Tag.TemplateHead => ok false
+      | parser.full.check_view.Tag.TemplateMiddle => ok false
+      | parser.full.check_view.Tag.TemplateTail => ok false
+      | parser.full.check_view.Tag.TemplateExpression => ok false
+      | parser.full.check_view.Tag.TemplateSpan => ok false
+      | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+      | parser.full.check_view.Tag.TemplateLiteralType => ok false
+      | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+      | parser.full.check_view.Tag.ElementAccessExpression => ok false
+      | parser.full.check_view.Tag.CallExpression => ok false
+      | parser.full.check_view.Tag.NewExpression => ok false
+      | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+      | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+      | parser.full.check_view.Tag.NonNullExpression => ok false
+      | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+      | parser.full.check_view.Tag.OmittedExpression => ok false
+      | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+      | parser.full.check_view.Tag.TupleType => ok false
+      | parser.full.check_view.Tag.NamedTupleMember => ok false
+      | parser.full.check_view.Tag.OptionalType => ok false
+      | parser.full.check_view.Tag.RestType => ok false
+      | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+      | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+      | parser.full.check_view.Tag.HeritageClause => ok false
+      | parser.full.check_view.Tag.ClassDeclaration => ok false
+      | parser.full.check_view.Tag.ClassExpression => ok true
+      | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+      | parser.full.check_view.Tag.SemicolonClassElement => ok false
+      | parser.full.check_view.Tag.Constructor => ok false
+      | parser.full.check_view.Tag.PropertyDeclaration => ok false
+      | parser.full.check_view.Tag.AnyKeyword => ok false
+      | parser.full.check_view.Tag.UnknownKeyword => ok false
+      | parser.full.check_view.Tag.NumberKeyword => ok false
+      | parser.full.check_view.Tag.BigIntKeyword => ok false
+      | parser.full.check_view.Tag.SymbolKeyword => ok false
+      | parser.full.check_view.Tag.BooleanKeyword => ok false
+      | parser.full.check_view.Tag.UndefinedKeyword => ok false
+      | parser.full.check_view.Tag.NeverKeyword => ok false
+      | parser.full.check_view.Tag.ObjectKeyword => ok false
+      | parser.full.check_view.Tag.ThisType => ok false
+      | parser.full.check_view.Tag.LiteralType => ok false
+      | parser.full.check_view.Tag.ParenthesizedType => ok false
+      | parser.full.check_view.Tag.TypePredicate => ok false
+      | parser.full.check_view.Tag.AssertsKeyword => ok false
+      | parser.full.check_view.Tag.TypeReference => ok false
+      | parser.full.check_view.Tag.QualifiedName => ok false
+      | parser.full.check_view.Tag.TypeQuery => ok false
+      | parser.full.check_view.Tag.ImportType => ok false
+      | parser.full.check_view.Tag.ImportAttribute => ok false
+      | parser.full.check_view.Tag.ImportAttributes => ok false
+      | parser.full.check_view.Tag.UnionType => ok false
+      | parser.full.check_view.Tag.IntersectionType => ok false
+      | parser.full.check_view.Tag.ConditionalType => ok false
+      | parser.full.check_view.Tag.InferType => ok false
+      | parser.full.check_view.Tag.TypeParameter => ok false
+      | parser.full.check_view.Tag.FunctionType => ok false
+      | parser.full.check_view.Tag.ConstructorType => ok false
+      | parser.full.check_view.Tag.ArrayType => ok false
+      | parser.full.check_view.Tag.IndexedAccessType => ok false
+      | parser.full.check_view.Tag.TypeOperator => ok false
+      | parser.full.check_view.Tag.JSDocNullableType => ok false
+      | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+      | parser.full.check_view.Tag.JSDocAllType => ok false
+      | parser.full.check_view.Tag.JSDocUnknownType => ok false
+      | parser.full.check_view.Tag.JSDocOptionalType => ok false
+      | parser.full.check_view.Tag.JSDocVariadicType => ok false
+      | parser.full.check_view.Tag.JSDocFunctionType => ok false
+      | parser.full.check_view.Tag.JSDocNamepathType => ok false
+      | parser.full.check_view.Tag.FunctionDeclaration => ok false
+      | parser.full.check_view.Tag.FunctionExpression => ok false
+      | parser.full.check_view.Tag.MethodDeclaration => ok false
+      | parser.full.check_view.Tag.ArrowFunction => ok false
+      | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+      | parser.full.check_view.Tag.Parameter => ok false
+      | parser.full.check_view.Tag.Decorator => ok false
+      | parser.full.check_view.Tag.CallSignature => ok false
+      | parser.full.check_view.Tag.ConstructSignature => ok false
+      | parser.full.check_view.Tag.PropertySignature => ok false
+      | parser.full.check_view.Tag.MethodSignature => ok false
+      | parser.full.check_view.Tag.IndexSignature => ok false
+      | parser.full.check_view.Tag.GetAccessor => ok false
+      | parser.full.check_view.Tag.SetAccessor => ok false
+      | parser.full.check_view.Tag.TypeLiteral => ok false
+      | parser.full.check_view.Tag.MappedType => ok false
+      | parser.full.check_view.Tag.JsxElement => ok false
+      | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+      | parser.full.check_view.Tag.JsxOpeningElement => ok false
+      | parser.full.check_view.Tag.JsxClosingElement => ok false
+      | parser.full.check_view.Tag.JsxAttributes => ok false
+      | parser.full.check_view.Tag.JsxText => ok false
+      | parser.full.check_view.Tag.JsxNamespacedName => ok false
+      | parser.full.check_view.Tag.JsxAttribute => ok false
+      | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+      | parser.full.check_view.Tag.JsxExpression => ok false
+      | parser.full.check_view.Tag.JsxFragment => ok false
+      | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+      | parser.full.check_view.Tag.JsxClosingFragment => ok false
+      | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+      | parser.full.check_view.Tag.BinaryExpression => ok false
+      | parser.full.check_view.Tag.ConditionalExpression => ok false
+      | parser.full.check_view.Tag.ColonToken => ok false
+      | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+      | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+      | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+      | parser.full.check_view.Tag.AsExpression => ok false
+      | parser.full.check_view.Tag.SatisfiesExpression => ok false
+      | parser.full.check_view.Tag.DeleteExpression => ok false
+      | parser.full.check_view.Tag.TypeOfExpression => ok false
+      | parser.full.check_view.Tag.VoidExpression => ok false
+      | parser.full.check_view.Tag.AwaitExpression => ok false
+      | parser.full.check_view.Tag.YieldExpression => ok false
+      | parser.full.check_view.Tag.SpreadElement => ok false
+      | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+      | parser.full.check_view.Tag.ComputedPropertyName => ok false
+      | parser.full.check_view.Tag.PropertyAssignment => ok false
+      | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+      | parser.full.check_view.Tag.SpreadAssignment => ok false
+      | parser.full.check_view.Tag.ExclamationToken => ok false
+      | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+      | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+      | parser.full.check_view.Tag.BindingElement => ok false
+      | parser.full.check_view.Tag.DotDotDotToken => ok false
+      | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+      | parser.full.check_view.Tag.AsteriskToken => ok false
+      | parser.full.check_view.Tag.SlashToken => ok false
+      | parser.full.check_view.Tag.PercentToken => ok false
+      | parser.full.check_view.Tag.PlusToken => ok false
+      | parser.full.check_view.Tag.MinusToken => ok false
+      | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+        ok false
+      | parser.full.check_view.Tag.LessThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanToken => ok false
+      | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+      | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+      | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+      | parser.full.check_view.Tag.InKeyword => ok false
+      | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+      | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.AmpersandToken => ok false
+      | parser.full.check_view.Tag.CaretToken => ok false
+      | parser.full.check_view.Tag.BarToken => ok false
+      | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+      | parser.full.check_view.Tag.BarBarToken => ok false
+      | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+      | parser.full.check_view.Tag.CommaToken => ok false
+      | parser.full.check_view.Tag.EqualsToken => ok false
+      | parser.full.check_view.Tag.PlusEqualsToken => ok false
+      | parser.full.check_view.Tag.MinusEqualsToken => ok false
+      | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+      | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+      | parser.full.check_view.Tag.SlashEqualsToken => ok false
+      | parser.full.check_view.Tag.PercentEqualsToken => ok false
+      | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken =>
+        ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+        =>
+        ok false
+      | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+      | parser.full.check_view.Tag.BarEqualsToken => ok false
+      | parser.full.check_view.Tag.CaretEqualsToken => ok false
+      | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+      | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+      | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+    if b1
+    then ok check.operand.Route.Class
+    else
+      let b2 ←
+        match tag with
+        | parser.full.check_view.Tag.SourceFile => ok false
+        | parser.full.check_view.Tag.EndOfFileToken => ok false
+        | parser.full.check_view.Tag.ExpressionStatement => ok false
+        | parser.full.check_view.Tag.Block => ok false
+        | parser.full.check_view.Tag.EmptyStatement => ok false
+        | parser.full.check_view.Tag.ModuleBlock => ok false
+        | parser.full.check_view.Tag.ModuleDeclaration => ok false
+        | parser.full.check_view.Tag.EnumDeclaration => ok false
+        | parser.full.check_view.Tag.EnumMember => ok false
+        | parser.full.check_view.Tag.VariableStatement => ok false
+        | parser.full.check_view.Tag.VariableDeclarationList => ok false
+        | parser.full.check_view.Tag.VariableDeclaration => ok false
+        | parser.full.check_view.Tag.IfStatement => ok false
+        | parser.full.check_view.Tag.LabeledStatement => ok false
+        | parser.full.check_view.Tag.BreakStatement => ok false
+        | parser.full.check_view.Tag.ContinueStatement => ok false
+        | parser.full.check_view.Tag.ReturnStatement => ok false
+        | parser.full.check_view.Tag.ThrowStatement => ok false
+        | parser.full.check_view.Tag.WithStatement => ok false
+        | parser.full.check_view.Tag.DebuggerStatement => ok false
+        | parser.full.check_view.Tag.WhileStatement => ok false
+        | parser.full.check_view.Tag.DoStatement => ok false
+        | parser.full.check_view.Tag.ForStatement => ok false
+        | parser.full.check_view.Tag.ForInStatement => ok false
+        | parser.full.check_view.Tag.ForOfStatement => ok false
+        | parser.full.check_view.Tag.AwaitKeyword => ok false
+        | parser.full.check_view.Tag.SwitchStatement => ok false
+        | parser.full.check_view.Tag.CaseBlock => ok false
+        | parser.full.check_view.Tag.CaseClause => ok false
+        | parser.full.check_view.Tag.DefaultClause => ok false
+        | parser.full.check_view.Tag.TryStatement => ok false
+        | parser.full.check_view.Tag.CatchClause => ok false
+        | parser.full.check_view.Tag.ImportSpecifier => ok false
+        | parser.full.check_view.Tag.ExportSpecifier => ok false
+        | parser.full.check_view.Tag.NamedImports => ok false
+        | parser.full.check_view.Tag.NamedExports => ok false
+        | parser.full.check_view.Tag.NamespaceImport => ok false
+        | parser.full.check_view.Tag.NamespaceExport => ok false
+        | parser.full.check_view.Tag.ImportClause => ok false
+        | parser.full.check_view.Tag.ImportDeclaration => ok false
+        | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+        | parser.full.check_view.Tag.ExternalModuleReference => ok false
+        | parser.full.check_view.Tag.ExportDeclaration => ok false
+        | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+        | parser.full.check_view.Tag.ExportAssignment => ok false
+        | parser.full.check_view.Tag.Identifier => ok false
+        | parser.full.check_view.Tag.PrivateIdentifier => ok false
+        | parser.full.check_view.Tag.QuestionDotToken => ok false
+        | parser.full.check_view.Tag.QuestionToken => ok false
+        | parser.full.check_view.Tag.StringKeyword => ok false
+        | parser.full.check_view.Tag.VoidKeyword => ok false
+        | parser.full.check_view.Tag.DeclareKeyword => ok false
+        | parser.full.check_view.Tag.AbstractKeyword => ok false
+        | parser.full.check_view.Tag.AccessorKeyword => ok false
+        | parser.full.check_view.Tag.AsyncKeyword => ok false
+        | parser.full.check_view.Tag.ConstKeyword => ok false
+        | parser.full.check_view.Tag.DefaultKeyword => ok false
+        | parser.full.check_view.Tag.ExportKeyword => ok false
+        | parser.full.check_view.Tag.OutKeyword => ok false
+        | parser.full.check_view.Tag.OverrideKeyword => ok false
+        | parser.full.check_view.Tag.PrivateKeyword => ok false
+        | parser.full.check_view.Tag.ProtectedKeyword => ok false
+        | parser.full.check_view.Tag.PublicKeyword => ok false
+        | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+        | parser.full.check_view.Tag.StaticKeyword => ok false
+        | parser.full.check_view.Tag.NullKeyword => ok false
+        | parser.full.check_view.Tag.TrueKeyword => ok false
+        | parser.full.check_view.Tag.FalseKeyword => ok false
+        | parser.full.check_view.Tag.ThisKeyword => ok false
+        | parser.full.check_view.Tag.SuperKeyword => ok false
+        | parser.full.check_view.Tag.ImportKeyword => ok false
+        | parser.full.check_view.Tag.MetaProperty => ok false
+        | parser.full.check_view.Tag.NumericLiteral => ok false
+        | parser.full.check_view.Tag.BigIntLiteral => ok false
+        | parser.full.check_view.Tag.StringLiteral => ok false
+        | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+        | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+        | parser.full.check_view.Tag.TemplateHead => ok false
+        | parser.full.check_view.Tag.TemplateMiddle => ok false
+        | parser.full.check_view.Tag.TemplateTail => ok false
+        | parser.full.check_view.Tag.TemplateExpression => ok false
+        | parser.full.check_view.Tag.TemplateSpan => ok false
+        | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+        | parser.full.check_view.Tag.TemplateLiteralType => ok false
+        | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+        | parser.full.check_view.Tag.ElementAccessExpression => ok false
+        | parser.full.check_view.Tag.CallExpression => ok false
+        | parser.full.check_view.Tag.NewExpression => ok false
+        | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+        | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+        | parser.full.check_view.Tag.NonNullExpression => ok false
+        | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+        | parser.full.check_view.Tag.OmittedExpression => ok false
+        | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+        | parser.full.check_view.Tag.TupleType => ok false
+        | parser.full.check_view.Tag.NamedTupleMember => ok false
+        | parser.full.check_view.Tag.OptionalType => ok false
+        | parser.full.check_view.Tag.RestType => ok false
+        | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+        | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+        | parser.full.check_view.Tag.HeritageClause => ok false
+        | parser.full.check_view.Tag.ClassDeclaration => ok false
+        | parser.full.check_view.Tag.ClassExpression => ok false
+        | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+        | parser.full.check_view.Tag.SemicolonClassElement => ok false
+        | parser.full.check_view.Tag.Constructor => ok false
+        | parser.full.check_view.Tag.PropertyDeclaration => ok false
+        | parser.full.check_view.Tag.AnyKeyword => ok false
+        | parser.full.check_view.Tag.UnknownKeyword => ok false
+        | parser.full.check_view.Tag.NumberKeyword => ok false
+        | parser.full.check_view.Tag.BigIntKeyword => ok false
+        | parser.full.check_view.Tag.SymbolKeyword => ok false
+        | parser.full.check_view.Tag.BooleanKeyword => ok false
+        | parser.full.check_view.Tag.UndefinedKeyword => ok false
+        | parser.full.check_view.Tag.NeverKeyword => ok false
+        | parser.full.check_view.Tag.ObjectKeyword => ok false
+        | parser.full.check_view.Tag.ThisType => ok false
+        | parser.full.check_view.Tag.LiteralType => ok false
+        | parser.full.check_view.Tag.ParenthesizedType => ok false
+        | parser.full.check_view.Tag.TypePredicate => ok false
+        | parser.full.check_view.Tag.AssertsKeyword => ok false
+        | parser.full.check_view.Tag.TypeReference => ok false
+        | parser.full.check_view.Tag.QualifiedName => ok false
+        | parser.full.check_view.Tag.TypeQuery => ok false
+        | parser.full.check_view.Tag.ImportType => ok false
+        | parser.full.check_view.Tag.ImportAttribute => ok false
+        | parser.full.check_view.Tag.ImportAttributes => ok false
+        | parser.full.check_view.Tag.UnionType => ok false
+        | parser.full.check_view.Tag.IntersectionType => ok false
+        | parser.full.check_view.Tag.ConditionalType => ok false
+        | parser.full.check_view.Tag.InferType => ok false
+        | parser.full.check_view.Tag.TypeParameter => ok false
+        | parser.full.check_view.Tag.FunctionType => ok false
+        | parser.full.check_view.Tag.ConstructorType => ok false
+        | parser.full.check_view.Tag.ArrayType => ok false
+        | parser.full.check_view.Tag.IndexedAccessType => ok false
+        | parser.full.check_view.Tag.TypeOperator => ok false
+        | parser.full.check_view.Tag.JSDocNullableType => ok false
+        | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+        | parser.full.check_view.Tag.JSDocAllType => ok false
+        | parser.full.check_view.Tag.JSDocUnknownType => ok false
+        | parser.full.check_view.Tag.JSDocOptionalType => ok false
+        | parser.full.check_view.Tag.JSDocVariadicType => ok false
+        | parser.full.check_view.Tag.JSDocFunctionType => ok false
+        | parser.full.check_view.Tag.JSDocNamepathType => ok false
+        | parser.full.check_view.Tag.FunctionDeclaration => ok false
+        | parser.full.check_view.Tag.FunctionExpression => ok false
+        | parser.full.check_view.Tag.MethodDeclaration => ok false
+        | parser.full.check_view.Tag.ArrowFunction => ok false
+        | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+        | parser.full.check_view.Tag.Parameter => ok false
+        | parser.full.check_view.Tag.Decorator => ok false
+        | parser.full.check_view.Tag.CallSignature => ok false
+        | parser.full.check_view.Tag.ConstructSignature => ok false
+        | parser.full.check_view.Tag.PropertySignature => ok false
+        | parser.full.check_view.Tag.MethodSignature => ok false
+        | parser.full.check_view.Tag.IndexSignature => ok false
+        | parser.full.check_view.Tag.GetAccessor => ok false
+        | parser.full.check_view.Tag.SetAccessor => ok false
+        | parser.full.check_view.Tag.TypeLiteral => ok false
+        | parser.full.check_view.Tag.MappedType => ok false
+        | parser.full.check_view.Tag.JsxElement => ok false
+        | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+        | parser.full.check_view.Tag.JsxOpeningElement => ok false
+        | parser.full.check_view.Tag.JsxClosingElement => ok false
+        | parser.full.check_view.Tag.JsxAttributes => ok false
+        | parser.full.check_view.Tag.JsxText => ok false
+        | parser.full.check_view.Tag.JsxNamespacedName => ok false
+        | parser.full.check_view.Tag.JsxAttribute => ok false
+        | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+        | parser.full.check_view.Tag.JsxExpression => ok false
+        | parser.full.check_view.Tag.JsxFragment => ok false
+        | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+        | parser.full.check_view.Tag.JsxClosingFragment => ok false
+        | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+        | parser.full.check_view.Tag.BinaryExpression => ok false
+        | parser.full.check_view.Tag.ConditionalExpression => ok false
+        | parser.full.check_view.Tag.ColonToken => ok false
+        | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+        | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+        | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+        | parser.full.check_view.Tag.AsExpression => ok false
+        | parser.full.check_view.Tag.SatisfiesExpression => ok false
+        | parser.full.check_view.Tag.DeleteExpression => ok false
+        | parser.full.check_view.Tag.TypeOfExpression => ok false
+        | parser.full.check_view.Tag.VoidExpression => ok false
+        | parser.full.check_view.Tag.AwaitExpression => ok false
+        | parser.full.check_view.Tag.YieldExpression => ok true
+        | parser.full.check_view.Tag.SpreadElement => ok false
+        | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+        | parser.full.check_view.Tag.ComputedPropertyName => ok false
+        | parser.full.check_view.Tag.PropertyAssignment => ok false
+        | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+        | parser.full.check_view.Tag.SpreadAssignment => ok false
+        | parser.full.check_view.Tag.ExclamationToken => ok false
+        | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+        | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+        | parser.full.check_view.Tag.BindingElement => ok false
+        | parser.full.check_view.Tag.DotDotDotToken => ok false
+        | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+        | parser.full.check_view.Tag.AsteriskToken => ok false
+        | parser.full.check_view.Tag.SlashToken => ok false
+        | parser.full.check_view.Tag.PercentToken => ok false
+        | parser.full.check_view.Tag.PlusToken => ok false
+        | parser.full.check_view.Tag.MinusToken => ok false
+        | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+        | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+        | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+          ok false
+        | parser.full.check_view.Tag.LessThanToken => ok false
+        | parser.full.check_view.Tag.GreaterThanToken => ok false
+        | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+        | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+        | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+        | parser.full.check_view.Tag.InKeyword => ok false
+        | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+        | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+        | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+        | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+        | parser.full.check_view.Tag.AmpersandToken => ok false
+        | parser.full.check_view.Tag.CaretToken => ok false
+        | parser.full.check_view.Tag.BarToken => ok false
+        | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+        | parser.full.check_view.Tag.BarBarToken => ok false
+        | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+        | parser.full.check_view.Tag.CommaToken => ok false
+        | parser.full.check_view.Tag.EqualsToken => ok false
+        | parser.full.check_view.Tag.PlusEqualsToken => ok false
+        | parser.full.check_view.Tag.MinusEqualsToken => ok false
+        | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+        | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+        | parser.full.check_view.Tag.SlashEqualsToken => ok false
+        | parser.full.check_view.Tag.PercentEqualsToken => ok false
+        | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+        | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken =>
+          ok false
+        |
+          parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+          =>
+          ok false
+        | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+        | parser.full.check_view.Tag.BarEqualsToken => ok false
+        | parser.full.check_view.Tag.CaretEqualsToken => ok false
+        | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+        | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+        | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+      if b2
+      then ok check.operand.Route.Yield
+      else
+        let b3 ←
+          match tag with
+          | parser.full.check_view.Tag.SourceFile => ok false
+          | parser.full.check_view.Tag.EndOfFileToken => ok false
+          | parser.full.check_view.Tag.ExpressionStatement => ok false
+          | parser.full.check_view.Tag.Block => ok false
+          | parser.full.check_view.Tag.EmptyStatement => ok false
+          | parser.full.check_view.Tag.ModuleBlock => ok false
+          | parser.full.check_view.Tag.ModuleDeclaration => ok false
+          | parser.full.check_view.Tag.EnumDeclaration => ok false
+          | parser.full.check_view.Tag.EnumMember => ok false
+          | parser.full.check_view.Tag.VariableStatement => ok false
+          | parser.full.check_view.Tag.VariableDeclarationList => ok false
+          | parser.full.check_view.Tag.VariableDeclaration => ok false
+          | parser.full.check_view.Tag.IfStatement => ok false
+          | parser.full.check_view.Tag.LabeledStatement => ok false
+          | parser.full.check_view.Tag.BreakStatement => ok false
+          | parser.full.check_view.Tag.ContinueStatement => ok false
+          | parser.full.check_view.Tag.ReturnStatement => ok false
+          | parser.full.check_view.Tag.ThrowStatement => ok false
+          | parser.full.check_view.Tag.WithStatement => ok false
+          | parser.full.check_view.Tag.DebuggerStatement => ok false
+          | parser.full.check_view.Tag.WhileStatement => ok false
+          | parser.full.check_view.Tag.DoStatement => ok false
+          | parser.full.check_view.Tag.ForStatement => ok false
+          | parser.full.check_view.Tag.ForInStatement => ok false
+          | parser.full.check_view.Tag.ForOfStatement => ok false
+          | parser.full.check_view.Tag.AwaitKeyword => ok false
+          | parser.full.check_view.Tag.SwitchStatement => ok false
+          | parser.full.check_view.Tag.CaseBlock => ok false
+          | parser.full.check_view.Tag.CaseClause => ok false
+          | parser.full.check_view.Tag.DefaultClause => ok false
+          | parser.full.check_view.Tag.TryStatement => ok false
+          | parser.full.check_view.Tag.CatchClause => ok false
+          | parser.full.check_view.Tag.ImportSpecifier => ok false
+          | parser.full.check_view.Tag.ExportSpecifier => ok false
+          | parser.full.check_view.Tag.NamedImports => ok false
+          | parser.full.check_view.Tag.NamedExports => ok false
+          | parser.full.check_view.Tag.NamespaceImport => ok false
+          | parser.full.check_view.Tag.NamespaceExport => ok false
+          | parser.full.check_view.Tag.ImportClause => ok false
+          | parser.full.check_view.Tag.ImportDeclaration => ok false
+          | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+          | parser.full.check_view.Tag.ExternalModuleReference => ok false
+          | parser.full.check_view.Tag.ExportDeclaration => ok false
+          | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+          | parser.full.check_view.Tag.ExportAssignment => ok false
+          | parser.full.check_view.Tag.Identifier => ok false
+          | parser.full.check_view.Tag.PrivateIdentifier => ok false
+          | parser.full.check_view.Tag.QuestionDotToken => ok false
+          | parser.full.check_view.Tag.QuestionToken => ok false
+          | parser.full.check_view.Tag.StringKeyword => ok false
+          | parser.full.check_view.Tag.VoidKeyword => ok false
+          | parser.full.check_view.Tag.DeclareKeyword => ok false
+          | parser.full.check_view.Tag.AbstractKeyword => ok false
+          | parser.full.check_view.Tag.AccessorKeyword => ok false
+          | parser.full.check_view.Tag.AsyncKeyword => ok false
+          | parser.full.check_view.Tag.ConstKeyword => ok false
+          | parser.full.check_view.Tag.DefaultKeyword => ok false
+          | parser.full.check_view.Tag.ExportKeyword => ok false
+          | parser.full.check_view.Tag.OutKeyword => ok false
+          | parser.full.check_view.Tag.OverrideKeyword => ok false
+          | parser.full.check_view.Tag.PrivateKeyword => ok false
+          | parser.full.check_view.Tag.ProtectedKeyword => ok false
+          | parser.full.check_view.Tag.PublicKeyword => ok false
+          | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+          | parser.full.check_view.Tag.StaticKeyword => ok false
+          | parser.full.check_view.Tag.NullKeyword => ok false
+          | parser.full.check_view.Tag.TrueKeyword => ok false
+          | parser.full.check_view.Tag.FalseKeyword => ok false
+          | parser.full.check_view.Tag.ThisKeyword => ok false
+          | parser.full.check_view.Tag.SuperKeyword => ok false
+          | parser.full.check_view.Tag.ImportKeyword => ok false
+          | parser.full.check_view.Tag.MetaProperty => ok false
+          | parser.full.check_view.Tag.NumericLiteral => ok false
+          | parser.full.check_view.Tag.BigIntLiteral => ok false
+          | parser.full.check_view.Tag.StringLiteral => ok false
+          | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+          | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral =>
+            ok false
+          | parser.full.check_view.Tag.TemplateHead => ok false
+          | parser.full.check_view.Tag.TemplateMiddle => ok false
+          | parser.full.check_view.Tag.TemplateTail => ok false
+          | parser.full.check_view.Tag.TemplateExpression => ok false
+          | parser.full.check_view.Tag.TemplateSpan => ok false
+          | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+          | parser.full.check_view.Tag.TemplateLiteralType => ok false
+          | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+          | parser.full.check_view.Tag.ElementAccessExpression => ok false
+          | parser.full.check_view.Tag.CallExpression => ok false
+          | parser.full.check_view.Tag.NewExpression => ok false
+          | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+          | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+          | parser.full.check_view.Tag.NonNullExpression => ok false
+          | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+          | parser.full.check_view.Tag.OmittedExpression => ok false
+          | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+          | parser.full.check_view.Tag.TupleType => ok false
+          | parser.full.check_view.Tag.NamedTupleMember => ok false
+          | parser.full.check_view.Tag.OptionalType => ok false
+          | parser.full.check_view.Tag.RestType => ok false
+          | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+          | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+          | parser.full.check_view.Tag.HeritageClause => ok false
+          | parser.full.check_view.Tag.ClassDeclaration => ok false
+          | parser.full.check_view.Tag.ClassExpression => ok false
+          | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+          | parser.full.check_view.Tag.SemicolonClassElement => ok false
+          | parser.full.check_view.Tag.Constructor => ok false
+          | parser.full.check_view.Tag.PropertyDeclaration => ok false
+          | parser.full.check_view.Tag.AnyKeyword => ok false
+          | parser.full.check_view.Tag.UnknownKeyword => ok false
+          | parser.full.check_view.Tag.NumberKeyword => ok false
+          | parser.full.check_view.Tag.BigIntKeyword => ok false
+          | parser.full.check_view.Tag.SymbolKeyword => ok false
+          | parser.full.check_view.Tag.BooleanKeyword => ok false
+          | parser.full.check_view.Tag.UndefinedKeyword => ok false
+          | parser.full.check_view.Tag.NeverKeyword => ok false
+          | parser.full.check_view.Tag.ObjectKeyword => ok false
+          | parser.full.check_view.Tag.ThisType => ok false
+          | parser.full.check_view.Tag.LiteralType => ok false
+          | parser.full.check_view.Tag.ParenthesizedType => ok false
+          | parser.full.check_view.Tag.TypePredicate => ok false
+          | parser.full.check_view.Tag.AssertsKeyword => ok false
+          | parser.full.check_view.Tag.TypeReference => ok false
+          | parser.full.check_view.Tag.QualifiedName => ok false
+          | parser.full.check_view.Tag.TypeQuery => ok false
+          | parser.full.check_view.Tag.ImportType => ok false
+          | parser.full.check_view.Tag.ImportAttribute => ok false
+          | parser.full.check_view.Tag.ImportAttributes => ok false
+          | parser.full.check_view.Tag.UnionType => ok false
+          | parser.full.check_view.Tag.IntersectionType => ok false
+          | parser.full.check_view.Tag.ConditionalType => ok false
+          | parser.full.check_view.Tag.InferType => ok false
+          | parser.full.check_view.Tag.TypeParameter => ok false
+          | parser.full.check_view.Tag.FunctionType => ok false
+          | parser.full.check_view.Tag.ConstructorType => ok false
+          | parser.full.check_view.Tag.ArrayType => ok false
+          | parser.full.check_view.Tag.IndexedAccessType => ok false
+          | parser.full.check_view.Tag.TypeOperator => ok false
+          | parser.full.check_view.Tag.JSDocNullableType => ok false
+          | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+          | parser.full.check_view.Tag.JSDocAllType => ok false
+          | parser.full.check_view.Tag.JSDocUnknownType => ok false
+          | parser.full.check_view.Tag.JSDocOptionalType => ok false
+          | parser.full.check_view.Tag.JSDocVariadicType => ok false
+          | parser.full.check_view.Tag.JSDocFunctionType => ok false
+          | parser.full.check_view.Tag.JSDocNamepathType => ok false
+          | parser.full.check_view.Tag.FunctionDeclaration => ok false
+          | parser.full.check_view.Tag.FunctionExpression => ok false
+          | parser.full.check_view.Tag.MethodDeclaration => ok false
+          | parser.full.check_view.Tag.ArrowFunction => ok false
+          | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+          | parser.full.check_view.Tag.Parameter => ok false
+          | parser.full.check_view.Tag.Decorator => ok false
+          | parser.full.check_view.Tag.CallSignature => ok false
+          | parser.full.check_view.Tag.ConstructSignature => ok false
+          | parser.full.check_view.Tag.PropertySignature => ok false
+          | parser.full.check_view.Tag.MethodSignature => ok false
+          | parser.full.check_view.Tag.IndexSignature => ok false
+          | parser.full.check_view.Tag.GetAccessor => ok false
+          | parser.full.check_view.Tag.SetAccessor => ok false
+          | parser.full.check_view.Tag.TypeLiteral => ok false
+          | parser.full.check_view.Tag.MappedType => ok false
+          | parser.full.check_view.Tag.JsxElement => ok false
+          | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+          | parser.full.check_view.Tag.JsxOpeningElement => ok false
+          | parser.full.check_view.Tag.JsxClosingElement => ok false
+          | parser.full.check_view.Tag.JsxAttributes => ok false
+          | parser.full.check_view.Tag.JsxText => ok false
+          | parser.full.check_view.Tag.JsxNamespacedName => ok false
+          | parser.full.check_view.Tag.JsxAttribute => ok false
+          | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+          | parser.full.check_view.Tag.JsxExpression => ok false
+          | parser.full.check_view.Tag.JsxFragment => ok false
+          | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+          | parser.full.check_view.Tag.JsxClosingFragment => ok false
+          | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+          | parser.full.check_view.Tag.BinaryExpression => ok false
+          | parser.full.check_view.Tag.ConditionalExpression => ok false
+          | parser.full.check_view.Tag.ColonToken => ok false
+          | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+          | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+          | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+          | parser.full.check_view.Tag.AsExpression => ok false
+          | parser.full.check_view.Tag.SatisfiesExpression => ok true
+          | parser.full.check_view.Tag.DeleteExpression => ok false
+          | parser.full.check_view.Tag.TypeOfExpression => ok false
+          | parser.full.check_view.Tag.VoidExpression => ok false
+          | parser.full.check_view.Tag.AwaitExpression => ok false
+          | parser.full.check_view.Tag.YieldExpression => ok false
+          | parser.full.check_view.Tag.SpreadElement => ok false
+          | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+          | parser.full.check_view.Tag.ComputedPropertyName => ok false
+          | parser.full.check_view.Tag.PropertyAssignment => ok false
+          | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+          | parser.full.check_view.Tag.SpreadAssignment => ok false
+          | parser.full.check_view.Tag.ExclamationToken => ok false
+          | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+          | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+          | parser.full.check_view.Tag.BindingElement => ok false
+          | parser.full.check_view.Tag.DotDotDotToken => ok false
+          | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+          | parser.full.check_view.Tag.AsteriskToken => ok false
+          | parser.full.check_view.Tag.SlashToken => ok false
+          | parser.full.check_view.Tag.PercentToken => ok false
+          | parser.full.check_view.Tag.PlusToken => ok false
+          | parser.full.check_view.Tag.MinusToken => ok false
+          | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+          | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+          | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken
+            =>
+            ok false
+          | parser.full.check_view.Tag.LessThanToken => ok false
+          | parser.full.check_view.Tag.GreaterThanToken => ok false
+          | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+          | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+          | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+          | parser.full.check_view.Tag.InKeyword => ok false
+          | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+          | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+          | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+          | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+          | parser.full.check_view.Tag.AmpersandToken => ok false
+          | parser.full.check_view.Tag.CaretToken => ok false
+          | parser.full.check_view.Tag.BarToken => ok false
+          | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+          | parser.full.check_view.Tag.BarBarToken => ok false
+          | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+          | parser.full.check_view.Tag.CommaToken => ok false
+          | parser.full.check_view.Tag.EqualsToken => ok false
+          | parser.full.check_view.Tag.PlusEqualsToken => ok false
+          | parser.full.check_view.Tag.MinusEqualsToken => ok false
+          | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+          | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+          | parser.full.check_view.Tag.SlashEqualsToken => ok false
+          | parser.full.check_view.Tag.PercentEqualsToken => ok false
+          | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+          | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken =>
+            ok false
+          |
+            parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+            =>
+            ok false
+          | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+          | parser.full.check_view.Tag.BarEqualsToken => ok false
+          | parser.full.check_view.Tag.CaretEqualsToken => ok false
+          | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken =>
+            ok false
+          | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+          | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+        if b3
+        then ok check.operand.Route.Satisfies
+        else
+          let b4 ←
+            match tag with
+            | parser.full.check_view.Tag.SourceFile => ok false
+            | parser.full.check_view.Tag.EndOfFileToken => ok false
+            | parser.full.check_view.Tag.ExpressionStatement => ok false
+            | parser.full.check_view.Tag.Block => ok false
+            | parser.full.check_view.Tag.EmptyStatement => ok false
+            | parser.full.check_view.Tag.ModuleBlock => ok false
+            | parser.full.check_view.Tag.ModuleDeclaration => ok false
+            | parser.full.check_view.Tag.EnumDeclaration => ok false
+            | parser.full.check_view.Tag.EnumMember => ok false
+            | parser.full.check_view.Tag.VariableStatement => ok false
+            | parser.full.check_view.Tag.VariableDeclarationList => ok false
+            | parser.full.check_view.Tag.VariableDeclaration => ok false
+            | parser.full.check_view.Tag.IfStatement => ok false
+            | parser.full.check_view.Tag.LabeledStatement => ok false
+            | parser.full.check_view.Tag.BreakStatement => ok false
+            | parser.full.check_view.Tag.ContinueStatement => ok false
+            | parser.full.check_view.Tag.ReturnStatement => ok false
+            | parser.full.check_view.Tag.ThrowStatement => ok false
+            | parser.full.check_view.Tag.WithStatement => ok false
+            | parser.full.check_view.Tag.DebuggerStatement => ok false
+            | parser.full.check_view.Tag.WhileStatement => ok false
+            | parser.full.check_view.Tag.DoStatement => ok false
+            | parser.full.check_view.Tag.ForStatement => ok false
+            | parser.full.check_view.Tag.ForInStatement => ok false
+            | parser.full.check_view.Tag.ForOfStatement => ok false
+            | parser.full.check_view.Tag.AwaitKeyword => ok false
+            | parser.full.check_view.Tag.SwitchStatement => ok false
+            | parser.full.check_view.Tag.CaseBlock => ok false
+            | parser.full.check_view.Tag.CaseClause => ok false
+            | parser.full.check_view.Tag.DefaultClause => ok false
+            | parser.full.check_view.Tag.TryStatement => ok false
+            | parser.full.check_view.Tag.CatchClause => ok false
+            | parser.full.check_view.Tag.ImportSpecifier => ok false
+            | parser.full.check_view.Tag.ExportSpecifier => ok false
+            | parser.full.check_view.Tag.NamedImports => ok false
+            | parser.full.check_view.Tag.NamedExports => ok false
+            | parser.full.check_view.Tag.NamespaceImport => ok false
+            | parser.full.check_view.Tag.NamespaceExport => ok false
+            | parser.full.check_view.Tag.ImportClause => ok false
+            | parser.full.check_view.Tag.ImportDeclaration => ok false
+            | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+            | parser.full.check_view.Tag.ExternalModuleReference => ok false
+            | parser.full.check_view.Tag.ExportDeclaration => ok false
+            | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+            | parser.full.check_view.Tag.ExportAssignment => ok false
+            | parser.full.check_view.Tag.Identifier => ok false
+            | parser.full.check_view.Tag.PrivateIdentifier => ok false
+            | parser.full.check_view.Tag.QuestionDotToken => ok false
+            | parser.full.check_view.Tag.QuestionToken => ok false
+            | parser.full.check_view.Tag.StringKeyword => ok false
+            | parser.full.check_view.Tag.VoidKeyword => ok false
+            | parser.full.check_view.Tag.DeclareKeyword => ok false
+            | parser.full.check_view.Tag.AbstractKeyword => ok false
+            | parser.full.check_view.Tag.AccessorKeyword => ok false
+            | parser.full.check_view.Tag.AsyncKeyword => ok false
+            | parser.full.check_view.Tag.ConstKeyword => ok false
+            | parser.full.check_view.Tag.DefaultKeyword => ok false
+            | parser.full.check_view.Tag.ExportKeyword => ok false
+            | parser.full.check_view.Tag.OutKeyword => ok false
+            | parser.full.check_view.Tag.OverrideKeyword => ok false
+            | parser.full.check_view.Tag.PrivateKeyword => ok false
+            | parser.full.check_view.Tag.ProtectedKeyword => ok false
+            | parser.full.check_view.Tag.PublicKeyword => ok false
+            | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+            | parser.full.check_view.Tag.StaticKeyword => ok false
+            | parser.full.check_view.Tag.NullKeyword => ok false
+            | parser.full.check_view.Tag.TrueKeyword => ok false
+            | parser.full.check_view.Tag.FalseKeyword => ok false
+            | parser.full.check_view.Tag.ThisKeyword => ok false
+            | parser.full.check_view.Tag.SuperKeyword => ok false
+            | parser.full.check_view.Tag.ImportKeyword => ok false
+            | parser.full.check_view.Tag.MetaProperty => ok false
+            | parser.full.check_view.Tag.NumericLiteral => ok false
+            | parser.full.check_view.Tag.BigIntLiteral => ok false
+            | parser.full.check_view.Tag.StringLiteral => ok false
+            | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+            | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral =>
+              ok false
+            | parser.full.check_view.Tag.TemplateHead => ok false
+            | parser.full.check_view.Tag.TemplateMiddle => ok false
+            | parser.full.check_view.Tag.TemplateTail => ok false
+            | parser.full.check_view.Tag.TemplateExpression => ok false
+            | parser.full.check_view.Tag.TemplateSpan => ok false
+            | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+            | parser.full.check_view.Tag.TemplateLiteralType => ok false
+            | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+            | parser.full.check_view.Tag.ElementAccessExpression => ok false
+            | parser.full.check_view.Tag.CallExpression => ok false
+            | parser.full.check_view.Tag.NewExpression => ok false
+            | parser.full.check_view.Tag.ExpressionWithTypeArguments =>
+              ok false
+            | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+            | parser.full.check_view.Tag.NonNullExpression => ok false
+            | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+            | parser.full.check_view.Tag.OmittedExpression => ok false
+            | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+            | parser.full.check_view.Tag.TupleType => ok false
+            | parser.full.check_view.Tag.NamedTupleMember => ok false
+            | parser.full.check_view.Tag.OptionalType => ok false
+            | parser.full.check_view.Tag.RestType => ok false
+            | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+            | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+            | parser.full.check_view.Tag.HeritageClause => ok false
+            | parser.full.check_view.Tag.ClassDeclaration => ok false
+            | parser.full.check_view.Tag.ClassExpression => ok false
+            | parser.full.check_view.Tag.ClassStaticBlockDeclaration =>
+              ok false
+            | parser.full.check_view.Tag.SemicolonClassElement => ok false
+            | parser.full.check_view.Tag.Constructor => ok false
+            | parser.full.check_view.Tag.PropertyDeclaration => ok false
+            | parser.full.check_view.Tag.AnyKeyword => ok false
+            | parser.full.check_view.Tag.UnknownKeyword => ok false
+            | parser.full.check_view.Tag.NumberKeyword => ok false
+            | parser.full.check_view.Tag.BigIntKeyword => ok false
+            | parser.full.check_view.Tag.SymbolKeyword => ok false
+            | parser.full.check_view.Tag.BooleanKeyword => ok false
+            | parser.full.check_view.Tag.UndefinedKeyword => ok false
+            | parser.full.check_view.Tag.NeverKeyword => ok false
+            | parser.full.check_view.Tag.ObjectKeyword => ok false
+            | parser.full.check_view.Tag.ThisType => ok false
+            | parser.full.check_view.Tag.LiteralType => ok false
+            | parser.full.check_view.Tag.ParenthesizedType => ok false
+            | parser.full.check_view.Tag.TypePredicate => ok false
+            | parser.full.check_view.Tag.AssertsKeyword => ok false
+            | parser.full.check_view.Tag.TypeReference => ok false
+            | parser.full.check_view.Tag.QualifiedName => ok false
+            | parser.full.check_view.Tag.TypeQuery => ok false
+            | parser.full.check_view.Tag.ImportType => ok false
+            | parser.full.check_view.Tag.ImportAttribute => ok false
+            | parser.full.check_view.Tag.ImportAttributes => ok false
+            | parser.full.check_view.Tag.UnionType => ok false
+            | parser.full.check_view.Tag.IntersectionType => ok false
+            | parser.full.check_view.Tag.ConditionalType => ok false
+            | parser.full.check_view.Tag.InferType => ok false
+            | parser.full.check_view.Tag.TypeParameter => ok false
+            | parser.full.check_view.Tag.FunctionType => ok false
+            | parser.full.check_view.Tag.ConstructorType => ok false
+            | parser.full.check_view.Tag.ArrayType => ok false
+            | parser.full.check_view.Tag.IndexedAccessType => ok false
+            | parser.full.check_view.Tag.TypeOperator => ok false
+            | parser.full.check_view.Tag.JSDocNullableType => ok false
+            | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+            | parser.full.check_view.Tag.JSDocAllType => ok false
+            | parser.full.check_view.Tag.JSDocUnknownType => ok false
+            | parser.full.check_view.Tag.JSDocOptionalType => ok false
+            | parser.full.check_view.Tag.JSDocVariadicType => ok false
+            | parser.full.check_view.Tag.JSDocFunctionType => ok false
+            | parser.full.check_view.Tag.JSDocNamepathType => ok false
+            | parser.full.check_view.Tag.FunctionDeclaration => ok false
+            | parser.full.check_view.Tag.FunctionExpression => ok false
+            | parser.full.check_view.Tag.MethodDeclaration => ok false
+            | parser.full.check_view.Tag.ArrowFunction => ok true
+            | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+            | parser.full.check_view.Tag.Parameter => ok false
+            | parser.full.check_view.Tag.Decorator => ok false
+            | parser.full.check_view.Tag.CallSignature => ok false
+            | parser.full.check_view.Tag.ConstructSignature => ok false
+            | parser.full.check_view.Tag.PropertySignature => ok false
+            | parser.full.check_view.Tag.MethodSignature => ok false
+            | parser.full.check_view.Tag.IndexSignature => ok false
+            | parser.full.check_view.Tag.GetAccessor => ok false
+            | parser.full.check_view.Tag.SetAccessor => ok false
+            | parser.full.check_view.Tag.TypeLiteral => ok false
+            | parser.full.check_view.Tag.MappedType => ok false
+            | parser.full.check_view.Tag.JsxElement => ok false
+            | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+            | parser.full.check_view.Tag.JsxOpeningElement => ok false
+            | parser.full.check_view.Tag.JsxClosingElement => ok false
+            | parser.full.check_view.Tag.JsxAttributes => ok false
+            | parser.full.check_view.Tag.JsxText => ok false
+            | parser.full.check_view.Tag.JsxNamespacedName => ok false
+            | parser.full.check_view.Tag.JsxAttribute => ok false
+            | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+            | parser.full.check_view.Tag.JsxExpression => ok false
+            | parser.full.check_view.Tag.JsxFragment => ok false
+            | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+            | parser.full.check_view.Tag.JsxClosingFragment => ok false
+            | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+            | parser.full.check_view.Tag.BinaryExpression => ok false
+            | parser.full.check_view.Tag.ConditionalExpression => ok false
+            | parser.full.check_view.Tag.ColonToken => ok false
+            | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+            | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+            | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+            | parser.full.check_view.Tag.AsExpression => ok false
+            | parser.full.check_view.Tag.SatisfiesExpression => ok false
+            | parser.full.check_view.Tag.DeleteExpression => ok false
+            | parser.full.check_view.Tag.TypeOfExpression => ok false
+            | parser.full.check_view.Tag.VoidExpression => ok false
+            | parser.full.check_view.Tag.AwaitExpression => ok false
+            | parser.full.check_view.Tag.YieldExpression => ok false
+            | parser.full.check_view.Tag.SpreadElement => ok false
+            | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+            | parser.full.check_view.Tag.ComputedPropertyName => ok false
+            | parser.full.check_view.Tag.PropertyAssignment => ok false
+            | parser.full.check_view.Tag.ShorthandPropertyAssignment =>
+              ok false
+            | parser.full.check_view.Tag.SpreadAssignment => ok false
+            | parser.full.check_view.Tag.ExclamationToken => ok false
+            | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+            | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+            | parser.full.check_view.Tag.BindingElement => ok false
+            | parser.full.check_view.Tag.DotDotDotToken => ok false
+            | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+            | parser.full.check_view.Tag.AsteriskToken => ok false
+            | parser.full.check_view.Tag.SlashToken => ok false
+            | parser.full.check_view.Tag.PercentToken => ok false
+            | parser.full.check_view.Tag.PlusToken => ok false
+            | parser.full.check_view.Tag.MinusToken => ok false
+            | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+            | parser.full.check_view.Tag.GreaterThanGreaterThanToken =>
+              ok false
+            | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken
+              =>
+              ok false
+            | parser.full.check_view.Tag.LessThanToken => ok false
+            | parser.full.check_view.Tag.GreaterThanToken => ok false
+            | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+            | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+            | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+            | parser.full.check_view.Tag.InKeyword => ok false
+            | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+            | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+            | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+            | parser.full.check_view.Tag.ExclamationEqualsEqualsToken =>
+              ok false
+            | parser.full.check_view.Tag.AmpersandToken => ok false
+            | parser.full.check_view.Tag.CaretToken => ok false
+            | parser.full.check_view.Tag.BarToken => ok false
+            | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+            | parser.full.check_view.Tag.BarBarToken => ok false
+            | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+            | parser.full.check_view.Tag.CommaToken => ok false
+            | parser.full.check_view.Tag.EqualsToken => ok false
+            | parser.full.check_view.Tag.PlusEqualsToken => ok false
+            | parser.full.check_view.Tag.MinusEqualsToken => ok false
+            | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+            | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken =>
+              ok false
+            | parser.full.check_view.Tag.SlashEqualsToken => ok false
+            | parser.full.check_view.Tag.PercentEqualsToken => ok false
+            | parser.full.check_view.Tag.LessThanLessThanEqualsToken =>
+              ok false
+            | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken =>
+              ok false
+            |
+              parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+              =>
+              ok false
+            | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+            | parser.full.check_view.Tag.BarEqualsToken => ok false
+            | parser.full.check_view.Tag.CaretEqualsToken => ok false
+            | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken =>
+              ok false
+            | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+            | parser.full.check_view.Tag.QuestionQuestionEqualsToken =>
+              ok false
+          if b4
+          then ok check.operand.Route.Arrow
+          else ok check.operand.Route.Whole
+
+/-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 37:0-68:1
+    Visibility: public -/
+def scanner.scan_line_terminator_sequence
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok none
+  | some first =>
+    if first.value = 10#u8
+    then ok (some first.next)
+    else
+      if first.value = 13#u8
+      then
+        let o1 ← source.read_byte bytes first.next
+        match o1 with
+        | none => ok (some first.next)
+        | some second =>
+          if second.value = 10#u8
+          then ok (some second.next)
+          else ok (some first.next)
+      else
+        if first.value = 226#u8
+        then
+          let o1 ← source.read_byte bytes first.next
+          match o1 with
+          | none => ok none
+          | some second =>
+            if second.value = 128#u8
+            then
+              let o2 ← source.read_byte bytes second.next
+              match o2 with
+              | none => ok none
+              | some third =>
+                if third.value = 168#u8
+                then ok (some third.next)
+                else
+                  if third.value = 169#u8
+                  then ok (some third.next)
+                  else ok none
+            else ok none
+        else ok none
+
+/-- [seedbed_typescript::scanner::trivia::piece]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 12:0-17:1 -/
+def scanner.trivia.piece
+  (kind : token.TriviaKind) (start : Std.Usize) (stop : Std.Usize) :
+  Result token.Trivia
+  := do
+  ok { kind, span := { start, stop } }
+
+/-- [seedbed_typescript::scanner::run::match_pair]:
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 24:0-39:1 -/
+def scanner.run.match_pair
+  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) (second : Std.U8) :
+  Result (Option Std.Usize)
+  := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok none
+  | some a =>
+    if a.value != first
+    then ok none
+    else
+      let o1 ← source.read_byte bytes a.next
+      match o1 with
+      | none => ok none
+      | some b => if b.value = second
+                  then ok (some b.next)
+                  else ok none
+
+/-- [seedbed_typescript::scanner::run::keep]:
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 41:0-50:1 -/
+def scanner.run.keep
+  (bytes : Slice Std.U8) (pos : Std.Usize) (run : scanner.run.Run) :
+  Result Bool
+  := do
+  match run with
+  | scanner.run.Run.LineText =>
+    let o ← scanner.scan_line_terminator_sequence bytes pos
+    ok (core.option.Option.is_none o)
+  | scanner.run.Run.BeforeBreak =>
+    let o ← scanner.run.match_pair bytes pos 42#u8 47#u8
+    let b := core.option.Option.is_none o
+    if b
+    then
+      let o1 ← scanner.scan_line_terminator_sequence bytes pos
+      ok (core.option.Option.is_none o1)
+    else ok false
+  | scanner.run.Run.BeforeClose =>
+    let o ← scanner.run.match_pair bytes pos 42#u8 47#u8
+    ok (core.option.Option.is_none o)
+
+/-- [seedbed_typescript::scanner::run::scan_run]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 53:4-58:5 -/
+@[rust_loop]
+def scanner.run.scan_run_loop
+  (pos : Std.Usize) (bytes : Slice Std.U8) (run : scanner.run.Run) :
+  Result Std.Usize
+  := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok pos
+  | some step =>
+    let b ← scanner.run.keep bytes pos run
+    if b
+    then scanner.run.scan_run_loop step.next bytes run
+    else ok pos
 partial_fixpoint
 
-/-- [seedbed_typescript::check::check]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 122:0-140:1
-    Visibility: public -/
-def check.check
-  (src : Slice Std.U8) (file : tree.Tree) :
-  Result (core.result.Result Unit check.CheckError)
+/-- [seedbed_typescript::scanner::run::scan_run]:
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 52:0-60:1 -/
+@[reducible]
+def scanner.run.scan_run
+  (bytes : Slice Std.U8) (pos : Std.Usize) (run : scanner.run.Run) :
+  Result Std.Usize
   := do
-  let walk ← tree.walk.Walk.from_root file.root
-  check.check_loop file.arena src walk none
+  scanner.run.scan_run_loop pos bytes run
 
-/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 124:4-126:5
-    Visibility: public -/
-def tree.Arena.empty : Result tree.Arena := do
-  ok { nodes := (alloc.vec.Vec.new tree.Node) }
+/-- [seedbed_typescript::scanner::trivia::block_comment]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 51:0-61:1 -/
+def scanner.trivia.block_comment
+  (bytes : Slice Std.U8) (pos : Std.Usize) (body : Std.Usize) :
+  Result (core.result.Result (Option token.Trivia) error.LexError)
+  := do
+  let first ← scanner.run.scan_run bytes body scanner.run.Run.BeforeBreak
+  let close ← scanner.run.scan_run bytes first scanner.run.Run.BeforeClose
+  let o ← scanner.run.match_pair bytes close 42#u8 47#u8
+  match o with
+  | none =>
+    ok (core.result.Result.Err (error.LexError.UnterminatedComment close))
+  | some stop =>
+    let t ←
+      scanner.trivia.piece (token.TriviaKind.BlockComment (first < close)) pos
+        stop
+    ok (core.result.Result.Ok (some t))
 
-/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::empty]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 20:4-25:5
-    Visibility: public -/
-def trace.Trace.empty : Result trace.Trace := do
-  ok { slots := (alloc.vec.Vec.new trace.Slot), live := 0#usize }
-
-/-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 137:4-143:5
-    Visibility: public -/
-def parser.Parser.empty (mode : token.Mode) : Result parser.Parser := do
-  let t ← trace.Trace.empty
-  let a ← tree.Arena.empty
-  ok { mode, log := t, arena := a }
-
-/-- [seedbed_typescript::source::read_byte]:
-    Source: 'crates/seedbed_typescript/src/source.rs', lines 7:0-16:1
-    Visibility: public -/
-def source.read_byte
+/-- [seedbed_typescript::scanner::trivia::scan_multi_line_comment]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 73:0-78:1 -/
+def scanner.trivia.scan_multi_line_comment
   (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (Option source.ByteStep)
+  Result (core.result.Result (Option token.Trivia) error.LexError)
   := do
-  let i := Slice.len bytes
-  if pos < i
-  then
-    let i1 ← Slice.index_usize bytes pos
-    let i2 ← pos + 1#usize
-    ok (some { value := i1, next := i2 })
-  else ok none
+  let o ← scanner.run.match_pair bytes pos 47#u8 42#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some body => scanner.trivia.block_comment bytes pos body
+
+/-- [seedbed_typescript::scanner::trivia::scan_single_line_comment]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 63:0-71:1 -/
+def scanner.trivia.scan_single_line_comment
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option token.Trivia) := do
+  let o ← scanner.run.match_pair bytes pos 47#u8 47#u8
+  match o with
+  | none => ok none
+  | some body =>
+    let stop ← scanner.run.scan_run bytes body scanner.run.Run.LineText
+    let t ← scanner.trivia.piece token.TriviaKind.LineComment pos stop
+    ok (some t)
+
+/-- [seedbed_typescript::scanner::trivia::comment]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 80:0-85:1 -/
+def scanner.trivia.comment
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option token.Trivia) error.LexError)
+  := do
+  let o ← scanner.trivia.scan_single_line_comment bytes pos
+  match o with
+  | none => scanner.trivia.scan_multi_line_comment bytes pos
+  | some _ => ok (core.result.Result.Ok o)
 
 /-- [seedbed_typescript::scanner::utf8::payload]:
     Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 78:0-80:1 -/
@@ -22662,402 +27472,6 @@ def scanner.utf8.scan_source_character
         let (value, width) := p
         let i2 ← pos + width
         ok (core.result.Result.Ok (some { value, next := i2 }))
-
-/-- [seedbed_typescript::scanner::utf8::validate_utf8]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 26:4-33:1
-    Visibility: public -/
-@[rust_loop]
-def scanner.utf8.validate_utf8_loop
-  (pos : Std.Usize) (bytes : Slice Std.U8) :
-  Result (core.result.Result Unit error.LexError)
-  := do
-  let r ← scanner.utf8.scan_source_character bytes pos
-  match r with
-  | core.result.Result.Ok o =>
-    match o with
-    | none => ok (core.result.Result.Ok ())
-    | some step => scanner.utf8.validate_utf8_loop step.next bytes
-  | core.result.Result.Err error => ok (core.result.Result.Err error)
-partial_fixpoint
-
-/-- [seedbed_typescript::scanner::utf8::validate_utf8]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 25:0-33:1
-    Visibility: public -/
-@[reducible]
-def scanner.utf8.validate_utf8
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result Unit error.LexError)
-  := do
-  scanner.utf8.validate_utf8_loop pos bytes
-
-/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 128:4-135:5
-    Visibility: public -/
-def tree.Arena.push
-  (self : tree.Arena) (node : tree.Node) :
-  Result ((core.result.Result tree.NodeId error.ParseError) × tree.Arena)
-  := do
-  let index := alloc.vec.Vec.len self.nodes
-  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from index
-  match r with
-  | core.result.Result.Ok _ =>
-    let v ← alloc.vec.Vec.push self.nodes node
-    ok (core.result.Result.Ok index, { nodes := v })
-  | core.result.Result.Err _ =>
-    ok (core.result.Result.Err error.ParseError.TooLarge, self)
-
-/-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 145:4-148:5
-    Visibility: public -/
-def parser.Parser.node
-  (self : parser.Parser) (span : text.Span) (kind : tree.NodeKind) :
-  Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
-  := do
-  let (r, a) ← tree.Arena.push self.arena { span, kind }
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    ok (core.result.Result.Ok { id := val, span }, { self with arena := a })
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        parser.Parsed (core.convert.FromSame error.ParseError) residual
-    ok (r1, { self with arena := a })
-
-/-- [seedbed_typescript::token::{impl core::cmp::PartialEq<seedbed_typescript::token::TokenKind> for seedbed_typescript::token::TokenKind}::eq]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:22-40:31
-    Visibility: public -/
-def token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
-  (self : token.TokenKind) (other : token.TokenKind) : Result Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  ok (self1 = other1)
-
-/-- [seedbed_typescript::parser::keyword::keyword_width]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 22:0-33:1 -/
-def parser.keyword.keyword_width
-  (kind : tree.NodeKind) : Result Std.Usize := do
-  match kind with
-  | tree.NodeKind.Identifier => ok 0#usize
-  | tree.NodeKind.NumberKeyword => ok 6#usize
-  | tree.NodeKind.ThisKeyword => ok 0#usize
-  | tree.NodeKind.TypeReference _ _ => ok 0#usize
-  | tree.NodeKind.TypeParameter _ => ok 0#usize
-  | tree.NodeKind.Parameter _ _ => ok 0#usize
-  | tree.NodeKind.NumericLiteral => ok 0#usize
-  | tree.NodeKind.BigIntLiteral => ok 0#usize
-  | tree.NodeKind.StringLiteral => ok 0#usize
-  | tree.NodeKind.RegularExpressionLiteral => ok 0#usize
-  | tree.NodeKind.ParenthesizedExpression _ => ok 0#usize
-  | tree.NodeKind.SlashToken => ok 0#usize
-  | tree.NodeKind.GreaterThanGreaterThanToken => ok 0#usize
-  | tree.NodeKind.EqualsGreaterThanToken => ok 0#usize
-  | tree.NodeKind.BinaryExpression _ _ _ => ok 0#usize
-  | tree.NodeKind.PropertyAccessExpression _ _ => ok 0#usize
-  | tree.NodeKind.CallExpression _ _ _ => ok 0#usize
-  | tree.NodeKind.ArrowFunction _ _ _ _ => ok 0#usize
-  | tree.NodeKind.JsxSelfClosingElement _ _ _ => ok 0#usize
-  | tree.NodeKind.JsxAttributes _ => ok 0#usize
-  | tree.NodeKind.JsxAttribute _ _ => ok 0#usize
-  | tree.NodeKind.JsxExpression _ => ok 0#usize
-  | tree.NodeKind.SourceFile _ _ => ok 0#usize
-  | tree.NodeKind.EndOfFileToken => ok 0#usize
-  | tree.NodeKind.VariableStatement _ => ok 0#usize
-  | tree.NodeKind.VariableDeclarationList keyword _ =>
-    let b ←
-      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq keyword
-        token.TokenKind.KwConst
-    if b
-    then ok 5#usize
-    else ok 0#usize
-  | tree.NodeKind.VariableDeclaration _ _ _ => ok 0#usize
-  | tree.NodeKind.ExpressionStatement _ => ok 0#usize
-  | tree.NodeKind.IfStatement _ _ _ => ok 2#usize
-
-/-- [seedbed_typescript::parser::keyword::has_escape]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 9:4-20:1 -/
-@[rust_loop]
-def parser.keyword.has_escape_loop
-  (src : Slice Std.U8) (i : Std.Usize) (left : Std.Usize) : Result Bool := do
-  if left > 0#usize
-  then
-    let o ← source.read_byte src i
-    match o with
-    | none => ok false
-    | some step =>
-      if step.value = 92#u8
-      then ok true
-      else
-        let left1 ← left - 1#usize
-        parser.keyword.has_escape_loop src step.next left1
-  else ok false
-partial_fixpoint
-
-/-- [seedbed_typescript::parser::keyword::has_escape]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 6:0-20:1 -/
-@[reducible]
-def parser.keyword.has_escape
-  (src : Slice Std.U8) (pos : Std.Usize) (width : Std.Usize) :
-  Result Bool
-  := do
-  parser.keyword.has_escape_loop src pos width
-
-/-- [seedbed_typescript::parser::keyword::keyword_escape]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 35:0-42:1 -/
-def parser.keyword.keyword_escape
-  (src : Slice Std.U8) (arena : tree.Arena) (id : tree.NodeId) :
-  Result (Option Std.Usize)
-  := do
-  let o ← tree.Arena.node arena id
-  match o with
-  | none => ok none
-  | some node =>
-    let i ← parser.keyword.keyword_width node.kind
-    let b ← parser.keyword.has_escape src node.span.start i
-    if b
-    then ok (some node.span.start)
-    else ok none
-
-/-- [seedbed_typescript::parser::keyword::first_keyword_escape]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 49:4-59:5 -/
-@[rust_loop]
-def parser.keyword.first_keyword_escape_loop
-  (arena : tree.Arena) (src : Slice Std.U8) (walk : tree.walk.Walk) :
-  Result (Option Std.Usize)
-  := do
-  let (r, walk1) ← tree.walk.Walk.next walk arena
-  match r with
-  | core.result.Result.Ok o =>
-    match o with
-    | none => ok none
-    | some e =>
-      match e with
-      | tree.walk.Event.Enter id =>
-        let o1 ← parser.keyword.keyword_escape src arena id
-        match o1 with
-        | none => parser.keyword.first_keyword_escape_loop arena src walk1
-        | some _ => ok o1
-      | tree.walk.Event.Leave _ =>
-        parser.keyword.first_keyword_escape_loop arena src walk1
-  | core.result.Result.Err _ => ok none
-partial_fixpoint
-
-/-- [seedbed_typescript::parser::keyword::first_keyword_escape]:
-    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 44:0-60:1 -/
-def parser.keyword.first_keyword_escape
-  (src : Slice Std.U8) (arena : tree.Arena) (root : tree.NodeId) :
-  Result (Option Std.Usize)
-  := do
-  let i := Slice.len src
-  let b ← parser.keyword.has_escape src 0#usize i
-  if b
-  then
-    let walk ← tree.walk.Walk.from_root root
-    parser.keyword.first_keyword_escape_loop arena src walk
-  else ok none
-
-/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::push_slot]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 47:4-58:5 -/
-def trace.Trace.push_slot
-  (self : trace.Trace) (item : trace.Slot) :
-  Result ((core.result.Result Unit error.ParseError) × trace.Trace)
-  := do
-  if self.live = core.num.Usize.MAX
-  then ok (core.result.Result.Err error.ParseError.TooLarge, self)
-  else
-    let i := alloc.vec.Vec.len self.slots
-    let v ←
-      if self.live < i
-      then
-        do
-        let (_, index_mut_back) ←
-          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-            trace.Slot) self.slots self.live
-        ok (index_mut_back item)
-      else alloc.vec.Vec.push self.slots item
-    let i1 ← self.live + 1#usize
-    ok (core.result.Result.Ok (), { slots := v, live := i1 })
-
-/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::push]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 38:4-45:5
-    Visibility: public -/
-def trace.Trace.push
-  (self : trace.Trace) (item : token.Token) :
-  Result ((core.result.Result Unit error.ParseError) × trace.Trace)
-  := do
-  trace.Trace.push_slot self
-    { token := item, left := false, imported := false, boundary := false }
-
-/-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 37:0-68:1
-    Visibility: public -/
-def scanner.scan_line_terminator_sequence
-  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
-  let o ← source.read_byte bytes pos
-  match o with
-  | none => ok none
-  | some first =>
-    if first.value = 10#u8
-    then ok (some first.next)
-    else
-      if first.value = 13#u8
-      then
-        let o1 ← source.read_byte bytes first.next
-        match o1 with
-        | none => ok (some first.next)
-        | some second =>
-          if second.value = 10#u8
-          then ok (some second.next)
-          else ok (some first.next)
-      else
-        if first.value = 226#u8
-        then
-          let o1 ← source.read_byte bytes first.next
-          match o1 with
-          | none => ok none
-          | some second =>
-            if second.value = 128#u8
-            then
-              let o2 ← source.read_byte bytes second.next
-              match o2 with
-              | none => ok none
-              | some third =>
-                if third.value = 168#u8
-                then ok (some third.next)
-                else
-                  if third.value = 169#u8
-                  then ok (some third.next)
-                  else ok none
-            else ok none
-        else ok none
-
-/-- [seedbed_typescript::scanner::trivia::piece]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 12:0-17:1 -/
-def scanner.trivia.piece
-  (kind : token.TriviaKind) (start : Std.Usize) (stop : Std.Usize) :
-  Result token.Trivia
-  := do
-  ok { kind, span := { start, stop } }
-
-/-- [seedbed_typescript::scanner::run::match_pair]:
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 24:0-39:1 -/
-def scanner.run.match_pair
-  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) (second : Std.U8) :
-  Result (Option Std.Usize)
-  := do
-  let o ← source.read_byte bytes pos
-  match o with
-  | none => ok none
-  | some a =>
-    if a.value != first
-    then ok none
-    else
-      let o1 ← source.read_byte bytes a.next
-      match o1 with
-      | none => ok none
-      | some b => if b.value = second
-                  then ok (some b.next)
-                  else ok none
-
-/-- [seedbed_typescript::scanner::run::keep]:
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 41:0-50:1 -/
-def scanner.run.keep
-  (bytes : Slice Std.U8) (pos : Std.Usize) (run : scanner.run.Run) :
-  Result Bool
-  := do
-  match run with
-  | scanner.run.Run.LineText =>
-    let o ← scanner.scan_line_terminator_sequence bytes pos
-    ok (core.option.Option.is_none o)
-  | scanner.run.Run.BeforeBreak =>
-    let o ← scanner.run.match_pair bytes pos 42#u8 47#u8
-    let b := core.option.Option.is_none o
-    if b
-    then
-      let o1 ← scanner.scan_line_terminator_sequence bytes pos
-      ok (core.option.Option.is_none o1)
-    else ok false
-  | scanner.run.Run.BeforeClose =>
-    let o ← scanner.run.match_pair bytes pos 42#u8 47#u8
-    ok (core.option.Option.is_none o)
-
-/-- [seedbed_typescript::scanner::run::scan_run]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 53:4-58:5 -/
-@[rust_loop]
-def scanner.run.scan_run_loop
-  (pos : Std.Usize) (bytes : Slice Std.U8) (run : scanner.run.Run) :
-  Result Std.Usize
-  := do
-  let o ← source.read_byte bytes pos
-  match o with
-  | none => ok pos
-  | some step =>
-    let b ← scanner.run.keep bytes pos run
-    if b
-    then scanner.run.scan_run_loop step.next bytes run
-    else ok pos
-partial_fixpoint
-
-/-- [seedbed_typescript::scanner::run::scan_run]:
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 52:0-60:1 -/
-@[reducible]
-def scanner.run.scan_run
-  (bytes : Slice Std.U8) (pos : Std.Usize) (run : scanner.run.Run) :
-  Result Std.Usize
-  := do
-  scanner.run.scan_run_loop pos bytes run
-
-/-- [seedbed_typescript::scanner::trivia::block_comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 51:0-61:1 -/
-def scanner.trivia.block_comment
-  (bytes : Slice Std.U8) (pos : Std.Usize) (body : Std.Usize) :
-  Result (core.result.Result (Option token.Trivia) error.LexError)
-  := do
-  let first ← scanner.run.scan_run bytes body scanner.run.Run.BeforeBreak
-  let close ← scanner.run.scan_run bytes first scanner.run.Run.BeforeClose
-  let o ← scanner.run.match_pair bytes close 42#u8 47#u8
-  match o with
-  | none =>
-    ok (core.result.Result.Err (error.LexError.UnterminatedComment close))
-  | some stop =>
-    let t ←
-      scanner.trivia.piece (token.TriviaKind.BlockComment (first < close)) pos
-        stop
-    ok (core.result.Result.Ok (some t))
-
-/-- [seedbed_typescript::scanner::trivia::scan_multi_line_comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 73:0-78:1 -/
-def scanner.trivia.scan_multi_line_comment
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result (Option token.Trivia) error.LexError)
-  := do
-  let o ← scanner.run.match_pair bytes pos 47#u8 42#u8
-  match o with
-  | none => ok (core.result.Result.Ok none)
-  | some body => scanner.trivia.block_comment bytes pos body
-
-/-- [seedbed_typescript::scanner::trivia::scan_single_line_comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 63:0-71:1 -/
-def scanner.trivia.scan_single_line_comment
-  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option token.Trivia) := do
-  let o ← scanner.run.match_pair bytes pos 47#u8 47#u8
-  match o with
-  | none => ok none
-  | some body =>
-    let stop ← scanner.run.scan_run bytes body scanner.run.Run.LineText
-    let t ← scanner.trivia.piece token.TriviaKind.LineComment pos stop
-    ok (some t)
-
-/-- [seedbed_typescript::scanner::trivia::comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 80:0-85:1 -/
-def scanner.trivia.comment
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result (Option token.Trivia) error.LexError)
-  := do
-  let o ← scanner.trivia.scan_single_line_comment bytes pos
-  match o with
-  | none => scanner.trivia.scan_multi_line_comment bytes pos
-  | some _ => ok (core.result.Result.Ok o)
 
 /-- [seedbed_typescript::scanner::space::is_white_space]:
     Source: 'crates/seedbed_typescript/src/scanner/space.rs', lines 3:0-8:1 -/
@@ -24565,6 +28979,15 @@ def scanner.punctuators.tails
   | 125#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_125)
   | 126#uscalar => ok (Array.to_slice scanner.punctuators.TAILS_126)
   | _ => ok (Array.to_slice scanner.punctuators.EMPTY)
+
+/-- [seedbed_typescript::token::{impl core::cmp::PartialEq<seedbed_typescript::token::TokenKind> for seedbed_typescript::token::TokenKind}::eq]:
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 40:22-40:31
+    Visibility: public -/
+def token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
+  (self : token.TokenKind) (other : token.TokenKind) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
 
 /-- [seedbed_typescript::scanner::punctuator::split_kind]:
     Source: 'crates/seedbed_typescript/src/scanner/punctuator.rs', lines 84:0-106:1 -/
@@ -28254,6 +32677,7099 @@ def scanner.scan
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         token.Token (core.convert.FromSame error.LexError) residual
 
+/-- [seedbed_typescript::parser::full::file::{seedbed_typescript::parser::full::file::FileKind}::mode]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 24:4-29:5
+    Visibility: public -/
+def parser.full.file.FileKind.mode
+  (self : parser.full.file.FileKind) : Result token.Mode := do
+  match self with
+  | parser.full.file.FileKind.Ts => ok token.Mode.Ts
+  | parser.full.file.FileKind.Tsx => ok token.Mode.Tsx
+  | parser.full.file.FileKind.Mts => ok token.Mode.Ts
+  | parser.full.file.FileKind.Cts => ok token.Mode.Ts
+  | parser.full.file.FileKind.Dts => ok token.Mode.Ts
+  | parser.full.file.FileKind.Dmts => ok token.Mode.Ts
+  | parser.full.file.FileKind.Dcts => ok token.Mode.Ts
+
+/-- [seedbed_typescript::check::operand::token_at]:
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 37:0-42:1 -/
+def check.operand.token_at
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (pos : Std.Usize) :
+  Result (Option text.Span)
+  := do
+  let fk ← parser.full.source_file.SourceFile.kind file
+  let m ← parser.full.file.FileKind.mode fk
+  let r ← scanner.scan src pos token.Goal.Normal m
+  match r with
+  | core.result.Result.Ok item => ok (some item.span)
+  | core.result.Result.Err _ => ok none
+
+/-- [seedbed_typescript::check::operand::named]:
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 44:0-51:1 -/
+def check.operand.named
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (slot : Std.Usize)
+  (start : Std.Usize) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.child file node slot 0#usize
+  match o with
+  | none => check.operand.token_at src file start
+  | some key =>
+    let o1 ← parser.full.check_view.header file key
+    match o1 with
+    | none => check.operand.token_at src file start
+    | some info => ok (some info.span)
+
+/-- [seedbed_typescript::check::operand::satisfies]:
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 53:0-60:1 -/
+def check.operand.satisfies
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.child file node 0#usize 0#usize
+  match o with
+  | none => ok none
+  | some expr =>
+    let o1 ← parser.full.check_view.header file expr
+    match o1 with
+    | none => ok none
+    | some info => check.operand.token_at src file info.span.stop
+
+/-- [seedbed_typescript::check::operand::line_end]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 63:4-70:1 -/
+@[rust_loop]
+def check.operand.line_end_loop
+  (src : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
+  (fallback : Std.Usize) :
+  Result Std.Usize
+  := do
+  if start < stop
+  then
+    let o ← scanner.space.scan_line_terminator src start
+    let b := core.option.Option.is_some o
+    if b
+    then ok start
+    else
+      let start1 ← start + 1#usize
+      check.operand.line_end_loop src start1 stop fallback
+  else ok fallback
+partial_fixpoint
+
+/-- [seedbed_typescript::check::operand::line_end]:
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 62:0-70:1 -/
+@[reducible]
+def check.operand.line_end
+  (src : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
+  (fallback : Std.Usize) :
+  Result Std.Usize
+  := do
+  check.operand.line_end_loop src start stop fallback
+
+/-- [seedbed_typescript::check::operand::block]:
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 72:0-74:1 -/
+def check.operand.block (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok true
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::operand::arrow]:
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 76:0-94:1 -/
+def check.operand.arrow
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (range : text.Span) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.child file node 5#usize 0#usize
+  match o with
+  | none => ok none
+  | some body =>
+    let o1 ← parser.full.check_view.header file body
+    match o1 with
+    | none => ok none
+    | some info =>
+      let b ← check.operand.block info.tag
+      if b
+      then
+        let o2 ← parser.full.check_view.child file node 4#usize 0#usize
+        match o2 with
+        | none => ok none
+        | some marker =>
+          let o3 ← parser.full.check_view.header file marker
+          match o3 with
+          | none => ok none
+          | some token =>
+            let stop ←
+              check.operand.line_end src token.span.stop info.span.stop
+                range.stop
+            ok (some { range with stop })
+      else ok (some range)
+
+/-- [seedbed_typescript::check::operand::span]:
+    Source: 'crates/seedbed_typescript/src/check/operand.rs', lines 96:0-109:1 -/
+def check.operand.span
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => ok none
+  | some info =>
+    let r ← check.operand.route info.tag
+    match r with
+    | check.operand.Route.Function =>
+      check.operand.named src file node 2#usize info.span.start
+    | check.operand.Route.Class =>
+      check.operand.named src file node 1#usize info.span.start
+    | check.operand.Route.Yield =>
+      check.operand.token_at src file info.span.start
+    | check.operand.Route.Satisfies => check.operand.satisfies src file node
+    | check.operand.Route.Arrow => check.operand.arrow src file node info.span
+    | check.operand.Route.Whole => ok (some info.span)
+
+/-- [seedbed_typescript::check::operator::nullish::accepts]:
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 13:0-20:1 -/
+def check.operator.nullish.accepts
+  (tag : parser.full.check_view.Tag) (token : check.operator.nullish.Token) :
+  Result Bool
+  := do
+  match token with
+  | check.operator.nullish.Token.Question =>
+    match tag with
+    | parser.full.check_view.Tag.SourceFile => ok false
+    | parser.full.check_view.Tag.EndOfFileToken => ok false
+    | parser.full.check_view.Tag.ExpressionStatement => ok false
+    | parser.full.check_view.Tag.Block => ok false
+    | parser.full.check_view.Tag.EmptyStatement => ok false
+    | parser.full.check_view.Tag.ModuleBlock => ok false
+    | parser.full.check_view.Tag.ModuleDeclaration => ok false
+    | parser.full.check_view.Tag.EnumDeclaration => ok false
+    | parser.full.check_view.Tag.EnumMember => ok false
+    | parser.full.check_view.Tag.VariableStatement => ok false
+    | parser.full.check_view.Tag.VariableDeclarationList => ok false
+    | parser.full.check_view.Tag.VariableDeclaration => ok false
+    | parser.full.check_view.Tag.IfStatement => ok false
+    | parser.full.check_view.Tag.LabeledStatement => ok false
+    | parser.full.check_view.Tag.BreakStatement => ok false
+    | parser.full.check_view.Tag.ContinueStatement => ok false
+    | parser.full.check_view.Tag.ReturnStatement => ok false
+    | parser.full.check_view.Tag.ThrowStatement => ok false
+    | parser.full.check_view.Tag.WithStatement => ok false
+    | parser.full.check_view.Tag.DebuggerStatement => ok false
+    | parser.full.check_view.Tag.WhileStatement => ok false
+    | parser.full.check_view.Tag.DoStatement => ok false
+    | parser.full.check_view.Tag.ForStatement => ok false
+    | parser.full.check_view.Tag.ForInStatement => ok false
+    | parser.full.check_view.Tag.ForOfStatement => ok false
+    | parser.full.check_view.Tag.AwaitKeyword => ok false
+    | parser.full.check_view.Tag.SwitchStatement => ok false
+    | parser.full.check_view.Tag.CaseBlock => ok false
+    | parser.full.check_view.Tag.CaseClause => ok false
+    | parser.full.check_view.Tag.DefaultClause => ok false
+    | parser.full.check_view.Tag.TryStatement => ok false
+    | parser.full.check_view.Tag.CatchClause => ok false
+    | parser.full.check_view.Tag.ImportSpecifier => ok false
+    | parser.full.check_view.Tag.ExportSpecifier => ok false
+    | parser.full.check_view.Tag.NamedImports => ok false
+    | parser.full.check_view.Tag.NamedExports => ok false
+    | parser.full.check_view.Tag.NamespaceImport => ok false
+    | parser.full.check_view.Tag.NamespaceExport => ok false
+    | parser.full.check_view.Tag.ImportClause => ok false
+    | parser.full.check_view.Tag.ImportDeclaration => ok false
+    | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+    | parser.full.check_view.Tag.ExternalModuleReference => ok false
+    | parser.full.check_view.Tag.ExportDeclaration => ok false
+    | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+    | parser.full.check_view.Tag.ExportAssignment => ok false
+    | parser.full.check_view.Tag.Identifier => ok false
+    | parser.full.check_view.Tag.PrivateIdentifier => ok false
+    | parser.full.check_view.Tag.QuestionDotToken => ok false
+    | parser.full.check_view.Tag.QuestionToken => ok false
+    | parser.full.check_view.Tag.StringKeyword => ok false
+    | parser.full.check_view.Tag.VoidKeyword => ok false
+    | parser.full.check_view.Tag.DeclareKeyword => ok false
+    | parser.full.check_view.Tag.AbstractKeyword => ok false
+    | parser.full.check_view.Tag.AccessorKeyword => ok false
+    | parser.full.check_view.Tag.AsyncKeyword => ok false
+    | parser.full.check_view.Tag.ConstKeyword => ok false
+    | parser.full.check_view.Tag.DefaultKeyword => ok false
+    | parser.full.check_view.Tag.ExportKeyword => ok false
+    | parser.full.check_view.Tag.OutKeyword => ok false
+    | parser.full.check_view.Tag.OverrideKeyword => ok false
+    | parser.full.check_view.Tag.PrivateKeyword => ok false
+    | parser.full.check_view.Tag.ProtectedKeyword => ok false
+    | parser.full.check_view.Tag.PublicKeyword => ok false
+    | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+    | parser.full.check_view.Tag.StaticKeyword => ok false
+    | parser.full.check_view.Tag.NullKeyword => ok false
+    | parser.full.check_view.Tag.TrueKeyword => ok false
+    | parser.full.check_view.Tag.FalseKeyword => ok false
+    | parser.full.check_view.Tag.ThisKeyword => ok false
+    | parser.full.check_view.Tag.SuperKeyword => ok false
+    | parser.full.check_view.Tag.ImportKeyword => ok false
+    | parser.full.check_view.Tag.MetaProperty => ok false
+    | parser.full.check_view.Tag.NumericLiteral => ok false
+    | parser.full.check_view.Tag.BigIntLiteral => ok false
+    | parser.full.check_view.Tag.StringLiteral => ok false
+    | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+    | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+    | parser.full.check_view.Tag.TemplateHead => ok false
+    | parser.full.check_view.Tag.TemplateMiddle => ok false
+    | parser.full.check_view.Tag.TemplateTail => ok false
+    | parser.full.check_view.Tag.TemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateSpan => ok false
+    | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateLiteralType => ok false
+    | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+    | parser.full.check_view.Tag.ElementAccessExpression => ok false
+    | parser.full.check_view.Tag.CallExpression => ok false
+    | parser.full.check_view.Tag.NewExpression => ok false
+    | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+    | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+    | parser.full.check_view.Tag.NonNullExpression => ok false
+    | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+    | parser.full.check_view.Tag.OmittedExpression => ok false
+    | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+    | parser.full.check_view.Tag.TupleType => ok false
+    | parser.full.check_view.Tag.NamedTupleMember => ok false
+    | parser.full.check_view.Tag.OptionalType => ok false
+    | parser.full.check_view.Tag.RestType => ok false
+    | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+    | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+    | parser.full.check_view.Tag.HeritageClause => ok false
+    | parser.full.check_view.Tag.ClassDeclaration => ok false
+    | parser.full.check_view.Tag.ClassExpression => ok false
+    | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+    | parser.full.check_view.Tag.SemicolonClassElement => ok false
+    | parser.full.check_view.Tag.Constructor => ok false
+    | parser.full.check_view.Tag.PropertyDeclaration => ok false
+    | parser.full.check_view.Tag.AnyKeyword => ok false
+    | parser.full.check_view.Tag.UnknownKeyword => ok false
+    | parser.full.check_view.Tag.NumberKeyword => ok false
+    | parser.full.check_view.Tag.BigIntKeyword => ok false
+    | parser.full.check_view.Tag.SymbolKeyword => ok false
+    | parser.full.check_view.Tag.BooleanKeyword => ok false
+    | parser.full.check_view.Tag.UndefinedKeyword => ok false
+    | parser.full.check_view.Tag.NeverKeyword => ok false
+    | parser.full.check_view.Tag.ObjectKeyword => ok false
+    | parser.full.check_view.Tag.ThisType => ok false
+    | parser.full.check_view.Tag.LiteralType => ok false
+    | parser.full.check_view.Tag.ParenthesizedType => ok false
+    | parser.full.check_view.Tag.TypePredicate => ok false
+    | parser.full.check_view.Tag.AssertsKeyword => ok false
+    | parser.full.check_view.Tag.TypeReference => ok false
+    | parser.full.check_view.Tag.QualifiedName => ok false
+    | parser.full.check_view.Tag.TypeQuery => ok false
+    | parser.full.check_view.Tag.ImportType => ok false
+    | parser.full.check_view.Tag.ImportAttribute => ok false
+    | parser.full.check_view.Tag.ImportAttributes => ok false
+    | parser.full.check_view.Tag.UnionType => ok false
+    | parser.full.check_view.Tag.IntersectionType => ok false
+    | parser.full.check_view.Tag.ConditionalType => ok false
+    | parser.full.check_view.Tag.InferType => ok false
+    | parser.full.check_view.Tag.TypeParameter => ok false
+    | parser.full.check_view.Tag.FunctionType => ok false
+    | parser.full.check_view.Tag.ConstructorType => ok false
+    | parser.full.check_view.Tag.ArrayType => ok false
+    | parser.full.check_view.Tag.IndexedAccessType => ok false
+    | parser.full.check_view.Tag.TypeOperator => ok false
+    | parser.full.check_view.Tag.JSDocNullableType => ok false
+    | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+    | parser.full.check_view.Tag.JSDocAllType => ok false
+    | parser.full.check_view.Tag.JSDocUnknownType => ok false
+    | parser.full.check_view.Tag.JSDocOptionalType => ok false
+    | parser.full.check_view.Tag.JSDocVariadicType => ok false
+    | parser.full.check_view.Tag.JSDocFunctionType => ok false
+    | parser.full.check_view.Tag.JSDocNamepathType => ok false
+    | parser.full.check_view.Tag.FunctionDeclaration => ok false
+    | parser.full.check_view.Tag.FunctionExpression => ok false
+    | parser.full.check_view.Tag.MethodDeclaration => ok false
+    | parser.full.check_view.Tag.ArrowFunction => ok false
+    | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+    | parser.full.check_view.Tag.Parameter => ok false
+    | parser.full.check_view.Tag.Decorator => ok false
+    | parser.full.check_view.Tag.CallSignature => ok false
+    | parser.full.check_view.Tag.ConstructSignature => ok false
+    | parser.full.check_view.Tag.PropertySignature => ok false
+    | parser.full.check_view.Tag.MethodSignature => ok false
+    | parser.full.check_view.Tag.IndexSignature => ok false
+    | parser.full.check_view.Tag.GetAccessor => ok false
+    | parser.full.check_view.Tag.SetAccessor => ok false
+    | parser.full.check_view.Tag.TypeLiteral => ok false
+    | parser.full.check_view.Tag.MappedType => ok false
+    | parser.full.check_view.Tag.JsxElement => ok false
+    | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+    | parser.full.check_view.Tag.JsxOpeningElement => ok false
+    | parser.full.check_view.Tag.JsxClosingElement => ok false
+    | parser.full.check_view.Tag.JsxAttributes => ok false
+    | parser.full.check_view.Tag.JsxText => ok false
+    | parser.full.check_view.Tag.JsxNamespacedName => ok false
+    | parser.full.check_view.Tag.JsxAttribute => ok false
+    | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+    | parser.full.check_view.Tag.JsxExpression => ok false
+    | parser.full.check_view.Tag.JsxFragment => ok false
+    | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+    | parser.full.check_view.Tag.JsxClosingFragment => ok false
+    | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+    | parser.full.check_view.Tag.BinaryExpression => ok false
+    | parser.full.check_view.Tag.ConditionalExpression => ok false
+    | parser.full.check_view.Tag.ColonToken => ok false
+    | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+    | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+    | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+    | parser.full.check_view.Tag.AsExpression => ok false
+    | parser.full.check_view.Tag.SatisfiesExpression => ok false
+    | parser.full.check_view.Tag.DeleteExpression => ok false
+    | parser.full.check_view.Tag.TypeOfExpression => ok false
+    | parser.full.check_view.Tag.VoidExpression => ok false
+    | parser.full.check_view.Tag.AwaitExpression => ok false
+    | parser.full.check_view.Tag.YieldExpression => ok false
+    | parser.full.check_view.Tag.SpreadElement => ok false
+    | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+    | parser.full.check_view.Tag.ComputedPropertyName => ok false
+    | parser.full.check_view.Tag.PropertyAssignment => ok false
+    | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+    | parser.full.check_view.Tag.SpreadAssignment => ok false
+    | parser.full.check_view.Tag.ExclamationToken => ok false
+    | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+    | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+    | parser.full.check_view.Tag.BindingElement => ok false
+    | parser.full.check_view.Tag.DotDotDotToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+    | parser.full.check_view.Tag.AsteriskToken => ok false
+    | parser.full.check_view.Tag.SlashToken => ok false
+    | parser.full.check_view.Tag.PercentToken => ok false
+    | parser.full.check_view.Tag.PlusToken => ok false
+    | parser.full.check_view.Tag.MinusToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+      ok false
+    | parser.full.check_view.Tag.LessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanToken => ok false
+    | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+    | parser.full.check_view.Tag.InKeyword => ok false
+    | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+    | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandToken => ok false
+    | parser.full.check_view.Tag.CaretToken => ok false
+    | parser.full.check_view.Tag.BarToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+    | parser.full.check_view.Tag.BarBarToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionToken => ok true
+    | parser.full.check_view.Tag.CommaToken => ok false
+    | parser.full.check_view.Tag.EqualsToken => ok false
+    | parser.full.check_view.Tag.PlusEqualsToken => ok false
+    | parser.full.check_view.Tag.MinusEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.SlashEqualsToken => ok false
+    | parser.full.check_view.Tag.PercentEqualsToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+      =>
+      ok false
+    | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarEqualsToken => ok false
+    | parser.full.check_view.Tag.CaretEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+  | check.operator.nullish.Token.Or =>
+    match tag with
+    | parser.full.check_view.Tag.SourceFile => ok false
+    | parser.full.check_view.Tag.EndOfFileToken => ok false
+    | parser.full.check_view.Tag.ExpressionStatement => ok false
+    | parser.full.check_view.Tag.Block => ok false
+    | parser.full.check_view.Tag.EmptyStatement => ok false
+    | parser.full.check_view.Tag.ModuleBlock => ok false
+    | parser.full.check_view.Tag.ModuleDeclaration => ok false
+    | parser.full.check_view.Tag.EnumDeclaration => ok false
+    | parser.full.check_view.Tag.EnumMember => ok false
+    | parser.full.check_view.Tag.VariableStatement => ok false
+    | parser.full.check_view.Tag.VariableDeclarationList => ok false
+    | parser.full.check_view.Tag.VariableDeclaration => ok false
+    | parser.full.check_view.Tag.IfStatement => ok false
+    | parser.full.check_view.Tag.LabeledStatement => ok false
+    | parser.full.check_view.Tag.BreakStatement => ok false
+    | parser.full.check_view.Tag.ContinueStatement => ok false
+    | parser.full.check_view.Tag.ReturnStatement => ok false
+    | parser.full.check_view.Tag.ThrowStatement => ok false
+    | parser.full.check_view.Tag.WithStatement => ok false
+    | parser.full.check_view.Tag.DebuggerStatement => ok false
+    | parser.full.check_view.Tag.WhileStatement => ok false
+    | parser.full.check_view.Tag.DoStatement => ok false
+    | parser.full.check_view.Tag.ForStatement => ok false
+    | parser.full.check_view.Tag.ForInStatement => ok false
+    | parser.full.check_view.Tag.ForOfStatement => ok false
+    | parser.full.check_view.Tag.AwaitKeyword => ok false
+    | parser.full.check_view.Tag.SwitchStatement => ok false
+    | parser.full.check_view.Tag.CaseBlock => ok false
+    | parser.full.check_view.Tag.CaseClause => ok false
+    | parser.full.check_view.Tag.DefaultClause => ok false
+    | parser.full.check_view.Tag.TryStatement => ok false
+    | parser.full.check_view.Tag.CatchClause => ok false
+    | parser.full.check_view.Tag.ImportSpecifier => ok false
+    | parser.full.check_view.Tag.ExportSpecifier => ok false
+    | parser.full.check_view.Tag.NamedImports => ok false
+    | parser.full.check_view.Tag.NamedExports => ok false
+    | parser.full.check_view.Tag.NamespaceImport => ok false
+    | parser.full.check_view.Tag.NamespaceExport => ok false
+    | parser.full.check_view.Tag.ImportClause => ok false
+    | parser.full.check_view.Tag.ImportDeclaration => ok false
+    | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+    | parser.full.check_view.Tag.ExternalModuleReference => ok false
+    | parser.full.check_view.Tag.ExportDeclaration => ok false
+    | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+    | parser.full.check_view.Tag.ExportAssignment => ok false
+    | parser.full.check_view.Tag.Identifier => ok false
+    | parser.full.check_view.Tag.PrivateIdentifier => ok false
+    | parser.full.check_view.Tag.QuestionDotToken => ok false
+    | parser.full.check_view.Tag.QuestionToken => ok false
+    | parser.full.check_view.Tag.StringKeyword => ok false
+    | parser.full.check_view.Tag.VoidKeyword => ok false
+    | parser.full.check_view.Tag.DeclareKeyword => ok false
+    | parser.full.check_view.Tag.AbstractKeyword => ok false
+    | parser.full.check_view.Tag.AccessorKeyword => ok false
+    | parser.full.check_view.Tag.AsyncKeyword => ok false
+    | parser.full.check_view.Tag.ConstKeyword => ok false
+    | parser.full.check_view.Tag.DefaultKeyword => ok false
+    | parser.full.check_view.Tag.ExportKeyword => ok false
+    | parser.full.check_view.Tag.OutKeyword => ok false
+    | parser.full.check_view.Tag.OverrideKeyword => ok false
+    | parser.full.check_view.Tag.PrivateKeyword => ok false
+    | parser.full.check_view.Tag.ProtectedKeyword => ok false
+    | parser.full.check_view.Tag.PublicKeyword => ok false
+    | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+    | parser.full.check_view.Tag.StaticKeyword => ok false
+    | parser.full.check_view.Tag.NullKeyword => ok false
+    | parser.full.check_view.Tag.TrueKeyword => ok false
+    | parser.full.check_view.Tag.FalseKeyword => ok false
+    | parser.full.check_view.Tag.ThisKeyword => ok false
+    | parser.full.check_view.Tag.SuperKeyword => ok false
+    | parser.full.check_view.Tag.ImportKeyword => ok false
+    | parser.full.check_view.Tag.MetaProperty => ok false
+    | parser.full.check_view.Tag.NumericLiteral => ok false
+    | parser.full.check_view.Tag.BigIntLiteral => ok false
+    | parser.full.check_view.Tag.StringLiteral => ok false
+    | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+    | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+    | parser.full.check_view.Tag.TemplateHead => ok false
+    | parser.full.check_view.Tag.TemplateMiddle => ok false
+    | parser.full.check_view.Tag.TemplateTail => ok false
+    | parser.full.check_view.Tag.TemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateSpan => ok false
+    | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateLiteralType => ok false
+    | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+    | parser.full.check_view.Tag.ElementAccessExpression => ok false
+    | parser.full.check_view.Tag.CallExpression => ok false
+    | parser.full.check_view.Tag.NewExpression => ok false
+    | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+    | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+    | parser.full.check_view.Tag.NonNullExpression => ok false
+    | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+    | parser.full.check_view.Tag.OmittedExpression => ok false
+    | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+    | parser.full.check_view.Tag.TupleType => ok false
+    | parser.full.check_view.Tag.NamedTupleMember => ok false
+    | parser.full.check_view.Tag.OptionalType => ok false
+    | parser.full.check_view.Tag.RestType => ok false
+    | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+    | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+    | parser.full.check_view.Tag.HeritageClause => ok false
+    | parser.full.check_view.Tag.ClassDeclaration => ok false
+    | parser.full.check_view.Tag.ClassExpression => ok false
+    | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+    | parser.full.check_view.Tag.SemicolonClassElement => ok false
+    | parser.full.check_view.Tag.Constructor => ok false
+    | parser.full.check_view.Tag.PropertyDeclaration => ok false
+    | parser.full.check_view.Tag.AnyKeyword => ok false
+    | parser.full.check_view.Tag.UnknownKeyword => ok false
+    | parser.full.check_view.Tag.NumberKeyword => ok false
+    | parser.full.check_view.Tag.BigIntKeyword => ok false
+    | parser.full.check_view.Tag.SymbolKeyword => ok false
+    | parser.full.check_view.Tag.BooleanKeyword => ok false
+    | parser.full.check_view.Tag.UndefinedKeyword => ok false
+    | parser.full.check_view.Tag.NeverKeyword => ok false
+    | parser.full.check_view.Tag.ObjectKeyword => ok false
+    | parser.full.check_view.Tag.ThisType => ok false
+    | parser.full.check_view.Tag.LiteralType => ok false
+    | parser.full.check_view.Tag.ParenthesizedType => ok false
+    | parser.full.check_view.Tag.TypePredicate => ok false
+    | parser.full.check_view.Tag.AssertsKeyword => ok false
+    | parser.full.check_view.Tag.TypeReference => ok false
+    | parser.full.check_view.Tag.QualifiedName => ok false
+    | parser.full.check_view.Tag.TypeQuery => ok false
+    | parser.full.check_view.Tag.ImportType => ok false
+    | parser.full.check_view.Tag.ImportAttribute => ok false
+    | parser.full.check_view.Tag.ImportAttributes => ok false
+    | parser.full.check_view.Tag.UnionType => ok false
+    | parser.full.check_view.Tag.IntersectionType => ok false
+    | parser.full.check_view.Tag.ConditionalType => ok false
+    | parser.full.check_view.Tag.InferType => ok false
+    | parser.full.check_view.Tag.TypeParameter => ok false
+    | parser.full.check_view.Tag.FunctionType => ok false
+    | parser.full.check_view.Tag.ConstructorType => ok false
+    | parser.full.check_view.Tag.ArrayType => ok false
+    | parser.full.check_view.Tag.IndexedAccessType => ok false
+    | parser.full.check_view.Tag.TypeOperator => ok false
+    | parser.full.check_view.Tag.JSDocNullableType => ok false
+    | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+    | parser.full.check_view.Tag.JSDocAllType => ok false
+    | parser.full.check_view.Tag.JSDocUnknownType => ok false
+    | parser.full.check_view.Tag.JSDocOptionalType => ok false
+    | parser.full.check_view.Tag.JSDocVariadicType => ok false
+    | parser.full.check_view.Tag.JSDocFunctionType => ok false
+    | parser.full.check_view.Tag.JSDocNamepathType => ok false
+    | parser.full.check_view.Tag.FunctionDeclaration => ok false
+    | parser.full.check_view.Tag.FunctionExpression => ok false
+    | parser.full.check_view.Tag.MethodDeclaration => ok false
+    | parser.full.check_view.Tag.ArrowFunction => ok false
+    | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+    | parser.full.check_view.Tag.Parameter => ok false
+    | parser.full.check_view.Tag.Decorator => ok false
+    | parser.full.check_view.Tag.CallSignature => ok false
+    | parser.full.check_view.Tag.ConstructSignature => ok false
+    | parser.full.check_view.Tag.PropertySignature => ok false
+    | parser.full.check_view.Tag.MethodSignature => ok false
+    | parser.full.check_view.Tag.IndexSignature => ok false
+    | parser.full.check_view.Tag.GetAccessor => ok false
+    | parser.full.check_view.Tag.SetAccessor => ok false
+    | parser.full.check_view.Tag.TypeLiteral => ok false
+    | parser.full.check_view.Tag.MappedType => ok false
+    | parser.full.check_view.Tag.JsxElement => ok false
+    | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+    | parser.full.check_view.Tag.JsxOpeningElement => ok false
+    | parser.full.check_view.Tag.JsxClosingElement => ok false
+    | parser.full.check_view.Tag.JsxAttributes => ok false
+    | parser.full.check_view.Tag.JsxText => ok false
+    | parser.full.check_view.Tag.JsxNamespacedName => ok false
+    | parser.full.check_view.Tag.JsxAttribute => ok false
+    | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+    | parser.full.check_view.Tag.JsxExpression => ok false
+    | parser.full.check_view.Tag.JsxFragment => ok false
+    | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+    | parser.full.check_view.Tag.JsxClosingFragment => ok false
+    | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+    | parser.full.check_view.Tag.BinaryExpression => ok false
+    | parser.full.check_view.Tag.ConditionalExpression => ok false
+    | parser.full.check_view.Tag.ColonToken => ok false
+    | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+    | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+    | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+    | parser.full.check_view.Tag.AsExpression => ok false
+    | parser.full.check_view.Tag.SatisfiesExpression => ok false
+    | parser.full.check_view.Tag.DeleteExpression => ok false
+    | parser.full.check_view.Tag.TypeOfExpression => ok false
+    | parser.full.check_view.Tag.VoidExpression => ok false
+    | parser.full.check_view.Tag.AwaitExpression => ok false
+    | parser.full.check_view.Tag.YieldExpression => ok false
+    | parser.full.check_view.Tag.SpreadElement => ok false
+    | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+    | parser.full.check_view.Tag.ComputedPropertyName => ok false
+    | parser.full.check_view.Tag.PropertyAssignment => ok false
+    | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+    | parser.full.check_view.Tag.SpreadAssignment => ok false
+    | parser.full.check_view.Tag.ExclamationToken => ok false
+    | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+    | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+    | parser.full.check_view.Tag.BindingElement => ok false
+    | parser.full.check_view.Tag.DotDotDotToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+    | parser.full.check_view.Tag.AsteriskToken => ok false
+    | parser.full.check_view.Tag.SlashToken => ok false
+    | parser.full.check_view.Tag.PercentToken => ok false
+    | parser.full.check_view.Tag.PlusToken => ok false
+    | parser.full.check_view.Tag.MinusToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+      ok false
+    | parser.full.check_view.Tag.LessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanToken => ok false
+    | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+    | parser.full.check_view.Tag.InKeyword => ok false
+    | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+    | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandToken => ok false
+    | parser.full.check_view.Tag.CaretToken => ok false
+    | parser.full.check_view.Tag.BarToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+    | parser.full.check_view.Tag.BarBarToken => ok true
+    | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+    | parser.full.check_view.Tag.CommaToken => ok false
+    | parser.full.check_view.Tag.EqualsToken => ok false
+    | parser.full.check_view.Tag.PlusEqualsToken => ok false
+    | parser.full.check_view.Tag.MinusEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.SlashEqualsToken => ok false
+    | parser.full.check_view.Tag.PercentEqualsToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+      =>
+      ok false
+    | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarEqualsToken => ok false
+    | parser.full.check_view.Tag.CaretEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+  | check.operator.nullish.Token.And =>
+    match tag with
+    | parser.full.check_view.Tag.SourceFile => ok false
+    | parser.full.check_view.Tag.EndOfFileToken => ok false
+    | parser.full.check_view.Tag.ExpressionStatement => ok false
+    | parser.full.check_view.Tag.Block => ok false
+    | parser.full.check_view.Tag.EmptyStatement => ok false
+    | parser.full.check_view.Tag.ModuleBlock => ok false
+    | parser.full.check_view.Tag.ModuleDeclaration => ok false
+    | parser.full.check_view.Tag.EnumDeclaration => ok false
+    | parser.full.check_view.Tag.EnumMember => ok false
+    | parser.full.check_view.Tag.VariableStatement => ok false
+    | parser.full.check_view.Tag.VariableDeclarationList => ok false
+    | parser.full.check_view.Tag.VariableDeclaration => ok false
+    | parser.full.check_view.Tag.IfStatement => ok false
+    | parser.full.check_view.Tag.LabeledStatement => ok false
+    | parser.full.check_view.Tag.BreakStatement => ok false
+    | parser.full.check_view.Tag.ContinueStatement => ok false
+    | parser.full.check_view.Tag.ReturnStatement => ok false
+    | parser.full.check_view.Tag.ThrowStatement => ok false
+    | parser.full.check_view.Tag.WithStatement => ok false
+    | parser.full.check_view.Tag.DebuggerStatement => ok false
+    | parser.full.check_view.Tag.WhileStatement => ok false
+    | parser.full.check_view.Tag.DoStatement => ok false
+    | parser.full.check_view.Tag.ForStatement => ok false
+    | parser.full.check_view.Tag.ForInStatement => ok false
+    | parser.full.check_view.Tag.ForOfStatement => ok false
+    | parser.full.check_view.Tag.AwaitKeyword => ok false
+    | parser.full.check_view.Tag.SwitchStatement => ok false
+    | parser.full.check_view.Tag.CaseBlock => ok false
+    | parser.full.check_view.Tag.CaseClause => ok false
+    | parser.full.check_view.Tag.DefaultClause => ok false
+    | parser.full.check_view.Tag.TryStatement => ok false
+    | parser.full.check_view.Tag.CatchClause => ok false
+    | parser.full.check_view.Tag.ImportSpecifier => ok false
+    | parser.full.check_view.Tag.ExportSpecifier => ok false
+    | parser.full.check_view.Tag.NamedImports => ok false
+    | parser.full.check_view.Tag.NamedExports => ok false
+    | parser.full.check_view.Tag.NamespaceImport => ok false
+    | parser.full.check_view.Tag.NamespaceExport => ok false
+    | parser.full.check_view.Tag.ImportClause => ok false
+    | parser.full.check_view.Tag.ImportDeclaration => ok false
+    | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+    | parser.full.check_view.Tag.ExternalModuleReference => ok false
+    | parser.full.check_view.Tag.ExportDeclaration => ok false
+    | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+    | parser.full.check_view.Tag.ExportAssignment => ok false
+    | parser.full.check_view.Tag.Identifier => ok false
+    | parser.full.check_view.Tag.PrivateIdentifier => ok false
+    | parser.full.check_view.Tag.QuestionDotToken => ok false
+    | parser.full.check_view.Tag.QuestionToken => ok false
+    | parser.full.check_view.Tag.StringKeyword => ok false
+    | parser.full.check_view.Tag.VoidKeyword => ok false
+    | parser.full.check_view.Tag.DeclareKeyword => ok false
+    | parser.full.check_view.Tag.AbstractKeyword => ok false
+    | parser.full.check_view.Tag.AccessorKeyword => ok false
+    | parser.full.check_view.Tag.AsyncKeyword => ok false
+    | parser.full.check_view.Tag.ConstKeyword => ok false
+    | parser.full.check_view.Tag.DefaultKeyword => ok false
+    | parser.full.check_view.Tag.ExportKeyword => ok false
+    | parser.full.check_view.Tag.OutKeyword => ok false
+    | parser.full.check_view.Tag.OverrideKeyword => ok false
+    | parser.full.check_view.Tag.PrivateKeyword => ok false
+    | parser.full.check_view.Tag.ProtectedKeyword => ok false
+    | parser.full.check_view.Tag.PublicKeyword => ok false
+    | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+    | parser.full.check_view.Tag.StaticKeyword => ok false
+    | parser.full.check_view.Tag.NullKeyword => ok false
+    | parser.full.check_view.Tag.TrueKeyword => ok false
+    | parser.full.check_view.Tag.FalseKeyword => ok false
+    | parser.full.check_view.Tag.ThisKeyword => ok false
+    | parser.full.check_view.Tag.SuperKeyword => ok false
+    | parser.full.check_view.Tag.ImportKeyword => ok false
+    | parser.full.check_view.Tag.MetaProperty => ok false
+    | parser.full.check_view.Tag.NumericLiteral => ok false
+    | parser.full.check_view.Tag.BigIntLiteral => ok false
+    | parser.full.check_view.Tag.StringLiteral => ok false
+    | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+    | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+    | parser.full.check_view.Tag.TemplateHead => ok false
+    | parser.full.check_view.Tag.TemplateMiddle => ok false
+    | parser.full.check_view.Tag.TemplateTail => ok false
+    | parser.full.check_view.Tag.TemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateSpan => ok false
+    | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateLiteralType => ok false
+    | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+    | parser.full.check_view.Tag.ElementAccessExpression => ok false
+    | parser.full.check_view.Tag.CallExpression => ok false
+    | parser.full.check_view.Tag.NewExpression => ok false
+    | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+    | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+    | parser.full.check_view.Tag.NonNullExpression => ok false
+    | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+    | parser.full.check_view.Tag.OmittedExpression => ok false
+    | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+    | parser.full.check_view.Tag.TupleType => ok false
+    | parser.full.check_view.Tag.NamedTupleMember => ok false
+    | parser.full.check_view.Tag.OptionalType => ok false
+    | parser.full.check_view.Tag.RestType => ok false
+    | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+    | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+    | parser.full.check_view.Tag.HeritageClause => ok false
+    | parser.full.check_view.Tag.ClassDeclaration => ok false
+    | parser.full.check_view.Tag.ClassExpression => ok false
+    | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+    | parser.full.check_view.Tag.SemicolonClassElement => ok false
+    | parser.full.check_view.Tag.Constructor => ok false
+    | parser.full.check_view.Tag.PropertyDeclaration => ok false
+    | parser.full.check_view.Tag.AnyKeyword => ok false
+    | parser.full.check_view.Tag.UnknownKeyword => ok false
+    | parser.full.check_view.Tag.NumberKeyword => ok false
+    | parser.full.check_view.Tag.BigIntKeyword => ok false
+    | parser.full.check_view.Tag.SymbolKeyword => ok false
+    | parser.full.check_view.Tag.BooleanKeyword => ok false
+    | parser.full.check_view.Tag.UndefinedKeyword => ok false
+    | parser.full.check_view.Tag.NeverKeyword => ok false
+    | parser.full.check_view.Tag.ObjectKeyword => ok false
+    | parser.full.check_view.Tag.ThisType => ok false
+    | parser.full.check_view.Tag.LiteralType => ok false
+    | parser.full.check_view.Tag.ParenthesizedType => ok false
+    | parser.full.check_view.Tag.TypePredicate => ok false
+    | parser.full.check_view.Tag.AssertsKeyword => ok false
+    | parser.full.check_view.Tag.TypeReference => ok false
+    | parser.full.check_view.Tag.QualifiedName => ok false
+    | parser.full.check_view.Tag.TypeQuery => ok false
+    | parser.full.check_view.Tag.ImportType => ok false
+    | parser.full.check_view.Tag.ImportAttribute => ok false
+    | parser.full.check_view.Tag.ImportAttributes => ok false
+    | parser.full.check_view.Tag.UnionType => ok false
+    | parser.full.check_view.Tag.IntersectionType => ok false
+    | parser.full.check_view.Tag.ConditionalType => ok false
+    | parser.full.check_view.Tag.InferType => ok false
+    | parser.full.check_view.Tag.TypeParameter => ok false
+    | parser.full.check_view.Tag.FunctionType => ok false
+    | parser.full.check_view.Tag.ConstructorType => ok false
+    | parser.full.check_view.Tag.ArrayType => ok false
+    | parser.full.check_view.Tag.IndexedAccessType => ok false
+    | parser.full.check_view.Tag.TypeOperator => ok false
+    | parser.full.check_view.Tag.JSDocNullableType => ok false
+    | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+    | parser.full.check_view.Tag.JSDocAllType => ok false
+    | parser.full.check_view.Tag.JSDocUnknownType => ok false
+    | parser.full.check_view.Tag.JSDocOptionalType => ok false
+    | parser.full.check_view.Tag.JSDocVariadicType => ok false
+    | parser.full.check_view.Tag.JSDocFunctionType => ok false
+    | parser.full.check_view.Tag.JSDocNamepathType => ok false
+    | parser.full.check_view.Tag.FunctionDeclaration => ok false
+    | parser.full.check_view.Tag.FunctionExpression => ok false
+    | parser.full.check_view.Tag.MethodDeclaration => ok false
+    | parser.full.check_view.Tag.ArrowFunction => ok false
+    | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+    | parser.full.check_view.Tag.Parameter => ok false
+    | parser.full.check_view.Tag.Decorator => ok false
+    | parser.full.check_view.Tag.CallSignature => ok false
+    | parser.full.check_view.Tag.ConstructSignature => ok false
+    | parser.full.check_view.Tag.PropertySignature => ok false
+    | parser.full.check_view.Tag.MethodSignature => ok false
+    | parser.full.check_view.Tag.IndexSignature => ok false
+    | parser.full.check_view.Tag.GetAccessor => ok false
+    | parser.full.check_view.Tag.SetAccessor => ok false
+    | parser.full.check_view.Tag.TypeLiteral => ok false
+    | parser.full.check_view.Tag.MappedType => ok false
+    | parser.full.check_view.Tag.JsxElement => ok false
+    | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+    | parser.full.check_view.Tag.JsxOpeningElement => ok false
+    | parser.full.check_view.Tag.JsxClosingElement => ok false
+    | parser.full.check_view.Tag.JsxAttributes => ok false
+    | parser.full.check_view.Tag.JsxText => ok false
+    | parser.full.check_view.Tag.JsxNamespacedName => ok false
+    | parser.full.check_view.Tag.JsxAttribute => ok false
+    | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+    | parser.full.check_view.Tag.JsxExpression => ok false
+    | parser.full.check_view.Tag.JsxFragment => ok false
+    | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+    | parser.full.check_view.Tag.JsxClosingFragment => ok false
+    | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+    | parser.full.check_view.Tag.BinaryExpression => ok false
+    | parser.full.check_view.Tag.ConditionalExpression => ok false
+    | parser.full.check_view.Tag.ColonToken => ok false
+    | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+    | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+    | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+    | parser.full.check_view.Tag.AsExpression => ok false
+    | parser.full.check_view.Tag.SatisfiesExpression => ok false
+    | parser.full.check_view.Tag.DeleteExpression => ok false
+    | parser.full.check_view.Tag.TypeOfExpression => ok false
+    | parser.full.check_view.Tag.VoidExpression => ok false
+    | parser.full.check_view.Tag.AwaitExpression => ok false
+    | parser.full.check_view.Tag.YieldExpression => ok false
+    | parser.full.check_view.Tag.SpreadElement => ok false
+    | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+    | parser.full.check_view.Tag.ComputedPropertyName => ok false
+    | parser.full.check_view.Tag.PropertyAssignment => ok false
+    | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+    | parser.full.check_view.Tag.SpreadAssignment => ok false
+    | parser.full.check_view.Tag.ExclamationToken => ok false
+    | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+    | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+    | parser.full.check_view.Tag.BindingElement => ok false
+    | parser.full.check_view.Tag.DotDotDotToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+    | parser.full.check_view.Tag.AsteriskToken => ok false
+    | parser.full.check_view.Tag.SlashToken => ok false
+    | parser.full.check_view.Tag.PercentToken => ok false
+    | parser.full.check_view.Tag.PlusToken => ok false
+    | parser.full.check_view.Tag.MinusToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+      ok false
+    | parser.full.check_view.Tag.LessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanToken => ok false
+    | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+    | parser.full.check_view.Tag.InKeyword => ok false
+    | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+    | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandToken => ok false
+    | parser.full.check_view.Tag.CaretToken => ok false
+    | parser.full.check_view.Tag.BarToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandToken => ok true
+    | parser.full.check_view.Tag.BarBarToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+    | parser.full.check_view.Tag.CommaToken => ok false
+    | parser.full.check_view.Tag.EqualsToken => ok false
+    | parser.full.check_view.Tag.PlusEqualsToken => ok false
+    | parser.full.check_view.Tag.MinusEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.SlashEqualsToken => ok false
+    | parser.full.check_view.Tag.PercentEqualsToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+      =>
+      ok false
+    | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarEqualsToken => ok false
+    | parser.full.check_view.Tag.CaretEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+  | check.operator.nullish.Token.Logical =>
+    match tag with
+    | parser.full.check_view.Tag.SourceFile => ok false
+    | parser.full.check_view.Tag.EndOfFileToken => ok false
+    | parser.full.check_view.Tag.ExpressionStatement => ok false
+    | parser.full.check_view.Tag.Block => ok false
+    | parser.full.check_view.Tag.EmptyStatement => ok false
+    | parser.full.check_view.Tag.ModuleBlock => ok false
+    | parser.full.check_view.Tag.ModuleDeclaration => ok false
+    | parser.full.check_view.Tag.EnumDeclaration => ok false
+    | parser.full.check_view.Tag.EnumMember => ok false
+    | parser.full.check_view.Tag.VariableStatement => ok false
+    | parser.full.check_view.Tag.VariableDeclarationList => ok false
+    | parser.full.check_view.Tag.VariableDeclaration => ok false
+    | parser.full.check_view.Tag.IfStatement => ok false
+    | parser.full.check_view.Tag.LabeledStatement => ok false
+    | parser.full.check_view.Tag.BreakStatement => ok false
+    | parser.full.check_view.Tag.ContinueStatement => ok false
+    | parser.full.check_view.Tag.ReturnStatement => ok false
+    | parser.full.check_view.Tag.ThrowStatement => ok false
+    | parser.full.check_view.Tag.WithStatement => ok false
+    | parser.full.check_view.Tag.DebuggerStatement => ok false
+    | parser.full.check_view.Tag.WhileStatement => ok false
+    | parser.full.check_view.Tag.DoStatement => ok false
+    | parser.full.check_view.Tag.ForStatement => ok false
+    | parser.full.check_view.Tag.ForInStatement => ok false
+    | parser.full.check_view.Tag.ForOfStatement => ok false
+    | parser.full.check_view.Tag.AwaitKeyword => ok false
+    | parser.full.check_view.Tag.SwitchStatement => ok false
+    | parser.full.check_view.Tag.CaseBlock => ok false
+    | parser.full.check_view.Tag.CaseClause => ok false
+    | parser.full.check_view.Tag.DefaultClause => ok false
+    | parser.full.check_view.Tag.TryStatement => ok false
+    | parser.full.check_view.Tag.CatchClause => ok false
+    | parser.full.check_view.Tag.ImportSpecifier => ok false
+    | parser.full.check_view.Tag.ExportSpecifier => ok false
+    | parser.full.check_view.Tag.NamedImports => ok false
+    | parser.full.check_view.Tag.NamedExports => ok false
+    | parser.full.check_view.Tag.NamespaceImport => ok false
+    | parser.full.check_view.Tag.NamespaceExport => ok false
+    | parser.full.check_view.Tag.ImportClause => ok false
+    | parser.full.check_view.Tag.ImportDeclaration => ok false
+    | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+    | parser.full.check_view.Tag.ExternalModuleReference => ok false
+    | parser.full.check_view.Tag.ExportDeclaration => ok false
+    | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+    | parser.full.check_view.Tag.ExportAssignment => ok false
+    | parser.full.check_view.Tag.Identifier => ok false
+    | parser.full.check_view.Tag.PrivateIdentifier => ok false
+    | parser.full.check_view.Tag.QuestionDotToken => ok false
+    | parser.full.check_view.Tag.QuestionToken => ok false
+    | parser.full.check_view.Tag.StringKeyword => ok false
+    | parser.full.check_view.Tag.VoidKeyword => ok false
+    | parser.full.check_view.Tag.DeclareKeyword => ok false
+    | parser.full.check_view.Tag.AbstractKeyword => ok false
+    | parser.full.check_view.Tag.AccessorKeyword => ok false
+    | parser.full.check_view.Tag.AsyncKeyword => ok false
+    | parser.full.check_view.Tag.ConstKeyword => ok false
+    | parser.full.check_view.Tag.DefaultKeyword => ok false
+    | parser.full.check_view.Tag.ExportKeyword => ok false
+    | parser.full.check_view.Tag.OutKeyword => ok false
+    | parser.full.check_view.Tag.OverrideKeyword => ok false
+    | parser.full.check_view.Tag.PrivateKeyword => ok false
+    | parser.full.check_view.Tag.ProtectedKeyword => ok false
+    | parser.full.check_view.Tag.PublicKeyword => ok false
+    | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+    | parser.full.check_view.Tag.StaticKeyword => ok false
+    | parser.full.check_view.Tag.NullKeyword => ok false
+    | parser.full.check_view.Tag.TrueKeyword => ok false
+    | parser.full.check_view.Tag.FalseKeyword => ok false
+    | parser.full.check_view.Tag.ThisKeyword => ok false
+    | parser.full.check_view.Tag.SuperKeyword => ok false
+    | parser.full.check_view.Tag.ImportKeyword => ok false
+    | parser.full.check_view.Tag.MetaProperty => ok false
+    | parser.full.check_view.Tag.NumericLiteral => ok false
+    | parser.full.check_view.Tag.BigIntLiteral => ok false
+    | parser.full.check_view.Tag.StringLiteral => ok false
+    | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+    | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+    | parser.full.check_view.Tag.TemplateHead => ok false
+    | parser.full.check_view.Tag.TemplateMiddle => ok false
+    | parser.full.check_view.Tag.TemplateTail => ok false
+    | parser.full.check_view.Tag.TemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateSpan => ok false
+    | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateLiteralType => ok false
+    | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+    | parser.full.check_view.Tag.ElementAccessExpression => ok false
+    | parser.full.check_view.Tag.CallExpression => ok false
+    | parser.full.check_view.Tag.NewExpression => ok false
+    | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+    | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+    | parser.full.check_view.Tag.NonNullExpression => ok false
+    | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+    | parser.full.check_view.Tag.OmittedExpression => ok false
+    | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+    | parser.full.check_view.Tag.TupleType => ok false
+    | parser.full.check_view.Tag.NamedTupleMember => ok false
+    | parser.full.check_view.Tag.OptionalType => ok false
+    | parser.full.check_view.Tag.RestType => ok false
+    | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+    | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+    | parser.full.check_view.Tag.HeritageClause => ok false
+    | parser.full.check_view.Tag.ClassDeclaration => ok false
+    | parser.full.check_view.Tag.ClassExpression => ok false
+    | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+    | parser.full.check_view.Tag.SemicolonClassElement => ok false
+    | parser.full.check_view.Tag.Constructor => ok false
+    | parser.full.check_view.Tag.PropertyDeclaration => ok false
+    | parser.full.check_view.Tag.AnyKeyword => ok false
+    | parser.full.check_view.Tag.UnknownKeyword => ok false
+    | parser.full.check_view.Tag.NumberKeyword => ok false
+    | parser.full.check_view.Tag.BigIntKeyword => ok false
+    | parser.full.check_view.Tag.SymbolKeyword => ok false
+    | parser.full.check_view.Tag.BooleanKeyword => ok false
+    | parser.full.check_view.Tag.UndefinedKeyword => ok false
+    | parser.full.check_view.Tag.NeverKeyword => ok false
+    | parser.full.check_view.Tag.ObjectKeyword => ok false
+    | parser.full.check_view.Tag.ThisType => ok false
+    | parser.full.check_view.Tag.LiteralType => ok false
+    | parser.full.check_view.Tag.ParenthesizedType => ok false
+    | parser.full.check_view.Tag.TypePredicate => ok false
+    | parser.full.check_view.Tag.AssertsKeyword => ok false
+    | parser.full.check_view.Tag.TypeReference => ok false
+    | parser.full.check_view.Tag.QualifiedName => ok false
+    | parser.full.check_view.Tag.TypeQuery => ok false
+    | parser.full.check_view.Tag.ImportType => ok false
+    | parser.full.check_view.Tag.ImportAttribute => ok false
+    | parser.full.check_view.Tag.ImportAttributes => ok false
+    | parser.full.check_view.Tag.UnionType => ok false
+    | parser.full.check_view.Tag.IntersectionType => ok false
+    | parser.full.check_view.Tag.ConditionalType => ok false
+    | parser.full.check_view.Tag.InferType => ok false
+    | parser.full.check_view.Tag.TypeParameter => ok false
+    | parser.full.check_view.Tag.FunctionType => ok false
+    | parser.full.check_view.Tag.ConstructorType => ok false
+    | parser.full.check_view.Tag.ArrayType => ok false
+    | parser.full.check_view.Tag.IndexedAccessType => ok false
+    | parser.full.check_view.Tag.TypeOperator => ok false
+    | parser.full.check_view.Tag.JSDocNullableType => ok false
+    | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+    | parser.full.check_view.Tag.JSDocAllType => ok false
+    | parser.full.check_view.Tag.JSDocUnknownType => ok false
+    | parser.full.check_view.Tag.JSDocOptionalType => ok false
+    | parser.full.check_view.Tag.JSDocVariadicType => ok false
+    | parser.full.check_view.Tag.JSDocFunctionType => ok false
+    | parser.full.check_view.Tag.JSDocNamepathType => ok false
+    | parser.full.check_view.Tag.FunctionDeclaration => ok false
+    | parser.full.check_view.Tag.FunctionExpression => ok false
+    | parser.full.check_view.Tag.MethodDeclaration => ok false
+    | parser.full.check_view.Tag.ArrowFunction => ok false
+    | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+    | parser.full.check_view.Tag.Parameter => ok false
+    | parser.full.check_view.Tag.Decorator => ok false
+    | parser.full.check_view.Tag.CallSignature => ok false
+    | parser.full.check_view.Tag.ConstructSignature => ok false
+    | parser.full.check_view.Tag.PropertySignature => ok false
+    | parser.full.check_view.Tag.MethodSignature => ok false
+    | parser.full.check_view.Tag.IndexSignature => ok false
+    | parser.full.check_view.Tag.GetAccessor => ok false
+    | parser.full.check_view.Tag.SetAccessor => ok false
+    | parser.full.check_view.Tag.TypeLiteral => ok false
+    | parser.full.check_view.Tag.MappedType => ok false
+    | parser.full.check_view.Tag.JsxElement => ok false
+    | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+    | parser.full.check_view.Tag.JsxOpeningElement => ok false
+    | parser.full.check_view.Tag.JsxClosingElement => ok false
+    | parser.full.check_view.Tag.JsxAttributes => ok false
+    | parser.full.check_view.Tag.JsxText => ok false
+    | parser.full.check_view.Tag.JsxNamespacedName => ok false
+    | parser.full.check_view.Tag.JsxAttribute => ok false
+    | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+    | parser.full.check_view.Tag.JsxExpression => ok false
+    | parser.full.check_view.Tag.JsxFragment => ok false
+    | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+    | parser.full.check_view.Tag.JsxClosingFragment => ok false
+    | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+    | parser.full.check_view.Tag.BinaryExpression => ok false
+    | parser.full.check_view.Tag.ConditionalExpression => ok false
+    | parser.full.check_view.Tag.ColonToken => ok false
+    | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+    | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+    | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+    | parser.full.check_view.Tag.AsExpression => ok false
+    | parser.full.check_view.Tag.SatisfiesExpression => ok false
+    | parser.full.check_view.Tag.DeleteExpression => ok false
+    | parser.full.check_view.Tag.TypeOfExpression => ok false
+    | parser.full.check_view.Tag.VoidExpression => ok false
+    | parser.full.check_view.Tag.AwaitExpression => ok false
+    | parser.full.check_view.Tag.YieldExpression => ok false
+    | parser.full.check_view.Tag.SpreadElement => ok false
+    | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+    | parser.full.check_view.Tag.ComputedPropertyName => ok false
+    | parser.full.check_view.Tag.PropertyAssignment => ok false
+    | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+    | parser.full.check_view.Tag.SpreadAssignment => ok false
+    | parser.full.check_view.Tag.ExclamationToken => ok false
+    | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+    | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+    | parser.full.check_view.Tag.BindingElement => ok false
+    | parser.full.check_view.Tag.DotDotDotToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+    | parser.full.check_view.Tag.AsteriskToken => ok false
+    | parser.full.check_view.Tag.SlashToken => ok false
+    | parser.full.check_view.Tag.PercentToken => ok false
+    | parser.full.check_view.Tag.PlusToken => ok false
+    | parser.full.check_view.Tag.MinusToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+      ok false
+    | parser.full.check_view.Tag.LessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanToken => ok false
+    | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+    | parser.full.check_view.Tag.InKeyword => ok false
+    | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+    | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandToken => ok false
+    | parser.full.check_view.Tag.CaretToken => ok false
+    | parser.full.check_view.Tag.BarToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandToken => ok true
+    | parser.full.check_view.Tag.BarBarToken => ok true
+    | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+    | parser.full.check_view.Tag.CommaToken => ok false
+    | parser.full.check_view.Tag.EqualsToken => ok false
+    | parser.full.check_view.Tag.PlusEqualsToken => ok false
+    | parser.full.check_view.Tag.MinusEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.SlashEqualsToken => ok false
+    | parser.full.check_view.Tag.PercentEqualsToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+      =>
+      ok false
+    | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarEqualsToken => ok false
+    | parser.full.check_view.Tag.CaretEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::operator::nullish::binary]:
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 22:0-24:1 -/
+def check.operator.nullish.binary
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok true
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::operator::nullish::symbol]:
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 26:0-33:1 -/
+def check.operator.nullish.symbol
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (token : check.operator.nullish.Token) :
+  Result Bool
+  := do
+  let o ← parser.full.check_view.child file node 1#usize 0#usize
+  match o with
+  | none => ok false
+  | some op =>
+    let o1 ← parser.full.check_view.header file op
+    match o1 with
+    | none => ok false
+    | some info => check.operator.nullish.accepts info.tag token
+
+/-- [seedbed_typescript::check::operator::nullish::outer]:
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 35:0-44:1 -/
+def check.operator.nullish.outer
+  (file : parser.full.source_file.SourceFile)
+  (parent : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
+  := do
+  let b ←
+    check.operator.nullish.symbol file parent check.operator.nullish.Token.Or
+  if b
+  then
+    let o ← parser.full.check_view.child file parent 0#usize 0#usize
+    match o with
+    | none => ok none
+    | some left =>
+      let o1 ← parser.full.check_view.header file left
+      match o1 with
+      | none => ok none
+      | some info =>
+        let b1 ← check.operator.nullish.binary info.tag
+        if b1
+        then ok (some info.span)
+        else ok none
+  else ok none
+
+/-- [seedbed_typescript::check::operator::nullish::right]:
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 46:0-55:1 -/
+def check.operator.nullish.right
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.child file node 2#usize 0#usize
+  match o with
+  | none => ok none
+  | some child =>
+    let o1 ← parser.full.check_view.header file child
+    match o1 with
+    | none => ok none
+    | some info =>
+      let b ← check.operator.nullish.binary info.tag
+      if b
+      then
+        let b1 ←
+          check.operator.nullish.symbol file child
+            check.operator.nullish.Token.And
+        if b1
+        then ok (some info.span)
+        else ok none
+      else ok none
+
+/-- [seedbed_typescript::check::operator::nullish::ungrouped]:
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 57:0-70:1 -/
+def check.operator.nullish.ungrouped
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.child file node 0#usize 0#usize
+  match o with
+  | none => ok none
+  | some left =>
+    let o1 ← parser.full.check_view.header file left
+    match o1 with
+    | none => ok none
+    | some info =>
+      let b ← check.operator.nullish.binary info.tag
+      if b
+      then
+        let b1 ←
+          check.operator.nullish.symbol file left
+            check.operator.nullish.Token.Logical
+        if b1
+        then ok (some info.span)
+        else ok none
+      else check.operator.nullish.right file node
+
+/-- [seedbed_typescript::check::operator::nullish::parent]:
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 72:0-82:1 -/
+def check.operator.nullish.parent
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_stack.Stack.ancestor path 0#usize
+  match o with
+  | none => ok none
+  | some frame =>
+    let o1 ← parser.full.check_view.header file frame.parent
+    match o1 with
+    | none => ok none
+    | some info =>
+      let b ← check.operator.nullish.binary info.tag
+      if b
+      then check.operator.nullish.outer file frame.parent
+      else check.operator.nullish.ungrouped file node
+
+/-- [seedbed_typescript::check::operator::nullish::check]:
+    Source: 'crates/seedbed_typescript/src/check/operator/nullish.rs', lines 84:0-92:1 -/
+def check.operator.nullish.check
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => ok none
+  | some info =>
+    let b ← check.operator.nullish.binary info.tag
+    if b
+    then
+      let b1 ←
+        check.operator.nullish.symbol file node
+          check.operator.nullish.Token.Question
+      if b1
+      then check.operator.nullish.parent file node path
+      else ok none
+    else ok none
+
+/-- [seedbed_typescript::check::operator::template]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 16:0-23:1 -/
+def check.operator.template
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.child file node 3#usize 0#usize
+  match o with
+  | none => ok none
+  | some literal =>
+    let o1 ← parser.full.check_view.header file literal
+    match o1 with
+    | none => ok none
+    | some info => ok (some info.span)
+
+/-- [seedbed_typescript::check::operator::tagged]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 25:0-27:1 -/
+def check.operator.tagged
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok true
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::operator::optional_tag]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 29:0-37:1 -/
+def check.operator.optional_tag
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => ok none
+  | some info =>
+    let b ← check.operator.tagged info.tag
+    if b
+    then
+      if info.flags.optional_chain
+      then check.operator.template file node
+      else
+        let o1 ← parser.full.check_view.child file node 1#usize 0#usize
+        let b1 := core.option.Option.is_some o1
+        if b1
+        then check.operator.template file node
+        else ok none
+    else ok none
+
+/-- [seedbed_typescript::check::operator::grouping]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 39:0-41:1 -/
+def check.operator.grouping
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok true
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::parser::full::check_stack::{seedbed_typescript::parser::full::check_stack::Stack}::depth]:
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 69:4-71:5
+    Visibility: public -/
+def parser.full.check_stack.Stack.depth
+  (self : parser.full.check_stack.Stack) : Result Std.Usize := do
+  ok self.live
+
+/-- [seedbed_typescript::check::operator::outside]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 45:4-55:1 -/
+@[rust_loop]
+def check.operator.outside_loop
+  (file : parser.full.source_file.SourceFile)
+  (path : parser.full.check_stack.Stack) (i : Std.Usize) :
+  Result (Option parser.full.check_view.Tag)
+  := do
+  let i1 ← parser.full.check_stack.Stack.depth path
+  if i < i1
+  then
+    let o ← parser.full.check_stack.Stack.ancestor path i
+    match o with
+    | none => let i2 ← i + 1#usize
+              check.operator.outside_loop file path i2
+    | some frame =>
+      let o1 ← parser.full.check_view.header file frame.parent
+      match o1 with
+      | none => let i2 ← i + 1#usize
+                check.operator.outside_loop file path i2
+      | some info =>
+        let b ← check.operator.grouping info.tag
+        if b
+        then let i2 ← i + 1#usize
+             check.operator.outside_loop file path i2
+        else ok (some info.tag)
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_typescript::check::operator::outside]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 43:0-55:1 -/
+@[reducible]
+def check.operator.outside
+  (file : parser.full.source_file.SourceFile)
+  (path : parser.full.check_stack.Stack) :
+  Result (Option parser.full.check_view.Tag)
+  := do
+  check.operator.outside_loop file path 0#usize
+
+/-- [seedbed_typescript::check::operator::deleted]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 57:0-59:1 -/
+def check.operator.deleted
+  (parent : Option parser.full.check_view.Tag) : Result Bool := do
+  match parent with
+  | none => ok false
+  | some t =>
+    match t with
+    | parser.full.check_view.Tag.SourceFile => ok false
+    | parser.full.check_view.Tag.EndOfFileToken => ok false
+    | parser.full.check_view.Tag.ExpressionStatement => ok false
+    | parser.full.check_view.Tag.Block => ok false
+    | parser.full.check_view.Tag.EmptyStatement => ok false
+    | parser.full.check_view.Tag.ModuleBlock => ok false
+    | parser.full.check_view.Tag.ModuleDeclaration => ok false
+    | parser.full.check_view.Tag.EnumDeclaration => ok false
+    | parser.full.check_view.Tag.EnumMember => ok false
+    | parser.full.check_view.Tag.VariableStatement => ok false
+    | parser.full.check_view.Tag.VariableDeclarationList => ok false
+    | parser.full.check_view.Tag.VariableDeclaration => ok false
+    | parser.full.check_view.Tag.IfStatement => ok false
+    | parser.full.check_view.Tag.LabeledStatement => ok false
+    | parser.full.check_view.Tag.BreakStatement => ok false
+    | parser.full.check_view.Tag.ContinueStatement => ok false
+    | parser.full.check_view.Tag.ReturnStatement => ok false
+    | parser.full.check_view.Tag.ThrowStatement => ok false
+    | parser.full.check_view.Tag.WithStatement => ok false
+    | parser.full.check_view.Tag.DebuggerStatement => ok false
+    | parser.full.check_view.Tag.WhileStatement => ok false
+    | parser.full.check_view.Tag.DoStatement => ok false
+    | parser.full.check_view.Tag.ForStatement => ok false
+    | parser.full.check_view.Tag.ForInStatement => ok false
+    | parser.full.check_view.Tag.ForOfStatement => ok false
+    | parser.full.check_view.Tag.AwaitKeyword => ok false
+    | parser.full.check_view.Tag.SwitchStatement => ok false
+    | parser.full.check_view.Tag.CaseBlock => ok false
+    | parser.full.check_view.Tag.CaseClause => ok false
+    | parser.full.check_view.Tag.DefaultClause => ok false
+    | parser.full.check_view.Tag.TryStatement => ok false
+    | parser.full.check_view.Tag.CatchClause => ok false
+    | parser.full.check_view.Tag.ImportSpecifier => ok false
+    | parser.full.check_view.Tag.ExportSpecifier => ok false
+    | parser.full.check_view.Tag.NamedImports => ok false
+    | parser.full.check_view.Tag.NamedExports => ok false
+    | parser.full.check_view.Tag.NamespaceImport => ok false
+    | parser.full.check_view.Tag.NamespaceExport => ok false
+    | parser.full.check_view.Tag.ImportClause => ok false
+    | parser.full.check_view.Tag.ImportDeclaration => ok false
+    | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+    | parser.full.check_view.Tag.ExternalModuleReference => ok false
+    | parser.full.check_view.Tag.ExportDeclaration => ok false
+    | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+    | parser.full.check_view.Tag.ExportAssignment => ok false
+    | parser.full.check_view.Tag.Identifier => ok false
+    | parser.full.check_view.Tag.PrivateIdentifier => ok false
+    | parser.full.check_view.Tag.QuestionDotToken => ok false
+    | parser.full.check_view.Tag.QuestionToken => ok false
+    | parser.full.check_view.Tag.StringKeyword => ok false
+    | parser.full.check_view.Tag.VoidKeyword => ok false
+    | parser.full.check_view.Tag.DeclareKeyword => ok false
+    | parser.full.check_view.Tag.AbstractKeyword => ok false
+    | parser.full.check_view.Tag.AccessorKeyword => ok false
+    | parser.full.check_view.Tag.AsyncKeyword => ok false
+    | parser.full.check_view.Tag.ConstKeyword => ok false
+    | parser.full.check_view.Tag.DefaultKeyword => ok false
+    | parser.full.check_view.Tag.ExportKeyword => ok false
+    | parser.full.check_view.Tag.OutKeyword => ok false
+    | parser.full.check_view.Tag.OverrideKeyword => ok false
+    | parser.full.check_view.Tag.PrivateKeyword => ok false
+    | parser.full.check_view.Tag.ProtectedKeyword => ok false
+    | parser.full.check_view.Tag.PublicKeyword => ok false
+    | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+    | parser.full.check_view.Tag.StaticKeyword => ok false
+    | parser.full.check_view.Tag.NullKeyword => ok false
+    | parser.full.check_view.Tag.TrueKeyword => ok false
+    | parser.full.check_view.Tag.FalseKeyword => ok false
+    | parser.full.check_view.Tag.ThisKeyword => ok false
+    | parser.full.check_view.Tag.SuperKeyword => ok false
+    | parser.full.check_view.Tag.ImportKeyword => ok false
+    | parser.full.check_view.Tag.MetaProperty => ok false
+    | parser.full.check_view.Tag.NumericLiteral => ok false
+    | parser.full.check_view.Tag.BigIntLiteral => ok false
+    | parser.full.check_view.Tag.StringLiteral => ok false
+    | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+    | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+    | parser.full.check_view.Tag.TemplateHead => ok false
+    | parser.full.check_view.Tag.TemplateMiddle => ok false
+    | parser.full.check_view.Tag.TemplateTail => ok false
+    | parser.full.check_view.Tag.TemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateSpan => ok false
+    | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateLiteralType => ok false
+    | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+    | parser.full.check_view.Tag.ElementAccessExpression => ok false
+    | parser.full.check_view.Tag.CallExpression => ok false
+    | parser.full.check_view.Tag.NewExpression => ok false
+    | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+    | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+    | parser.full.check_view.Tag.NonNullExpression => ok false
+    | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+    | parser.full.check_view.Tag.OmittedExpression => ok false
+    | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+    | parser.full.check_view.Tag.TupleType => ok false
+    | parser.full.check_view.Tag.NamedTupleMember => ok false
+    | parser.full.check_view.Tag.OptionalType => ok false
+    | parser.full.check_view.Tag.RestType => ok false
+    | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+    | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+    | parser.full.check_view.Tag.HeritageClause => ok false
+    | parser.full.check_view.Tag.ClassDeclaration => ok false
+    | parser.full.check_view.Tag.ClassExpression => ok false
+    | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+    | parser.full.check_view.Tag.SemicolonClassElement => ok false
+    | parser.full.check_view.Tag.Constructor => ok false
+    | parser.full.check_view.Tag.PropertyDeclaration => ok false
+    | parser.full.check_view.Tag.AnyKeyword => ok false
+    | parser.full.check_view.Tag.UnknownKeyword => ok false
+    | parser.full.check_view.Tag.NumberKeyword => ok false
+    | parser.full.check_view.Tag.BigIntKeyword => ok false
+    | parser.full.check_view.Tag.SymbolKeyword => ok false
+    | parser.full.check_view.Tag.BooleanKeyword => ok false
+    | parser.full.check_view.Tag.UndefinedKeyword => ok false
+    | parser.full.check_view.Tag.NeverKeyword => ok false
+    | parser.full.check_view.Tag.ObjectKeyword => ok false
+    | parser.full.check_view.Tag.ThisType => ok false
+    | parser.full.check_view.Tag.LiteralType => ok false
+    | parser.full.check_view.Tag.ParenthesizedType => ok false
+    | parser.full.check_view.Tag.TypePredicate => ok false
+    | parser.full.check_view.Tag.AssertsKeyword => ok false
+    | parser.full.check_view.Tag.TypeReference => ok false
+    | parser.full.check_view.Tag.QualifiedName => ok false
+    | parser.full.check_view.Tag.TypeQuery => ok false
+    | parser.full.check_view.Tag.ImportType => ok false
+    | parser.full.check_view.Tag.ImportAttribute => ok false
+    | parser.full.check_view.Tag.ImportAttributes => ok false
+    | parser.full.check_view.Tag.UnionType => ok false
+    | parser.full.check_view.Tag.IntersectionType => ok false
+    | parser.full.check_view.Tag.ConditionalType => ok false
+    | parser.full.check_view.Tag.InferType => ok false
+    | parser.full.check_view.Tag.TypeParameter => ok false
+    | parser.full.check_view.Tag.FunctionType => ok false
+    | parser.full.check_view.Tag.ConstructorType => ok false
+    | parser.full.check_view.Tag.ArrayType => ok false
+    | parser.full.check_view.Tag.IndexedAccessType => ok false
+    | parser.full.check_view.Tag.TypeOperator => ok false
+    | parser.full.check_view.Tag.JSDocNullableType => ok false
+    | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+    | parser.full.check_view.Tag.JSDocAllType => ok false
+    | parser.full.check_view.Tag.JSDocUnknownType => ok false
+    | parser.full.check_view.Tag.JSDocOptionalType => ok false
+    | parser.full.check_view.Tag.JSDocVariadicType => ok false
+    | parser.full.check_view.Tag.JSDocFunctionType => ok false
+    | parser.full.check_view.Tag.JSDocNamepathType => ok false
+    | parser.full.check_view.Tag.FunctionDeclaration => ok false
+    | parser.full.check_view.Tag.FunctionExpression => ok false
+    | parser.full.check_view.Tag.MethodDeclaration => ok false
+    | parser.full.check_view.Tag.ArrowFunction => ok false
+    | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+    | parser.full.check_view.Tag.Parameter => ok false
+    | parser.full.check_view.Tag.Decorator => ok false
+    | parser.full.check_view.Tag.CallSignature => ok false
+    | parser.full.check_view.Tag.ConstructSignature => ok false
+    | parser.full.check_view.Tag.PropertySignature => ok false
+    | parser.full.check_view.Tag.MethodSignature => ok false
+    | parser.full.check_view.Tag.IndexSignature => ok false
+    | parser.full.check_view.Tag.GetAccessor => ok false
+    | parser.full.check_view.Tag.SetAccessor => ok false
+    | parser.full.check_view.Tag.TypeLiteral => ok false
+    | parser.full.check_view.Tag.MappedType => ok false
+    | parser.full.check_view.Tag.JsxElement => ok false
+    | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+    | parser.full.check_view.Tag.JsxOpeningElement => ok false
+    | parser.full.check_view.Tag.JsxClosingElement => ok false
+    | parser.full.check_view.Tag.JsxAttributes => ok false
+    | parser.full.check_view.Tag.JsxText => ok false
+    | parser.full.check_view.Tag.JsxNamespacedName => ok false
+    | parser.full.check_view.Tag.JsxAttribute => ok false
+    | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+    | parser.full.check_view.Tag.JsxExpression => ok false
+    | parser.full.check_view.Tag.JsxFragment => ok false
+    | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+    | parser.full.check_view.Tag.JsxClosingFragment => ok false
+    | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+    | parser.full.check_view.Tag.BinaryExpression => ok false
+    | parser.full.check_view.Tag.ConditionalExpression => ok false
+    | parser.full.check_view.Tag.ColonToken => ok false
+    | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+    | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+    | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+    | parser.full.check_view.Tag.AsExpression => ok false
+    | parser.full.check_view.Tag.SatisfiesExpression => ok false
+    | parser.full.check_view.Tag.DeleteExpression => ok true
+    | parser.full.check_view.Tag.TypeOfExpression => ok false
+    | parser.full.check_view.Tag.VoidExpression => ok false
+    | parser.full.check_view.Tag.AwaitExpression => ok false
+    | parser.full.check_view.Tag.YieldExpression => ok false
+    | parser.full.check_view.Tag.SpreadElement => ok false
+    | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+    | parser.full.check_view.Tag.ComputedPropertyName => ok false
+    | parser.full.check_view.Tag.PropertyAssignment => ok false
+    | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+    | parser.full.check_view.Tag.SpreadAssignment => ok false
+    | parser.full.check_view.Tag.ExclamationToken => ok false
+    | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+    | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+    | parser.full.check_view.Tag.BindingElement => ok false
+    | parser.full.check_view.Tag.DotDotDotToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+    | parser.full.check_view.Tag.AsteriskToken => ok false
+    | parser.full.check_view.Tag.SlashToken => ok false
+    | parser.full.check_view.Tag.PercentToken => ok false
+    | parser.full.check_view.Tag.PlusToken => ok false
+    | parser.full.check_view.Tag.MinusToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+      ok false
+    | parser.full.check_view.Tag.LessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanToken => ok false
+    | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+    | parser.full.check_view.Tag.InKeyword => ok false
+    | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+    | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandToken => ok false
+    | parser.full.check_view.Tag.CaretToken => ok false
+    | parser.full.check_view.Tag.BarToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+    | parser.full.check_view.Tag.BarBarToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+    | parser.full.check_view.Tag.CommaToken => ok false
+    | parser.full.check_view.Tag.EqualsToken => ok false
+    | parser.full.check_view.Tag.PlusEqualsToken => ok false
+    | parser.full.check_view.Tag.MinusEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.SlashEqualsToken => ok false
+    | parser.full.check_view.Tag.PercentEqualsToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+      =>
+      ok false
+    | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarEqualsToken => ok false
+    | parser.full.check_view.Tag.CaretEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::operator::candidate]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 61:0-66:1 -/
+def check.operator.candidate
+  (tag : parser.full.check_view.Tag) («private» : Bool) : Result Bool := do
+  let b ←
+    match tag with
+    | parser.full.check_view.Tag.SourceFile => ok false
+    | parser.full.check_view.Tag.EndOfFileToken => ok false
+    | parser.full.check_view.Tag.ExpressionStatement => ok false
+    | parser.full.check_view.Tag.Block => ok false
+    | parser.full.check_view.Tag.EmptyStatement => ok false
+    | parser.full.check_view.Tag.ModuleBlock => ok false
+    | parser.full.check_view.Tag.ModuleDeclaration => ok false
+    | parser.full.check_view.Tag.EnumDeclaration => ok false
+    | parser.full.check_view.Tag.EnumMember => ok false
+    | parser.full.check_view.Tag.VariableStatement => ok false
+    | parser.full.check_view.Tag.VariableDeclarationList => ok false
+    | parser.full.check_view.Tag.VariableDeclaration => ok false
+    | parser.full.check_view.Tag.IfStatement => ok false
+    | parser.full.check_view.Tag.LabeledStatement => ok false
+    | parser.full.check_view.Tag.BreakStatement => ok false
+    | parser.full.check_view.Tag.ContinueStatement => ok false
+    | parser.full.check_view.Tag.ReturnStatement => ok false
+    | parser.full.check_view.Tag.ThrowStatement => ok false
+    | parser.full.check_view.Tag.WithStatement => ok false
+    | parser.full.check_view.Tag.DebuggerStatement => ok false
+    | parser.full.check_view.Tag.WhileStatement => ok false
+    | parser.full.check_view.Tag.DoStatement => ok false
+    | parser.full.check_view.Tag.ForStatement => ok false
+    | parser.full.check_view.Tag.ForInStatement => ok false
+    | parser.full.check_view.Tag.ForOfStatement => ok false
+    | parser.full.check_view.Tag.AwaitKeyword => ok false
+    | parser.full.check_view.Tag.SwitchStatement => ok false
+    | parser.full.check_view.Tag.CaseBlock => ok false
+    | parser.full.check_view.Tag.CaseClause => ok false
+    | parser.full.check_view.Tag.DefaultClause => ok false
+    | parser.full.check_view.Tag.TryStatement => ok false
+    | parser.full.check_view.Tag.CatchClause => ok false
+    | parser.full.check_view.Tag.ImportSpecifier => ok false
+    | parser.full.check_view.Tag.ExportSpecifier => ok false
+    | parser.full.check_view.Tag.NamedImports => ok false
+    | parser.full.check_view.Tag.NamedExports => ok false
+    | parser.full.check_view.Tag.NamespaceImport => ok false
+    | parser.full.check_view.Tag.NamespaceExport => ok false
+    | parser.full.check_view.Tag.ImportClause => ok false
+    | parser.full.check_view.Tag.ImportDeclaration => ok false
+    | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+    | parser.full.check_view.Tag.ExternalModuleReference => ok false
+    | parser.full.check_view.Tag.ExportDeclaration => ok false
+    | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+    | parser.full.check_view.Tag.ExportAssignment => ok false
+    | parser.full.check_view.Tag.Identifier => ok false
+    | parser.full.check_view.Tag.PrivateIdentifier => ok false
+    | parser.full.check_view.Tag.QuestionDotToken => ok false
+    | parser.full.check_view.Tag.QuestionToken => ok false
+    | parser.full.check_view.Tag.StringKeyword => ok false
+    | parser.full.check_view.Tag.VoidKeyword => ok false
+    | parser.full.check_view.Tag.DeclareKeyword => ok false
+    | parser.full.check_view.Tag.AbstractKeyword => ok false
+    | parser.full.check_view.Tag.AccessorKeyword => ok false
+    | parser.full.check_view.Tag.AsyncKeyword => ok false
+    | parser.full.check_view.Tag.ConstKeyword => ok false
+    | parser.full.check_view.Tag.DefaultKeyword => ok false
+    | parser.full.check_view.Tag.ExportKeyword => ok false
+    | parser.full.check_view.Tag.OutKeyword => ok false
+    | parser.full.check_view.Tag.OverrideKeyword => ok false
+    | parser.full.check_view.Tag.PrivateKeyword => ok false
+    | parser.full.check_view.Tag.ProtectedKeyword => ok false
+    | parser.full.check_view.Tag.PublicKeyword => ok false
+    | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+    | parser.full.check_view.Tag.StaticKeyword => ok false
+    | parser.full.check_view.Tag.NullKeyword => ok false
+    | parser.full.check_view.Tag.TrueKeyword => ok false
+    | parser.full.check_view.Tag.FalseKeyword => ok false
+    | parser.full.check_view.Tag.ThisKeyword => ok false
+    | parser.full.check_view.Tag.SuperKeyword => ok false
+    | parser.full.check_view.Tag.ImportKeyword => ok false
+    | parser.full.check_view.Tag.MetaProperty => ok false
+    | parser.full.check_view.Tag.NumericLiteral => ok false
+    | parser.full.check_view.Tag.BigIntLiteral => ok false
+    | parser.full.check_view.Tag.StringLiteral => ok false
+    | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+    | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+    | parser.full.check_view.Tag.TemplateHead => ok false
+    | parser.full.check_view.Tag.TemplateMiddle => ok false
+    | parser.full.check_view.Tag.TemplateTail => ok false
+    | parser.full.check_view.Tag.TemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateSpan => ok false
+    | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateLiteralType => ok false
+    | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+    | parser.full.check_view.Tag.ElementAccessExpression => ok true
+    | parser.full.check_view.Tag.CallExpression => ok false
+    | parser.full.check_view.Tag.NewExpression => ok false
+    | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+    | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+    | parser.full.check_view.Tag.NonNullExpression => ok false
+    | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+    | parser.full.check_view.Tag.OmittedExpression => ok false
+    | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+    | parser.full.check_view.Tag.TupleType => ok false
+    | parser.full.check_view.Tag.NamedTupleMember => ok false
+    | parser.full.check_view.Tag.OptionalType => ok false
+    | parser.full.check_view.Tag.RestType => ok false
+    | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+    | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+    | parser.full.check_view.Tag.HeritageClause => ok false
+    | parser.full.check_view.Tag.ClassDeclaration => ok false
+    | parser.full.check_view.Tag.ClassExpression => ok false
+    | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+    | parser.full.check_view.Tag.SemicolonClassElement => ok false
+    | parser.full.check_view.Tag.Constructor => ok false
+    | parser.full.check_view.Tag.PropertyDeclaration => ok false
+    | parser.full.check_view.Tag.AnyKeyword => ok false
+    | parser.full.check_view.Tag.UnknownKeyword => ok false
+    | parser.full.check_view.Tag.NumberKeyword => ok false
+    | parser.full.check_view.Tag.BigIntKeyword => ok false
+    | parser.full.check_view.Tag.SymbolKeyword => ok false
+    | parser.full.check_view.Tag.BooleanKeyword => ok false
+    | parser.full.check_view.Tag.UndefinedKeyword => ok false
+    | parser.full.check_view.Tag.NeverKeyword => ok false
+    | parser.full.check_view.Tag.ObjectKeyword => ok false
+    | parser.full.check_view.Tag.ThisType => ok false
+    | parser.full.check_view.Tag.LiteralType => ok false
+    | parser.full.check_view.Tag.ParenthesizedType => ok false
+    | parser.full.check_view.Tag.TypePredicate => ok false
+    | parser.full.check_view.Tag.AssertsKeyword => ok false
+    | parser.full.check_view.Tag.TypeReference => ok false
+    | parser.full.check_view.Tag.QualifiedName => ok false
+    | parser.full.check_view.Tag.TypeQuery => ok false
+    | parser.full.check_view.Tag.ImportType => ok false
+    | parser.full.check_view.Tag.ImportAttribute => ok false
+    | parser.full.check_view.Tag.ImportAttributes => ok false
+    | parser.full.check_view.Tag.UnionType => ok false
+    | parser.full.check_view.Tag.IntersectionType => ok false
+    | parser.full.check_view.Tag.ConditionalType => ok false
+    | parser.full.check_view.Tag.InferType => ok false
+    | parser.full.check_view.Tag.TypeParameter => ok false
+    | parser.full.check_view.Tag.FunctionType => ok false
+    | parser.full.check_view.Tag.ConstructorType => ok false
+    | parser.full.check_view.Tag.ArrayType => ok false
+    | parser.full.check_view.Tag.IndexedAccessType => ok false
+    | parser.full.check_view.Tag.TypeOperator => ok false
+    | parser.full.check_view.Tag.JSDocNullableType => ok false
+    | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+    | parser.full.check_view.Tag.JSDocAllType => ok false
+    | parser.full.check_view.Tag.JSDocUnknownType => ok false
+    | parser.full.check_view.Tag.JSDocOptionalType => ok false
+    | parser.full.check_view.Tag.JSDocVariadicType => ok false
+    | parser.full.check_view.Tag.JSDocFunctionType => ok false
+    | parser.full.check_view.Tag.JSDocNamepathType => ok false
+    | parser.full.check_view.Tag.FunctionDeclaration => ok false
+    | parser.full.check_view.Tag.FunctionExpression => ok false
+    | parser.full.check_view.Tag.MethodDeclaration => ok false
+    | parser.full.check_view.Tag.ArrowFunction => ok false
+    | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+    | parser.full.check_view.Tag.Parameter => ok false
+    | parser.full.check_view.Tag.Decorator => ok false
+    | parser.full.check_view.Tag.CallSignature => ok false
+    | parser.full.check_view.Tag.ConstructSignature => ok false
+    | parser.full.check_view.Tag.PropertySignature => ok false
+    | parser.full.check_view.Tag.MethodSignature => ok false
+    | parser.full.check_view.Tag.IndexSignature => ok false
+    | parser.full.check_view.Tag.GetAccessor => ok false
+    | parser.full.check_view.Tag.SetAccessor => ok false
+    | parser.full.check_view.Tag.TypeLiteral => ok false
+    | parser.full.check_view.Tag.MappedType => ok false
+    | parser.full.check_view.Tag.JsxElement => ok false
+    | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+    | parser.full.check_view.Tag.JsxOpeningElement => ok false
+    | parser.full.check_view.Tag.JsxClosingElement => ok false
+    | parser.full.check_view.Tag.JsxAttributes => ok false
+    | parser.full.check_view.Tag.JsxText => ok false
+    | parser.full.check_view.Tag.JsxNamespacedName => ok false
+    | parser.full.check_view.Tag.JsxAttribute => ok false
+    | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+    | parser.full.check_view.Tag.JsxExpression => ok false
+    | parser.full.check_view.Tag.JsxFragment => ok false
+    | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+    | parser.full.check_view.Tag.JsxClosingFragment => ok false
+    | parser.full.check_view.Tag.ParenthesizedExpression => ok true
+    | parser.full.check_view.Tag.BinaryExpression => ok false
+    | parser.full.check_view.Tag.ConditionalExpression => ok false
+    | parser.full.check_view.Tag.ColonToken => ok false
+    | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+    | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+    | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+    | parser.full.check_view.Tag.AsExpression => ok false
+    | parser.full.check_view.Tag.SatisfiesExpression => ok false
+    | parser.full.check_view.Tag.DeleteExpression => ok false
+    | parser.full.check_view.Tag.TypeOfExpression => ok false
+    | parser.full.check_view.Tag.VoidExpression => ok false
+    | parser.full.check_view.Tag.AwaitExpression => ok false
+    | parser.full.check_view.Tag.YieldExpression => ok false
+    | parser.full.check_view.Tag.SpreadElement => ok false
+    | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+    | parser.full.check_view.Tag.ComputedPropertyName => ok false
+    | parser.full.check_view.Tag.PropertyAssignment => ok false
+    | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+    | parser.full.check_view.Tag.SpreadAssignment => ok false
+    | parser.full.check_view.Tag.ExclamationToken => ok false
+    | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+    | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+    | parser.full.check_view.Tag.BindingElement => ok false
+    | parser.full.check_view.Tag.DotDotDotToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+    | parser.full.check_view.Tag.AsteriskToken => ok false
+    | parser.full.check_view.Tag.SlashToken => ok false
+    | parser.full.check_view.Tag.PercentToken => ok false
+    | parser.full.check_view.Tag.PlusToken => ok false
+    | parser.full.check_view.Tag.MinusToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+      ok false
+    | parser.full.check_view.Tag.LessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanToken => ok false
+    | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+    | parser.full.check_view.Tag.InKeyword => ok false
+    | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+    | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandToken => ok false
+    | parser.full.check_view.Tag.CaretToken => ok false
+    | parser.full.check_view.Tag.BarToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+    | parser.full.check_view.Tag.BarBarToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+    | parser.full.check_view.Tag.CommaToken => ok false
+    | parser.full.check_view.Tag.EqualsToken => ok false
+    | parser.full.check_view.Tag.PlusEqualsToken => ok false
+    | parser.full.check_view.Tag.MinusEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.SlashEqualsToken => ok false
+    | parser.full.check_view.Tag.PercentEqualsToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+      =>
+      ok false
+    | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarEqualsToken => ok false
+    | parser.full.check_view.Tag.CaretEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+  if b
+  then ok false
+  else
+    let b1 ←
+      match tag with
+      | parser.full.check_view.Tag.SourceFile => ok false
+      | parser.full.check_view.Tag.EndOfFileToken => ok false
+      | parser.full.check_view.Tag.ExpressionStatement => ok false
+      | parser.full.check_view.Tag.Block => ok false
+      | parser.full.check_view.Tag.EmptyStatement => ok false
+      | parser.full.check_view.Tag.ModuleBlock => ok false
+      | parser.full.check_view.Tag.ModuleDeclaration => ok false
+      | parser.full.check_view.Tag.EnumDeclaration => ok false
+      | parser.full.check_view.Tag.EnumMember => ok false
+      | parser.full.check_view.Tag.VariableStatement => ok false
+      | parser.full.check_view.Tag.VariableDeclarationList => ok false
+      | parser.full.check_view.Tag.VariableDeclaration => ok false
+      | parser.full.check_view.Tag.IfStatement => ok false
+      | parser.full.check_view.Tag.LabeledStatement => ok false
+      | parser.full.check_view.Tag.BreakStatement => ok false
+      | parser.full.check_view.Tag.ContinueStatement => ok false
+      | parser.full.check_view.Tag.ReturnStatement => ok false
+      | parser.full.check_view.Tag.ThrowStatement => ok false
+      | parser.full.check_view.Tag.WithStatement => ok false
+      | parser.full.check_view.Tag.DebuggerStatement => ok false
+      | parser.full.check_view.Tag.WhileStatement => ok false
+      | parser.full.check_view.Tag.DoStatement => ok false
+      | parser.full.check_view.Tag.ForStatement => ok false
+      | parser.full.check_view.Tag.ForInStatement => ok false
+      | parser.full.check_view.Tag.ForOfStatement => ok false
+      | parser.full.check_view.Tag.AwaitKeyword => ok false
+      | parser.full.check_view.Tag.SwitchStatement => ok false
+      | parser.full.check_view.Tag.CaseBlock => ok false
+      | parser.full.check_view.Tag.CaseClause => ok false
+      | parser.full.check_view.Tag.DefaultClause => ok false
+      | parser.full.check_view.Tag.TryStatement => ok false
+      | parser.full.check_view.Tag.CatchClause => ok false
+      | parser.full.check_view.Tag.ImportSpecifier => ok false
+      | parser.full.check_view.Tag.ExportSpecifier => ok false
+      | parser.full.check_view.Tag.NamedImports => ok false
+      | parser.full.check_view.Tag.NamedExports => ok false
+      | parser.full.check_view.Tag.NamespaceImport => ok false
+      | parser.full.check_view.Tag.NamespaceExport => ok false
+      | parser.full.check_view.Tag.ImportClause => ok false
+      | parser.full.check_view.Tag.ImportDeclaration => ok false
+      | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+      | parser.full.check_view.Tag.ExternalModuleReference => ok false
+      | parser.full.check_view.Tag.ExportDeclaration => ok false
+      | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+      | parser.full.check_view.Tag.ExportAssignment => ok false
+      | parser.full.check_view.Tag.Identifier => ok false
+      | parser.full.check_view.Tag.PrivateIdentifier => ok false
+      | parser.full.check_view.Tag.QuestionDotToken => ok false
+      | parser.full.check_view.Tag.QuestionToken => ok false
+      | parser.full.check_view.Tag.StringKeyword => ok false
+      | parser.full.check_view.Tag.VoidKeyword => ok false
+      | parser.full.check_view.Tag.DeclareKeyword => ok false
+      | parser.full.check_view.Tag.AbstractKeyword => ok false
+      | parser.full.check_view.Tag.AccessorKeyword => ok false
+      | parser.full.check_view.Tag.AsyncKeyword => ok false
+      | parser.full.check_view.Tag.ConstKeyword => ok false
+      | parser.full.check_view.Tag.DefaultKeyword => ok false
+      | parser.full.check_view.Tag.ExportKeyword => ok false
+      | parser.full.check_view.Tag.OutKeyword => ok false
+      | parser.full.check_view.Tag.OverrideKeyword => ok false
+      | parser.full.check_view.Tag.PrivateKeyword => ok false
+      | parser.full.check_view.Tag.ProtectedKeyword => ok false
+      | parser.full.check_view.Tag.PublicKeyword => ok false
+      | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+      | parser.full.check_view.Tag.StaticKeyword => ok false
+      | parser.full.check_view.Tag.NullKeyword => ok false
+      | parser.full.check_view.Tag.TrueKeyword => ok false
+      | parser.full.check_view.Tag.FalseKeyword => ok false
+      | parser.full.check_view.Tag.ThisKeyword => ok false
+      | parser.full.check_view.Tag.SuperKeyword => ok false
+      | parser.full.check_view.Tag.ImportKeyword => ok false
+      | parser.full.check_view.Tag.MetaProperty => ok false
+      | parser.full.check_view.Tag.NumericLiteral => ok false
+      | parser.full.check_view.Tag.BigIntLiteral => ok false
+      | parser.full.check_view.Tag.StringLiteral => ok false
+      | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+      | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+      | parser.full.check_view.Tag.TemplateHead => ok false
+      | parser.full.check_view.Tag.TemplateMiddle => ok false
+      | parser.full.check_view.Tag.TemplateTail => ok false
+      | parser.full.check_view.Tag.TemplateExpression => ok false
+      | parser.full.check_view.Tag.TemplateSpan => ok false
+      | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+      | parser.full.check_view.Tag.TemplateLiteralType => ok false
+      | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+      | parser.full.check_view.Tag.ElementAccessExpression => ok false
+      | parser.full.check_view.Tag.CallExpression => ok false
+      | parser.full.check_view.Tag.NewExpression => ok false
+      | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+      | parser.full.check_view.Tag.PropertyAccessExpression => ok true
+      | parser.full.check_view.Tag.NonNullExpression => ok false
+      | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+      | parser.full.check_view.Tag.OmittedExpression => ok false
+      | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+      | parser.full.check_view.Tag.TupleType => ok false
+      | parser.full.check_view.Tag.NamedTupleMember => ok false
+      | parser.full.check_view.Tag.OptionalType => ok false
+      | parser.full.check_view.Tag.RestType => ok false
+      | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+      | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+      | parser.full.check_view.Tag.HeritageClause => ok false
+      | parser.full.check_view.Tag.ClassDeclaration => ok false
+      | parser.full.check_view.Tag.ClassExpression => ok false
+      | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+      | parser.full.check_view.Tag.SemicolonClassElement => ok false
+      | parser.full.check_view.Tag.Constructor => ok false
+      | parser.full.check_view.Tag.PropertyDeclaration => ok false
+      | parser.full.check_view.Tag.AnyKeyword => ok false
+      | parser.full.check_view.Tag.UnknownKeyword => ok false
+      | parser.full.check_view.Tag.NumberKeyword => ok false
+      | parser.full.check_view.Tag.BigIntKeyword => ok false
+      | parser.full.check_view.Tag.SymbolKeyword => ok false
+      | parser.full.check_view.Tag.BooleanKeyword => ok false
+      | parser.full.check_view.Tag.UndefinedKeyword => ok false
+      | parser.full.check_view.Tag.NeverKeyword => ok false
+      | parser.full.check_view.Tag.ObjectKeyword => ok false
+      | parser.full.check_view.Tag.ThisType => ok false
+      | parser.full.check_view.Tag.LiteralType => ok false
+      | parser.full.check_view.Tag.ParenthesizedType => ok false
+      | parser.full.check_view.Tag.TypePredicate => ok false
+      | parser.full.check_view.Tag.AssertsKeyword => ok false
+      | parser.full.check_view.Tag.TypeReference => ok false
+      | parser.full.check_view.Tag.QualifiedName => ok false
+      | parser.full.check_view.Tag.TypeQuery => ok false
+      | parser.full.check_view.Tag.ImportType => ok false
+      | parser.full.check_view.Tag.ImportAttribute => ok false
+      | parser.full.check_view.Tag.ImportAttributes => ok false
+      | parser.full.check_view.Tag.UnionType => ok false
+      | parser.full.check_view.Tag.IntersectionType => ok false
+      | parser.full.check_view.Tag.ConditionalType => ok false
+      | parser.full.check_view.Tag.InferType => ok false
+      | parser.full.check_view.Tag.TypeParameter => ok false
+      | parser.full.check_view.Tag.FunctionType => ok false
+      | parser.full.check_view.Tag.ConstructorType => ok false
+      | parser.full.check_view.Tag.ArrayType => ok false
+      | parser.full.check_view.Tag.IndexedAccessType => ok false
+      | parser.full.check_view.Tag.TypeOperator => ok false
+      | parser.full.check_view.Tag.JSDocNullableType => ok false
+      | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+      | parser.full.check_view.Tag.JSDocAllType => ok false
+      | parser.full.check_view.Tag.JSDocUnknownType => ok false
+      | parser.full.check_view.Tag.JSDocOptionalType => ok false
+      | parser.full.check_view.Tag.JSDocVariadicType => ok false
+      | parser.full.check_view.Tag.JSDocFunctionType => ok false
+      | parser.full.check_view.Tag.JSDocNamepathType => ok false
+      | parser.full.check_view.Tag.FunctionDeclaration => ok false
+      | parser.full.check_view.Tag.FunctionExpression => ok false
+      | parser.full.check_view.Tag.MethodDeclaration => ok false
+      | parser.full.check_view.Tag.ArrowFunction => ok false
+      | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+      | parser.full.check_view.Tag.Parameter => ok false
+      | parser.full.check_view.Tag.Decorator => ok false
+      | parser.full.check_view.Tag.CallSignature => ok false
+      | parser.full.check_view.Tag.ConstructSignature => ok false
+      | parser.full.check_view.Tag.PropertySignature => ok false
+      | parser.full.check_view.Tag.MethodSignature => ok false
+      | parser.full.check_view.Tag.IndexSignature => ok false
+      | parser.full.check_view.Tag.GetAccessor => ok false
+      | parser.full.check_view.Tag.SetAccessor => ok false
+      | parser.full.check_view.Tag.TypeLiteral => ok false
+      | parser.full.check_view.Tag.MappedType => ok false
+      | parser.full.check_view.Tag.JsxElement => ok false
+      | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+      | parser.full.check_view.Tag.JsxOpeningElement => ok false
+      | parser.full.check_view.Tag.JsxClosingElement => ok false
+      | parser.full.check_view.Tag.JsxAttributes => ok false
+      | parser.full.check_view.Tag.JsxText => ok false
+      | parser.full.check_view.Tag.JsxNamespacedName => ok false
+      | parser.full.check_view.Tag.JsxAttribute => ok false
+      | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+      | parser.full.check_view.Tag.JsxExpression => ok false
+      | parser.full.check_view.Tag.JsxFragment => ok false
+      | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+      | parser.full.check_view.Tag.JsxClosingFragment => ok false
+      | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+      | parser.full.check_view.Tag.BinaryExpression => ok false
+      | parser.full.check_view.Tag.ConditionalExpression => ok false
+      | parser.full.check_view.Tag.ColonToken => ok false
+      | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+      | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+      | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+      | parser.full.check_view.Tag.AsExpression => ok false
+      | parser.full.check_view.Tag.SatisfiesExpression => ok false
+      | parser.full.check_view.Tag.DeleteExpression => ok false
+      | parser.full.check_view.Tag.TypeOfExpression => ok false
+      | parser.full.check_view.Tag.VoidExpression => ok false
+      | parser.full.check_view.Tag.AwaitExpression => ok false
+      | parser.full.check_view.Tag.YieldExpression => ok false
+      | parser.full.check_view.Tag.SpreadElement => ok false
+      | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+      | parser.full.check_view.Tag.ComputedPropertyName => ok false
+      | parser.full.check_view.Tag.PropertyAssignment => ok false
+      | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+      | parser.full.check_view.Tag.SpreadAssignment => ok false
+      | parser.full.check_view.Tag.ExclamationToken => ok false
+      | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+      | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+      | parser.full.check_view.Tag.BindingElement => ok false
+      | parser.full.check_view.Tag.DotDotDotToken => ok false
+      | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+      | parser.full.check_view.Tag.AsteriskToken => ok false
+      | parser.full.check_view.Tag.SlashToken => ok false
+      | parser.full.check_view.Tag.PercentToken => ok false
+      | parser.full.check_view.Tag.PlusToken => ok false
+      | parser.full.check_view.Tag.MinusToken => ok false
+      | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+        ok false
+      | parser.full.check_view.Tag.LessThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanToken => ok false
+      | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+      | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+      | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+      | parser.full.check_view.Tag.InKeyword => ok false
+      | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+      | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.AmpersandToken => ok false
+      | parser.full.check_view.Tag.CaretToken => ok false
+      | parser.full.check_view.Tag.BarToken => ok false
+      | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+      | parser.full.check_view.Tag.BarBarToken => ok false
+      | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+      | parser.full.check_view.Tag.CommaToken => ok false
+      | parser.full.check_view.Tag.EqualsToken => ok false
+      | parser.full.check_view.Tag.PlusEqualsToken => ok false
+      | parser.full.check_view.Tag.MinusEqualsToken => ok false
+      | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+      | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+      | parser.full.check_view.Tag.SlashEqualsToken => ok false
+      | parser.full.check_view.Tag.PercentEqualsToken => ok false
+      | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken =>
+        ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+        =>
+        ok false
+      | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+      | parser.full.check_view.Tag.BarEqualsToken => ok false
+      | parser.full.check_view.Tag.CaretEqualsToken => ok false
+      | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+      | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+      | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+    ok (b1 = «private»)
+
+/-- [seedbed_typescript::check::operator::private_name]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 68:0-70:1 -/
+def check.operator.private_name
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok true
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::operator::private_key]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 72:0-79:1 -/
+def check.operator.private_key
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result Bool
+  := do
+  let o ← parser.full.check_view.child file node 2#usize 0#usize
+  match o with
+  | none => ok false
+  | some key =>
+    let o1 ← parser.full.check_view.header file key
+    match o1 with
+    | none => ok false
+    | some info => check.operator.private_name info.tag
+
+/-- [seedbed_typescript::check::operator::deletion]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 81:0-98:1 -/
+def check.operator.deletion
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) («private» : Bool) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => ok none
+  | some info =>
+    let b ← check.operator.candidate info.tag «private»
+    if b
+    then
+      let o1 ← check.operator.outside file path
+      let b1 ← check.operator.deleted o1
+      if b1
+      then
+        if «private»
+        then
+          let b2 ← check.operator.private_key file node
+          if b2
+          then check.operand.span src file node
+          else ok none
+        else check.operand.span src file node
+      else ok none
+    else ok none
+
+/-- [seedbed_typescript::check::operator::check_operator_check]:
+    Source: 'crates/seedbed_typescript/src/check/operator.rs', lines 100:0-112:1 -/
+def check.operator.check_operator_check
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result check.operator.Slots
+  := do
+  let o ← check.operator.nullish.check file node path
+  let o1 ← check.operator.optional_tag file node
+  let o2 ← check.operator.deletion src file node path false
+  let o3 ← check.operator.deletion src file node path true
+  ok
+    {
+      coalescing := o,
+      optional_tag := o1,
+      delete_operand := o2,
+      delete_private := o3
+    }
+
+/-- [seedbed_typescript::check::tuple::tuple]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 9:0-11:1 -/
+def check.tuple.tuple (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok true
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::tuple::named]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 13:0-15:1 -/
+def check.tuple.named (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok true
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::tuple::rest]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 17:0-19:1 -/
+def check.tuple.rest (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok true
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::tuple::optional]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 21:0-23:1 -/
+def check.tuple.optional (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok true
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::tuple::array]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 25:0-27:1 -/
+def check.tuple.array (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok true
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::tuple::grouped]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 29:0-31:1 -/
+def check.tuple.grouped (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok true
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::tuple::operator]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 33:0-35:1 -/
+def check.tuple.operator (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok true
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::tuple::readonly_token]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 37:0-39:1 -/
+def check.tuple.readonly_token (kind : token.TokenKind) : Result Bool := do
+  match kind with
+  | token.TokenKind.Identifier => ok false
+  | token.TokenKind.PrivateIdentifier => ok false
+  | token.TokenKind.NumericLiteral => ok false
+  | token.TokenKind.BigIntLiteral => ok false
+  | token.TokenKind.StringLiteral => ok false
+  | token.TokenKind.Regex => ok false
+  | token.TokenKind.KwBreak => ok false
+  | token.TokenKind.KwCase => ok false
+  | token.TokenKind.KwCatch => ok false
+  | token.TokenKind.KwClass => ok false
+  | token.TokenKind.KwConst => ok false
+  | token.TokenKind.KwContinue => ok false
+  | token.TokenKind.KwDebugger => ok false
+  | token.TokenKind.KwDefault => ok false
+  | token.TokenKind.KwDelete => ok false
+  | token.TokenKind.KwDo => ok false
+  | token.TokenKind.KwElse => ok false
+  | token.TokenKind.KwEnum => ok false
+  | token.TokenKind.KwExport => ok false
+  | token.TokenKind.KwExtends => ok false
+  | token.TokenKind.KwFalse => ok false
+  | token.TokenKind.KwFinally => ok false
+  | token.TokenKind.KwFor => ok false
+  | token.TokenKind.KwFunction => ok false
+  | token.TokenKind.KwIf => ok false
+  | token.TokenKind.KwImport => ok false
+  | token.TokenKind.KwIn => ok false
+  | token.TokenKind.KwInstanceof => ok false
+  | token.TokenKind.KwNew => ok false
+  | token.TokenKind.KwNull => ok false
+  | token.TokenKind.KwReturn => ok false
+  | token.TokenKind.KwSuper => ok false
+  | token.TokenKind.KwSwitch => ok false
+  | token.TokenKind.KwThis => ok false
+  | token.TokenKind.KwThrow => ok false
+  | token.TokenKind.KwTrue => ok false
+  | token.TokenKind.KwTry => ok false
+  | token.TokenKind.KwTypeof => ok false
+  | token.TokenKind.KwVar => ok false
+  | token.TokenKind.KwVoid => ok false
+  | token.TokenKind.KwWhile => ok false
+  | token.TokenKind.KwWith => ok false
+  | token.TokenKind.KwImplements => ok false
+  | token.TokenKind.KwInterface => ok false
+  | token.TokenKind.KwLet => ok false
+  | token.TokenKind.KwPackage => ok false
+  | token.TokenKind.KwPrivate => ok false
+  | token.TokenKind.KwProtected => ok false
+  | token.TokenKind.KwPublic => ok false
+  | token.TokenKind.KwStatic => ok false
+  | token.TokenKind.KwYield => ok false
+  | token.TokenKind.KwAbstract => ok false
+  | token.TokenKind.KwAccessor => ok false
+  | token.TokenKind.KwAs => ok false
+  | token.TokenKind.KwAsserts => ok false
+  | token.TokenKind.KwAssert => ok false
+  | token.TokenKind.KwAny => ok false
+  | token.TokenKind.KwAsync => ok false
+  | token.TokenKind.KwAwait => ok false
+  | token.TokenKind.KwBoolean => ok false
+  | token.TokenKind.KwConstructor => ok false
+  | token.TokenKind.KwDeclare => ok false
+  | token.TokenKind.KwGet => ok false
+  | token.TokenKind.KwInfer => ok false
+  | token.TokenKind.KwIntrinsic => ok false
+  | token.TokenKind.KwIs => ok false
+  | token.TokenKind.KwKeyof => ok false
+  | token.TokenKind.KwModule => ok false
+  | token.TokenKind.KwNamespace => ok false
+  | token.TokenKind.KwNever => ok false
+  | token.TokenKind.KwOut => ok false
+  | token.TokenKind.KwReadonly => ok true
+  | token.TokenKind.KwRequire => ok false
+  | token.TokenKind.KwNumber => ok false
+  | token.TokenKind.KwObject => ok false
+  | token.TokenKind.KwSatisfies => ok false
+  | token.TokenKind.KwSet => ok false
+  | token.TokenKind.KwString => ok false
+  | token.TokenKind.KwSymbol => ok false
+  | token.TokenKind.KwType => ok false
+  | token.TokenKind.KwUndefined => ok false
+  | token.TokenKind.KwUnique => ok false
+  | token.TokenKind.KwUnknown => ok false
+  | token.TokenKind.KwUsing => ok false
+  | token.TokenKind.KwFrom => ok false
+  | token.TokenKind.KwGlobal => ok false
+  | token.TokenKind.KwBigint => ok false
+  | token.TokenKind.KwOverride => ok false
+  | token.TokenKind.KwOf => ok false
+  | token.TokenKind.KwDefer => ok false
+  | token.TokenKind.LeftParen => ok false
+  | token.TokenKind.RightParen => ok false
+  | token.TokenKind.LeftBrace => ok false
+  | token.TokenKind.RightBrace => ok false
+  | token.TokenKind.LeftBracket => ok false
+  | token.TokenKind.RightBracket => ok false
+  | token.TokenKind.Comma => ok false
+  | token.TokenKind.Colon => ok false
+  | token.TokenKind.Semicolon => ok false
+  | token.TokenKind.Dot => ok false
+  | token.TokenKind.Ellipsis => ok false
+  | token.TokenKind.Question => ok false
+  | token.TokenKind.QuestionDot => ok false
+  | token.TokenKind.At => ok false
+  | token.TokenKind.Backtick => ok false
+  | token.TokenKind.Hash => ok false
+  | token.TokenKind.Less => ok false
+  | token.TokenKind.LessSlash => ok false
+  | token.TokenKind.Greater => ok false
+  | token.TokenKind.LessEqual => ok false
+  | token.TokenKind.GreaterEqual => ok false
+  | token.TokenKind.EqualEqual => ok false
+  | token.TokenKind.NotEqual => ok false
+  | token.TokenKind.StrictEqual => ok false
+  | token.TokenKind.StrictNotEqual => ok false
+  | token.TokenKind.Arrow => ok false
+  | token.TokenKind.Plus => ok false
+  | token.TokenKind.Minus => ok false
+  | token.TokenKind.Star => ok false
+  | token.TokenKind.Power => ok false
+  | token.TokenKind.Slash => ok false
+  | token.TokenKind.Percent => ok false
+  | token.TokenKind.Increment => ok false
+  | token.TokenKind.Decrement => ok false
+  | token.TokenKind.LeftShift => ok false
+  | token.TokenKind.RightShift => ok false
+  | token.TokenKind.UnsignedRightShift => ok false
+  | token.TokenKind.Ampersand => ok false
+  | token.TokenKind.Bar => ok false
+  | token.TokenKind.Caret => ok false
+  | token.TokenKind.Bang => ok false
+  | token.TokenKind.Tilde => ok false
+  | token.TokenKind.LogicalAnd => ok false
+  | token.TokenKind.LogicalOr => ok false
+  | token.TokenKind.Nullish => ok false
+  | token.TokenKind.Equal => ok false
+  | token.TokenKind.PlusAssign => ok false
+  | token.TokenKind.MinusAssign => ok false
+  | token.TokenKind.StarAssign => ok false
+  | token.TokenKind.PowerAssign => ok false
+  | token.TokenKind.SlashAssign => ok false
+  | token.TokenKind.PercentAssign => ok false
+  | token.TokenKind.LeftShiftAssign => ok false
+  | token.TokenKind.RightShiftAssign => ok false
+  | token.TokenKind.UnsignedRightShiftAssign => ok false
+  | token.TokenKind.AmpersandAssign => ok false
+  | token.TokenKind.BarAssign => ok false
+  | token.TokenKind.CaretAssign => ok false
+  | token.TokenKind.LogicalAndAssign => ok false
+  | token.TokenKind.LogicalOrAssign => ok false
+  | token.TokenKind.NullishAssign => ok false
+  | token.TokenKind.NoSubstitutionTemplateLiteral => ok false
+  | token.TokenKind.TemplateHead => ok false
+  | token.TokenKind.TemplateMiddle => ok false
+  | token.TokenKind.TemplateTail => ok false
+  | token.TokenKind.JsxText => ok false
+  | token.TokenKind.JsxTextAllWhiteSpaces => ok false
+  | token.TokenKind.JsdocNamepath => ok false
+  | token.TokenKind.Eof => ok false
+
+/-- [seedbed_typescript::check::tuple::readonly]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 41:0-49:1 -/
+def check.tuple.readonly
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result Bool
+  := do
+  let o ← parser.full.check_view.field file node 0#usize
+  match o with
+  | none => ok false
+  | some f =>
+    match f.value with
+    | parser.full.check_view.Value.One _ => ok false
+    | parser.full.check_view.Value.Many _ => ok false
+    | parser.full.check_view.Value.Ambient _ => ok false
+    | parser.full.check_view.Value.Singleton _ _ => ok false
+    | parser.full.check_view.Value.Token o1 =>
+      match o1 with
+      | none => ok false
+      | some kind => check.tuple.readonly_token kind
+    | parser.full.check_view.Value.Flag _ => ok false
+    | parser.full.check_view.Value.Derived => ok false
+
+/-- [seedbed_typescript::check::tuple::rest_member]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 51:0-53:1 -/
+def check.tuple.rest_member
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (tag : parser.full.check_view.Tag) :
+  Result Bool
+  := do
+  let b ← check.tuple.rest tag
+  if b
+  then ok true
+  else
+    let b1 ← check.tuple.named tag
+    if b1
+    then
+      let o ← parser.full.check_view.child file node 0#usize 0#usize
+      ok (core.option.Option.is_some o)
+    else ok false
+
+/-- [seedbed_typescript::check::tuple::optional_member]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 55:0-57:1 -/
+def check.tuple.optional_member
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (tag : parser.full.check_view.Tag) :
+  Result Bool
+  := do
+  let b ← check.tuple.optional tag
+  if b
+  then ok true
+  else
+    let b1 ← check.tuple.named tag
+    if b1
+    then
+      let o ← parser.full.check_view.child file node 2#usize 0#usize
+      ok (core.option.Option.is_some o)
+    else ok false
+
+/-- [seedbed_typescript::check::tuple::wrapper]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 59:0-64:1 -/
+def check.tuple.wrapper
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (tag : parser.full.check_view.Tag) :
+  Result Bool
+  := do
+  let b ← check.tuple.operator tag
+  if b
+  then check.tuple.readonly file node
+  else
+    let b1 ← check.tuple.grouped tag
+    if b1
+    then ok true
+    else check.tuple.rest_member file node tag
+
+/-- [seedbed_typescript::check::tuple::eligible]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 66:0-74:1 -/
+def check.tuple.eligible
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (only_rest : Bool) :
+  Result Bool
+  := do
+  if only_rest
+  then
+    let o ← parser.full.check_view.header file node
+    match o with
+    | none => ok false
+    | some info => check.tuple.rest_member file node info.tag
+  else ok true
+
+/-- [seedbed_typescript::check::tuple::release]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 83:4-88:5 -/
+@[rust_loop]
+def check.tuple.release_loop (work : check.tuple.Work) : Result Unit := do
+  match work with
+  | check.tuple.Work.End => ok ()
+  | check.tuple.Work.Visit _ tail => check.tuple.release_loop tail
+  | check.tuple.Work.Children _ _ _ tail => check.tuple.release_loop tail
+partial_fixpoint
+
+/-- [seedbed_typescript::check::tuple::release]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 82:0-89:1 -/
+@[reducible]
+def check.tuple.release (work : check.tuple.Work) : Result Unit := do
+  check.tuple.release_loop work
+
+/-- [seedbed_typescript::parser::full::check_view::next]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 510:4-527:1
+    Visibility: public -/
+@[rust_loop]
+def parser.full.check_view.next_loop
+  (file : parser.full.source_file.SourceFile)
+  (parent : parser.full.check_stack.Handle)
+  (cursor : parser.full.check_stack.Cursor) :
+  Result (Option parser.full.check_stack.Edge)
+  := do
+  let o ← parser.full.check_view.field file parent cursor.slot
+  match o with
+  | none => ok none
+  | some f =>
+    let o1 ← parser.full.check_view.element f.value cursor.item
+    match o1 with
+    | none =>
+      let i ← cursor.slot + 1#usize
+      parser.full.check_view.next_loop file parent
+        { slot := i, item := 0#usize }
+    | some child =>
+      let i ← cursor.item + 1#usize
+      ok (some { child, role := f.role, rest := { cursor with item := i } })
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::check_view::next]:
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 509:0-527:1
+    Visibility: public -/
+@[reducible]
+def parser.full.check_view.next
+  (file : parser.full.source_file.SourceFile)
+  (parent : parser.full.check_stack.Handle)
+  (cursor : parser.full.check_stack.Cursor) :
+  Result (Option parser.full.check_stack.Edge)
+  := do
+  parser.full.check_view.next_loop file parent cursor
+
+/-- [seedbed_typescript::check::tuple::search]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 92:4-125:5 -/
+@[rust_loop]
+def check.tuple.search_loop
+  (work : check.tuple.Work) (file : parser.full.source_file.SourceFile) :
+  Result Bool
+  := do
+  match work with
+  | check.tuple.Work.End => ok false
+  | check.tuple.Work.Visit node tail =>
+    let o ← parser.full.check_view.header file node
+    match o with
+    | none => check.tuple.release tail
+              ok false
+    | some info =>
+      let b ← check.tuple.array info.tag
+      if b
+      then check.tuple.release tail
+           ok true
+      else
+        let b1 ← check.tuple.tuple info.tag
+        if b1
+        then
+          check.tuple.search_loop (check.tuple.Work.Children node
+            { slot := 0#usize, item := 0#usize } true tail) file
+        else
+          let b2 ← check.tuple.wrapper file node info.tag
+          if b2
+          then
+            check.tuple.search_loop (check.tuple.Work.Children node
+              { slot := 0#usize, item := 0#usize } false tail) file
+          else check.tuple.search_loop tail file
+  | check.tuple.Work.Children node cursor only_rest tail =>
+    let o ← parser.full.check_view.next file node cursor
+    match o with
+    | none => check.tuple.search_loop tail file
+    | some edge =>
+      let b ← check.tuple.eligible file edge.child only_rest
+      if b
+      then
+        check.tuple.search_loop (check.tuple.Work.Visit edge.child
+          (check.tuple.Work.Children node edge.rest only_rest tail)) file
+      else
+        check.tuple.search_loop (check.tuple.Work.Children node edge.rest
+          only_rest tail) file
+partial_fixpoint
+
+/-- [seedbed_typescript::check::tuple::search]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 91:0-126:1 -/
+@[reducible]
+def check.tuple.search
+  (file : parser.full.source_file.SourceFile) (work : check.tuple.Work) :
+  Result Bool
+  := do
+  check.tuple.search_loop work file
+
+/-- [seedbed_typescript::check::tuple::array_rest]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 128:0-130:1 -/
+def check.tuple.array_rest
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result Bool
+  := do
+  check.tuple.search file (check.tuple.Work.Visit node check.tuple.Work.End)
+
+/-- [seedbed_typescript::check::tuple::order]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 148:4-172:1 -/
+@[rust_loop]
+def check.tuple.order_loop
+  (cursor : parser.full.check_stack.Cursor)
+  (file : parser.full.source_file.SourceFile)
+  (parent : parser.full.check_stack.Handle) (seen_optional : Bool)
+  (seen_rest : Bool) :
+  Result (Option check.tuple.Problem)
+  := do
+  let o ← parser.full.check_view.next file parent cursor
+  match o with
+  | none => ok none
+  | some edge =>
+    let o1 ← parser.full.check_view.header file edge.child
+    match o1 with
+    | none => ok none
+    | some info =>
+      let b ← check.tuple.optional_member file edge.child info.tag
+      if b
+      then
+        if seen_rest
+        then ok (some (check.tuple.Problem.AfterRest info.span))
+        else check.tuple.order_loop edge.rest file parent true seen_rest
+      else
+        let b1 ← check.tuple.rest_member file edge.child info.tag
+        if b1
+        then
+          let fixed ← check.tuple.array_rest file edge.child
+          if seen_rest
+          then
+            if fixed
+            then ok (some (check.tuple.Problem.Repeated info.span))
+            else
+              if seen_rest
+              then
+                check.tuple.order_loop edge.rest file parent seen_optional true
+              else
+                check.tuple.order_loop edge.rest file parent seen_optional
+                  fixed
+          else
+            if seen_rest
+            then
+              check.tuple.order_loop edge.rest file parent seen_optional true
+            else
+              check.tuple.order_loop edge.rest file parent seen_optional fixed
+        else
+          if seen_optional
+          then ok (some (check.tuple.Problem.Required info.span))
+          else
+            check.tuple.order_loop edge.rest file parent seen_optional
+              seen_rest
+partial_fixpoint
+
+/-- [seedbed_typescript::check::tuple::order]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 141:0-172:1 -/
+@[reducible]
+def check.tuple.order
+  (file : parser.full.source_file.SourceFile)
+  (parent : parser.full.check_stack.Handle)
+  (cursor : parser.full.check_stack.Cursor) (seen_optional : Bool)
+  (seen_rest : Bool) :
+  Result (Option check.tuple.Problem)
+  := do
+  check.tuple.order_loop cursor file parent seen_optional seen_rest
+
+/-- [seedbed_typescript::check::tuple::bad_type]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 175:0-189:1 -/
+def check.tuple.bad_type
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option check.tuple.Problem)
+  := do
+  let o ← parser.full.check_view.child file node 3#usize 0#usize
+  match o with
+  | none => ok none
+  | some ty =>
+    let o1 ← parser.full.check_view.header file ty
+    match o1 with
+    | none => ok none
+    | some info =>
+      let b ← check.tuple.optional info.tag
+      if b
+      then ok (some (check.tuple.Problem.Trailing info.span))
+      else
+        let b1 ← check.tuple.rest info.tag
+        if b1
+        then ok (some (check.tuple.Problem.Misplaced info.span))
+        else ok none
+
+/-- [seedbed_typescript::check::tuple::slots]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 200:0-218:1 -/
+def check.tuple.slots
+  (issue : Option check.tuple.Problem) (optional_rest : Option text.Span) :
+  Result check.tuple.Hits
+  := do
+  match issue with
+  | none =>
+    ok
+      {
+        required := none,
+        repeated := none,
+        after_rest := none,
+        optional_rest,
+        trailing := none,
+        misplaced := none
+      }
+  | some p =>
+    match p with
+    | check.tuple.Problem.Required span =>
+      ok
+        {
+          required := (some span),
+          repeated := none,
+          after_rest := none,
+          optional_rest,
+          trailing := none,
+          misplaced := none
+        }
+    | check.tuple.Problem.Repeated span =>
+      ok
+        {
+          required := none,
+          repeated := (some span),
+          after_rest := none,
+          optional_rest,
+          trailing := none,
+          misplaced := none
+        }
+    | check.tuple.Problem.AfterRest span =>
+      ok
+        {
+          required := none,
+          repeated := none,
+          after_rest := (some span),
+          optional_rest,
+          trailing := none,
+          misplaced := none
+        }
+    | check.tuple.Problem.Trailing span =>
+      ok
+        {
+          required := none,
+          repeated := none,
+          after_rest := none,
+          optional_rest,
+          trailing := (some span),
+          misplaced := none
+        }
+    | check.tuple.Problem.Misplaced span =>
+      ok
+        {
+          required := none,
+          repeated := none,
+          after_rest := none,
+          optional_rest,
+          trailing := none,
+          misplaced := (some span)
+        }
+
+/-- [seedbed_typescript::check::tuple::optional_rest]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 220:0-226:1 -/
+def check.tuple.optional_rest
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) (tag : parser.full.check_view.Tag)
+  (span : text.Span) :
+  Result (Option text.Span)
+  := do
+  let b ← check.tuple.rest_member file node tag
+  if b
+  then
+    let b1 ← check.tuple.optional_member file node tag
+    if b1
+    then ok (some span)
+    else ok none
+  else ok none
+
+/-- [seedbed_typescript::check::tuple::check_tuple_check]:
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 229:0-242:1
+    Visibility: public -/
+def check.tuple.check_tuple_check
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result check.tuple.Hits
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => check.tuple.slots none none
+  | some info =>
+    let b ← check.tuple.tuple info.tag
+    if b
+    then
+      let issue ←
+        check.tuple.order file node { slot := 0#usize, item := 0#usize } false
+          false
+      check.tuple.slots issue none
+    else
+      let b1 ← check.tuple.named info.tag
+      if b1
+      then
+        let extra ← check.tuple.optional_rest file node info.tag info.span
+        let o1 ← check.tuple.bad_type file node
+        check.tuple.slots o1 extra
+      else check.tuple.slots none none
+
+/-- [seedbed_typescript::check::{impl core::clone::Clone for seedbed_typescript::check::CheckError}::clone]:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 15:9-15:14
+    Visibility: public -/
+def check.CheckError.Insts.CoreCloneClone.clone
+  (self : check.CheckError) : Result check.CheckError := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::{impl core::clone::Clone for seedbed_typescript::check::CheckError}]
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 15:9-15:14 -/
+@[reducible]
+def check.CheckError.Insts.CoreCloneClone : core.clone.Clone check.CheckError
+  := {
+  clone := check.CheckError.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::{impl core::marker::Copy for seedbed_typescript::check::CheckError}]
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 15:16-15:20 -/
+@[reducible]
+def check.CheckError.Insts.CoreMarkerCopy : core.marker.Copy check.CheckError
+  := {
+  cloneInst := check.CheckError.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::earlier]:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 22:0-30:1 -/
+def check.earlier
+  (a : Option Std.Usize) (b : Option Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  match a with
+  | none => ok b
+  | some x =>
+    match b with
+    | none => ok a
+    | some y => if x <= y
+                then ok a
+                else ok b
+
+/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::node]:
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 138:4-144:5
+    Visibility: public -/
+def tree.Arena.node
+  (self : tree.Arena) (id : tree.NodeId) : Result (Option tree.Node) := do
+  let i := alloc.vec.Vec.len self.nodes
+  if id < i
+  then
+    let n ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice tree.Node)
+        self.nodes id
+    ok (some n)
+  else ok none
+
+/-- [seedbed_typescript::check::attribute_name]:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 32:0-47:1 -/
+def check.attribute_name
+  (src : Slice Std.U8) (arena : tree.Arena) (id : tree.NodeId) :
+  Result (core.result.Result (Option text.Span) check.CheckError)
+  := do
+  let o ← tree.Arena.node arena id
+  match o with
+  | none => ok (core.result.Result.Err check.CheckError.InvalidTree)
+  | some attr =>
+    match attr.kind with
+    | tree.NodeKind.Identifier => ok (core.result.Result.Ok none)
+    | tree.NodeKind.NumberKeyword => ok (core.result.Result.Ok none)
+    | tree.NodeKind.ThisKeyword => ok (core.result.Result.Ok none)
+    | tree.NodeKind.TypeReference _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.TypeParameter _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.Parameter _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.NumericLiteral => ok (core.result.Result.Ok none)
+    | tree.NodeKind.BigIntLiteral => ok (core.result.Result.Ok none)
+    | tree.NodeKind.StringLiteral => ok (core.result.Result.Ok none)
+    | tree.NodeKind.RegularExpressionLiteral => ok (core.result.Result.Ok none)
+    | tree.NodeKind.ParenthesizedExpression _ =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.SlashToken => ok (core.result.Result.Ok none)
+    | tree.NodeKind.GreaterThanGreaterThanToken =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.EqualsGreaterThanToken => ok (core.result.Result.Ok none)
+    | tree.NodeKind.BinaryExpression _ _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.PropertyAccessExpression _ _ =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.CallExpression _ _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.ArrowFunction _ _ _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.JsxSelfClosingElement _ _ _ =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.JsxAttributes _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.JsxAttribute «name» _ =>
+      let o1 ← tree.Arena.node arena «name»
+      match o1 with
+      | none => ok (core.result.Result.Err check.CheckError.InvalidTree)
+      | some key =>
+        if key.span.start > key.span.stop
+        then ok (core.result.Result.Err check.CheckError.InvalidSpan)
+        else
+          let i := Slice.len src
+          if key.span.stop > i
+          then ok (core.result.Result.Err check.CheckError.InvalidSpan)
+          else ok (core.result.Result.Ok (some key.span))
+    | tree.NodeKind.JsxExpression _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.SourceFile _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.EndOfFileToken => ok (core.result.Result.Ok none)
+    | tree.NodeKind.VariableStatement _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.VariableDeclarationList _ _ =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.VariableDeclaration _ _ _ =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.ExpressionStatement _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.IfStatement _ _ _ => ok (core.result.Result.Ok none)
+
+/-- [seedbed_typescript::check::seen]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 61:4-70:1 -/
+@[rust_loop]
+def check.seen_loop
+  (src : Slice Std.U8) (arena : tree.Arena) (attrs : tree.Items)
+  (limit : Std.Usize) (key : text.Span) (i : Std.Usize) :
+  Result (core.result.Result Bool check.CheckError)
+  := do
+  if i < limit
+  then
+    let ni ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice tree.NodeId)
+        attrs.values i
+    let r ← check.attribute_name src arena ni
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      match val with
+      | none =>
+        let i1 ← i + 1#usize
+        check.seen_loop src arena attrs limit key i1
+      | some prev =>
+        let b ← check.same_name src prev key
+        if b
+        then ok (core.result.Result.Ok true)
+        else
+          let i1 ← i + 1#usize
+          check.seen_loop src arena attrs limit key i1
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool (core.convert.FromSame check.CheckError) residual
+  else ok (core.result.Result.Ok false)
+partial_fixpoint
+
+/-- [seedbed_typescript::check::seen]:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 53:0-70:1 -/
+@[reducible]
+def check.seen
+  (src : Slice Std.U8) (arena : tree.Arena) (attrs : tree.Items)
+  (limit : Std.Usize) (key : text.Span) :
+  Result (core.result.Result Bool check.CheckError)
+  := do
+  check.seen_loop src arena attrs limit key 0#usize
+
+/-- [seedbed_typescript::check::duplicate_at]:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 72:0-86:1 -/
+def check.duplicate_at
+  (src : Slice Std.U8) (arena : tree.Arena) (attrs : tree.Items)
+  (i : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) check.CheckError)
+  := do
+  let ni ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice tree.NodeId)
+      attrs.values i
+  let r ← check.attribute_name src arena ni
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok none)
+    | some key =>
+      let r1 ← check.seen src arena attrs i key
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        if val1
+        then ok (core.result.Result.Ok (some key.start))
+        else ok (core.result.Result.Ok none)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option Std.Usize) (core.convert.FromSame check.CheckError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option Std.Usize) (core.convert.FromSame check.CheckError) residual
+
+/-- [seedbed_typescript::check::is_enum_member]:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 88:0-90:1 -/
+def check.is_enum_member (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok true
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok false
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::is_private_identifier]:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 92:0-94:1 -/
+def check.is_private_identifier
+  (tag : parser.full.check_view.Tag) : Result Bool := do
+  match tag with
+  | parser.full.check_view.Tag.SourceFile => ok false
+  | parser.full.check_view.Tag.EndOfFileToken => ok false
+  | parser.full.check_view.Tag.ExpressionStatement => ok false
+  | parser.full.check_view.Tag.Block => ok false
+  | parser.full.check_view.Tag.EmptyStatement => ok false
+  | parser.full.check_view.Tag.ModuleBlock => ok false
+  | parser.full.check_view.Tag.ModuleDeclaration => ok false
+  | parser.full.check_view.Tag.EnumDeclaration => ok false
+  | parser.full.check_view.Tag.EnumMember => ok false
+  | parser.full.check_view.Tag.VariableStatement => ok false
+  | parser.full.check_view.Tag.VariableDeclarationList => ok false
+  | parser.full.check_view.Tag.VariableDeclaration => ok false
+  | parser.full.check_view.Tag.IfStatement => ok false
+  | parser.full.check_view.Tag.LabeledStatement => ok false
+  | parser.full.check_view.Tag.BreakStatement => ok false
+  | parser.full.check_view.Tag.ContinueStatement => ok false
+  | parser.full.check_view.Tag.ReturnStatement => ok false
+  | parser.full.check_view.Tag.ThrowStatement => ok false
+  | parser.full.check_view.Tag.WithStatement => ok false
+  | parser.full.check_view.Tag.DebuggerStatement => ok false
+  | parser.full.check_view.Tag.WhileStatement => ok false
+  | parser.full.check_view.Tag.DoStatement => ok false
+  | parser.full.check_view.Tag.ForStatement => ok false
+  | parser.full.check_view.Tag.ForInStatement => ok false
+  | parser.full.check_view.Tag.ForOfStatement => ok false
+  | parser.full.check_view.Tag.AwaitKeyword => ok false
+  | parser.full.check_view.Tag.SwitchStatement => ok false
+  | parser.full.check_view.Tag.CaseBlock => ok false
+  | parser.full.check_view.Tag.CaseClause => ok false
+  | parser.full.check_view.Tag.DefaultClause => ok false
+  | parser.full.check_view.Tag.TryStatement => ok false
+  | parser.full.check_view.Tag.CatchClause => ok false
+  | parser.full.check_view.Tag.ImportSpecifier => ok false
+  | parser.full.check_view.Tag.ExportSpecifier => ok false
+  | parser.full.check_view.Tag.NamedImports => ok false
+  | parser.full.check_view.Tag.NamedExports => ok false
+  | parser.full.check_view.Tag.NamespaceImport => ok false
+  | parser.full.check_view.Tag.NamespaceExport => ok false
+  | parser.full.check_view.Tag.ImportClause => ok false
+  | parser.full.check_view.Tag.ImportDeclaration => ok false
+  | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+  | parser.full.check_view.Tag.ExternalModuleReference => ok false
+  | parser.full.check_view.Tag.ExportDeclaration => ok false
+  | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+  | parser.full.check_view.Tag.ExportAssignment => ok false
+  | parser.full.check_view.Tag.Identifier => ok false
+  | parser.full.check_view.Tag.PrivateIdentifier => ok true
+  | parser.full.check_view.Tag.QuestionDotToken => ok false
+  | parser.full.check_view.Tag.QuestionToken => ok false
+  | parser.full.check_view.Tag.StringKeyword => ok false
+  | parser.full.check_view.Tag.VoidKeyword => ok false
+  | parser.full.check_view.Tag.DeclareKeyword => ok false
+  | parser.full.check_view.Tag.AbstractKeyword => ok false
+  | parser.full.check_view.Tag.AccessorKeyword => ok false
+  | parser.full.check_view.Tag.AsyncKeyword => ok false
+  | parser.full.check_view.Tag.ConstKeyword => ok false
+  | parser.full.check_view.Tag.DefaultKeyword => ok false
+  | parser.full.check_view.Tag.ExportKeyword => ok false
+  | parser.full.check_view.Tag.OutKeyword => ok false
+  | parser.full.check_view.Tag.OverrideKeyword => ok false
+  | parser.full.check_view.Tag.PrivateKeyword => ok false
+  | parser.full.check_view.Tag.ProtectedKeyword => ok false
+  | parser.full.check_view.Tag.PublicKeyword => ok false
+  | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+  | parser.full.check_view.Tag.StaticKeyword => ok false
+  | parser.full.check_view.Tag.NullKeyword => ok false
+  | parser.full.check_view.Tag.TrueKeyword => ok false
+  | parser.full.check_view.Tag.FalseKeyword => ok false
+  | parser.full.check_view.Tag.ThisKeyword => ok false
+  | parser.full.check_view.Tag.SuperKeyword => ok false
+  | parser.full.check_view.Tag.ImportKeyword => ok false
+  | parser.full.check_view.Tag.MetaProperty => ok false
+  | parser.full.check_view.Tag.NumericLiteral => ok false
+  | parser.full.check_view.Tag.BigIntLiteral => ok false
+  | parser.full.check_view.Tag.StringLiteral => ok false
+  | parser.full.check_view.Tag.RegularExpressionLiteral => ok false
+  | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+  | parser.full.check_view.Tag.TemplateHead => ok false
+  | parser.full.check_view.Tag.TemplateMiddle => ok false
+  | parser.full.check_view.Tag.TemplateTail => ok false
+  | parser.full.check_view.Tag.TemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateSpan => ok false
+  | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+  | parser.full.check_view.Tag.TemplateLiteralType => ok false
+  | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+  | parser.full.check_view.Tag.ElementAccessExpression => ok false
+  | parser.full.check_view.Tag.CallExpression => ok false
+  | parser.full.check_view.Tag.NewExpression => ok false
+  | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+  | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+  | parser.full.check_view.Tag.NonNullExpression => ok false
+  | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+  | parser.full.check_view.Tag.OmittedExpression => ok false
+  | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+  | parser.full.check_view.Tag.TupleType => ok false
+  | parser.full.check_view.Tag.NamedTupleMember => ok false
+  | parser.full.check_view.Tag.OptionalType => ok false
+  | parser.full.check_view.Tag.RestType => ok false
+  | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+  | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+  | parser.full.check_view.Tag.HeritageClause => ok false
+  | parser.full.check_view.Tag.ClassDeclaration => ok false
+  | parser.full.check_view.Tag.ClassExpression => ok false
+  | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+  | parser.full.check_view.Tag.SemicolonClassElement => ok false
+  | parser.full.check_view.Tag.Constructor => ok false
+  | parser.full.check_view.Tag.PropertyDeclaration => ok false
+  | parser.full.check_view.Tag.AnyKeyword => ok false
+  | parser.full.check_view.Tag.UnknownKeyword => ok false
+  | parser.full.check_view.Tag.NumberKeyword => ok false
+  | parser.full.check_view.Tag.BigIntKeyword => ok false
+  | parser.full.check_view.Tag.SymbolKeyword => ok false
+  | parser.full.check_view.Tag.BooleanKeyword => ok false
+  | parser.full.check_view.Tag.UndefinedKeyword => ok false
+  | parser.full.check_view.Tag.NeverKeyword => ok false
+  | parser.full.check_view.Tag.ObjectKeyword => ok false
+  | parser.full.check_view.Tag.ThisType => ok false
+  | parser.full.check_view.Tag.LiteralType => ok false
+  | parser.full.check_view.Tag.ParenthesizedType => ok false
+  | parser.full.check_view.Tag.TypePredicate => ok false
+  | parser.full.check_view.Tag.AssertsKeyword => ok false
+  | parser.full.check_view.Tag.TypeReference => ok false
+  | parser.full.check_view.Tag.QualifiedName => ok false
+  | parser.full.check_view.Tag.TypeQuery => ok false
+  | parser.full.check_view.Tag.ImportType => ok false
+  | parser.full.check_view.Tag.ImportAttribute => ok false
+  | parser.full.check_view.Tag.ImportAttributes => ok false
+  | parser.full.check_view.Tag.UnionType => ok false
+  | parser.full.check_view.Tag.IntersectionType => ok false
+  | parser.full.check_view.Tag.ConditionalType => ok false
+  | parser.full.check_view.Tag.InferType => ok false
+  | parser.full.check_view.Tag.TypeParameter => ok false
+  | parser.full.check_view.Tag.FunctionType => ok false
+  | parser.full.check_view.Tag.ConstructorType => ok false
+  | parser.full.check_view.Tag.ArrayType => ok false
+  | parser.full.check_view.Tag.IndexedAccessType => ok false
+  | parser.full.check_view.Tag.TypeOperator => ok false
+  | parser.full.check_view.Tag.JSDocNullableType => ok false
+  | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+  | parser.full.check_view.Tag.JSDocAllType => ok false
+  | parser.full.check_view.Tag.JSDocUnknownType => ok false
+  | parser.full.check_view.Tag.JSDocOptionalType => ok false
+  | parser.full.check_view.Tag.JSDocVariadicType => ok false
+  | parser.full.check_view.Tag.JSDocFunctionType => ok false
+  | parser.full.check_view.Tag.JSDocNamepathType => ok false
+  | parser.full.check_view.Tag.FunctionDeclaration => ok false
+  | parser.full.check_view.Tag.FunctionExpression => ok false
+  | parser.full.check_view.Tag.MethodDeclaration => ok false
+  | parser.full.check_view.Tag.ArrowFunction => ok false
+  | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+  | parser.full.check_view.Tag.Parameter => ok false
+  | parser.full.check_view.Tag.Decorator => ok false
+  | parser.full.check_view.Tag.CallSignature => ok false
+  | parser.full.check_view.Tag.ConstructSignature => ok false
+  | parser.full.check_view.Tag.PropertySignature => ok false
+  | parser.full.check_view.Tag.MethodSignature => ok false
+  | parser.full.check_view.Tag.IndexSignature => ok false
+  | parser.full.check_view.Tag.GetAccessor => ok false
+  | parser.full.check_view.Tag.SetAccessor => ok false
+  | parser.full.check_view.Tag.TypeLiteral => ok false
+  | parser.full.check_view.Tag.MappedType => ok false
+  | parser.full.check_view.Tag.JsxElement => ok false
+  | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+  | parser.full.check_view.Tag.JsxOpeningElement => ok false
+  | parser.full.check_view.Tag.JsxClosingElement => ok false
+  | parser.full.check_view.Tag.JsxAttributes => ok false
+  | parser.full.check_view.Tag.JsxText => ok false
+  | parser.full.check_view.Tag.JsxNamespacedName => ok false
+  | parser.full.check_view.Tag.JsxAttribute => ok false
+  | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+  | parser.full.check_view.Tag.JsxExpression => ok false
+  | parser.full.check_view.Tag.JsxFragment => ok false
+  | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+  | parser.full.check_view.Tag.JsxClosingFragment => ok false
+  | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+  | parser.full.check_view.Tag.BinaryExpression => ok false
+  | parser.full.check_view.Tag.ConditionalExpression => ok false
+  | parser.full.check_view.Tag.ColonToken => ok false
+  | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+  | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+  | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+  | parser.full.check_view.Tag.AsExpression => ok false
+  | parser.full.check_view.Tag.SatisfiesExpression => ok false
+  | parser.full.check_view.Tag.DeleteExpression => ok false
+  | parser.full.check_view.Tag.TypeOfExpression => ok false
+  | parser.full.check_view.Tag.VoidExpression => ok false
+  | parser.full.check_view.Tag.AwaitExpression => ok false
+  | parser.full.check_view.Tag.YieldExpression => ok false
+  | parser.full.check_view.Tag.SpreadElement => ok false
+  | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+  | parser.full.check_view.Tag.ComputedPropertyName => ok false
+  | parser.full.check_view.Tag.PropertyAssignment => ok false
+  | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+  | parser.full.check_view.Tag.SpreadAssignment => ok false
+  | parser.full.check_view.Tag.ExclamationToken => ok false
+  | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+  | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+  | parser.full.check_view.Tag.BindingElement => ok false
+  | parser.full.check_view.Tag.DotDotDotToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+  | parser.full.check_view.Tag.AsteriskToken => ok false
+  | parser.full.check_view.Tag.SlashToken => ok false
+  | parser.full.check_view.Tag.PercentToken => ok false
+  | parser.full.check_view.Tag.PlusToken => ok false
+  | parser.full.check_view.Tag.MinusToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+    ok false
+  | parser.full.check_view.Tag.LessThanToken => ok false
+  | parser.full.check_view.Tag.GreaterThanToken => ok false
+  | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+  | parser.full.check_view.Tag.InKeyword => ok false
+  | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+  | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandToken => ok false
+  | parser.full.check_view.Tag.CaretToken => ok false
+  | parser.full.check_view.Tag.BarToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+  | parser.full.check_view.Tag.BarBarToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+  | parser.full.check_view.Tag.CommaToken => ok false
+  | parser.full.check_view.Tag.EqualsToken => ok false
+  | parser.full.check_view.Tag.PlusEqualsToken => ok false
+  | parser.full.check_view.Tag.MinusEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+  | parser.full.check_view.Tag.SlashEqualsToken => ok false
+  | parser.full.check_view.Tag.PercentEqualsToken => ok false
+  | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+  | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken =>
+    ok false
+  | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarEqualsToken => ok false
+  | parser.full.check_view.Tag.CaretEqualsToken => ok false
+  | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+  | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+  | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+
+/-- [seedbed_typescript::check::check_enum_member_check]:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 96:0-106:1 -/
+def check.check_enum_member_check
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => ok none
+  | some info =>
+    let b ← check.is_enum_member info.tag
+    if b
+    then
+      let o1 ← parser.full.check_view.child file node 0#usize 0#usize
+      match o1 with
+      | none => ok none
+      | some key =>
+        let o2 ← parser.full.check_view.header file key
+        match o2 with
+        | none => ok none
+        | some «name» =>
+          let b1 ← check.is_private_identifier «name».tag
+          if b1
+          then ok (some «name».span)
+          else ok none
+    else ok none
+
+/-- [seedbed_typescript::check::check_duplicate_jsx_attribute]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 121:4-127:1 -/
+@[rust_loop]
+def check.check_duplicate_jsx_attribute_loop
+  (src : Slice Std.U8) (arena : tree.Arena) (properties : tree.Items)
+  (best : Option Std.Usize) (i : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) check.CheckError)
+  := do
+  let i1 := alloc.vec.Vec.len properties.values
+  if i < i1
+  then
+    let r ← check.duplicate_at src arena properties i
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let best1 ← check.earlier best val
+      let i2 ← i + 1#usize
+      check.check_duplicate_jsx_attribute_loop src arena properties best1 i2
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option Std.Usize) (core.convert.FromSame check.CheckError) residual
+  else ok (core.result.Result.Ok best)
+partial_fixpoint
+
+/-- [seedbed_typescript::check::check_duplicate_jsx_attribute]:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 108:0-127:1 -/
+def check.check_duplicate_jsx_attribute
+  (src : Slice Std.U8) (arena : tree.Arena) (id : tree.NodeId) :
+  Result (core.result.Result (Option Std.Usize) check.CheckError)
+  := do
+  let o ← tree.Arena.node arena id
+  match o with
+  | none => ok (core.result.Result.Err check.CheckError.InvalidTree)
+  | some node =>
+    match node.kind with
+    | tree.NodeKind.Identifier => ok (core.result.Result.Ok none)
+    | tree.NodeKind.NumberKeyword => ok (core.result.Result.Ok none)
+    | tree.NodeKind.ThisKeyword => ok (core.result.Result.Ok none)
+    | tree.NodeKind.TypeReference _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.TypeParameter _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.Parameter _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.NumericLiteral => ok (core.result.Result.Ok none)
+    | tree.NodeKind.BigIntLiteral => ok (core.result.Result.Ok none)
+    | tree.NodeKind.StringLiteral => ok (core.result.Result.Ok none)
+    | tree.NodeKind.RegularExpressionLiteral => ok (core.result.Result.Ok none)
+    | tree.NodeKind.ParenthesizedExpression _ =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.SlashToken => ok (core.result.Result.Ok none)
+    | tree.NodeKind.GreaterThanGreaterThanToken =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.EqualsGreaterThanToken => ok (core.result.Result.Ok none)
+    | tree.NodeKind.BinaryExpression _ _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.PropertyAccessExpression _ _ =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.CallExpression _ _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.ArrowFunction _ _ _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.JsxSelfClosingElement _ _ _ =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.JsxAttributes properties =>
+      check.check_duplicate_jsx_attribute_loop src arena properties none
+        0#usize
+    | tree.NodeKind.JsxAttribute _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.JsxExpression _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.SourceFile _ _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.EndOfFileToken => ok (core.result.Result.Ok none)
+    | tree.NodeKind.VariableStatement _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.VariableDeclarationList _ _ =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.VariableDeclaration _ _ _ =>
+      ok (core.result.Result.Ok none)
+    | tree.NodeKind.ExpressionStatement _ => ok (core.result.Result.Ok none)
+    | tree.NodeKind.IfStatement _ _ _ => ok (core.result.Result.Ok none)
+
+/-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::of]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 182:4-188:5
+    Visibility: public -/
+def tree.children.Children.of
+  (parent : tree.NodeId) : Result tree.children.Children := do
+  ok { parent, field := 0#u8, index := 0#usize }
+
+/-- [seedbed_typescript::tree::walk::{seedbed_typescript::tree::walk::Walk}::enter]:
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 28:4-37:5 -/
+def tree.walk.Walk.enter
+  (self : tree.walk.Walk) (id : tree.NodeId) :
+  Result (tree.walk.Event × tree.walk.Walk)
+  := do
+  let frame ← tree.children.Children.of id
+  let i := alloc.vec.Vec.len self.path
+  let v ←
+    if self.live < i
+    then
+      do
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          tree.children.Children) self.path self.live
+      ok (index_mut_back frame)
+    else alloc.vec.Vec.push self.path frame
+  let i1 ← self.live + 1#usize
+  ok (tree.walk.Event.Enter id, { self with path := v, live := i1 })
+
+/-- [seedbed_typescript::tree::children::one]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 22:0-28:1 -/
+def tree.children.one
+  (id : tree.NodeId) (index : Std.Usize) : Result tree.children.Slot := do
+  if index = 0#usize
+  then ok (tree.children.Slot.Child id)
+  else ok tree.children.Slot.Skip
+
+/-- [seedbed_typescript::tree::children::triple]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 68:0-75:1 -/
+def tree.children.triple
+  (first : tree.NodeId) (second : tree.NodeId) (third : tree.NodeId)
+  (field : Std.U8) (i : Std.Usize) :
+  Result tree.children.Slot
+  := do
+  match field with
+  | 0#uscalar => tree.children.one first i
+  | 1#uscalar => tree.children.one second i
+  | 2#uscalar => tree.children.one third i
+  | _ => ok tree.children.Slot.End
+
+/-- [seedbed_typescript::tree::children::pair]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 60:0-66:1 -/
+def tree.children.pair
+  (first : tree.NodeId) (second : tree.NodeId) (field : Std.U8) (i : Std.Usize)
+  :
+  Result tree.children.Slot
+  := do
+  match field with
+  | 0#uscalar => tree.children.one first i
+  | 1#uscalar => tree.children.one second i
+  | _ => ok tree.children.Slot.End
+
+/-- [seedbed_typescript::tree::children::single]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 53:0-58:1 -/
+def tree.children.single
+  (value : tree.NodeId) (field : Std.U8) (i : Std.Usize) :
+  Result tree.children.Slot
+  := do
+  match field with
+  | 0#uscalar => tree.children.one value i
+  | _ => ok tree.children.Slot.End
+
+/-- [seedbed_typescript::tree::children::many]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 37:0-43:1 -/
+def tree.children.many
+  (items : tree.Items) (index : Std.Usize) : Result tree.children.Slot := do
+  let i := alloc.vec.Vec.len items.values
+  if index < i
+  then
+    let ni ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice tree.NodeId)
+        items.values index
+    ok (tree.children.Slot.Child ni)
+  else ok tree.children.Slot.Skip
+
+/-- [seedbed_typescript::tree::children::arguments]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 46:0-51:1 -/
+def tree.children.arguments
+  (items : Option tree.Items) (index : Std.Usize) :
+  Result tree.children.Slot
+  := do
+  match items with
+  | none => ok tree.children.Slot.Skip
+  | some items1 => tree.children.many items1 index
+
+/-- [seedbed_typescript::tree::children::optional]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 30:0-35:1 -/
+def tree.children.optional
+  (id : Option tree.NodeId) (index : Std.Usize) :
+  Result tree.children.Slot
+  := do
+  match id with
+  | none => ok tree.children.Slot.Skip
+  | some id1 => tree.children.one id1 index
+
+/-- [seedbed_typescript::tree::children::slot]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 77:0-178:1 -/
+def tree.children.slot
+  (kind : tree.NodeKind) (field : Std.U8) (i : Std.Usize) :
+  Result tree.children.Slot
+  := do
+  match kind with
+  | tree.NodeKind.Identifier => ok tree.children.Slot.End
+  | tree.NodeKind.NumberKeyword => ok tree.children.Slot.End
+  | tree.NodeKind.ThisKeyword => ok tree.children.Slot.End
+  | tree.NodeKind.TypeReference «name» args =>
+    match field with
+    | 0#uscalar => tree.children.one «name» i
+    | 1#uscalar => tree.children.arguments args i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.TypeParameter value => tree.children.single value field i
+  | tree.NodeKind.Parameter «name» annotation =>
+    match field with
+    | 0#uscalar => tree.children.one «name» i
+    | 1#uscalar => tree.children.optional annotation i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.NumericLiteral => ok tree.children.Slot.End
+  | tree.NodeKind.BigIntLiteral => ok tree.children.Slot.End
+  | tree.NodeKind.StringLiteral => ok tree.children.Slot.End
+  | tree.NodeKind.RegularExpressionLiteral => ok tree.children.Slot.End
+  | tree.NodeKind.ParenthesizedExpression value =>
+    tree.children.single value field i
+  | tree.NodeKind.SlashToken => ok tree.children.Slot.End
+  | tree.NodeKind.GreaterThanGreaterThanToken => ok tree.children.Slot.End
+  | tree.NodeKind.EqualsGreaterThanToken => ok tree.children.Slot.End
+  | tree.NodeKind.BinaryExpression lhs op rhs =>
+    tree.children.triple lhs op rhs field i
+  | tree.NodeKind.PropertyAccessExpression base «name» =>
+    tree.children.pair base «name» field i
+  | tree.NodeKind.CallExpression base types args =>
+    match field with
+    | 0#uscalar => tree.children.one base i
+    | 1#uscalar => tree.children.arguments types i
+    | 2#uscalar => tree.children.many args i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.ArrowFunction types params arrow body =>
+    match field with
+    | 0#uscalar => tree.children.many types i
+    | 1#uscalar => tree.children.many params i
+    | 2#uscalar => tree.children.one arrow i
+    | 3#uscalar => tree.children.one body i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.JsxSelfClosingElement tag_name types attrs =>
+    match field with
+    | 0#uscalar => tree.children.one tag_name i
+    | 1#uscalar => tree.children.arguments types i
+    | 2#uscalar => tree.children.one attrs i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.JsxAttributes properties =>
+    match field with
+    | 0#uscalar => tree.children.many properties i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.JsxAttribute «name» value =>
+    tree.children.pair «name» value field i
+  | tree.NodeKind.JsxExpression value => tree.children.single value field i
+  | tree.NodeKind.SourceFile statements end_of_file =>
+    match field with
+    | 0#uscalar => tree.children.many statements i
+    | 1#uscalar => tree.children.one end_of_file i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.EndOfFileToken => ok tree.children.Slot.End
+  | tree.NodeKind.VariableStatement value => tree.children.single value field i
+  | tree.NodeKind.VariableDeclarationList _ properties =>
+    match field with
+    | 0#uscalar => tree.children.many properties i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.VariableDeclaration «name» annotation initializer =>
+    match field with
+    | 0#uscalar => tree.children.one «name» i
+    | 1#uscalar => tree.children.optional annotation i
+    | 2#uscalar => tree.children.one initializer i
+    | _ => ok tree.children.Slot.End
+  | tree.NodeKind.ExpressionStatement value =>
+    tree.children.single value field i
+  | tree.NodeKind.IfStatement condition yes otherwise =>
+    match field with
+    | 0#uscalar => tree.children.one condition i
+    | 1#uscalar => tree.children.one yes i
+    | 2#uscalar => tree.children.optional otherwise i
+    | _ => ok tree.children.Slot.End
+
+/-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::next]: loop 0:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 194:12-209:5
+    Visibility: public -/
+@[rust_loop]
+def tree.children.Children.next_loop
+  (i : Std.Usize) (ni : tree.NodeId) (i1 : Std.U8) (node : tree.Node) :
+  Result ((core.result.Result (Option tree.NodeId) tree.children.WalkError) ×
+    tree.NodeId × Std.U8 × Std.Usize)
+  := do
+  let s ← tree.children.slot node.kind i1 i
+  match s with
+  | tree.children.Slot.Child id =>
+    if id >= ni
+    then
+      ok (core.result.Result.Err tree.children.WalkError.InvalidChild, ni, i1,
+        i)
+    else
+      let i2 ← i + 1#usize
+      ok (core.result.Result.Ok (some id), ni, i1, i2)
+  | tree.children.Slot.Skip =>
+    let i2 ← i1 + 1#u8
+    tree.children.Children.next_loop 0#usize ni i2 node
+  | tree.children.Slot.End => ok (core.result.Result.Ok none, ni, i1, i)
+partial_fixpoint
+
+/-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::next]:
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 190:4-209:5
+    Visibility: public -/
+def tree.children.Children.next
+  (self : tree.children.Children) (arena : tree.Arena) :
+  Result ((core.result.Result (Option tree.NodeId) tree.children.WalkError) ×
+    tree.children.Children)
+  := do
+  let o ← tree.Arena.node arena self.parent
+  match o with
+  | none =>
+    ok (core.result.Result.Err tree.children.WalkError.InvalidNode, self)
+  | some node =>
+    let (r, ni, i, i1) ←
+      tree.children.Children.next_loop self.index self.parent self.field node
+    ok (r, { parent := ni, field := i, index := i1 })
+
+/-- [seedbed_typescript::tree::walk::{seedbed_typescript::tree::walk::Walk}::next]:
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 39:4-59:5
+    Visibility: public -/
+def tree.walk.Walk.next
+  (self : tree.walk.Walk) (arena : tree.Arena) :
+  Result ((core.result.Result (Option tree.walk.Event) tree.children.WalkError)
+    × tree.walk.Walk)
+  := do
+  match self.start with
+  | none =>
+    if self.live = 0#usize
+    then ok (core.result.Result.Ok none, self)
+    else
+      let top ← self.live - 1#usize
+      let frame ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          tree.children.Children) self.path top
+      let (r, frame1) ← tree.children.Children.next frame arena
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | none =>
+          ok (core.result.Result.Ok (some (tree.walk.Event.Leave
+            frame1.parent)), { self with live := top })
+        | some id =>
+          let (_, index_mut_back) ←
+            alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+              tree.children.Children) self.path top
+          let v := index_mut_back frame1
+          let (e, self1) ← tree.walk.Walk.enter { self with path := v } id
+          ok (core.result.Result.Ok (some e), self1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option tree.walk.Event) (core.convert.FromSame
+            tree.children.WalkError) residual
+        ok (r1, self)
+  | some root =>
+    let o ← tree.Arena.node arena root
+    let b := core.option.Option.is_none o
+    if b
+    then ok (core.result.Result.Err tree.children.WalkError.InvalidNode, self)
+    else
+      let (e, self1) ← tree.walk.Walk.enter { self with start := none } root
+      ok (core.result.Result.Ok (some e), self1)
+
+/-- [seedbed_typescript::tree::walk::{seedbed_typescript::tree::walk::Walk}::from_root]:
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 20:4-26:5
+    Visibility: public -/
+def tree.walk.Walk.from_root (root : tree.NodeId) : Result tree.walk.Walk := do
+  ok
+    {
+      start := (some root),
+      path := (alloc.vec.Vec.new tree.children.Children),
+      live := 0#usize
+    }
+
+/-- [seedbed_typescript::check::check]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 132:4-147:1
+    Visibility: public -/
+@[rust_loop]
+def check.check_loop
+  (a : tree.Arena) (src : Slice Std.U8) (walk : tree.walk.Walk)
+  (best : Option Std.Usize) :
+  Result (core.result.Result Unit check.CheckError)
+  := do
+  let (r, walk1) ← tree.walk.Walk.next walk a
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none =>
+      match best with
+      | none => ok (core.result.Result.Ok ())
+      | some offset =>
+        ok (core.result.Result.Err (check.CheckError.DuplicateJsxAttribute
+          offset))
+    | some e =>
+      match e with
+      | tree.walk.Event.Enter id =>
+        let r1 ← check.check_duplicate_jsx_attribute src a id
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let best1 ← check.earlier best val
+          check.check_loop a src walk1 best1
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Unit (core.convert.FromSame check.CheckError) residual
+      | tree.walk.Event.Leave _ => check.check_loop a src walk1 best
+  | core.result.Result.Err _ =>
+    ok (core.result.Result.Err check.CheckError.InvalidTree)
+partial_fixpoint
+
+/-- [seedbed_typescript::check::check]:
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 129:0-147:1
+    Visibility: public -/
+def check.check
+  (src : Slice Std.U8) (file : tree.Tree) :
+  Result (core.result.Result Unit check.CheckError)
+  := do
+  let walk ← tree.walk.Walk.from_root file.root
+  check.check_loop file.arena src walk none
+
+/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 124:4-126:5
+    Visibility: public -/
+def tree.Arena.empty : Result tree.Arena := do
+  ok { nodes := (alloc.vec.Vec.new tree.Node) }
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::empty]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 20:4-25:5
+    Visibility: public -/
+def trace.Trace.empty : Result trace.Trace := do
+  ok { slots := (alloc.vec.Vec.new trace.Slot), live := 0#usize }
+
+/-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::empty]:
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 137:4-143:5
+    Visibility: public -/
+def parser.Parser.empty (mode : token.Mode) : Result parser.Parser := do
+  let t ← trace.Trace.empty
+  let a ← tree.Arena.empty
+  ok { mode, log := t, arena := a }
+
+/-- [seedbed_typescript::scanner::utf8::validate_utf8]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 26:4-33:1
+    Visibility: public -/
+@[rust_loop]
+def scanner.utf8.validate_utf8_loop
+  (pos : Std.Usize) (bytes : Slice Std.U8) :
+  Result (core.result.Result Unit error.LexError)
+  := do
+  let r ← scanner.utf8.scan_source_character bytes pos
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok (core.result.Result.Ok ())
+    | some step => scanner.utf8.validate_utf8_loop step.next bytes
+  | core.result.Result.Err error => ok (core.result.Result.Err error)
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::utf8::validate_utf8]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 25:0-33:1
+    Visibility: public -/
+@[reducible]
+def scanner.utf8.validate_utf8
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result Unit error.LexError)
+  := do
+  scanner.utf8.validate_utf8_loop pos bytes
+
+/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 128:4-135:5
+    Visibility: public -/
+def tree.Arena.push
+  (self : tree.Arena) (node : tree.Node) :
+  Result ((core.result.Result tree.NodeId error.ParseError) × tree.Arena)
+  := do
+  let index := alloc.vec.Vec.len self.nodes
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from index
+  match r with
+  | core.result.Result.Ok _ =>
+    let v ← alloc.vec.Vec.push self.nodes node
+    ok (core.result.Result.Ok index, { nodes := v })
+  | core.result.Result.Err _ =>
+    ok (core.result.Result.Err error.ParseError.TooLarge, self)
+
+/-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::node]:
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 145:4-148:5
+    Visibility: public -/
+def parser.Parser.node
+  (self : parser.Parser) (span : text.Span) (kind : tree.NodeKind) :
+  Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
+  := do
+  let (r, a) ← tree.Arena.push self.arena { span, kind }
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    ok (core.result.Result.Ok { id := val, span }, { self with arena := a })
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.Parsed (core.convert.FromSame error.ParseError) residual
+    ok (r1, { self with arena := a })
+
+/-- [seedbed_typescript::parser::keyword::keyword_width]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 22:0-33:1 -/
+def parser.keyword.keyword_width
+  (kind : tree.NodeKind) : Result Std.Usize := do
+  match kind with
+  | tree.NodeKind.Identifier => ok 0#usize
+  | tree.NodeKind.NumberKeyword => ok 6#usize
+  | tree.NodeKind.ThisKeyword => ok 0#usize
+  | tree.NodeKind.TypeReference _ _ => ok 0#usize
+  | tree.NodeKind.TypeParameter _ => ok 0#usize
+  | tree.NodeKind.Parameter _ _ => ok 0#usize
+  | tree.NodeKind.NumericLiteral => ok 0#usize
+  | tree.NodeKind.BigIntLiteral => ok 0#usize
+  | tree.NodeKind.StringLiteral => ok 0#usize
+  | tree.NodeKind.RegularExpressionLiteral => ok 0#usize
+  | tree.NodeKind.ParenthesizedExpression _ => ok 0#usize
+  | tree.NodeKind.SlashToken => ok 0#usize
+  | tree.NodeKind.GreaterThanGreaterThanToken => ok 0#usize
+  | tree.NodeKind.EqualsGreaterThanToken => ok 0#usize
+  | tree.NodeKind.BinaryExpression _ _ _ => ok 0#usize
+  | tree.NodeKind.PropertyAccessExpression _ _ => ok 0#usize
+  | tree.NodeKind.CallExpression _ _ _ => ok 0#usize
+  | tree.NodeKind.ArrowFunction _ _ _ _ => ok 0#usize
+  | tree.NodeKind.JsxSelfClosingElement _ _ _ => ok 0#usize
+  | tree.NodeKind.JsxAttributes _ => ok 0#usize
+  | tree.NodeKind.JsxAttribute _ _ => ok 0#usize
+  | tree.NodeKind.JsxExpression _ => ok 0#usize
+  | tree.NodeKind.SourceFile _ _ => ok 0#usize
+  | tree.NodeKind.EndOfFileToken => ok 0#usize
+  | tree.NodeKind.VariableStatement _ => ok 0#usize
+  | tree.NodeKind.VariableDeclarationList keyword _ =>
+    let b ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq keyword
+        token.TokenKind.KwConst
+    if b
+    then ok 5#usize
+    else ok 0#usize
+  | tree.NodeKind.VariableDeclaration _ _ _ => ok 0#usize
+  | tree.NodeKind.ExpressionStatement _ => ok 0#usize
+  | tree.NodeKind.IfStatement _ _ _ => ok 2#usize
+
+/-- [seedbed_typescript::parser::keyword::has_escape]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 9:4-20:1 -/
+@[rust_loop]
+def parser.keyword.has_escape_loop
+  (src : Slice Std.U8) (i : Std.Usize) (left : Std.Usize) : Result Bool := do
+  if left > 0#usize
+  then
+    let o ← source.read_byte src i
+    match o with
+    | none => ok false
+    | some step =>
+      if step.value = 92#u8
+      then ok true
+      else
+        let left1 ← left - 1#usize
+        parser.keyword.has_escape_loop src step.next left1
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::keyword::has_escape]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 6:0-20:1 -/
+@[reducible]
+def parser.keyword.has_escape
+  (src : Slice Std.U8) (pos : Std.Usize) (width : Std.Usize) :
+  Result Bool
+  := do
+  parser.keyword.has_escape_loop src pos width
+
+/-- [seedbed_typescript::parser::keyword::keyword_escape]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 35:0-42:1 -/
+def parser.keyword.keyword_escape
+  (src : Slice Std.U8) (arena : tree.Arena) (id : tree.NodeId) :
+  Result (Option Std.Usize)
+  := do
+  let o ← tree.Arena.node arena id
+  match o with
+  | none => ok none
+  | some node =>
+    let i ← parser.keyword.keyword_width node.kind
+    let b ← parser.keyword.has_escape src node.span.start i
+    if b
+    then ok (some node.span.start)
+    else ok none
+
+/-- [seedbed_typescript::parser::keyword::first_keyword_escape]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 49:4-59:5 -/
+@[rust_loop]
+def parser.keyword.first_keyword_escape_loop
+  (arena : tree.Arena) (src : Slice Std.U8) (walk : tree.walk.Walk) :
+  Result (Option Std.Usize)
+  := do
+  let (r, walk1) ← tree.walk.Walk.next walk arena
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok none
+    | some e =>
+      match e with
+      | tree.walk.Event.Enter id =>
+        let o1 ← parser.keyword.keyword_escape src arena id
+        match o1 with
+        | none => parser.keyword.first_keyword_escape_loop arena src walk1
+        | some _ => ok o1
+      | tree.walk.Event.Leave _ =>
+        parser.keyword.first_keyword_escape_loop arena src walk1
+  | core.result.Result.Err _ => ok none
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::keyword::first_keyword_escape]:
+    Source: 'crates/seedbed_typescript/src/parser/keyword.rs', lines 44:0-60:1 -/
+def parser.keyword.first_keyword_escape
+  (src : Slice Std.U8) (arena : tree.Arena) (root : tree.NodeId) :
+  Result (Option Std.Usize)
+  := do
+  let i := Slice.len src
+  let b ← parser.keyword.has_escape src 0#usize i
+  if b
+  then
+    let walk ← tree.walk.Walk.from_root root
+    parser.keyword.first_keyword_escape_loop arena src walk
+  else ok none
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::push_slot]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 47:4-58:5 -/
+def trace.Trace.push_slot
+  (self : trace.Trace) (item : trace.Slot) :
+  Result ((core.result.Result Unit error.ParseError) × trace.Trace)
+  := do
+  if self.live = core.num.Usize.MAX
+  then ok (core.result.Result.Err error.ParseError.TooLarge, self)
+  else
+    let i := alloc.vec.Vec.len self.slots
+    let v ←
+      if self.live < i
+      then
+        do
+        let (_, index_mut_back) ←
+          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+            trace.Slot) self.slots self.live
+        ok (index_mut_back item)
+      else alloc.vec.Vec.push self.slots item
+    let i1 ← self.live + 1#usize
+    ok (core.result.Result.Ok (), { slots := v, live := i1 })
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::push]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 38:4-45:5
+    Visibility: public -/
+def trace.Trace.push
+  (self : trace.Trace) (item : token.Token) :
+  Result ((core.result.Result Unit error.ParseError) × trace.Trace)
+  := do
+  trace.Trace.push_slot self
+    { token := item, left := false, imported := false, boundary := false }
+
 /-- [seedbed_typescript::parser::terminal]:
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 70:0-91:1
     Visibility: public -/
@@ -31277,7 +42793,7 @@ def parser.primary.permits_reference
   ok (¬ b)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 585:4-596:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 586:4-597:5
     Visibility: public -/
 def parser.full.Parser.push
   (self : parser.full.Parser) (node : parser.full.Node) :
@@ -41917,7 +53433,7 @@ def parser.driver.array.Spread.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Request}::fresh_assignment]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 149:4-153:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 150:4-154:5 -/
 def parser.full.Request.fresh_assignment
   (self : parser.full.Request) (pos : Std.Usize) :
   Result parser.full.Request
@@ -68664,7 +80180,7 @@ def parser.driver.jsx_key.spelling
   else ok false
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::NodeId}::before]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 160:4-162:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 161:4-163:5 -/
 def parser.full.NodeId.before
   (self : parser.full.NodeId) (other : parser.full.NodeId) : Result Bool := do
   ok (self < other)
@@ -89556,30 +101072,6 @@ def parser.full.check_stack.Stack.pop
         parser.full.check_stack.Frame) self.slots i
     ok (some f, { self with live := i })
 
-/-- [seedbed_typescript::parser::full::check_stack::{seedbed_typescript::parser::full::check_stack::Stack}::ancestor]:
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 61:4-66:5
-    Visibility: public -/
-def parser.full.check_stack.Stack.ancestor
-  (self : parser.full.check_stack.Stack) (distance : Std.Usize) :
-  Result (Option parser.full.check_stack.Frame)
-  := do
-  if distance >= self.live
-  then ok none
-  else
-    let i ← self.live - 1#usize
-    let i1 ← i - distance
-    let f ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-        parser.full.check_stack.Frame) self.slots i1
-    ok (some f)
-
-/-- [seedbed_typescript::parser::full::check_stack::{seedbed_typescript::parser::full::check_stack::Stack}::depth]:
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 69:4-71:5
-    Visibility: public -/
-def parser.full.check_stack.Stack.depth
-  (self : parser.full.check_stack.Stack) : Result Std.Usize := do
-  ok self.live
-
 /-- [seedbed_typescript::parser::full::check_stack::{impl core::clone::Clone for seedbed_typescript::parser::full::check_stack::Issue}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 74:9-74:14
     Visibility: public -/
@@ -89744,118 +101236,283 @@ def parser.full.check_view.Value.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.full.check_view.Value.Insts.CoreCloneClone
 }
 
-/-- [seedbed_typescript::parser::full::check_view::items]:
-    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 472:0-493:1
+/-- [seedbed_typescript::parser::full::checked::OPERATOR_COALESCING]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 12:0-12:42
     Visibility: public -/
-def parser.full.check_view.items
-  (file : parser.full.source_file.SourceFile)
-  (h : parser.full.check_stack.Handle) (slot : Std.Usize) :
-  Result (Option parser.full.check_view.ListMeta)
-  := do
-  let o ← parser.full.check_view.field file h slot
-  match o with
-  | none => ok none
-  | some f =>
-    match f.value with
-    | parser.full.check_view.Value.One _ => ok none
-    | parser.full.check_view.Value.Many o1 =>
-      match o1 with
-      | none => ok none
-      | some xs =>
-        let i := alloc.vec.Vec.len xs.values
-        ok (some
-          { span := xs.span, count := i, trailing_comma := xs.trailing_comma })
-    | parser.full.check_view.Value.Ambient xs =>
-      let i := alloc.vec.Vec.len xs.values
-      ok (some
-        { span := xs.span, count := i, trailing_comma := xs.trailing_comma })
-    | parser.full.check_view.Value.Singleton span _ =>
-      ok (some { span, count := 1#usize, trailing_comma := false })
-    | parser.full.check_view.Value.Token _ => ok none
-    | parser.full.check_view.Value.Flag _ => ok none
-    | parser.full.check_view.Value.Derived => ok none
+@[global_simps, irreducible]
+def parser.full.checked.OPERATOR_COALESCING : Std.Usize := 32#usize
 
-/-- [seedbed_typescript::parser::full::check_view::next]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 498:4-515:1
+/-- [seedbed_typescript::parser::full::checked::OPERATOR_OPTIONAL_TAG]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 13:0-13:44
     Visibility: public -/
-@[rust_loop]
-def parser.full.check_view.next_loop
-  (file : parser.full.source_file.SourceFile)
-  (parent : parser.full.check_stack.Handle)
-  (cursor : parser.full.check_stack.Cursor) :
-  Result (Option parser.full.check_stack.Edge)
-  := do
-  let o ← parser.full.check_view.field file parent cursor.slot
-  match o with
-  | none => ok none
-  | some f =>
-    let o1 ← parser.full.check_view.element f.value cursor.item
-    match o1 with
-    | none =>
-      let i ← cursor.slot + 1#usize
-      parser.full.check_view.next_loop file parent
-        { slot := i, item := 0#usize }
-    | some child =>
-      let i ← cursor.item + 1#usize
-      ok (some { child, role := f.role, rest := { cursor with item := i } })
-partial_fixpoint
+@[global_simps, irreducible]
+def parser.full.checked.OPERATOR_OPTIONAL_TAG : Std.Usize := 33#usize
 
-/-- [seedbed_typescript::parser::full::check_view::next]:
-    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 497:0-515:1
+/-- [seedbed_typescript::parser::full::checked::OPERATOR_DELETE_OPERAND]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 14:0-14:46
     Visibility: public -/
-@[reducible]
-def parser.full.check_view.next
-  (file : parser.full.source_file.SourceFile)
-  (parent : parser.full.check_stack.Handle)
-  (cursor : parser.full.check_stack.Cursor) :
-  Result (Option parser.full.check_stack.Edge)
-  := do
-  parser.full.check_view.next_loop file parent cursor
+@[global_simps, irreducible]
+def parser.full.checked.OPERATOR_DELETE_OPERAND : Std.Usize := 34#usize
+
+/-- [seedbed_typescript::parser::full::checked::OPERATOR_DELETE_PRIVATE]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 15:0-15:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.OPERATOR_DELETE_PRIVATE : Std.Usize := 35#usize
+
+/-- [seedbed_typescript::parser::full::checked::TUPLE_REQUIRED]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 16:0-16:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.TUPLE_REQUIRED : Std.Usize := 187#usize
+
+/-- [seedbed_typescript::parser::full::checked::TUPLE_REPEATED_REST]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 17:0-17:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.TUPLE_REPEATED_REST : Std.Usize := 188#usize
+
+/-- [seedbed_typescript::parser::full::checked::TUPLE_OPTIONAL_AFTER_REST]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 18:0-18:49
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.TUPLE_OPTIONAL_AFTER_REST : Std.Usize := 189#usize
+
+/-- [seedbed_typescript::parser::full::checked::TUPLE_OPTIONAL_REST]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 19:0-19:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.TUPLE_OPTIONAL_REST : Std.Usize := 190#usize
+
+/-- [seedbed_typescript::parser::full::checked::TUPLE_TRAILING_OPTIONAL]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 20:0-20:47
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.TUPLE_TRAILING_OPTIONAL : Std.Usize := 191#usize
+
+/-- [seedbed_typescript::parser::full::checked::TUPLE_MISPLACED_REST]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 21:0-21:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.TUPLE_MISPLACED_REST : Std.Usize := 192#usize
 
 /-- [seedbed_typescript::parser::full::checked::ENUM_MEMBER_PRIVATE_NAME]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 5:0-5:48
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 22:0-22:48
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ENUM_MEMBER_PRIVATE_NAME : Std.Usize := 328#usize
 
+/-- [seedbed_typescript::parser::full::checked::JSX_REPEATED_NAME]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 23:0-23:41
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.JSX_REPEATED_NAME : Std.Usize := 329#usize
+
+/-- [seedbed_typescript::parser::full::checked::JSX_EMPTY_ATTRIBUTE]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 24:0-24:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.JSX_EMPTY_ATTRIBUTE : Std.Usize := 330#usize
+
+/-- [seedbed_typescript::parser::full::checked::JSX_COMMA_EXPRESSION]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 25:0-25:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.JSX_COMMA_EXPRESSION : Std.Usize := 331#usize
+
+/-- [seedbed_typescript::parser::full::checked::ANGLE_ASSERTION]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 26:0-26:39
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.ANGLE_ASSERTION : Std.Usize := 332#usize
+
+/-- [seedbed_typescript::parser::full::checked::ANGLE_ARROW]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 27:0-27:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def parser.full.checked.ANGLE_ARROW : Std.Usize := 333#usize
+
 /-- [seedbed_typescript::parser::full::checked::{seedbed_typescript::parser::full::checked::Suite<'a>}::new]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 13:4-15:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 48:4-50:5
     Visibility: public -/
 def parser.full.checked.Suite.new
-  (_src : Slice Std.U8) (file : parser.full.source_file.SourceFile) :
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile) :
   Result parser.full.checked.Suite
   := do
-  ok { file }
+  ok { src, file }
+
+/-- [seedbed_typescript::parser::full::checked::pair]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 94:0-107:1 -/
+def parser.full.checked.pair
+  (priority : Std.Usize) (problem : Option parser.full.check_stack.Issue)
+  (separate : Option parser.full.check_stack.Issue) :
+  Result parser.full.checked.Pair
+  := do
+  match problem with
+  | none => ok { first := separate, second := none }
+  | some issue =>
+    if issue.priority < priority
+    then ok { first := problem, second := separate }
+    else ok { first := separate, second := problem }
+
+/-- [seedbed_typescript::parser::full::checked::index_candidates]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 109:0-112:1 -/
+def parser.full.checked.index_candidates
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result parser.full.checked.Pair
+  := do
+  let result ← check.index.check_index_check file node path
+  parser.full.checked.pair 202#usize result.problem result.comma
+
+/-- [seedbed_typescript::parser::full::checked::record]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 67:0-72:1 -/
+def parser.full.checked.record
+  (best : Option parser.full.check_stack.Issue) (priority : Std.Usize)
+  (result : Option text.Span) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  match result with
+  | none => ok best
+  | some span => parser.full.check_stack.earlier best (some { priority, span })
+
+/-- [seedbed_typescript::parser::full::checked::jsx]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 74:0-79:1 -/
+def parser.full.checked.jsx
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (best : Option parser.full.check_stack.Issue) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let hit ← check.dialect.check_jsx_check src file node
+  let best1 ←
+    parser.full.checked.record best parser.full.checked.JSX_REPEATED_NAME
+      hit.duplicate
+  let best2 ←
+    parser.full.checked.record best1 parser.full.checked.JSX_EMPTY_ATTRIBUTE
+      hit.empty
+  parser.full.checked.record best2 parser.full.checked.JSX_COMMA_EXPRESSION
+    hit.comma
 
 /-- [seedbed_typescript::parser::full::checked::evaluate]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 18:0-27:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 81:0-92:1 -/
 def parser.full.checked.evaluate
-  (file : parser.full.source_file.SourceFile)
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
   (best : Option parser.full.check_stack.Issue) :
   Result (Option parser.full.check_stack.Issue)
   := do
   let o ← check.check_enum_member_check file node
-  match o with
-  | none => ok best
-  | some span =>
-    parser.full.check_stack.earlier best (some
-      { priority := parser.full.checked.ENUM_MEMBER_PRIVATE_NAME, span })
+  let best1 ←
+    parser.full.checked.record best
+      parser.full.checked.ENUM_MEMBER_PRIVATE_NAME o
+  let best2 ← parser.full.checked.jsx src file node best1
+  let assertion ←
+    check.dialect.check_angle_check file node check.dialect.Angle.Assertion
+  let best3 ←
+    parser.full.checked.record best2 parser.full.checked.ANGLE_ASSERTION
+      assertion
+  let arrow ←
+    check.dialect.check_angle_check file node check.dialect.Angle.Arrow
+  parser.full.checked.record best3 parser.full.checked.ANGLE_ARROW arrow
+
+/-- [seedbed_typescript::parser::full::checked::{seedbed_typescript::parser::full::checked::Suite<'a>}::candidates]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 53:4-64:5
+    Visibility: public -/
+def parser.full.checked.Suite.candidates
+  (self : parser.full.checked.Suite) (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result parser.full.checked.Candidates
+  := do
+  let operators ←
+    check.operator.check_operator_check self.src self.file node path
+  let tuples ← check.tuple.check_tuple_check self.file node
+  let indices ← parser.full.checked.index_candidates self.file node path
+  let dialect ← parser.full.checked.evaluate self.src self.file node none
+  ok { operators, tuples, indices, dialect }
+
+/-- [seedbed_typescript::parser::full::checked::operators]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 114:0-119:1 -/
+def parser.full.checked.operators
+  (slots : check.operator.Slots) (best : Option parser.full.check_stack.Issue)
+  :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let best1 ←
+    parser.full.checked.record best parser.full.checked.OPERATOR_COALESCING
+      slots.coalescing
+  let best2 ←
+    parser.full.checked.record best1 parser.full.checked.OPERATOR_OPTIONAL_TAG
+      slots.optional_tag
+  let best3 ←
+    parser.full.checked.record best2
+      parser.full.checked.OPERATOR_DELETE_OPERAND slots.delete_operand
+  parser.full.checked.record best3 parser.full.checked.OPERATOR_DELETE_PRIVATE
+    slots.delete_private
+
+/-- [seedbed_typescript::parser::full::checked::tuples]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 121:0-128:1 -/
+def parser.full.checked.tuples
+  (hits : check.tuple.Hits) (best : Option parser.full.check_stack.Issue) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let best1 ←
+    parser.full.checked.record best parser.full.checked.TUPLE_REQUIRED
+      hits.required
+  let best2 ←
+    parser.full.checked.record best1 parser.full.checked.TUPLE_REPEATED_REST
+      hits.repeated
+  let best3 ←
+    parser.full.checked.record best2
+      parser.full.checked.TUPLE_OPTIONAL_AFTER_REST hits.after_rest
+  let best4 ←
+    parser.full.checked.record best3 parser.full.checked.TUPLE_OPTIONAL_REST
+      hits.optional_rest
+  let best5 ←
+    parser.full.checked.record best4
+      parser.full.checked.TUPLE_TRAILING_OPTIONAL hits.trailing
+  parser.full.checked.record best5 parser.full.checked.TUPLE_MISPLACED_REST
+    hits.misplaced
+
+/-- [seedbed_typescript::parser::full::checked::indices]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 130:0-133:1 -/
+def parser.full.checked.indices
+  (hits : parser.full.checked.Pair)
+  (best : Option parser.full.check_stack.Issue) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let best1 ← parser.full.check_stack.earlier best hits.first
+  parser.full.check_stack.earlier best1 hits.second
+
+/-- [seedbed_typescript::parser::full::checked::merge_local]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 136:0-141:1
+    Visibility: public -/
+def parser.full.checked.merge_local
+  (hits : parser.full.checked.Candidates)
+  (best : Option parser.full.check_stack.Issue) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let best1 ← parser.full.checked.operators hits.operators best
+  let best2 ← parser.full.checked.tuples hits.tuples best1
+  let best3 ← parser.full.checked.indices hits.indices best2
+  parser.full.check_stack.earlier best3 hits.dialect
 
 /-- [seedbed_typescript::parser::full::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::checked::Suite<'_0>}::visit]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 34:4-36:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 148:4-150:5
     Visibility: public -/
 def
   parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.visit
   (self : parser.full.checked.Suite) (node : parser.full.check_stack.Handle)
-  (_path : parser.full.check_stack.Stack)
+  (path : parser.full.check_stack.Stack)
   (best : Option parser.full.check_stack.Issue) :
   Result (Option parser.full.check_stack.Issue)
   := do
-  parser.full.checked.evaluate self.file node best
+  let c ← parser.full.checked.Suite.candidates self node path
+  parser.full.checked.merge_local c best
 
 /-- [seedbed_typescript::parser::full::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::checked::Suite<'_0>}::next]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 30:4-32:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 144:4-146:5
     Visibility: public -/
 def
   parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.next
@@ -89866,7 +101523,7 @@ def
   parser.full.check_view.next self.file parent cursor
 
 /-- Trait implementation: [seedbed_typescript::parser::full::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::checked::Suite<'_0>}]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 29:0-37:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 143:0-151:1 -/
 @[reducible]
 def parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
   : parser.full.check_stack.View parser.full.checked.Suite := {
@@ -89877,7 +101534,7 @@ def parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
 }
 
 /-- [seedbed_typescript::parser::full::checked::run]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 39:0-42:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 153:0-156:1
     Visibility: public -/
 def parser.full.checked.run
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
@@ -95631,7 +107288,7 @@ def parser.full.file_hints.candidates
     false)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 577:4-583:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 578:4-584:5
     Visibility: public -/
 def parser.full.Parser.empty
   (mode : token.Mode) : Result parser.full.Parser := do
@@ -95744,20 +107401,6 @@ def parser.full.file_hints.probe_type
       | error.ParseError.Exhausted => ok (core.result.Result.Err se)
       | error.ParseError.TooLarge => ok (core.result.Result.Err se)
     | parser.dispatch.StageError.Pending _ => ok (core.result.Result.Err se)
-
-/-- [seedbed_typescript::parser::full::file::{seedbed_typescript::parser::full::file::FileKind}::mode]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 24:4-29:5
-    Visibility: public -/
-def parser.full.file.FileKind.mode
-  (self : parser.full.file.FileKind) : Result token.Mode := do
-  match self with
-  | parser.full.file.FileKind.Ts => ok token.Mode.Ts
-  | parser.full.file.FileKind.Tsx => ok token.Mode.Tsx
-  | parser.full.file.FileKind.Mts => ok token.Mode.Ts
-  | parser.full.file.FileKind.Cts => ok token.Mode.Ts
-  | parser.full.file.FileKind.Dts => ok token.Mode.Ts
-  | parser.full.file.FileKind.Dmts => ok token.Mode.Ts
-  | parser.full.file.FileKind.Dcts => ok token.Mode.Ts
 
 /-- [seedbed_typescript::parser::full::file_hints::probe]:
     Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 107:0-116:1 -/
@@ -97598,7 +109241,7 @@ def parser.full.source_file.parse_source_file
   | core.result.Result.Err why => ok (core.result.Result.Err why)
 
 /-- [seedbed_typescript::parser::full::checked::read]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 50:0-60:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 164:0-174:1
     Visibility: public -/
 def parser.full.checked.read
   (src : Slice Std.U8) (kind : parser.full.file.FileKind) (depth : Std.Usize)
@@ -98595,7 +110238,7 @@ def parser.full.source_file.SourceFile.trace
   ok self.parser.log
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 74:9-74:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 75:9-75:14
     Visibility: public -/
 def parser.full.ClassMemberFlags.Insts.CoreCloneClone.clone
   (self : parser.full.ClassMemberFlags) :
@@ -98604,7 +110247,7 @@ def parser.full.ClassMemberFlags.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 74:9-74:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 75:9-75:14 -/
 @[reducible]
 def parser.full.ClassMemberFlags.Insts.CoreCloneClone : core.clone.Clone
   parser.full.ClassMemberFlags := {
@@ -98612,7 +110255,7 @@ def parser.full.ClassMemberFlags.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::ClassMemberFlags}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 74:16-74:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 75:16-75:20 -/
 @[reducible]
 def parser.full.ClassMemberFlags.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.ClassMemberFlags := {
@@ -98620,14 +110263,14 @@ def parser.full.ClassMemberFlags.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::JsxEntry}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 81:9-81:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 82:9-82:14
     Visibility: public -/
 def parser.full.JsxEntry.Insts.CoreCloneClone.clone
   (self : parser.full.JsxEntry) : Result parser.full.JsxEntry := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::JsxEntry}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 81:9-81:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 82:9-82:14 -/
 @[reducible]
 def parser.full.JsxEntry.Insts.CoreCloneClone : core.clone.Clone
   parser.full.JsxEntry := {
@@ -98635,7 +110278,7 @@ def parser.full.JsxEntry.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::JsxEntry}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 81:16-81:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 82:16-82:20 -/
 @[reducible]
 def parser.full.JsxEntry.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.JsxEntry := {
@@ -98643,14 +110286,14 @@ def parser.full.JsxEntry.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 90:9-90:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 91:9-91:14
     Visibility: public -/
 def parser.full.Context.Insts.CoreCloneClone.clone
   (self : parser.full.Context) : Result parser.full.Context := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 90:9-90:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 91:9-91:14 -/
 @[reducible]
 def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Context := {
@@ -98658,7 +110301,7 @@ def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 90:16-90:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 91:16-91:20 -/
 @[reducible]
 def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Context := {
@@ -98666,14 +110309,14 @@ def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 140:9-140:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 141:9-141:14
     Visibility: public -/
 def parser.full.Request.Insts.CoreCloneClone.clone
   (self : parser.full.Request) : Result parser.full.Request := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 140:9-140:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 141:9-141:14 -/
 @[reducible]
 def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Request := {
@@ -98681,7 +110324,7 @@ def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 140:16-140:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 141:16-141:20 -/
 @[reducible]
 def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Request := {
@@ -98689,14 +110332,14 @@ def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 156:9-156:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 157:9-157:14
     Visibility: public -/
 def parser.full.NodeId.Insts.CoreCloneClone.clone
   (self : parser.full.NodeId) : Result parser.full.NodeId := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 156:9-156:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 157:9-157:14 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
   parser.full.NodeId := {
@@ -98704,7 +110347,7 @@ def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 156:16-156:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 157:16-157:20 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.NodeId := {
@@ -98712,14 +110355,14 @@ def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ImportPhase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 171:9-171:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 172:9-172:14
     Visibility: public -/
 def parser.full.ImportPhase.Insts.CoreCloneClone.clone
   (self : parser.full.ImportPhase) : Result parser.full.ImportPhase := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ImportPhase}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 171:9-171:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 172:9-172:14 -/
 @[reducible]
 def parser.full.ImportPhase.Insts.CoreCloneClone : core.clone.Clone
   parser.full.ImportPhase := {
@@ -98727,7 +110370,7 @@ def parser.full.ImportPhase.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::ImportPhase}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 171:16-171:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 172:16-172:20 -/
 @[reducible]
 def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.ImportPhase := {
@@ -98735,14 +110378,14 @@ def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::TypeOperator}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 178:9-178:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 179:9-179:14
     Visibility: public -/
 def parser.full.TypeOperator.Insts.CoreCloneClone.clone
   (self : parser.full.TypeOperator) : Result parser.full.TypeOperator := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::TypeOperator}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 178:9-178:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 179:9-179:14 -/
 @[reducible]
 def parser.full.TypeOperator.Insts.CoreCloneClone : core.clone.Clone
   parser.full.TypeOperator := {
@@ -98750,7 +110393,7 @@ def parser.full.TypeOperator.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::TypeOperator}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 178:16-178:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 179:16-179:20 -/
 @[reducible]
 def parser.full.TypeOperator.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.TypeOperator := {
@@ -98758,7 +110401,7 @@ def parser.full.TypeOperator.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::DeclarationKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 205:9-205:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 206:9-206:14
     Visibility: public -/
 def parser.full.DeclarationKind.Insts.CoreCloneClone.clone
   (self : parser.full.DeclarationKind) :
@@ -98767,7 +110410,7 @@ def parser.full.DeclarationKind.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::DeclarationKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 205:9-205:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 206:9-206:14 -/
 @[reducible]
 def parser.full.DeclarationKind.Insts.CoreCloneClone : core.clone.Clone
   parser.full.DeclarationKind := {
@@ -98775,7 +110418,7 @@ def parser.full.DeclarationKind.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::DeclarationKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 205:16-205:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 206:16-206:20 -/
 @[reducible]
 def parser.full.DeclarationKind.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.DeclarationKind := {
@@ -98783,14 +110426,14 @@ def parser.full.DeclarationKind.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 563:9-563:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 564:9-564:14
     Visibility: public -/
 def parser.full.Parsed.Insts.CoreCloneClone.clone
   (self : parser.full.Parsed) : Result parser.full.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 563:9-563:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 564:9-564:14 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Parsed := {
@@ -98798,7 +110441,7 @@ def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 563:16-563:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 564:16-564:20 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Parsed := {
