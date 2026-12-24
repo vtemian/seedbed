@@ -330,3 +330,7 @@ flow/meta_check__3.tsx	tsx	meta_property.import	meta_check.defer_call	12:12
 flow/meta_check__4.tsx	tsx	meta_property.import	meta_check.defer_call	pass
 flow/meta_check__5.tsx	tsx	meta_property.new	meta_check.new_target	0:10
 flow/meta_check__6.tsx	tsx	meta_property.new	meta_check.new_target	pass
+flow/super_check__1.ts	ts	class_declaration.class	super_check.computed	11:16
+flow/super_check__2.ts	ts	class_declaration.class	super_check.computed	pass
+flow/super_check__1.tsx	tsx	class_declaration.class	super_check.computed	11:16
+flow/super_check__2.tsx	tsx	class_declaration.class	super_check.computed	pass
