@@ -1,5 +1,5 @@
 use super::binding_element::Head as Item;
-use super::{Frame, Reply, Step, failed};
+use super::{BindingFrame, Frame, Reply, Step, failed};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Parsed, Parser, Request};
@@ -17,7 +17,7 @@ pub(super) fn start(state: &Parser, inner: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::RestBinding),
         inner,
-        Frame::PropertyRest(inner, state.log.checkpoint()),
+        Frame::Bindings(BindingFrame::PropertyRest(inner, state.log.checkpoint())),
     )
 }
 
@@ -36,7 +36,10 @@ pub(super) fn after_rest(state: &Parser, q: Request, saved: usize, reply: Reply)
     Step::Call(
         Rule::Node(NodeRule::BindingIdentifier),
         child,
-        Frame::Shorthand(Head { child, saved, dots }, state.log.checkpoint()),
+        Frame::Bindings(BindingFrame::Shorthand(
+            Head { child, saved, dots },
+            state.log.checkpoint(),
+        )),
     )
 }
 
@@ -44,7 +47,7 @@ fn renamed(head: Head) -> Step {
     Step::Call(
         Rule::Node(NodeRule::PropertyName),
         head.child,
-        Frame::PropertyKey(head),
+        Frame::Bindings(BindingFrame::PropertyKey(head)),
     )
 }
 
@@ -56,13 +59,13 @@ fn init(head: &Head, property: Option<Parsed>, name: Parsed) -> Step {
             pos: name.span.stop,
             ..q
         },
-        Frame::BindingInit(Item {
+        Frame::Bindings(BindingFrame::BindingInit(Item {
             saved: head.saved,
             context: q.context,
             dots: head.dots,
             property,
             name,
-        }),
+        })),
     )
 }
 
@@ -124,7 +127,7 @@ pub(super) fn key(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> S
     Step::Call(
         Rule::Node(NodeRule::BindingName),
         Request { pos, ..head.child },
-        Frame::PropertyTarget(head, property, pos),
+        Frame::Bindings(BindingFrame::PropertyTarget(head, property, pos)),
     )
 }
 

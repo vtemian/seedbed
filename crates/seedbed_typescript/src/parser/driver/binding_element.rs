@@ -1,4 +1,4 @@
-use super::{Frame, Reply, Step, cursor, elision, failed, publish};
+use super::{BindingFrame, Frame, Reply, Step, cursor, elision, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
@@ -25,7 +25,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
         return Step::Call(
             Rule::Node(NodeRule::RestBinding),
             inner,
-            Frame::BindingRest(inner, state.log.checkpoint()),
+            Frame::Bindings(BindingFrame::BindingRest(inner, state.log.checkpoint())),
         );
     }
     elision(state, inner, item)
@@ -46,7 +46,7 @@ pub(super) fn after_rest(q: Request, saved: usize, reply: Reply) -> Step {
     Step::Call(
         Rule::Node(NodeRule::BindingName),
         child,
-        Frame::BindingName(child, saved, dots),
+        Frame::Bindings(BindingFrame::BindingName(child, saved, dots)),
     )
 }
 
@@ -64,13 +64,13 @@ pub(super) fn after_name(
                 pos: name.span.stop,
                 ..q
             },
-            Frame::BindingInit(Head {
+            Frame::Bindings(BindingFrame::BindingInit(Head {
                 saved,
                 context: q.context,
                 dots,
                 property: None,
                 name,
-            }),
+            })),
         ),
         Err(StageError::Pending(rule)) => {
             state.log.rewind(saved);

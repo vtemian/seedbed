@@ -442,7 +442,20 @@ fn resume_jsx(src: &[u8], state: &mut Parser, frame: JsxFrame, reply: Reply) -> 
     }
 }
 
+enum BindingFrame {
+    ArrayBinding(list::Head),
+    ObjectBinding(list::Head),
+    BindingRest(Request, usize),
+    BindingName(Request, usize, Option<Parsed>),
+    BindingInit(binding_element::Head),
+    PropertyRest(Request, usize),
+    Shorthand(binding_property::Head, usize),
+    PropertyKey(binding_property::Head),
+    PropertyTarget(binding_property::Head, Parsed, usize),
+}
+
 enum Frame {
+    Bindings(BindingFrame),
     Jsx(JsxFrame),
     Members(MemberFrame),
     Classes(ClassFrame),
@@ -471,23 +484,14 @@ enum Frame {
     Optional(chain::Work, optional::Branch),
     ConstructorMember(constructor::Head),
     ConstructorArguments(constructor::Head, Parsed),
-    ArrayBinding(list::Head),
     ArrayElements(list::Head),
     ArrayLiteral(array::Literal),
     Decorators(list::Head),
     Comma(comma::Owner, list::Head),
     SpreadOperand(array::Spread),
     AfterSpread(Request),
-    ObjectBinding(list::Head),
-    BindingRest(Request, usize),
-    BindingName(Request, usize, Option<Parsed>),
-    BindingInit(binding_element::Head),
     Bracket(key::Head),
     Group(atom::Head),
-    PropertyRest(Request, usize),
-    Shorthand(binding_property::Head, usize),
-    PropertyKey(binding_property::Head),
-    PropertyTarget(binding_property::Head, Parsed, usize),
     TemplateChild(Flavor, Context),
     TemplateSpans(Flavor, NodeId, list::Head),
     AfterYield(Request),
@@ -1302,8 +1306,35 @@ fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Repl
     }
 }
 
+fn resume_binding(src: &[u8], state: &mut Parser, frame: BindingFrame, reply: Reply) -> Step {
+    match frame {
+        BindingFrame::ArrayBinding(head) => {
+            array_binding::after_element(src, state, head, reply, Owner::Binding)
+        }
+        BindingFrame::ObjectBinding(head) => {
+            object_binding::after_property(src, state, head, reply)
+        }
+        BindingFrame::BindingRest(q, saved) => binding_element::after_rest(q, saved, reply),
+        BindingFrame::BindingName(q, saved, dots) => {
+            binding_element::after_name(state, q, saved, dots, reply)
+        }
+        BindingFrame::BindingInit(head) => binding_element::finish(state, &head, reply),
+        BindingFrame::PropertyRest(q, saved) => {
+            binding_property::after_rest(state, q, saved, reply)
+        }
+        BindingFrame::Shorthand(head, dots) => {
+            binding_property::shorthand(src, state, head, dots, reply)
+        }
+        BindingFrame::PropertyKey(head) => binding_property::key(src, state, head, reply),
+        BindingFrame::PropertyTarget(head, key, pos) => {
+            binding_property::target(state, &head, key, pos, reply)
+        }
+    }
+}
+
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
+        Frame::Bindings(kind) => resume_binding(src, state, kind, reply),
         Frame::Classes(kind) => resume_class(src, state, kind, reply),
         Frame::Parameters(kind) => resume_parameter(src, state, kind, reply),
         Frame::Jsx(kind) => resume_jsx(src, state, kind, reply),
@@ -1347,9 +1378,6 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::ConstructorArguments(head, ctor) => {
             constructor::after_arguments(state, head, ctor, reply)
         }
-        Frame::ArrayBinding(head) => {
-            array_binding::after_element(src, state, head, reply, Owner::Binding)
-        }
         Frame::ArrayElements(head) => {
             array_binding::after_element(src, state, head, reply, Owner::Elements)
         }
@@ -1358,18 +1386,6 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Comma(owner, head) => comma::after_item(src, state, owner, head, reply),
         Frame::SpreadOperand(head) => array::after_spread(state, head, reply),
         Frame::AfterSpread(inner) => after_spread_choice(inner, reply),
-        Frame::ObjectBinding(head) => object_binding::after_property(src, state, head, reply),
-        Frame::BindingRest(q, saved) => binding_element::after_rest(q, saved, reply),
-        Frame::BindingName(q, saved, dots) => {
-            binding_element::after_name(state, q, saved, dots, reply)
-        }
-        Frame::BindingInit(head) => binding_element::finish(state, &head, reply),
-        Frame::PropertyRest(q, saved) => binding_property::after_rest(state, q, saved, reply),
-        Frame::Shorthand(head, dots) => binding_property::shorthand(src, state, head, dots, reply),
-        Frame::PropertyKey(head) => binding_property::key(src, state, head, reply),
-        Frame::PropertyTarget(head, key, pos) => {
-            binding_property::target(state, &head, key, pos, reply)
-        }
         Frame::Bracket(head) => key::finish(src, state, &head, reply),
         Frame::Group(head) => atom::finish(src, state, &head, reply),
         Frame::TemplateChild(flavor, context) => {

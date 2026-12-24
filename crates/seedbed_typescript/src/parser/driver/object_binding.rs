@@ -1,5 +1,5 @@
 use super::list::{self, Head};
-use super::{Frame, Reply, Step, cursor, failed, publish};
+use super::{BindingFrame, Frame, Reply, Step, cursor, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parser, Request};
@@ -20,7 +20,7 @@ fn property(head: Head) -> Step {
     Step::Call(
         Rule::Node(NodeRule::BindingProperty),
         child,
-        Frame::ObjectBinding(head),
+        Frame::Bindings(BindingFrame::ObjectBinding(head)),
     )
 }
 
