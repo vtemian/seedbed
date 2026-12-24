@@ -149,6 +149,15 @@ fn node_by_id(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<
 }
 
 fn items_json(src: &[u8], state: &full::Parser, items: &full::Items) -> io::Result<String> {
+    items_with_flags(src, state, items, false)
+}
+
+fn items_with_flags(
+    src: &[u8],
+    state: &full::Parser,
+    items: &full::Items,
+    ambient: bool,
+) -> io::Result<String> {
     let Span { start, stop } = items.span;
     if start > stop || stop > src.len() {
         return Err(io::Error::other("invalid full list span"));
@@ -158,7 +167,8 @@ fn items_json(src: &[u8], state: &full::Parser, items: &full::Items) -> io::Resu
         if !values.is_empty() {
             values.push(',');
         }
-        values.push_str(&node_by_id(src, state, id)?);
+        let value = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+        values.push_str(&node_with_flags(src, state, value, ambient)?);
     }
     let trailing = items.trailing_comma;
     Ok(format!(
@@ -1020,6 +1030,15 @@ fn label_fields(src: &[u8], state: &full::Parser, id: Option<full::NodeId>) -> i
 }
 
 fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<String> {
+    node_with_flags(src, state, node, false)
+}
+
+fn node_with_flags(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+    ambient: bool,
+) -> io::Result<String> {
     let Span { start, stop } = node.span;
     if start > stop || stop > src.len() {
         return Err(io::Error::other("invalid full node span"));
@@ -1038,8 +1057,10 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
     } else {
         None
     };
+    let mut context = node.context;
+    context.ambient |= ambient;
     let flags = flags(
-        node.context,
+        context,
         matches!(node.kind, full::Kind::Optional(..)),
         declaration,
     );
@@ -1351,10 +1372,75 @@ fn object_tail(src: &[u8], state: &full::Parser, tail: &full::ObjectBody) -> io:
     ))
 }
 
+fn class_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    let (inner, items) = if let full::Kind::ModifiedClassMember(mods, id) = &node.kind {
+        let child = state.node(*id).ok_or(io::ErrorKind::InvalidData)?;
+        (child, Some(mods))
+    } else {
+        (node, None)
+    };
+    if let full::Kind::IndexSignature(ps, result) = &inner.kind {
+        return index_fields(src, state, items, ps, *result);
+    }
+    let named = matches!(
+        inner.kind,
+        full::Kind::PropertyDeclaration { .. } | full::Kind::MethodDeclaration(..)
+    );
+    let mods = if let Some(items) = items {
+        let declared = named
+            && items.values.iter().any(|id| {
+                state
+                    .node(*id)
+                    .is_some_and(|n| matches!(n.kind, full::Kind::Modifier(TokenKind::KwDeclare)))
+            });
+        items_with_flags(src, state, items, declared)?
+    } else {
+        "null".to_owned()
+    };
+    let (label, tail) = if let full::Kind::ClassStaticBlockDeclaration(body) = &inner.kind {
+        let body = node_by_id(src, state, *body)?;
+        ("ClassStaticBlockDeclaration", format!(r#"["body",{body}]"#))
+    } else if let full::Kind::Constructor(tail) = &inner.kind {
+        ("Constructor", object_tail(src, state, tail)?)
+    } else if let full::Kind::PropertyDeclaration {
+        name,
+        question,
+        bang,
+        ty,
+        init,
+    } = &inner.kind
+    {
+        let name = node_by_id(src, state, *name)?;
+        let q = object_token("QuestionToken", *question, inner.context);
+        let b = optional_node(src, state, *bang)?;
+        let ty = optional_node(src, state, *ty)?;
+        let value = optional_node(src, state, *init)?;
+        let fields = format!(
+            r#"["name",{name}],["questionToken",{q}],["exclamationToken",{b}],["type",{ty}],["initializer",{value}]"#
+        );
+        ("PropertyDeclaration", fields)
+    } else if matches!(
+        inner.kind,
+        full::Kind::ValueGetter(..)
+            | full::Kind::ValueSetter(..)
+            | full::Kind::MethodDeclaration(..)
+    ) {
+        return object_fields(src, state, inner, Some(mods));
+    } else {
+        return Err(io::Error::other("expected a class element"));
+    };
+    Ok((label, format!(r#"["modifiers",{mods}],{tail}"#)))
+}
+
 fn object_fields(
     src: &[u8],
     state: &full::Parser,
     node: &full::Node,
+    outer: Option<String>,
 ) -> io::Result<(&'static str, String)> {
     let ctx = node.context;
     if let full::Kind::ValueGetter(ms, key, body) | full::Kind::ValueSetter(ms, key, body) =
@@ -1365,7 +1451,10 @@ fn object_fields(
         } else {
             "SetAccessor"
         };
-        let mods = object_items(src, state, ms.as_ref())?;
+        let mods = match outer {
+            Some(mods) => mods,
+            None => object_items(src, state, ms.as_ref())?,
+        };
         let name = node_by_id(src, state, *key)?;
         let tail = object_tail(src, state, body)?;
         return Ok((
@@ -1397,7 +1486,10 @@ fn object_fields(
         } else {
             return Err(io::Error::other("expected an object property"));
         };
-    let mods = object_items(src, state, mods.as_ref())?;
+    let mods = match outer {
+        Some(mods) => mods,
+        None => object_items(src, state, mods.as_ref())?,
+    };
     let name = node_by_id(src, state, field.name)?;
     let q = object_token("QuestionToken", field.question, ctx);
     let b = object_token("ExclamationToken", field.bang, ctx);
@@ -1482,6 +1574,30 @@ fn alias_fields(
     let fields =
         format!(r#"["modifiers",null],["name",{name}],["typeParameters",{types}],["type",{ty}]"#);
     Ok(("TypeAliasDeclaration", fields))
+}
+
+fn class_definition_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let (label, mods, id, params, clauses, body) =
+        if let full::Kind::ClassDeclaration(id, ts, cs, ms) = kind {
+            ("ClassDeclaration", None, id, ts, cs, ms)
+        } else if let full::Kind::ClassExpression(front, id, ts, cs, ms) = kind {
+            ("ClassExpression", front.as_ref(), id, ts, cs, ms)
+        } else {
+            return Err(io::Error::other("expected a class definition"));
+        };
+    let modifiers = object_items(src, state, mods)?;
+    let name = optional_node(src, state, *id)?;
+    let types = object_items(src, state, params.as_ref())?;
+    let bases = object_items(src, state, clauses.as_ref())?;
+    let members = items_json(src, state, body)?;
+    let fields = format!(
+        r#"["modifiers",{modifiers}],["name",{name}],["typeParameters",{types}],["heritageClauses",{bases}],["members",{members}]"#
+    );
+    Ok((label, fields))
 }
 
 fn interface_fields(
@@ -2069,6 +2185,9 @@ fn node_fields(
         | full::Kind::MethodSignature(..) | full::Kind::PropertySignature(..)
         | full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..) => member_fields(src, state, &node.kind),
         full::Kind::CallSignature(..) | full::Kind::ConstructSignature(..) => anonymous_signature_fields(src, state, &node.kind),
+        full::Kind::ClassDeclaration(..) | full::Kind::ClassExpression(..) => {
+            class_definition_fields(src, state, &node.kind)
+        }
         full::Kind::TypeAliasDeclaration(..) | full::Kind::InterfaceDeclaration(..)
         | full::Kind::EnumDeclaration(..) | full::Kind::EnumMember(..)
         | full::Kind::HeritageClause(..) => declaration_fields(src, state, &node.kind),
@@ -2076,7 +2195,11 @@ fn node_fields(
         | full::Kind::ShorthandPropertyAssignment(..)
         | full::Kind::ValueGetter(..)
         | full::Kind::ValueSetter(..)
-        | full::Kind::MethodDeclaration(..) => object_fields(src, state, node),
+        | full::Kind::MethodDeclaration(..) => object_fields(src, state, node, None),
+        full::Kind::ClassStaticBlockDeclaration(..) | full::Kind::Constructor(..)
+        | full::Kind::PropertyDeclaration { .. } | full::Kind::ModifiedClassMember(..) => {
+            class_fields(src, state, node)
+        }
         full::Kind::FunctionDeclaration(..) | full::Kind::FunctionExpression(..) => {
             function_fields(src, state, node)
         }
@@ -2242,6 +2365,11 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "type_operator" => NodeRule::TypeOperator,
         "index_signature" => NodeRule::IndexSignature,
         "call_signature" => NodeRule::CallSignature,
+        "class_element" => NodeRule::ClassElement,
+        "constructor_declaration" => NodeRule::ConstructorDeclaration,
+        "static_block" => NodeRule::StaticBlock,
+        "property_declaration" => NodeRule::PropertyDeclaration,
+        "auto_accessor" => NodeRule::AutoAccessor,
         "get_accessor" => NodeRule::GetAccessor,
         "set_accessor" => NodeRule::SetAccessor,
         "method_declaration" => NodeRule::MethodDeclaration,
@@ -2252,6 +2380,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "postfix_type" => NodeRule::PostfixType,
         "heritage_element" => NodeRule::HeritageElement,
         "heritage_clause" => NodeRule::HeritageClause,
+        "class_declaration" => NodeRule::ClassDeclaration,
+        "class_expression" => NodeRule::ClassExpression,
         "interface_declaration" => NodeRule::InterfaceDeclaration,
         "enum_declaration" => NodeRule::EnumDeclaration,
         "enum_member" => NodeRule::EnumMember,
@@ -2476,8 +2606,6 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("jsdoc_parameter_type")
     } else if matches!(target, Rule::Node(NodeRule::ExportedDeclaration)) {
         Ok("exported_declaration")
-    } else if matches!(target, Rule::Node(NodeRule::ClassExpression)) {
-        Ok("class_expression")
     } else {
         Err(io::Error::other("unexpected pending rule"))
     }
@@ -2495,6 +2623,14 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 64),
         "property_list" => (Rule::Items(ItemsRule::PropertyList), 64),
         "arguments" => (Rule::Delimited(Arguments), 64),
+        "class_body" => (
+            Rule::Delimited(seedbed_typescript::DelimitedRule::ClassBody),
+            64,
+        ),
+        "class_body_shallow" => (
+            Rule::Delimited(seedbed_typescript::DelimitedRule::ClassBody),
+            1,
+        ),
         "type_parameters" => (Rule::Delimited(TypeParameters), 64),
         "type_parameters_shallow" => (Rule::Delimited(TypeParameters), 1),
         "jsdoc_parameters" => (Rule::Delimited(JsdocParameters), 64),
@@ -2639,6 +2775,11 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::TypeOperator
                 | NodeRule::IndexSignature
                 | NodeRule::CallSignature
+                | NodeRule::ClassElement
+                | NodeRule::ConstructorDeclaration
+                | NodeRule::StaticBlock
+                | NodeRule::PropertyDeclaration
+                | NodeRule::AutoAccessor
                 | NodeRule::GetAccessor
                 | NodeRule::SetAccessor
                 | NodeRule::MethodDeclaration
@@ -2649,6 +2790,8 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::PostfixType
                 | NodeRule::HeritageElement
                 | NodeRule::HeritageClause
+                | NodeRule::ClassDeclaration
+                | NodeRule::ClassExpression
                 | NodeRule::InterfaceDeclaration
                 | NodeRule::EnumDeclaration
                 | NodeRule::EnumMember
@@ -2704,6 +2847,7 @@ fn incremental_rule(rule: Rule) -> bool {
             | Rule::Delimited(
                 Arguments
                     | JsdocParameters
+                    | seedbed_typescript::DelimitedRule::ClassBody
                     | seedbed_typescript::DelimitedRule::IndexParameters
                     | ParameterList
                     | ParenthesizedHead
