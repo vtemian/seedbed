@@ -171,6 +171,10 @@ angles/angle_list__1.ts	ts	type_parameters.list	angle_list.empty_parameters	7:19
 angles/angle_list__2.ts	ts	type_parameters.list	angle_list.empty_parameters	pass
 angles/angle_list__3.tsx	tsx	type_parameters.list	angle_list.empty_parameters	7:19
 angles/angle_list__4.tsx	tsx	type_parameters.list	angle_list.empty_parameters	pass
+angles/angle_list__5.ts	ts	type_arguments_in_expression.list	angle_list.empty_arguments	1:3
+angles/angle_list__6.ts	ts	type_arguments_in_expression.list	angle_list.empty_arguments	pass
+angles/angle_list__7.tsx	tsx	type_arguments_in_expression.list	angle_list.empty_arguments	1:3
+angles/angle_list__8.tsx	tsx	type_arguments_in_expression.list	angle_list.empty_arguments	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
