@@ -13,7 +13,7 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
     (isExtends : Bool) {depth : Nat} (hc : head.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     finish t head isExtends ⦃ next u => Delivers src depth (nodePost src s
       (Initial.prependReply first (Full.heritageFinish isExtends src.spec
         ctx head.start.val items))) next u ⦄ := by
@@ -37,6 +37,6 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
   · exact Delivers.done ⟨ext.trans bigger, Or.inl size⟩
   apply Delivers.done
   refine ⟨ext.trans bigger, _, _, _, rfl, ⟨item, rfl, rel⟩, ?_⟩
-  simp [same, ht, Initial.Derivation.append]
+  simp [same, ht]
 
 end seedbed_typescript.parser.driver.heritage_clause
