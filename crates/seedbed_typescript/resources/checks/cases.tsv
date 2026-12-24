@@ -1,4 +1,8 @@
 path	mode	alternative	check	expected
+type_context/type_context__1.ts	ts	type_alias_declaration.alias	type_context.mapped_member	24:29
+type_context/type_context__2.ts	ts	type_alias_declaration.alias	type_context.mapped_member	pass
+type_context/type_context__3.tsx	tsx	type_alias_declaration.alias	type_context.mapped_member	24:29
+type_context/type_context__4.tsx	tsx	type_alias_declaration.alias	type_context.mapped_member	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
