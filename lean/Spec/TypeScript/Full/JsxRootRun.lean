@@ -28,14 +28,14 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat}
 
 theorem jsxRootUpdate_committed : jsxRootUpdate src ctx pos call ≠ .fail .miss := by
   unfold jsxRootUpdate jsxRootResult
-  dsimp only [↓reduceIte]
+  simp only [↓reduceIte]
   cases jsxRootRead (ctx.enter (.jsx .expression)) call pos with
   | fail why => cases why <;> simp [cutReply, markReply]
   | hit v q tr =>
-    simp only [cutReply]
-    split
-    · simp [markReply]
-    split <;> simp [markReply]
+    simp only [cutReply, Context.enter_mode]
+    cases scan src q .normal ctx.mode with
+    | error => simp [markReply]
+    | ok t => cases h : (t.kind == .less) <;> simp [h, markReply]
 
 theorem jsxRootUpdate_first (other : Reply Node) :
     choiceReply (jsxRootUpdate src ctx pos call) other = jsxRootUpdate src ctx pos call := by
@@ -47,7 +47,8 @@ theorem jsxRootUpdate_eval (mode : ctx.mode = .tsx)
     (ahead : eval src call ctx pos jsxAhead = .hit () pos {}) :
     eval src call ctx pos jsxUpdate = jsxRootUpdate src ctx pos call := by
   rw [jsxUpdate, eval_tag, ite_eq_left (by simp [enabled, Rule.alts, group, mode])]
-  rw [eval, eval, eval, ahead, eval, eval_cut, jsxRoot_result]
+  rw [eval, eval, eval, ahead]
+  simp only [eval_seq, eval_cut, jsxRoot_result, bindReply]
   unfold jsxRootUpdate jsxRootResult jsxRootRead
   simp only [↓reduceIte, Context.enter_mode]
   cases cutReply pos (choiceReply (call .jsx_fragment (ctx.enter (.jsx .expression)) pos)
