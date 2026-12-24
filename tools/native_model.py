@@ -5025,6 +5025,45 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
           witnesses=("any_joined.result", "any_joined.ensures.model"), evidence=facts)
 
 
+def string_pieces(target):
+    def link_piece(name, model, proof, facts, label="model"):
+        paths(target, "parser/string", name, pattern_signature(name), "StringPieces", model, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label=label)
+
+    formatted = "parse_fstring_replacement_field"
+    interpolation = "parse_tstring_replacement_field"
+    nested = "parse_tstring_format_spec_replacement_field"
+    seen = "grind only (known.at.ensures.value, known.if-not-at.is)"
+    entered = ("-in_err-found", "-else-found", "-in_err-found-2", "-in_err-found-3", "-then-not-at-2", "")
+    opening = dict.fromkeys(entered, f"(λ away. absurd (away ({seen})))")
+    opening["-then-not-at"] = "(λ _. grind default_tactic)"
+    for name, model, proof in (
+        (formatted, "Formatted", "formatted_field_start"),
+        (interpolation, "Interpolation", "interpolation_start"),
+        (nested, "Nested", "nested_field_start"),
+    ):
+        link_piece(name, model, proof, native_choices.descending(opening), "opening")
+
+    def guarded(cases):
+        return {key: f"(λ ready. {term})" for key, term in native_choices.descending(cases).items()}
+
+    budget = "(ready known.in_ok-budget.field-0 (grind default_tactic))"
+    constant = f"""inl ({seen}, (grind only (known.at.ensures.bound, known.if-not-at.is),
+            known.add_constant.ensures.model))"""
+    missing = f"inr ({seen}, (grind default_tactic))"
+    test = "grind only (known.at.ensures.value, known.if-at.is)"
+    for kind, field, spec in (("f", formatted, formatted), ("t", interpolation, nested)):
+        start = f"(known.{field}-found.ensures.opening {budget}).0"
+        cases = choice_evidence(field, constant, start)
+        cases["-then-not-at"] = choice_evidence(field, missing, start)[""]
+        link_piece(f"parse_{kind}string_middle", kind.upper() + "Middle", f"{kind}_middle_model", guarded(cases))
+        cases = {
+            "-then-at": f"inl ({test}, (known.at.ensures.bound known.if-at.is, known.add_constant.ensures.model))",
+            "": f"inr ({test}, (known.{spec}.ensures.opening {budget}).0)",
+        }
+        link_piece(f"parse_{kind}string_format_spec", kind.upper() + "Format", f"{kind}_format_model", guarded(cases))
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7522,7 +7561,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
-               "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry",
+               "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7706,6 +7745,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     first_constant(target)
     concatenate_constants(target)
     joined_parts(target)
+    string_pieces(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

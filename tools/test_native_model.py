@@ -3716,6 +3716,31 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.any_joined.ensures.model"), 5)
         self.assertEqual(proof.count("known.concatenate_constants.ensures.model"), 1)
 
+    def test_string_middle_and_format_spec_use_opposite_field_priorities(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.string_pieces(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        for kind in ("f", "t"):
+            field = f"parse_{kind}string_replacement_field"
+            spec = field if kind == "f" else "parse_tstring_format_spec_replacement_field"
+            middle = f"parse_{kind}string_middle-returns"
+            format_spec = f"parse_{kind}string_format_spec-returns"
+
+            def body(rule):
+                return proof.split(rule + "-clause-model known =", 1)[1].split("\n\n", 1)[0]
+
+            self.assertIn(f"known.{field}-found.ensures.opening", body(middle))
+            self.assertIn("known.add_constant.ensures.model", body(middle))
+            self.assertNotIn("known.add_constant", body(middle + "-in-Some"))
+            self.assertIn("known.add_constant.ensures.model", body(format_spec + "-then-at"))
+            self.assertIn(f"known.{spec}.ensures.opening", body(format_spec))
+            self.assertNotIn(f"known.{spec}.ensures.opening", body(format_spec + "-then-at"))
+        self.assertEqual(proof.count("replacement_field-returns-then-not-at-clause-opening known ="), 3)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

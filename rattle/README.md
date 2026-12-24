@@ -2872,6 +2872,12 @@ opener. Under the same condition for formatted strings, `string_part`
 propagates the error or retries `parse_string` in the returned state.
 A successful retry requires a plain `String` token.
 
+`linked/StringPieces.antt` compares the middle and format rules of
+f-strings and t-strings when no replacement field can open at the
+remaining depth. A middle rule tries the field before the literal
+token. A format rule checks the literal first. A t-string format
+uses the nested replacement rule on a miss.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

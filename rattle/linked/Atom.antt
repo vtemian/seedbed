@@ -80,7 +80,7 @@ pub add_literal : (k : model.LiteralKind) (xs : List ℕ) (old new : Parser) (i 
 unfolding Literal
 add_literal k xs old new i d r h src s p b bytes same pos budget = h.1 h.0 s k p same refl pos
 
-abbrev constant : model.LiteralKind → Plan
+abbrev pub constant : model.LiteralKind → Plan
 constant k = (λ src s p d. add-constant s k p, LiteralCase k, add_literal k)
 
 abbrev NumberCase : Evidence
