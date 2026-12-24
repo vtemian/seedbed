@@ -120,5 +120,6 @@ line, and the rule reports the first.
 
 ### listen-statement
 
-The reference has no shape for `LISTEN`, which the definition lists.
+The reference has no shape for `LISTEN`, which the definition lists. The rule takes it in upper case
+and as the whole statement.
 `await connection.execute(f"LISTEN {channel}")`

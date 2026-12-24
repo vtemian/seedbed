@@ -247,7 +247,7 @@ def later_string_on_the_line(difference: Difference) -> bool:
     return difference.only_in == "reference" and difference.message in ordered[1:]
 
 
-LISTENED = re.compile(r"""SQL text ['"]listen\s""", re.IGNORECASE)
+LISTENED = re.compile(r"""SQL text ['"]LISTEN\s""")
 
 
 def listen_statement(difference: Difference) -> bool:

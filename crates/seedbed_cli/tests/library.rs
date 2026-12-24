@@ -208,7 +208,7 @@ mod tests {
         let before = fs::read_to_string(root.join("seedbed/baseline.json")).expect("written");
         let part = ran(&root, &[&WHOLE], &["check", "a.py"]);
         assert_eq!(part.status, Status::Clean);
-        assert!(part.err.contains("project rules"));
+        assert!(part.err.contains("project checks"));
         let after = fs::read_to_string(root.join("seedbed/baseline.json")).expect("written");
         assert_eq!(before, after);
     }
@@ -316,13 +316,13 @@ mod tests {
         let notes = checked
             .err
             .lines()
-            .filter(|line| line.contains("project rules are skipped"))
+            .filter(|line| line.contains("project checks are skipped"))
             .count();
         assert_eq!(notes, 1, "{}", checked.err);
         for arguments in [&["survey"][..], &["baseline", "--force"]] {
             let said = ran(&root, &rules, arguments);
             assert!(
-                said.err.contains("project rules are skipped"),
+                said.err.contains("project checks are skipped"),
                 "{arguments:?}: {}",
                 said.err
             );

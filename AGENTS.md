@@ -830,6 +830,11 @@ fn is_control(kind: &NodeKind) -> bool {
   so on the error stream, keeps their baseline counts and does not report their allow entries as
   stale. `baseline` does not record them then. A run over named paths that together name every
   root is a full run, not a partial one.
+- `Check::FileAndProject { file, project }` is one rule with a part for each, as `process-starts`.
+  The file part always runs. The project part runs when a `Check::Project` would, and reports only
+  with `push_path` on paths that are not Python files, such as `pyproject.toml`. When it is
+  skipped, the counts of those paths are kept, and only allow entries about a file that was read
+  are reported as stale. `baseline` records what the file part found.
 - A `ProjectContext` holds the parsed `files`, the `config` and the project's `root`, from which
   `ModuleRoots::new(root, config)` names modules.
 - `exempt_roles` is the only way to leave files out. `Diagnostics` drops a finding in such a file, so

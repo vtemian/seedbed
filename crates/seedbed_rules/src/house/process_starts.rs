@@ -28,7 +28,10 @@ pub(crate) const PROCESS_STARTS: Rule = Rule {
     advice: "start the process in a module listed in owners.processes and import that",
     origin: Origin::House,
     exempt_roles: &[Role::Test, Role::Script, Role::Migration],
-    check: Check::Project(check),
+    check: Check::FileAndProject {
+        file: check_file,
+        project: check_owners,
+    },
 };
 
 struct Start {
@@ -36,14 +39,8 @@ struct Start {
     name: String,
 }
 
-fn check(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
-    let owners = &project.config.owners.processes;
-    for file in &project.files {
-        if !owners.iter().any(|owner| owner.covers(file.place.path)) {
-            check_file(file, found);
-        }
-    }
-    for owner in owners {
+fn check_owners(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
+    for owner in &project.config.owners.processes {
         if !exists(project, owner) {
             let message = format!(
                 "owners.processes names `{}`, which covers nothing; delete the entry",
@@ -66,6 +63,10 @@ fn exists(project: &ProjectContext<'_>, owner: &PathPattern) -> bool {
 }
 
 fn check_file(file: &FileContext<'_>, found: &mut Diagnostics) {
+    let owners = &file.config.owners.processes;
+    if owners.iter().any(|owner| owner.covers(file.place.path)) {
+        return;
+    }
     let aliases = os_aliases(file);
     let mut starts = Vec::new();
     let mut launched = Vec::new();

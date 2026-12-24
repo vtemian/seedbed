@@ -80,9 +80,22 @@ fn is_read(file: &FileContext<'_>, node: NodeId, context: ExprContext) -> bool {
 }
 
 fn is_named(file: &FileContext<'_>, node: NodeId, path: &str) -> bool {
-    file.semantic
-        .qualified_name(file.ast, Place::file(node))
-        .is_some_and(|name| name.is(path))
+    may_spell(file, node, path)
+        && file
+            .semantic
+            .qualified_name(file.ast, Place::file(node))
+            .is_some_and(|name| name.is(path))
+}
+
+fn may_spell(file: &FileContext<'_>, node: NodeId, path: &str) -> bool {
+    let mut node = node;
+    for _ in path.split('.') {
+        let NodeKind::Expr(Expr::Attribute { value, .. }) = file.ast.kind(node) else {
+            return true;
+        };
+        node = *value;
+    }
+    false
 }
 
 fn reads_by_getattr(file: &FileContext<'_>, accessor: &str, func: NodeId, args: NodeList) -> bool {

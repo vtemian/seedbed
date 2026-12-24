@@ -57,9 +57,19 @@ fn selects(text: &str) -> bool {
     let Some(rest) = after(text, "SELECT") else {
         return false;
     };
-    let listed = rest.strip_prefix('*').or_else(|| columns(rest));
+    selects_from(rest) || after(rest, "DISTINCT").is_some_and(selects_from) || selects_bare(rest)
+}
+
+fn selects_from(text: &str) -> bool {
+    let listed = text.strip_prefix('*').or_else(|| columns(text));
     let from = listed.and_then(spaced);
-    from.is_some_and(|from| whole(from, "FROM").is_some()) || selects_bare(rest)
+    from.is_some_and(|from| whole(from, "FROM").is_some()) || selects_star(text)
+}
+
+fn selects_star(text: &str) -> bool {
+    text.strip_prefix('*').is_some_and(|rest| {
+        rest.is_empty() || rest.starts_with(|next| is_space(next) || matches!(next, ',' | ';'))
+    })
 }
 
 fn columns(text: &str) -> Option<&str> {
@@ -93,10 +103,8 @@ fn selects_bare(text: &str) -> bool {
                 .iter()
                 .any(|word| whole(rest, word).is_some());
     }
-    let digits = text.trim_start_matches(char::is_numeric);
-    let number = (digits.len() < text.len()).then_some(digits);
-    let rest = text.strip_prefix('*').or(number);
-    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(is_space))
+    let rest = text.trim_start_matches(char::is_numeric);
+    rest.len() < text.len() && (rest.is_empty() || rest.starts_with(is_space))
 }
 
 fn updates(text: &str) -> bool {
@@ -123,9 +131,11 @@ fn defines(text: &str) -> bool {
 }
 
 fn listens(text: &str) -> bool {
-    let Some(rest) = after(text, "LISTEN") else {
+    let Some(rest) = text.strip_prefix("LISTEN").and_then(spaced) else {
         return false;
     };
-    let tail = rest.trim_start_matches(|next| !is_space(next));
-    tail.len() < rest.len() && tail.trim_start_matches(is_space).is_empty()
+    let statement = rest.trim_end_matches(is_space);
+    let channel = statement.strip_suffix(';').unwrap_or(statement);
+    let channel = channel.trim_end_matches(is_space);
+    !channel.is_empty() && !channel.contains(is_space)
 }

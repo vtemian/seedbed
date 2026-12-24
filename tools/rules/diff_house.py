@@ -74,17 +74,6 @@ def survey(root: Path) -> list[dict]:
     return [json.loads(line) for line in output([str(SEEDBED), "survey", "--format", "json"], root).splitlines()]
 
 
-def survey_without(root: Path, refused: set[str]) -> list[dict]:
-    config = root / "pyproject.toml"
-    written = config.read_text()
-    excluded = json.dumps(sorted(f"/{path}" for path in refused))
-    config.write_text(written.replace("[tool.seedbed]\n", f"[tool.seedbed]\nexclude = {excluded}\n", 1))
-    try:
-        return survey(root)
-    finally:
-        config.write_text(written)
-
-
 def load(name: str, root: Path, wanted: list[str]) -> Tree:
     roles: dict[str, str] = {}
     exempt: dict[str, frozenset[str]] = {}
@@ -96,10 +85,8 @@ def load(name: str, root: Path, wanted: list[str]) -> Tree:
             exempt[subject] = frozenset(detail.split(",")) - {""}
     rows = survey(root)
     refused = [(row["path"], row["line"], row["message"]) for row in rows if row["rule"] == SYNTAX_ERROR]
-    if refused:
-        rows = survey_without(root, {path for path, _, _ in refused})
     found: dict[str, list[Row]] = {rule: [] for rule in exempt if rule != SYNTAX_ERROR}
-    for row in rows:
+    for row in (row for row in rows if row["rule"] != SYNTAX_ERROR):
         found[row["rule"]].append((row["path"], row["line"], row["message"]))
     return Tree(name, root, roles, exempt, found, refused, wanted)
 

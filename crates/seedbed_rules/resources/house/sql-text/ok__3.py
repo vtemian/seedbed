@@ -1,0 +1,7 @@
+a = "Listen carefully"
+b = "listen jobs"
+c = "Listen carefully;"
+d = "LISTEN to this now"
+e = "Select *all* that apply"
+f = "Select distinct options"
+g = "LISTEN ;"
