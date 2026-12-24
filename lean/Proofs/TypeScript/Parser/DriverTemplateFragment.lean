@@ -42,14 +42,14 @@ def recordFragment (t : full.Parser) (f : Flavor) (ctx : Initial.Context)
     let next ← failed e
     ok (next, u)
 
-theorem recordFragment_spec {src : Slice U8} {s t : full.Parser} {f : Flavor} {ctx : Initial.Context}
+theorem recordFragment_spec {src : reader.Input} {s t : full.Parser} {f : Flavor} {ctx : Initial.Context}
     {p : full.Parsed} {x : token.Token} {k : full.Kind} {depth : Nat} {value lit : Full.Node}
     {first : Initial.Derivation} {marks : List Initial.Mark}
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (rel : full.NodeRel (specSource src) t p value p.span.stop.val)
+    (rel : full.NodeRel src.spec t p value p.span.stop.val)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
     (lo : p.span.stop.val ≤ x.span.stop.val)
-    (hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+    (hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       ⟨x.span, full.project ctx, k⟩ = some lit) (hs : lit.span = specSpan x.span) :
     recordFragment t f ctx p x k ⦃ next u => Delivers src depth (nodePost src s
       (Initial.prependReply first (.hit (Full.Node.templateSpan f.target ctx value lit)

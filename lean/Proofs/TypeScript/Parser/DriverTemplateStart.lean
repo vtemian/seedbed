@@ -35,9 +35,9 @@ private def openingStep (s : full.Parser) (q : full.Request) (f : Flavor)
       let next ← failed .Miss
       ok (next, s)
 
-private theorem start_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem start_eq (src : reader.Input) (s : full.Parser) (q : full.Request)
     (f : Flavor) (item : core.result.Result token.Token error.LexError)
-    (hs : scanner.scan src q.pos f.goal s.mode = ok item) :
+    (hs : reader.scan src q.pos f.goal s.mode = ok item) :
     start src s q f = openingStep s q f item := by
   cases item with
   | Err e =>
@@ -52,19 +52,19 @@ private theorem start_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
         Flavor.target, Full.TemplateTarget.allowsLiteral, lit, head, ↓reduceIte,
         Bool.false_eq_true, true_and, false_and, and_false, trace.Trace.checkpoint] <;> rfl
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Flavor)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : Flavor)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (on : Full.driverRules (rule.decode (.Node f.rule)) = true) :
     start src s q f ⦃ next t => Delivers src (q.depth.val + 1) (fun v out =>
-      dispatch.StagePost (EntryRel (specSource src) q.pos.val (rule.decode (.Node f.rule))) s v out
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
+      dispatch.StagePost (EntryRel src.spec q.pos.val (rule.decode (.Node f.rule))) s v out
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec (q.depth.val + 1)
           (rule.decode (.Node f.rule)) ctx q.pos.val)) next t ⦄ := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src q.pos f.goal s.mode)
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src q.pos f.goal s.mode)
   rw [← hm] at hs
   rw [start_eq src s q f item eq]
   refine WP.spec_mono (P₀ := fun pair => Delivers src (q.depth.val + 1) (nodePost src s
-    (nodeRun (specSource src) (q.depth.val + 1) f.rule ctx q.pos.val)) pair.1 pair.2) ?_
+    (nodeRun src.spec (q.depth.val + 1) f.rule ctx q.pos.val)) pair.1 pair.2) ?_
     (fun _ result => result.mono fun _ _ post => (post_template f).mpr post)
   rw [run_template f q.depth.val on, Full.templateReply, ← hs]
   cases item with
@@ -73,11 +73,11 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Fl
     apply Delivers.done
     exact ⟨.refl h, rfl⟩
   | Ok x =>
-    have bounds := primary.scanned_bounds (x := x) hs.symm
+    have bounds := reader.scanned_bounds (x := x) hs.symm
     simp only [openingStep, specScan, show (specToken x).kind = specTokenKind x.kind by rfl]
     by_cases lit : f.target.allowsLiteral = true ∧ specTokenKind x.kind = .noSubstitutionTemplateLiteral
     · simp only [ite_eq_left lit, hc]
-      have decode : full.decodeNode (specSource src) (full.decode (specSource src) s.nodes.val)
+      have decode : full.decodeNode src.spec (full.decode src.spec s.nodes.val)
           ⟨x.span, full.project ctx, .NoSubstitutionTemplateLiteral⟩ =
           some (Full.Node.inContext ctx (specSpan x.span) .noSubstitutionTemplateLiteral
             Full.templateFields) := by
@@ -104,7 +104,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Fl
       apply Delivers.done
       exact ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left head]
-    have decode : full.decodeNode (specSource src) (full.decode (specSource src) s.nodes.val)
+    have decode : full.decodeNode src.spec (full.decode src.spec s.nodes.val)
         ⟨x.span, q.context, .TemplateHead⟩ =
         some (Full.Node.inContext ctx (specSpan x.span) .templateHead Full.templateFields) := by
       rw [full.decodeNode, ite_eq_left bounds, hc]
@@ -128,14 +128,14 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Fl
       have stop : x.span.stop.val = p.span.stop.val := congrArg Span.stop spansEq
       let spans : list.Head := ⟨s.log.live, p.span.start, q.depth, q.context,
         ⟨⟨p.span.stop, p.span.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
-      have valid : spans.Valid (specSource src) t (Full.emptyArrayItems x.span.stop.val) := by
+      have valid : spans.Valid src.spec t (Full.emptyArrayItems x.span.stop.val) := by
         rw [stop]
-        exact list.Head.Valid.initial (specSource src) t s.log.live p.span.start q.depth
+        exact list.Head.Valid.initial src.spec t s.log.live p.span.start q.depth
           q.context p.span.stop (by rw [← left, ← stop]; exact bounds.1)
           (by rw [← stop]; exact bounds.2)
       have rest := rest_spec src s t f p.id spans ctx (specToken x)
         (Full.emptyArrayItems x.span.stop.val) {tokens := [specToken x]}
-        q.depth.val ((specSource src).length - x.span.stop.val + 1)
+        q.depth.val (src.spec.bytes.length - x.span.stop.val + 1)
         h h32 ih hm hc rfl rfl ext valid left rfl rel.2.2 tokens (Nat.lt_succ_self _)
       simp only [list.begin_eq, next_span_eq, Std.bind_ok, WP.spec_ok]
       exact rest.mono fun _ _ result => dispatch.StagePost.tagged result

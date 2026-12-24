@@ -6,20 +6,20 @@ namespace seedbed_typescript.parser.driver.template
 
 open Spec.TypeScript
 
-theorem rest_spec (src : Slice U8) (s t : full.Parser) (f : Flavor) (head : full.NodeId)
+theorem rest_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (head : full.NodeId)
     (spans : list.Head) (ctx : Initial.Context) (opening : Token) (items : Initial.Items Full.Node)
     (first : Initial.Derivation) (depth fuel : Nat)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)
     (hm : ctx.mode = specMode s.mode) (hc : spans.context = full.project ctx)
     (hd : spans.depth.val = depth) (saved : spans.saved = s.log.live)
-    (ext : full.Extends s t) (valid : spans.Valid (specSource src) t items)
+    (ext : full.Extends s t) (valid : spans.Valid src.spec t items)
     (hs : opening.span.start = spans.start.val) (hi : opening.span.stop = items.span.start)
-    (means : full.Means (specSource src) t head
+    (means : full.Means src.spec t head
       (Full.Node.inContext ctx opening.span .templateHead Full.templateFields))
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - items.span.stop < fuel) :
+    (bound : src.spec.bytes.length - items.span.stop < fuel) :
     Delivers src (depth + 1) (nodePost src s (Initial.prependReply first
-      (Full.templateRest f.target ctx opening items (nodeRun (specSource src) depth f.spanRule ctx) fuel)))
+      (Full.templateRest f.target ctx opening items (nodeRun src.spec depth f.spanRule ctx) fuel)))
       (.Call (.Node f.spanRule) ⟨spans.items.span.stop, spans.depth, spans.context⟩
         (.TemplateSpans f head spans)) t := by
   induction fuel generalizing t spans items first with
@@ -27,15 +27,15 @@ theorem rest_spec (src : Slice U8) (s t : full.Parser) (f : Flavor) (head : full
   | succ fuel recur =>
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have cursor : items.span.stop = spans.items.span.stop.val := congrArg Span.stop valid.rel.span
-    have le : items.span.stop ≤ (specSource src).length := by rw [cursor]; exact valid.rel.bounds.2
-    have progress : Full.ArrayProgress (specSource src)
-        (nodeRun (specSource src) depth f.spanRule ctx) := spanProgress f
+    have le : items.span.stop ≤ src.spec.bytes.length := by rw [cursor]; exact valid.rel.bounds.2
+    have progress : Full.ArrayProgress src.spec
+        (nodeRun src.spec depth f.spanRule ctx) := spanProgress f
     rw [Full.templateRest_succ progress le fuel]
     let q : full.Request := ⟨spans.items.span.stop, spans.depth, spans.context⟩
     apply Delivers.call (Nat.lt_succ_of_le hd.le)
       (ih t q (.Node f.spanRule) ctx hd mode (by cases f <;> exact hc) ext.2.1)
     intro r u stage
-    have post := (post_span (src := specSource src) (d := spans.depth.val)
+    have post := (post_span (src := src.spec) (d := spans.depth.val)
       (pos := spans.items.span.stop.val) (ctx := ctx) f).mp stage
     rw [hd, ← cursor] at post
     obtain ⟨more, reply⟩ := post

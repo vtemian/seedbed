@@ -22,9 +22,9 @@ private def scanned (t : full.Parser) (f : Flavor) (ctx : Initial.Context)
       let next ← failed (.SyntaxError p.stop)
       ok (next, t)
 
-private theorem continuation_eq (src : Slice U8) (t : full.Parser) (f : Flavor)
+private theorem continuation_eq (src : reader.Input) (t : full.Parser) (f : Flavor)
     (ctx : Initial.Context) (p : cursor.Read) (item : core.result.Result token.Token error.LexError)
-    (hs : scanner.scan src p.stop f.continuationGoal t.mode = ok item) :
+    (hs : reader.scan src p.stop f.continuationGoal t.mode = ok item) :
     continuation src t f (full.project ctx) p = scanned t f ctx p item := by
   cases item with
   | Err e =>
@@ -36,18 +36,18 @@ private theorem continuation_eq (src : Slice U8) (t : full.Parser) (f : Flavor)
         show specTokenKind .TemplateMiddle = .templateMiddle by rfl,
         show specTokenKind .TemplateTail = .templateTail by rfl] <;> rfl
 
-theorem continuation_spec (src : Slice U8) (s t : full.Parser) (f : Flavor) (ctx : Initial.Context)
+theorem continuation_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (ctx : Initial.Context)
     (p : cursor.Read) (value : Full.Node) (first : Initial.Derivation) (depth : Nat)
     (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max)
-    (ext : full.Extends s t) (rel : full.NodeRel (specSource src) t p.node value p.node.span.stop.val)
+    (ext : full.Extends s t) (rel : full.NodeRel src.spec t p.node value p.node.span.stop.val)
     (gap : p.node.span.stop.val ≤ p.stop.val)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     continuation src t f (full.project ctx) p ⦃ next u => Delivers src depth (nodePost src s
-      (Initial.prependReply first (Full.templateSpanEnd (specSource src) ctx
+      (Initial.prependReply first (Full.templateSpanEnd src.spec ctx
         (rule.decode (.Node f.spanRule)) f.target (specGoal f.continuationGoal) value p.stop.val)))
       next u ⦄ := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec
-    (scanner.scan_correct src p.stop f.continuationGoal t.mode)
+    (reader.scan_doc_spec src p.stop f.continuationGoal t.mode)
   rw [← hm] at hs
   rw [continuation_eq src t f ctx p item eq, Full.templateSpanEnd, ← hs]
   cases item with
@@ -56,8 +56,8 @@ theorem continuation_spec (src : Slice U8) (s t : full.Parser) (f : Flavor) (ctx
     apply Delivers.done
     exact ⟨ext, rfl⟩
   | Ok x =>
-    have bounds := primary.scanned_bounds (x := x) hs.symm
-    have lo := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
+    have bounds := reader.scanned_bounds (x := x) hs.symm
+    have lo := (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
     simp only [scanned, specScan, show (specToken x).kind = specTokenKind x.kind by rfl]
     by_cases mid : specTokenKind x.kind = .templateMiddle
     · simp only [ite_eq_left mid]

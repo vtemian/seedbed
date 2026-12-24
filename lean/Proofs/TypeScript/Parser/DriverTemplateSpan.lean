@@ -5,13 +5,13 @@ namespace seedbed_typescript.parser.driver.template
 
 open Spec.TypeScript
 
-theorem after_child_spec (src : Slice U8) (s t : full.Parser) (f : Flavor) (ctx : Initial.Context)
+theorem after_child_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (ctx : Initial.Context)
     (pos depth : Nat) (r : Reply) (answer : Initial.Reply Full.Node)
     (hm : ctx.mode = specMode s.mode) (h32 : U32.max < Usize.max)
     (advance : ∀ {v stop tr}, answer = .hit v stop tr → pos ≤ stop)
-    (post : dispatch.StagePost (dispatch.CursorValue (specSource src) pos) s r t answer) :
+    (post : dispatch.StagePost (dispatch.CursorValue src.spec pos) s r t answer) :
     after_child src t f (full.project ctx) r ⦃ next u => Delivers src depth (nodePost src s
-      (Full.templateSpanReply (specSource src) ctx pos (rule.decode (.Node f.spanRule)) f.target
+      (Full.templateSpanReply src.spec ctx pos (rule.decode (.Node f.spanRule)) f.target
         (specGoal f.continuationGoal) answer)) next u ⦄ := by
   obtain ⟨ext, result⟩ := post
   cases r with
@@ -36,20 +36,20 @@ theorem after_child_spec (src : Slice U8) (s t : full.Parser) (f : Flavor) (ctx 
     exact continuation_spec src s t f ctx p value first depth
       (hm.trans (congrArg specMode ext.1.symm)) h32 ext valid.node_rel valid.gap tokens
 
-theorem span_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Flavor)
+theorem span_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : Flavor)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (on : Full.driverRules (rule.decode (.Node f.spanRule)) = true) :
     (do let next ← span q f; ok (next, s)) ⦃ next t =>
       Delivers src (q.depth.val + 1) (fun v out =>
-        dispatch.StagePost (EntryRel (specSource src) q.pos.val (rule.decode (.Node f.spanRule))) s v out
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
+        dispatch.StagePost (EntryRel src.spec q.pos.val (rule.decode (.Node f.spanRule))) s v out
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec (q.depth.val + 1)
             (rule.decode (.Node f.spanRule)) ctx q.pos.val)) next t ⦄ := by
   let child := { q with context := full.project (f.childContext ctx) }
   have mode := (child_mode f ctx).trans hm
   rw [span_eq f q ctx hc, Std.bind_ok, WP.spec_ok]
   refine Delivers.mono (Q := nodePost src s
-    (nodeRun (specSource src) (q.depth.val + 1) f.spanRule ctx q.pos.val)) ?_
+    (nodeRun src.spec (q.depth.val + 1) f.spanRule ctx q.pos.val)) ?_
     (fun _ _ result => (post_span f).mpr result)
   rw [run_span f q.depth.val on]
   apply Delivers.call (Nat.lt_succ_self _)
