@@ -1,3 +1,7 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadGrowth
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.SpreadRun
 
 namespace Spec.TypeScript.Full
@@ -7,9 +11,9 @@ open Initial
 def spreadChoice (r : Rule) (pos : Nat) (spread assignment : Reply Node) : Reply Node :=
   choiceReply (markReply r "spread" pos spread) (markReply r "assignment" pos assignment)
 
-def arrayElementReply (src : Source) (ctx : Context) (pos : Nat) (spread assignment : Reply Node) :
+def arrayElementReply (src : Read.Input) (ctx : Context) (pos : Nat) (spread assignment : Reply Node) :
     Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .comma then
@@ -17,53 +21,53 @@ def arrayElementReply (src : Source) (ctx : Context) (pos : Nat) (spread assignm
         ⟨[t], [⟨.array_element, "elision", pos, t.span.stop⟩]⟩
     else spreadChoice .array_element pos spread assignment
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d stop : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos d stop : Nat} {extra : Rule → Bool}
   {tr : Derivation} {node : Node} {items : Items Node}
 
 theorem eval_arrayElement :
-    eval src call ctx pos arrayElement =
+    Doc.eval src.entry src.bytes call ctx pos arrayElement =
       arrayElementReply src ctx pos (call .spread_element ctx pos)
         (call .assignment_expression (ctx.enter .freshAssignment) pos) := by
-  rw [arrayElement, eval_choice, elision, eval_tag, ite_eq_left (by rfl),
-    eval_mapWithContext, eval, eval_here, arrayElementReply]
-  rw [eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref,
-    eval_tag, ite_eq_left (by rfl), eval_within, eval_ref]
-  simp only [tok, eval]
-  cases scan src pos .normal ctx.mode with
+  rw [arrayElement, Doc.eval_choice, elision, Doc.eval_tag, ite_eq_left (by rfl),
+    Doc.eval_mapWithContext, Doc.eval, Doc.eval_here, arrayElementReply]
+  rw [Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref,
+    Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_within, Doc.eval_ref]
+  simp only [tok, Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hc : t.kind = .comma <;> simp [hc, choiceReply, markReply, Derivation.append, spreadChoice]
 
 theorem run_incremental_array_element (d : Nat) (on : extra .array_element = true) :
-    run (incremental extra) src (d + 1) .array_element ctx pos =
-      arrayElementReply src ctx pos (run (incremental extra) src d .spread_element ctx pos)
-        (run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment) pos) := by
-  rw [run, incremental_step (body := arrayElement) on rfl]
-  exact eval_arrayElement (call := run (incremental extra) src d)
+    Read.run (incremental extra) src (d + 1) .array_element ctx pos =
+      arrayElementReply src ctx pos (Read.run (incremental extra) src d .spread_element ctx pos)
+        (Read.run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment) pos) := by
+  rw [Read.incremental_step (body := arrayElement) on rfl (by decide), Read.eval]
+  exact eval_arrayElement (src := src) (call := Read.run (incremental extra) src d)
 
 theorem run_incremental_argument (d : Nat) (on : extra .argument = true) :
-    run (incremental extra) src (d + 1) .argument ctx pos =
+    Read.run (incremental extra) src (d + 1) .argument ctx pos =
       spreadChoice .argument pos
-        (run (incremental extra) src d .spread_element ((ctx.enter .allowIn).enter .expression) pos)
-        (run (incremental extra) src d .assignment_expression ((ctx.enter .allowIn).enter .expression) pos) := by
-  rw [run, incremental_step (body := argument) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos argument = _
-  simp only [argument, eval_within, eval_choice, eval_tag, eval_ref]
+        (Read.run (incremental extra) src d .spread_element ((ctx.enter .allowIn).enter .expression) pos)
+        (Read.run (incremental extra) src d .assignment_expression ((ctx.enter .allowIn).enter .expression) pos) := by
+  rw [Read.incremental_step (body := argument) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos argument = _
+  simp only [argument, Doc.eval_within, Doc.eval_choice, Doc.eval_tag, Doc.eval_ref]
   rfl
 
 theorem spreadChoice_not_omitted {r : Rule} {other : Context}
-    (hit : spreadChoice r pos (run (incremental extra) src d .spread_element ctx pos)
-      (run (incremental extra) src d .assignment_expression other pos) = .hit node stop tr) :
+    (hit : spreadChoice r pos (Read.run (incremental extra) src d .spread_element ctx pos)
+      (Read.run (incremental extra) src d .assignment_expression other pos) = .hit node stop tr) :
     node.kind ≠ .omittedExpression := by
   unfold spreadChoice at hit
-  cases hs : run (incremental extra) src d .spread_element ctx pos with
+  cases hs : Read.run (incremental extra) src d .spread_element ctx pos with
   | hit v q first =>
     rw [hs] at hit
     cases hit
     exact incremental_spread_not_omitted hs
   | fail why =>
     cases why <;> simp [hs, choiceReply, markReply] at hit
-    cases ha : run (incremental extra) src d .assignment_expression other pos with
+    cases ha : Read.run (incremental extra) src d .assignment_expression other pos with
     | fail => simp [ha] at hit
     | hit v q first =>
       rw [ha] at hit
@@ -71,9 +75,9 @@ theorem spreadChoice_not_omitted {r : Rule} {other : Context}
       exact incremental_assignment_not_omitted ha
 
 theorem arrayElement_omitted_iff (enabled : extra .array_element = true)
-    (hit : run (incremental extra) src (d + 1) .array_element ctx pos = .hit node stop tr) :
+    (hit : Read.run (incremental extra) src (d + 1) .array_element ctx pos = .hit node stop tr) :
     node.kind = .omittedExpression ↔
-      ∃ t : Token, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .comma ∧
+      ∃ t : Token, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧ t.kind = .comma ∧
         node.span = ⟨pos, pos⟩ ∧ stop = t.span.stop ∧
         tr = ⟨[t], [⟨.array_element, "elision", pos, t.span.stop⟩]⟩ := by
   rw [run_incremental_array_element d enabled, arrayElementReply] at hit
@@ -88,42 +92,42 @@ theorem arrayElement_omitted_iff (enabled : extra .array_element = true)
       simp [spreadChoice_not_omitted hit, hs, hc]
 
 theorem arrayElementsProgress :
-    ArrayProgress src (run (incremental extra) src d .array_element ctx) := by
+    ArrayProgress src (Read.run (incremental extra) src d .array_element ctx) := by
   intro p v q first valid hit
-  exact incremental_progress (r := .array_element) rfl valid hit
+  exact Read.incremental_progress (r := .array_element) rfl valid hit
 
 theorem run_incremental_array_elements (d : Nat) (on : extra .array_elements = true) :
-    run (incremental extra) src (d + 1) .array_elements ctx pos =
+    Read.run (incremental extra) src (d + 1) .array_elements ctx pos =
       markReply .array_elements "list" pos
         (arrayItemsRest src ctx.mode (emptyArrayItems pos)
-          (run (incremental extra) src d .array_element ctx) (src.length - pos + 1)) := by
-  rw [run, incremental_step (body := arrayElements) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos arrayElements = _
-  rw [arrayElements, eval_tag, ite_eq_left (by rfl), eval_arrayItems]
+          (Read.run (incremental extra) src d .array_element ctx) (src.bytes.length - pos + 1)) := by
+  rw [Read.incremental_step (body := arrayElements) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos arrayElements = _
+  rw [arrayElements, Doc.eval_tag, ite_eq_left (by rfl), eval_arrayItems (src := src)]
   rfl
 
 theorem incremental_array_elements_committed (on : extra .array_elements = true) :
-    run (incremental extra) src d .array_elements ctx pos ≠ .fail .miss := by
+    Read.run (incremental extra) src d .array_elements ctx pos ≠ .fail .miss := by
   cases d with
-  | zero => simp [run]
+  | zero => simp [Read.run]
   | succ d =>
     rw [run_incremental_array_elements d on]
     cases h : arrayItemsRest src ctx.mode (emptyArrayItems pos)
-        (run (incremental extra) src d .array_element ctx) (src.length - pos + 1) with
+        (Read.run (incremental extra) src d .array_element ctx) (src.bytes.length - pos + 1) with
     | hit => simp [markReply]
     | fail why =>
       cases why <;> simp [markReply]
       exact arrayItemsRest_committed h
 
 theorem incremental_array_elements_span
-    (hit : run (incremental extra) src d .array_elements ctx pos = .hit items stop tr) :
+    (hit : Read.run (incremental extra) src d .array_elements ctx pos = .hit items stop tr) :
     items.span = ⟨pos, stop⟩ := by
   have result := incremental_hit_full hit
   cases d with
   | zero => cases result
   | succ d =>
-    change eval src (run grammar src d) ctx pos arrayElements = _ at result
-    obtain ⟨_, _, inner, _⟩ := eval_tag_hit.mp result
+    change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos arrayElements = _ at result
+    obtain ⟨_, _, inner, _⟩ := Doc.eval_tag_hit.mp result
     exact (arrayItems_bounds inner).1
 
 end Spec.TypeScript.Full

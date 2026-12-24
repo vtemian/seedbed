@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ArrayEntryRun
 
 namespace Spec.TypeScript.Full
@@ -19,7 +21,7 @@ private def extendArray (items : Items Node) (xs : List ArrayPart) (stop : Nat) 
     | some (_, flag) => flag.getD true
   ⟨⟨items.span.start, stop⟩, items.values ++ xs.map Prod.fst, trailing⟩
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos stop fuel : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos stop fuel : Nat}
   {tr : Derivation} {mode : Mode} {element : Nat → Reply Node} {items done : Items Node}
 
 private theorem extendArray_cons (q : Nat) {v : Node} {flag : Option Bool} {xs : List ArrayPart} :
@@ -27,7 +29,7 @@ private theorem extendArray_cons (q : Nat) {v : Node} {flag : Option Bool} {xs :
       extendArray (pushArray items v q (flag.getD true)) xs stop := by
   cases h : xs.getLast? <;> simp [extendArray, pushArray, List.getLast?_cons, h]
 
-def arrayItemsRest (src : Source) (mode : Mode) (items : Items Node)
+def arrayItemsRest (src : Read.Input) (mode : Mode) (items : Items Node)
     (element : Nat → Reply Node) (fuel : Nat) : Reply (Items Node) :=
   match gather (fun q => arrayEntryReply src mode (element q)) items.span.stop fuel with
   | .fail why => .fail why
@@ -68,7 +70,7 @@ theorem arrayItemsRest_committed : arrayItemsRest src mode items element fuel �
   | hit => simp
 
 theorem arrayItemsRest_succ (progress : ArrayProgress src element)
-    (valid : items.span.stop ≤ src.length) (fuel : Nat) :
+    (valid : items.span.stop ≤ src.bytes.length) (fuel : Nat) :
     arrayItemsRest src mode items element (fuel + 1) =
       match arrayEntryReply src mode (element items.span.stop) with
       | .fail .miss => .hit items items.span.stop {}
@@ -88,19 +90,19 @@ theorem arrayItemsRest_succ (progress : ArrayProgress src element)
     | hit xs last rest => simp only [extendArray_cons q, prependReply]
 
 theorem eval_arrayItems {r : Rule} (item : Body r Node) :
-    eval src call ctx pos (arrayItems item) =
-      arrayItemsRest src ctx.mode (emptyArrayItems pos) (fun q => eval src call ctx q item)
-        (src.length - pos + 1) := by
-  have step : (fun q => eval src call ctx q (arrayEntry item)) =
-      (fun q => arrayEntryReply src ctx.mode (eval src call ctx q item)) := by
+    Doc.eval src.entry src.bytes call ctx pos (arrayItems item) =
+      arrayItemsRest src ctx.mode (emptyArrayItems pos) (fun q => Doc.eval src.entry src.bytes call ctx q item)
+        (src.bytes.length - pos + 1) := by
+  have step : (fun q => Doc.eval src.entry src.bytes call ctx q (arrayEntry item)) =
+      (fun q => arrayEntryReply src ctx.mode (Doc.eval src.entry src.bytes call ctx q item)) := by
     funext q
-    rw [eval_arrayEntry]
-  rw [arrayItems, eval, eval, eval_here]
+    rw [eval_arrayEntry (src := src)]
+  rw [arrayItems, Doc.eval, Doc.eval, Doc.eval_here]
   dsimp only
-  rw [eval, eval_many, step]
-  simp only [eval_here, arrayItemsRest, emptyArrayItems]
-  cases gather (fun q => arrayEntryReply src ctx.mode (eval src call ctx q item)) pos
-      (src.length - pos + 1) with
+  rw [Doc.eval, Doc.eval_many, step]
+  simp only [Doc.eval_here, arrayItemsRest, emptyArrayItems]
+  cases gather (fun q => arrayEntryReply src ctx.mode (Doc.eval src.entry src.bytes call ctx q item)) pos
+      (src.bytes.length - pos + 1) with
   | fail => rfl
   | hit xs last rest =>
     cases hx : xs.getLast? <;> simp [collectArray, extendArray, Derivation.append, hx]
