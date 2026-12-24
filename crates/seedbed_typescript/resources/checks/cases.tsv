@@ -11,6 +11,10 @@ type_context/type_context__9.ts	ts	type_alias_declaration.alias	type_context.inf
 type_context/type_context__10.ts	ts	type_alias_declaration.alias	type_context.infer	pass
 type_context/type_context__11.tsx	tsx	type_alias_declaration.alias	type_context.infer	9:16
 type_context/type_context__12.tsx	tsx	type_alias_declaration.alias	type_context.infer	pass
+predicate/predicate_check__1.ts	ts	type_predicate.this	predicate_check.placement	9:18
+predicate/predicate_check__2.ts	ts	type_predicate.this	predicate_check.placement	pass
+predicate/predicate_check__3.tsx	tsx	type_predicate.this	predicate_check.placement	9:18
+predicate/predicate_check__4.tsx	tsx	type_predicate.this	predicate_check.placement	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
