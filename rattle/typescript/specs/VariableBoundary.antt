@@ -1,0 +1,48 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod VariableBoundary (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Semicolon, Reject, mark, close
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, variables, variable-statement, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.CompilerLists use StopVariableDeclarations
+use Rattle.seedbed_typescript.specs.VariableListProduction cap as list
+
+abbrev pub Stop : Parser → Type 0
+Stop x = StopVariableDeclarations x.token.kind x.line
+
+abbrev pub Closed : Bool → Parser → Parser → Type 0
+Closed loop p x = list.Meaning loop p x (Ok tt) × Stop x
+
+pub complete : {p x y : Parser} → Run (variables false p x (Ok tt)) → Semicolon x y (Ok tt) → Closed false p x
+complete d semi = (list.forward d, grind only (semi))
+
+pub recover : {loop : Bool} {p x : Parser} → Closed loop p x → Run (variables loop p x (Ok tt))
+recover d = list.reverse d.0
+
+pub missing : {x b : Parser} {r : Step} → Semicolon x b r → ¬ (Stop x) →
+    (e : Diagnostic) × r ≡ Err e × Reject 1005 x b e
+missing {r = Ok _} d n = absurd (grind only (d, n))
+missing {r = Err e} d _ = (e, refl, d.2)
+
+pub data Statement (a : Parser) : Parser → Step → Type 0 where
+    failed : {b : Parser} {e : Diagnostic} → list.Meaning false a b (Err e) → Statement a b (Err e)
+    rejected : {x b : Parser} {e : Diagnostic} → list.Meaning false a x (Ok tt) →
+        Semicolon x b (Err e) → Reject 1005 x b e → Statement a b (Err e)
+    declared : {x y b : Parser} → Closed false a x → Semicolon x y (Ok tt) →
+        b ≡ close (mark a) 244 y → Statement a b (Ok tt)
+
+pub forward : {a b : Parser} {r : Step} → Run (variable-statement a b r) → Statement a b r
+forward {a} {r = Ok _} (node d sub) =
+    declared (complete {y = d.1} (sub (variables false a d.0 (Ok tt)) refl) d.3) d.3 d.4
+forward {r = Err _} (node (inl _) sub) = failed (list.forward (sub _ refl))
+forward {r = Err _} (node (inr d) sub) = rejected (list.forward (sub _ refl)) d.2 d.2.2
+
+pub reverse : {a b : Parser} {r : Step} → Statement a b r → Run (variable-statement a b r)
+reverse (failed d) = let child = list.reverse d in node (inl (project child)) (λ _ j. rw j child)
+reverse (rejected {x} d semi _) =
+    let child = list.reverse d in node (inr (x, project child, semi)) (λ _ j. rw j child)
+reverse (declared {x} {y} d semi eq) =
+    let child = recover d in node (x, y, project child, semi, eq) (λ _ j. rw j child)
+
+pub agreement : {a b : Parser} {r : Step} → (Run (variable-statement a b r) ↔ Statement a b r)
+agreement = (forward, reverse)

@@ -10,6 +10,7 @@ from Rattle.seedbed_typescript.specs.StatementGrammar use At, bounds
 from Rattle.seedbed_typescript.specs.LookProof use significant
 from Rattle.seedbed_typescript.specs.Induction 256 use agreement
 use Rattle.seedbed_typescript.specs.StatementLookahead 256 as pick
+use Rattle.seedbed_typescript.specs.VariableBoundary 256 as boundary
 use Rattle.seedbed_typescript.specs.VariableRules 256 as rules
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.seedbed_typescript.specs.Goals use target as name-target, items
@@ -23,7 +24,7 @@ forced h (pick.definition _ decl _) = absurd (grind only (h, decl))
 forced h (pick.constant _ _ k _ _) = absurd (grind only (h, k))
 forced h (pick.static-import _ _ k _) = absurd (grind only (h, k))
 forced h (pick.plain _ exp _) = absurd (grind only (h, exp))
-forced _ (pick.binding _ _ d) = d
+forced _ (pick.binding _ _ d) = boundary.reverse d
 
 realize : {a b y : Parser} {s : List ℕ} {ys : List Node} {r : Step} → a.depth ≡ 0 → a.token.kind ≡ 115 →
     Run (statement true a b r) → Run (variable-statement (enter a) y (Ok tt)) →

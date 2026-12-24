@@ -16,6 +16,7 @@ from Rattle.seedbed_typescript.specs.DeclarationKinds cap use Origin, binding
 from Rattle.seedbed_typescript.specs.ModifierFields cap use Prefix, empty, derive as modifiers
 from Rattle.seedbed_typescript.specs.ModifierRules cap use flags
 use Rattle.seedbed_typescript.specs.VariableListFields cap as lists
+use Rattle.seedbed_typescript.specs.VariableBoundary cap as boundary
 
 abbrev pub Shape : List ℕ → ℕ → View → Type 0
 Shape s stop kids =
@@ -47,4 +48,4 @@ derive a b (inl (node d sub)) cur =
 derive a b (inr (p, f, scan, binding {x} {y} call semi end)) cur =
     let pre = modifiers scan cur.1 in
     let move = run scan in
-    complete a p x y b f pre.0 pre.1 pre.2 (move.1 cur.0).3 (advance a p cur move) call semi end
+    complete a p x y b f pre.0 pre.1 pre.2 (move.1 cur.0).3 (advance a p cur move) (boundary.recover call) semi end
