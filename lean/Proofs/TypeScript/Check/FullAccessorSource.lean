@@ -16,14 +16,24 @@ open scanner.utf8
 
 abbrev Found := Reports Full.ChoiceAccessorCheck.group
 
+theorem report_spec {emit : Result Issue} {answer : Full.Signatures.Accessor}
+    (seen : emit ⦃ i => Found (some i) answer ⦄) :
+    (do let i ← emit; ok (some i)) ⦃ r => Found r answer ⦄ := by
+  apply WP.spec_bind seen
+  intro i hit
+  exact (WP.spec_ok _).mpr hit
+
 private theorem read_end (bytes : Slice U8) (stop width start : Usize)
     (pos : start.val = stop.val - width.val) :
     (do
       let r ← scan_source_character bytes start
       match r with
-      | .Ok (some u) =>
-        if u.next = stop then ok (some (⟨start, stop⟩ : text.Span)) else ok none
-      | .Ok none | .Err _ => ok none)
+      | .Ok opt =>
+        match opt with
+        | none => ok none
+        | some u =>
+          if u.next = stop then ok (some (⟨start, stop⟩ : text.Span)) else ok none
+      | .Err _ => ok none)
       ⦃ r => r.map specSpan = Full.Signatures.ending (specSource bytes) stop.val width.val ⦄ := by
   apply WP.spec_bind (scan_source_character_spec bytes start)
   intro r eq
@@ -37,16 +47,17 @@ private theorem read_end (bytes : Slice U8) (stop width start : Usize)
       by_cases endAt : u.next = stop
       · simp [endAt, specCharacter, specSpan, WP.spec_ok]
       · have diff : u.next.val ≠ stop.val := by scalar_tac
-        simp [endAt, diff, specCharacter, specSpan, WP.spec_ok]
+        simp [endAt, diff, specCharacter, WP.spec_ok]
 
 private theorem ending_spec (bytes : Slice U8) (stop width : Usize) :
     ending bytes stop width ⦃ r => r.map specSpan =
       Full.Signatures.ending (specSource bytes) stop.val width.val ⦄ := by
-  rw [ending]
-  split
-  · exact read_end bytes stop width 0#usize (by scalar_tac)
-  · step as ⟨start, eq⟩
-    exact read_end bytes stop width start eq
+  rw [ending, lift, Std.bind_ok]
+  refine read_end bytes stop width (core.num.Usize.saturating_sub stop width) ?_
+  change (BitVec.ofNat UScalarTy.Usize.numBits (max 0 (stop.val - width.val))).toNat =
+    stop.val - width.val
+  rw [BitVec.toNat_ofNat, Nat.zero_max]
+  exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.sub_le _ _) stop.bv.isLt)
 
 theorem last_scalar_spec (bytes : Slice U8) (stop : Usize) :
     last_scalar bytes stop ⦃ r => r.map specSpan =

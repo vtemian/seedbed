@@ -19,19 +19,19 @@ private theorem setter_spec (all : Complete (specSource src) x)
   intro r rel
   generalize n.atRole "dotDotDotToken" = opt at rel ⊢
   cases rel with
-  | some hdr => exact (WP.spec_ok _).mpr (.hit (by decide) hdr.span)
+  | some hdr => exact report_spec (marks.emit_setter_rest_spec _ _ hdr.span)
   | none =>
     apply WP.spec_bind (roles.read_spec (key := 5#usize) (role := "questionToken") all present rfl)
     intro q viewed
     generalize n.atRole "questionToken" = question at viewed ⊢
     cases viewed with
-    | some hdr => exact (WP.spec_ok _).mpr (.hit (by decide) hdr.span)
+    | some hdr => exact report_spec (marks.emit_setter_optional_spec _ _ hdr.span)
     | none =>
       apply WP.spec_bind (has_spec (key := 7#usize) (role := "initializer") all present rfl)
       rintro _ rfl
       cases n.hasRole "initializer"
       · exact (WP.spec_ok _).mpr .none
-      · exact (WP.spec_ok _).mpr (.hit (by decide) he)
+      · exact report_spec (marks.emit_setter_default_spec _ _ he)
 
 private theorem param_slot (on : n.kind.accessor = true) :
     (n.kind.layout.map Full.Slot.name)[3]? = some "parameters" := by
@@ -47,7 +47,7 @@ private theorem end_setter_spec (all : Complete (specSource src) x)
   apply WP.spec_bind (has_spec (key := 6#usize) (role := "type") all present rfl)
   rintro _ rfl
   cases n.hasRole "type" with
-  | true => exact (WP.spec_ok _).mpr (.hit (by decide) he)
+  | true => exact report_spec (marks.emit_setter_return_spec _ _ he)
   | false =>
     have get := children_spec (k := 3#usize) (role := "parameters") all present (param_slot on) i
     rw [atIndex] at get
@@ -75,16 +75,17 @@ theorem arity_spec (all : Complete (specSource src) x) (present : At (specSource
       (Full.Signatures.arity (specSource src) n key get (n.childrenAt "parameters")) ⦄ := by
   rw [arity]
   apply WP.spec_bind (many_spec (k := 3#usize) (role := "parameters") all present (layout on).1)
-  rintro _ ⟨m, xs, rfl, _, _, count, _⟩
+  rintro _ ⟨m, _, rfl, _, _, _, count, _⟩
   generalize children : n.childrenAt "parameters" = ps at count ⊢
+  dsimp only
   match ps with
   | [] =>
     have zero : m.count = 0#usize := by
-      simp only [List.length_cons, List.length_nil] at count
+      simp only [List.length_nil] at count
       scalar_tac
     rw [zero]
     cases get
-    · exact (WP.spec_ok _).mpr (.hit (by decide) he)
+    · exact report_spec (marks.emit_setter_arity_spec _ _ he)
     · exact (WP.spec_ok _).mpr .none
   | [p] =>
     have one : m.count = 1#usize := by
@@ -99,7 +100,7 @@ theorem arity_spec (all : Complete (specSource src) x) (present : At (specSource
       rintro _ rfl
       rw [Full.Signatures.arity]
       cases Full.Signatures.isThis (specSource src) p
-      · exact (WP.spec_ok _).mpr (.hit (by decide) he)
+      · exact report_spec (marks.emit_getter_arity_spec _ _ he)
       · exact (WP.spec_ok _).mpr .none
   | [a, p] =>
     have two : m.count = 2#usize := by
@@ -107,20 +108,21 @@ theorem arity_spec (all : Complete (specSource src) x) (present : At (specSource
       scalar_tac
     rw [two]
     cases get with
-    | true => exact (WP.spec_ok _).mpr (.hit (by decide) he)
+    | true => exact report_spec (marks.emit_getter_arity_spec _ _ he)
     | false =>
       apply WP.spec_bind (starts_this_spec all present on a (by rw [children]; rfl))
       rintro _ rfl
       rw [Full.Signatures.arity]
       cases Full.Signatures.isThis (specSource src) a
-      · exact (WP.spec_ok _).mpr (.hit (by decide) he)
+      · exact report_spec (marks.emit_setter_arity_spec _ _ he)
       · exact end_setter_spec all present on key span he 1#usize p (by rw [children]; rfl)
   | _ :: _ :: _ :: _ =>
     simp only [List.length_cons] at count
     have ne0 : m.count ≠ 0#usize := by scalar_tac
     have ne1 : m.count ≠ 1#usize := by scalar_tac
     have ne2 : m.count ≠ 2#usize := by scalar_tac
-    cases get <;> simp only [ne0, ne1, ne2, ↓reduceIte, Bool.false_eq_true] <;>
-      exact (WP.spec_ok _).mpr (.hit (by decide) he)
+    cases get <;> simp only [ne0, ne1, ne2, ↓reduceIte, Bool.false_eq_true]
+    · exact report_spec (marks.emit_setter_arity_spec _ _ he)
+    · exact report_spec (marks.emit_getter_arity_spec _ _ he)
 
 end seedbed_typescript.check.accessor_check
