@@ -1,6 +1,6 @@
 import Proofs.TypeScript.Parser.FullAccessName
 import Proofs.TypeScript.Parser.FullExportName
-import Spec.TypeScript.Full.NamespaceWordEval
+import Spec.TypeScript.Full.ReadNamespaceWordEval
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.namespace_word
@@ -59,17 +59,17 @@ private theorem cut_name_spec {src : Source} {s : full.Parser} {answer : Initial
     case TooLarge => exact post
     all_goals rw [post]; rfl
 
-theorem namespace_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (exporting : Bool)
-    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+theorem read_namespace_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (exporting : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    namespace_name src s q exporting ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.namespaceNameReply (specSource src) ctx q.pos.val exporting
-        (if exporting then Initial.run Full.grammar (specSource src) q.depth.val .module_export_name ctx q.pos.val
-         else Initial.run Full.grammar (specSource src) q.depth.val .identifier_reference ctx q.pos.val)) ⦄ := by
-  unfold namespace_name
+    read_namespace_name src s q exporting ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.namespaceNameReply src.spec ctx q.pos.val exporting
+        (if exporting then Full.Read.run Full.grammar src.spec q.depth.val .module_export_name ctx q.pos.val
+         else Full.Read.run Full.grammar src.spec q.depth.val .identifier_reference ctx q.pos.val)) ⦄ := by
+  unfold read_namespace_name
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
-  rw [Full.namespaceNameReply, hm, ← hi]
+  simp only [specGoal, Full.Read.scan] at hi
+  rw [Full.Read.namespaceNameReply, hm, ← hi]
   cases item with
   | Err e =>
     rw [WP.spec_ok]
@@ -80,9 +80,22 @@ theorem namespace_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request
         else Full.typeParameterName ctx (specToken x)) || (specToken x).kind == .eof) = true
     · simp only [ite_eq_left hp]
       cases exporting <;> simp only [Bool.false_eq_true, ↓reduceIte]
-      · exact cut_name_spec q.pos (primary.parse_identifier_reference_spec src s q ctx hm hc h h32)
-      · exact cut_name_spec q.pos (named.parse_module_export_name_spec src s q ctx hm hc h h32)
+      · exact cut_name_spec q.pos (primary.read_identifier_reference_spec src s q ctx hm hc h h32)
+      · exact cut_name_spec q.pos (named.read_module_export_name_spec src s q ctx hm hc h h32)
     · simp only [ite_eq_right hp, WP.spec_ok]
       exact ⟨.refl h, rfl⟩
+
+theorem namespace_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (exporting : Bool)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    namespace_name src s q exporting ⦃ r out => full.NodePost (specSource src) s r out
+      (Full.namespaceNameReply (specSource src) ctx q.pos.val exporting
+        (if exporting then Initial.run Full.grammar (specSource src) q.depth.val .module_export_name ctx q.pos.val
+         else Initial.run Full.grammar (specSource src) q.depth.val .identifier_reference ctx q.pos.val)) ⦄ := by
+  rw [namespace_name]
+  have active := read_namespace_name_spec ⟨src, none⟩ s q exporting ctx hm hc h h32
+  rw [reader.Input.run_plain] at active
+  simpa only [Full.Read.namespaceNameReply, reader.Input.spec, Option.map_none,
+    Initial.Doc.scan_plain, Full.namespaceNameReply] using! active
 
 end seedbed_typescript.parser.namespace_word
