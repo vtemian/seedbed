@@ -85,7 +85,7 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Goal, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -183,7 +183,7 @@ mod tests {
         let mut q = request(64, false);
         q.pos = p.span.stop;
         assert!(matches!(
-            probe_incremental(src, &mut s, q, GROUP),
+            suspend_declaration(src, &mut s, q, GROUP),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

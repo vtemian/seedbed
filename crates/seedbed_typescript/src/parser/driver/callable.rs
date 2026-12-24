@@ -424,7 +424,7 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{DelimitedRule, Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -711,7 +711,7 @@ mod tests {
             assert!(probe_incremental(src, &mut s, q, name).is_ok());
             q.pos = 1;
             assert!(matches!(
-                probe_incremental(src, &mut s, q, rule),
+                suspend_declaration(src, &mut s, q, rule),
                 Err(StageError::Pending(Rule::Node(
                     NodeRule::ExportedDeclaration
                 )))

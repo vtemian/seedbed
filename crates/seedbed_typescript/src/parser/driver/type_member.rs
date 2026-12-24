@@ -111,7 +111,7 @@ pub(super) fn after_body(
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{ItemsRule, Mode, NodeRule, ParseError, Rule};
 
@@ -168,7 +168,7 @@ mod tests {
 
         let mut s = Parser::empty(Mode::Tsx);
         assert!(matches!(
-            probe_incremental(
+            suspend_declaration(
                 b"x; readonly [x=>{class C{}}]: number",
                 &mut s,
                 request(),

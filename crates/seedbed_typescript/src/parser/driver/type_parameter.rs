@@ -191,7 +191,7 @@ pub(super) fn finish(src: &[u8], s: &mut Parser, op: Operand, reply: Reply) -> S
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -421,7 +421,7 @@ mod tests {
         assert!(probe_incremental(src, &mut s, request(1), name).is_ok());
         let mut q = request(64);
         q.pos = 1;
-        let Err(StageError::Pending(target)) = probe_incremental(src, &mut s, q, PARAM) else {
+        let Err(StageError::Pending(target)) = suspend_declaration(src, &mut s, q, PARAM) else {
             panic!("expected a pending child in {text}")
         };
         assert!(matches!(target, Rule::Node(NodeRule::ExportedDeclaration)));

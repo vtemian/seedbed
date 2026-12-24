@@ -1,4 +1,4 @@
-use super::probe_incremental;
+use super::{probe_incremental, suspend_declaration};
 use crate::full::{Context, Kind, Parser, Request, StageError, Value};
 use crate::{Mode, NodeRule, ParseError, Rule};
 
@@ -139,7 +139,7 @@ fn body_precedes_newline_termination_and_rolls_back_to_the_outer_checkpoint() {
         let prefix = Rule::Node(NodeRule::BindingIdentifier);
         assert!(probe_incremental(src.as_bytes(), &mut s, request(0, false), prefix).is_ok());
         assert!(matches!(
-            probe_incremental(src.as_bytes(), &mut s, request(1, false), ACCESSOR),
+            suspend_declaration(src.as_bytes(), &mut s, request(1, false), ACCESSOR),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))
