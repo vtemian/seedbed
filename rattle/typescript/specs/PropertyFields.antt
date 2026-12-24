@@ -10,10 +10,11 @@ from Rattle.seedbed_typescript.specs.Forest use View, nil
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
 from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish
-from Rattle.seedbed_typescript.specs.InitialFields cap use Optional, unique, annotation-field, value-field
+from Rattle.seedbed_typescript.specs.InitialFields cap use Optional, Suffix, unique, annotation-field, value-field
 from Rattle.seedbed_typescript.specs.MemberHead cap use Marked, absent, marker
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax
 from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.Slots use same-kind
 from Rattle.seedbed_typescript.specs.Transitions true use take
 from Rattle.seedbed_typescript.specs.SimpleFields cap use ends
 from Rattle.seedbed_typescript.specs.SignatureLists cap use params, Series
@@ -23,11 +24,16 @@ from Rattle.seedbed_typescript.specs.ClassElements cap use FieldMark, FieldEnd, 
 abbrev pub Pair : List ℕ → ℕ → ℕ → View → View → Type 0
 Pair s i stop ty init = (j : ℕ) × Optional Syntax 59 s i j ty × Optional Expression 64 s j stop init
 
+initializer : {s : List ℕ} {i j : ℕ} {v : View} → Optional Expression 64 s i j v → Suffix s i 59 v
+initializer (inl d) _ _ = d.2
+initializer (inr d) _ colon = absurd (grind only ((same-kind d.2 colon (grind) (grind)).0))
+
 pub separate : {s : List ℕ} {i a b : ℕ} {t v u w : View} →
     Pair s i a t v → Pair s i b u w → join t v ≡ join u w → t ≡ u × v ≡ w × a ≡ b
 separate {v = v} {w = w} d e eq =
-    let same = unique d.1 e.1 eq in
-    let tail = unique {xs = nil} {ys = nil} d.2 (rw (← same.1) at e.2) (grind only (same.2)) in
+    let same = unique d.1 e.1 eq (initializer d.2) (initializer e.2) in
+    let tail = unique {xs = nil} {ys = nil} d.2 (rw (← same.1) at e.2) (grind only (same.2))
+        (λ _ _. refl) (λ _ _. refl) in
     (same.0, same.2, tail.1)
 
 abbrev pub Tail : List ℕ → Bool → View → Type 0

@@ -74,7 +74,7 @@ left v =
     let same : encode (join nil v) [] ≡ encode v [] = grind only (composition nil v [], vacant []) in
     unique (interpret (join nil v) []).1 (rw same (interpret v []).1)
 
-nonempty : (k start stop : ℕ) (kids tail : View) → ¬ (join (add nil k start stop kids) tail ≡ nil)
+pub nonempty : (k start stop : ℕ) (kids tail : View) → ¬ (join (add nil k start stop kids) tail ≡ nil)
 unfolding join
 nonempty _ _ _ _ nil h = absurd (grind only (h))
 nonempty _ _ _ _ (add _ _ _ _ _) h = absurd (grind only (h))
