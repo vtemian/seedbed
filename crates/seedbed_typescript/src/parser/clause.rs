@@ -248,6 +248,24 @@ mod tests {
         }
     }
 
+    fn assert_active_clause(mode: Mode, src: &str, count: usize, stop: usize) {
+        let mut state = Parser::empty(mode);
+        let mut q = request(8);
+        q.pos = 1;
+        let input = super::Input {
+            src: src.as_bytes(),
+            entry: Some(0),
+        };
+        let Ok(item) = super::read_import_clause(input, &mut state, q) else {
+            panic!("expected an import clause for {src}")
+        };
+        assert_eq!((item.span.start, item.span.stop), (4, stop));
+        assert_eq!(state.log.checkpoint(), count);
+        for i in 0..count {
+            assert!(state.log.token(i).unwrap().preceding_line_break());
+        }
+    }
+
     #[test]
     fn active_clause_lookahead_and_bindings_share_the_reader() {
         for mode in [Mode::Ts, Mode::Tsx] {
@@ -257,21 +275,7 @@ mod tests {
                 ("X\n* defer\n* *\n* as\n* ns", 4, 23),
                 ("X\n* x\n* ,\n* {\n* a\n* }", 5, 21),
             ] {
-                let mut state = Parser::empty(mode);
-                let mut q = request(8);
-                q.pos = 1;
-                let input = super::Input {
-                    src: src.as_bytes(),
-                    entry: Some(0),
-                };
-                let Ok(item) = super::read_import_clause(input, &mut state, q) else {
-                    panic!("expected an import clause for {src}")
-                };
-                assert_eq!((item.span.start, item.span.stop), (4, stop));
-                assert_eq!(state.log.checkpoint(), count);
-                for i in 0..count {
-                    assert!(state.log.token(i).unwrap().preceding_line_break());
-                }
+                assert_active_clause(mode, src, count, stop);
             }
         }
     }
