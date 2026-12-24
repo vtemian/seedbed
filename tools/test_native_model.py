@@ -561,6 +561,32 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
                          port_runtime.erase("parser/parameter", source.read_text()).split())
 
+    def test_lambda_default_loops_use_their_own_pair_sequences_and_entry_equations(self):
+        path = "src/parser/lambda.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        (self.root / "specs").mkdir()
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.lambda_runs(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        model = (self.root / "specs/LambdaRun.antt").read_text()
+        self.assertIn("rt.parser-lambda-PairSequence", model)
+        self.assertNotIn("parser-parameter-", model)
+        proof = self.lib.read_text()
+        for form, kind in (("with", "Required"), ("maybe", "Optional")):
+            child = f"param_{form}_default"
+            name = f"parser-lambda-repeat_{child}"
+            self.assertIn(f"lambda-repeat-{child}-eq_def as {form}_start", model)
+            self.assertIn(f"{form}_start src s d q j", model)
+            self.assertIn(f"TrackLambdaRun{kind} now.args.source.now", inv.read_text())
+            self.assertIn(f"lambdarun.Repeat{kind} ", linked)
+            for path in ("loop-found-preserved", "returns-in_err-found-clause-model", "returns-clause-model"):
+                body = proof.split(f"{name}-{path} known =", 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.parse_lambda_{child}-found.ensures.model", body)
+                self.assertIn(f"_lambda_{kind.lower()}_run ", body)
+
     def test_parameter_run_tracks_the_plain_call_at_each_advancing_end(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()

@@ -1103,6 +1103,11 @@ name and default pairs. Each step uses the corresponding rule for
 required or optional values. The proof preserves pair order and
 the last parser state, including on an error or a stalled read.
 
+The generated `LambdaRun.antt` specializes the same loop proof
+to the lambda grammar's distinct `PairSequence` records. It uses
+the two lambda entry equations to unfold the recursive calls and
+checks the corresponding lambda default rule at each position.
+
 `linked/ParameterSlash.antt` compares positional-only parameters.
 The plain form requires a nonempty plain group. The defaulted
 form requires the second group to advance from the first group's

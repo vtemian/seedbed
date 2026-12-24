@@ -913,6 +913,27 @@ def default_runs(target):
                      "DefaultRun", kind.lower() + "_run", variant=kind, sequence="PairSequence")
 
 
+def lambda_runs(target):
+    source = (link.RATTLE / "linked/DefaultRun.antt").read_text()
+    source = link.replace_once(source, "from ml.SeedbedPython.FunsPart022 use", """from ml.Proofs.Parser.LambdaTotal use seedbed_python-parser-lambda-repeat-param_with_default-eq_def as with_start,
+    seedbed_python-parser-lambda-repeat-param_maybe_default-eq_def as maybe_start
+from ml.SeedbedPython.FunsPart024 use""")
+    source = link.replace_once(source, "from ml.SeedbedPython.FunsPart023 use", "from ml.SeedbedPython.FunsPart024 use")
+    source = link.replace_once(source, "closed-efc9ad9089e5 as run_code", "closed-186fa6e5b6bc as run_code")
+    source = link.replace_once(source, "ParameterDefault use Output, Input, MaybeInput", """ParameterDefault use Output
+from Rattle.seedbed_python.specs.LambdaDefault use Input, MaybeInput""")
+    source = source.replace("parser-parameter-", "parser-lambda-")
+    for form, kind in (("with", "required"), ("maybe", "optional")):
+        source = source.replace(f"parse-param_{form}_default", f"parse-lambda-param_{form}_default")
+        source = link.replace_once(source, f"{form}_loop, refl,",
+                                   f"{form}_loop,\n    (λ j src s d q. {form}_start src s d q j),")
+        source = source.replace(f"_{kind}_run", f"_lambda_{kind}_run")
+        name = f"param_{form}_default"
+        repeat_nodes(target, "parser/lambda", "repeat_" + name, "parse_lambda_" + name,
+                     "LambdaRun", f"lambda_{kind}_run", variant=kind.title(), sequence="PairSequence")
+    (target / "specs/LambdaRun.antt").write_text(source)
+
+
 def parameter_run(target):
     repeat_nodes(target, "parser/parameter", "repeat_param_no_default", "parse_param_no_default",
                  "ParameterRun", "plain_run")
@@ -8712,7 +8733,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
+                      ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "LambdaRun", "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
                        "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "TargetDisplay", "BinaryLevels", "RuleCalls"))
     root.write_text(imports + root.read_text())
@@ -8823,6 +8844,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     parameter_defaults(target, is_lambda=True)
     parameter_run(target)
     default_runs(target)
+    lambda_runs(target)
     parameter_slash(target)
     parameter_star(target)
     parameter_tail(target)
