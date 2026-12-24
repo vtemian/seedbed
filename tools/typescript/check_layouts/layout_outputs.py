@@ -57,8 +57,12 @@ def export_layout(root, path):
     for key in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"):
         env.pop(key, None)
     with path.open("wb") as stream:
-        subprocess.run(["lake", "env", "lean", "--run", "../tools/typescript/check_layouts/CheckLayouts.lean"],
-                       cwd=root / "lean", env=env, stdout=stream, check=True)
+        result = subprocess.run(
+            ["lake", "env", "lean", "--run", "../tools/typescript/check_layouts/CheckLayouts.lean"],
+            cwd=root / "lean", env=env, stdout=stream, check=False)
+    if result.returncode:
+        sys.stderr.buffer.write(path.read_bytes())
+        result.check_returncode()
 
 
 def render(root, sources):
