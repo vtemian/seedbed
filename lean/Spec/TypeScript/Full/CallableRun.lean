@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.CallableTailRun
 
 namespace Spec.TypeScript.Full
@@ -43,7 +45,7 @@ def callableFinish (ctx : Context) (pos next : Nat) (origin : CallableOrigin)
       ⟨first.tokens ++ last.tokens, ⟨origin.owner, origin.label types, pos, stop⟩ ::
         (first.marks ++ last.marks)⟩
 
-def callableAfterParameters (src : Source) (ctx : Context) (pos next : Nat)
+def callableAfterParameters (src : Read.Input) (ctx : Context) (pos next : Nat)
     (call : Call Value) (origin : CallableOrigin) (types : Option Delimited) (first : Derivation)
     (child : Reply Delimited) : Reply Node :=
   match cutReply (origin.anchor next) child with
@@ -51,24 +53,24 @@ def callableAfterParameters (src : Source) (ctx : Context) (pos next : Nat)
   | .hit ps q tr =>
     callableFinish ctx pos next origin types (first.append tr) ps (callableResultReply src ctx q call)
 
-def callableRun (src : Source) (ctx : Context) (pos next : Nat) (call : Call Value)
+def callableRun (src : Read.Input) (ctx : Context) (pos next : Nat) (call : Call Value)
     (origin : CallableOrigin) (types : Option Delimited) (first : Derivation) : Reply Node :=
   callableAfterParameters src ctx pos next call origin types first
     (callableParametersReply src ctx next (origin.afterPrefix types) call)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos next : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos next : Nat}
   {origin : CallableOrigin} {types : Option Delimited} {first : Derivation}
 
 theorem callableRun_eval (r : Rule) :
     callableRun src ctx pos next call origin types first =
       match cutReply (origin.anchor next)
-          (eval src call ctx next (callableTail (r := r) (origin.afterPrefix types))) with
+          (Doc.eval src.entry src.bytes call ctx next (callableTail (r := r) (origin.afterPrefix types))) with
       | .fail why => .fail why
       | .hit (ps, value) stop last =>
         .hit (origin.build ctx pos types ps value) stop
           ⟨first.tokens ++ last.tokens, ⟨origin.owner, origin.label types, pos, stop⟩ ::
             (first.marks ++ last.marks)⟩ := by
-  rw [eval_callableTail, callableTailReply, callableRun, callableAfterParameters]
+  rw [eval_callableTail (src := src), callableTailReply, callableRun, callableAfterParameters]
   cases callableParametersReply src ctx next (origin.afterPrefix types) call with
   | fail why => cases why <;> rfl
   | hit ps q tr =>
@@ -80,7 +82,7 @@ theorem callableRun_eval (r : Rule) :
 theorem callableRun_committed :
     callableRun src ctx pos next call origin types first ≠ .fail .miss := by
   rw [callableRun_eval origin.owner]
-  cases eval src call ctx next (callableTail (r := origin.owner) (origin.afterPrefix types)) with
+  cases Doc.eval src.entry src.bytes call ctx next (callableTail (r := origin.owner) (origin.afterPrefix types)) with
   | fail why => cases why <;> simp [cutReply]
   | hit pair =>
     obtain ⟨_, _⟩ := pair
