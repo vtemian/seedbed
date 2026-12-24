@@ -882,9 +882,26 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
   test or script entry also covers it.
 - Rules test the `owners` lists with `PathPattern::covers`: an entry without a wildcard covers that
   file or everything under that folder.
+- `guides` lists Markdown files, as paths without `*` or `?`, that `doc-paths` reads besides every
+  `AGENTS.md` and `CLAUDE.md`. A listed file that does not exist is a finding on `pyproject.toml`.
 - `exclude` is not this syntax: it is a list of gitignore patterns. A pattern with no `/` before its
   end matches at any depth (`tests`, `test_*.py`), one with a `/` is anchored at the project root
   (`apps/*/tests`), `**/` matches at any depth and a trailing `/**` everything inside a folder.
+
+### Documentation rules
+
+`doc-paths`, `scripts-index` and `decision-records` live in `crates/seedbed_rules/src/docs/`, with
+folder fixtures under `resources/docs/`. They read Markdown through `docs/markdown.rs`, which knows
+lines, fences, `## ` headings, backtick spans and link targets, and nothing else. They find files with
+`seedbed_project::listed_files`, which walks the project, or one folder of it, honouring `.gitignore`
+and `exclude` and skipping hidden names.
+
+- `doc-paths` checks spans inside fenced blocks too. A span is a path when it holds a `/`, only
+  letters, digits and `_.-/`, and starts with a folder at the project root. A symbol after `::` is
+  looked up in the Python file: a definition, or a name bound outside every function.
+- `scripts-index` reads only the direct `.py` and `.sh` files of `scripts/`, and flags imports of
+  `scripts` or of one of those files by name, outside `scripts/`.
+- `decision-records` asks plans to link a decision from the date of the earliest plan that links one.
 
 ### Fixtures
 

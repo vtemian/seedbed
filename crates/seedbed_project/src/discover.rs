@@ -56,6 +56,48 @@ pub fn hidden_by_ignores(project: &Path, config: &Config) -> bool {
     walk(project, config, Ignores::disregarded()).is_ok_and(|files| !files.is_empty())
 }
 
+pub fn listed_files(
+    project: &Path,
+    config: &Config,
+    within: &str,
+) -> Result<Vec<String>, ProjectError> {
+    let project = &fs::canonicalize(project).map_err(|error| unreadable(project, &error))?;
+    let exclude = matcher(&config.exclude).map_err(|error| walk_error(&error))?;
+    let within = Path::new(within);
+    let mut ignores = Ignores::default();
+    let above = ignores.above(project)?;
+    let mut waiting = vec![(project.clone(), above)];
+    let mut files = Vec::new();
+    while let Some((folder, above)) = waiting.pop() {
+        let layer = ignores.enter(&folder, above)?;
+        for (full, kind) in entries(&folder)? {
+            let path = relative(project, &full);
+            let is_folder = kind.is_dir();
+            let inside = path.starts_with(within) || (is_folder && within.starts_with(path));
+            let hidden = full
+                .file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with('.'));
+            let skipped = !inside
+                || hidden
+                || !(is_folder || kind.is_file())
+                || exclude
+                    .matched_path_or_any_parents(path, is_folder)
+                    .is_ignore()
+                || ignores.ignores(layer, &full, is_folder);
+            if skipped {
+                continue;
+            }
+            if is_folder {
+                waiting.push((full, layer));
+            } else if path.to_str().is_some() {
+                files.push(slashed(path));
+            }
+        }
+    }
+    files.sort_unstable();
+    Ok(files)
+}
+
 pub fn unmatched_pattern(config: &Config, files: &[SourceFile]) -> Result<(), ProjectError> {
     let unmatched = roots(config)
         .map(|(root, _)| root)

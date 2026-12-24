@@ -1,7 +1,5 @@
 banned-imports
 classes
-decision-records
-doc-paths
 guarded-awaits
 import-contracts
 import-time-config
@@ -18,7 +16,6 @@ owned-literals
 process-starts
 record-shapes
 route-modules
-scripts-index
 secret-registration
 shared-fan-in
 short-functions

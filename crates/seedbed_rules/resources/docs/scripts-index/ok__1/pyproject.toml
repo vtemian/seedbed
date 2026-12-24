@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["src"]
+tests = ["tests"]
+scripts = ["scripts"]
+exclude = ["scripts/skipped.py"]

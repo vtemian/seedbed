@@ -1,0 +1,4 @@
+[tool.seedbed]
+source = ["src"]
+exclude = ["vendor"]
+guides = ["docs/guide.md"]

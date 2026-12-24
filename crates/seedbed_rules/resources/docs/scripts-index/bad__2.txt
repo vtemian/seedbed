@@ -1,0 +1,7 @@
+src/app/main.py:1:1: imports a from scripts/
+src/app/main.py:5:5: imports a from scripts/
+src/app/main.py:5:5: imports check from scripts/
+tests/test_a.py:1:1: imports a from scripts/
+tests/test_a.py:2:1: imports a from scripts/
+tests/test_a.py:3:1: imports check from scripts/
+tools/gen.py:1:1: imports scripts from scripts/
