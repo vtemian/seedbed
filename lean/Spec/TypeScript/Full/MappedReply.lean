@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadJump
 import Spec.TypeScript.Full.MappedAheadRun
 import Spec.TypeScript.Full.ArrayItemsRun
 import Spec.TypeScript.Full.JumpRun
@@ -16,14 +17,14 @@ structure MappedFields where
   ty : Option Node
 
 structure MappedInput where
-  src : Source
+  src : Read.Input
   depth : Nat
   extra : Rule → Bool
   ctx : Context
 
 namespace MappedInput
 
-abbrev call (r : MappedInput) := run (incremental r.extra) r.src r.depth
+abbrev call (r : MappedInput) := Read.run (incremental r.extra) r.src r.depth
 
 def close (r : MappedInput) (f : MappedFields) (members : Items Node) (pos : Nat) : Reply Node :=
   bindReply (typeCloseReply r.src r.ctx pos .rightBrace) fun right stop =>
@@ -34,7 +35,7 @@ def members (r : MappedInput) (f : MappedFields) (pos : Nat) : Reply Node :=
   bindReply (r.call .type_member_list r.ctx pos) (r.close f)
 
 def ending (r : MappedInput) (f : MappedFields) (pos : Nat) : Reply Node :=
-  bindReply (checkedStopReply r.src r.ctx pos r.depth) (fun _ q => r.members f q)
+  bindReply (Read.checkedStopReply r.src r.ctx pos r.depth) (fun _ q => r.members f q)
 
 def annotation (r : MappedInput) (start : Nat) (ro : Option Node) (param : Node)
     (name marker : Option Node) (pos : Nat) : Reply Node :=
@@ -76,7 +77,7 @@ end MappedInput
 def mappedCover (pos anchor : Nat) (first : Derivation) (rest : Reply Node) : Reply Node :=
   markReply .mapped_type "braces" pos (prependReply first (cutReply anchor rest))
 
-def mappedTypeReply (src : Source) (d : Nat) (extra : Rule → Bool) (ctx : Context)
+def mappedTypeReply (src : Read.Input) (d : Nat) (extra : Rule → Bool) (ctx : Context)
     (pos : Nat) : Reply Node :=
   match mappedOpening src ctx pos with
   | none => .fail .miss
