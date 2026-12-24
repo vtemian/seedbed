@@ -23,7 +23,9 @@ angles h heritage applied a p d =
 pub tail : {lo hi : ℕ} {m : Mark} {ctor heritage opt deco : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
     lo ≤ hi → Clear r → (d : Tail lo m ctor heritage opt deco a b r) →
     (u : Tail hi m ctor heritage opt deco a b r) × Carries (TailCalls lo d) (TailCalls hi u)
-tail h clear (probe-error test d) = (probe-error test (args.speculate h d clear).0, same clear)
+tail h clear (probe-error {e = e} test d out) =
+    let known : Clear {A = Bool} (Err e) = grind only (clear, out.2) in
+    (probe-error test (args.speculate h d known).0 out, same known)
 tail h clear (arguments-error test k d) = (arguments-error test k (args.list h d clear).0, same clear)
 tail {heritage = mode} {a} h _ (tagged {p} {args = t} {r = Ok _} l k d) =
     let moved = angles h mode t a p l in

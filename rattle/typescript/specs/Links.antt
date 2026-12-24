@@ -66,7 +66,7 @@ pub from Rattle.seedbed_typescript.specs.TupleRules 256 use TuplePrefixCalls, Tu
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocPrefixCalls, DocListCalls, DocFunctionCalls, DocValueCalls
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocParameterCalls
 pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AliasTypeCalls, AssertionCalls, ReturnCalls, AnnotationCalls
-pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use ProbeCalls, TypeItemCalls, TypeArgumentCalls
+pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use TrailCalls, ProbeCalls, TypeItemCalls, TypeArgumentCalls
 pub from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
 pub from Rattle.seedbed_typescript.specs.TemplateRules 256 use Substituted, SubstitutionCalls, SpanCalls, TemplateCalls
 pub from Rattle.seedbed_typescript.specs.ExpressionRules 256 use Children
@@ -104,7 +104,7 @@ use Rattle.seedbed_typescript.specs.PowerAgreement 256 as powers
 use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
 use Rattle.seedbed_typescript.specs.StatementLookahead 256 as dispatch-test
-from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Option, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub Satisfied : Calls → Type 0
 Satisfied empty = ⊤
@@ -420,6 +420,9 @@ Tail m ctor heritage optional deco a b r = (d : atoms.Tail m ctor heritage optio
 pub checked-probe : {heritage : Bool} {a b : Parser} {r : atoms.Continue} →
     (d : ty.Speculate heritage a b r) → Satisfied (ProbeCalls d) → Run (probe heritage a b r)
 checked-probe d calls = node d (supply (ProbeCalls d) calls)
+
+abbrev pub Restarts : Parser → Option Diagnostic → Parser → Type 0
+Restarts a first q = (d : ty.Trail a q first) × Satisfied (TrailCalls d)
 
 abbrev pub TypeList : Bool → Bool → Parser → Parser → Type 0
 TypeList heritage applied a p = atoms.TypeList heritage applied a p × Run (TypeCall heritage applied a p)

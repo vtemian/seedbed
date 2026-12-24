@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ℕ, Bool, Option, None, Some, true, false, length, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
+from native.List use take
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic,
+    parser-Checkpoint as Checkpoint
+from Rattle.seedbed_typescript.specs.Grammar use Reset
+
+abbrev pub angle-at : Parser → Parser
+angle-at r = record r { token = record r.token { kind = 30 } }
+
+abbrev pub Reopen : Parser → ℕ → Parser → Type 0
+Reopen a i q = (r : Parser) × Reset a i r × r.token.kind ≡ 28 × q ≡ angle-at r
+
+abbrev pub Blocked : Parser → ℕ → Type 0
+Blocked a i = (r : Parser) × Reset a i r × ¬ (r.token.kind ≡ 28)
+
+abbrev pub keep : Option Diagnostic → Diagnostic → Diagnostic
+keep None e = e
+keep (Some first) _ = first
+
+abbrev pub Gap : ℕ → ℕ → Parser → Diagnostic → Type 0
+Gap start depth x e = e.code ≡ 1110 × x.depth ≡ depth + 1 × start < e.offset × e.offset < length x.source.now
+
+abbrev pub rewind : Checkpoint → Parser → Parser
+rewind s x = record x {
+    token = s.token; end = s.end; line = s.line; error = s.error; depth = s.depth; nodes = take s.count x.nodes;
+    no_in = s.no_in; generator = s.generator; in_async = s.in_async; decorator_await = s.decorator_await;
+    doc = s.doc; doc_token = s.doc_token
+}
+
+abbrev pub Retry : Checkpoint → ℕ → Parser → Diagnostic → Bool → Parser → Type 0
+Retry s start x e hit b =
+    (hit ≡ true → Gap start s.depth x e × Reopen (rewind s x) e.offset b) ×
+    (hit ≡ false → (¬ (Gap start s.depth x e) ⊎ Blocked (rewind s x) e.offset) × b ≡ rewind s x)

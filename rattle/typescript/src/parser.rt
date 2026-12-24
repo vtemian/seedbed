@@ -34,6 +34,7 @@ ghost { use Rattle.seedbed_typescript.specs.KeywordEscape as keyword };
 ghost { use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
+ghost { use Rattle.seedbed_typescript.specs.Restart as restart };
 ghost { use Rattle.seedbed_typescript.specs.TerminalDecision as terminal };
 ghost { use Rattle.seedbed_typescript.specs.TokenSite as token_site };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentDecision as angles };
@@ -266,6 +267,24 @@ impl<'a> Parser<'a> {
         self.decorator_await = saved.decorator_await;
         self.doc = saved.doc;
         self.doc_token = saved.doc_token;
+    }
+
+    #[total]
+    fn reopen(&mut self, saved: Checkpoint, start: usize, error: Diagnostic) -> bool
+        ensures choice { restart.Retry saved start self.old error result self.new }
+    {
+        let missing = error.code == 1110
+            && self.depth > saved.depth
+            && self.depth - saved.depth == 1
+            && start < error.offset
+            && error.offset < self.source.len();
+        self.restore(saved);
+        if !missing || self.scan_at(error.offset).0.kind != COMMA {
+            return false;
+        }
+        self.reset(error.offset);
+        self.token.kind = LESS_THAN;
+        true
     }
 
     #[total]

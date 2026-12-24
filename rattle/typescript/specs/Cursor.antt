@@ -34,14 +34,14 @@ agree d h = grind only ((doc.agree d.2 h).0, d.3, d.4, d.5)
 abbrev pub Aligned : Point → Type 0
 Aligned x =
     (stop k : ℕ) × Seen x.5 x.1 x.6 x.2 stop k ×
-        ((stop ≡ x.3 × k ≡ x.4) ⊎ (k ≡ 48 × x.4 ≡ 30) ⊎ (k ≡ 32 × Contextual x.4 × ¬ (x.4 ≡ 30)))
+        ((stop ≡ x.3 × k ≡ x.4) ⊎ (((k ≡ 48) ⊎ (k ≡ 28)) × x.4 ≡ 30) ⊎ (k ≡ 32 × Contextual x.4 × ¬ (x.4 ≡ 30)))
 
 abbrev pub Valid : Point → Type 0
 Valid x = x.1 ≤ x.2 × x.2 ≤ x.3 × x.3 ≤ x.0 × (x.4 ≡ 1 → x.2 ≡ x.0) ×
     (1 < x.4 → x.2 < x.3) × Aligned x
 
 abbrev pub Delimiter : ℕ → Type 0
-Delimiter k = ¬ (Contextual k) × ¬ (k ≡ 48)
+Delimiter k = ¬ (Contextual k) × ¬ (k ≡ 48) × ¬ (k ≡ 28)
 
 current : {x : Point} → Valid x → ¬ (Contextual x.4) → Seen x.5 x.1 x.6 x.2 x.3 x.4
 current {x} cur simple =
@@ -141,9 +141,16 @@ split a b d cur =
     elim cases [
       | inl h ↦ let seen = current cur (grind only (h)) in
           rw (d.0 h) ((cur.0, grind, grind only (cur.2, h), λ e. absurd (grind only (e)), λ _. grind,
-              (a.token.end, a.token.kind, seen, inr (inl (h.0, refl)))), refl, grind, refl, λ _. refl)
+              (a.token.end, a.token.kind, seen, inr (inl (inl h.0, refl)))), refl, grind, refl, λ _. refl)
       | inr h ↦ rw (d.1 h) (identity cur)
     ]
+
+pub reopen : (a : Parser) → Valid (point a) → a.token.kind ≡ 28 →
+    Moves (point a) (point (record a { token = record a.token { kind = 30 } }))
+reopen a cur k _ =
+    let seen = current cur (grind only (k)) in
+    ((cur.0, cur.1, cur.2, λ e. absurd (grind only (e)), λ _. cur.4 (grind only (k)),
+        (a.token.end, a.token.kind, seen, inr (inl (inr k, refl)))), refl, grind, refl, λ _. refl)
 
 greater : (s : List ℕ) (i : ℕ) →
     Contextual (longest s i).0 × ¬ ((longest s i).0 ≡ 30) × (1 < (longest s i).0 → i < (longest s i).1)

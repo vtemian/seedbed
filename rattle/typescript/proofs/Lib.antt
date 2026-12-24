@@ -25,9 +25,8 @@ pub mod Sequences
 pub mod Signatures
 pub mod Switch
 pub mod Unary
+pub mod Probe
 
-use Rattle.seedbed_typescript.specs.TypeArgumentFields 256 as argument-fields
-from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-returns-then-follows_instantiation-clause-fields-goal
 from Rattle.seedbed_typescript.crate.needs use check-children-loop-pos-preserved-goal, check-children-returns-goal
 use Rattle.seedbed_typescript.specs.ForestCheck as children
 from Rattle.seedbed_typescript.crate.needs use check-check-returns-then-not-spans-clause-recursive-goal,
@@ -102,7 +101,6 @@ from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-ret
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame-goal, parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-derivation-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-frame-goal, parser-expression-arrow_start-returns-clause-rollback-goal
-from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-returns-clause-frame-goal, parser-expression-type_args-returns-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-returns-then-matches-2-clause-frame-goal, parser-types-function_type-returns-then-matches-2-clause-rollback-goal
 use Rattle.seedbed_typescript.specs.Modules as modules
 from Rattle.seedbed_typescript.crate.needs use parser-types-infer_bound-returns-then-at-clause-frame-goal,
@@ -125,16 +123,6 @@ use Rattle.seedbed_typescript.specs.Binary as binary
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
 use Rattle.seedbed_typescript.specs.Types as types
-from Rattle.seedbed_typescript.crate.needs use
-    parser-expression-type_args-returns-then-code-eq2321-clause-run-goal,
-    parser-expression-type_args-returns-then-code-eq2321-clause-derivation-goal,
-    parser-expression-type_args-returns-then-not-matches-clause-run-goal,
-    parser-expression-type_args-returns-then-not-matches-clause-derivation-goal,
-    parser-expression-type_args-returns-then-follows_instantiation-clause-run-goal,
-    parser-expression-type_args-returns-then-follows_instantiation-clause-derivation-goal,
-    parser-expression-type_args-returns-clause-run-goal,
-    parser-expression-type_args-returns-clause-derivation-goal
-
 from Rattle.seedbed_typescript.crate.needs use
     parser-types-function_type-returns-then-not-at-clause-derivation-goal,
     parser-types-function_type-returns-then-matches-clause-derivation-goal,
@@ -170,7 +158,6 @@ pub ruleset parser-types-parse_base-default_tactic = (default_tactic, take-lengt
 pub ruleset parser-types-type_suffix-default_tactic = (default_tactic, take-length)
 pub ruleset parser-types-function_type-default_tactic = (default_tactic, take-length)
 pub ruleset parser-expression-contextual_operand-default_tactic = (default_tactic, take-length)
-pub ruleset parser-expression-type_args-default_tactic = (default_tactic, arena)
 pub ruleset parser-statement-starts_variables-default_tactic = (default_tactic, take-length)
 
 mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t.end) where
@@ -384,10 +371,6 @@ pub parser-expression-arrow_start-returns-clause-frame {𝓁} : parser-expressio
 parser-expression-arrow_start-returns-clause-frame known =
     (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
 
-pub parser-expression-type_args-returns-clause-frame {𝓁} : parser-expression-type_args-returns-clause-frame-goal {𝓁}
-parser-expression-type_args-returns-clause-frame known =
-    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
-
 pub parser-types-function_type-returns-then-matches-2-clause-frame {𝓁} : parser-types-function_type-returns-then-matches-2-clause-frame-goal {𝓁}
 parser-types-function_type-returns-then-matches-2-clause-frame known =
     (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
@@ -552,11 +535,6 @@ parser-expression-arrow_start-returns-clause-derivation known =
     rw (parser-expression-arrow_start-returns-clause-rollback known (grind))
         (links.checked-arrow-probe (arrow.rollback known.prove-2.0 (grind) (grind)) known.prove-2.1)
 
-pub parser-expression-type_args-returns-clause-rollback {𝓁} : parser-expression-type_args-returns-clause-rollback-goal {𝓁}
-parser-expression-type_args-returns-clause-rollback known = λ _.
-    let nodes = preserved known.args.p.old known.args.p.new (parser-expression-type_args-returns-clause-frame known) (grind with_elements) in
-    grind with_elements
-
 pub parser-types-function_type-returns-then-matches-2-clause-rollback {𝓁} : parser-types-function_type-returns-then-matches-2-clause-rollback-goal {𝓁}
 parser-types-function_type-returns-then-matches-2-clause-rollback known =
     let nodes = preserved known.args.p.old known.args.p.new (parser-types-function_type-returns-then-matches-2-clause-frame known) (grind with_elements) in
@@ -570,53 +548,6 @@ pub parser-types-starts_argument-loop-token-preserved {𝓁} :
     parser-types-starts_argument-loop-token-preserved-goal {𝓁}
 parser-types-starts_argument-loop-token-preserved known =
     (predict.peel known.loop-token.invariant.0 known.loop-token-test.is known.scan_at-token.ensures.trace, grind)
-
-pub parser-expression-type_args-returns-then-code-eq2321-clause-run {𝓁} :
-    parser-expression-type_args-returns-then-code-eq2321-clause-run-goal {𝓁}
-parser-expression-type_args-returns-then-code-eq2321-clause-run known =
-    links.checked-probe (types.exhausted (grind) known.split_less.ensures.transition (grind) (grind)) (grind)
-
-pub parser-expression-type_args-returns-then-code-eq2321-clause-derivation {𝓁} :
-    parser-expression-type_args-returns-then-code-eq2321-clause-derivation-goal {𝓁}
-parser-expression-type_args-returns-then-code-eq2321-clause-derivation known =
-    links.project (parser-expression-type_args-returns-then-code-eq2321-clause-run known)
-
-pub parser-expression-type_args-returns-then-not-matches-clause-run {𝓁} :
-    parser-expression-type_args-returns-then-not-matches-clause-run-goal {𝓁}
-parser-expression-type_args-returns-then-not-matches-clause-run known =
-    links.checked-probe (types.absent (grind) known.end-p) tt
-
-pub parser-expression-type_args-returns-then-not-matches-clause-derivation {𝓁} :
-    parser-expression-type_args-returns-then-not-matches-clause-derivation-goal {𝓁}
-parser-expression-type_args-returns-then-not-matches-clause-derivation known =
-    links.project (parser-expression-type_args-returns-then-not-matches-clause-run known)
-
-pub parser-expression-type_args-returns-then-follows_instantiation-clause-run {𝓁} :
-    parser-expression-type_args-returns-then-follows_instantiation-clause-run-goal {𝓁}
-parser-expression-type_args-returns-then-follows_instantiation-clause-run known =
-    links.checked-probe (types.attempt (grind) known.split_less.ensures.transition known.parse_type_arguments.ensures.derivation
-        (grind) (grind) (grind)) (grind)
-
-pub parser-expression-type_args-returns-then-follows_instantiation-clause-derivation {𝓁} :
-    parser-expression-type_args-returns-then-follows_instantiation-clause-derivation-goal {𝓁}
-parser-expression-type_args-returns-then-follows_instantiation-clause-derivation known =
-    links.project (parser-expression-type_args-returns-then-follows_instantiation-clause-run known)
-
-pub parser-expression-type_args-returns-then-follows_instantiation-clause-fields {𝓁} :
-    parser-expression-type_args-returns-then-follows_instantiation-clause-fields-goal {𝓁}
-parser-expression-type_args-returns-then-follows_instantiation-clause-fields known = λ _.
-    argument-fields.applied (parser-expression-type_args-returns-then-follows_instantiation-clause-run known)
-
-pub parser-expression-type_args-returns-clause-run {𝓁} :
-    parser-expression-type_args-returns-clause-run-goal {𝓁}
-parser-expression-type_args-returns-clause-run known =
-    links.checked-probe (types.attempt (grind) known.split_less.ensures.transition known.parse_type_arguments.ensures.derivation
-        (grind) (grind) (λ _. parser-expression-type_args-returns-clause-rollback known (grind))) (grind)
-
-pub parser-expression-type_args-returns-clause-derivation {𝓁} :
-    parser-expression-type_args-returns-clause-derivation-goal {𝓁}
-parser-expression-type_args-returns-clause-derivation known =
-    links.project (parser-expression-type_args-returns-clause-run known)
 
 pub parser-types-signature_modifiers-loop-p-init {𝓁} :
     parser-types-signature_modifiers-loop-p-init-goal {𝓁}

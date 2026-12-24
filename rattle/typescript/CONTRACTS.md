@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 317 |
+| Total with postcondition | 319 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 317 |
+| All | 319 |
 
 ## Grammar obligations
 
@@ -375,7 +375,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser.rt](src/parser.rt)
 
-**Total with postcondition** — `append_nodes`, `is_name`, `single_line`, `previous_character`, `significant`, `significant_in`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `scan_at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `pass`, `preview`, `probe`, `prepare`, `reparse`, `report`, `parse`, `parse_declaration_file`
+**Total with postcondition** — `append_nodes`, `is_name`, `single_line`, `previous_character`, `significant`, `significant_in`, `insert_semicolon`, `save`, `restore`, `reopen`, `mark`, `finish`, `kind`, `at`, `scan_at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `pass`, `preview`, `probe`, `prepare`, `reparse`, `report`, `parse`, `parse_declaration_file`
 
 ## [src/parser/awaits.rt](src/parser/awaits.rt)
 
@@ -391,7 +391,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser/expression.rt](src/parser/expression.rt)
 
-**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `definite_arrow`, `exclude_arrow`, `try_arrow`, `arrow_annotation`, `doc_return`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `constraint_value`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `operand_start`, `instantiation_member`, `parse_tail`, `eat_index`, `optional_receiver`, `private_error`, `chain_name`, `parse_chain`, `grouped`, `item_start`, `items`, `parse_property`, `decorated_expression`, `parse_primary`
+**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `definite_arrow`, `exclude_arrow`, `try_arrow`, `arrow_annotation`, `doc_return`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `constraint_value`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `operand_start`, `instantiation_member`, `tail_error`, `parse_tail`, `eat_index`, `optional_receiver`, `private_error`, `chain_name`, `parse_chain`, `grouped`, `item_start`, `items`, `parse_property`, `decorated_expression`, `parse_primary`
 
 ## [src/parser/external.rt](src/parser/external.rt)
 

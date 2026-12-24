@@ -201,6 +201,12 @@ parser-expression-parse_heritage-size p = (256 - p.old.depth) * 14 + 10
 abbrev pub parser-expression-type_args-size : MutValue Parser → Bool → ℕ
 parser-expression-type_args-size p _ = (256 - p.old.depth) * 14 + 3
 
+abbrev pub parser-expression-type_args {𝓁} : given.parser-expression-type_args-given {𝓁, _}
+parser-expression-type_args = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.Restarts now.args.p.old now.first now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
 abbrev pub parser-expression-parse_tail-size : MutValue Parser → Mark → Bool → Bool → Bool → Bool → ℕ
 parser-expression-parse_tail-size p _ _ _ _ _ = (256 - p.old.depth) * 14 + 8
 

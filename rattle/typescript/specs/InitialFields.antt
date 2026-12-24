@@ -57,7 +57,7 @@ read category k a b simple moved missing filled cur =
           let now = pass a q cur d.1 in
           let same : q.nodes ≡ a.nodes = grind only (d.1.1) in
           let t = field category q b now.1 (rw same moved.0) d.2.0 d.2.1 in
-          (t.0, inr (a.token.end, q.token.start, token a k simple cur.0 h,
+          (t.0, inr (a.token.end, q.token.start, token a k simple.0 cur.0 h,
               grind only (next q now.0, d.1.1), t.1), after a q b d.1 t.2)
     ]
 

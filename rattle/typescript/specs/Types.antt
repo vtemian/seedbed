@@ -20,7 +20,7 @@ pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use Assertion, bad-
 pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AnnotationMode, Annotation
 pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use Separator, Prefix, angle, item, Arguments, left-error, type-error
 pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use stalled, stop, final, Angle, Decision, Speculate, exhausted
-pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use absent, attempt
+pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use absent, attempt, recovered, Trail, opening, missing, TrailCalls
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Primitive, Reference, Base, Operand, Syntax, TupleItem, Member, Lead
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Parsed, Constructor, Dispatch, BaseStart, Missing, Rejected
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use MissingResult, Body, EntryMode, enter, Entry

@@ -12,6 +12,7 @@ from Rattle.seedbed_typescript.specs.TreeAction use action, Builds
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
 from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before
 use Rattle.seedbed_typescript.specs.TypeArguments cap as args
+use Rattle.seedbed_typescript.specs.TypeArgumentRestart as restart
 
 pub data ListOfTypes : View → Type 0 where
     empty : ListOfTypes nil
@@ -52,12 +53,13 @@ derive {a} {b} (node (args.final {p} {x} pre _ d _ r) next) =
 
 pub undo : {h : Bool} {a b : Parser} → args.Speculate h a b (Ok false) → b ≡ a
 undo (args.absent _ eq) = eq
-undo (args.attempt _ _ _ _ _ eq) = eq refl
+undo (args.attempt _ _ _ _ _ _ eq) = eq refl
 
 pub applied : {h bit : Bool} {a b : Parser} → Run (probe h a b (Ok bit)) → Meaning a b
 applied {bit = false} {a} (node d _) = (nil, empty, grind only (undo d, vacant a.nodes))
-applied {bit = true} (node (args.attempt {r = Err _} _ _ _ decision _ _) _) =
+applied {bit = true} (node (args.attempt {r = Err _} _ _ _ _ decision _ _) _) =
     absurd (grind only (decision.1))
-applied {bit = true} (node (args.attempt {q} {x} {r = Ok _} _ split _ _ taken _) next) =
-    let v = derive (next (type-arguments q x (Ok tt)) refl) in
-    (v.0, v.1, grind only (v.2, split, taken refl))
+applied {bit = true} (node (args.attempt {q} {x} {r = Ok _} _ pre _ _ _ taken _) next) =
+    let v = derive (next (type-arguments q x (Ok tt)) (inr refl)) in
+    let split = restart.first (rw (taken refl).1 at pre) in
+    (v.0, v.1, grind only (v.2, split, (taken refl).0))

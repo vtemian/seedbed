@@ -6,7 +6,7 @@ pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Question, Ready, Dot
 pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Suffix, optional-new, property, empty, index, non-null
 pub from Rattle.seedbed_typescript.specs.ChainRules 256 use continued, Chain, begin, more, failed, rejected, stalled, done
 pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Extend, LeftSide
-pub from Rattle.seedbed_typescript.specs.TailRules 256 use TypeList, Later, Continue, Wrap, Member, Tail, probe-error
+pub from Rattle.seedbed_typescript.specs.TailRules 256 use TypeList, Later, Continue, Wrap, Member, Tail, probe-error, Reported
 pub from Rattle.seedbed_typescript.specs.TailRules 256 use arguments-error, tagged, new-optional, new-property, new-index, constructor, Index
 pub from Rattle.seedbed_typescript.specs.TailRules 256 use call, missing, dot, instantiate, stop
 pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use Primary, literal, super, super-error, import-target, meta, dynamic

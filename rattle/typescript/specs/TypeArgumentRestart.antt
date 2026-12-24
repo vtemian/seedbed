@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Err, inl, inr, Option, None, Some, ⊤, refl, length, ◌≡◌
+from std.Path use ◌∙◌, subst
+from native.List use take, length-take, get_or-take, ext_get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic,
+    parser-Checkpoint as Checkpoint, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Budget use Frame
+from Rattle.seedbed_typescript.specs.Restart use rewind, keep, Retry, Reopen, Blocked
+from Rattle.seedbed_typescript.specs.Grammar use Split
+from Rattle.seedbed_typescript.specs.TypeArguments use Trail, opening, missing, Missing, Settled
+
+abbrev Start : Parser → Parser → Option Diagnostic → Type 0
+Start a q None = Split a q
+Start _ _ (Some _) = ⊤
+
+start : {cap : ℕ} {a q : Parser} {first : Option Diagnostic} → Trail cap a q first → Start a q first
+start (opening d) = d
+start (missing _ _ _ _) = tt
+
+pub first : {cap : ℕ} {a q : Parser} → Trail cap a q None → Split a q
+first d = start d
+
+abbrev pub Placed : Parser → Parser → Type 0
+Placed a q = q ≡ record a { token = q.token; line = q.line; end = q.end; doc_token = q.doc_token }
+
+pub placed : {cap : ℕ} {a q : Parser} {first : Option Diagnostic} → Trail cap a q first → Placed a q
+placed (opening d) = grind only (d)
+placed (missing _ _ _ next) = grind only (next.1.1, next.3)
+
+abbrev Code : Option Diagnostic → Type 0
+Code None = ⊤
+Code (Some e) = e.code ≡ 1110
+
+kept : (first : Option Diagnostic) (e : Diagnostic) → Code first → e.code ≡ 1110 → Code (Some (keep first e))
+kept None _ _ h = h
+kept (Some _) _ h _ = h
+
+codes : {cap : ℕ} {a q : Parser} {first : Option Diagnostic} → Trail cap a q first → Code first
+codes (opening _) = tt
+codes (missing {first = first} {e = e} pre _ gap _) = kept first e (codes pre) gap.0
+
+pub code : {cap : ℕ} {a q : Parser} {e : Diagnostic} → Trail cap a q (Some e) → e.code ≡ 1110
+code d = codes d
+
+abbrev pub Held : Checkpoint → Parser → Type 0
+Held s a = s.token ≡ a.token × s.end ≡ a.end × s.line ≡ a.line × s.error ≡ a.error × s.depth ≡ a.depth ×
+    s.count ≡ length a.nodes × s.no_in ≡ a.no_in × s.generator ≡ a.generator × s.in_async ≡ a.in_async ×
+    s.decorator_await ≡ a.decorator_await × s.doc ≡ a.doc × s.doc_token ≡ a.doc_token
+
+pub restored : (cap : ℕ) (s : Checkpoint) (a x : Parser) → Frame cap a x → Held s a → rewind s x ≡ a
+restored _ s a x d h =
+    let blank : Node = record { kind = 0; start = 0; end = 0; first = 0 } in
+    let size : length (take s.count x.nodes) ≡ length a.nodes = grind only (h.5, d.2, length-take s.count x.nodes) in
+    let nodes : take s.count x.nodes ≡ a.nodes =
+        ext_get_or blank (take s.count x.nodes) a.nodes size (λ j lt.
+            get_or-take s.count x.nodes j blank (grind only (lt, h.5, size)) ∙
+                d.4 j blank (grind only (lt, size))) in
+    grind only (d.0, d.1, d.5, d.6, d.7, nodes, h)
+
+pub retried : {cap : ℕ} {e : Diagnostic} {hit : Bool} (s : Checkpoint) (a q x b : Parser) →
+    rewind s x ≡ a → s.depth ≡ q.depth → Retry s q.token.start x e hit b →
+    (hit ≡ true → Missing cap q x e × Reopen a e.offset b) × (hit ≡ false → Settled cap a q x (Err e))
+retried {e = e} s a q x b home deep d =
+    (λ eq. (grind only (deep, (d.0 eq).0), subst (λ z. Reopen z e.offset b) home (d.0 eq).1),
+     λ eq. elim (d.1 eq).0 [
+       | inl miss ↦ inl (λ gap. miss (grind only (deep, gap)))
+       | inr shut ↦ inr (subst (λ z. Blocked z e.offset) home shut)
+     ])

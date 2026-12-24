@@ -21,23 +21,17 @@ pub parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation :
 parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation known =
     (rule.literal (grind) (grind), tt)
 
-pub parser-expression-parse_primary-returns-in_err-type_args-clause-derivation :
-    needs.parser-expression-parse_primary-returns-in_err-type_args-clause-derivation-goal
-parser-expression-parse_primary-returns-in_err-type_args-clause-derivation known =
-    (rule.super-error {p = known.borrow-leaf-in_108.new} (grind) (grind)
-        (Some (Err known.in_err-type_args.field-0)) (grind), grind)
-
-pub parser-expression-parse_primary-returns-then-type_args-clause-derivation :
-    needs.parser-expression-parse_primary-returns-then-type_args-clause-derivation-goal
-parser-expression-parse_primary-returns-then-type_args-clause-derivation known =
-    (rule.super-error {p = known.borrow-leaf-in_108.new} (grind) (grind)
-        (Some (Ok true)) (grind), grind)
-
 pub parser-expression-parse_primary-returns-then-at-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-at-clause-derivation-goal
 parser-expression-parse_primary-returns-then-at-clause-derivation known =
-    (rule.super-error {p = known.borrow-leaf-in_108.new} (grind) (grind)
-        (Some (Ok false)) (grind), grind)
+    let at = known.borrow-leaf-in_108.new in
+    elim known.after-match-type_args.branch [
+      | inl plain ↦ rw plain.value-is (rule.super-error {p = at} (grind) (grind) (Some (Ok false)) (grind), grind)
+      | inr (inl lost) ↦ rw lost.value-is
+          (rule.super-error {p = at} (grind) (grind) (Some (Err lost.in-Err.field-0)) (grind), grind)
+      | inr (inr found) ↦ rw found.value-is
+          (rule.super-error {p = at} (grind) (grind) (Some known.type_args.result) (grind), grind)
+    ]
 
 pub parser-expression-parse_primary-returns-then-not-matches-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-not-matches-clause-derivation-goal
@@ -175,10 +169,10 @@ pub parser-expression-parse_primary-returns-else-kind-ge119-clause-derivation :
 parser-expression-parse_primary-returns-else-kind-ge119-clause-derivation known =
     (rule.invalid {n = known.if-matches.next} (grind) (grind), tt)
 
-pub parser-expression-parse_tail-returns-in_err-applied-clause-derivation :
-    needs.parser-expression-parse_tail-returns-in_err-applied-clause-derivation-goal
-parser-expression-parse_tail-returns-in_err-applied-clause-derivation known =
-    (rule.probe-error (grind) (grind), grind)
+pub parser-expression-parse_tail-returns-in-Err-clause-derivation :
+    needs.parser-expression-parse_tail-returns-in-Err-clause-derivation-goal
+parser-expression-parse_tail-returns-in-Err-clause-derivation known =
+    rw known.end-p (rule.probe-error {e = known.in-Err.field-0} (grind) (grind) known.tail_error.ensures.reported, grind)
 
 pub parser-expression-parse_tail-returns-in_err-parse_type_arguments-clause-derivation :
     needs.parser-expression-parse_tail-returns-in_err-parse_type_arguments-clause-derivation-goal

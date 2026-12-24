@@ -576,13 +576,28 @@ fn type_args(p: &mut Parser, heritage: bool) -> Result<bool, Diagnostic>
         return Ok(false);
     }
     let point = p.save();
+    let mut first = None;
     p.split_less();
-    if let Err(error) = parse_type_arguments(p) {
+    loop {
+        let before = p.token.start;
+        let Err(error) = parse_type_arguments(p) else {
+            break;
+        };
         if error.code == 2321 {
             return Err(error);
         }
-    } else if heritage || follows_instantiation(p) {
-        return Ok(true);
+        if !p.reopen(point, before, error) {
+            return Ok(false);
+        }
+        if first.is_none() {
+            first = Some(error);
+        }
+    }
+    if heritage || follows_instantiation(p) {
+        return match first {
+            Some(error) => Err(error),
+            None => Ok(true),
+        };
     }
     p.restore(point);
     Ok(false)
@@ -651,6 +666,18 @@ fn instantiation_member(p: &Parser) -> bool
 }
 
 #[total]
+fn tail_error(p: &Parser, constructor: bool, optional: bool, angle: usize, error: Diagnostic) -> Diagnostic
+    ensures reported { atoms.Reported constructor optional angle p.now error result }
+{
+    let member = instantiation_member(p);
+    let dot = if constructor { p.at(DOT) } else { member };
+    if error.code == 1110 && !optional && dot {
+        return Diagnostic { code: 1477, offset: angle };
+    }
+    error
+}
+
+#[total]
 fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, optional: bool, decorated: bool) -> Result<bool, Diagnostic>
     ensures derivation { links.Tail m constructor heritage optional decorated p.old p.new result }
     ensures form {
@@ -668,7 +695,10 @@ fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, option
         parse_type_arguments(p)?;
         true
     } else {
-        type_args(p, heritage)?
+        match type_args(p, heritage) {
+            Ok(applied) => applied,
+            Err(error) => return Err(tail_error(p, constructor, optional, angle, error)),
+        }
     };
     prove! { links.TypeList heritage applied args.p.old p.old };
     if matches!(p.kind(), TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL) {
@@ -1049,10 +1079,11 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
             p.leaf();
             if !constructor && p.at(LESS_THAN) {
                 let offset = p.end;
-                if type_args(p, false)? {
-                    return Err(Diagnostic { code: 2754, offset });
-                }
-                return Err(p.fail(1034));
+                return match type_args(p, false) {
+                    Ok(false) => Err(p.fail(1034)),
+                    Err(error) if error.code != 1110 => Err(error),
+                    _ => Err(Diagnostic { code: 2754, offset }),
+                };
             }
             if !constructor && !matches!(p.kind(), OPEN_PAREN | OPEN_BRACKET | DOT) {
                 return Err(p.fail(1034));

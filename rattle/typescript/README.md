@@ -1369,6 +1369,14 @@ deletion run matched 278/330 tree comparisons. The 52 differences were all
 diagnostic codes or offsets and informed the fixes. These are regression
 results on known examples. TSX coverage comes from fixtures.
 
+A wider comparison used 37,670 distinct `.ts` and `.tsx` files from local
+projects outside `node_modules`, each under 400 KB. The smoke build matched
+the tree or first diagnostic on 37,669. TypeScript rejected 9 of them. The
+other file is an MPEG transport stream named `test.ts`. These files are not
+part of the repository, so the comparison cannot be repeated from it.
+Another 49,325 distinct files under `node_modules` all matched. One of them
+failed to run while the disk was full and matched when run again.
+
 ## Proof scope
 
 [CompilerExamples](specs/CompilerExamples.antt) contains 47 closed
@@ -3164,17 +3172,27 @@ At `d76267a98` all 52 raw scans in the three additional recovery groups
 below matched. The remaining 17 differences were 15 first diagnostics
 and two accepted trees.
 
-Run `node oracle.mjs tree angle-recovery ../bazel-bin/typescript/tree`
-and `node oracle.mjs tokens angle-recovery ../bazel-bin/typescript/tokens`
-for 37 sources in both TS and TSX. With the optimized binaries from
-`d76267a98`, all 74 raw token streams, 20 accepted trees and 30 of 54
-first diagnostics matched. All 24 differences concern missing arguments
-during expression speculation. For `f<,>();` TypeScript keeps 1110 at
-byte 2. This parser rolls back the list and reports 1109 there.
-For `f?.<,>();` it reports 1003 at byte 3 instead of 1110 at byte 4.
-For `f<,>.x;` TypeScript reports 1477 at byte 1 and this parser reports
-1109 at byte 2. Both report 1109 on `f<,> + x` and `f<,>>()`.
-The group is separate from the main corpus and fixtures.
+The `angle-recovery` group covers missing arguments in an expression's type
+argument list, such as `f<,>();`. The binary at `34ddce7dd` matched 50 of
+its 74 cases. TypeScript records 1110 at the comma, keeps reading the list
+and commits to it if the next token allows a type argument list. For
+`f<,>.x;` it then reports 1477 at byte 1 and for `super<,>();` 2754 at
+byte 5. The parser rereads the list from the comma and keeps the first error.
+The verified binary with this change (tree SHA-256 `9d49f93aa5c1…`)
+matches all 74. The group now
+runs in the main suite with 20 further cases. In `f<A<,>>();` the omitted
+argument is in a nested list. TypeScript reports 1110 at byte 4 and this
+parser reports 1109 there. Run the group `angle-nested` for that input.
+
+[Restart](specs/Restart.antt) states when the list may resume. The error
+must be 1110, one level inside the list and after the previous start, and
+the token at its offset must be a comma.
+[TypeArguments.Trail](specs/TypeArguments.antt) records the restarts and
+their calls. [ProbeProof](specs/ProbeProof.antt) proves that two runs give
+the same parser and answer. [ProbeDriver](specs/ProbeDriver.antt) constructs
+an answer at every ready state. Dropping the first error, reporting 1005 in
+place of 1477, sending every error of a `super` probe to the caller
+or allowing a restart at the same byte each failed the trial.
 
 Run `node oracle.mjs tree contexts ../bazel-bin/typescript/tree`
 to compare six additional cases. At `d76267a98` all six raw scans and
@@ -3631,7 +3649,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 317 functions marked total, each with a
+The current library has 319 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every
@@ -4185,7 +4203,9 @@ to structural failure broke the proof.
 [StatementDriver](specs/StatementDriver.antt) constructs ordinary raw
 and checked file answers without a statement evaluator for one fragment.
 At every scanner restart offset, the next significant token must be
-EOF, a brace, a semicolon or a token in [Invalid](specs/StatementEntry.antt).
+EOF, a brace, a semicolon or a token other than a comma in
+[Invalid](specs/StatementEntry.antt). The comma is excluded because a type
+argument probe can reread it as an opening angle.
 This condition applies even inside trivia. The proof covers unbalanced
 braces and arbitrary nesting. Each descent into a block decreases the
 remaining depth. Within a block, each successful iteration advances the
@@ -4541,6 +4561,14 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 8.652 | 22.134 | 1.182 | 23.276 | 39.274 | 285.462 |
 | 2 | 8.658 | 22.171 | 1.187 | 23.340 | 38.841 | 278.079 |
+
+The two runs above used the binaries of `d76267a98`. The verified binaries
+of `34ddce7dd` ran twice on the same host on 2026-12-24.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 8.636 | 22.150 | 1.178 | 23.144 | 40.878 | 228.151 |
+| 2 | 8.641 | 22.242 | 1.188 | 23.200 | 41.273 | 231.425 |
 
 For `d76267a98` the first run varied from 270.538 to 304.539 ms for
 TypeScript and 22.892 to 23.424 ms for Rattle checked parsing. Both

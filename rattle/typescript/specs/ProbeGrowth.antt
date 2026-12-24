@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Result, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Result, Bool, None, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod ProbeGrowth (enabled : Bool) where
 from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
@@ -6,6 +6,7 @@ from Rattle.seedbed_typescript.specs.Tracking use combine
 use Rattle.seedbed_typescript.specs.Cursor as cursor
 use Rattle.seedbed_typescript.specs.ForestGrowth as forest
 from Rattle.seedbed_typescript.specs.Grammar use Step, Split
+use Rattle.seedbed_typescript.specs.TypeArgumentRestart as restart
 from Rattle.seedbed_typescript.specs.Goals use probe, type-arguments, typed, type-parameters, parameters, annotation,
     arrow-signature, arrow-probe
 from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose, identity
@@ -35,14 +36,18 @@ arguments {b = b} {r = Ok _} (args.final {p} {x} pre _ _ _ token) next =
     let arg = next (typed true p x (Ok tt)) (inr refl) in
     compose (compose lead arg) (skip x b token.1)
 
+trail : {cap : ℕ} (a q : Parser) → args.Trail cap a q None → Grows a q
+trail a q d = split a q (restart.first d)
+
 pub angles : {cap : ℕ} {heritage : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
     GoalStep cap (probe heritage a b r)
 angles (args.exhausted _ _ _ _) _ = tt
 angles (args.absent _ eq) _ = rw eq identity
-angles (args.attempt {answer = false} _ _ _ _ _ undo) _ = rw (undo refl) identity
-angles (args.attempt {r = Err _} {answer = true} _ _ _ d _ _) _ = absurd (grind only (d.1))
-angles {a = a} (args.attempt {q} {x} {r = Ok _} {answer = true} _ token _ _ keep _) next =
-    rw (keep refl) (compose (split a q token) (next (type-arguments q x (Ok tt)) refl))
+angles (args.attempt {answer = false} _ _ _ _ _ _ undo) _ = rw (undo refl) identity
+angles (args.attempt {r = Err _} {answer = true} _ _ _ _ d _ _) _ = absurd (grind only (d.1))
+angles (args.recovered _ _ _ _) _ = tt
+angles {a = a} (args.attempt {q} {x} {r = Ok _} {answer = true} _ pre _ _ _ keep _) next =
+    rw (keep refl).0 (compose (trail a q (rw (keep refl).1 at pre)) (next (type-arguments q x (Ok tt)) (inr refl)))
 
 pub signature : {cap : ℕ} {async : Bool} {a b : Parser} {r : Step} → GoalStep cap (arrow-signature async a b r)
 signature {r = Err _} _ _ = tt

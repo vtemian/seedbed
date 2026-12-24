@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.Replay use Clear
 
 pub ordinary : (p : Parser) (r : Result Bool Diagnostic) → ¬ ((super-error-at p r).code ≡ 2321) → Clear r
 ordinary _ (Ok _) _ = tt
-ordinary _ (Err _) clear = clear
+ordinary _ (Err _) clear = grind only (clear)
 
 abbrev Tail : Bool → Clause
 Tail ctor mode p b r =

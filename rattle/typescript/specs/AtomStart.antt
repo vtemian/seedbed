@@ -26,7 +26,7 @@ SuperAngle ctor p = ctor ≡ false × p.token.kind ≡ 30
 abbrev pub super-error-at : Parser → Result Bool Diagnostic → Diagnostic
 super-error-at p (Ok true) = record { code = 2754; offset = p.end }
 super-error-at p (Ok false) = issue p.token 1034
-super-error-at _ (Err e) = e
+super-error-at p (Err e) = cond (eqb e.code 1110) (record { code = 2754; offset = p.end }) e
 
 abbrev pub Import : ℕ → Type 0
 Import k = (k ≡ 21) ⊎ (k ≡ 30)
