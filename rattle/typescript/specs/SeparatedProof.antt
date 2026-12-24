@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, cond, ◌≡◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, cond, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌
 mod SeparatedProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, mark, close
@@ -17,7 +17,7 @@ lead _ _ (inr l) (inr u) = grind only (l.1, l.2, u.1, u.2)
 separator : (op : ℕ) {x y b c : Parser} → x ≡ y → Expect op x b (Ok tt) → Expect op y c (Ok tt) → b ≡ c
 separator _ {x} eq l u = move.skip {a = x} l.1 (rw eq u.1)
 
-data Tail (op kind : ℕ) (a : Parser) (item : Bool → Clause) (mode : Bool) : Bool → Parser → Parser → Step → Type 0 where
+pub data Tail (op kind : ℕ) (a : Parser) (item : Bool → Clause) (mode : Bool) : Bool → Parser → Parser → Step → Type 0 where
     failed : {f : Bool} {p b : Parser} {e : Diagnostic} → item f mode p b (Err e) → Tail op kind a item mode f p b (Err e)
     done : {f : Bool} {p x b : Parser} → item f mode p x (Ok tt) → ¬ (x.token.kind ≡ op) →
         b ≡ cond f (close (mark a) kind x) x → Tail op kind a item mode f p b (Ok tt)
@@ -54,9 +54,28 @@ abbrev pub Item : {part : Bool → TypeClause} → Components part → Bool → 
 Item {part} collect f mode p b r =
     (d : part f p b r) × ((g : Goal) → Need (collect f p b r d) g → Evidence mode g)
 
-abbrev Plan : ℕ → ℕ → {part : Bool → TypeClause} → Components part → Clause
-Plan op kind collect mode a b r =
-    (f : Bool) × (p : Parser) × Lead op a f p × Tail op kind a (Item collect) mode f p b r
+abbrev pub Series : ℕ → ℕ → (Bool → Clause) → Clause
+Series op kind item mode a b r =
+    (f : Bool) × (p : Parser) × Lead op a f p × Tail op kind a item mode f p b r
+
+abbrev pub Plan : ℕ → ℕ → {part : Bool → TypeClause} → Components part → Clause
+Plan op kind collect = Series op kind (Item collect)
+
+abbrev Mapping : (Bool → Clause) → (Bool → Clause) → Bool → Type 0
+Mapping left right mode =
+    (f : Bool) (a b : Parser) (r : Step) → left f mode a b r → right f mode a b r
+
+change : {op kind : ℕ} {a : Parser} {left right : Bool → Clause} {mode : Bool} →
+    Mapping left right mode → {f : Bool} {p b : Parser} {r : Step} →
+    Tail op kind a left mode f p b r → Tail op kind a right mode f p b r
+change h {f} (failed d) = failed (h f _ _ _ d)
+change h {f} (done {x = x} d n eq) = done {x = x} (h f _ _ _ d) n eq
+change h {f} (stuck {x = x} d k le e) = stuck {x = x} (h f _ _ _ d) k le e
+change h {f} (more {x = x} d k lt tail) = more {x = x} (h f _ _ _ d) k lt (change h tail)
+
+pub map : {op kind : ℕ} {left right : Bool → Clause} {mode : Bool} →
+    Mapping left right mode → {a b : Parser} {r : Step} → Series op kind left mode a b r → Series op kind right mode a b r
+map h d = (d.0, d.1, d.2, change h d.3)
 
 prefix : (op kind : ℕ) {part : Bool → TypeClause} (collect : Components part) (mode : Bool)
     {a p b : Parser} {f : Bool} {r : Step} → (d : Prefix op part a f p) →
@@ -78,6 +97,26 @@ plan op kind collect mode (joins.stalled pre item k le e, sub) =
     prefix op kind collect mode pre (λ g h. sub g (inl h)) (stuck (item, λ g h. sub g (inr h)) k le e)
 plan op kind collect mode (joins.done pre item n eq, sub) =
     prefix op kind collect mode pre (λ g h. sub g (inl h)) (done (item, λ g h. sub g (inr h)) n eq)
+
+extend : (op kind : ℕ) {part : Bool → TypeClause} (collect : Components part) (mode : Bool)
+    {a p b : Parser} {f : Bool} {r : Step} → (d : Prefix op part a f p) →
+    ((g : Goal) → Need (TypePrefixCalls collect d) g → Evidence mode g) →
+    Tail op kind a (Item collect) mode f p b r → Run op kind collect mode a b r
+extend _ _ _ _ d sub (failed item) =
+    (joins.rejected d item.0, λ g h. elim h [ | inl l ↦ sub g l | inr u ↦ item.1 g u ])
+extend _ _ _ _ d sub (done {x = x} item n eq) =
+    (joins.done {x = x} d item.0 n eq, λ g h. elim h [ | inl l ↦ sub g l | inr u ↦ item.1 g u ])
+extend _ _ _ _ d sub (stuck {x = x} item k le e) =
+    (joins.stalled {x = x} d item.0 k le e, λ g h. elim h [ | inl l ↦ sub g l | inr u ↦ item.1 g u ])
+extend op kind collect mode d sub (more {x = x} {q = q} item k lt tail) =
+    extend op kind collect mode {p = q} (joins.more {x = x} d item.0 k lt)
+        (λ g h. elim h [ | inl l ↦ sub g l | inr u ↦ item.1 g u ]) tail
+
+pub agreement : (op kind : ℕ) {part : Bool → TypeClause} (collect : Components part) (mode : Bool)
+    {a b : Parser} {r : Step} → Run op kind collect mode a b r ↔ Plan op kind collect mode a b r
+agreement op kind collect mode =
+    (plan op kind collect mode, λ d. extend op kind collect mode {p = d.1} {f = d.0}
+        (joins.begin d.2) (λ _ h. absurd h) d.3)
 
 pub agree : (op kind : ℕ) {part : Bool → TypeClause} (collect : Components part) →
     ((f : Bool) → Agrees (Item collect f)) → Agrees (Run op kind collect)
