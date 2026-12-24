@@ -23,16 +23,17 @@ theorem class_style_spec (raw : Node) (head : Head x base u) :
     part.class_style x.parser raw base ⦃ r =>
       r = (raw.context.class_member.any (·.declared) && namedField u.kind) ⦄ := by
   unfold part.class_style
-  cases h : raw.context.class_member with
+  cases raw.context.class_member with
   | none => exact (WP.spec_ok _).mpr rfl
   | some flags =>
-    cases hd : flags.declared with
-    | false => simp [hd, WP.spec_ok]
+    simp only [Option.any]
+    cases flags.declared with
+    | false => exact (WP.spec_ok _).mpr rfl
     | true =>
-      simp only [hd, ↓reduceIte]
+      simp only [↓reduceIte, Bool.true_and]
       apply WP.spec_bind (head raw.span none)
       rintro _ ⟨info, rfl, tag, _, _⟩
-      simp only [← tag, Option.any, hd, Bool.true_and]
+      rw [← tag]
       cases info.tag <;> exact (WP.spec_ok _).mpr rfl
 
 inductive Merge (raw : Node) (mods : Items) (base : NodeId) (ambient : Bool)
@@ -48,9 +49,8 @@ theorem merged (d : Decoded src x i raw v) (next : Ready src x base u)
     (same : Decorated (Full.styledModifiers ms ambient) u v) : Ready src x i v := by
   constructor
   · intro span deny
-    rw [part.underlying, part.underlying_loop]
-    step with Parser.node_spec x.parser i as ⟨found, hf⟩
-    rw [hf, d.look, same.kind, same.flags]
+    rw [part.underlying, part.underlying_loop, d.node_eq]
+    simp only [Std.bind_ok, same.kind, same.flags]
     have cont := next.head span deny
     cases shape with
     | member form _ | declaration form | named form _ =>

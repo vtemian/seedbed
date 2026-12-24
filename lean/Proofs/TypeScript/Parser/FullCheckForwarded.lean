@@ -29,9 +29,8 @@ theorem modified_parameter (d : Decoded src x i raw v)
   obtain ⟨fs, read, rfl⟩ := Option.map_eq_some_iff.mp result
   constructor
   · intro span deny
-    rw [part.underlying, part.underlying_loop]
-    step with Parser.node_spec x.parser i as ⟨found, hf⟩
-    rw [hf, d.look]
+    rw [part.underlying, part.underlying_loop, d.node_eq]
+    simp only [Std.bind_ok]
     cases deny <;> simp only [kind, part.direct_header, part.info, context, Std.bind_ok] <;>
       exact (WP.spec_ok _).mpr ⟨_, rfl, rfl, rfl, rfl⟩
   unfold resolveModifiedParameter at read
@@ -86,9 +85,8 @@ theorem type_of_import (d : Decoded src x i raw v)
   obtain ⟨fs, ok, rfl⟩ := Option.map_eq_some_iff.mp rest
   constructor
   · intro span deny
-    rw [part.underlying, part.underlying_loop]
-    step with Parser.node_spec x.parser i as ⟨found, hf⟩
-    rw [hf, d.look]
+    rw [part.underlying, part.underlying_loop, d.node_eq]
+    simp only [Std.bind_ok]
     cases deny <;> simp only [kind, part.direct_header, part.info, context, Std.bind_ok] <;>
       exact (WP.spec_ok _).mpr ⟨_, rfl, rfl, rfl, rfl⟩
   have earlier := resolve_child (parent := i) (a := x.parser) hp
@@ -120,9 +118,8 @@ theorem loop_rows (d : Decoded src x i raw v)
   cases ok
   constructor
   · intro span deny
-    rw [part.underlying, part.underlying_loop]
-    step with Parser.node_spec x.parser i as ⟨found, hf⟩
-    rw [hf, d.look]
+    rw [part.underlying, part.underlying_loop, d.node_eq]
+    simp only [Std.bind_ok]
     cases deny with
     | none =>
       simp only [kind, core.option.Option.is_none, Std.bind_ok, ↓reduceIte,

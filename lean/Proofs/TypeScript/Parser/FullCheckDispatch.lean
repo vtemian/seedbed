@@ -60,7 +60,7 @@ def ownedField (s : Parser) (raw : Node) (i : NodeId) (slot : Usize) :
   | .TypeOfImport _ => ok (some ⟨18#usize, .Flag true⟩)
   | _ => part.inline_field s raw i slot
 
-private theorem arena_node (d : Decoded src x i raw v) :
+theorem Decoded.node_eq (d : Decoded src x i raw v) :
     x.parser.node i = ok (some raw) := by
   obtain ⟨_, eq, rfl⟩ := parser.file.result_of_spec (Parser.node_spec x.parser i)
   rw [eq, d.look]
@@ -70,7 +70,9 @@ private theorem owner_unroll (d : Decoded src x i raw v) (slot : Usize) :
       match ownerBase slot raw.kind with
       | none => ok (some i)
       | some base => if base ≥ i then ok none else part.owner x.parser base slot := by
-  conv => lhs; rw [part.owner, part.owner_loop, arena_node d]
+  conv =>
+    lhs
+    rw [part.owner, part.owner_loop, d.node_eq]
   simp only [Std.bind_ok]
   generalize raw.kind = tag
   cases tag <;> first | rfl | (simp only [ownerBase]; split_ifs <;> rfl)
@@ -80,10 +82,12 @@ theorem arena_unroll (d : Decoded src x i raw v) (slot : Usize) :
       match ownerBase slot raw.kind with
       | none => ownedField x.parser raw i slot raw.kind
       | some base => if base ≥ i then ok none else part.arena x.parser base slot := by
-  conv => lhs; rw [part.arena, owner_unroll d slot]
+  conv =>
+    lhs
+    rw [part.arena, owner_unroll d slot]
   cases ownerBase slot raw.kind with
   | none =>
-    simp only [Std.bind_ok, arena_node d]
+    simp only [Std.bind_ok, d.node_eq]
     generalize raw.kind = tag
     cases tag <;> rfl
   | some base =>
@@ -92,9 +96,8 @@ theorem arena_unroll (d : Decoded src x i raw v) (slot : Usize) :
 theorem Head.info (head : Head x i v) (d : Decoded src x i raw v) (amb : Bool) :
     part.arena_header x.parser i amb ⦃ r => ∃ h, r = some h ∧ HeaderRel h
       (if amb then Full.ambientModifier v else v) ⦄ := by
-  rw [part.arena_header]
-  step with Parser.node_spec x.parser i as ⟨entry, eq⟩
-  rw [eq, d.look]
+  rw [part.arena_header, d.node_eq]
+  simp only [Std.bind_ok]
   apply WP.spec_bind (head raw.span none)
   rintro _ ⟨h, rfl, tag, span, flags⟩
   have range := (congrArg specSpan span).trans (decodeNode_span d.result).symm
@@ -108,10 +111,9 @@ theorem Inline.ready (d : Decoded src x i raw v) (direct : Inline src x i raw v)
     (plain : forwarded raw.kind = false) : Ready src x i v := by
   constructor
   · intro span deny
-    rw [part.underlying, part.underlying_loop]
-    step with Parser.node_spec x.parser i as ⟨found, hf⟩
-    rw [hf, d.look]
-    generalize eq : raw.kind = k at plain ⊢
+    rw [part.underlying, part.underlying_loop, d.node_eq]
+    simp only [Std.bind_ok]
+    generalize raw.kind = k at plain ⊢
     have finish : (do
         let r ← part.direct_header raw
         match r with
@@ -131,7 +133,7 @@ theorem Inline.ready (d : Decoded src x i raw v) (direct : Inline src x i raw v)
     cases k <;> first | contradiction | exact finish
   · intro slot
     rw [arena_unroll d slot]
-    generalize eq : raw.kind = k at plain ⊢
+    generalize raw.kind = k at plain ⊢
     cases k <;> first | contradiction | exact direct.slots slot
 
 theorem Ready.arena (ready : Ready src x i v) (d : Decoded src x i raw v) :
