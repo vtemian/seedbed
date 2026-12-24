@@ -3184,6 +3184,14 @@ fn incremental_rule(rule: Rule) -> bool {
     )
 }
 
+fn file_indicator(state: &full::Parser, id: Option<full::NodeId>) -> io::Result<String> {
+    let Some(id) = id else {
+        return Ok(String::from("null"));
+    };
+    let Span { start, stop } = state.node(id).ok_or(io::ErrorKind::InvalidData)?.span;
+    Ok(format!("[{start},{stop}]"))
+}
+
 fn first_diagnostic(reason: ParseError) -> io::Result<String> {
     let (kind, offset) = match reason {
         ParseError::Miss => return Ok(String::from(r#"{"error":"miss"}"#)),
@@ -3217,6 +3225,18 @@ fn first_pass_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
     {
         return Err(io::Error::other("first pass changed file kind or mode"));
     }
+    let flags = full::file_module::select(src, &pass.state, &pass.entries);
+    let indicator = file_indicator(&pass.state, flags.indicator)?;
+    let candidates = flags
+        .candidates
+        .iter()
+        .map(|&bit| if bit { "true" } else { "false" })
+        .collect::<Vec<_>>()
+        .join(",");
+    let selection = format!(
+        r#"{{"indicator":{indicator},"possible":{},"candidates":[{candidates}]}}"#,
+        flags.possible
+    );
     let mut entries = Vec::with_capacity(pass.entries.len());
     for entry in pass.entries {
         let start = entry.start;
@@ -3234,7 +3254,7 @@ fn first_pass_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
         ));
     }
     let mut row = format!(
-        r#"{{"entries":[{}],"stop":{},"eof":[{},{}]}}"#,
+        r#"{{"entries":[{}],"stop":{},"eof":[{},{}],"selection":{selection}}}"#,
         entries.join(","),
         pass.stop,
         pass.eof.start,

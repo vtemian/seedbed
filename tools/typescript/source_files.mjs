@@ -8,6 +8,25 @@ import { sourceView } from './source.mjs'
 const possible = n => Boolean(n.transformFlags & ts.TransformFlags.ContainsPossibleTopLevelAwait)
 const active = n => Boolean(n.flags & ts.NodeFlags.AwaitContext)
 
+function compareFirstSelection(sample, first) {
+  const { entries, selection } = sample.pass.tree
+  const { indicator, possible: filePossible, candidates } = selection
+  const { name } = sample
+  assert.equal(candidates.length, entries.length, name)
+  assert.equal(sample.reparsed, !first.isDeclarationFile && indicator !== null && filePossible, name)
+  if (first.parseDiagnostics.length) {
+    assert.equal(filePossible, true, name)
+    for (const [i, entry] of entries.entries()) {
+      if (entry.diagnostic !== null) assert.equal(candidates[i], true, name)
+    }
+    return
+  }
+  const node = ts.isFileProbablyExternalModule(first)
+  assert.deepEqual(indicator, node ? sourceView(first).span(node) : null, name)
+  assert.equal(filePossible, possible(first), name)
+  assert.deepEqual(candidates, first.statements.map(n => possible(n) && !active(n)), name)
+}
+
 export function compareSourceFile(sample, layouts) {
   let recovered = false
   let changed = false
@@ -26,6 +45,7 @@ export function compareSourceFile(sample, layouts) {
   const reparsed = Boolean(ts.isFileProbablyExternalModule(first) && !first.isDeclarationFile && possible(first))
   assert.equal(sample.moduleName, file.moduleName ?? null, name)
   assert.equal(sample.reparsed, reparsed, name)
+  if (sample.pass) compareFirstSelection(sample, first)
   if (first.parseDiagnostics.length) {
     assert.equal(sample.first, null, name)
     assert.ok(reparsed, name)
@@ -54,6 +74,37 @@ function firstRow(label, ext, bytes, { tree, trace }) {
   return { label: 'first pass ' + label, input, tree, trace }
 }
 
+function selectionCases(cases) {
+  const changed = new Set(['.ts', '.tsx', '.mts', '.cts'])
+  const retained = new Set(['.d.ts', '.d.mts', '.d.cts'])
+  const priority = new Set(['.ts', '.tsx'])
+  for (const { name, text, pass, indicator, reparsed } of cases) {
+    const [suffix] = name.match(/\.(?:d\.)?[mc]?tsx?$/)
+    const first = pass.tree.selection
+    if (text === 'await /import.meta/ + x; await(y);') {
+      assert.deepEqual(first, { indicator: [7, 18], possible: true, candidates: [true, true] }, name)
+      if (suffix.startsWith('.d.')) {
+        assert.equal(reparsed, false, name)
+        assert.deepEqual(indicator, first.indicator, name)
+        retained.delete(suffix)
+      } else {
+        assert.equal(reparsed, true, name)
+        assert.equal(indicator, null, name)
+        changed.delete(suffix)
+      }
+    }
+    if (text.startsWith('π; /*🍐*/ import.meta; export const')) {
+      const start = Buffer.byteLength('π; /*🍐*/ import.meta; ')
+      assert.deepEqual(first.indicator, [start, start + 'export const x = 1;'.length], name)
+      assert.deepEqual(indicator, first.indicator, name)
+      priority.delete(suffix)
+    }
+  }
+  assert.deepEqual([...changed], [], 'Missing import.meta lost to regex during reparse')
+  assert.deepEqual([...retained], [], 'Missing declaration file retaining import.meta')
+  assert.deepEqual([...priority], [], 'Missing explicit module priority')
+}
+
 function firstFailures(edges) {
   const results = new Map(edges.map(({ label, pass }) => [label, pass.tree]))
   const entries = results.get('saved').entries
@@ -62,6 +113,21 @@ function firstFailures(edges) {
   assert.equal(first.error, 'syntaxError')
   assert.ok(entries[1].diagnostic.offset > first.offset)
   assert.equal(results.get('savedScan').entries[0].diagnostic.error, 'unterminatedString')
+  assert.deepEqual(results.get('saved').selection,
+    { indicator: null, possible: true, candidates: [true, true] })
+  assert.deepEqual(results.get('savedScan').selection,
+    { indicator: null, possible: true, candidates: [true] })
+  assert.equal(results.get('savedModule').entries[1].diagnostic.error, 'syntaxError')
+  assert.deepEqual(results.get('savedModule').selection,
+    { indicator: [14, 24], possible: true, candidates: [false, true, false] })
+  assert.equal(results.get('savedScanModule').entries[0].diagnostic.error, 'unterminatedString')
+  assert.deepEqual(results.get('savedScanModule').selection,
+    { indicator: [11, 22], possible: true, candidates: [true, false] })
+  const scope = results.get('functionScope').selection
+  assert.equal(scope.possible, false)
+  assert.deepEqual(scope.candidates, [true, false])
+  assert.deepEqual(results.get('pragma').selection,
+    { indicator: null, possible: false, candidates: [] })
   assert.deepEqual(results.get('bothFail'), { error: 'syntaxError', offset: 7 })
   for (const label of ['laterSyntax', 'laterScan', 'ambient']) {
     assert.deepEqual(results.get(label), first, label)
@@ -90,6 +156,7 @@ export function compareSourceFiles(cases, layouts, edges) {
   assert.deepEqual([...missing], [], 'Missing source file suffixes')
   assert.ok(recovered, 'Missing first-pass diagnostics')
   assert.ok(changed, 'Missing await context change')
+  selectionCases(cases)
   firstFailures(edges)
   for (const { label, ext, bytes, pass } of edges) rows.push(firstRow(label, ext, bytes, pass))
   compareRows(rows)

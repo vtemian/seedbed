@@ -2193,7 +2193,12 @@ private def firstJson (src : Source) (kind : FileKind)
     stop := e.item.stop
   let .ok eof := Initial.scan src stop .normal kind.mode | throw (IO.userError "Missing first EOF")
   unless eof.kind == .eof do throw (IO.userError "Incomplete first pass")
-  let result := Json.mkObj [("entries", .arr entries), ("stop", toJson stop), ("eof", rangeJson eof.span)]
+  let selection := Json.mkObj [
+    ("indicator", indicatorJson src (first.map fun e => e.item.node)),
+    ("possible", toJson (first.any FirstElement.possible)),
+    ("candidates", toJson (first.map fun e => e.mark.candidate))]
+  let result := Json.mkObj [("entries", .arr entries), ("stop", toJson stop),
+    ("eof", rangeJson eof.span), ("selection", selection)]
   return .mkObj [("tree", result), ("trace", toJson (trace.push (eof.goal.name, eof.row)))]
 
 private def firstEdges : IO (Array Json) := do
@@ -2203,6 +2208,9 @@ private def firstEdges : IO (Array Json) := do
   for (label, ext, src) in [
       ("saved", "ts", bytes saved),
       ("savedScan", "tsx", bytes "await /'/;"),
+      ("savedModule", "ts", bytes "x; await /x/; export {};"),
+      ("savedScanModule", "tsx", bytes "await /'/; import.meta;"),
+      ("functionScope", "ts", bytes "function f(a = await(x)) {} export {};"),
       ("bothFail", "ts", bytes "await /"),
       ("laterSyntax", "ts", bytes (saved ++ " }")),
       ("laterScan", "tsx", bytes (saved ++ " /*")),
@@ -2247,7 +2255,11 @@ private def sourceCases : IO (Array Json) := do
     let retry := if kind.ambient then [] else ["await /x/;export {};", "const x=await /x/;export {};"]
     let jsx := if kind.mode == .tsx then ["<await/>;", "<A await={x}/>;", "<A>{await(x)}</A>; export {};"]
       else []
-    for text in sourceTexts ++ retry ++ jsx do
+    let modules := if ext == "ts" || ext == "tsx" then
+        ["import A = B.C;", "export import A = B.C;", "import A = require('m');",
+         "π; /*🍐*/ import.meta; export const x = 1; import 'later';"]
+      else []
+    for text in sourceTexts ++ retry ++ jsx ++ modules do
       cases := cases.push (← sourceCase s!"source{cases.size}.{ext}" text true)
   return cases
 
