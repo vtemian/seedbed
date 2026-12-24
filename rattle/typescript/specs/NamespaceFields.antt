@@ -1,0 +1,117 @@
+from RattleGenerated.Prelude use ℕ, List, true, Ok, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌
+mod NamespaceFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, enter, Emit
+from Rattle.seedbed_typescript.specs.Goals use block, namespace-body
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.StatementRules cap use closing
+from Rattle.seedbed_typescript.specs.NamespaceRules cap use External, ModuleName, dotted, ambient-end, module-close
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use branch, vacant, encode
+from native.List use ext_get_or, get_or-append, length
+from RattleGenerated.Prelude use [], ◌∷◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.Transitions true use emit
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.BlockFields cap use Braces, derive as contents, delimiters
+from Rattle.seedbed_typescript.specs.SimpleFields cap use ends, ending
+from Rattle.seedbed_typescript.specs.Slots use Token, token
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+
+abbrev pub Name : List ℕ → ℕ → ℕ → ℕ → ℕ → View → View → Type 0
+Name s k i start j pre xs =
+    (n : ℕ) × ((n ≡ 11 × k ≡ 144 × Observed s i start j 11) ⊎
+        (n ≡ 80 × (t : ℕ) × 80 ≤ t × Observed s i start j t × (k ≡ 162 → t ≡ 162))) ×
+    xs ≡ add pre n start j nil
+
+pub data Form (s : List ℕ) (stop : ℕ) : ℕ → ℕ → ℕ → View → View → Type 0 where
+    path : {k i start j l next : ℕ} {pre xs rows : View} →
+        Name s k i start j pre xs → Token s j 25 l → Form s stop 25 l next nil rows →
+        Form s stop k i start pre (add xs 268 next stop rows)
+    ambient : {k i start j : ℕ} {pre xs : View} → Name s k i start j pre xs →
+        (k ≡ 162) ⊎ (k ≡ 144) → (Token s j 27 stop) ⊎ (stop ≡ j) → Form s stop k i start pre xs
+    group : {k i start j brace : ℕ} {pre xs rows : View} → Name s k i start j pre xs →
+        Braces s brace stop rows → Form s stop k i start pre (add xs 269 brace stop rows)
+
+abbrev Named : ℕ → Parser → Parser → View → View → Type 0
+Named k a p pre xs = Name a.source.now k a.end a.token.start p.end pre xs ×
+    Ready p × a.source.now ≡ p.source.now
+
+name : (k : ℕ) (first a p : Parser) (pre : View) → ModuleName k a p (Ok tt) → Ready a →
+    Output first a pre → (xs : View) × Named k a p pre xs × Output first p xs
+unfolding join
+name k first a p pre d cur prior =
+    let tag : (n : ℕ) × ((n ≡ 11 × k ≡ 144 × a.token.kind ≡ 11) ⊎
+        (n ≡ 80 × 80 ≤ a.token.kind)) × Emit n (enter a) p =
+        let dot : (k ≡ 25) ⊎ ¬ (k ≡ 25) = grind in
+        let ext : External k a ⊎ ¬ (External k a) = grind in
+        elim dot [
+          | inl h ↦ (80, inr (refl, (d.2 h).0), (d.2 h).1)
+          | inr n ↦ elim ext [
+              | inl h ↦ (11, inl (refl, h.0, h.1), (d.3 h).0)
+              | inr o ↦ (80, inr (refl, grind only ((d.4 n o).0)), (d.4 n o).1)
+            ]
+        ] in
+    let row = leaf tag.0 (enter a) p tag.2 in
+    let move = emit {a = enter a} {b = p} {k = tag.0} tag.2 in
+    let seen = ordinary cur.0 (grind only (tag.1)) in
+    let xs = add pre tag.0 a.token.start a.token.end nil in
+    let label : Name a.source.now k a.end a.token.start p.end pre xs =
+        (tag.0, elim tag.1 [
+          | inl ext ↦ inl (ext.0, ext.1, grind only (ext, seen, tag.2.1))
+          | inr id ↦ inr (id.0, a.token.kind, id.1, grind only (seen, tag.2.1), grind only (d.1))
+        ], grind only (tag.2.1)) in
+    (xs, (label, advance (enter a) p cur move, (move.1 cur.0).3),
+        merge first (enter a) p {x = pre} {y = add nil tag.0 a.token.start a.token.end nil} prior row)
+
+module-block : (p q : Parser) (v : View) →
+    Builds p (close (mark p) 242 q) 242 v → Builds p (close (mark p) 269 q) 269 v
+module-block p q v d =
+    let nodes = encode v p.nodes in
+    let eq = branch 242 p.token.start q.end v p.nodes in
+    let n : Node = record { kind = 242; first = length p.nodes; start = p.token.start; end = q.end } in
+    let size : length q.nodes ≡ length nodes = grind only (eq, d, with_elements) in
+    let same = ext_get_or n q.nodes nodes size (λ i h.
+        grind only (eq, d, get_or-append q.nodes [ n ] n i h,
+            get_or-append nodes [ n ] n i (grind only (h, size)))) in
+    grind only (same, branch 269 p.token.start q.end v p.nodes)
+
+abbrev pub Meaning : Mark → ℕ → Parser → Parser → Type 0
+Meaning m k a b = (first : Parser) (pre : View) → m ≡ mark first → Output first a pre → Ready a →
+    (kids : View) × Form a.source.now b.end k a.end a.token.start pre kids × Builds first b 268 kids
+
+pub derive : {m : Mark} {k : ℕ} {a b : Parser} →
+    Run (namespace-body m k a b (Ok tt)) → Meaning m k a b
+unfolding join
+derive {m} {k} {a} {b} (node (dotted {p} {q} {x} h op end) calls) first pre same prior cur =
+    let v = name k first a p pre h.0 cur prior in
+    let row = before first p q v.2 op.1 in
+    let child = derive (calls (namespace-body (mark q) 25 q x (Ok tt)) refl) q nil refl
+        (grind only (vacant q.nodes)) (pass p q v.1.1 op.1) in
+    let tree = merge first q x {x = v.0} {y = add nil 268 q.token.start x.end child.0} row child.2 in
+    let dot = token p 25 (grind) v.1.1.0 op.0 in
+    let children : Form a.source.now x.end k a.end a.token.start pre (add v.0 268 q.token.start x.end child.0) =
+        path {l = q.end} v.1.0 (grind only (dot, v.1.2, op.1.1)) (grind only (child.1, v.1.2, op.1.1)) in
+    (add v.0 268 q.token.start x.end child.0, grind only (end, children),
+        finish first x (enter b) 268 {v = add v.0 268 q.token.start x.end child.0} tree (grind only (same, end)))
+derive {m} {k} {a} {b} (node (ambient-end {p} {x} h _ op end) _) first pre same prior cur =
+    let v = name k first a p pre h.0 cur prior in
+    let semi = ending p x v.1.1 op in
+    (v.0, ambient v.1.0 (grind only (h.1.0 refl)) (grind only (v.1.2, semi, end)),
+        finish first x (enter b) 268 {v = v.0} (grind only (v.2, ends p x op)) (grind only (same, end)))
+derive {m} {k} {a} {b} (node (module-close {p} {x} {q} h prefix _ op end) calls) first pre same prior cur =
+    let v = name k first a p pre h.1.0 cur prior in
+    let raw = close (mark p) 242 q in
+    let actual : Run (block p raw (Ok tt)) = node (closing prefix op.0 op refl) calls in
+    let inside = contents actual v.1.1.1 in
+    let braces = delimiters {a = p} {b = raw} v.1.1 inside.1 in
+    let body = close (mark p) 269 q in
+    let built = module-block p q inside.0 inside.1.4 in
+    let tree = merge first p body {x = v.0} {y = add nil 269 p.token.start q.end inside.0} v.2 built in
+    (add v.0 269 p.token.start b.end inside.0, group v.1.0 (grind only (braces, v.1.2, end)),
+        finish first body (enter b) 268 {v = add v.0 269 p.token.start b.end inside.0}
+            (grind only (tree, end)) (grind only (same, end)))

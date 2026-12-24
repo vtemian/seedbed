@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use suc
+from native.List use get_elem?
+from std.Option use some
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, zero
+from Rattle.seedbed_typescript.specs.AwaitTree use last-kind, last-end, Gate
+
+abbrev pub Last : List Node → ℕ → ℕ → ℕ → ℕ → Type 0
+Last xs lo hi k end = (v : View) → Means xs lo hi v → k ≡ last-kind v × end ≡ last-end v
+
+pub none : {xs : List Node} {lo hi : ℕ} → lo ≡ hi → Last xs lo hi 0 0
+none eq v d =
+    let shape : v ≡ nil = zero (rw eq at d) in
+    rw shape (grind, grind)
+
+pub some-row : {xs : List Node} {lo hi i : ℕ} {n : Node} →
+    lo < hi → hi ≡ suc i → get_elem? xs i ≡ some n → Last xs lo hi n.kind n.end
+some-row lt _ _ _ empty = absurd (grind only (lt))
+some-row {n = n} _ eq hit _ (snoc {n = m} read _ _ _ _ _) =
+    let same : n ≡ m = grind only (eq, hit, read) in
+    grind only (same)
+
+abbrev pub Active : List Node → ℕ → ℕ → ℕ → Bool → Type 0
+Active xs lo hi k flag = (v : View) → Means xs lo hi v → ((flag ≡ true) ↔ Gate k v)

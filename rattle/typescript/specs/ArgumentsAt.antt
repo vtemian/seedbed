@@ -1,0 +1,152 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ArgumentsAt (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Split, Expect, Emit, issue, mark
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+use Rattle.seedbed_typescript.specs.DocScan as scanner
+from Rattle.seedbed_typescript.specs.Prediction use Parentheses, start, peel, Argument
+from Rattle.seedbed_typescript.specs.DocRules cap use Start, DocStart, Receiver, DocPath, DocParameter
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Arguments, Prefix
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Needs, node, typed, doc-value, TypeItemCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.TypeArguments cap as ty
+use Rattle.seedbed_typescript.specs.DocRules cap as docRules
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.Maximal as max
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.CommaProof as comma
+
+abbrev Test : Parser → Token → Token → Type 0
+Test a t u = t.kind ≡ 21 × (line : Bool) × scanner.Ahead a t.end u line
+
+abbrev Halt : Token → Type 0
+Halt t = ¬ (t.kind ≡ 21)
+
+rewind : {a : Parser} {t u : Token} →
+    Parentheses a t → max.Path (Test a) Halt u t → max.Path (Test a) Halt u a.token
+rewind start tail = tail
+rewind (peel {line = line} d k step) tail = rewind d (max.more (k, line, step) tail)
+
+pub bit : {x y : Bool} {P : Type 0} → ((x ≡ true) ↔ P) → ((y ≡ true) ↔ P) → x ≡ y
+bit l r = grind only (l, r)
+
+pub argument : {a : Parser} {x y : Bool} → Argument a x → Argument a y → x ≡ y
+argument {a} {x} {y} l r =
+    let same = max.unique {step = Test a} {halt = Halt}
+        (λ _ _ _ p q. (scanner.agree p.2 q.2).0) (λ _ _ h d. h d.0)
+        (rewind l.1 (max.done l.2.0)) (rewind r.1 (max.done r.2.0)) in
+    let cases : (l.0.kind ≡ 41) ⊎ ¬ (l.0.kind ≡ 41) = grind in
+    elim cases [
+      | inl h ↦
+          let p = l.2.1 h in
+          let q = r.2.1 (rw (← same) h) in
+          let eq = scanner.agree {u = q.0} {b = q.1} p.2 (rw same q.2) in
+          bit {y = y} p.3 (rw eq.0 q.3)
+      | inr h ↦ bit {y = y} (l.2.2 h) (rw same (r.2.2 (rw (← same) h)))
+    ]
+
+pub begins : {a : Parser} {x y : Bool} → Start a x → Start a y → x ≡ y
+begins {a} l r =
+    let cases : (a.token.kind ≡ 28) ⊎ ¬ (a.token.kind ≡ 28) = grind in
+    elim cases [
+      | inl h ↦ grind only (l.0 h, r.0 h)
+      | inr h ↦ argument {a = a} (l.1 h) (r.1 h)
+    ]
+
+pub split : {a p q : Parser} → Split a p → Split a q → p ≡ q
+split x y = grind only (x, y)
+
+abbrev Open : Clause
+Open _ a p r = (q : Parser) × Split a q × Expect 30 q p r
+
+opening : Agrees Open
+opening a b c r s x y = terminal.expect 30 x.0 b c r s x.2 (rw (split {a = a} x.1 y.1) y.2)
+
+abbrev Items : Clause
+Items mode p b r = comma.Tail (λ q. Argument q true) (λ q. Argument q false) (Expect 32) (Call (typed true) mode) b r p
+
+items : Agrees Items
+items _ _ c _ s x y = comma.finish (λ a l r. grind only (argument {a = a} l r)) (terminal.expect 32)
+    (λ _ _ j _ z h d. h j z d) {c = c} {s = s} x y
+
+prefix : (mode : Bool) {a p b : Parser} {r : Step} → (d : Prefix a p) →
+    ((g : Goal) → Need (TypeItemCalls d) g → Evidence mode g) → Items mode p b r → Then Open Items mode a b r
+prefix _ (ty.angle {q} d left) _ tail = next (q, d, left) tail
+prefix mode (ty.item pre h _ sep lt) child tail =
+    prefix mode pre (λ g req. child g (inl req)) (comma.next h (child _ (inr refl)) sep lt tail)
+
+plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Arguments a b r) →
+    ((g : Goal) → Needs (links.type-arguments a b r) d g → Evidence mode g) → Then Open Items mode a b r
+plan _ (ty.left-error {q} d left) _ = stop (q, d, left)
+plan mode (ty.type-error pre h _) child =
+    prefix mode pre (λ g req. child g (inl req)) (comma.fail h (child _ (inr refl)))
+plan mode (ty.stalled pre h _ sep le e) child =
+    prefix mode pre (λ g req. child g (inl req)) (comma.stuck h (child _ (inr refl)) sep le e)
+plan mode (ty.stop pre h right) child = prefix mode pre child (comma.stop h right)
+plan mode (ty.final pre h _ sep right) child =
+    prefix mode pre (λ g req. child g (inl req)) (comma.last h (child _ (inr refl)) sep right)
+
+pub type-arguments : (a b : Parser) (r : Step) → Advance (links.type-arguments a b r)
+type-arguments a b r d child _ c s (node y other) =
+    bind {f = Open} {g = Items} opening items a b c r s (plan true d child) (plan false y other)
+
+doc : {a : Parser} → DocStart a true → DocStart a false → ⊥
+doc {a} x y =
+    let k = a.token.kind in
+    let extra = (k ≡ 60) ⊎ (k ≡ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) in
+    let ordinary : ¬ extra = grind only (y.0) in
+    grind only (begins {a = a} (x.1 ordinary) (y.1 ordinary))
+
+abbrev Head : Clause
+Head _ a p r =
+    (¬ (Receiver a.token.kind) × p ≡ a × r ≡ Ok tt) ⊎
+    (Receiver a.token.kind × (q : Parser) × Emit 80 a q × Expect 59 q p r)
+
+head : Agrees Head
+head _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+head _ _ _ _ _ (inl x) (inr y) = absurd (x.0 y.0)
+head _ _ _ _ _ (inr x) (inl y) = absurd (y.0 x.0)
+head a b c r s (inr x) (inr y) =
+    terminal.expect 59 x.1 b c r s x.3 (rw (move.emit {a = a} {k = 80} x.2 y.2) y.3)
+
+abbrev Value : Clause
+Value mode p x r = (p.token.kind ≡ 144 → DocPath p x r) × (¬ (p.token.kind ≡ 144) → Evidence mode (doc-value p x r))
+
+value : Agrees Value
+value p b c r s x y =
+    let cases : (p.token.kind ≡ 144) ⊎ ¬ (p.token.kind ≡ 144) = grind in
+    elim cases [
+      | inl h ↦ terminal.doc-path p b c r s (x.0 h) (y.0 h)
+      | inr h ↦ x.1 h c s (y.1 h)
+    ]
+
+abbrev Parameter : Clause
+Parameter mode a b r = (DocStart a false × b ≡ a × r ≡ Err (issue a.token 1138)) ⊎
+    (DocStart a true × (x : Parser) × Then Head Value mode a x r × Finish (mark a) 170 x b r)
+
+parameter : Agrees Parameter
+parameter _ _ _ _ _ (inl x) (inl y) = grind only (x.1, x.2, y.1, y.2)
+parameter a _ _ _ _ (inl x) (inr y) = absurd (doc {a = a} y.0 x.0)
+parameter a _ _ _ _ (inr x) (inl y) = absurd (doc {a = a} x.0 y.0)
+parameter a b c r s (inr x) (inr y) =
+    body.finish (mark a) 170 {x = x.1} {y = y.1} {b = b} {c = c} {r = r} {s = s}
+        x.3 y.3 (bind {f = Head} {g = Value} head value a x.1 y.1 r s x.2 y.2)
+
+project : (mode : Bool) {a b : Parser} {r : Step} → (d : DocParameter a b r) →
+    ((g : Goal) → Needs (links.doc-parameter a b r) d g → Evidence mode g) → Parameter mode a b r
+project _ (docRules.doc-invalid h e) _ = inl (h, e.0, grind only (e.1))
+project _ (docRules.doc-colon {q} {b} h k step err) _ = inr (h, b, stop (inr (k, q, step, err)), refl)
+project mode {a} (docRules.doc-item {p} {x} d v eq) child =
+    let cases : Receiver a.token.kind ⊎ ¬ (Receiver a.token.kind) = grind in
+    let first : Head mode a p (Ok tt) = elim cases [
+      | inl h ↦ inr (h, (d.1 h).0, (d.1 h).1, (d.1 h).2)
+      | inr h ↦ inl (h, d.2 h, refl)
+    ] in
+    inr (d.0, x, next first (v.0, λ h. child _ (h, refl)), grind only (eq))
+
+pub doc-parameter : (a b : Parser) (r : Step) → Advance (links.doc-parameter a b r)
+doc-parameter a b r d child _ c s (node y other) =
+    parameter a b c r s (project true d child) (project false y other)

@@ -1,0 +1,105 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌
+mod MemberFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step, Skip
+from Rattle.seedbed_typescript.specs.Goals use class-member, modifiers, method, field, property-name, block
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.ObjectFields cap use access
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish, skip
+from Rattle.seedbed_typescript.specs.Cursor use ordinary
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
+from Rattle.seedbed_typescript.specs.MethodFields cap use Braces, Layout, derive as routine
+from Rattle.seedbed_typescript.specs.MemberHead cap use Mods, Property, Shape as Header, scan, build
+from Rattle.seedbed_typescript.specs.KeyFields cap use derive as key
+from Rattle.seedbed_typescript.specs.BlockFields cap use derive as body
+use Rattle.seedbed_typescript.specs.PropertyFields cap as props
+use Rattle.seedbed_typescript.specs.MemberRules cap as r
+
+abbrev pub Kind : ℕ → Type 0
+Kind k = (k ≡ 173) ⊎ (175 ≤ k × k ≤ 179) ⊎ (k ≡ 182) ⊎ (k ≡ 241)
+
+pub data Head (s : List ℕ) : ℕ → View → Type 0 where
+    method-name : {async gen opt : Bool} {v : View} → Header s async gen opt v → Head s 175 v
+    constructor : {async : Bool} {mods : View} → Mods async mods → Head s 177 mods
+    accessor : {async : Bool} {mods id : View} {k : ℕ} → ((k ≡ 178) ⊎ (k ≡ 179)) →
+        Mods async mods → Property s id → Head s k (join mods id)
+
+pub data Shape (s : List ℕ) (stop : ℕ) : ℕ → View → Type 0 where
+    empty : Shape s stop 241 nil
+    static : {async : Bool} {mods rows : View} {start : ℕ} → Mods async mods → Braces s start stop rows →
+        Shape s stop 176 (add mods 242 start stop rows)
+    callable : {k : ℕ} {pre tail : View} → Head s k pre → Layout s k stop tail → Shape s stop k (join pre tail)
+    index : {async : Bool} {mods tail : View} → Mods async mods → props.Indexed s tail →
+        Shape s stop 182 (join mods tail)
+    property : {async opt : Bool} {pre tail : View} → Header s async false opt pre → props.Tail s opt tail →
+        Shape s stop 173 (join pre tail)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (k : ℕ) × (v : View) × Kind k × Shape a.source.now b.end k v × Builds a b k v
+
+call : (a x b : Parser) (k : ℕ) (async gen : Bool) (pre : View) → Head a.source.now k pre → Kind k →
+    Output a x pre → Ready x → x.source.now ≡ a.source.now →
+    Run (method (mark a) k async gen false false x b (Ok tt)) →
+    (l : ℕ) × (v : View) × Kind l × Shape a.source.now b.end l v × Builds a b l v
+call a x b k async gen pre head ok prior cur src d =
+    let v = routine d refl a pre refl prior cur in
+    (k, join pre v.0, ok, callable head (grind only (src, v.1)), v.2)
+
+pub derive : {a b : Parser} {r : Step} → Run (class-member a b r) → r ≡ Ok tt → Meaning a b
+unfolding join
+derive {r = Err _} _ ok _ = absurd (grind only (ok))
+derive {a} {b} {r = Ok _} (node (r.semicolon {p} _ _ token end) _) _ _ =
+    (241, nil, grind, empty, finish a p b 241 (skip a p token) end)
+derive {a} {b} {r = Ok _} (node (r.static-block {async} {p} {q} {x} _ _ token _ end) next) _ cur =
+    let pre = scan a p async (next (modifiers true a p (Ok async)) (inl refl)) cur in
+    let now = pass p q pre.3 token in
+    let out = body (next (block (context true false q) x (Ok tt)) (inr refl)) now.1 in
+    let v = add pre.0 242 q.token.start x.end out.0 in
+    let rows : Output a x v = merge a q x (before a p q pre.2 token) out.1.4 in
+    let braces : Braces a.source.now q.token.start x.end out.0 =
+        (q.end, q.token.end, out.1.0,
+            grind only (ordinary now.0 (grind only (out.1.1)), out.1.1, token.1, pre.4),
+            grind only (out.1.2, token.1, pre.4), grind only (out.1.3, token.1, pre.4)) in
+    let shape : Shape a.source.now x.end 176 v = static pre.1 braces in
+    (176, v, grind, grind only (end, shape), finish a (restore q x) b 176 rows end)
+derive {a} {b} {r = Ok _} (node (r.index {async} {p} _ _ d) next) _ cur =
+    let pre = scan a p async (next (modifiers true a p (Ok async)) (inl refl)) cur in
+    let v = props.index d (λ g n. next g (inr n)) refl a pre.0 refl pre.2 pre.3 in
+    (182, join pre.0 v.0, grind, index pre.1 (grind only (pre.4, v.1)), v.2)
+derive {a} {b} {r = Ok _} (node (r.accessor {async} {p} {q} {x} {k = k} d ne _ _) next) _ cur =
+    let pre = scan a p async (next (modifiers true a p (Ok async)) (inl refl)) cur in
+    let token = d.2.3 ne in
+    let now = pass p q pre.3 token in
+    let name = next (property-name q x (Ok tt)) (inr (inl refl)) in
+    let id = key name refl now in
+    let moved = run name in
+    let kind = access d.2 ne in
+    let lead : Head a.source.now k (join pre.0 id.0) =
+        accessor kind pre.1 (q.end, q.token.start, x.end, grind only (token.1, pre.4, id.1)) in
+    call a x b k false false (join pre.0 id.0) lead (grind only (kind))
+        (merge a q x (before a p q pre.2 token) id.2) (advance q x now moved)
+        (grind only (token.1, pre.4, (moved.1 now.0).3))
+        (next (method (mark a) k false false false false x b (Ok tt)) (inr (inr refl)))
+derive {a} {b} {r = Ok _} (node (r.constructor {async} {p} {q} {x} d _ token _) next) _ cur =
+    let pre = scan a p async (next (modifiers true a p (Ok async)) (inl refl)) cur in
+    let same = d.2.1 (grind only (d.1)) in
+    let step : Skip p x = grind only (same, token) in
+    call a x b 177 false false pre.0 (constructor pre.1) (grind)
+        (before a p x pre.2 step) (pass p x pre.3 step) (grind only (step.1, pre.4))
+        (next (method (mark a) 177 false false false false x b (Ok tt)) (inr refl))
+derive {a} {b} {r = Ok _} (node (r.method {async} {gen} {p = p} {q} {x} {y} d n _ _) next) _ cur =
+    let pre = build d n (next (modifiers true a p (Ok async)) (inl refl))
+        (next (property-name q x (Ok tt)) (inr (inl refl))) cur in
+    call a y b 175 async gen pre.0 (method-name pre.1) (grind) pre.2 pre.3 pre.4
+        (next (method (mark a) 175 async gen false false y b (Ok tt)) (inr (inr refl)))
+derive {a} {b} {r = Ok _} (node (r.field {async} {opt = opt} {p} {q} {x} {y} d n noncall _) next) _ cur =
+    let pre = build d n (next (modifiers true a p (Ok async)) (inl refl))
+        (next (property-name q x (Ok tt)) (inr (inl refl))) cur in
+    let v = props.derive (next (field (mark a) q.token.kind q.token.start opt y b (Ok tt)) (inr (inr refl)))
+        refl a pre.0 refl pre.2 pre.3 in
+    let h : Header a.source.now async false opt pre.0 = grind only (pre.1, noncall) in
+    (173, join pre.0 v.0, grind, property h (grind only (pre.4, v.1)), v.2)

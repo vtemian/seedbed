@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ArrowBodyDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue
+from Rattle.seedbed_typescript.specs.AssignmentRules cap use
+    Forbidden, End, context, forbidden, block, expression
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, arrow
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use BelowAt
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.BlockDriver as blocks
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+abbrev pub Answer : Mark → Bool → Bool → Parser → Type 0
+Answer m async allow a = (b : Parser) × (r : Step) × Run (arrow m async allow a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Root m 220 b × length a.nodes < length b.nodes)
+
+finish : (m : Mark) (async allow : Bool) (a x : Parser) (r : Step) → Done cap a x r →
+    ((b : Parser) → End m a x b r → Run (arrow m async allow a b r)) → Answer m async allow a
+finish m async allow a x (Err e) d build =
+    (x, Err e, build x refl, d, λ ok. absurd (grind only (ok)))
+finish m async allow a x (Ok _) d build =
+    let y = record x { in_async = a.in_async; generator = a.generator; no_in = a.no_in } in
+    let row = frame.append cap m 220 y in
+    let b = close m 220 y in
+    (b, Ok tt, build b refl, frame.wrap cap 220 a y m d, λ _. (row.1, grind only (d.0.2, row.2)))
+
+pub total : (m : Mark) (async allow : Bool) (a : Parser) → Ready cap 6 a →
+    Statements (cost cap 2 a) → BelowAt allow (cost cap 2 a) → Answer m async allow a
+total m async allow a cur statements below =
+    let p = context async a in
+    let cases : Forbidden a ⊎ (a.token.kind ≡ 19) ⊎ (¬ (Forbidden a) × ¬ (a.token.kind ≡ 19)) =
+        grind only (cur.1) in
+    elim cases [
+      | inl bad ↦
+          (p, Err (issue p.token 1005), node (forbidden bad (refl, refl)) (λ _ h. absurd h),
+              token.fail cap 1005 a cur.0 (grind only (bad)), λ ok. absurd (grind only (ok)))
+      | inr (inl brace) ↦
+          let q = record p { no_in = false } in
+          let d = blocks.total cap q (cur.0, grind only (cur.1))
+              (λ x ready _ _ lt. statements x ready (grind only (lt))) in
+          finish m async allow a d.0 d.1 d.3 (λ _ end.
+              node (block brace (project d.2) end) (λ _ h. rw h d.2))
+      | inr (inr other) ↦
+          let d = below p cur (grind only (cur.1)) in
+          finish m async allow a d.0 d.1 d.3 (λ _ end.
+              node (expression other.0 other.1 (project d.2) end) (λ _ h. rw h d.2))
+    ]

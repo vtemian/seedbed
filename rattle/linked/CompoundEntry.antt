@@ -1,0 +1,183 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.AltChain use guard_p_fn
+from ml.Proofs.Parser.CompoundAlt use guard1, guard2, guard3, compound_if_eq, compound_try_eq, compound_while_eq,
+    compound_for_eq, compound_with_eq, compound_class_def_eq, compound_function_def_eq
+from ml.Proofs.Parser.LoopTryTotal use parse_compound_stmt-eq_def
+from ml.SeedbedPython.FunsPart023 use compound_function_def, parse_function_def, parse_class_def, parse_for_stmt,
+    compound_try, parse-match_stmt
+from ml.SeedbedPython.FunsPart024 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
+    parse_compound_stmt, parse_if_stmt, parse_try_stmt, parse_while_stmt, parse_with_stmt
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, update, step, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Conditions use either
+from Rattle.seedbed_python.specs.Definitions use ClassInput, FunctionInput
+from Rattle.seedbed_python.specs.ForLoop use Input as Iteration
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, alt, leaf, depth, prove
+from Rattle.seedbed_python.specs.IfChain use Input as Condition
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, probe
+from Rattle.seedbed_python.specs.MatchStatement use Input as Match
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TokenChoice use tested
+from Rattle.seedbed_python.specs.TryStatement use Input as Attempt
+from Rattle.seedbed_python.specs.WhileLoop use Node, Input as Loop
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from Rattle.seedbed_python.specs.WithStatement use Input as Context
+from RattleGenerated.Prelude use List, ◌⊎◌
+from std.Path use subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Guard : Type 1
+Guard = (test : Bytes → model.Parser → Count → Run) × (seen : Parser → ℕ → Type 0) ×
+    ((src : Bytes) (s : model.Parser) (p : Count) → Test (test src s p) (seen (project.parser-Parser s) (count p)))
+
+abbrev one : model.TokenKind → Guard
+one k = (guard1 k, (λ old i. Has old.tokens i (project.token-TokenKind k)), λ _ s p. probe s p k)
+
+abbrev two : model.TokenKind → model.TokenKind → Guard
+two k t = (guard2 k t, (λ old i. (one k).1 old i ⊎ (one t).1 old i), λ _ s p. either (probe s p k) (probe s p t))
+
+mod _ (g : Guard) (P : Domain) where
+  abbrev Seen : Parser → ℕ → Type 0
+  Seen = g.1
+
+  abbrev pub Need : Domain
+  Need xs old i d = Seen old i → P xs old i d
+
+  pub guarded : (child f : Rule) → f ≡ guard_p_fn g.0 child →
+      (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (Seen old i → Claim word_code project.tree-NodeId child P xs old new i d r) ×
+      (¬ Seen old i → Miss old new r) → Claim word_code project.tree-NodeId f Need xs old new i d r
+  guarded child f eq xs old new i d r calls ready src s p b bytes same pos budget =
+      let at : Seen old i ≡ Seen (project.parser-Parser s) (count p) = λ j. Seen (same j) (pos j) in
+      let z = tested (state_code step_code) (g.0 src s p) (child src s p b) (miss s) (update step) (r, new)
+          (Seen (project.parser-Parser s) (count p)) (g.2 src s p)
+          (λ t. let h = subst (λ X. X) (sym at) t in
+              calls.0 h (ready h) src s p b bytes same pos budget)
+          (λ bad. let a = calls.1 (λ h. bad (subst (λ X. X) at h)) in
+              absent s new r (a.0, a.1 ∙ same)) in
+      (z.0, (λ j. eq j src s p b) ∙ z.1, z.2)
+
+abbrev If : Domain → Domain
+If L = Need (one model.TokenKind-kw_if-con) (Condition L)
+
+abbrev pub IfTest : Domain → Evidence
+IfTest L = Claim word_code project.tree-NodeId compound_if (If L)
+
+pub enter_if : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Has old.tokens i rt.KwIf → Claim word_code project.tree-NodeId parse_if_stmt (Condition L) xs old new i d r) ×
+    (¬ Has old.tokens i rt.KwIf → Miss old new r) → IfTest L xs old new i d r
+enter_if L = guarded (one model.TokenKind-kw_if-con) (Condition L) parse_if_stmt compound_if compound_if_eq
+
+abbrev function_start : Guard
+function_start =
+    let k = model.TokenKind-kw_def-con in
+    let x = model.TokenKind-at-con in
+    let y = model.TokenKind-kw_async-con in
+    (guard3 k x y, (λ old i. (one k).1 old i ⊎ (two x y).1 old i),
+     λ src s p. either (probe s p k) ((two x y).2 src s p))
+
+abbrev Function : Domain → Domain
+Function L = Need function_start (FunctionInput L)
+
+abbrev pub FunctionTest : Domain → Evidence
+FunctionTest L = Claim word_code project.tree-NodeId compound_function_def (Function L)
+
+pub enter_function_def : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (function_start.1 old i → Claim word_code project.tree-NodeId parse_function_def (FunctionInput L) xs old new i d r) ×
+    (¬ function_start.1 old i → Miss old new r) → FunctionTest L xs old new i d r
+enter_function_def L = guarded function_start (FunctionInput L) parse_function_def compound_function_def compound_function_def_eq
+
+abbrev class_start : Guard
+class_start = two model.TokenKind-kw_class-con model.TokenKind-at-con
+
+abbrev Class : Domain → Domain
+Class L = Need class_start (ClassInput L)
+
+abbrev pub ClassTest : Domain → Evidence
+ClassTest L = Claim word_code project.tree-NodeId compound_class_def (Class L)
+
+pub enter_class_def : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (class_start.1 old i → Claim word_code project.tree-NodeId parse_class_def (ClassInput L) xs old new i d r) ×
+    (¬ class_start.1 old i → Miss old new r) → ClassTest L xs old new i d r
+enter_class_def L = guarded class_start (ClassInput L) parse_class_def compound_class_def compound_class_def_eq
+
+abbrev with_start : Guard
+with_start = two model.TokenKind-kw_with-con model.TokenKind-kw_async-con
+
+abbrev With : Domain → Domain
+With L = Need with_start (Context L)
+
+abbrev pub WithTest : Domain → Evidence
+WithTest L = Claim word_code project.tree-NodeId compound_with (With L)
+
+pub enter_with : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (with_start.1 old i → Claim word_code project.tree-NodeId parse_with_stmt (Context L) xs old new i d r) ×
+    (¬ with_start.1 old i → Miss old new r) → WithTest L xs old new i d r
+enter_with L = guarded with_start (Context L) parse_with_stmt compound_with compound_with_eq
+
+abbrev loop_start : Guard
+loop_start = two model.TokenKind-kw_for-con model.TokenKind-kw_async-con
+
+abbrev For : Domain → Domain
+For L = Need loop_start (Iteration L)
+
+abbrev pub ForTest : Domain → Evidence
+ForTest L = Claim word_code project.tree-NodeId compound_for (For L)
+
+pub enter_for : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (loop_start.1 old i → Claim word_code project.tree-NodeId parse_for_stmt (Iteration L) xs old new i d r) ×
+    (¬ loop_start.1 old i → Miss old new r) → ForTest L xs old new i d r
+enter_for L = guarded loop_start (Iteration L) parse_for_stmt compound_for compound_for_eq
+
+abbrev Try : Domain → Domain
+Try L = Need (one model.TokenKind-kw_try-con) (Attempt L)
+
+abbrev pub TryTest : Domain → Evidence
+TryTest L = Claim word_code project.tree-NodeId compound_try (Try L)
+
+pub enter_try : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Has old.tokens i rt.KwTry → Claim word_code project.tree-NodeId parse_try_stmt (Attempt L) xs old new i d r) ×
+    (¬ Has old.tokens i rt.KwTry → Miss old new r) → TryTest L xs old new i d r
+enter_try L = guarded (one model.TokenKind-kw_try-con) (Attempt L) parse_try_stmt compound_try compound_try_eq
+
+abbrev While : Domain → Domain
+While L = Need (one model.TokenKind-kw_while-con) (Loop L)
+
+abbrev pub LoopTest : Domain → Evidence
+LoopTest L = Claim word_code project.tree-NodeId compound_while (While L)
+
+pub enter_while : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Has old.tokens i rt.KwWhile → Claim word_code project.tree-NodeId parse_while_stmt (Loop L) xs old new i d r) ×
+    (¬ Has old.tokens i rt.KwWhile → Miss old new r) → LoopTest L xs old new i d r
+enter_while L = guarded (one model.TokenKind-kw_while-con) (Loop L) parse_while_stmt compound_while compound_while_eq
+
+abbrev plan : Domain → Node
+plan L =
+    let next = alt word_code project.tree-NodeId in
+    let pattern = leaf word_code project.tree-NodeId parse-match_stmt (Match L) in
+    let loops = next compound_while (While L) pattern in
+    let handlers = next compound_try (Try L) loops in
+    let iter = next compound_for (For L) handlers in
+    let context = next compound_with (With L) iter in
+    let classes = next compound_class_def (Class L) context in
+    let branches = next compound_if (If L) classes in
+    depth word_code project.tree-NodeId (next compound_function_def (Function L) branches)
+
+abbrev pub Input : Domain → Domain
+Input L = (plan L).1
+
+abbrev pub Compound : Domain → Evidence
+Compound L = Claim word_code project.tree-NodeId parse_compound_stmt (Input L)
+
+pub enter_compound : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (plan L).2 xs old new i d r → Compound L xs old new i d r
+enter_compound L = prove word_code project.tree-NodeId parse_compound_stmt (plan L)
+    (λ j src s p b. parse_compound_stmt-eq_def src s p b j)

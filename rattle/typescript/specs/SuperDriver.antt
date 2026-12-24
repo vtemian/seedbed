@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, true, Ok, Err, refl, inl, inr, ◌⊎◌, ◌≡◌
+mod SuperDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.AtomStart use super-error-at
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, probe
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs
+from Rattle.seedbed_typescript.specs.ProbeDriver cap use total as probe-arguments, Result as Answered
+from Rattle.seedbed_typescript.specs.TerminalDriver use fail
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Rejected : Parser → Type 0
+Rejected p = (b : Parser) × (r : Continue) × Run (probe false p b r) ×
+    Done cap p b (Err (super-error-at p r))
+
+rejected : (p : Parser) → Ready cap 0 p → Answered false p → Rejected p
+rejected p _ (b, Ok true, run, done, _) =
+    (b, Ok true, run, (done.0, done.1, grind, λ bad. absurd (grind only (bad))))
+rejected p ready (_, Ok false, run, _, undo) =
+    (p, Ok false, rw (undo refl) at run, fail cap 1034 p ready.0 (grind))
+rejected p _ (b, Err e, run, done, _) =
+    (b, Err e, run, (done.0, done.1, grind only (done.2), λ bad. absurd (grind only (bad))))
+
+pub angle : (a p : Parser) → Ready cap 0 a → Inputs (cost cap 8 a) →
+    Done cap a p (Ok tt) → Rejected p
+angle a p cur inputs prefix =
+    let ready : Ready cap 0 p = frame.after a p cur prefix (grind) in
+    let d = probe-arguments false p ready (λ mode q r lt. inputs.1.0.1 mode q r
+        (grind only (lt, (prefix.3 refl).0))) in
+    rejected p ready d

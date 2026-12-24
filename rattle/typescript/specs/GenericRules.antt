@@ -1,0 +1,81 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod GenericRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, Expect, mark, issue, Emit, Reject
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.ModifierRules cap use ModifierWithConst
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, ContextName
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use GenericTail, GenericTailCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, empty
+
+abbrev pub GenericStart : Parser → Type 0
+GenericStart a = (a.token.kind ≡ 103) ⊎ (a.token.kind ≡ 87) ⊎ ContextName a a.token.kind
+
+abbrev pub GenericStop : ℕ → Type 0
+GenericStop k = (k ≡ 1) ⊎ (k ≡ 21) ⊎ (k ≡ 19) ⊎ (k ≡ 96)
+
+abbrev pub GenericStep : Parser → Bool → Parser → Type 0
+GenericStep p seen q =
+    ModifierWithConst p true × ¬ (seen ≡ true × p.token.kind ≡ 126) × Emit p.token.kind p q
+
+pub data GenericPrefix (a : Parser) : Parser → Bool → Type 0 where
+    start-generic : GenericStart a → GenericPrefix a a false
+    add-modifier : {p q : Parser} {seen next : Bool} →
+        GenericPrefix a p seen → GenericStep p seen q →
+        ((next ≡ true) ↔ ((seen ≡ true) ⊎ (p.token.kind ≡ 126))) →
+        p.token.start < q.token.start → GenericPrefix a q next
+
+pub data TypeParameterHead (a : Parser) : Parser → Step → Type 0 where
+    invalid-generic : {b : Parser} {e : Diagnostic} → ¬ (GenericStart a) →
+        (GenericStop a.token.kind → Reject 1005 a b e) →
+        (¬ (GenericStop a.token.kind) → Reject 1139 a b e) → TypeParameterHead a b (Err e)
+    stalled-generic : {p b : Parser} {seen : Bool} {e : Diagnostic} →
+        GenericPrefix a p seen → GenericStep p seen b → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → TypeParameterHead a b (Err e)
+    generic-name : {p b : Parser} {seen : Bool} {r : Step} →
+        GenericPrefix a p seen → ModifierWithConst p false ⊎ (seen ≡ true × p.token.kind ≡ 126) →
+        ContextIdentifier p b r → TypeParameterHead a b r
+
+abbrev pub TypeParameter : Bool → Parser → Parser → Type 0
+TypeParameter conditional p x =
+    (q y : Parser) × ¬ (p.token.kind ≡ 32) × TypeParameterHead p q (Ok tt) ×
+    GenericTail conditional q y (Ok tt) × x ≡ close (mark p) 169 y
+
+pub data GenericListPrefix (conditional : Bool) (a : Parser) : Parser → Type 0 where
+    open-list : {p : Parser} → Expect 30 a p (Ok tt) → GenericListPrefix conditional a p
+    next-parameter : {p x b : Parser} → GenericListPrefix conditional a p → TypeParameter conditional p x →
+        Separator x b → p.token.start < b.token.start → GenericListPrefix conditional a b
+
+pub data GenericList (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    no-angles : {b : Parser} → ¬ (a.token.kind ≡ 30) → b ≡ a → GenericList conditional a b (Ok tt)
+    head-error : {p b : Parser} {e : Diagnostic} →
+        GenericListPrefix conditional a p → ¬ (p.token.kind ≡ 32) → TypeParameterHead p b (Err e) → GenericList conditional a b (Err e)
+    tail-error : {p q b : Parser} {e : Diagnostic} →
+        GenericListPrefix conditional a p → ¬ (p.token.kind ≡ 32) → TypeParameterHead p q (Ok tt) →
+        GenericTail conditional q b (Err e) → GenericList conditional a b (Err e)
+    stalled-list : {p x b : Parser} {e : Diagnostic} →
+        GenericListPrefix conditional a p → TypeParameter conditional p x → Separator x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → GenericList conditional a b (Err e)
+    closed-list : {p b : Parser} {r : Step} →
+        GenericListPrefix conditional a p → p.token.kind ≡ 32 → Expect 32 p b r → GenericList conditional a b r
+    last-parameter : {p x b : Parser} {r : Step} →
+        GenericListPrefix conditional a p → TypeParameter conditional p x → ¬ (x.token.kind ≡ 28) →
+        Expect 32 x b r → GenericList conditional a b r
+
+abbrev pub Generics : Parser → Parser → Step → Type 0
+Generics a b r = GenericList true a b r × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth) ×
+    (¬ (a.token.kind ≡ 30) → b ≡ a × r ≡ Ok tt)
+
+abbrev pub GenericPrefixCalls : {mode : Bool} {a b : Parser} → GenericListPrefix mode a b → Calls
+GenericPrefixCalls (open-list _) = empty
+GenericPrefixCalls (next-parameter pre item _ _) =
+    both (GenericPrefixCalls pre) (GenericTailCalls item.4)
+
+abbrev pub GenericListCalls : {mode : Bool} {a b : Parser} {r : Step} → GenericList mode a b r → Calls
+GenericListCalls (no-angles _ _) = empty
+GenericListCalls (head-error pre _ _) = GenericPrefixCalls pre
+GenericListCalls (tail-error pre _ _ tail) = both (GenericPrefixCalls pre) (GenericTailCalls tail)
+GenericListCalls (stalled-list pre item _ _ _) = both (GenericPrefixCalls pre) (GenericTailCalls item.4)
+GenericListCalls (closed-list pre _ _) = GenericPrefixCalls pre
+GenericListCalls (last-parameter pre item _ _) = both (GenericPrefixCalls pre) (GenericTailCalls item.4)

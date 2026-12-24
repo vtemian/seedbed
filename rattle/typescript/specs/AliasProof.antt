@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod AliasProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Ident, Expect, Semicolon, mark, close
+from Rattle.seedbed_typescript.specs.ModuleBindings use Internal, Entity, Require
+from Rattle.seedbed_typescript.specs.ModuleRules cap use Alias
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, AliasCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, stop, next, bind, Token, token
+use Rattle.seedbed_typescript.specs.ModuleRules cap as forms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.EntityProof as entity
+use Rattle.seedbed_typescript.specs.SourceProof cap as source
+
+abbrev pub Semi : Mark → ℕ → Clause
+Semi m k _ p b r = (q : Parser) × Semicolon p q r × b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close m k q ]
+
+pub semi : (m : Mark) (k : ℕ) → Agrees (Semi m k)
+semi _ _ p _ _ r s l u = grind only (terminal.semi p l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev Closing : Mark → Clause
+Closing m _ p b r = (q : Parser) × Expect 22 p q r × b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close m 284 q ]
+
+closing : (m : Mark) → Agrees (Closing m)
+closing _ p _ _ r s l u = grind only (terminal.expect 22 p l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev External : Mark → Clause
+External m = Then (Token 21) (Then source.Target (Closing m))
+
+external : (m : Mark) → Agrees (External m)
+external m = bind {f = Token 21} {g = Then source.Target (Closing m)} (token 21)
+    (bind {f = source.Target} {g = Closing m} source.target (closing m))
+
+abbrev Reference : Clause
+Reference mode p b r =
+    (Internal p × Entity true 1003 p b r) ⊎ ((x : Parser) × Require p x × External (mark p) mode x b r)
+
+reference : Agrees Reference
+reference p b c r s (inl l) (inl u) = entity.unique true 1003 p b c r s l.1 u.1
+reference p _ _ _ _ (inl l) (inr u) =
+    let h = l.0 u.1.1.0 in absurd (h.2 (move.nth {p = p} h.1 u.1.0))
+reference p _ _ _ _ (inr l) (inl u) =
+    let h = u.0 l.1.1.0 in absurd (h.2 (move.nth {p = p} h.1 l.1.0))
+reference p b c r s (inr l) (inr u) =
+    external (mark p) l.0 b c r s l.2 (rw (move.skip {a = p} l.1.1.1 u.1.1.1) u.2)
+
+abbrev Local : Clause
+Local _ = Ident
+
+abbrev pub Plan : Mark → Clause
+Plan m = Then Local (Then (Token 64) (Then Reference (Semi m 272)))
+
+pub agree : (m : Mark) → Agrees (Plan m)
+agree m = bind {f = Local} {g = Then (Token 64) (Then Reference (Semi m 272))} terminal.ident
+    (bind {f = Token 64} {g = Then Reference (Semi m 272)} (token 64)
+        (bind {f = Reference} {g = Semi m 272} reference (semi m 272)))
+
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Alias m a b r) →
+    ((g : Goal) → Need (AliasCalls d) g → Evidence mode g) → Plan m mode a b r
+plan _ (forms.no-local d) _ = stop d
+plan _ (forms.no-equals h e) _ = next h (stop e)
+plan _ (forms.entity-error h k d) _ = next h.1 (next h.2 (stop (inl (k, d))))
+plan _ (forms.no-paren {x = x} h k e) _ = next h.1 (next h.2 (stop (inr (x, k, stop e))))
+plan mode (forms.load-error h k d) child =
+    next h.1 (next h.2 (stop (inr (k.0, k.1, next k.2 (stop (source.specifier mode d child))))))
+plan mode (forms.close-error {b = b} h k d e) child =
+    next h.1 (next h.2 (stop (inr (k.0, k.1, next k.2 (next (source.specifier mode d child) (b, e, refl))))))
+plan _ (forms.terminate {q = q} (forms.local-name h k d) s eq) _ =
+    next h.1 (next h.2 (next (inl (k, d)) (q, s, eq)))
+plan mode (forms.terminate {q = q} (forms.loaded {z = z} h k d e wrap) s eq) child =
+    next h.1 (next h.2 (next (inr (k.0, k.1, next k.2 (next (source.specifier mode d child) (z, e, wrap)))) (q, s, eq)))

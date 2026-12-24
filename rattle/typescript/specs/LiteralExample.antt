@@ -1,0 +1,95 @@
+from RattleGenerated.Prelude use ℕ, List, true, false, [], None, Ok, Err, length, inl, inr, refl, ◌∷◌, ◌++◌, ◌<◌, ◌≡◌, ◌+◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, enter
+from Rattle.seedbed_typescript.specs.Derivations 256 use Run, statement, expression, seq, node
+from Rattle.seedbed_typescript.specs.BlockGrammar use Simple, push, node as row
+from Rattle.seedbed_typescript.specs.ForestGrowth use identity, wrap
+from Rattle.seedbed_typescript.specs.SingleExample use Initial, End, Case, simple as valid
+from Rattle.seedbed_typescript.specs.StatementGrammar use At, bounds
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf
+from Rattle.seedbed_typescript.specs.Induction 256 use agreement
+from Rattle.seedbed_typescript.specs.VariableExample use Term, clean, kind, finish
+from Rattle.seedbed_typescript.specs.LiteralRun use emit, sequence, frame
+use Rattle.seedbed_typescript.specs.StatementRules 256 as forms
+use Rattle.seedbed_typescript.specs.StatementLookahead 256 as pick
+use Rattle.seedbed_typescript.specs.Links as links
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Ascii use digit
+use Rattle.seedbed_typescript.specs.Numbers as num
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+forced : {a b : Parser} {r : Step} → Leaf a.token.kind → pick.Choice true a b r → Run (expression a b r)
+forced h (pick.refused d _ _) = absurd (grind only (h, d.3))
+forced h (pick.fixed _ k _ _ _ _ _ _ _) = absurd (grind only (h, k))
+forced h (pick.definition _ decl _) = absurd (grind only (h, decl))
+forced h (pick.constant _ _ k _ _) = absurd (grind only (h, k))
+forced h (pick.static-import _ _ k _) = absurd (grind only (h, k))
+forced h (pick.binding _ exp _) = absurd (grind only (h, exp))
+forced _ (pick.plain _ _ d) = d
+
+realize : {a b y : Parser} {s : List ℕ} {ys : List Node} {r : Step} → a.depth ≡ 0 → Leaf a.token.kind →
+    Run (statement true a b r) → Run (expression (enter a) y (Ok tt)) →
+    a.token.start < y.token.start → End s ys y → r ≡ Ok tt × a.token.start < b.token.start × End s ys b
+realize {a} {b} {r = Ok _} depth k run target pos stop =
+    let eq = agreement target (enter b) (Ok tt) (forced k ((pick.run run).1 (grind only (depth)))) in
+    grind only (eq.0, pos, stop)
+realize {a} {b} {r = Err e} depth k run target pos stop =
+    let eq = agreement target b (Err e) (forced k ((pick.run run).1 (grind only (depth)))) in
+    absurd (grind only (eq.1))
+
+abbrev pub rows : List ℕ → List Node → List Node
+rows s xs = xs ++ [ row 245 0 (length s) [] ]
+
+pub complete : {s : List ℕ} {xs : List Node} {t u : Token} {i : ℕ} {a b x : Parser} {r : Step} →
+    At s 0 t → Leaf t.kind → t.start ≡ 0 → Initial s t a → Run (statement true a b r) →
+    Run (seq true record (enter a) { no_in = false } x (Ok tt)) → Term s i u →
+    x.source.now ≡ s → x.token ≡ u → x.end ≡ i → x.error ≡ None → x.nodes ≡ xs → 0 < length x.nodes →
+    r ≡ Ok tt × a.token.start < b.token.start × End s (rows s xs) b
+complete {a = a} {x = x} d k zero cur run steps tail src tok at clear nodes size =
+    let p = record x { no_in = a.no_in } in
+    let y = finish p tail src tok at clear in
+    let z = close (mark (enter a)) 245 y.0 in
+    let target : Run (expression (enter a) z (Ok tt)) =
+        node (forms.bare {p = p} {x = y.0} (x, links.project steps, size, refl)
+            (grind only (tok, kind tail)) (grind only (tok, kind tail)) y.1 refl) (λ g eq. rw eq steps) in
+    let bound = bounds d (grind only (k)) in
+    realize cur.2 (grind only (cur.1, k)) run target (grind only (bound, cur.1, y.3.1))
+        (y.3.0, y.3.1, y.3.2, y.3.3, grind only (cur.1, cur.5, zero, nodes, y.2, y.3.4))
+
+pub literal : {s : List ℕ} {t u : Token} →
+    At s 0 t → Leaf t.kind → t.start ≡ 0 → Term s t.end u → Case s t (rows s [ row t.kind 0 t.end [] ])
+literal {s} {t} {u} d k zero tail =
+    let bound = bounds d (grind only (k)) in
+    let xs = row t.kind 0 t.end [] in
+    let ys = row 245 0 (length s) [] in
+    let simple : Simple (length s) [] = λ _ _ h _. absurd (grind only (h, with_elements)) in
+    let atom = push {size = length s} {xs = []} {x = xs} simple (grind only (bound.2)) (grind only (k)) in
+    let tree = wrap {xs = []} {ys = []} {n = xs} identity refl in
+    (d, grind only (k), zero,
+        valid {size = length s} {ys = [ xs, ys ]}
+            (push {size = length s} {xs = [ xs ]} {x = ys} atom (grind) (grind))
+            (wrap {xs = []} {ys = [ xs ]} {n = ys} tree refl), λ a b r cur run.
+        let p = record (enter a) { no_in = false } in
+        let next : At p.source.now p.token.end u = rw (cur.0, cur.1) tail.0 in
+        let leaf : Leaf p.token.kind = grind only (cur.1, k) in
+        let steps = sequence p u next leaf (kind tail) (grind only (cur.2)) in
+        complete {xs = [ xs ]} d k zero cur run steps tail cur.0 refl (grind only (cur.1))
+            (clean {a = a} d cur.0 cur.1 cur.4) (grind only (zero, cur.1, cur.5)) (frame p u next.0 leaf).1.1.0)
+
+abbrev pub Boundary : ℕ → Type 0
+Boundary b = b < 65 × ¬ (b ≡ 36) × ¬ (b ≡ 46) × ((b < 48) ⊎ (57 < b))
+
+pub decimal : (s : List ℕ) (i : ℕ) (t : Token) → digit (get_or s i 0) ≡ true →
+    Boundary (get_or s (i + 1) 0) → t.start ≡ i → t.end ≡ i + 1 → t.kind ≡ 9 →
+    t.code ≡ 0 → t.offset ≡ 0 → num.Scan s i t
+decimal s i t head end start stop k code offset =
+    let j = i + 1 in
+    let whole : num.Whole s i false false j 0 0 =
+        (grind only (end), grind only (head), grind only (end), grind, grind,
+            λ _ _. (num.fast (grind only (end)), grind only (end))) in
+    let fraction : num.Fraction s i false false j 0 0 =
+        (false, j, 0, 0, whole, grind only (end), grind, grind) in
+    let power : num.Power s i false false false j 0 0 =
+        (j, 0, 0, fraction, grind only (end), grind, grind) in
+    num.ordinary {fraction = false} {exponent = false} {i = j} {code = 0} {pos = 0} power
+        (grind only (end, start, stop, k, code, offset))

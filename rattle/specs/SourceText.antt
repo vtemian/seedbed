@@ -1,0 +1,18 @@
+from Rattle.core.specs.Text.Utf8 use HasNo, IsFirst, IsUtf8
+from Rattle.seedbed_python.types use NullByte, UnexpectedByte, error-LexError as LexError
+from RattleGenerated.Prelude use
+    List, drop, length, take, ℕ, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or
+
+abbrev pub Valid : List ℕ → ℕ → ℕ → Type 0
+Valid s start stop =
+    start ≤ stop × stop ≤ length s × IsUtf8 (take (stop - start) (drop start s)) ×
+    ((j : ℕ) → start ≤ j → j < stop → 0 < get_or s j 0)
+
+abbrev pub FailsAt : List ℕ → ℕ → LexError → Type 0
+FailsAt s i e =
+    i < length s × (((e ≡ NullByte i) × (get_or s i 0 ≡ 0)) ⊎
+      ((e ≡ UnexpectedByte i) × HasNo IsFirst (drop i s)))
+
+abbrev pub FirstError : List ℕ → ℕ → LexError → Type 0
+FirstError s start e = (i : ℕ) × Valid s start i × FailsAt s i e

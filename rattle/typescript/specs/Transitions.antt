@@ -1,0 +1,49 @@
+from RattleGenerated.Prelude use Bool, ℕ, length, Ok, true, inl, inr, refl, ◌≡◌, ◌≤◌, ◌⊎◌
+mod Transitions (enabled : Bool) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Emit, Skip, Take, Semicolon, Reset
+from Rattle.seedbed_typescript.specs.Tracking use track, Boundary, Advance, Transition, combine, rows, identity, wrap
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+use Rattle.seedbed_typescript.specs.ForestGrowth as forest
+
+pub emit : {a b : Parser} {k : ℕ} → Emit k a b → Transition enabled a b
+emit {a} {b} {k} d =
+    let step = cursor.emit {a = a} {b = b} {k = k} d in
+    combine enabled
+        (rw d.1 (forest.wrap {n = record { kind = k; first = length a.nodes; start = a.token.start; end = a.token.end }}
+            forest.identity refl)) (λ _. step)
+
+pub revised : (k : ℕ) (a b : Parser) (t : Token) → Emit k (record a { token = t }) b →
+    (cursor.Valid (cursor.point a) → a.end ≤ t.end × t.end ≤ length a.source.now) → Transition enabled a b
+revised k a b t d room =
+    let growth = emit {a = record a { token = t }} {b = b} {k = k} d in
+    combine enabled (rows enabled growth) (λ _. rw d.1 (cursor.revised a b t d.0 room))
+
+pub skip : (a b : Parser) → Skip a b → Transition enabled a b
+skip a b d = combine enabled (rw d.1 forest.identity) (λ _. cursor.skip a b d)
+
+pub take : (k : ℕ) (a b : Parser) → Take k a b → Transition enabled a b
+take k a b d =
+    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+    elim cases [
+      | inl positive ↦ emit {a = a} {b = b} {k = k} (d.0 positive)
+      | inr negative ↦ rw (d.1 negative) (identity enabled)
+    ]
+
+pub finish : {x : Boundary} (m : Mark) (k : ℕ) (p b : Parser) →
+    length x.0 ≡ m.first → Advance enabled x (track p) → b ≡ close m k p → Advance enabled x (track b)
+finish m k p b start pre eq =
+    rw eq (wrap enabled {n = record { kind = k; first = m.first; start = m.start; end = p.end }}
+        pre (grind only (start)))
+
+pub root : {a b c : Parser} {k : ℕ} →
+    Transition enabled a b → c ≡ close (mark a) k b → Transition enabled a c
+root {a} {b} {c} {k} d eq = finish (mark a) k b c refl d eq
+
+pub semi : (a b : Parser) → Semicolon a b (Ok tt) → Transition enabled a b
+semi a b (inl d) = skip a b d.1
+semi _ _ (inr d) = rw d.2 (identity enabled)
+
+pub restart : (a b : Parser) (i : ℕ) → Reset a i b →
+    (cursor.Valid (cursor.point a) → a.end ≤ i × i ≤ length a.source.now) → Transition enabled a b
+restart a b i d room = combine enabled (rw d.1 forest.identity) (λ _. cursor.reset a b i d room)

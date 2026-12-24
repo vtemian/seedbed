@@ -1,0 +1,87 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod PrimaryFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last, Emit, Skip, close
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, template, chain, function as routine
+use Rattle.seedbed_typescript.specs.FunctionExpression cap as functions
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.PrimaryGrowth true use primary
+from Rattle.seedbed_typescript.specs.Roots use Primary, Builds
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf, closed
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use action
+from Rattle.seedbed_typescript.specs.Fields use Output, after, finish
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+use Rattle.seedbed_typescript.specs.CallFields cap as arguments
+use Rattle.seedbed_typescript.specs.GroupedFields cap as group
+use Rattle.seedbed_typescript.specs.TemplateFields cap as value
+use Rattle.seedbed_typescript.specs.PrimaryRules cap as rule
+
+abbrev pub Token : ℕ → Type 0
+Token k = Leaf k ⊎ (k ≡ 14) ⊎ (k ≡ 80) ⊎ (k ≡ 102) ⊎ (k ≡ 108)
+
+pub data Shape : ℕ → ℕ → View → Type 0 where
+    simple : {i j k : ℕ} → Token k → Shape i j (add nil k i j nil)
+    meta : {i l j : ℕ} → Shape i j (add nil 237 i j (add nil 80 l j nil))
+    grouped : {i j : ℕ} {kids : View} → group.Child kids → Shape i j (add nil 218 i j kids)
+    array : {i j : ℕ} {kids : View} → arguments.Series 24 kids → Shape i j (add nil 210 i j kids)
+    object : {i j : ℕ} {kids : View} → arguments.Series 20 kids → Shape i j (add nil 211 i j kids)
+    quoted : {i j : ℕ} {v : View} → value.Shape i j v → Shape i j v
+    function : {i j x : ℕ} {pre kids : View} → Shape i j (add nil 219 i j (add pre 242 x j kids))
+    class : {i j : ℕ} {kids : View} → Shape i j (add nil 232 i j kids)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v
+
+one : (a b : Parser) (k : ℕ) → Token k → Emit k a b → Meaning a b
+one a b k kind d =
+    (add nil k a.token.start b.end nil, simple kind, grind only (d.1, leaf k a b d))
+
+child : (deco : Bool) {ctor : Bool} (a b : Parser) → (d : rule.Primary ctor a b (Ok tt)) →
+    Builds Primary a b → ((g : Goal) → Need (rule.PrimaryCalls deco d) g → Run g) → (last b).kind ≡ 232 → Meaning a b
+child deco {ctor} a b d built next kind =
+    let g = primary deco d (λ goal n. run (next goal n)) in
+    let tree = action a b g.0 built.1 built.0 in
+    (add nil 232 a.token.start b.end tree.0, class, rw kind at tree.1)
+
+pub derive : (deco : Bool) {ctor : Bool} {a b : Parser} → (d : rule.Primary ctor a b (Ok tt)) →
+    Builds Primary a b → ((g : Goal) → Need (rule.PrimaryCalls deco d) g → Run g) →
+    Meaning a b ⊎ ((p x : Parser) × Skip (enter a) p × enter b ≡ close (mark a) 215 x ×
+        Need (rule.PrimaryCalls deco d) (chain true false deco p x (Ok tt)))
+derive _ {ctor} {a} {b} (rule.literal k d) _ _ = inl (one a b a.token.kind (inl k) d)
+derive _ {ctor} {a} {b} (rule.super _ d _) _ _ = inl (one a b 108 (grind) d)
+derive _ {ctor} {a} {b} (rule.dynamic _ _ _ d) _ _ = inl (one a b 102 (grind) d)
+derive _ {ctor} {a} {b} (rule.name _ d) _ _ = inl (one a b (cond (eqb a.token.kind 81) 81 80) (grind) d.1)
+derive _ {ctor} {a} {b} (rule.regex _ (closed {stop = j} _ _ _ _ d)) _ _ =
+    inl (one (record a { token = record { kind = 14; start = a.token.start; end = j; code = 0; offset = 0 } }) b 14 (grind) d)
+derive _ {ctor} {a} {b} (rule.meta {p} {q} {x} _ _ l r id eq) _ _ =
+    let row = leaf 80 q x id.1 in
+    let out = after a p x l (after p q x r row) in
+    inl (add nil 237 a.token.start b.end (add nil 80 q.token.start b.end nil), meta,
+        grind only (eq, id.1.1, finish a x b 237 out eq))
+derive _ {ctor} {a} {b} (rule.group {p} {x} _ token d eq) _ next =
+    let v = group.derive d next in
+    inl (add nil 218 a.token.start b.end v.0, grouped v.1, finish a x b 218 (after a p x token v.2) eq)
+derive _ {ctor} {a} {b} (rule.template _ _) _ next =
+    let v = value.derive (next (template false a b (Ok tt)) refl) in
+    inl (v.0, quoted v.1, v.2)
+derive _ {ctor} {a} {b} (rule.collection {k} {x} delims d eq) _ next =
+    let values = arguments.derive d next in
+    elim delims [
+      | inl pair ↦
+          let types : arguments.Series 24 values.0 = grind only (pair.1, values.1) in
+          inl (add nil 210 a.token.start b.end values.0, array types, finish a x b 210 values.2 (grind only (pair.1, eq)))
+      | inr obj ↦
+          let fields : arguments.Series 20 values.0 = grind only (obj.1, values.1) in
+          inl (add nil 211 a.token.start b.end values.0, object fields, finish a x b 211 values.2 (grind only (obj.1, eq)))
+    ]
+derive _ {ctor} {a} {b} (rule.construct {p} {x} _ _ token _ eq) _ _ =
+    inr (p, x, token, eq, refl)
+derive _ {ctor} {a} {b} (rule.function {p} _ token _ _) _ next =
+    let v = functions.derive {first = a} token (next (routine (mark a) true (eqb a.token.kind 134) false false p b (Ok tt)) refl) in
+    inl (add nil 219 a.token.start b.end (add v.0 242 v.2 b.end v.1), function, v.3)
+derive deco {ctor} {a} {b} (rule.decorated kw d root) built next =
+    inl (child deco {ctor = ctor} a b (rule.decorated kw d root) built next (grind only ((root refl).1)))
+derive deco {ctor} {a} {b} (rule.class kw room d root) built next =
+    inl (child deco {ctor = ctor} a b (rule.class kw room d root) built next (grind only ((root refl).1)))

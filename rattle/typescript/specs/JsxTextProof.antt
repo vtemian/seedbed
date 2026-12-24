@@ -1,0 +1,98 @@
+from RattleGenerated.Prelude use Option, Some, None, Ok, Err, List, ℕ, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌+◌, ◌≡◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Reset, mark, close
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique
+use Rattle.seedbed_typescript.specs.Movement as move
+from Rattle.seedbed_typescript.specs.Jsx use
+    Padding, TextStart, TextRun, TextEnd, White, Boundary, NextIssue, begin, skip, initial, extend
+from Rattle.seedbed_typescript.specs.Tokens use Marker
+from Rattle.seedbed_typescript.specs.Identifier use Decoded
+from Rattle.seedbed_typescript.specs.Maximal use Path, done, more, unique
+use Rattle.seedbed_typescript.specs.Utf8 as utf8
+use Rattle.seedbed_typescript.specs.JsxNameProof as names
+
+abbrev Space : List ℕ → ℕ → ℕ → ℕ → Type 0
+Space s stop i j = (c w : ℕ) × i < length s × Decoded s i c w × i + w ≤ stop × White c × j ≡ i + w
+
+abbrev Halt : List ℕ → ℕ → ℕ → Type 0
+Halt s stop pos = pos < stop → pos < length s → (c w : ℕ) × Decoded s pos c w ×
+    ¬ (pos + w ≤ stop × White c)
+
+advance : (s : List ℕ) (stop i j k : ℕ) → Space s stop i j → Space s stop i k → j ≡ k
+advance _ _ _ _ _ l u = grind only (utf8.unique l.3 u.3, l.6, u.6)
+
+disjoint : (s : List ℕ) (stop i j : ℕ) → Halt s stop i → Space s stop i j → ⊥
+disjoint _ _ _ _ halt h =
+    let end = halt (grind only (utf8.positive h.3, h.4)) h.2 in
+    let eq = utf8.unique end.2 h.3 in
+    end.3 (rw (eq.0, eq.1) (h.4, h.5))
+
+rewind : {s : List ℕ} {a stop i pos : ℕ} → Padding s a stop i →
+    Path (Space s stop) (Halt s stop) pos i → Path (Space s stop) (Halt s stop) pos a
+rewind begin tail = tail
+rewind (skip {c = c} {w} pre lt d le h) tail = rewind pre (more (c, w, lt, d, le, h, refl) tail)
+
+pub start : {s : List ℕ} {a stop i j : ℕ} → TextStart s a stop i → TextStart s a stop j → i ≡ j
+start {s} {stop = stop} l u =
+    unique {step = Space s stop} {halt = Halt s stop} (advance s stop) (disjoint s stop)
+        (rewind l.0 (done l.1)) (rewind u.0 (done u.1))
+
+abbrev State : Type 0
+State = ℕ × Option Diagnostic
+
+abbrev Byte : List ℕ → State → State → Type 0
+Byte s p q = p.0 < length s × ¬ (Boundary (get_or s p.0 0)) ×
+    q.1 ≡ NextIssue (get_or s p.0 0) p.0 p.1 × q.0 ≡ p.0 + 1
+
+abbrev Stop : List ℕ → State → Type 0
+Stop s p = p.0 < length s → Boundary (get_or s p.0 0)
+
+byte : (s : List ℕ) (p x y : State) → Byte s p x → Byte s p y → x ≡ y
+byte _ _ _ _ l u = grind only (l.2, l.3, u.2, u.3)
+
+run : {s : List ℕ} {a i : ℕ} {e : Option Diagnostic} {last : State} → TextRun s a i e →
+    Path (Byte s) (Stop s) last (i, e) → Path (Byte s) (Stop s) last (a, None)
+run initial tail = tail
+run (extend pre lt n eq) tail = run pre (more (lt, n, eq, refl) tail)
+
+pub finish : {s : List ℕ} {a i j : ℕ} {x y : Option Diagnostic} →
+    TextEnd s a i x → TextEnd s a j y → i ≡ j × x ≡ y
+finish {s} {i = i} {j} l u =
+    let eq = unique {step = Byte s} {halt = Stop s} (byte s) (λ _ _ h t. t.1 (h t.0))
+        (run l.1 (done l.2)) (run u.1 (done u.2)) in
+    let conflict = i < length s × get_or s i 0 ≡ 60 × Marker s i in
+    let pos : i ≡ j = grind only (eq) in
+    (pos, names.split conflict
+        (λ h. grind only (eq, l.4 h, u.4 (rw (← pos) h)))
+        (λ n. grind only (eq, l.3 n, u.3 (rw (← pos) n))))
+
+pub data Content (missing : Diagnostic) (p : Parser) : Parser → Step → Type 0 where
+    eof : {b : Parser} {problem : Option Diagnostic} {e : Diagnostic} →
+        TextEnd p.source.now p.end (length p.source.now) problem → Reset p (length p.source.now) b →
+        e ≡ missing → Content missing p b (Err e)
+    error : {b : Parser} {i : ℕ} {e : Diagnostic} → TextEnd p.source.now p.end i (Some e) →
+        i < length p.source.now → b ≡ p → Content missing p b (Err e)
+    text : {i pos : ℕ} {x b : Parser} → TextEnd p.source.now p.end i None → i < length p.source.now →
+        TextStart p.source.now p.end i pos → Reset p i x →
+        b ≡ close (record (mark p) { start = pos }) 12 x → Content missing p b (Ok tt)
+
+pub content : (missing : Diagnostic) → Unique (Content missing)
+content _ p _ _ _ _ (eof _ l e) (eof _ u d) =
+    (move.reset {a = p} {i = length p.source.now} l u, grind only (e, d))
+content _ _ _ _ _ _ (eof l _ _) (error u lt _) = absurd (grind only (finish l u, lt))
+content _ _ _ _ _ _ (eof l _ _) (text u lt _ _ _) = absurd (grind only (finish l u, lt))
+content _ _ _ _ _ _ (error l lt _) (eof u _ _) = absurd (grind only (finish l u, lt))
+content _ _ _ _ _ _ (text l lt _ _ _) (eof u _ _) = absurd (grind only (finish l u, lt))
+content _ _ _ _ _ _ (error l _ x) (error u _ y) = grind only (finish l u, x, y)
+content _ _ _ _ _ _ (error l _ _) (text u _ _ _ _) = absurd (grind only (finish l u))
+content _ _ _ _ _ _ (text l _ _ _ _) (error u _ _) = absurd (grind only (finish l u))
+content _ p _ _ _ _ (text {i} l _ a x eq) (text {pos = j} {x = y} u _ b z et) =
+    let end = (finish l u).0 in
+    let pos = start {j = j} a (rw end b) in
+    let reset = move.reset {a = p} {c = y} {i = i} x (rw end z) in
+    grind only (pos, reset, eq, et)
+
+pub forward : {s : List ℕ} {a i : ℕ} {e : Option Diagnostic} → TextRun s a i e → a ≤ i
+forward initial = grind
+forward (extend pre _ _ _) = grind only (forward pre)

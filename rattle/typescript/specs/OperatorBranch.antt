@@ -1,0 +1,61 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, ◌↔◌, ◌≡◌, ◌≤◌, ◌<◌
+mod OperatorBranch (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, depth-limit, mark, close
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected
+from Rattle.seedbed_typescript.specs.OperandProduction cap use Execution, Prefix, forward, reverse,
+    exhausted, failed, unary, parameter, postfix
+use Rattle.seedbed_typescript.specs.OperandProduction cap as operand
+use Rattle.seedbed_typescript.specs.OperandResult as result
+use Rattle.seedbed_typescript.specs.InferProduction cap as infer
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Guard : ℕ → Parser → Type 0
+Guard k a = a.token.kind ≡ k × ts.TypeOperator k
+
+pub data Meaning (k : ℕ) (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    limit : {b : Parser} {e : Diagnostic} → Expected k a b (Ok tt) → cap ≤ b.depth →
+        e ≡ depth-limit b → Meaning k mode a b (Err e)
+    invalid : {p b : Parser} {e : Diagnostic} → Expected k a p (Ok tt) → p.depth < cap →
+        operand.Meaning mode (enter p) b (Err e) → Meaning k mode a b (Err e)
+    applied : {p x b : Parser} → Expected k a p (Ok tt) → p.depth < cap →
+        operand.Meaning mode (enter p) x (Ok tt) → x.depth ≡ (enter p).depth →
+        b ≡ close (mark a) ts.type_operatorNode (record x { depth = p.depth }) → Meaning k mode a b (Ok tt)
+
+selected : {k : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Guard k a → operand.Meaning mode a b r → Meaning k mode a b r
+selected h (exhausted k room e) = limit (grind only (h.0, k.1)) room e
+selected h (failed {p = p} k room d) = invalid {p = p} (grind only (h.0, k.1)) room d
+selected h (unary {p = p} k room d depth end) =
+    applied {p = p} (grind only (h.0, k.1)) room d depth end
+selected h (parameter hit _) = absurd (grind only (h, hit))
+selected h (postfix k _) = absurd (k.0 (rw h.0 h.1))
+
+start : {k : ℕ} {a p : Parser} → Guard k a → Expected k a p (Ok tt) → Prefix a p
+start h d = (rw h.0 h.1, (d.0 h.0).0)
+
+restore : {k : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Guard k a → Meaning k mode a b r → operand.Meaning mode a b r
+restore h (limit d room e) = exhausted (start h d) room e
+restore h (invalid {p} d room bad) = failed {p = p} (start h d) room bad
+restore h (applied {p} d room u depth end) = unary {p = p} (start h d) room u depth end
+
+pub agreement : {k : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Guard k a → (Execution mode a b r ↔ Meaning k mode a b r)
+agreement h = (λ d. selected h (forward d), λ d. reverse (restore h d))
+
+pub actual : {k : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Guard k a → result.Result cap mode a b r → Meaning k mode a b r
+actual h d = selected h d.0.0.0
+
+pub inferred : {mode : Bool} {a b : Parser} {r : Step} →
+    a.token.kind ≡ ts.type_infer → operand.Meaning mode a b r → infer.Meaning mode a b r
+inferred h (exhausted k _ _) = absurd (grind only (h, k.0))
+inferred h (failed k _ _) = absurd (grind only (h, k.0))
+inferred h (unary k _ _ _ _) = absurd (grind only (h, k.0))
+inferred _ (parameter _ d) = d
+inferred h (postfix k _) = absurd (k.1 h)
+
+pub inference : {mode : Bool} {a b : Parser} {r : Step} →
+    a.token.kind ≡ ts.type_infer → (Execution mode a b r ↔ infer.Execution mode a b r)
+inference h = (λ d. infer.reverse (inferred h (forward d)), λ d. reverse (parameter h (infer.forward d)))

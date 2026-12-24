@@ -1,0 +1,162 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod UnaryDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use enter, Step, Expect, mark, close
+from Rattle.seedbed_typescript.specs.Roots use Unary
+from Rattle.seedbed_typescript.specs.UnaryRules cap use
+    Start, Head, UnaryHeadCalls, RequiredTag, required, ArgumentCalls, DeriveIn, Update, Power, operator, assertion, type-error, greater-error,
+    update-error, update, operand-error, exponent, prefix
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, unary-in
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend, nested
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entry, Entries
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.ConstraintDriver cap use UnaryAnswerIn, UnariesIn
+from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains, Side, left
+from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use Elements, choose, operator as kind, base
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = Entries n × Chains n × Elements n
+
+pub narrow : (n m : ℕ) → m ≤ n → Inputs n → Inputs m
+narrow n m le d =
+    (λ mode a cur lt. d.0 mode a cur (grind only (lt, le)),
+     λ c h dec a cur lt. d.1 c h dec a cur (grind only (lt, le)),
+     λ a cur lt. d.2 a cur (grind only (lt, le)))
+
+abbrev Open : Parser → ℕ → Parser → Type 0
+Open a k u = (d : Head a k u) × ((g : Goal) → Need (UnaryHeadCalls d) g → Run g) ×
+    Done cap (enter a) u (Ok tt) × Ready cap 4 u × a.depth < cap × Unary k
+
+failure : {outer : Bool} (a b : Parser) (e : Diagnostic) → a.depth < cap → Run (unary-in outer a b (Err e)) →
+    Done cap (enter a) b (Err e) → UnaryAnswerIn outer a
+failure a b e lt run body =
+    (b, Err e, run, (frame.nested cap a b (Err e) lt body).0, λ ok. absurd (grind only (ok)))
+
+finish : {outer : Bool} (a : Parser) (k : ℕ) (u x : Parser) → Open a k u → Done cap u x (Ok tt) →
+    Run (unary-in outer a (record (close (mark a) k x) { depth = a.depth }) (Ok tt)) → UnaryAnswerIn outer a
+finish a k u x pre body run =
+    let y = close (mark a) k x in
+    let row = frame.append cap (mark a) k x in
+    let full = frame.wrap cap k (enter a) x (mark a) (frame.compose (enter a) u x pre.2 body) in
+    (record y { depth = a.depth }, Ok tt, run, (frame.nested cap a y (Ok tt) pre.4 full).0,
+        λ _. (grind only (pre.2.0.2, body.0.2, row.2), row.1.0, rw row.1.1 pre.5))
+
+updating : {outer : Bool} (a : Parser) (k : ℕ) (u : Parser) → Open a k u → Update a.token.kind → Side false u → UnaryAnswerIn outer a
+updating a k u pre op (b, Err e, bad, body, side) =
+    failure a b e pre.4 (node (update-error pre.0 op side)
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r bad ])) (frame.compose (enter a) u b pre.2 body)
+updating a k u pre op (x, Ok _, child, body, side) =
+    finish a k u x pre body
+        (node (update pre.0 op side (grind only ((pre.2.3 refl).0, (body.3 refl).0)))
+            (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r child ]))
+
+abbrev Argument : Parser → Type 0
+Argument u = (x : Parser) × (r : Step) × ((g : Goal) → Need (ArgumentCalls u x r) g → Run g) ×
+    Done cap u x r × ((RequiredTag u → Body u x r) × (¬ (RequiredTag u) → DeriveIn false u x r))
+
+argument : (a : Parser) (k : ℕ) (u : Parser) → Open a k u →
+    Inputs (cost cap 11 a) → UnariesIn false (cost cap 11 a) → Argument u
+argument a k u pre inputs unaries =
+    elim (required u) [
+      | inl tag ↦
+          let el = inputs.2 u (pre.3.0, grind only (pre.3.1)) (grind only ((pre.2.3 refl).0, pre.4)) in
+          (el.0, el.1, (λ g req. elim req [
+              | inl h ↦ rw h.1 el.2
+              | inr h ↦ absurd (h.0 tag)
+          ]), el.3, (λ _. (el.3.0, λ ok. (el.3.3 ok).0), λ h. absurd (h tag)))
+      | inr other ↦
+          let d = unaries u pre.3 (grind only ((pre.2.3 refl).0, pre.4)) in
+          (d.0, d.1, (λ g req. elim req [
+              | inl h ↦ absurd (other h.0)
+              | inr h ↦ rw h.1 d.2
+          ]), d.3, (λ h. absurd (other h), λ _. project d.2))
+    ]
+
+operand : {outer : Bool} (a : Parser) (k : ℕ) (u : Parser) → Open a k u → ¬ (Update a.token.kind) → Argument u → UnaryAnswerIn outer a
+operand a k u pre op (b, Err e, child, body, bad) =
+    failure a b e pre.4 (node (operand-error pre.0 op bad.0 bad.1)
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ child g r ]))
+        (frame.compose (enter a) u b pre.2 body)
+operand {outer} a k u pre op (x, Ok _, child, body, d) =
+    let cases : Power outer a x ⊎ ¬ (Power outer a x) = grind only (op) in
+    elim cases [
+      | inl power ↦
+          let code = cond (eqb k 217) 17007 17006 in
+          let e : Diagnostic = record { code = code; offset = a.token.start } in
+          let full = frame.compose (enter a) u x pre.2 body in
+          failure a x e pre.4 (node (exponent pre.0 d.0 d.1 power refl)
+              (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ child g r ]))
+              (full.0, full.1, grind only (op), λ ok. absurd (grind only (ok)))
+      | inr other ↦
+          finish a k u x pre body (node (prefix pre.0 op d.0 d.1 other
+              (grind only ((pre.2.3 refl).0, (body.3 refl).0)))
+              (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ child g r ]))
+    ]
+
+continue : {outer : Bool} (a : Parser) (k : ℕ) (u : Parser) → Open a k u →
+    Inputs (cost cap 11 a) → UnariesIn false (cost cap 11 a) → UnaryAnswerIn outer a
+continue a k u pre inputs unaries =
+    let cases : Update a.token.kind ⊎ ¬ (Update a.token.kind) = grind only (pre.4) in
+    elim cases [
+      | inl op ↦
+          let side = left false u (pre.3.0, grind only (pre.3.1)) (λ c h dec p cur lt.
+              inputs.1 c h dec p cur (grind only (lt, (pre.2.3 refl).0, pre.4))) in
+          updating a k u pre op side
+      | inr other ↦ operand a k u pre other (argument a k u pre inputs unaries)
+    ]
+
+asserted : {outer : Bool} (a : Parser) → Start a 217 → Ready cap 4 a →
+    Inputs (cost cap 11 a) → UnariesIn false (cost cap 11 a) → UnaryAnswerIn outer a
+asserted a start cur inputs unaries =
+    let tag = kind a 217 start in
+    let lt = start.2 in
+    let left = advance (enter a) (cur.0, grind only (cur.1)) tag.1 in
+    let q = left.0 in
+    let opening : Expect 30 (enter a) q (Ok tt) = (tag.2 refl, left.1) in
+    let child = inputs.0 true q (left.3.0, grind only (left.3.1)) (grind only (lt, (left.2.3 refl).0)) in
+    bind q (Entry true) child
+        (λ b e bad done.
+            failure a b e lt (node (type-error start opening bad.1) (λ _ h. rw h bad.0))
+                (frame.compose (enter a) q b left.2 done))
+        (λ x ty body.
+            let now : Ready cap 4 x = frame.after q x left.3 body (grind only (lt)) in
+            let pre = frame.compose (enter a) q x left.2 body in
+            bind x (Expect 32) (token.expect cap 32 x now.0)
+                (λ b e bad done.
+                    failure a b e lt (node (greater-error start opening ty.1 bad) (λ _ h. rw h ty.0))
+                        (frame.compose (enter a) x b pre done))
+                (λ u end done.
+                    continue a 217 u (assertion start opening ty.1 end, λ _ h. rw h ty.0,
+                        frame.compose (enter a) x u pre done, frame.after x u now done (grind only (lt)),
+                        lt, tag.0) inputs unaries))
+
+pub total : {outer : Bool} (a : Parser) → Ready cap 4 a → Inputs (cost cap 11 a) → UnariesIn false (cost cap 11 a) → UnaryAnswerIn outer a
+total a cur inputs unaries =
+    let d = choose a in
+    let k = d.0 in
+    let cases : (k ≡ 0) ⊎ (k ≡ 217) ⊎ (¬ (k ≡ 0) × ¬ (k ≡ 217)) = grind only (cur.1) in
+    let lt = descend {p = a} cur (grind only (cur.1)) in
+    elim cases [
+      | inl plain ↦ base a (rw plain at d.1) cur inputs.1 inputs.2
+      | inr (inl cast) ↦ asserted a (rw cast at d.1, grind only (cast), lt) cur inputs unaries
+      | inr (inr ordinary) ↦
+          let start : Start a k = (d.1, ordinary.0, lt) in
+          let tag = kind a k start in
+          let u = advance (enter a) (cur.0, grind only (cur.1)) tag.1 in
+          continue a k u.0 (operator start ordinary.1 u.1, λ _ h. absurd h, u.2,
+              (u.3.0, grind only (u.3.1)), lt, tag.0) inputs unaries
+    ]
+
+pub unaries : (n : ℕ) → Inputs n → (outer : Bool) → UnariesIn outer n
+unaries zero _ _ _ _ lt = absurd (grind only (lt))
+unaries (suc n) inputs outer a cur lt =
+    let prior = unaries n (narrow (suc n) n (grind only (lt)) inputs) in
+    total a cur (narrow (suc n) (cost cap 11 a) (grind only (lt)) inputs)
+        (λ p r lower. prior false p r (grind only (lt, lower)))

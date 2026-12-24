@@ -1,0 +1,116 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.SeedbedPython.FunsPart001 use add-list
+from ml.SeedbedPython.FunsPart022 use finish_solid, finish_if, finish_while
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep, FinishSolid, match_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.FileTail use hit, deref
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.ListActions use Model-add_list
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use Result, List
+from std.Path use refl, subst, ◌≡◌
+
+abbrev pub Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Nodes : Type 0
+Nodes = List rt.tree-NodeId
+
+abbrev pub Goal : Type 1
+Goal = Parser → Parser → NativeStep → Type 0
+
+abbrev pub Plan : Goal → Type 0
+Plan P = (op : model.Parser → Run match_code) ×
+    ((s : model.Parser) (old new : Parser) (r : NativeStep) → old ≡ project.parser-Parser s →
+        P old new r → Agrees match_code hit (op s) r new)
+
+abbrev pub Store : Nodes → (rt.tree-NodeList → Goal) → Goal
+Store xs next old new r = (mid : Parser) × (v : Result rt.tree-NodeList rt.error-ParseError) ×
+    Model-add_list old mid xs v × Passed (λ x. next x mid new r) r new mid v
+
+abbrev pub write : (xs : Nodes) (v : Slice Word) → xs ≡ slice word_code project.tree-NodeId v →
+    (next : rt.tree-NodeList → Goal) → ((x : model.NodeList) → Plan (next (project.tree-NodeList x))) →
+    Plan (Store xs next)
+unfolding Add
+write xs v items next k =
+    let after = λ (x : model.NodeList). (k x).0 in
+    (λ s. attempt model.NodeList-coded match_code after (add-list s v), λ s old new r same h.
+        let a = h.2 s v same items in
+        chain model.NodeList-coded match_code after project.tree-NodeList hit h.0 new r (λ x. next x h.0 new r)
+            _ h.1 a h.3 (λ x t at tail. (k x).1 t h.0 new r at tail))
+
+abbrev pub Solid : rt.tree-NodeKind → ℕ → ℕ → Goal
+Solid kind start end old new r = FinishSolid old new kind start end r
+
+abbrev pub solid : (k : model.NodeKind) (p e : Count) → Plan (Solid (project.tree-NodeKind k) (count p) (count e))
+unfolding FinishSolid
+solid k p e = (λ s. finish_solid s k p e, λ s old new r same h. h s k p e same refl refl refl)
+
+abbrev Branch : Type 0
+Branch = rt.parser-compound-Branch
+
+abbrev Kind : Type 0
+Kind = rt.tree-NodeId → rt.tree-NodeList → rt.tree-NodeList → rt.tree-Stmt
+
+abbrev Build : Type 0
+Build = Word → model.NodeList → model.NodeList → model.seedbed_python-tree-Stmt
+
+abbrev second : Kind → rt.tree-NodeId → ℕ → ℕ → Nodes → rt.tree-NodeList → Goal
+second kind id pos end rest body =
+    Store rest (λ other. Solid (rt.tree-NodeKind.Stmt (kind id body other)) pos end)
+
+abbrev Calls : Kind → ℕ → Branch → Nodes → ℕ → Goal
+Calls kind pos head rest end = Store head.body (second kind head.test pos end rest)
+
+abbrev branch : (kind : Kind) (make : Build) →
+    ((x : Word) (b o : model.NodeList) →
+        kind (project.tree-NodeId x) (project.tree-NodeList b) (project.tree-NodeList o) ≡ project.tree-Stmt (make x b o)) →
+    (p : Count) (h : model.Branch) (v : Slice Word) (e : Count) →
+    Plan (Calls kind (count p) (project.parser-compound-Branch h) (slice word_code project.tree-NodeId v) (count e))
+branch kind make tag p h v e =
+    let rest = slice word_code project.tree-NodeId v in
+    let x = project.tree-NodeId h.test in
+    write (project.parser-compound-Branch h).body (Vec-deref ⦃cT = word_code⦄ h.body) (deref h.body)
+        (second kind x (count p) (count e) rest) (λ body.
+          write rest v refl (λ other. Solid (rt.tree-NodeKind.Stmt (kind x (project.tree-NodeList body) other))
+              (count p) (count e)) (λ other.
+                let a = solid (model.NodeKind-Stmt-con (make h.test body other)) p e in
+                (a.0, λ s old new r same done. a.1 s old new r same
+                    (subst (λ k. Solid (rt.tree-NodeKind.Stmt k) (count p) (count e) old new r)
+                        (tag h.test body other) done))))
+
+abbrev pub Operation : Type 0 → Type 0
+Operation A = model.Parser → Count → A → Slice Word → Count → Run match_code
+
+abbrev pub Exact : {A X : Type 0} → (A → X) → Operation A → Parser → Parser → ℕ → X → Nodes → ℕ → NativeStep → Type 0
+Exact {A} view f old new pos head rest end r = (s : model.Parser) (p : Count) (h : A) (v : Slice Word) (e : Count) →
+    old ≡ project.parser-Parser s → pos ≡ count p → head ≡ view h →
+    rest ≡ slice word_code project.tree-NodeId v → end ≡ count e → Agrees match_code hit (f s p h v e) r new
+
+abbrev pub If : Parser → Parser → ℕ → Branch → Nodes → ℕ → NativeStep → Type 0
+If = Exact project.parser-compound-Branch finish_if
+
+abbrev pub While : Parser → Parser → ℕ → Branch → Nodes → ℕ → NativeStep → Type 0
+While = Exact project.parser-compound-Branch finish_while
+
+pub finish_if_model : (old new : Parser) (pos : ℕ) (head : Branch) (rest : Nodes) (end : ℕ) (r : NativeStep) →
+    Calls rt.tree-Stmt.If pos head rest end old new r → If old new pos head rest end r
+unfolding Add FinishSolid
+finish_if_model old new pos head rest end r calls s p h v e same i a b j =
+    let q = branch rt.tree-Stmt.If model.Stmt-if-con (λ _ _ _. refl) p h v e in
+    q.1 s old new r same (subst (λ P. P) (λ t. Calls rt.tree-Stmt.If (i t) (a t) (b t) (j t) old new r) calls)
+
+pub finish_while_model : (old new : Parser) (pos : ℕ) (head : Branch) (rest : Nodes) (end : ℕ) (r : NativeStep) →
+    Calls rt.tree-Stmt.While pos head rest end old new r → While old new pos head rest end r
+unfolding Add FinishSolid
+finish_while_model old new pos head rest end r calls s p h v e same i a b j =
+    let q = branch rt.tree-Stmt.While model.Stmt-while-con (λ _ _ _. refl) p h v e in
+    q.1 s old new r same (subst (λ P. P) (λ t. Calls rt.tree-Stmt.While (i t) (a t) (b t) (j t) old new r) calls)

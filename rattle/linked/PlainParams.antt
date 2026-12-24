@@ -1,0 +1,46 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.SeedbedPython.FunsPart001 use parse-lambda-param_no_default,
+    seedbed_python-parser-lambda-repeat-param_no_default as entry,
+    seedbed_python-parser-lambda-repeat-param_no_default-loop as loop
+from ml.SeedbedPython.FunsPart023 use seedbed_python-parser-lambda-repeat-param_no_default-loop-eq_def as equation
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.ChildNode use Hit
+from Rattle.seedbed_python.specs.LambdaFollow use Plain
+from Rattle.seedbed_python.specs.Repeat use Trace, Compare, Exit, begin, keep, stop
+from Rattle.seedbed_python.specs.RepeatStep use Program
+from RattleGenerated.Prelude use Ok, Some, Result, List, length, ◌++◌, ◌∷◌, []
+from std.Path use refl, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+abbrev params : Program
+params = (parse-lambda-param_no_default, entry, loop, refl, λ j src s d q. equation src s d q j)
+
+mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+  abbrev pub Track : Parser → Seq → Type 0
+  Track = Trace params xs old d seed
+
+  pub begin_params : Track old seed
+  begin_params = begin params xs old d seed
+
+  pub keep_params : (mid : Parser) (current : Seq) (new : Parser) (found : NativeStep) → Track mid current →
+      Plain xs mid new current.end d found → (h : Hit) (items : List rt.tree-NodeId) → found ≡ Ok (Some h) →
+      current.end < h.end → items ≡ current.items ++ [ h.value ] → length current.items < 18446744073709551615 →
+      Track new (record { items = items; end = h.end })
+  keep_params = keep params xs old d seed
+
+  abbrev pub Repeat : Parser → Answer → Type 0
+  Repeat = Compare params xs old d seed
+
+  pub end_params : (new : Parser) (out : Answer) (mid : Parser) (current : Seq) (after : Parser) (found : NativeStep) →
+      Track mid current → Plain xs mid after current.end d found → new ≡ after →
+      ((v : NativeStep) × (found ≡ v) × Exit current v out) → Repeat new out
+  end_params = stop params xs old d seed

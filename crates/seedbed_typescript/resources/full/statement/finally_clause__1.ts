@@ -1,0 +1,1 @@
+ /*🍐*/ namespace N { for (let i=0; i<n; i++) try { f(i); } finally {} }

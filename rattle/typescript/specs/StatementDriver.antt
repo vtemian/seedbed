@@ -1,0 +1,79 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.DocScan use physical
+from Rattle.seedbed_typescript.specs.StatementEntry use Invalid, Misplaced
+from Rattle.seedbed_typescript.specs.Grammar use enter
+from Rattle.seedbed_typescript.specs.PredictionDriver use misplaced
+from Rattle.seedbed_typescript.specs.DispatchDriver use Bodies, total
+from Rattle.seedbed_typescript.specs.BodyDriver use Inputs, bodies
+from Rattle.seedbed_typescript.specs.DepthRoom use budget, cost, Ready
+from Rattle.seedbed_typescript.specs.SimpleStatement use Answer, empty, invalid
+from Rattle.seedbed_typescript.specs.BlockDriver use Children, as-statement
+from Rattle.seedbed_typescript.specs.File use Output
+use Rattle.seedbed_typescript.specs.SettledDriver as raw
+use Rattle.seedbed_typescript.specs.CheckDriver as checked
+
+abbrev pub Basic : ℕ → ℕ → Type 0
+Basic cap k = (k ≡ 19) ⊎ (k ≡ 27) ⊎ Invalid cap k
+
+pub step : (cap : ℕ) (file : Bool) (p : Parser) → Ready cap 7 p →
+    Children cap p → (¬ (Basic cap p.token.kind) → Misplaced cap (enter p) false → Bodies cap (enter p)) →
+    Answer cap file p
+step cap file p cur evaluate rest =
+    let cases : Basic cap p.token.kind ⊎ ¬ (Basic cap p.token.kind) = grind in
+    elim cases [
+      | inl (inl block) ↦ as-statement cap file p cur block evaluate
+      | inl (inr (inl semi)) ↦ empty cap file p cur semi
+      | inl (inr (inr bad)) ↦ invalid cap file p cur (grind only (bad))
+      | inr other ↦
+          let d = misplaced cap (enter p) in
+          let test : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind in
+          elim test [
+            | inl yes-case ↦ invalid cap file p cur (rw yes-case at d.1)
+            | inr no-case ↦
+                let ok = rw no-case at d.1 in
+                total cap file p cur ok (λ h. other (inl h)) (λ h. other (inr (inl h))) (rest other ok)
+          ]
+    ]
+
+abbrev pub Remaining : ℕ → List ℕ → Type 0
+Remaining cap s =
+    (p : Parser) → p.source.now ≡ s → Ready cap 7 p →
+    ¬ (p.token.kind ≡ 1) → ¬ (Basic cap p.token.kind) →
+    Misplaced cap (enter p) false → Children cap p → Inputs cap (enter p)
+
+loop : (n cap : ℕ) (s : List ℕ) → Remaining cap s →
+    (file : Bool) (p : Parser) → p.source.now ≡ s → Ready cap 7 p →
+    ¬ (p.token.kind ≡ 1) → cost cap 0 p < n → Answer cap file p
+loop zero _ _ _ _ _ _ _ _ bound = absurd (grind only (bound))
+loop (suc n) cap s evaluate file p src cur more bound =
+    let kids : Children cap p = λ q ready inside same lower.
+        loop n cap s evaluate false q (grind only (same, src)) ready
+            (grind only (inside)) (grind only (lower, bound)) in
+    step cap file p cur kids (λ other good. bodies cap (enter p) (evaluate p src cur more other good kids))
+
+pub statements : (cap : ℕ) (s : List ℕ) → Remaining cap s → raw.Statements cap s
+statements cap s evaluate p src cur more =
+    let ans = loop (suc (cost cap 0 p)) cap s evaluate true p src cur more (grind) in
+    (ans.0, ans.1, ans.2, ans.3.1, ans.3.2)
+
+abbrev pub Fragment : List ℕ → Type 0
+Fragment s = (i : ℕ) (t : Token) (line : Bool) → Look s i t line →
+    (t.kind ≡ 1) ⊎ (Basic 0 t.kind × ¬ (t.kind ≡ 28))
+
+pub simple : (cap : ℕ) (s : List ℕ) → Fragment s → raw.Statements cap s
+simple cap s fragment =
+    statements cap s (λ p src cur more other _ _.
+        let aligned = cur.0.0.5 in
+        let seen = aligned.2 in
+        let hit = physical seen.2 in
+        let k = fragment hit.0 seen.0 hit.1 (rw (← src) hit.3) in
+        absurd (grind only (k, seen.5, aligned.3, more, other)))
+
+pub settled : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Fragment s →
+    ((out : Output) × raw.Stable cap s tsx out) × ((out : Output) × checked.Stable cap s tsx out)
+settled cap s tsx room fragment =
+    let items = simple cap s fragment in
+    (raw.total cap s tsx room items, checked.settled cap s tsx room items)

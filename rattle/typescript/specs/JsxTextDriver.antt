@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Option, Some, None, length, cond, eqb,
+    inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.JsxTokens use White, Padding, begin, skip, TextStart, Boundary,
+    NextIssue, TextRun, initial, extend, TextEnd
+from Rattle.seedbed_typescript.specs.Tokens use Marker
+from Rattle.seedbed_typescript.specs.CommentDriver use marker
+from Rattle.seedbed_typescript.specs.DecodeDriver use total as decode
+from Rattle.seedbed_typescript.specs.DepthRoom use Pending
+from Rattle.seedbed_typescript.specs.JsxTextProof use forward
+
+padding : (n : ℕ) (s : List ℕ) (start stop i : ℕ) → Padding s start stop i →
+    length s < i + n → (pos : ℕ) × TextStart s start stop pos
+padding zero s start stop i pre bound = (i, (pre, λ _ lt. absurd (grind only (lt, bound))))
+padding (suc n) s start stop i pre bound =
+    let cases : (i < stop × i < length s) ⊎ ¬ (i < stop × i < length s) = grind only (bound) in
+    elim cases [
+      | inr end ↦ (i, (pre, λ lo hi. absurd (end (lo, hi))))
+      | inl inside ↦
+          let d = decode s i in
+          let space = i + d.1 ≤ stop × White d.0 in
+          let choice : space ⊎ ¬ space = grind only (inside) in
+          elim choice [
+            | inr miss ↦ (i, (pre, λ _ _. (d.0, d.1, d.2.0, miss)))
+            | inl hit ↦ padding n s start stop (i + d.1)
+                (skip pre inside.1 d.2.0 hit.0 hit.1) (grind only (bound, d.3))
+          ]
+    ]
+
+pub position : (s : List ℕ) (start stop : ℕ) → (pos : ℕ) × TextStart s start stop pos
+position s start stop = padding (suc (length s)) s start stop start begin (grind)
+
+abbrev Answer : List ℕ → ℕ → Type 0
+Answer s start = (i : ℕ) × (e : Option Diagnostic) × TextEnd s start i e ×
+    start ≤ i × i ≤ length s × Pending e
+
+preserve : (c i : ℕ) (old : Option Diagnostic) → Pending old → Pending (NextIssue c i old)
+preserve c i (Some e) safe = safe
+preserve c i None _ = grind
+
+abbrev Conflict : List ℕ → ℕ → Type 0
+Conflict s i = i < length s × get_or s i 0 ≡ 60 × Marker s i
+
+conflict : (s : List ℕ) (i : ℕ) → Conflict s i ⊎ ¬ (Conflict s i)
+conflict s i =
+    elim (marker s i) [
+      | inl hit ↦ grind only (hit)
+      | inr miss ↦ inr (λ bad. miss bad.2)
+    ]
+
+finish : (s : List ℕ) (start i : ℕ) (e : Option Diagnostic) → TextRun s start i e → Pending e →
+    i ≤ length s → (i < length s → Boundary (get_or s i 0)) → Answer s start
+finish s start i e pre safe hi stop =
+    let problem : Option Diagnostic = Some record { code = 1005; offset = start } in
+    elim (conflict s i) [
+      | inr miss ↦ (i, e, (e, pre, stop, λ _. refl, λ bad. absurd (miss bad)), forward pre, hi, safe)
+      | inl hit ↦
+          let answer : Option Diagnostic = elim e [ | None ↦ problem | Some d ↦ cond (eqb d.offset start) (Some d) problem ] in
+          let clear : (x : Option Diagnostic) → Pending x →
+              Pending (elim x [ | None ↦ problem | Some d ↦ cond (eqb d.offset start) (Some d) problem ]) =
+              λ x. elim x as (λ y. Pending y →
+                  Pending (elim y [ | None ↦ problem | Some d ↦ cond (eqb d.offset start) (Some d) problem ])) [
+                | None ↦ λ _. grind
+                | Some d ↦ λ good err eq. grind only (good d refl, eq)
+              ] in
+          (i, answer, (e, pre, stop, λ bad. absurd (bad hit), λ _. refl), forward pre, hi, clear e safe)
+    ]
+
+scan : (n : ℕ) (s : List ℕ) (start i : ℕ) (e : Option Diagnostic) → TextRun s start i e → Pending e →
+    i ≤ length s → length s < i + n → Answer s start
+scan zero _ _ _ _ _ _ hi bound = absurd (grind only (hi, bound))
+scan (suc n) s start i e pre safe hi bound =
+    let c = get_or s i 0 in
+    let cases : (i < length s × ¬ (Boundary c)) ⊎ (i < length s → Boundary c) = grind only (hi) in
+    elim cases [
+      | inr stop ↦ finish s start i e pre safe hi stop
+      | inl more ↦ scan n s start (i + 1) (NextIssue c i e) (extend pre more.0 more.1 refl)
+          (preserve c i e safe) (grind only (more)) (grind only (bound))
+    ]
+
+pub total : (s : List ℕ) (start : ℕ) → start ≤ length s → Answer s start
+total s start hi = scan (suc (length s)) s start start None initial (grind) hi (grind)

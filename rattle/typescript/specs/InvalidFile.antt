@@ -1,0 +1,133 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, [], ◌++◌, ◌∷◌, None, Ok, Err, cond, eqb, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, issue
+from Rattle.seedbed_typescript.specs.Lexeme use Look, begin
+from Rattle.seedbed_typescript.specs.TokenProof use Tokens
+from Rattle.seedbed_typescript.specs.StatementGrammar use Forest, Stop, extend, empty, leaf
+from Rattle.seedbed_typescript.specs.StatementProof use compile
+from Rattle.seedbed_typescript.specs.BlockGrammar use node
+from Rattle.seedbed_typescript.specs.BlockProof use Plan, done, cons, top
+use Rattle.seedbed_typescript.specs.BlockProof as proof
+use Rattle.seedbed_typescript.specs.StatementGrammar as spec
+use Rattle.seedbed_typescript.specs.LookProof as look
+use Rattle.seedbed_typescript.specs.File as file
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.Statements as forms
+
+abbrev pub diagnostic : Token → Diagnostic
+diagnostic t = issue t (cond (eqb t.kind 90) 1005 (cond (eqb t.kind 85) 1005 (cond (eqb t.kind 98) 1005 1128)))
+
+pub data Rejects (s : List ℕ) (e : Diagnostic) : ℕ → Type 0 where
+    invalid : {i : ℕ} {t : Token} {line : Bool} →
+        Look s i t line → forms.Invalid t.kind → e ≡ diagnostic t → Rejects s e i
+    semi : {i : ℕ} {t : Token} {line : Bool} →
+        Look s i t line → t.kind ≡ 27 → t.code ≡ 0 → Rejects s e t.end → Rejects s e i
+
+abbrev pub After : List ℕ → ℕ → ℕ → List Node → Diagnostic → Type 0
+After s f i xs e = (j : ℕ) × (ys : List Node) × (t : Token) × (line : Bool) ×
+    Forest s f i xs j ys × Look s j t line × forms.Invalid t.kind × e ≡ diagnostic t
+
+stop : {s : List ℕ} {j : ℕ} {t : Token} {line : Bool} →
+    Look s j t line → forms.Invalid t.kind → Stop s j
+stop {t} {line} d k = (t, line, d, grind only (k), grind only (k), grind only (k))
+
+pub after-unique : {s : List ℕ} {f g i : ℕ} {xs : List Node} {e d : Diagnostic} →
+    After s f i xs e → After s g i xs d → e ≡ d
+after-unique x y =
+    let same = spec.unique x.4 (stop x.5 x.6) y.4 (stop y.5 y.6) in
+    let token = look.unique {u = y.2} {b = y.3} x.5 (rw same.0 y.5) in
+    grind only (token, x.7, y.7)
+
+pub lift : {s : List ℕ} {e : Diagnostic} {i : ℕ} {xs : List Node} →
+    Rejects s e i → After s 1 i xs e
+lift {i} {xs} (invalid {t = t} {line} x k eq) = (i, xs, t, line, empty, x, k, eq)
+lift {xs} (semi {t = t} {line} x k clean tail) =
+    let rest = lift {xs = xs ++ [ node (spec.root t.kind) t.start t.end xs ]} tail in
+    (rest.0, rest.1, rest.2, rest.3, leaf (line, x, clean, grind only (k)) (inl (k, grind)) rest.4,
+        rest.5, rest.6, rest.7)
+
+pub unique : {s : List ℕ} {e f : Diagnostic} {i : ℕ} → Rejects s e i → Rejects s f i → e ≡ f
+unique x y = after-unique {xs = []} (lift x) (lift y)
+
+pub rejected : {a b : Parser} {r : Step} → forms.Invalid a.token.kind → a.depth < 256 →
+    forms.Start true a b r → b ≡ enter a × r ≡ Err (diagnostic a.token)
+rejected bad room start =
+    elim (start.2 room) [
+      | inl ok ↦
+          let yes = (ok.3 (grind only (bad)) (grind only (bad)) (grind only (bad))).1 bad in
+          absurd (grind only (yes))
+      | inr stop ↦ (stop.2, grind only (stop.1))
+    ]
+
+abbrev Cursor : Diagnostic → Parser → Type 0
+Cursor e p =
+    (s : List ℕ) × (i j : ℕ) × (xs ys : List Node) × (t : Token) × (line : Bool) ×
+    proof.Cursor s 256 i xs p × Plan s 256 i xs j ys × Look s j t line × forms.Invalid t.kind × e ≡ diagnostic t
+
+abbrev Next : Diagnostic → Parser → Parser → Step → Type 0
+Next e a b r = (r ≡ Err e × b.error ≡ None) ⊎ (r ≡ Ok tt × a.token.start < b.token.start × Cursor e b)
+
+step : {a b : Parser} {e : Diagnostic} {r : Step} →
+    Cursor e a → links.Run (links.statement true a b r) → Next e a b r
+step {a} (_, _, _, _, _, _, _, cur, done, at-token, bad, eq) run =
+    let same = (look.unique cur.5 at-token).0 in
+    let hit = rejected {a = a} (grind only (same, bad)) (grind only (cur.1)) (links.project run).0.0 in
+    inl (grind only (hit.1, same, eq), grind only (hit.0, cur.3))
+step {a} {b} {r} (s, _, j, _, ys, t, line, cur, cons {k} {zs} head tail, x, bad, eq) run =
+    let hit = head.1 a b r cur (top run) in
+    inr (hit.0, hit.1, (s, k, j, zs, ys, t, line, hit.2, tail, x, bad, eq))
+
+nonempty : {a : Parser} {e : Diagnostic} → Cursor e a → ¬ (a.token.kind ≡ 1)
+nonempty (_, _, _, _, _, _, _, cur, done, x, k, _) = grind only (look.unique cur.5 x, k)
+nonempty {a} (_, _, _, _, _, _, _, cur, cons head _, _, _, _) = (head.0 a cur).1
+
+prefix : {a p : Parser} {e : Diagnostic} → Cursor e a → file.Prefix a p → Cursor e p
+prefix cur file.empty = cur
+prefix cur (file.snoc pre item _) =
+    elim (step (prefix cur pre) item.1) [
+      | inl fail ↦ absurd (grind only (fail.0))
+      | inr more ↦ more.2
+    ]
+
+failed : {a b : Parser} {e : Diagnostic} {r : Step} →
+    Cursor e a → file.File a b r → r ≡ Err e × b.error ≡ None
+failed {r = Ok _} cur (p, pre, end) = absurd (nonempty {a = p} (prefix cur pre) end.0)
+failed {r = Err _} cur (_, pre, (_, inl run)) =
+    elim (step (prefix cur pre) run) [
+      | inl stop ↦ stop
+      | inr more ↦ absurd (grind only (more.0))
+    ]
+failed {r = Err _} cur (_, pre, (_, inr (item, stuck, _))) =
+    elim (step (prefix cur pre) item.1) [
+      | inl stop ↦ absurd (grind only (stop.0))
+      | inr more ↦ absurd (grind only (more.1, stuck))
+    ]
+
+abbrev pub Exact : List ℕ → file.Output → Type 0
+Exact s result =
+    ((f : ℕ) (e : Diagnostic) → f ≤ 256 → After s f 0 [] e → result ≡ Err e) ×
+    ((e : Diagnostic) → Rejects s e 0 → result ≡ Err e) ×
+    ((ts : List Token) (t : Token) (line : Bool) → Tokens s ts → look.Select s ts false t line →
+        forms.Invalid t.kind → result ≡ Err (diagnostic t))
+
+pub raw : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Parse s tsx result → Exact s result
+raw {s} {result = result} (a, b, status, init, steps, report) =
+    let decide : (f : ℕ) (e : Diagnostic) → f ≤ 256 → After s f 0 [] e → result ≡ Err e = λ f e room d.
+        let full : Forest s 256 0 [] d.0 d.1 = grind only (extend (256 - f) d.4, room) in
+        let cur : Cursor e a = (s, 0, d.0, [], d.1, d.2, d.3,
+            (init.0, grind only (init.5), init.4, init.7, init.6, init.3, (init.11.1, init.11.2)), compile full, d.5, d.6, d.7) in
+        let hit = failed {a = a} {b = b} {r = status} cur steps in
+        grind only (hit, report) in
+    (decide, (λ e d. decide 1 e (grind) (lift d)), λ ts t line full sel bad.
+        let read = look.agrees init.3 [] ts begin full in
+        let same = look.selection-unique (rw (← read.1) at read.2) sel in
+        decide 0 (diagnostic t) (grind) (0, [], a.token, a.line, empty, init.3,
+            grind only (same, bad), grind only (same)))
+
+pub checked : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Checked s tsx result → Exact s result
+checked (input, parsed, finish) =
+    let theorem = raw parsed in
+    (λ f e room d. grind only (theorem.0 f e room d, finish),
+     λ e d. grind only (theorem.1 e d, finish),
+     λ ts t line full sel bad. grind only (theorem.2 ts t line full sel bad, finish))

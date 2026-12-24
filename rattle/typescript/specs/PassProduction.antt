@@ -1,0 +1,79 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, Ok, Err, inl, inr, refl, ⊤, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.Induction use Visit
+from Rattle.seedbed_typescript.specs.GoalConvergence use Verified, verified
+from Rattle.seedbed_typescript.specs.NestedFields use subrun
+from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Start
+from Rattle.seedbed_typescript.specs.FileAgreement use Pass, pass, same-file
+from Rattle.seedbed_typescript.specs.Replay use Clear, Ordinary
+from Rattle.seedbed_typescript.specs.RunReplay use run, trace, forward
+from Rattle.seedbed_typescript.specs.RuleBudget use Stable, stable
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, Pending
+use Rattle.seedbed_typescript.specs.FileReplay as replay
+use Rattle.seedbed_typescript.specs.FileDriver as driver
+use Rattle.seedbed_typescript.specs.SettledDriver as settled
+use Rattle.seedbed_typescript.specs.StatementInduction as induction
+
+abbrev pub Replayed : {cap : ℕ} {g : Goal} → (d : Run cap g) → Ordinary g → Type 0
+Replayed {cap} {g} d ok =
+    (hi : ℕ) (le : cap ≤ hi) (k : Goal) →
+        (Visit hi g (run le d ok) k → Visit cap g d k × Stable cap k × Verified hi k) ×
+        (Visit cap g d k → Visit hi g (run le d ok) k × Stable cap k × Verified hi k)
+
+pub replayed : {cap : ℕ} {g : Goal} → (d : Run cap g) → (ok : Ordinary g) → Replayed d ok
+replayed d ok hi le k =
+    ((λ path. let origin = trace le d ok k path in
+        (origin.0, stable (subrun origin.0) origin.1, verified (subrun path))),
+     λ path. let dest = forward le d ok k path in
+        (dest.0, stable (subrun path) dest.1, verified (subrun dest.0)))
+
+abbrev Tree : {cap : ℕ} {g : Goal} → Run cap g → Type 0
+Tree {cap} {g} d = (k : Goal) → Visit cap g d k → Verified cap k
+
+tree : {cap : ℕ} {g : Goal} → (d : Run cap g) → Tree d
+tree _ _ path = verified (subrun path)
+
+abbrev Before : {cap : ℕ} {a p : Parser} → Prefix cap a p → Type 0
+Before empty = ⊤
+Before (snoc pre item _) = Before pre × Tree item.1 × Replayed item.1 tt
+
+before : {cap : ℕ} {a p : Parser} → (pre : Prefix cap a p) → Before pre
+before empty = tt
+before (snoc pre item _) = (before pre, tree item.1, replayed item.1 tt)
+
+abbrev pub Calls : {cap : ℕ} {a b : Parser} {r : Step} → File cap a b r → Type 0
+Calls {r = Ok _} (_, pre, _) = Before pre
+Calls {r = Err e} (_, pre, (_, inl bad)) = Before pre × Tree bad × ((ok : Clear {A = ⊤} (Err e)) → Replayed bad ok)
+Calls {r = Err _} (_, pre, (_, inr stuck)) = Before pre × Tree stuck.0.1 × Replayed stuck.0.1 tt
+
+pub calls : {cap : ℕ} {a b : Parser} {r : Step} → (d : File cap a b r) → Calls d
+calls {r = Ok _} (_, pre, _) = before pre
+calls {r = Err _} (_, pre, (_, inl bad)) = (before pre, tree bad, replayed bad)
+calls {r = Err _} (_, pre, (_, inr stuck)) = (before pre, tree stuck.0.1, replayed stuck.0.1 tt)
+
+abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
+Result cap a b r =
+    Pass cap a b r × ((d : File cap a b r) → Calls d) ×
+    (Ready cap 7 a → Pending b.error × Clear r) ×
+    (Clear r → (hi : ℕ) → cap ≤ hi → Pass hi a b r) ×
+    ((lo : ℕ) → (lo ≤ cap) ⊎ Clear r → (c : Parser) (s : Step) → File lo a c s → Clear s → b ≡ c × r ≡ s)
+
+pub actual : {cap : ℕ} {a b : Parser} {r : Step} → Pass cap a b r → Result cap a b r
+actual {cap} {a} {b} {r} proof =
+    let d = (proof b r).0 (refl, refl) in
+    (proof, calls, λ ready. settled.finish (induction.file cap a.source.now) ready d,
+     λ ok hi le. pass hi (replay.file le ok d),
+     λ lo guard c s other clear. elim guard [
+        | inl le ↦ same-file cap d (replay.file le clear other)
+        | inr ok ↦ same-file (cap + lo) (replay.file (grind) ok d) (replay.file (grind) clear other)
+     ])
+
+pub total : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) {state : Type 0} →
+    Start cap s tsx a state → Ready cap 7 a → (b : Parser) × (r : Step) × Result cap a b r × Clear r
+total cap s tsx a origin ready =
+    let eval = induction.file cap a.source.now in
+    let d = driver.file cap s tsx a origin (settled.evaluate-file eval ready) in
+    (d.0, d.1, actual (pass cap d.2), (settled.finish eval ready d.2).1)

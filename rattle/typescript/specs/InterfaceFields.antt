@@ -1,0 +1,37 @@
+from RattleGenerated.Prelude use ℕ, List, true, Ok, inl, inr, refl, ◌≡◌
+mod InterfaceFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Goals use type-parameters
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use join, merge, finish
+from Rattle.seedbed_typescript.specs.ModifierFields cap use Prefix, derive as modifiers
+from Rattle.seedbed_typescript.specs.DeclarationKinds cap use Origin, interface
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use alias-declaration, interface-declaration
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.AliasFields cap use Header, header
+from Rattle.seedbed_typescript.specs.HeritageFields cap use Clauses, complete-list
+use Rattle.seedbed_typescript.specs.TypeBodyFields cap as types
+
+abbrev pub Shape : List ℕ → ℕ → View → Type 0
+Shape s stop kids = (i j : ℕ) × (f : Flags) × (pre head bases members : View) ×
+    Prefix f pre × Header s i 120 head × Clauses s bases × types.Shape s j stop members ×
+    kids ≡ join (join pre head) (join bases members)
+
+pub derive : (a b : Parser) → Origin a b 265 → Ready a →
+    (kids : View) × Shape a.source.now b.end kids × Builds a b 265 kids
+derive a b (_, _, _, interface h (alias-declaration k _ _ _ _ _) _) _ = absurd (grind only (h, k))
+derive a b (p, f, scan, interface _ (interface-declaration {p = t} {q} {x} k h parents body end) calls) cur =
+    let pre = modifiers scan cur.1 in
+    let move = run scan in
+    let lead = header p t (inr k) h (calls (type-parameters true h.0 t (Ok tt)) (inl refl)) (advance a p cur move) in
+    let bases = complete-list parents (λ g n. calls g (inr (inl n))) lead.3 in
+    let members = types.derive body (λ g n. calls g (inr (inr n))) bases.3 in
+    let source = (move.1 cur.0).3 in
+    let out = merge a t x (merge a p t pre.2 lead.2) (merge t q x bases.2 members.2) in
+    (join (join pre.0 lead.0) (join bases.0 members.0),
+        (p.end, q.end, f, pre.0, lead.0, bases.0, members.0, pre.1,
+         grind only (source, k, lead.1), grind only (source, lead.4, bases.1),
+         grind only (source, lead.4, bases.4, members.1, end), refl),
+        finish a x b 265 out end)

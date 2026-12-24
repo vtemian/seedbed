@@ -1,0 +1,180 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option as Maybe
+from ml.Proofs.Parser.TypeParamTotal use type_var-tuple-eq_def, param_spec-eq_def
+from ml.SeedbedPython.FunsPart001 use node-range, seedbed_python-parser-action-finish as finish,
+    closed-07836c1086ad as one, closed-2b3e25d67008 as two
+from ml.SeedbedPython.FunsPart023 use parse_type_param-default, parse_type_param-starred-default
+from ml.SeedbedPython.FunsPart024 use type_var-tuple, param_spec
+from ml.SeedbedPython.Types use TokenKind-name-con as name
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, update, step, follow, Match, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.LambdaExpr use Fields, fields, code, parts, split, pair
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.NamedExpr use Expr
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.StarEntry use Enabled
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Option, Ok, Err, ◌⊎◌, inl, inr
+from native.List use get_elem?-eq-none
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Pair : Type 0
+Pair = Option rt.tree-NodeId × ℕ
+
+abbrev pub Act : Type 0
+Act = model.Parser → Fields → Run match_code
+
+abbrev pub Post : Type 1
+Post = Parser → Pair → Type 0
+
+abbrev pub Good : Act → Post → Parser → NativeStep → Type 0
+Good act P new r = (mid : Parser) (s : model.Parser) (a : Fields) → mid ≡ project.parser-Parser s →
+    P mid (fields a) → Agrees match_code hit (act s a) r new
+
+abbrev pub resume : Act → Count → Match → model.Parser → Run match_code
+resume act q v s = bind ⦃cα = code⦄ ⦃cβ = state_code step_code⦄ (split q v) (act s)
+
+abbrev Done : Post → Parser → ℕ → Option Hit → Type 0
+Done P mid i v = (a : Pair) × (a ≡ parts i v) × P mid a
+
+abbrev pub Call : Rule → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Post → Type 0
+Call f xs old new i d r P = (mid : Parser) × (v : NativeStep) × Exact f xs old mid i d v ×
+    (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+        ((m : Option Hit) × (v ≡ Ok m) × Done P mid i m))
+
+pub optional : (f : Rule) (act : Act) (P : Post) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Call f xs old new i d r P → Good act P new r → (src : Bytes) (s : model.Parser) (q b : Count) →
+    xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count q → d ≡ count b →
+    Agrees match_code hit (attempt match_code match_code (resume act q) (f src s q b)) r new
+optional f act P xs old new i d r h good src s q b bytes same pos budget =
+    let tail = Done P h.0 i in
+    let pass = Passed tail r new h.0 in
+    let ok : pass h.1 = elim h.3 [
+      | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+      | inr found ↦ subst pass (sym found.1) found.2
+    ] in
+    chain match_code match_code (resume act q) hit hit h.0 new r tail (f src s q b) h.1
+        (h.2 src s q b bytes same pos budget) ok (λ v t at a.
+          with_value code fields match_code hit (split q v) (act t) (parts i (hit v)) r new
+              (pair i q pos v) (λ x eq. good h.0 t x at (subst (P h.0) (a.1 ∙ eq) a.2)))
+
+abbrev pub Kind : Type 0
+Kind = (k : model.TextRange → Maybe Word → model.TypeParam) ×
+    (make : rt.text-TextRange → Option rt.tree-NodeId → rt.tree-TypeParam) ×
+    ((span : model.TextRange) (x : Maybe Word) →
+        make (project.text-TextRange span) (project.optional project.tree-NodeId x) ≡ project.tree-TypeParam (k span x))
+
+mod _ (k : Kind) where
+  abbrev pub save : Count → Count → Count → Act
+  save p q e s a = bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = state_code step_code⦄ (node-range s q e)
+      (λ span. finish s (model.NodeKind-TypeParam-con (k.0 span a.0)) p a.1)
+
+  abbrev pub Body : Parser → ℕ → ℕ → ℕ → NativeStep → Post
+  Body new i j end r mid a = (span : rt.text-TextRange) × Range mid j end span ×
+      Finish mid new (rt.tree-NodeKind.TypeParam (k.1 span a.0)) i a.1 r
+
+  pub valid : (new : Parser) (i j last : ℕ) (r : NativeStep) (p q e : Count) →
+      i ≡ count p → j ≡ count q → last ≡ count e → Good (save p q e) (Body new i j last r) new r
+  unfolding Range Finish
+  valid new i j last r p q e pos first end mid s a same h =
+      let u = h.1 s q e same first end in
+      let path = (λ z. k.1 (u.2 z) (fields a).0) ∙ k.2 u.0 a.0 in
+      let v = h.2 s (model.NodeKind-TypeParam-con (k.0 u.0 a.0)) p a.1 same (ap rt.tree-NodeKind.TypeParam path) pos refl in
+      (v.0, follow model.TextRange-coded (state_code step_code) _ u.0 _ v.0 u.1 v.1, v.2)
+
+abbrev pub Default : Domain → Domain
+Default P xs old i d = (n : ℕ) → n + 1 ≡ d → Has old.tokens i rt.token-TokenKind.Equal → P xs old (i + 1) n
+
+abbrev Star : Domain
+Star xs old i d = (n : ℕ) × Enabled n xs old i d
+
+mod _ (t : model.TokenKind) (f : Rule) (P : Domain) (k : Kind) where
+  abbrev start : Parser → ℕ → Type 0
+  start s i = Has s.tokens i (project.token-TokenKind t) × Has s.tokens (i + 1) rt.Name
+
+  abbrev raw : Rule
+  raw src s p d =
+      let c = state_code step_code in
+      let read = λ (q : Count). bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two)
+          (λ j. attempt match_code match_code (resume (save k p q j) j) (f src s j d)) in
+      choose c s p t
+          (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+              (λ j. choose c s j name (read j) (miss s))) (miss s)
+
+  abbrev Need : Domain
+  Need xs old i d = start old i → P xs old (i + 2) d
+
+  abbrev Cases : Evidence
+  Cases xs old new i d r = Need xs old i d →
+      (start old i → Call f xs old new (i + 2) d r (Body k new i (i + 1) (i + 2) r)) × (¬ start old i → Miss old new r)
+
+  pub raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Cases xs old new i d r → Claim word_code project.tree-NodeId raw Need xs old new i d r
+  raw_model xs old new i d r h ready src s p b bytes same pos budget =
+      let c = state_code step_code in
+      let child = λ (q e : Count). attempt match_code match_code (resume (save k p q e) e) (f src s e b) in
+      let read = λ (q : Count). bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two) (child q) in
+      let test = λ (q : Count). choose c s q name (read q) (miss s) in
+      let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) test in
+      let facts = h ready in
+      let no = λ (bad : ¬ start old i). let a = facts.1 bad in absent s new r (a.0, a.1 ∙ same) in
+      pick c s p t yes (miss s) (update step) (r, new)
+          (λ id.
+            let j = consume s p t id in
+            let a = pick c s j.0 name (read j.0) (miss s) (update step) (r, new)
+                (λ second.
+                  let e = offset s p two (grind only (j.2, get_elem?-eq-none, second)) in
+                  let call = facts.0 (grind only (same, pos, id, j.2, second)) in
+                  let result = optional f (save k p j.0 e.0) (Body k new i (i + 1) (i + 2) r) xs old new (i + 2) d r call
+                      (valid k new i (i + 1) (i + 2) r p j.0 e.0 pos (ap (λ x. x + 1) pos ∙ j.2)
+                          (ap (λ x. x + 2) pos ∙ e.2))
+                      src s e.0 b bytes same (ap (λ x. x + 2) pos ∙ e.2) budget in
+                  (result.0, follow index_code c _ e.0 (child j.0) _ e.1 result.1, result.2))
+                (λ bad. no (λ ok. bad (grind only (ok.1, j.2, same, pos)))) in
+            (a.0, follow index_code c _ j.0 test _ j.1 a.1, a.2))
+          (λ bad. no (λ ok. bad (grind only (ok.0, same, pos))))
+
+  abbrev paired : Plan word_code project.tree-NodeId
+  paired = (raw, Need, Cases, raw_model)
+
+abbrev pub tuple : Plan word_code project.tree-NodeId
+tuple = paired model.TokenKind-star-con parse_type_param-starred-default (Default Star)
+    (model.TypeParam-type_var_tuple-con, rt.tree-TypeParam.TypeVarTuple, λ _ _. refl)
+
+abbrev pub spec : Plan word_code project.tree-NodeId
+spec = paired model.TokenKind-double_star-con parse_type_param-default (Default Expr)
+    (model.TypeParam-param_spec-con, rt.tree-TypeParam.ParamSpec, λ _ _. refl)
+
+abbrev pub Tuple : Evidence
+Tuple = Claim word_code project.tree-NodeId type_var-tuple tuple.1
+
+abbrev pub Spec : Evidence
+Spec = Claim word_code project.tree-NodeId param_spec spec.1
+
+pub tuple_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    tuple.2 xs old new i d r → Tuple xs old new i d r
+tuple_model = prove word_code project.tree-NodeId type_var-tuple tuple (λ j src s p b. type_var-tuple-eq_def src s p b j)
+
+pub spec_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    spec.2 xs old new i d r → Spec xs old new i d r
+spec_model = prove word_code project.tree-NodeId param_spec spec (λ j src s p b. param_spec-eq_def src s p b j)

@@ -1,0 +1,181 @@
+pub mod Declaration
+pub mod Future
+pub mod IntDigits
+pub mod Keywords
+pub mod Lines
+pub mod Marks
+pub mod Memo
+pub mod Names
+pub mod Numbers
+pub mod Operators
+pub mod ParserInput
+pub mod SourceText
+pub mod Statements
+pub mod Strings
+pub mod Utf8
+
+pub from Rattle.seedbed_python.specs.Lines use BreakAt
+pub from Rattle.seedbed_python.specs.Operators use Closes, closed, opened, symbol
+pub from Rattle.seedbed_python.specs.ParserInput use Completed
+
+pub from Rattle.seedbed_python.specs.Declaration use Ready as EncodingReady, Encoding, Initial as InitialLexer
+
+from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Sequences.Search use HasAny
+from Rattle.core.specs.Sequences.Slice use between
+from Rattle.core.specs.Text.Str use IsAscii
+from Rattle.core.specs.Traits.Cmp use is_eq, nat_cmp
+from Rattle.seedbed_python.types use parser-Parser as Parser, token-Token as Token, Dedent
+from Rattle.seedbed_python.specs.Memo use Valid, empty_row, no_panic, row
+from Rattle.seedbed_python.specs.ParserInput use Started, started_valid
+from native.List use
+    get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, get_or-drop, get_or-take, length,
+    lengths, length-replicate
+from std.Bool use Bool, true
+from std.List use List, IsPrefix, [], ◌∷◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Option use some
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev pub Retained : {A : Type 0} → List A → List A → Type 0
+Retained old new =
+    length old ≤ length new × ((i : ℕ) → i < length old → get_elem? new i ≡ get_elem? old i)
+
+abbrev pub Dedents : List Token → List Token → ℕ → Type 0
+Dedents old new pos = Retained old new ×
+    ((i : ℕ) → length old ≤ i → i < length new →
+        get_elem? new i ≡ some (record { kind = Dedent; range = record { start = pos; end = pos } }))
+
+pub retained_prefix : {A : Type 0} → (old new : List A) → Retained old new → IsPrefix old new
+retained_prefix [] new _ = (new, refl)
+retained_prefix (x ∷ xs) [] h = absurd (grind)
+retained_prefix (x ∷ xs) (y ∷ ys) h =
+    let same = h.1 0 (grind) in
+    let eq : x ≡ y = grind only same in
+    let tail = retained_prefix xs ys (grind, λ i inside. h.1 (suc i) (grind)) in
+    (tail.0, λ i. eq i ∷ tail.1 i)
+
+abbrev pub ValidMemo : Parser → Type 0
+ValidMemo state = Valid state.memo
+
+abbrev pub Preserves : Parser → Parser → Type 0
+Preserves old new =
+    (new.tokens ≡ old.tokens) ×
+    (length new.memo.rows ≡ length old.memo.rows) ×
+    (Valid old.memo → Valid new.memo) ×
+    Retained old.arena.nodes new.arena.nodes ×
+    Retained old.arena.lists new.arena.lists ×
+    Retained old.arena.cmp_operators new.arena.cmp_operators ×
+    Retained old.arena.optional_lists new.arena.optional_lists ×
+    Retained old.arena.identifiers new.arena.identifiers
+
+abbrev pub Grow : Parser → Parser → Type 0
+Grow old new =
+    (length new.memo.rows ≡ length old.memo.rows) ×
+    IsPrefix old.arena.nodes new.arena.nodes ×
+    IsPrefix old.arena.lists new.arena.lists ×
+    IsPrefix old.arena.cmp_operators new.arena.cmp_operators ×
+    IsPrefix old.arena.optional_lists new.arena.optional_lists ×
+    IsPrefix old.arena.identifiers new.arena.identifiers
+
+pub grows : (old new : Parser) → Preserves old new → Grow old new
+grows old new h =
+    (h.1, retained_prefix _ _ h.3, retained_prefix _ _ h.4, retained_prefix _ _ h.5,
+     retained_prefix _ _ h.6, retained_prefix _ _ h.7)
+
+pub memo_after_start : (xs : List Token) (old new : Parser) → Started xs old → Preserves old new →
+    (length new.memo.rows ≡ length new.tokens) × Valid new.memo ×
+    ((p : ℕ) → ¬ ((length new.memo.extra < (row new.memo p).extra) ⊎ (4294967295 < length new.memo.extra)))
+memo_after_start xs old new started h =
+    let valid = h.2 (started_valid xs old started) in
+    (grind only (started.2.0, length-replicate (length old.tokens) empty_row, h.0, h.1),
+     valid, λ p. no_panic new.memo p valid)
+
+abbrev pub ValidBlock : List ℕ → Type 0
+ValidBlock bytes = (length bytes ≡ 32) × IsAscii bytes × ¬ (HasAny (λ b. is_eq (nat_cmp b 0)) bytes)
+
+abbrev pub NonzeroAscii : List ℕ → Type 0
+NonzeroAscii bytes = (i b : ℕ) → get_elem? bytes i ≡ some b → 0 < b × b < 128
+
+pub valid_block_iff :
+    (bytes : List ℕ) → ValidBlock bytes ↔ ((length bytes ≡ 32) × NonzeroAscii bytes)
+valid_block_iff bytes = (forward, backward)
+  where
+    forward : ValidBlock bytes → (length bytes ≡ 32) × NonzeroAscii bytes
+    forward (width, ascii, no_zero) = (width,
+        λ i b found.
+          let nonzero : ¬ (b ≡ 0) = λ eq. no_zero (i, b, found, grind only eq) in
+          (grind only nonzero, ascii i b (grind only (get_elem?-eq-none, found)) found))
+
+    backward : (length bytes ≡ 32) × NonzeroAscii bytes → ValidBlock bytes
+    backward (width, valid) = (width, λ i b _ found. (valid i b found).1,
+        λ zero. grind only ((valid zero.0 zero.1 zero.2).0, zero.3))
+
+abbrev pub BlockAt : List ℕ → ℕ → Type 0
+BlockAt source pos = pos + 32 ≤ length source × ValidBlock (between source pos (pos + 32))
+
+abbrev pub AsciiSpan : List ℕ → ℕ → Type 0
+AsciiSpan source pos =
+    (i : ℕ) → i < 32 → 0 < get_or source (pos + i) 0 × get_or source (pos + i) 0 < 128
+
+mod _ (source : List ℕ) (pos : ℕ) where
+  abbrev block : List ℕ
+  block = between source pos (pos + 32)
+
+  at_index : (i : ℕ) → i < 32 → get_or block i 0 ≡ get_or source (pos + i) 0
+  at_index i lt = get_or-drop pos _ i 0 ∙ get_or-take (pos + 32) source (pos + i) 0 (grind only lt)
+
+  pub ascii_block_iff : BlockAt source pos ↔ (pos + 32 ≤ length source × AsciiSpan source pos)
+  ascii_block_iff = (forward, backward)
+    where
+      forward : BlockAt source pos → pos + 32 ≤ length source × AsciiSpan source pos
+      forward (fits, valid) =
+          let (width, all) = (valid_block_iff block).0 valid in
+          (fits,
+            λ i lt.
+              all i (get_or source (pos + i) 0)
+                (grind only (width, lt, get_elem?-eq-get_or block 0, at_index i lt)))
+
+      backward : pos + 32 ≤ length source × AsciiSpan source pos → BlockAt source pos
+      backward (fits, all) =
+          let width : length block ≡ 32 = grind only (lengths, fits) in
+          (fits,
+            (valid_block_iff block).1 (width,
+              λ i b found.
+                let lt : i < 32 = grind only (get_elem?-eq-none, found, width) in
+                grind only
+                  (get_elem?-eq-get_or block 0, lt, width, found, at_index i lt, all i lt)))
+
+  abbrev pub BlockPrefix : ℕ → Bool → Type 0
+  BlockPrefix index valid =
+      pos + 32 ≤ length source × index ≤ 32 × ((valid ≡ true) ↔
+        ((j : ℕ) → j < index → 0 < get_or source (pos + j) 0 × get_or source (pos + j) 0 < 128))
+
+  pub block_start : (index : ℕ) (valid : Bool) → pos + 32 ≤ length source →
+      index ≡ 0 → valid ≡ true → BlockPrefix index valid
+  block_start index valid fits at_zero enabled =
+      (fits, grind only at_zero, (λ _ j below. absurd (grind only (at_zero, below)), λ _. enabled))
+
+  pub block_next : (index : ℕ) (valid : Bool) (next : ℕ) (updated : Bool) →
+      BlockPrefix index valid → index < 32 → next ≡ index + 1 →
+      ((updated ≡ true) ↔ ((valid ≡ true) ×
+        0 < get_or source (pos + index) 0 × get_or source (pos + index) 0 < 128)) →
+      BlockPrefix next updated
+  block_next index valid next updated (fits, _, old) inside step update =
+      (fits, grind only (inside, step),
+        (λ ok j below.
+          let current = update.0 ok in
+          let where_seen : j < index ⊎ (j ≡ index) = grind only (step, below) in
+          elim where_seen [
+            | inl earlier ↦ old.0 current.0 j earlier
+            | inr here ↦ grind only (here, current.1, current.2)
+          ],
+         λ all. update.1
+          (old.1 (λ j lt. all j (grind only (step, lt))),
+           (all index (grind only step)).0, (all index (grind only step)).1)))
+
+  pub block_done : (index : ℕ) (valid : Bool) → BlockPrefix index valid → 32 ≤ index →
+      ((valid ≡ true) ↔ BlockAt source pos)
+  block_done index valid (fits, bound, seen) ended =
+      (λ ok. ascii_block_iff.1 (fits, λ j lt. seen.0 ok j (grind only (ended, lt))),
+       λ yes_block. seen.1 (λ j lt. (ascii_block_iff.0 yes_block).1 j (grind only (bound, lt))))

@@ -1,0 +1,69 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, ◌≡◌, ◌⊎◌
+mod AtomicProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.TypeEntry cap use BaseStart
+from Rattle.seedbed_typescript.specs.Types use LiteralStart
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Atomic, AtomicCalls, Question
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Evidence
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.LiteralTypeProof cap as literal
+use Rattle.seedbed_typescript.specs.NamedProof cap as named
+use Rattle.seedbed_typescript.specs.TemplateProof cap as template
+use Rattle.seedbed_typescript.specs.PredicateProof cap as predicate
+use Rattle.seedbed_typescript.specs.ObjectTypeProof cap as object
+use Rattle.seedbed_typescript.specs.TupleProof cap as tuple
+
+abbrev pub Raw : Clause
+Raw mode a b r = (d : Atomic a b r) × ((g : Goal) → Need (AtomicCalls d) g → Evidence mode g)
+
+pub unique : (a b c : Parser) (r s : Step) → ¬ (a.token.kind ≡ 54) →
+    Raw true a b r → Raw false a c s → b ≡ c × r ≡ s
+unique a b c r s plain (l, sub) (u, other) =
+    let k = a.token.kind in
+    let m = mark a in
+    let cases :
+        (¬ (BaseStart k) ⊎ (k ≡ 1) ⊎ LiteralStart k ⊎ (k ≡ 15)) ⊎
+        ((k ≡ 41) ⊎ ((k ≡ 42) ⊎ (k ≡ 67)) ⊎ Question a ⊎ (k ≡ 16)) ⊎
+        ((k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 21) ⊎ (k ≡ 110) ⊎ named.Word k) = grind only (plain) in
+    elim cases [
+      | inl (inl h) ↦ grind only (l.9 h, u.9 h)
+      | inl (inr (inl h)) ↦ grind only (l.3.5 h, u.3.5 h)
+      | inl (inr (inr (inl h))) ↦
+          let x = l.7.1 h in
+          let y = u.7.1 h in
+          grind only (move.emit {a = a} {k = k} x.1 y.1, x.2, y.2, x.3, y.3)
+      | inl (inr (inr (inr h))) ↦
+          let x = l.7.2 h in
+          let y = u.7.2 h in
+          grind only (template.token true a x.1 y.1, x.2, y.2, x.3, y.3)
+      | inr (inl (inl h)) ↦ literal.negative m a b c r s (l.7.0 h) (u.7.0 h)
+      | inr (inl (inr (inl h))) ↦ literal.star a b c r s h l.8.0 u.8.0
+      | inr (inl (inr (inr (inl h)))) ↦
+          literal.agree m a b c r s
+              (literal.plan true (l.8.1 h) (λ g n. sub g (inl (inr (inr (h, n))))))
+              (literal.plan false (u.8.1 h) (λ g n. other g (inl (inr (inr (h, n))))))
+      | inr (inl (inr (inr (inr h)))) ↦
+          template.literal m a b c r s
+              (template.typed-plan true (l.10 h) (λ g n. sub g (inl (inr (inl (h, n))))))
+              (template.typed-plan false (u.10 h) (λ g n. other g (inl (inr (inl (h, n))))))
+      | inr (inr (inl h)) ↦
+          object.unique m a b c r s
+              (l.4 h, λ g n. sub g (inr (inl (h, n))))
+              (u.4 h, λ g n. other g (inr (inl (h, n))))
+      | inr (inr (inr (inl h))) ↦
+          tuple.agree m a b c r s
+              (tuple.plan true (l.5 h) (λ g n. sub g (inr (inr (inl (h, n))))))
+              (tuple.plan false (u.5 h) (λ g n. other g (inr (inr (inl (h, n))))))
+      | inr (inr (inr (inr (inl h)))) ↦
+          predicate.paren m a b c r s
+              (predicate.paren-plan true (l.6.0 h) (λ g n. sub g (inr (inr (inr (inl (h, n)))))))
+              (predicate.paren-plan false (u.6.0 h) (λ g n. other g (inr (inr (inr (inl (h, n)))))))
+      | inr (inr (inr (inr (inr (inl h))))) ↦
+          predicate.receiver m a b c r s
+              (predicate.this-plan true (l.6.1 h) (λ g n. sub g (inr (inr (inr (inr (h, n)))))))
+              (predicate.this-plan false (u.6.1 h) (λ g n. other g (inr (inr (inr (inr (h, n)))))))
+      | inr (inr (inr (inr (inr (inr h))))) ↦
+          named.unique m a b c r s h
+              (l.3, λ g n. sub g (inl (inl n))) (u.3, λ g n. other g (inl (inl n)))
+    ]

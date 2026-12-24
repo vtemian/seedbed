@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use Bool, true, false, Ok, Err, ℕ, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod InvocationProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, close
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue, Wrap
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body, Items
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, TaggedCalls, CallArguments, NewCalls, template
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call
+from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
+use Rattle.seedbed_typescript.specs.ItemsProof cap as items
+
+abbrev pub Invocation : Mark → ℕ → Clause → Action
+Invocation m k f mode p b r = (x : Parser) × (u : Step) × f mode p x u ×
+    b ≡ elim u [ | Ok _ ↦ close m k x | Err _ ↦ x ] ×
+    r ≡ elim u [ | Ok _ ↦ Ok true | Err e ↦ Err e ]
+
+pub same : (m : Mark) (k : ℕ) {f : Clause} → Agrees f → Same (Invocation m k f)
+same _ _ agree p _ _ _ _ l u =
+    grind only (agree p l.0 u.0 l.1 u.1 l.2 u.2, l.3, u.3, l.4, u.4)
+
+abbrev pub Tagged : Mark → Action
+Tagged m = Invocation m 216 (Call (template true))
+
+pub tagged : (m : Mark) → Same (Tagged m)
+tagged m = same m 216 {f = Call (template true)} (λ _ _ j _ z h d. h j z d)
+
+pub tag : (m : Mark) (mode : Bool) (a b : Parser) (r : Continue) → (d : Wrap Body m 216 a b r) →
+    ((g : Goal) → Need (TaggedCalls {m = m} {a = a} {b = b} r d) g → Evidence mode g) → Tagged m mode a b r
+tag _ _ _ b (Err e) _ sub = (b, Err e, sub _ refl, refl, refl)
+tag _ _ _ _ (Ok _) d sub = (d.1, Ok tt, sub _ refl, d.3, grind only (d.0))
+
+abbrev pub Called : Mark → Action
+Called m = Invocation m 214 (items.Plan 22)
+
+pub called : (m : Mark) → Same (Called m)
+called m = same m 214 {f = items.Plan 22} (items.agree 22)
+
+pub call : (m : Mark) (mode : Bool) (a b : Parser) (r : Continue) → (d : Wrap (Items 22) m 214 a b r) →
+    ((g : Goal) → Need (CallArguments {m = m} {a = a} {b = b} r d) g → Evidence mode g) → Called m mode a b r
+call _ mode _ b (Err e) d sub = (b, Err e, items.plan mode d sub, refl, refl)
+call _ mode _ _ (Ok _) d sub = (d.1, Ok tt, items.plan mode d.2 sub, d.3, grind only (d.0))
+
+abbrev pub New : Action
+New mode a b r = (¬ (a.token.kind ≡ 21) × b ≡ a × r ≡ Ok false) ⊎
+    (a.token.kind ≡ 21 × (u : Step) × items.Plan 22 mode a b u ×
+        r ≡ elim u [ | Ok _ ↦ Ok false | Err e ↦ Err e ])
+
+pub constructor : Same New
+constructor _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+constructor _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.0)
+constructor _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.0)
+constructor a b c _ _ (inr l) (inr u) = grind only (items.agree 22 a b c l.1 u.1 l.2 u.2, l.3, u.3)
+
+pub construct : (mode : Bool) (a b : Parser) (r : Continue) →
+    (¬ (a.token.kind ≡ 21) → b ≡ a × r ≡ Ok false) →
+    (d : a.token.kind ≡ 21 → elim r [
+        | Ok more ↦ more ≡ false × Items 22 a b (Ok tt)
+        | Err e ↦ Items 22 a b (Err e)
+    ]) → ((g : Goal) → Need (NewCalls {a = a} {b = b} r d) g → Evidence mode g) → New mode a b r
+construct mode a _ (Ok _) n d sub =
+    let cases : (a.token.kind ≡ 21) ⊎ ¬ (a.token.kind ≡ 21) = grind in
+    elim cases [
+      | inr absent ↦ inl (absent, (n absent).0, (n absent).1)
+      | inl h ↦ inr (h, Ok tt, items.plan mode (d h).1 (λ g k. sub g (h, k)), grind only ((d h).0))
+    ]
+construct mode a _ (Err e) n d sub =
+    let h : a.token.kind ≡ 21 = grind only (n) in
+    inr (h, Err e, items.plan mode (d h) (λ g k. sub g (h, k)), refl)

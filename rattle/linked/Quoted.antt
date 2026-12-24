@@ -1,0 +1,73 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, uncurry
+from ml.Base.Data use Bool, Bool-coded, Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart023 use lex-quoted, lex-string, lex-string-start, interpolation
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, Lexer, Interpolation, Interpolation-coded,
+    TokenKind-String-con as string
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Blanks as blanks
+use Rattle.seedbed_python.specs.StringRead as ordinary
+from Rattle.seedbed_python.specs.ByteCases use Linked
+from Rattle.seedbed_python.specs.ByteResults use Exact-interpolation
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dispatch use Op
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.LexerTry use check
+from Rattle.seedbed_python.specs.NumberToken use After, save, finish
+from Rattle.seedbed_python.specs.NumberTry use c
+from Rattle.seedbed_python.specs.Projection use lexer-Lexer as state, lexer-interpolated_string-Interpolation as mode, optional
+from Rattle.seedbed_python.specs.QuoteStart use State, Mode, Start
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TextCheck use Native
+from Rattle.seedbed_python.specs.Trace use OnReturn
+from RattleGenerated.Prelude use List, Option, Some, None
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Pick : Type 0
+Pick = Maybe (Interpolation × Bool)
+
+abbrev opt : Coded Pick
+opt = Option-coded ⦃cα = Prod-coded Interpolation ⦃cα = Interpolation-coded⦄ Bool ⦃cβ = Bool-coded⦄⦄
+
+abbrev next : Bytes → Lexer → Count → Byte → Pick → Op
+next src s p b none = bind ⦃cα = c⦄ ⦃cβ = code⦄ (lex-string src s.pos p b) (check index_code s (save string s))
+next src s p b (some v) = uncurry (lex-string-start src s p) v
+
+abbrev Picked : Type 0
+Picked = Option (Mode × Bool)
+
+abbrev project : Pick → Picked
+project = optional (λ v. (mode v.0, v.1))
+
+abbrev Choice : List ℕ → State → State → ℕ → ℕ → Native → Picked → Type 0
+Choice xs old new q n r None = (v : blanks.Native) × ordinary.Lex xs old.pos q n v ×
+    (w : blanks.Native) × (v ≡ w) × After string old new r w
+Choice xs old new q n r (Some t) = Start xs old new q t.0 t.1 r
+
+resume : (src : Bytes) (s : Lexer) (p : Count) (b : Byte) (o : Pick) (xs : List ℕ)
+    (old new : State) (q n : ℕ) (r : Native) → xs ≡ source src → old ≡ state s → q ≡ count p → n ≡ byte b →
+    Choice xs old new q n r (project o) → OnReturn code view (next src s p b o) (r, new)
+resume src s p b none xs old new q n r same st pos key h z path =
+    let i = ap (λ (a : State). a.pos) st in
+    let a = h.1 src s.pos p b same i pos key in
+    let eq = advance c code _ a.0 (check index_code s (save string s)) a.1 in
+    finish string old new r s a.0 st (subst (After string old new r) (sym h.3 ∙ a.2) h.4) z (sym eq ∙ path)
+resume src s p b (some t) xs old new q n r same st pos key h z path =
+    h src s p t.0 same st pos refl z path
+
+abbrev pub Lex : List ℕ → State → State → ℕ → ℕ → Native → Type 0
+Lex xs old new q n r = (src : Bytes) (s : Lexer) (p : Count) (b : Byte) → xs ≡ source src →
+    old ≡ state s → q ≡ count p → n ≡ byte b → OnReturn code view (lex-quoted src s p b) (r, new)
+
+pub quoted_model : (xs : List ℕ) (old new : State) (q n : ℕ) (r : Native) (v : Picked) →
+    Exact-interpolation n v → (w : Picked) × (v ≡ w) × Choice xs old new q n r w → Lex xs old new q n r
+unfolding Linked
+quoted_model xs old new q n r v valid h src s p b same st pos key z path =
+    let a = valid b key in
+    let eq = advance opt code (interpolation b) a.0 (next src s p b) a.1 in
+    resume src s p b a.0 xs old new q n r same st pos key
+        (subst (Choice xs old new q n r) (sym h.1 ∙ a.2) h.2) z (sym eq ∙ path)

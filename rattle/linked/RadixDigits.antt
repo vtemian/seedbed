@@ -1,0 +1,86 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Data use Bool, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-add, Nat-ble
+from ml.Base.NatLaws use Nat-ble_native, ble_of_le
+from ml.Init.Data.List.Basic use List-take_while
+from ml.Init.Data.List.TakeDrop use List-take_while-cons_of_pos, List-take_while-cons_of_neg
+from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
+from ml.Init.Prelude use Bool-and, List-length, List-nil-con as nil, List-cons-con as cons, Nat-le_of_ble-eq_true
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length
+from ml.Proofs.Lexical.NumberScan use radix_pred, scan_radix_eq
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use scan_radix
+from ml.SeedbedPython.Types use Radix, Radix-binary-con, Radix-octal-con, Radix-decimal-con, Radix-hex-con
+from Rattle.seedbed_python.types use lexer-number-Radix as Tag
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Comments use byte_code, project_bytes as view
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Numbers use Digits, digit
+from Rattle.seedbed_python.specs.Projection use lexer-number-Radix as tag
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Runs use both, union
+from Rattle.seedbed_python.specs.Spelling use Bytes as Text, suffix, sum
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from RattleGenerated.Prelude use List, length, leb, ◌∷◌, ◌&&◌
+from native.List use get_or
+from std.Bool use true≢false
+from std.Path use ap, sym, subst, ◌∙◌, ◌≡◌
+
+interval : (a b n : ℕ) → (leb a n && leb n b) ≡ Bool-and (Nat-ble a n) (Nat-ble n b)
+interval a b n = both (sym (Nat-ble_native a n)) (sym (Nat-ble_native n b))
+
+pub classify : (r : Radix) (n : ℕ) → digit (tag r) n ≡ radix_pred r n
+unfolding Nat-bitwise
+classify Radix-binary-con n = (grind) ∙ interval 48 49 n
+classify Radix-octal-con n = (grind) ∙ interval 48 55 n
+classify Radix-decimal-con n = interval 48 57 n
+classify Radix-hex-con n = (grind) ∙ union (union (interval 48 57 n) (interval 97 102 n)) (interval 65 70 n)
+
+abbrev Scanned : List ℕ → Tag → ℕ → ℕ → Type 0
+Scanned xs t i n = Digits xs t i n × (n < length xs → digit t (get_or xs n 0) ≡ false)
+
+abbrev skip : Text → Radix → ℕ → ℕ
+skip xs r i = List-length (List-take_while ⦃cα = ℕ_coded⦄ (radix_pred r) (suffix xs i))
+
+tail : (x : ℕ) (xs : List ℕ) (t : Tag) (i j n : ℕ) → i ≤ suc j → j ≤ n →
+    Scanned (x ∷ xs) t i (suc n) → Scanned xs t j n
+tail x xs t i j n start small h =
+    ((small, grind only h.0.1, λ k l u. h.0.2 (suc k) (grind only (l, start)) (grind only u)),
+     λ inside. h.1 (grind only inside))
+
+stop : (xs : Text) (r : Radix) (i n : ℕ) → Scanned (view xs) (tag r) i n → n ≡ i + skip xs r i
+stop nil r zero n h = grind only h.0.1
+stop nil r (suc i) n h = absurd (grind only (h.0.0, h.0.1))
+stop (cons x xs) r zero zero h =
+    let eq = List-take_while-cons_of_neg ℕ ℕ_coded (radix_pred r) x xs
+        (λ bad. true≢false (sym (classify r x ∙ bad) ∙ h.1 (grind))) in
+    sym (ap (λ ys. 0 + List-length ys) eq)
+stop (cons x xs) r zero (suc n) h =
+    let first = sym (classify r x) ∙ h.0.2 0 (grind) (grind) in
+    let eq = List-take_while-cons_of_pos ℕ ℕ_coded (radix_pred r) x xs first in
+    let next = stop xs r 0 n (tail x (view xs) (tag r) 0 0 n (grind) (grind) h) in
+    grind only (next, ap List-length eq)
+stop (cons x xs) r (suc i) zero h = absurd (grind only h.0.0)
+stop (cons x xs) r (suc i) (suc n) h =
+    let next = stop xs r i n (tail x (view xs) (tag r) (suc i) i n (grind) (grind only h.0.0) h) in
+    grind only next
+
+abbrev pub Scan : List ℕ → ℕ → Tag → ℕ → Type 0
+Scan xs i t n = (src : Bytes) (p : Count) (r : Radix) → xs ≡ source src → i ≡ count p → t ≡ tag r →
+    Returns index_code count (scan_radix src p r) n
+
+pub scan_radix_model : (xs : List ℕ) (i : ℕ) (t : Tag) (n : ℕ) → Scanned xs t i n → Scan xs i t n
+scan_radix_model xs i t n h src p r same pos kind =
+    let s = spec_src src in
+    let k = count p in
+    let len = size (λ n. n) s ∙ spec_src-length src in
+    let room : k ≤ Slice-length ⦃cα = byte_code⦄ src = grind only (h.0.0, h.0.1, len, pos, same) in
+    let bound = Nat-le_of_ble-eq_true k (Slice-length ⦃cα = byte_code⦄ src) (ble_of_le room) in
+    let end = Nat-add k (skip s r k) in
+    let a = complete index_code (scan_radix src p r) (λ v. Eqᵖ ℕ (count v) end) (scan_radix_eq src p r bound) in
+    let e = stop s r k n (subst (λ P. P) (λ j. Scanned (same j) (kind j) (pos j) n) h) in
+    (a.0, a.1, e ∙ sym (sum k (skip s r k)) ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count a.0) end a.2))

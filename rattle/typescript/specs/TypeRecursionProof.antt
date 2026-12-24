@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl
+mod TypeRecursionProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Phase, entry, body
+from Rattle.seedbed_typescript.specs.UnionRules cap use Derive, Bound
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, BaseSyntax, TypeCalls, TypeHeadCalls, node
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Agrees, Evidence, next, stop
+from Rattle.seedbed_typescript.specs.TypeOperandProof cap use Basic
+from Rattle.seedbed_typescript.specs.TypeStepProof cap use Sub, Plan, Conditional, failed, callable, normal, agree
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Fixed
+use Rattle.seedbed_typescript.specs.UnionRules cap as joins
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.FunctionProbeProof cap as probe
+use Rattle.seedbed_typescript.specs.CallableProof cap as callables
+
+bound : (mode flag : Bool) {a q b : Parser} {r : Step} → (h : Bound BaseSyntax flag a q) →
+    ((g : Goal) → Need (TypeHeadCalls h.1) g → Evidence mode g) →
+    Conditional a mode q b r → Plan (body flag) mode a b r
+bound mode _ {q = q} h sub d =
+    inr (h.1.0.0, normal (h.1.0.1, probe.plan mode h.1.0.2.0 (λ g k. sub g (inl k)),
+        next (h.1.1, λ g k. sub g (inr k)) (inr (h.2, q, h.3, d))))
+
+abbrev Combine : Bool → Type 0
+Combine mode = (phase : Phase) (a b : Parser) (r : Step) → (d : Derive BaseSyntax phase a b r) →
+    ((g : Goal) → Need (TypeCalls d) g → Evidence mode g) → Plan phase mode a b r → Sub phase mode a b r
+
+fold : (mode : Bool) → Combine mode → {phase : Phase} {a b : Parser} {r : Step} →
+    (d : Derive BaseSyntax phase a b r) → ((g : Goal) → Need (TypeCalls d) g → Evidence mode g) → Plan phase mode a b r
+fold mode join (joins.scoped {x = x} d eq) sub = (x, join _ _ _ _ d sub (fold mode join d sub), eq)
+fold _ _ (joins.exhausted le eq e) _ = inl (le, eq, grind only (e))
+fold mode _ (joins.binding-error {a = a} {e = e} lt n d eq) sub =
+    inr (lt, failed n (probe.failed mode (enter a) e d sub) eq)
+fold mode _ (joins.signature {mode = flag} lt d) sub = inr (lt, callable (callables.plan mode flag d sub))
+fold mode _ (joins.invalid-union h d) sub =
+    inr (h.0, normal (h.1, probe.plan mode h.2.0 (λ g k. sub g (inl k)), stop (d, λ g k. sub g (inr k))))
+fold mode _ (joins.plain h n eq) sub =
+    inr (h.0.0, normal (h.0.1, probe.plan mode h.0.2.0 (λ g k. sub g (inl k)),
+        next (h.1, λ g k. sub g (inr k)) (inl (n, eq, refl))))
+fold mode join (joins.invalid-bound {mode = flag} h d) sub =
+    let dx : (g : Goal) → Need (TypeCalls d) g → Evidence mode g = λ g k. sub g (inr k) in
+    bound mode flag h (λ g k. sub g (inl k)) (stop (join _ _ _ _ d dx (fold mode join d dx)))
+fold mode join (joins.question {mode = flag} h d e) sub =
+    let dx : (g : Goal) → Need (TypeCalls d) g → Evidence mode g = λ g k. sub g (inr k) in
+    bound mode flag h (λ g k. sub g (inl k)) (next (join _ _ _ _ d dx (fold mode join d dx)) (stop e))
+fold mode join (joins.then-type {mode = flag} h d e t) sub =
+    let dx : (g : Goal) → Need (TypeCalls d) g → Evidence mode g = λ g k. sub g (inr (inl k)) in
+    let tx : (g : Goal) → Need (TypeCalls t) g → Evidence mode g = λ g k. sub g (inr (inr k)) in
+    bound mode flag h (λ g k. sub g (inl k)) (next (join _ _ _ _ d dx (fold mode join d dx))
+        (next e (stop (join _ _ _ _ t tx (fold mode join t tx)))))
+fold mode join (joins.colon {mode = flag} h d e t k) sub =
+    let dx : (g : Goal) → Need (TypeCalls d) g → Evidence mode g = λ g v. sub g (inr (inl v)) in
+    let tx : (g : Goal) → Need (TypeCalls t) g → Evidence mode g = λ g v. sub g (inr (inr v)) in
+    bound mode flag h (λ g v. sub g (inl v)) (next (join _ _ _ _ d dx (fold mode join d dx))
+        (next e (next (join _ _ _ _ t tx (fold mode join t tx)) (stop k))))
+fold mode join (joins.else-type {mode = flag} h d e t k f) sub =
+    let dx : (g : Goal) → Need (TypeCalls d) g → Evidence mode g = λ g v. sub g (inr (inl v)) in
+    let tx : (g : Goal) → Need (TypeCalls t) g → Evidence mode g = λ g v. sub g (inr (inr (inl v))) in
+    let fx : (g : Goal) → Need (TypeCalls f) g → Evidence mode g = λ g v. sub g (inr (inr (inr v))) in
+    bound mode flag h (λ g v. sub g (inl v)) (next (join _ _ _ _ d dx (fold mode join d dx))
+        (next e (next (join _ _ _ _ t tx (fold mode join t tx)) (next k (stop (join _ _ _ _ f fx (fold mode join f fx)))))))
+fold mode join (joins.conditional {mode = flag} h d e t k f eq) sub =
+    let dx : (g : Goal) → Need (TypeCalls d) g → Evidence mode g = λ g v. sub g (inr (inl v)) in
+    let tx : (g : Goal) → Need (TypeCalls t) g → Evidence mode g = λ g v. sub g (inr (inr (inl v))) in
+    let fx : (g : Goal) → Need (TypeCalls f) g → Evidence mode g = λ g v. sub g (inr (inr (inr v))) in
+    bound mode flag h (λ g v. sub g (inl v)) (next (join _ _ _ _ d dx (fold mode join d dx))
+        (next e (next (join _ _ _ _ t tx (fold mode join t tx)) (next k (next (join _ _ _ _ f fx (fold mode join f fx)) (eq, refl))))))
+
+retain : Combine false
+retain _ _ _ _ d sub _ = (d, sub)
+
+resolve : Agrees Basic → Combine true
+resolve basic phase a b r _ _ left c s right =
+    agree phase basic a b c r s left (fold false retain right.0 right.1)
+
+pub typed : Agrees Basic → (flag : Bool) (a b : Parser) (r : Step) →
+    (d : Derive BaseSyntax (entry flag) a b r) →
+    ((g : Goal) → Need (TypeCalls d) g → Evidence true g) → Fixed (links.typed flag) a b r
+typed basic _ _ _ _ d sub c s (node y other) =
+    resolve basic _ _ _ _ d sub (fold true (resolve basic) d sub) c s (y, other)
+
+pub constraint-body : Agrees Basic → (a b : Parser) (r : Step) → (d : Derive BaseSyntax (body false) a b r) →
+    ((g : Goal) → Need (TypeCalls d) g → Evidence true g) → Fixed links.constraint-body a b r
+constraint-body basic _ _ _ d sub c s (node y other) =
+    resolve basic _ _ _ _ d sub (fold true (resolve basic) d sub) c s (y, other)

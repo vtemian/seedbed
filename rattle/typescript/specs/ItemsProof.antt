@@ -1,0 +1,123 @@
+from RattleGenerated.Prelude use Bool, cond, eqb, true, false, ℕ, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod ItemsProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, issue
+from Rattle.seedbed_typescript.specs.ItemRules cap use Element, Items, Closing, Prefix
+from Rattle.seedbed_typescript.specs.AtomStart use ItemStart, Inside, Code, End
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, operand, property, ElementCalls, PrefixCalls, ListCalls
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+use Rattle.seedbed_typescript.specs.ItemRules cap as atoms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.CommaProof as comma
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+start : (k : ℕ) (p : Parser) {x y : Bool} → ItemStart k p x → ItemStart k p y → x ≡ y
+start k p {y = y} l u =
+    let cases : (k ≡ 20) ⊎ (¬ (k ≡ 20) × p.token.kind ≡ 102) ⊎ (¬ (k ≡ 20) × ¬ (p.token.kind ≡ 102)) = grind in
+    elim cases [
+      | inl h ↦ bit (l.0 h) (u.0 h)
+      | inr (inl h) ↦
+          let a = l.1 h.0 h.1 in
+          let b = u.1 h.0 h.1 in
+          bit {y = y} a.2 (rw (move.nth {p = p} a.1 b.1) b.2)
+      | inr (inr h) ↦ bit (l.2 h.0 h.1) (u.2 h.0 h.1)
+    ]
+
+abbrev Member : ℕ → Clause
+Member k mode p b r =
+    (k ≡ 20 × Evidence mode (property p b r)) ⊎
+    (k ≡ 24 × p.token.kind ≡ 28 × b ≡ close (record (mark p) { start = p.end }) 233 p × r ≡ Ok tt) ⊎
+    (¬ (k ≡ 20) × p.token.kind ≡ 26 × (q x : Parser) × Skip p q × Evidence mode (operand q x r) ×
+        b ≡ elim r [ | Ok _ ↦ close (mark p) 231 x | Err _ ↦ x ]) ⊎
+    (¬ (k ≡ 20) × ¬ (p.token.kind ≡ 28) × ¬ (p.token.kind ≡ 26) × Evidence mode (operand p b r))
+
+member : (k : ℕ) → Agrees (Member k)
+member _ _ _ c _ s (inl l) (inl u) = l.1 c s u.1
+member _ _ _ _ _ _ (inr (inl l)) (inr (inl u)) = grind only (l.2, l.3, u.2, u.3)
+member _ p _ _ _ s (inr (inr (inl l))) (inr (inr (inl u))) =
+    let eq = move.skip {a = p} l.4 u.4 in
+    grind only (l.5 u.3 s (rw eq u.5), l.6, u.6)
+member _ _ _ c _ s (inr (inr (inr l))) (inr (inr (inr u))) = l.3 c s u.3
+member _ _ _ _ _ _ (inl l) (inr (inl u)) = absurd (grind only (l.0, u.0))
+member _ _ _ _ _ _ (inl l) (inr (inr (inl u))) = absurd (grind only (l.0, u.0))
+member _ _ _ _ _ _ (inl l) (inr (inr (inr u))) = absurd (grind only (l.0, u.0))
+member _ _ _ _ _ _ (inr (inl l)) (inl u) = absurd (grind only (l.0, u.0))
+member _ _ _ _ _ _ (inr (inl l)) (inr (inr (inl u))) = absurd (grind only (l.1, u.1))
+member _ _ _ _ _ _ (inr (inl l)) (inr (inr (inr u))) = absurd (u.1 l.1)
+member _ _ _ _ _ _ (inr (inr (inl l))) (inl u) = absurd (grind only (l.0, u.0))
+member _ _ _ _ _ _ (inr (inr (inl l))) (inr (inl u)) = absurd (grind only (l.1, u.1))
+member _ _ _ _ _ _ (inr (inr (inl l))) (inr (inr (inr u))) = absurd (u.2 l.1)
+member _ _ _ _ _ _ (inr (inr (inr l))) (inl u) = absurd (grind only (l.0, u.0))
+member _ _ _ _ _ _ (inr (inr (inr l))) (inr (inl u)) = absurd (l.1 u.1)
+member _ _ _ _ _ _ (inr (inr (inr l))) (inr (inr (inl u))) = absurd (l.2 u.1)
+
+abbrev Item : ℕ → Clause
+Item k mode p b r = (ItemStart k p false × b ≡ p × r ≡ Err (issue p.token (Code k))) ⊎
+    (ItemStart k p true × Member k mode p b r)
+
+item : (k : ℕ) → Agrees (Item k)
+item _ _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+item k p _ _ _ _ (inl l) (inr u) = absurd (grind only (start k p l.0 u.0))
+item k p _ _ _ _ (inr l) (inl u) = absurd (grind only (start k p l.0 u.0))
+item k p b c r s (inr l) (inr u) = member k p b c r s l.1 u.1
+
+inside : {k : ℕ} {p b : Parser} {r : Step} → Element k p b r → Inside k p
+inside (atoms.bad-start h _ _) = h
+inside (atoms.object h _ _) = h.0
+inside (atoms.hole h _ _ _) = h.0
+inside (atoms.spread h _ _ _ _ _) = h.0
+inside (atoms.value h _ _ _ _) = h.0
+
+pub wrap : (p : Parser) (kind : ℕ) (x b : Parser) (r : Step) →
+    End p kind x b r → b ≡ elim r [ | Ok _ ↦ close (mark p) kind x | Err _ ↦ x ]
+wrap _ _ _ _ (Ok _) h = h
+wrap _ _ _ _ (Err _) h = h
+
+element : (mode : Bool) {k : ℕ} {p b : Parser} {r : Step} → (d : Element k p b r) →
+    ((g : Goal) → Need (ElementCalls d) g → Evidence mode g) → Item k mode p b r
+element _ (atoms.bad-start _ h d) _ = inl (h, d.0, grind only (d.1))
+element _ (atoms.object h k _) sub = inr (h.1, inl (k, sub _ refl))
+element _ (atoms.hole h k comma eq) _ = inr (h.1, inr (inl (k, comma, eq, refl)))
+element _ {p = p} {b} {r} (atoms.spread {q} {x} h n k t _ eq) sub =
+    inr (h.1, inr (inr (inl (n, k, q, x, t, sub _ refl, wrap p 231 x b r eq))))
+element _ (atoms.value h n c k _) sub = inr (h.1, inr (inr (inr (n, c, k, sub _ refl))))
+
+abbrev Source : ℕ → Parser → Parser
+Source k a = cond (eqb k 22) (record a { no_in = false }) a
+
+abbrev Body : ℕ → Parser → Clause
+Body k a mode p b r = comma.Tail (Inside k) (λ q. ¬ (Inside k q)) (Closing k a) (Item k mode) b r p
+
+body : (k : ℕ) (a : Parser) → Agrees (Body k a)
+body k a _ _ _ _ _ = comma.finish {more = Inside k} {end = λ q. ¬ (Inside k q)} {final = Closing k a}
+    {f = Item k true} {g = Item k false} (λ _ h n. n h)
+    (λ p. terminal.expect k (record p { no_in = a.no_in })) (item k)
+
+abbrev pub Plan : ℕ → Clause
+Plan k mode a b r = (p : Parser) × Skip (Source k a) p × Body k a mode p b r
+
+pub agree : (k : ℕ) → Agrees (Plan k)
+agree k a b c r s l u =
+    body k a l.0 b c r s l.2 (rw (move.skip {a = Source k a} l.1 u.1) u.2)
+
+prefix : (mode : Bool) {k : ℕ} {a p b : Parser} {r : Step} → (d : Prefix k a p) →
+    ((g : Goal) → Need (PrefixCalls d) g → Evidence mode g) → Body k a mode p b r → Plan k mode a b r
+prefix _ (atoms.open-list {p} _ h) _ tail = (p, h, tail)
+prefix mode (atoms.next-item pre d h lt) sub tail =
+    prefix mode pre (λ g n. sub g (inl n))
+        (comma.next (inside d) (element mode d (λ g n. sub g (inr n))) h lt tail)
+
+pub plan : (mode : Bool) {k : ℕ} {a b : Parser} {r : Step} → (d : Items k a b r) →
+    ((g : Goal) → Need (ListCalls d) g → Evidence mode g) → Plan k mode a b r
+plan mode (atoms.ended pre n h) sub = prefix mode pre sub (comma.stop n h)
+plan mode (atoms.final-item pre d n h) sub =
+    prefix mode pre (λ g w. sub g (inl w))
+        (comma.last (inside d) (element mode d (λ g w. sub g (inr w))) n h)
+plan mode (atoms.failed-item pre d) sub =
+    prefix mode pre (λ g n. sub g (inl n))
+        (comma.fail (inside d) (element mode d (λ g n. sub g (inr n))))
+plan mode (atoms.stalled-item pre d h le eq) sub =
+    prefix mode pre (λ g n. sub g (inl n))
+        (comma.stuck (inside d) (element mode d (λ g n. sub g (inr n))) h le eq)

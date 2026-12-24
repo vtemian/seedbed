@@ -1,0 +1,164 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Bindings {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.BindingTree 256 as binding-tree
+use Rattle.seedbed_typescript.specs.Signatures as rule
+use Rattle.seedbed_typescript.specs.BindingFields 256 as names
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use inl, inr
+
+pub parser-declaration-parse_binding-returns-then-at-clause-derivation :
+    needs.parser-declaration-parse_binding-returns-then-at-clause-derivation-goal
+parser-declaration-parse_binding-returns-then-at-clause-derivation known =
+    links.checked-binding (rule.simple (grind) (grind)) tt
+
+pub parser-declaration-parse_binding-returns-then-matches-clause-derivation :
+    needs.parser-declaration-parse_binding-returns-then-matches-clause-derivation-goal
+parser-declaration-parse_binding-returns-then-matches-clause-derivation known =
+    links.checked-binding (rule.simple (grind) (grind)) tt
+
+pub parser-declaration-parse_binding-returns-then-not-at-clause-derivation :
+    needs.parser-declaration-parse_binding-returns-then-not-at-clause-derivation-goal
+parser-declaration-parse_binding-returns-then-not-at-clause-derivation known =
+    links.checked-binding (rule.simple (grind) (grind)) tt
+
+pub parser-declaration-parse_binding-returns-in_err-enter-clause-derivation :
+    needs.parser-declaration-parse_binding-returns-in_err-enter-clause-derivation-goal
+parser-declaration-parse_binding-returns-in_err-enter-clause-derivation known =
+    links.checked-binding (rule.depth-error (grind) (grind) (grind)) tt
+
+pub parser-declaration-parse_binding-prove :
+    needs.parser-declaration-parse_binding-prove-goal
+parser-declaration-parse_binding-prove known =
+    decisions.pattern known.loop-p.invariant.3.0
+
+pub parser-declaration-parse_binding-loop-p-init :
+    needs.parser-declaration-parse_binding-loop-p-init-goal
+parser-declaration-parse_binding-loop-p-init known =
+    (grind, grind, grind with_elements,
+     links.checked-binding (rule.opened {q = known.borrow-bump.new} (grind) (grind) (grind) (grind)) tt)
+
+pub parser-declaration-parse_binding-returns-in_err-binding_element-clause-derivation :
+    needs.parser-declaration-parse_binding-returns-in_err-binding_element-clause-derivation-goal
+parser-declaration-parse_binding-returns-in_err-binding_element-clause-derivation known =
+    links.checked-binding (rule.item-error known.loop-p.invariant.3.0 (grind) (grind)) (known.loop-p.invariant.3.1, grind)
+
+pub parser-declaration-parse_binding-returns-in_err-progress-clause-derivation :
+    needs.parser-declaration-parse_binding-returns-in_err-progress-clause-derivation-goal
+parser-declaration-parse_binding-returns-in_err-progress-clause-derivation known =
+    links.checked-binding (rule.stalled-item {x = known.borrow-binding_element.new} known.loop-p.invariant.3.0
+        (grind) (grind) (grind) (grind) (grind)) (known.loop-p.invariant.3.1, grind)
+
+pub parser-declaration-parse_binding-loop-p-preserved :
+    needs.parser-declaration-parse_binding-loop-p-preserved-goal
+parser-declaration-parse_binding-loop-p-preserved known =
+    (grind, grind, grind with_elements,
+     links.checked-binding (rule.another {x = known.borrow-binding_element.new} known.loop-p.invariant.3.0
+        (grind) (grind) (grind) (grind)) (known.loop-p.invariant.3.1, grind))
+
+pub parser-declaration-parse_binding-returns-in_err-expect-clause-derivation :
+    needs.parser-declaration-parse_binding-returns-in_err-expect-clause-derivation-goal
+parser-declaration-parse_binding-returns-in_err-expect-clause-derivation known =
+    elim known.after-loop-p.branch [
+      | inl last ↦ links.checked-binding (rule.last-item {x = known.after-loop-p.p} known.loop-p.invariant.3.0
+          (grind) (grind) (grind) (grind)) (known.loop-p.invariant.3.1, grind)
+      | inr end ↦ links.checked-binding (rule.stopped known.loop-p.invariant.3.0 (grind) (grind)) known.loop-p.invariant.3.1
+    ]
+
+pub parser-declaration-parse_binding-returns-clause-derivation :
+    needs.parser-declaration-parse_binding-returns-clause-derivation-goal
+parser-declaration-parse_binding-returns-clause-derivation known =
+    elim known.after-loop-p.branch [
+      | inl last ↦ links.checked-binding (rule.last-item {x = known.after-loop-p.p} known.loop-p.invariant.3.0
+          (grind) (grind) (grind) (known.borrow-expect.new, grind, grind)) (known.loop-p.invariant.3.1, grind)
+      | inr end ↦ links.checked-binding (rule.stopped known.loop-p.invariant.3.0 (grind)
+          (known.borrow-expect.new, grind, grind)) known.loop-p.invariant.3.1
+    ]
+
+pub parser-declaration-binding_element-returns-then-not-element_start-clause-derivation :
+    needs.parser-declaration-binding_element-returns-then-not-element_start-clause-derivation-goal
+parser-declaration-binding_element-returns-then-not-element_start-clause-derivation known =
+    links.checked-binding (rule.invalid-element (grind) (grind)) tt
+
+pub parser-declaration-binding_element-returns-then-at-clause-derivation :
+    needs.parser-declaration-binding_element-returns-then-at-clause-derivation-goal
+parser-declaration-binding_element-returns-then-at-clause-derivation known =
+    links.checked-binding (rule.omitted (grind) (grind) (grind)) tt
+
+pub parser-declaration-binding_element-returns-in_err-parse_binding-clause-derivation :
+    needs.parser-declaration-binding_element-returns-in_err-parse_binding-clause-derivation-goal
+parser-declaration-binding_element-returns-in_err-parse_binding-clause-derivation known =
+    links.checked-binding (rule.nested-error {x = known.borrow-take.new} (grind) (grind)) (λ object. absurd (grind), grind)
+
+pub parser-declaration-binding_element-returns-in_err-parse_property_name-clause-derivation :
+    needs.parser-declaration-binding_element-returns-in_err-parse_property_name-clause-derivation-goal
+parser-declaration-binding_element-returns-in_err-parse_property_name-clause-derivation known =
+    links.checked-binding (rule.key-error {p = known.borrow-take.new} (grind) (grind) (grind)) (grind)
+
+pub parser-declaration-binding_element-returns-in_err-expect-clause-derivation :
+    needs.parser-declaration-binding_element-returns-in_err-expect-clause-derivation-goal
+parser-declaration-binding_element-returns-in_err-expect-clause-derivation known =
+    links.checked-binding (rule.colon-error {p = known.borrow-take.new} {q = known.borrow-parse_property_name.new}
+        (grind) (grind) (grind) (grind)) (grind)
+
+pub parser-declaration-binding_element-returns-in_err-parse_binding-2-clause-derivation :
+    needs.parser-declaration-binding_element-returns-in_err-parse_binding-2-clause-derivation-goal
+parser-declaration-binding_element-returns-in_err-parse_binding-2-clause-derivation known =
+    links.checked-binding (rule.nested-error {x = known.borrow-expect.new}
+        (grind, λ object. (known.borrow-take.new, known.borrow-parse_property_name.new, grind, grind, grind))
+        (grind)) (λ object. grind, grind)
+
+pub parser-declaration-binding_element-prove :
+    needs.parser-declaration-binding_element-prove-goal
+parser-declaration-binding_element-prove known =
+    elim known.if-array-3.branch [
+      | inl array ↦ links.checked-binding (rule.nested {x = known.borrow-take.new} (grind) (grind)) (λ object. absurd (grind), grind)
+      | inr obj ↦ elim obj.after-if-not-shorthand.branch [
+          | inl alias ↦ links.checked-binding (rule.nested {x = alias.borrow-expect.new}
+              (grind, λ object. (known.borrow-take.new, obj.borrow-parse_property_name.new,
+                grind, grind, grind)) (grind)) (λ object. grind, grind)
+          | inr short ↦ links.checked-binding (rule.shorthand {p = known.borrow-take.new} (grind) (grind) (grind)) (grind)
+        ]
+    ]
+
+pub parser-declaration-binding_element-returns-in_err-initializer-clause-derivation :
+    needs.parser-declaration-binding_element-returns-in_err-initializer-clause-derivation-goal
+parser-declaration-binding_element-returns-in_err-initializer-clause-derivation known =
+    links.checked-binding (rule.initializer-error {x = known.if-array-3.p} known.prove.0 (grind)) (known.prove.1, grind)
+
+pub parser-declaration-binding_element-returns-clause-derivation :
+    needs.parser-declaration-binding_element-returns-clause-derivation-goal
+parser-declaration-binding_element-returns-clause-derivation known =
+    links.checked-binding (rule.initialized {x = known.if-array-3.p} {y = known.borrow-initializer.new} known.prove.0 (grind) (grind)) (known.prove.1, grind)
+
+pub parser-declaration-parse_binding-returns-then-not-at-clause-fields :
+    needs.parser-declaration-parse_binding-returns-then-not-at-clause-fields-goal
+parser-declaration-parse_binding-returns-then-not-at-clause-fields known =
+    names.success (parser-declaration-parse_binding-returns-then-not-at-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-clause-fields :
+    needs.parser-declaration-parse_binding-returns-clause-fields-goal
+parser-declaration-parse_binding-returns-clause-fields known =
+    names.success (parser-declaration-parse_binding-returns-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-then-not-at-clause-compiler :
+    needs.parser-declaration-parse_binding-returns-then-not-at-clause-compiler-goal
+parser-declaration-parse_binding-returns-then-not-at-clause-compiler known =
+    binding-tree.name (parser-declaration-parse_binding-returns-then-not-at-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-clause-compiler :
+    needs.parser-declaration-parse_binding-returns-clause-compiler-goal
+parser-declaration-parse_binding-returns-clause-compiler known =
+    binding-tree.name (parser-declaration-parse_binding-returns-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-then-at-clause-compiler :
+    needs.parser-declaration-binding_element-returns-then-at-clause-compiler-goal
+parser-declaration-binding_element-returns-then-at-clause-compiler known =
+    binding-tree.item (parser-declaration-binding_element-returns-then-at-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-clause-compiler :
+    needs.parser-declaration-binding_element-returns-clause-compiler-goal
+parser-declaration-binding_element-returns-clause-compiler known =
+    binding-tree.item (parser-declaration-binding_element-returns-clause-derivation known).1

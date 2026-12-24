@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod MemberRules (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.ConstructorName use Constructor
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use length
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Reject, close, mark
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
+from Rattle.seedbed_typescript.specs.StatementForms use block
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
+from Rattle.seedbed_typescript.specs.ModifierRules cap use Modifiers
+from Rattle.seedbed_typescript.specs.ParameterLists cap use Index, IndexSignatureCalls
+from Rattle.seedbed_typescript.specs.PropertyRules cap use PropertyName
+from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor, Method
+from Rattle.seedbed_typescript.specs.ClassElements cap use ClassField
+use Rattle.seedbed_typescript.specs.Prediction as predict
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, modifiers, property-name, block as body, method as routine, field as property
+
+abbrev pub Nonempty : Parser → Type 0
+Nonempty a = predict.ClassStart a true × ¬ (a.token.kind ≡ 27)
+
+abbrev pub Head : Parser → Bool → Parser → Type 0
+Head a async p = Nonempty a × Modifiers true a p (Ok async)
+
+abbrev pub Static : Parser → Bool → Type 0
+Static p answer =
+    (p.token.kind ≡ 126 → (n : ℕ) × predict.Nth p 1 n × ((answer ≡ true) ↔ (n ≡ 19))) ×
+    (¬ (p.token.kind ≡ 126) → answer ≡ false)
+
+abbrev pub Missing : Parser → Parser → Type 0
+Missing a p =
+    let k = p.token.kind in
+    ¬ (length p.nodes ≡ length a.nodes) ×
+    ¬ ((80 ≤ k) ⊎ (9 ≤ k × k ≤ 11) ⊎ (k ≡ 42) ⊎ (k ≡ 23))
+
+abbrev pub Ready : Parser → Bool → Parser → Type 0
+Ready a async p = Head a async p × Static p false × ¬ (Missing a p)
+
+abbrev pub Named : Parser → Bool → Parser → Parser → ℕ → Type 0
+Named a async p q k = Ready a async p × predict.Index p false × Accessor 175 p q k
+
+abbrev pub Ordinary : Parser → Bool → Parser → Bool → Parser → Type 0
+Ordinary a async p gen q =
+    Named a async p p 175 × gen ≡ eqb p.token.kind 42 × Take 42 p q
+
+abbrev pub Key : Bool → Parser → Parser → Bool → Parser → Type 0
+Key gen q x opt y =
+    ¬ (gen ≡ false × Constructor q) × PropertyName q x (Ok tt) ×
+    opt ≡ eqb x.token.kind 58 × Take 58 x y
+
+abbrev pub Callable : Bool → Parser → Type 0
+Callable gen y = (gen ≡ true) ⊎ (y.token.kind ≡ 21) ⊎ (y.token.kind ≡ 30)
+
+pub data Member (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → predict.ClassStart a false → Reject 1068 a b e → Member a b (Err e)
+    semicolon : {p b : Parser} → predict.ClassStart a true → a.token.kind ≡ 27 → Skip a p →
+        b ≡ close (mark a) 241 p → Member a b (Ok tt)
+    modifier-error : {b : Parser} {e : Diagnostic} → Nonempty a → Modifiers true a b (Err e) → Member a b (Err e)
+    static-block : {async : Bool} {p q x b : Parser} {r : Step} →
+        Head a async p → Static p true → Skip p q → Derive block (context true false q) x r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 176 (restore q x) | Err _ ↦ x ] → Member a b r
+    missing : {async : Bool} {b : Parser} {e : Diagnostic} → Head a async b → Static b false → Missing a b →
+        e ≡ record { code = 1146; offset = b.end } → Member a b (Err e)
+    index : {async : Bool} {p b : Parser} {r : Step} → Ready a async p → predict.Index p true →
+        Index (mark a) p b r → Member a b r
+    accessor-error : {async : Bool} {p q b : Parser} {k : ℕ} {e : Diagnostic} → Named a async p q k →
+        ¬ (k ≡ 175) → PropertyName q b (Err e) → Member a b (Err e)
+    accessor : {async : Bool} {p q x b : Parser} {k : ℕ} {r : Step} → Named a async p q k →
+        ¬ (k ≡ 175) → PropertyName q x (Ok tt) → Method (mark a) k false false false false x b r → Member a b r
+    constructor : {async : Bool} {p q x b : Parser} {r : Step} → Ordinary a async p false q →
+        Constructor q → Skip q x → Method (mark a) 177 false false false false x b r → Member a b r
+    name-error : {async gen : Bool} {p q b : Parser} {e : Diagnostic} → Ordinary a async p gen q →
+        ¬ (gen ≡ false × Constructor q) → PropertyName q b (Err e) → Member a b (Err e)
+    method : {async gen opt : Bool} {p q x y b : Parser} {r : Step} → Ordinary a async p gen q →
+        Key gen q x opt y → Callable gen y → Method (mark a) 175 async gen false false y b r → Member a b r
+    field : {async gen opt : Bool} {p q x y b : Parser} {r : Step} → Ordinary a async p gen q →
+        Key gen q x opt y → ¬ (Callable gen y) →
+        ClassField (mark a) q.token.kind q.token.start opt y b r → Member a b r
+
+abbrev pub MemberCalls : {a b : Parser} {r : Step} → Member a b r → Calls
+MemberCalls (invalid _ _) = empty
+MemberCalls (semicolon _ _ _ _) = empty
+MemberCalls {a} (modifier-error {b} {e} _ _) = one (modifiers true a b (Err e))
+MemberCalls {a} (static-block {async} {p} {q} {x} {r} _ _ _ _ _) =
+    both (one (modifiers true a p (Ok async))) (one (body (context true false q) x r))
+MemberCalls {a} (missing {async} {b} _ _ _ _) = one (modifiers true a b (Ok async))
+MemberCalls {a} (index {async} {p} _ _ d) =
+    both (one (modifiers true a p (Ok async))) (IndexSignatureCalls d)
+MemberCalls {a} (accessor-error {async} {p} {q} {b} {e} _ _ _) =
+    both (one (modifiers true a p (Ok async))) (one (property-name q b (Err e)))
+MemberCalls {a} (accessor {async} {p} {q} {x} {b} {k} {r} _ _ _ _) =
+    both (one (modifiers true a p (Ok async)))
+        (both (one (property-name q x (Ok tt))) (one (routine (mark a) k false false false false x b r)))
+MemberCalls {a} (constructor {async} {p} {x} {b} {r} _ _ _ _) =
+    both (one (modifiers true a p (Ok async))) (one (routine (mark a) 177 false false false false x b r))
+MemberCalls {a} (name-error {async} {p} {q} {b} {e} _ _ _) =
+    both (one (modifiers true a p (Ok async))) (one (property-name q b (Err e)))
+MemberCalls {a} (method {async} {gen} {p} {q} {x} {y} {b} {r} _ _ _ _) =
+    both (one (modifiers true a p (Ok async)))
+        (both (one (property-name q x (Ok tt))) (one (routine (mark a) 175 async gen false false y b r)))
+MemberCalls {a} (field {async} {opt} {p} {q} {x} {y} {b} {r} _ _ _ _) =
+    both (one (modifiers true a p (Ok async)))
+        (both (one (property-name q x (Ok tt))) (one (property (mark a) q.token.kind q.token.start opt y b r)))

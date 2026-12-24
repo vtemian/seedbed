@@ -1,0 +1,196 @@
+namespace Iso
+
+open Spec (Tok Rule)
+open NodeIso
+
+def value : Spec.Value → Value
+  | .node n => .node (encode n)
+  | .nodes ns => .nodes (ns.map encode)
+  | .cmp op n => .cmp op (encode n)
+  | .op op => .op op
+  | .args a b => .args (a.map encode) (b.map encode)
+  | .pair k v => .pair (k.map encode) (encode v)
+  | .pairs a b => .pairs (a.map (Option.map encode)) (b.map encode)
+  | .param n v => .param (encode n) (v.map encode)
+  | .slashDefaults a ps => .slashDefaults (a.map encode) (ps.map (Prod.map encode (Option.map encode)))
+  | .starEtc a ps k => .starEtc (a.map encode) (ps.map (Prod.map encode (Option.map encode))) (k.map encode)
+  | .none => .none
+
+def back : Value → Spec.Value
+  | .node n => .node (decode n)
+  | .nodes ns => .nodes (ns.map decode)
+  | .cmp op n => .cmp op (decode n)
+  | .op op => .op op
+  | .args a b => .args (a.map decode) (b.map decode)
+  | .pair k v => .pair (k.map decode) (decode v)
+  | .pairs a b => .pairs (a.map (Option.map decode)) (b.map decode)
+  | .param n v => .param (decode n) (v.map decode)
+  | .slashDefaults a ps => .slashDefaults (a.map decode) (ps.map (Prod.map decode (Option.map decode)))
+  | .starEtc a ps k => .starEtc (a.map decode) (ps.map (Prod.map decode (Option.map decode))) (k.map decode)
+  | .none => .none
+
+theorem back_value (x : Spec.Value) : back (value x) = x := by
+  have inv : decode ∘ encode = id := funext decode_encode
+  have both : Prod.map decode (Option.map decode) ∘ Prod.map encode (Option.map encode) = id := by
+    funext p
+    rcases p with ⟨n, v⟩
+    cases v <;> simp [decode_encode]
+  cases x <;> simp [value, back, List.map_map, Option.map_map, decode_encode, inv, both]
+
+theorem value_back (x : Value) : value (back x) = x := by
+  have inv : encode ∘ decode = id := funext encode_decode
+  have both : Prod.map encode (Option.map encode) ∘ Prod.map decode (Option.map decode) = id := by
+    funext p
+    rcases p with ⟨n, v⟩
+    cases v <;> simp [encode_decode]
+  cases x <;> simp [value, back, List.map_map, Option.map_map, encode_decode, inv, both]
+
+mutual
+
+def untree (x : PTree Value) : Spec.PTree Spec.Value :=
+  match x with
+  | .tok i => .tok i
+  | .val v => .val (back v)
+  | .rawSeq xs => .seq (untrees xs)
+  | .alt i t => .alt i (untree t)
+  | .rawOpt t => .opt (unopt t)
+  | .rawList xs => .list (untrees xs)
+  | .empty => .empty
+termination_by structural x
+
+def untrees (xs : PTreeList Value) : List (Spec.PTree Spec.Value) :=
+  match xs with
+  | .nil => []
+  | .cons x rest => untree x :: untrees rest
+termination_by structural xs
+
+def unopt (x : PTreeOpt Value) : Option (Spec.PTree Spec.Value) :=
+  match x with
+  | .none => none
+  | .some t => some (untree t)
+termination_by structural x
+
+end
+
+mutual
+
+theorem untree_tree (x : Spec.PTree Spec.Value) : untree (tree value x) = x :=
+  match x with
+  | .tok _ => rfl
+  | .val v => by simp only [tree, untree, back_value]
+  | .seq xs => by simp only [tree, untree, untrees_trees xs]
+  | .alt i t => by simp only [tree, untree, untree_tree t]
+  | .opt t => by simp only [tree, untree, unopt_opt t]
+  | .list xs => by simp only [tree, untree, untrees_trees xs]
+  | .empty => rfl
+termination_by structural x
+
+theorem untrees_trees (xs : List (Spec.PTree Spec.Value)) : untrees (trees value xs) = xs :=
+  match xs with
+  | [] => rfl
+  | x :: rest => by simp only [trees, untrees, untree_tree x, untrees_trees rest]
+termination_by structural xs
+
+theorem unopt_opt (x : Option (Spec.PTree Spec.Value)) : unopt (optTree value x) = x :=
+  match x with
+  | none => rfl
+  | some t => by simp only [optTree, unopt, untree_tree t]
+termination_by structural x
+
+end
+
+mutual
+
+theorem tree_untree (x : PTree Value) : tree value (untree x) = x :=
+  match x with
+  | .tok _ => rfl
+  | .val v => by simp only [untree, tree, value_back]
+  | .rawSeq xs => by simp only [untree, tree, trees_untrees xs]
+  | .alt i t => by simp only [untree, tree, tree_untree t]
+  | .rawOpt t => by simp only [untree, tree, opt_unopt t]
+  | .rawList xs => by simp only [untree, tree, trees_untrees xs]
+  | .empty => rfl
+termination_by structural x
+
+theorem trees_untrees (xs : PTreeList Value) : trees value (untrees xs) = xs :=
+  match xs with
+  | .nil => rfl
+  | .cons x rest => by simp only [untrees, trees, tree_untree x, trees_untrees rest]
+termination_by structural xs
+
+theorem opt_unopt (x : PTreeOpt Value) : optTree value (unopt x) = x :=
+  match x with
+  | .none => rfl
+  | .some t => by simp only [unopt, optTree, tree_untree t]
+termination_by structural x
+
+end
+
+theorem inverse_eq {A B : Type} {f : A → B} {g : B → A}
+    (a : ∀ x, g (f x) = x) (b : ∀ y, f (g y) = y) (x y) : f x = y ↔ x = g y := by
+  constructor
+  · intro h
+    rw [← h, a]
+  · intro h
+    rw [h, b]
+
+theorem eq_tree (a b) : tree value a = b ↔ a = untree b :=
+  inverse_eq untree_tree tree_untree a b
+
+theorem eq_trees (a b) : trees value a = b ↔ a = untrees b :=
+  inverse_eq untrees_trees trees_untrees a b
+
+theorem eq_opt (a b) : optTree value a = b ↔ a = unopt b :=
+  inverse_eq unopt_opt opt_unopt a b
+
+theorem eq_value (a b) : value a = b ↔ a = back b :=
+  inverse_eq back_value value_back a b
+
+theorem eq_node (a b) : encode a = b ↔ a = decode b :=
+  inverse_eq decode_encode encode_decode a b
+
+theorem nodeList_eq (xs) : encodeList xs = NodeList.ofList (List.map encode xs) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [encodeList, List.map_cons, NodeList.ofList, ih]
+
+theorem nodeOpt_eq (x) : encodeOpt x = NodeOpt.ofOption (Option.map encode x) := by
+  cases x <;> rfl
+
+theorem nodeOpts_eq (xs) : encodeOpts xs = NodeOpts.ofList (List.map (Option.map encode) xs) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [encodeOpts, List.map_cons, NodeOpts.ofList, ih, nodeOpt_eq]
+
+theorem trees_list (xs) : (trees value xs).toList = List.map (tree value) xs := by
+  rw [trees_eq, PTreeList.decode_encode]
+
+theorem extra_iso (toks p q) : extra toks p q = Spec.extra toks p q := by
+  have h : lastSolid toks q = Spec.lastSolid toks q := by
+    induction q with
+    | zero => rfl
+    | succ k ih =>
+      cases k with
+      | zero => rfl
+      | succ k =>
+        simp only [lastSolid, Spec.lastSolid, ih]
+        rfl
+  unfold extra Spec.extra
+  rw [h]
+  rfl
+
+theorem augassignOperators_eq : augassignOperators = Spec.augassignOperators := rfl
+
+macro "pullIso" : tactic => `(tactic|
+  (intros
+   try simp only [eq_tree, eq_trees, eq_opt, eq_value, eq_node, untree, untrees, unopt, back, decode] at *
+   solve_by_elim))
+
+macro "isoBranch" rule:ident "[" refs:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
+  (try simp only [tree, trees, optTree, value.eq_1, value.eq_2, value.eq_3, value.eq_4,
+     value.eq_5, value.eq_6, value.eq_7, value.eq_8, value.eq_9, value.eq_10, value.eq_11,
+     encode, Option.map_some, Option.map_none, List.map_nil, List.map_cons, nodeList_eq,
+     nodeOpt_eq, nodeOpts_eq, trees_list, List.map_append]
+   rw [$rule:ident] <;> first | rfl | pullIso | (simp only [*, List.map_append, trees_list, $refs,*]; try rfl)))
+
+end Iso

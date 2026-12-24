@@ -1,0 +1,183 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Iter use Coded
+from ml.Proofs.Parser.KvBase use or_else_g
+from ml.Proofs.Parser.LiteralPatternTotal use attr-raw-eq_def
+from ml.Proofs.Parser.TotalB use parse-attr-eq_def, parse-name_or_attr-eq_def, parse-value-pattern-eq_def
+from ml.SeedbedPython.FunsPart001 use add-name, seedbed_python-parser-action-finish as finish,
+    closed-07836c1086ad as one, closed-2b3e25d67008 as two, followed_by_pattern-stop
+from ml.SeedbedPython.FunsPart024 use left_recursive, attr-raw, parse-attr, parse-name_or_attr, parse-value-pattern
+from ml.SeedbedPython.Types use Memoized-attr-con as attr_rule, ExprContext-load-con as load
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, match_code, NativeStep, Finish, Step
+from Rattle.seedbed_python.specs.Arena use Native, word_code
+from Rattle.seedbed_python.specs.Capture use Stop, pattern_stop
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, down, Call, Post, Found, on_hit, Act, Good, wrap, apply_call
+from Rattle.seedbed_python.specs.Choices use Choice, choose as alternative
+from Rattle.seedbed_python.specs.Constants use offset, done, accept, accepted
+from Rattle.seedbed_python.specs.Dotted use Left, more
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Growth use attribute
+from Rattle.seedbed_python.specs.Items use access, vector_item
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.NameActions use Add
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Steps use Run, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick, decide, tested
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, length, Some
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Parse : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Parse = Exact parse-attr
+
+pub attr_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Left xs old new i n rt.parser-Memoized.Attr r) → Parse xs old new i d r
+attr_model xs old new i d r h src s p depth bytes st pos budget =
+    let a = down (λ b t q n. left_recursive b t q n attr_rule) xs old new i d r
+        (λ n. Left xs old new i n rt.parser-Memoized.Attr r) h (λ n next b t q k text same at size.
+          next.1 b t q k attr_rule attribute text same at size refl) src s p depth bytes st pos budget in
+    (a.0, parse-attr-eq_def src s p depth ∙ a.1, a.2)
+
+abbrev name : Rule
+name src s p d = choose (state_code step_code) s p model.TokenKind-name-con
+    (attempt word_code match_code (accept p one) (add-name s load p)) (miss s)
+
+abbrev Fallback : Parser → ℕ → NativeStep → Parser → Type 0
+Fallback new i r mid =
+    (Has mid.tokens i rt.Name → (v : Native) × (i < length mid.tokens) × Add mid new rt.tree-ExprContext.Load i v ×
+        Passed (done r (i + 1)) r new new v) ×
+    (¬ Has mid.tokens i rt.Name → Miss mid new r)
+
+fallback : (xs : List ℕ) (mid new : Parser) (i d : ℕ) (r : NativeStep) →
+    Fallback new i r mid → Exact name xs mid new i d r
+unfolding Add
+fallback xs mid new i d r h src s p depth bytes st pos budget =
+    let a = subst (λ u. Fallback new u r (project.parser-Parser s)) pos (subst (Fallback new i r) st h) in
+    let k = model.TokenKind-name-con in
+    pick (state_code step_code) s p k (attempt word_code match_code (accept p one) (add-name s load p))
+        (miss s) (update step) (r, new)
+        (λ seen.
+          let b = a.0 seen in
+          chain word_code match_code (accept p one) project.tree-NodeId hit new new r (done r (count p + 1))
+              (add-name s load p) b.0 (b.2 b.1 s load p refl refl refl) b.3
+              (accepted p one _ r new (consume s p k seen)))
+        (λ bad. absent s new r (a.1 bad))
+
+abbrev pub Base : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Base = Exact parse-name_or_attr
+
+pub base_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Choice word_code project.tree-NodeId parse-attr xs old new i n r (Fallback new i r)) →
+    Base xs old new i d r
+base_model xs old new i d r h src s p depth bytes st pos budget =
+    let a = down (or_else_g ⦃cT = word_code⦄ parse-attr name) xs old new i d r
+        (λ n. Choice word_code project.tree-NodeId parse-attr xs old new i n r (Fallback new i r)) h
+        (λ n choice. alternative word_code project.tree-NodeId parse-attr name xs old new i n r
+            (Fallback new i r) choice (λ mid. fallback xs mid new i n r)) src s p depth bytes st pos budget in
+    (a.0, parse-name_or_attr-eq_def src s p depth ∙ a.1, a.2)
+
+abbrev node : rt.tree-NodeId → rt.token-Token → rt.tree-NodeKind
+node id t = rt.tree-NodeKind.Expr (rt.tree-Expr.Attribute id t.range rt.tree-ExprContext.Load)
+
+abbrev pub Tail : Parser → ℕ → NativeStep → Post
+Tail new i r mid h =
+    (more mid h.end → (t : rt.token-Token) × (get_elem? mid.tokens (h.end + 1) ≡ Some t) ×
+        Finish mid new (node h.value t) i (h.end + 2) r) × (¬ more mid h.end → Miss mid new r)
+
+abbrev c : Coded (Step × model.Parser)
+c = state_code step_code
+
+abbrev make : Count → model.Parser → Found → model.Token → Run match_code
+make p s h t = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} h.end two)
+    (finish s (model.NodeKind-Expr-con (model.Expr-attribute-con h.value t.range load)) p)
+
+abbrev lookup : Count → model.Parser → Found → Count → Run match_code
+lookup p s h j = bind ⦃cα = model.Token-coded⦄ ⦃cβ = c⦄ (access model.Token-coded s.tokens j) (make p s h)
+
+abbrev pub extend : Count → model.Parser → Found → Run match_code
+extend p s h = choose c s h.end model.TokenKind-dot-con
+    (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} h.end one)
+        (λ j. choose c s j model.TokenKind-name-con (lookup p s h j) (miss s))) (miss s)
+
+abbrev pub Raw : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Raw = Exact attr-raw
+
+pub field : (f op : Rule) → op ≡ (λ src s p b. wrap f (extend p) src s p b) →
+    (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Call f xs old new i d r (Tail new i r) → Exact op xs old new i d r
+unfolding Finish
+field f op eq xs old new i d r h src s p depth bytes st pos budget =
+    let a = on_hit (extend p) (Tail new i r) h.0 new r h.1 (f src s p depth)
+        (h.2 src s p depth bytes st pos budget) h.3 (λ mid t z same facts.
+          let b = subst (λ u. Tail new i r u (project.parser-Hit project.tree-NodeId z)) same facts in
+          let q = z.end in
+          let dot = model.TokenKind-dot-con in
+          let k = model.TokenKind-name-con in
+          let test = λ (j : Count). choose c t j k (lookup p t z j) (miss t) in
+          let read = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} q one) test in
+          let stop = λ (bad : ¬ more (project.parser-Parser t) (count q)). absent t new r (b.1 bad) in
+          pick c t q dot read (miss t) (update step) (r, new)
+              (λ period.
+                let j = consume t q dot period in
+                let child = pick c t j.0 k (lookup p t z j.0) (miss t) (update step) (r, new)
+                    (λ id.
+                      let ok = b.0 (period, grind only (j.2, id)) in
+                      let token = vector_item model.Token-coded project.token-Token t.tokens j.0
+                          (grind only (get_elem?-eq-none, id)) in
+                      let eq : ok.0 ≡ project.token-Token token.0 = grind only (j.2, token.2, ok.1) in
+                      let e = offset t q two (grind only (get_elem?-eq-none, ok.1)) in
+                      let kind = model.NodeKind-Expr-con (model.Expr-attribute-con z.value token.0.range load) in
+                      let y = ok.2 t kind p e.0 refl (ap (node (project.tree-NodeId z.value)) eq) pos e.2 in
+                      let last = follow index_code c _ e.0 (finish t kind p) y.0 e.1 y.1 in
+                      (y.0, follow model.Token-coded c _ token.0 (make p t z) y.0 token.1 last, y.2))
+                    (λ bad. stop (λ ok. bad (grind only (ok.1, j.2)))) in
+                (child.0, follow index_code c _ j.0 test _ j.1 child.1, child.2))
+              (λ bad. stop (λ ok. bad ok.0))) in
+    (a.0, ap (λ g. g src s p depth) eq ∙ a.1, a.2)
+
+pub attr_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Call parse-name_or_attr xs old new i d r (Tail new i r) → Raw xs old new i d r
+attr_raw_model = field parse-name_or_attr attr-raw (λ j src s p b. attr-raw-eq_def src s p b j)
+
+abbrev value : Count → Act
+value p s h = decide c (followed_by_pattern-stop s h.end) (miss s)
+    (finish s (model.NodeKind-Pattern-con (model.Pattern-match_value-con h.value)) p h.end)
+
+abbrev Match : Parser → ℕ → NativeStep → Post
+Match new i r mid h = (Stop mid h.end → Miss mid new r) ×
+    (¬ Stop mid h.end → Finish mid new (rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchValue h.value)) i h.end r)
+
+checked : (new : Parser) (i : ℕ) (r : NativeStep) (p : Count) → i ≡ count p → Good (value p) (Match new i r) new r
+unfolding Finish
+checked new i r p pos mid s h same facts =
+    let a = subst (λ u. Match new i r u (project.parser-Hit project.tree-NodeId h)) same facts in
+    let kind = model.NodeKind-Pattern-con (model.Pattern-match_value-con h.value) in
+    tested c (followed_by_pattern-stop s h.end) (miss s) (finish s kind p h.end) (update step) (r, new)
+        (Stop (project.parser-Parser s) (count h.end)) (pattern_stop s h.end)
+        (λ stop. absent s new r (a.0 stop))
+        (λ ok. a.1 ok s kind p h.end refl refl pos refl)
+
+abbrev pub Value : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Value = Exact parse-value-pattern
+
+pub value_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Call parse-attr xs old new i n r (Match new i r)) → Value xs old new i d r
+value_model xs old new i d r h src s p depth bytes st pos budget =
+    let body : Rule = λ b t q n. wrap parse-attr (value q) b t q n in
+    let P = Match new i r in
+    let a = down body xs old new i d r (λ n. Call parse-attr xs old new i n r P) h
+        (λ n child b t q k text same at size.
+          apply_call parse-attr (value q) P xs old new i n r child (checked new i r q at) b t q k text same at size)
+        src s p depth bytes st pos budget in
+    (a.0, parse-value-pattern-eq_def src s p depth ∙ a.1, a.2)

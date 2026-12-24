@@ -1,0 +1,73 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, Ok, Err, Some, None, length, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Diagnostic as Diagnostic, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Tree use File as Valid
+from Rattle.seedbed_typescript.specs.File use Output, Parse, Complete, Refusal, Checked, Verdict, Scheduled, Finished, Report, Reading, Pending
+from Rattle.seedbed_typescript.specs.FileProof use exact, checked-exact
+
+pub reading : {s : List ℕ} {tsx : Bool} {p : Parser} {r : Step} {out : Output} →
+    Scheduled s tsx p r → Finished s p r → Report p r out → Reading s tsx out
+reading {p = p} {r = Ok _} {out = Ok ns} (a, init, file) done d =
+    let same : ns ≡ p.nodes = grind only (d) in
+    let finished = done.1 refl in
+    (a, p, init, file, grind only (d), same, rw same finished.0, rw same finished.1, finished.2)
+reading {r = Err _} {out = Ok _} _ _ d = absurd (grind only (d))
+reading {p = p} {r = Ok _} {out = Err _} (a, init, file) done d =
+    (a, p, init, done.0, inl (Ok tt, file, grind only (d)))
+reading {p = p} {r = Err e} {out = Err f} (a, init, file) done d =
+    let cases : (Pending p (Err e) ≡ None × e ≡ f) ⊎ (Pending p (Err e) ≡ Some f) = grind only (d) in
+    (a, p, init, done.0, elim cases [
+      | inl ordinary ↦ inr (rw (← ordinary.1) file, rw (← ordinary.1) ordinary.0)
+      | inr prior ↦ inl (Err e, file, prior)
+    ])
+
+pub complete : {s : List ℕ} {tsx : Bool} {nodes : List Node} →
+    Complete s tsx nodes → Parse s tsx (Ok nodes)
+complete d = (d.0, d.1, Ok tt, d.2, d.3, grind only (d.4, d.5))
+
+pub refused : {s : List ℕ} {tsx : Bool} {e : Diagnostic} →
+    Refusal s tsx e → Parse s tsx (Err e)
+refused (a, b, init, _, inl (r, d, h)) = (a, b, r, init, d, grind only (h))
+refused {e = e} (a, b, init, _, inr (d, h)) = (a, b, Err e, init, d, grind only (h))
+
+abbrev pub Accept : List ℕ → Bool → List Node → Type 0
+Accept s tsx nodes = Parse s tsx (Ok nodes) × Valid nodes (length s)
+
+abbrev pub Reject : List ℕ → Bool → Diagnostic → Type 0
+Reject s tsx e = Parse s tsx (Err e) ⊎
+    ((nodes : List Node) × Parse s tsx (Ok nodes) × ¬ (Valid nodes (length s)) ×
+        e ≡ record { code = 0; offset = length s })
+
+pub disjoint : {s : List ℕ} {tsx : Bool} {nodes : List Node} {e : Diagnostic} →
+    Parse s tsx (Err e) → Parse s tsx (Ok nodes) → ⊥
+disjoint {nodes = nodes} failed good = grind only ((exact failed (Ok nodes)).1 good)
+
+abbrev pub Meaning : List ℕ → Bool → Output → Type 0
+Meaning s tsx (Ok nodes) = Accept s tsx nodes
+Meaning s tsx (Err e) = Reject s tsx e
+
+sound : {s : List ℕ} {tsx : Bool} (out : Output) → Verdict s tsx out → Meaning s tsx out
+sound (Ok _) d = (complete d.0, d.1)
+sound (Err _) (inl d) = inl (refused d)
+sound (Err _) (inr d) = inr (d.0, complete d.1, d.2, d.3)
+
+transport : {s : List ℕ} {tsx : Bool} {out : Output} → Verdict s tsx out →
+    (other : Output) → out ≡ other → Meaning s tsx other
+transport {out = out} v _ eq = rw (← eq) (sound out v)
+
+derive : {s : List ℕ} {tsx : Bool} (out : Output) → Meaning s tsx out → Checked s tsx out
+derive (Ok ns) d = (Ok ns, d.0, (λ _. refl, λ bad. absurd (bad d.1)))
+derive (Err e) (inl d) = (Err e, d, refl)
+derive (Err _) (inr d) = (Ok d.0, d.1, (λ valid. absurd (d.2 valid), λ _. grind only (d.3)))
+
+abbrev pub Correct : List ℕ → Bool → Output → Type 0
+Correct s tsx out =
+    ((nodes : List Node) → ((out ≡ Ok nodes) ↔ Accept s tsx nodes)) ×
+    ((e : Diagnostic) → ((out ≡ Err e) ↔ Reject s tsx e))
+
+pub correct : {s : List ℕ} {tsx : Bool} {out : Output} →
+    Checked s tsx out → Verdict s tsx out → Correct s tsx out
+correct {s} {tsx} {out} d v =
+    let proof = checked-exact d in
+    (λ nodes. (transport {s = s} {tsx = tsx} {out = out} v (Ok nodes), λ h. (proof (Ok nodes)).1 (derive (Ok nodes) h)),
+     λ e. (transport {s = s} {tsx = tsx} {out = out} v (Err e), λ h. (proof (Err e)).1 (derive (Err e) h)))

@@ -1,0 +1,109 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-val, Vec-index,
+    Vec-index-slice-index, Vec-index_usize, Vec-index_usize_spec, Vec-index_usize_spec-proof_2
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-max
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add, Usize-add_spec
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub, Usize-sub_spec
+from ml.Aeneas.Std.Slice use slice_index_usize_slice, Slice-len, Slice-len_val, Slice-index_usize, Slice-index_usize_spec,
+    Slice-index_usize_spec-proof_2
+from ml.Aeneas.Std.SliceDef use Slice, Slice-val, Slice-property
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, Andᵖ, ∧ᵖ_left
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-sub
+from ml.Base.NatLaws use ble_of_le, Nat-sub_native
+from ml.Init.GetElem use List-get?internal, List-inst_get_elem_nat_lt_length, List-get_elem?-eq-get_elem
+from ml.Init.Prelude use List as LeanList, List-length, List-nil-con, List-cons-con, Nat-le_trans, Nat-Leᵖ,
+    Nat-le_of_ble-eq_true
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Some
+from native.List use get_elem?, length
+from native.Nat use add-suc, add-zero
+from std.List use List
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub slice : {A B : Type 0} → Coded A → (A → B) → Slice A → List B
+slice a f xs = project.many f (Slice-val ⦃cα = a⦄ xs)
+
+pub slice_size : {A B : Type 0} (a : Coded A) (f : A → B) (xs : Slice A) →
+    length (slice a f xs) ≡ count (Slice-len ⦃cα = a⦄ xs)
+slice_size {A} a f xs = size f (Slice-val ⦃cα = a⦄ xs) ∙ sym (Slice-len_val A a xs)
+
+pub lookup : {A B : Type 0} (a : Coded A) (f : A → B) (xs : LeanList A) (i : ℕ) →
+    get_elem? (project.many f xs) i ≡ project.optional f (List-get?internal ⦃cα = a⦄ xs i)
+lookup a f List-nil-con zero = refl
+lookup a f List-nil-con (suc _) = refl
+lookup a f (List-cons-con x xs) zero = refl
+lookup a f (List-cons-con x xs) (suc i) = lookup a f xs i
+
+pub item : {A B : Type 0} (a : Coded A) (f : A → B) (xs : Slice A) (i : Count) →
+    count i < length (slice a f xs) →
+    (x : A) × (Slice-index_usize ⦃cα = a⦄ xs i ≡ returned ⦃cα = a⦄ x) ×
+        (get_elem? (slice a f xs) (count i) ≡ Some (f x))
+item {A} a f xs i below =
+    let values = Slice-val ⦃cα = a⦄ xs in
+    let j = count i in
+    let h = to_lt j (List-length values) (subst (λ n. j < n) (size f values) below) in
+    let b = Slice-index_usize_spec-proof_2 A a xs i (record { out = h }) in
+    let x = (List-inst_get_elem_nat_lt_length ⦃cα = a⦄).get_elem values j b.out in
+    let q = complete a (Slice-index_usize ⦃cα = a⦄ xs i) (λ y. Eqᵖ A y x)
+        (Slice-index_usize_spec A a xs i (record { out = h })) in
+    let eq = ≡ᵖ_elim A a q.0 x q.2 in
+    (x, q.1 ∙ ap (returned ⦃cα = a⦄) eq,
+        lookup a f values j ∙ ap (project.optional f) (List-get_elem?-eq-get_elem A a values j b))
+
+abbrev pub access : {A : Type 0} (a : Coded A) → Vec A → Count → Aeneas-Std-Result A ⦃cα = a⦄
+access {A} a = Vec-index ⦃cT = a⦄ ⦃cOutput = a⦄ (slice_index_usize_slice A ⦃cT = a⦄)
+
+pub vector_item : {A B : Type 0} (a : Coded A) (f : A → B) (v : Vec A) (i : Count) →
+    count i < length (project.many f (Vec-val ⦃cα = a⦄ v)) →
+    (x : A) × (access a v i ≡ returned ⦃cα = a⦄ x) ×
+        (get_elem? (project.many f (Vec-val ⦃cα = a⦄ v)) (count i) ≡ Some (f x))
+vector_item {A} a f v i below =
+    let xs = Vec-val ⦃cα = a⦄ v in
+    let j = count i in
+    let h = to_lt j (List-length xs) (subst (λ n. j < n) (size f xs) below) in
+    let b = Vec-index_usize_spec-proof_2 A a v i (record { out = h }) in
+    let x = (List-inst_get_elem_nat_lt_length ⦃cα = a⦄).get_elem xs j b.out in
+    let q = complete a (Vec-index_usize ⦃cα = a⦄ v i) (λ y. Eqᵖ A y x)
+        (Vec-index_usize_spec A a v i (record { out = h })) in
+    let eq = ≡ᵖ_elim A a q.0 x q.2 in
+    (x, Vec-index-slice-index A a v i ∙ q.1 ∙ ap (returned ⦃cα = a⦄) eq,
+        lookup a f xs j ∙ ap (project.optional f) (List-get_elem?-eq-get_elem A a xs j b))
+
+pub difference : (i k : Count) → count k ≤ count i →
+    Returns index_code count (UScalar-sub {ty = UScalarTy-Usize-con} i k) (count i - count k)
+difference i k ordered =
+    let j = count i in
+    let n = count k in
+    let bound = Nat-le_of_ble-eq_true n j (ble_of_le ordered) in
+    let op = UScalar-sub {ty = UScalarTy-Usize-con} i k in
+    let r = complete index_code op (λ v. Andᵖ (Eqᵖ ℕ (count v) (Nat-sub j n)) (Nat-Leᵖ n j))
+        (Usize-sub_spec i k bound) in
+    let eq = ≡ᵖ_elim ℕ ℕ_coded (count r.0) (Nat-sub j n)
+        (∧ᵖ_left (Eqᵖ ℕ (count r.0) (Nat-sub j n)) (Nat-Leᵖ n j) r.2) in
+    (r.0, r.1, sym (eq ∙ Nat-sub_native j n))
+
+pub decrement : (i : Count) → 0 < count i →
+    Returns index_code count (UScalar-sub {ty = UScalarTy-Usize-con} i one) (count i - 1)
+decrement i positive = difference i one positive
+
+pub increment : {A B : Type 0} (a : Coded A) (f : A → B) (xs : Slice A) (i : Count) →
+    count i < length (slice a f xs) →
+    Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} i one) (count i + 1)
+increment {A} a f xs i below =
+    let values = Slice-val ⦃cα = a⦄ xs in
+    let j = count i in
+    let h = to_lt j (List-length values) (subst (λ n. j < n) (size f values) below) in
+    let bound = Nat-le_trans (suc j) (List-length values) Usize-max (record { out = h }) (Slice-property A a xs) in
+    let add = UScalar-add {ty = UScalarTy-Usize-con} i one in
+    let r = complete index_code add (λ v. Eqᵖ ℕ (count v) (suc j)) (Usize-add_spec i one bound) in
+    let path : j + 1 ≡ suc j = add-suc j 0 ∙ ap suc (add-zero j) in
+    (r.0, r.1, path ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count r.0) (suc j) r.2))

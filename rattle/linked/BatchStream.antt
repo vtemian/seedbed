@@ -1,0 +1,78 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from ml.SeedbedPython.FunsPart024 use statement_batch, parse-statements
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.BatchEntry use Input as Required, Under
+from Rattle.seedbed_python.specs.BatchLoop use stopped
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer, Compare, Added, After, iteration
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.ImportNames use Out as ListOut
+from Rattle.seedbed_python.specs.OneBatch use Batch, Out, Exact
+from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.PassStatements use compare_all, ResultOf, passed as result
+from Rattle.seedbed_python.specs.Steps use Passed, Outcome, passed
+from Rattle.seedbed_python.specs.Stopped use Stops
+from RattleGenerated.Prelude use List, Ok, Err, Some, [], inr
+from std.Path use sym, subst, ◌≡◌
+
+abbrev Tail : Domain → ℕ → Domain
+Tail P zero xs old i d = Unit {0}
+Tail P (suc n) xs old i d = ¬ Stops old i d → Required P xs old i d × ((mid : Parser) (h : Batch) →
+    Exact statement_batch xs old mid i d (Ok (Some h)) → i < h.end → Tail P n xs mid h.end d)
+
+abbrev pub Remaining : Domain → Domain
+Remaining P xs old i d = (n : ℕ) → Tail P n xs old i d
+
+mod _ (P : Domain) (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+  abbrev pub Invariant : Parser → Seq → Type 0
+  Invariant mid q = Remaining P xs old seed.end d → Remaining P xs mid q.end d ×
+      ((new : Parser) (out : Answer) → Compare xs mid d q new out → Compare xs old d seed new out)
+
+  pub begin_under : Invariant old seed
+  begin_under ready = (ready, λ _ _ tail. tail)
+
+  pub keep_under : (mid : Parser) (q : Seq) (after : Parser) (v : Out) → Invariant mid q → ¬ Stops mid q.end d →
+      Under P xs mid after q.end d v → (h : Batch) (items : Nodes) → v ≡ Ok (Some h) → q.end < h.end →
+      ((x : rt.parser-statement-Statements) × (h.value ≡ x) × Added q.items x items) →
+      Invariant after (record { items = items; end = h.end })
+  keep_under mid q after v track go child h items ok more added ready =
+      let a = track ready in
+      let call = child (a.0 1 go).0 in
+      let step = subst (λ u. Added q.items u items) (sym added.1) added.2 in
+      ((λ k. (a.0 (suc k) go).1 after h (subst (Exact statement_batch xs mid after q.end d) ok call) more),
+        λ new out tail. a.1 new out (iteration xs mid d q after v new out go call
+            (subst (Passed (After xs d q after new out) out new after) (sym ok) (inr (items, more, step, tail)))))
+
+  abbrev pub Comparison : Parser → Answer → Type 0
+  Comparison new out = Remaining P xs old seed.end d → Compare xs old d seed new out
+
+  pub end_under : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) → Invariant mid q → Stops mid q.end d →
+      (new ≡ mid) × (out ≡ Ok q) → Comparison new out
+  end_under new out mid q track stop h ready = (track ready).1 new out (stopped xs mid d q new out stop h)
+
+  pub early_under : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : Out) →
+      Invariant mid q → ¬ Stops mid q.end d → Under P xs mid after q.end d v →
+      Outcome after new out (After xs d q after new out) v → Comparison new out
+  early_under new out mid q after v track go child exit ready =
+      let a = track ready in
+      a.1 new out (iteration xs mid d q after v new out go (child (a.0 1 go).0)
+          (passed after new out (After xs d q after new out) v exit))
+
+abbrev pub Enabled : Domain → Domain
+Enabled P xs old i d = (n : ℕ) → n + 1 ≡ d → Remaining P xs old i n
+
+abbrev pub Stream : Domain → List ℕ → Parser → Parser → ℕ → ℕ → ListOut → Type 0
+Stream P = Claim vector values parse-statements (Enabled P)
+
+pub stream_under : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : ListOut) →
+    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → (n : ℕ) × (n + 1 ≡ d) × (items : Nodes) × (items ≡ []) × (v : Answer) ×
+        Comparison P xs old n (record { items = items; end = i }) new v × ResultOf i new r v) →
+    Stream P xs old new i d r
+stream_under P xs old new i d r h ready =
+    compare_all xs old new i d r h.0 (λ deep.
+        let a = h.1 deep in
+        let child = subst (λ items. Comparison P xs old a.0 (record { items = items; end = i }) new a.4) a.3 a.5 in
+        (a.0, a.1, a.4, child (ready a.0 a.1), result i new r a.4 a.6))

@@ -1,0 +1,112 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌||◌, ◌≡◌, ◌⊎◌
+mod ClassProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, Ident, close, issue
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.ClassRules cap use ClassName, ClassHead, More, Class, Prefix
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, ClassPrefixCalls, ClassCalls, class-member, type-parameters
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.LoopProof use Action, Same, Loop
+from Rattle.seedbed_typescript.specs.BaseProof cap use class-name
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ClassRules cap as forms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.LoopProof as loops
+use Rattle.seedbed_typescript.specs.HeritageProof cap as bases
+
+abbrev Name : Parser → Parser → Type 0
+Name a p = (ClassName a false × p ≡ a) ⊎ (ClassName a true × Ident a p (Ok tt))
+
+name : (a : Parser) {p q : Parser} → Name a p → Name a q → p ≡ q
+name _ (inl l) (inl u) = grind only (l.1, u.1)
+name a (inl l) (inr u) = absurd (grind only (class-name a l.0 u.0))
+name a (inr l) (inl u) = absurd (grind only (class-name a l.0 u.0))
+name a {p} {q} (inr l) (inr u) = (terminal.ident a p q (Ok tt) (Ok tt) l.1 u.1).0
+
+abbrev Head : Clause
+Head _ a b r = (¬ (a.token.kind ≡ 86) × b ≡ a × r ≡ Err (issue a.token 1005)) ⊎
+    (ClassHead a b × r ≡ Ok tt)
+
+head : Agrees Head
+head _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+head _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.0.1.0)
+head _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.0.1.0)
+head a _ c _ _ (inr l) (inr u) =
+    (name l.0.0 {q = c} l.0.2 (rw (move.skip {a = a} l.0.1.1 u.0.1.1) u.0.2), grind only (l.1, u.1))
+
+abbrev End : Mark → Bool → Parser → Clause
+End m expr a _ p b r = (q : Parser) × Expect 20 p q r ×
+    b ≡ elim r [ | Ok _ ↦ close m (cond expr 232 264) (record q { in_async = a.in_async }) | Err _ ↦ q ]
+
+end : (m : Mark) (expr : Bool) (a : Parser) → Agrees (End m expr a)
+end _ _ _ p _ _ r s l u = grind only (terminal.expect 20 p l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev lift : Bool → Step → Continue
+lift flag (Ok _) = Ok flag
+lift _ (Err e) = Err e
+
+abbrev Member : Mark → Bool → Parser → Action
+Member m expr a mode p b r =
+    (¬ (More p) × (t : Step) × End m expr a mode p b t × r ≡ lift false t) ⊎
+    (More p × (t : Step) × Evidence mode (class-member p b t) × r ≡ lift true t)
+
+member : (m : Mark) (expr : Bool) (a : Parser) → Same (Member m expr a)
+member m expr a p b c _ _ (inl l) (inl u) = grind only (end m expr a p b c l.1 u.1 l.2 u.2, l.3, u.3)
+member _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.0)
+member _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.0)
+member _ _ _ _ _ c _ _ (inr l) (inr u) = grind only (l.2 c u.1 u.2, l.3, u.3)
+
+abbrev Bases : Bool → Parser → Clause
+Bases exported a mode x = bases.Plan mode (record x { in_async = a.in_async || exported })
+
+abbrev Plan : Mark → Bool → Bool → Clause
+Plan m expr exported mode a =
+    Then Head (Then (Call (type-parameters true))
+        (Then (Bases exported a) (Then (Token 19) (Loop (Member m expr a))))) mode a
+
+agree : (m : Mark) (expr exported : Bool) → Agrees (Plan m expr exported)
+agree m expr exported a =
+    let loop = Loop (Member m expr a) in
+    let body = Then (Token 19) loop in
+    let parents = Then (Bases exported a) body in
+    let params = Call (type-parameters true) in
+    bind {f = Head} {g = Then params parents} head
+        (bind {f = params} {g = parents} (λ _ _ j _ z h d. h j z d)
+            (bind {f = Bases exported a} {g = body} (λ x. bases.agree (record x { in_async = a.in_async || exported }))
+                (bind {f = Token 19} {g = loop} (token 19)
+                    (loops.agree {action = Member m expr a} (member m expr a))))) a
+
+prefix : (mode : Bool) {m : Mark} {expr exported : Bool} {a p b : Parser} {r : Step} →
+    (d : Prefix exported a p) → ((g : Goal) → Need (ClassPrefixCalls d) g → Evidence mode g) →
+    Loop (Member m expr a) mode p b r → Plan m expr exported mode a b r
+prefix mode (forms.open-class d brace) sub tail =
+    next (inr (d.0.1, refl)) (next (sub _ (inl refl))
+        (next (bases.plan mode d.1 (λ g h. sub g (inr h))) (next brace tail)))
+prefix mode (forms.another pre h _ lt) sub tail =
+    prefix mode pre (λ g x. sub g (inl x)) (loops.next (inr (h, Ok tt, sub _ (inr refl), refl)) lt tail)
+
+plan : (mode : Bool) {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} →
+    (d : Class m expr exported a b r) → ((g : Goal) → Need (ClassCalls d) g → Evidence mode g) →
+    Plan m expr exported mode a b r
+plan _ (forms.class-error d) _ = stop (inl (d.0, d.1.0, grind only (d.1.1)))
+plan _ (forms.parameters-error h _) sub = next (inr (h, refl)) (stop (sub _ refl))
+plan mode (forms.bases-error d) sub =
+    next (inr (d.0.1, refl)) (next (sub _ (inl refl)) (stop (bases.plan mode d.1 (λ g h. sub g (inr h)))))
+plan mode (forms.open-error d brace) sub =
+    next (inr (d.0.1, refl)) (next (sub _ (inl refl))
+        (next (bases.plan mode d.1 (λ g h. sub g (inr h))) (stop brace)))
+plan mode (forms.member-error {e = e} pre h _) sub =
+    prefix mode pre (λ g x. sub g (inl x)) (loops.fail (inr (h, Err e, sub _ (inr refl), refl)))
+plan mode (forms.stalled pre h _ le e) sub =
+    prefix mode pre (λ g x. sub g (inl x)) (loops.stuck (inr (h, Ok tt, sub _ (inr refl), refl)) le e)
+plan mode (forms.end-class {q = q} {r = Ok _} pre n d eq) sub =
+    prefix mode pre sub (loops.done (inl (n, Ok tt, (q, d, eq), refl)))
+plan mode (forms.end-class {q = q} {r = Err e} pre n d eq) sub =
+    prefix mode pre sub (loops.fail (inl (n, Err e, (q, d, eq), refl)))
+
+pub class : (m : Mark) (expr exported : Bool) (a b : Parser) (r : Step) →
+    Advance (links.class m expr exported a b r)
+class m expr exported a b r d sub _ c s (node y other) =
+    agree m expr exported a b c r s (plan true d sub) (plan false y other)

@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, inl, inr, refl, cond, eqb,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.core.specs.Sequences.Slice use between
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Identifier use empty-name, NameRun, Name, Word
+from Rattle.seedbed_typescript.specs.Keywords use Classify
+from Rattle.seedbed_typescript.specs.NameProof use Exact, exact
+use Rattle.seedbed_typescript.specs.DecodeDriver as decode
+use Rattle.seedbed_typescript.specs.LetterDriver as letters
+use Rattle.seedbed_typescript.specs.WordDriver as word
+use Rattle.seedbed_typescript.specs.Keywords as keywords
+
+abbrev Choice : List ℕ → ℕ → ℕ → Bool → ℕ → Bool → Type 0
+Choice s i j private code flag =
+    (k : ℕ) × 80 ≤ k × k ≤ 166 × (private ≡ true → k ≡ 81) ×
+        (private ≡ false →
+            (¬ (code ≡ 0) → k ≡ 80) × (80 ≤ k × k ≤ 166) ×
+            (code ≡ 0 → flag ≡ false → Classify (between s i j) k) ×
+            (code ≡ 0 → flag ≡ true → Word s i j k))
+
+choose : (s : List ℕ) (i j : ℕ) (private : Bool) (code : ℕ) (flag : Bool) →
+    i ≤ j → j ≤ length s → Choice s i j private code flag
+choose s i j true code flag _ _ = (81, grind, grind, λ _. refl, λ bad. absurd (grind only (bad)))
+choose s i j false code flag lo hi =
+    let cases : ¬ (code ≡ 0) ⊎ (code ≡ 0 × flag ≡ false) ⊎ (code ≡ 0 × flag ≡ true) = grind in
+    elim cases [
+      | inl bad ↦ (80, grind, grind, grind, λ _.
+          (λ _. refl, (grind, grind), λ ok. absurd (bad ok), λ ok. absurd (bad ok)))
+      | inr (inl plain) ↦
+          let r = keywords.total (between s i j) in
+          (r.0, r.2, r.3, grind, λ _. (λ bad. absurd (bad plain.0), (r.2, r.3),
+              λ _ _. r.1, λ _ h. absurd (grind only (h, plain.1))))
+      | inr (inr escaped) ↦
+          let r = word.total s i j lo hi in
+          (r.0, r.2, r.3, grind, λ _. (λ bad. absurd (bad escaped.0), (r.2, r.3),
+              λ _ h. absurd (grind only (h, escaped.1)), λ _ _. r.1.0))
+    ]
+
+abbrev token : ℕ → ℕ → ℕ → ℕ → ℕ → Token
+token i j k c p = record { kind = k; start = i; end = j; code = c; offset = p }
+
+pub total : (s : List ℕ) (i : ℕ) → i < length s →
+    (t : Token) × Exact s i t × t.start ≡ i × i < t.end × t.end ≤ length s ×
+        ((t.kind ≡ 0) ⊎ (80 ≤ t.kind × t.kind ≤ 166)) × ¬ (t.code ≡ 2321)
+total s i lt =
+    let private = eqb (get_or s i 0) 35 in
+    let origin = cond private (i + 1) i in
+    let r = letters.total s origin (grind only (lt)) in
+    let cases : (r.0 ≡ origin) ⊎ (origin < r.0) = grind only (r.4.0) in
+    elim cases [
+      | inl empty ↦
+          let d = decode.total s i in
+          let t = token i (i + d.1) (cond private 81 0) 1127 i in
+          let run : NameRun s origin origin 0 0 false =
+              (grind, grind only (lt), empty-name, grind only (r.4.3, empty)) in
+          let spelling : Name s i t = (refl, inl (d.0, d.1, run, d.2.0, refl, refl, refl, refl)) in
+          (t, exact spelling, refl, grind only (d.3), d.4 lt, grind, grind)
+      | inr more ↦
+          let k = choose s i r.0 private r.1 r.3 (grind only (more)) r.4.1 in
+          let t = token i r.0 k.0 r.1 r.2 in
+          let spelling : Name s i t = (refl, inr (r.3, more, r.4, k.3, k.4)) in
+          (t, exact spelling, refl, grind only (more), r.4.1, inr (k.1, k.2), r.5)
+    ]

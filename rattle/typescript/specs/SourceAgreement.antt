@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ℕ, List, length, refl, ◌≡◌
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join
+from Rattle.seedbed_typescript.specs.FileFields use Document, Body, empty, append
+from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
+from Rattle.seedbed_typescript.specs.StatementPath use classify, entry, last
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, Layout
+from Rattle.seedbed_typescript.specs.DeclarationAgreement 256 use row
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+
+pub data Checked : View → Type 0 where
+    none : Checked nil
+    statement : {v kids : View} {k start stop : ℕ} → Checked v → ts.Statement k → Layout k kids →
+        Checked (add v k start stop kids)
+
+pub statements : {s : List ℕ} {i j : ℕ} {v : View} → Body s i v j → Checked v
+statements empty = none
+statements (append {kids = kids} {k = k} {first} {stop} pre token kind d) =
+    let found = classify (append pre token kind d) k first stop kids (entry last) in
+    statement (statements pre) found.2 found.3
+
+pub many : {v : View} → Checked v → Many ts.Statement v
+many none = schema.empty
+many (statement pre kind _) = schema.append (many pre) kind
+
+abbrev pub Source : ℕ → View → Type 0
+Source size tree =
+    (start : ℕ) × (body : View) × tree ≡ FileView start size body ×
+    Checked body × Layout 308 (add body 1 size size nil)
+
+pub prove : {s : List ℕ} {tree : View} → Document s tree → Source (length s) tree
+unfolding join
+prove {s} d =
+    let body = statements d.5 in
+    let eof = add nil 1 (length s) (length s) nil in
+    (d.0, d.2, d.3, body, schema.source-file {slot-endOfFileToken = eof} {slot-statements = d.2}
+        (row refl) (many body))

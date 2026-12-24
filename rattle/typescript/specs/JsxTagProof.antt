@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use Option, Some, None, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, Expect
+from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
+from Rattle.seedbed_typescript.specs.Jsx use TagName, Path, Identifier, EscapeIssue
+from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Then, bind, next, stop
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique
+from Rattle.seedbed_typescript.specs.LoopProof use Loop, Action, Same
+from Rattle.seedbed_typescript.specs.Atoms use Continue
+use Rattle.seedbed_typescript.specs.Jsx as jsx
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.JsxNameProof as names
+use Rattle.seedbed_typescript.specs.LoopProof as loops
+
+abbrev After : Mark → Parser → Parser → Parser → Step → Continue → Type 0
+After m q x b u r = elim u [
+    | Err e ↦ b ≡ x × r ≡ Err e
+    | Ok _ ↦ (e : Option Diagnostic) × EscapeIssue q q.token.end e ×
+        b ≡ elim e [ | Some _ ↦ x | None ↦ close m 212 x ] ×
+        r ≡ elim e [ | Some d ↦ Err d | None ↦ Ok true ]
+]
+
+after : (m : Mark) (q x b c : Parser) (u : Step) (r s : Continue) →
+    After m q x b u r → After m q x c u s → b ≡ c × r ≡ s
+after _ _ _ _ _ (Err _) _ _ l u = grind only (l, u)
+after _ q _ _ _ (Ok _) _ _ l u = grind only (names.issue q q.token.end l.1 u.1, l.2, l.3, u.2, u.3)
+
+abbrev Member : Mark → Parser → Parser → Continue → Type 0
+Member m q b r = (x : Parser) × (u : Step) × EntityRight false q x u × After m q x b u r
+
+member : (m : Mark) (q b c : Parser) (r s : Continue) → Member m q b r → Member m q c s → b ≡ c × r ≡ s
+member m q b c r s l u =
+    let eq = terminal.entity-right false q l.0 u.0 l.1 u.1 l.2 u.2 in
+    after m q l.0 b c l.1 r s l.3 (rw (eq.0, eq.1) u.3)
+
+abbrev Part : Mark → Action
+Part m _ p b r =
+    (¬ (p.token.kind ≡ 25) × b ≡ p × r ≡ Ok false) ⊎
+    ((q : Parser) × Dot p q × Member m q b r)
+
+same : (m : Mark) → Same (Part m)
+same _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+same _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.1.0)
+same _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.1.0)
+same m p b c r s (inr l) (inr u) =
+    member m l.0 b c r s l.2 (rw (move.skip {a = p} l.1.1 u.1.1) u.2)
+
+abbrev Ordinary : Bool → Mark → Clause
+Ordinary true m = Loop (Part m)
+Ordinary false _ = λ _ p b r. b ≡ p × r ≡ Ok tt
+
+ordinary : (tag : Bool) (m : Mark) → Agrees (Ordinary tag m)
+ordinary true m = loops.agree {action = Part m} (same m)
+ordinary false _ = λ _ _ _ _ _ l u. grind only (l, u)
+
+abbrev Tail : Bool → Mark → Clause
+Tail tag m mode p b r =
+    (¬ (p.token.kind ≡ 59) × Ordinary tag m mode p b r) ⊎
+    ((q x : Parser) × Expect 59 p q (Ok tt) × Identifier false q x r ×
+        b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close m 296 x ])
+
+tail : (tag : Bool) (m : Mark) → Agrees (Tail tag m)
+tail tag m p b c r s (inl l) (inl u) = ordinary tag m p b c r s l.1 u.1
+tail _ _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.2.0)
+tail _ _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.2.0)
+tail _ _ p _ _ r s (inr l) (inr u) =
+    let eq = move.skip {a = p} l.2.1 u.2.1 in
+    grind only (names.identifier false l.0 l.1 u.1 r s l.3 (rw eq u.3), l.4, u.4)
+
+abbrev First : Bool → Clause
+First tag _ = Identifier tag
+
+abbrev Plan : Bool → Clause
+Plan tag mode a = Then (First tag) (Tail tag (mark a)) mode a
+
+path : (mode : Bool) {a p b : Parser} {r : Step} →
+    Path a p → Loop (Part (mark a)) mode p b r → Plan true mode a b r
+path _ (jsx.simple d n) rest = next d (inl (n, rest))
+path mode (jsx.dotted {q = q} {x} pre h lt) rest =
+    path mode pre (loops.next (inr (q, h.0, (x, Ok tt, h.1, (None, h.2, h.3, refl)))) lt rest)
+
+shift : (mode : Bool) {tag f : Bool} {a b : Parser} {r : Step} →
+    tag ≡ f → Plan f mode a b r → Plan tag mode a b r
+shift _ h d = rw h d
+
+plan : (mode : Bool) {tag : Bool} {a b : Parser} {r : Step} → TagName tag a b r → Plan tag mode a b r
+plan _ (jsx.first-error d) = stop d
+plan mode (jsx.attribute k d n) = shift mode k (next d (inl (n, (refl, refl))))
+plan _ (jsx.namespace {q = q} {x} d h k eq) = next d (inr (q, x, h, k, eq))
+plan mode (jsx.right-error {q = q} {b} {e} k pre h d) =
+    shift mode k (path mode pre (loops.fail (inr (q, h, (b, Err e, d, (refl, refl))))))
+plan mode (jsx.right-escape {q = q} {b} {e} k pre h d issue) =
+    shift mode k (path mode pre (loops.fail (inr (q, h, (b, Ok tt, d, (Some e, issue, refl, refl))))))
+plan mode (jsx.stalled {q = q} {x} k pre h le eq) =
+    shift mode k (path mode pre (loops.stuck (inr (q, h.0, (x, Ok tt, h.1, (None, h.2, h.3, refl)))) le eq))
+plan mode (jsx.tag-end k pre n) = shift mode k (path mode pre (loops.done (inl (n, refl, refl))))
+
+pub unique : (tag : Bool) → Unique (TagName tag)
+unique tag a b c r s l u =
+    bind {f = First tag} {g = Tail tag (mark a)} (names.identifier tag) (tail tag (mark a))
+        a b c r s (plan true l) (plan false u)

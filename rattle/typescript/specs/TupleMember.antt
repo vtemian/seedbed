@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, refl, ◌↔◌, ◌≡◌
+mod TupleMember (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, issue, Take, IdentifierName
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TupleDecision use Selected, agreement as decision
+from Rattle.seedbed_typescript.specs.TupleHeading use Site, test, name, colon
+from Rattle.seedbed_typescript.specs.ArgumentDecision use Start
+use Rattle.seedbed_typescript.specs.TupleRules cap as impl
+use Rattle.seedbed_typescript.specs.TupleElement cap as element
+use Rattle.seedbed_typescript.specs.TupleElementResult as checked
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub Execution : Parser → Parser → Step → Type 0
+Execution a b r = (d : impl.TupleMember a b r) × Children (impl.TupleMemberCalls d)
+
+abbrev pub Heading : Parser → Parser → Type 0
+Heading a x = Start a × Selected a × (p q y : Parser) × Take ts.tuple_dots a p ×
+    q ≡ leaf ts.identifier p × Take ts.tuple_question q y × y.token.kind ≡ ts.tuple_colon × x ≡ next y
+
+pub heading : {a x : Parser} → Site a → (impl.TupleHeading a x ↔ Heading a x)
+heading {a} {x} site =
+    let accept = test {p = a} {answer = true} site in
+    let label = decision {p = a} {answer = true} in
+    (λ h. ((accept.0 h.3.0).0 refl, (label.0 h.3.1).0 refl, h.0, h.1, h.2, h.3.2,
+        (emission {k = 80} {a = h.0} {b = h.1}).0 h.4.1, h.5, h.6.0, (advance {a = h.2} {b = x}).0 h.6.1),
+     λ d. (d.2, d.3, d.4, (accept.1 (λ _. d.0, λ _. refl), label.1 (λ _. d.1, λ _. refl), d.5),
+        (name {a = a} {p = d.2} site d.1 d.5, (emission {k = 80} {a = d.2} {b = d.3}).1 d.6),
+        d.7, (d.8, (advance {a = d.4} {b = x}).1 d.9)))
+
+pub data Meaning (a : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → ¬ (Start a) → b ≡ a → e ≡ issue a.token ts.tuple_diagnostic →
+        Meaning a b (Err e)
+    plain : {b : Parser} {r : Step} → Start a → ¬ (Selected a) → checked.Result cap a b r → Meaning a b r
+    named : {x y b : Parser} {r : Step} → Heading a x → checked.Result cap x y r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) ts.tuple_named y | Err _ ↦ y ] → Meaning a b r
+
+pub forward : {a b : Parser} {r : Step} → Site a → Execution a b r → Meaning a b r
+forward {a} site (impl.bad-start d e, _) =
+    let absent = (test {p = a} {answer = false} site).0 d in
+    missing (λ start. absurd (grind only (absent.1 start))) e.0 e.1
+forward {a} site (impl.unnamed d n v, sub) =
+    let absent = (decision {p = a} {answer = false}).0 n in
+    plain (((test {p = a} {answer = true} site).0 d).0 refl)
+        (λ selected. absurd (grind only (absent.1 selected))) (checked.result (v, sub))
+forward {a} site (impl.bad-label {p} h e, _) =
+    let hit = ((decision {p = a} {answer = true}).0 h.1).0 refl in
+    absurd (grind only (e.0, name {a = a} {p = p} site hit h.2))
+forward {a} site (impl.bad-colon {p} {q} {y} h id opt e, _) =
+    let hit = ((decision {p = a} {answer = true}).0 h.1).0 refl in
+    absurd (e.0 (colon {a = a} {p = p} {q = q} {y = y} site hit h.2 id opt))
+forward {a} site (impl.named {x} {y} h v end, sub) =
+    named {y = y} ((heading {a = a} {x = x} site).0 h) (checked.result (v, sub)) end
+
+pub reverse : {a b : Parser} {r : Step} → Site a → Meaning a b r → Execution a b r
+reverse {a} site (missing n p e) =
+    (impl.bad-start ((test {p = a} {answer = false} site).1 (λ h. absurd (grind only (h)), λ h. absurd (n h)))
+        (p, e), λ _ h. absurd h)
+reverse {a} site (plain start n v) =
+    let d = element.reverse v.0.0.0 in
+    (impl.unnamed ((test {p = a} {answer = true} site).1 (λ _. start, λ _. refl))
+        ((decision {p = a} {answer = false}).1 (λ h. absurd (grind only (h)), λ h. absurd (n h))) d.0, d.1)
+reverse {a} site (named {x} {y} h v end) =
+    let d = element.reverse v.0.0.0 in
+    (impl.named {y = y} ((heading {a = a} {x = x} site).1 h) d.0 end, d.1)
+
+pub agreement : {a b : Parser} {r : Step} → Site a → (Execution a b r ↔ Meaning a b r)
+agreement site = (forward site, reverse site)

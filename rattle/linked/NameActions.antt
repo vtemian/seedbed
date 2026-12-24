@@ -1,0 +1,107 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.SeedbedPython.FunsPart001 use add-name, store_name, parse-fstring-conversion, Tree-push, node-range,
+    closed-07836c1086ad as one, closed-2b3e25d67008 as two
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use Push, Native, IdResult, code as tree_code, word_code, id_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Constants use next_token, offset, done, accept, accepted
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordRules use Exact, gate, miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use Err, length
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev node : rt.tree-ExprContext → rt.text-TextRange → rt.tree-Node
+node ctx span = record { kind = rt.tree-NodeKind.Expr (rt.tree-Expr.Name span ctx); range = span }
+
+unfoldable pub Add : Parser → Parser → rt.tree-ExprContext → ℕ → Native → Type 0
+Add old new ctx i r = i < length old.tokens → (s : model.Parser) (k : model.ExprContext) (p : Count) →
+    old ≡ project.parser-Parser s → ctx ≡ project.tree-ExprContext k → i ≡ count p →
+    Agrees word_code project.tree-NodeId (add-name s k p) r new
+
+pub name_model : (old new : Parser) (ctx : rt.tree-ExprContext) (i : ℕ) (r : Native)
+    (span : rt.text-TextRange) (tree : rt.tree-Tree) → Range old i (i + 1) span →
+    Push old.arena tree (node ctx span) r → new ≡ record old { arena = tree } → Add old new ctx i r
+unfolding Add Range Push
+name_model old new ctx i r span tree range push final inside s k p same tag pos =
+    let a = next_token s p (subst (λ P. P) (λ u. pos u < length (same u).tokens) inside) in
+    let b = range s p a.0 same pos (ap (λ n. n + 1) pos ∙ a.2) in
+    let x : model.seedbed_python-tree-Node =
+        record { kind = model.NodeKind-Expr-con (model.Expr-name-con b.0 k); range = b.0 } in
+    let q = push s.arena x (λ u. (same u).arena) (λ u. node (tag u) (b.2 u)) in
+    let c = state_code id_code in
+    let y : IdResult × model.Parser = (q.0.0, record s { arena = q.0.1 }) in
+    let path : new ≡ project.parser-Parser y.1 = final ∙ (λ u. record (same u) { arena = (q.2 u).1 }) in
+    (y, follow index_code c _ a.0 _ y a.1 (follow model.TextRange-coded c (node-range s p a.0) b.0 _ y b.1
+        (advance tree_code c (Tree-push s.arena x) q.0 _ q.1)), λ u. ((q.2 u).0, path u))
+
+unfoldable pub Store : Parser → Parser → ℕ → Native → Type 0
+Store old new i r = i < length old.tokens → (s : model.Parser) (p : Count) →
+    old ≡ project.parser-Parser s → i ≡ count p → Agrees word_code project.tree-NodeId (store_name s p) r new
+
+pub store_model : (old new : Parser) (i : ℕ) (r : Native) → Add old new rt.tree-ExprContext.Store i r → Store old new i r
+unfolding Add Store
+store_model old new i r h inside s p same pos = h inside s model.ExprContext-store-con p same refl pos
+
+abbrev marker : Parser → ℕ → Type 0
+marker old i = Has old.tokens i rt.Exclamation × Has old.tokens (i + 1) rt.Name
+
+abbrev Build : Parser → Parser → ℕ → NativeStep → Type 0
+Build old new i r = (id : Native) × (i + 1 < length old.tokens) × Add old new rt.tree-ExprContext.Load (i + 1) id ×
+    Passed (done r (i + 2)) r new new id
+
+abbrev Facts : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Facts old new i d r = (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → (marker old i → Build old new i r) × (¬ marker old i → Miss old new r))
+
+abbrev load : model.Parser → Count → Count → Run match_code
+load s p e = attempt word_code match_code (accept p two) (add-name s model.ExprContext-load-con e)
+
+abbrev conversion : model.Parser → Count → Run match_code
+conversion s p =
+    let c = state_code step_code in
+    choose c s p model.TokenKind-exclamation-con
+        (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+            (λ e. choose c s e model.TokenKind-name-con (load s p e) (miss s))) (miss s)
+
+abbrev pub Conversion : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Conversion = Exact parse-fstring-conversion
+
+pub conversion_model : (old new : Parser) (i d : ℕ) (r : NativeStep) → Facts old new i d r → Conversion old new i d r
+unfolding Add
+conversion_model old new i d r h src s p depth same pos budget =
+    let a = subst (λ P. P) (λ u. Facts (same u) new (pos u) (budget u) r) h in
+    let c = state_code step_code in
+    let test = λ (e : Count). choose c s e model.TokenKind-name-con (load s p e) (miss s) in
+    gate s p depth (conversion s p) r new a.0 (λ more.
+      let b = a.1 more in
+      let k = model.TokenKind-exclamation-con in
+      let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) test in
+      pick c s p k yes (miss s) (update step) (r, new)
+        (λ bang.
+          let j = consume s p k bang in
+          let z = pick c s j.0 model.TokenKind-name-con (load s p j.0) (miss s) (update step) (r, new)
+              (λ name.
+                let build = b.0 (bang, grind only (j.2, name)) in
+                let add = build.2 build.1 s model.ExprContext-load-con j.0 refl refl j.2 in
+                let end = offset s p two (grind only build.1) in
+                chain word_code match_code (accept p two) project.tree-NodeId hit new new r (done r (count p + 2))
+                    (add-name s model.ExprContext-load-con j.0) build.0 add build.3 (accepted p two _ r new end))
+              (λ no. absent s new r (b.1 (λ ok. no (grind only (ok.1, j.2))))) in
+          (z.0, follow index_code c _ j.0 test z.0 j.1 z.1, z.2))
+        (λ no. absent s new r (b.1 (λ ok. no ok.0))))

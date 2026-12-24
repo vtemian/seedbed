@@ -1,0 +1,136 @@
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-val, Vec-new
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalarTy-U8-con, UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use Bool-coded, true
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con
+from ml.Proofs.Parser.LoopTryTotal use parse-statements-eq_def, repeat-statement-eq_def
+from ml.SeedbedPython.FunsPart024 use parse-statements, repeat-statement, repeat-statement-loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Depth use Descend, descend_model
+from Rattle.seedbed_python.specs.Early use code, flow
+from Rattle.seedbed_python.specs.Guards use Model-ends_statements, link-ends_statements
+from Rattle.seedbed_python.specs.Lookahead use done as tested
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word, Returns, result
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Result, Ok, Option, None, List
+from std.Logic use ◌⊎◌
+from std.Path use ap, subst, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Bytes : Type 0
+Bytes = Slice (UScalar UScalarTy-U8-con)
+
+abbrev Boundary : rt.parser-Parser → ℕ → Type 0
+Boundary s p = Has s.tokens p rt.token-TokenKind.Dedent ⊎ Has s.tokens p rt.token-TokenKind.EndOfFile
+
+abbrev pub Stops : rt.parser-Parser → ℕ → ℕ → Type 0
+Stops s p b = 65 ≤ b × Boundary s p
+
+abbrev pub Front : rt.parser-Parser → ℕ → ℕ → Type 0
+Front s p b = 66 ≤ b × Boundary s p
+
+abbrev sequence_code : Coded (Returned model.Sequence model.ParseError × model.Parser)
+sequence_code = state_code (code model.Sequence-coded)
+
+pub stop_repeat : (src : Bytes) (s : model.Parser) (b : Count) (q : model.Sequence) →
+    Stops (project.parser-Parser s) (count q.end) (count b) →
+    repeat-statement src s b q ≡ returned ⦃cα = sequence_code⦄ (success q, s)
+unfolding Model-ends_statements
+stop_repeat src s b q stop =
+    let x = link-ends_statements (project.parser-Parser s) (count q.end) (count b) true
+        (λ _. stop, λ _. refl) s q.end b refl refl refl in
+    repeat-statement-eq_def src s b q ∙ repeat-statement-loop-eq_def src s b q ∙
+    follow Bool-coded sequence_code _ true _ (success q, s) (x.1 ∙ ap tested (sym x.2)) refl
+
+abbrev Native : Type 0
+Native = Result rt.parser-Sequence rt.error-ParseError
+
+unfoldable pub Repeat : rt.parser-Parser → rt.parser-Parser → ℕ → rt.parser-Sequence → Native → Type 0
+Repeat old new budget sequence r = Stops old sequence.end budget →
+    (src : Bytes) (s : model.Parser) (b : Count) (q : model.Sequence) →
+    old ≡ project.parser-Parser s → budget ≡ count b → sequence ≡ project.parser-Sequence q →
+    Returns sequence_code (update (result project.parser-Sequence project.error-ParseError))
+        (repeat-statement src s b q) (r, new)
+
+pub repeat_model : (old new : rt.parser-Parser) (budget : ℕ) (sequence : rt.parser-Sequence) (r : Native) →
+    (Stops old sequence.end budget → (r ≡ Ok sequence) × (new ≡ old)) → Repeat old new budget sequence r
+unfolding Repeat
+repeat_model old new budget sequence r h stop src s b q same d seq =
+    let front = subst (λ P. P) (λ i. Stops (same i) (seq i).end (d i)) stop in
+    let eq = h stop in
+    ((success q, s), stop_repeat src s b q front, λ i. ((eq.0 ∙ ap Ok seq) i, (eq.1 ∙ same) i))
+
+abbrev Step : Type 0
+Step = Returned (Maybe (model.seedbed_python-parser-Hit (Vec Word))) model.ParseError
+
+abbrev pub match_code : Coded (Maybe (model.seedbed_python-parser-Hit (Vec Word)))
+match_code = Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = Vec-coded ⦃cα = word_code⦄⦄⦄
+
+abbrev step_code : Coded Step
+step_code = code match_code
+
+abbrev Run : Type 0
+Run = Computation (Step × model.Parser) ⦃cα = state_code step_code⦄
+
+abbrev done : model.Parser → Step → Run
+done s r = returned ⦃cα = state_code step_code⦄ (r, s)
+
+pub budget_ok : (r : Returned Count model.ParseError) (n : ℕ) → Ok n ≡ result count project.error-ParseError r →
+    (v : Count) × (r ≡ success v) × (n ≡ count v)
+budget_ok (success v) n h = (v, refl, grind only h)
+budget_ok (failure _) n h = absurd (grind only h)
+
+pub stop_statements : (src : Bytes) (s : model.Parser) (p d : Count) →
+    Front (project.parser-Parser s) (count p) (count d) → parse-statements src s p d ≡ done s (success Option-none-con)
+unfolding Descend
+stop_statements src s p d front =
+    let n = count d - 1 in
+    let u = descend_model (project.parser-Parser s) (count p) (count d) (Ok n) (grind only front.0)
+        s p d refl refl refl in
+    let b = budget_ok u.0 n u.2 in
+    let q : model.Sequence = record { items = Vec-new Word ⦃cα = word_code⦄; end = p } in
+    let c = state_code step_code in
+    let z : Step × model.Parser = (success Option-none-con, s) in
+    parse-statements-eq_def src s p d ∙
+    follow (code index_code) c _ (success b.0) _ z (u.1 ∙ ap (returned ⦃cα = code index_code⦄) b.1)
+        (follow (flow index_code) c _ (ControlFlow-continue-con b.0) _ z refl
+            (follow sequence_code c _ (success q, s) _ z
+                (stop_repeat src s b.0 q (grind only (front.0, b.2), front.1))
+                (follow (flow model.Sequence-coded) c _ (ControlFlow-continue-con q) _ z refl
+                    (ite-eq_left (Eqᵖ Count p p) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con p p)
+                        (≡ᵖ_intro Count p p refl) Run (Aeneas-Std-Result-coded ⦃cα = c⦄) _ _ ∙
+                    bind_tc_ok Step step_code (Step × model.Parser) c (success Option-none-con) (done s)))))
+
+abbrev NativeStep : Type 0
+NativeStep = Result (Option (rt.parser-Hit (List rt.tree-NodeId))) rt.error-ParseError
+
+abbrev step : Step → NativeStep
+step = result (project.optional (project.parser-Hit (λ xs. project.many project.tree-NodeId (Vec-val ⦃cα = word_code⦄ xs))))
+    project.error-ParseError
+
+unfoldable pub Statements : rt.parser-Parser → rt.parser-Parser → ℕ → ℕ → NativeStep → Type 0
+Statements old new pos budget r = Front old pos budget → (src : Bytes) (s : model.Parser) (p d : Count) →
+    old ≡ project.parser-Parser s → pos ≡ count p → budget ≡ count d →
+    Returns (state_code step_code) (update step) (parse-statements src s p d) (r, new)
+
+pub statements_model : (old new : rt.parser-Parser) (pos budget : ℕ) (r : NativeStep) →
+    (Front old pos budget → (r ≡ Ok None) × (new ≡ old)) → Statements old new pos budget r
+unfolding Statements
+statements_model old new pos budget r h front src s p d same i j =
+    let stop = subst (λ P. P) (λ k. Front (same k) (i k) (j k)) front in
+    let eq = h front in
+    ((success Option-none-con, s), stop_statements src s p d stop, λ k. (eq.0 k, (eq.1 ∙ same) k))

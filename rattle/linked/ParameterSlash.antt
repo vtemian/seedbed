@@ -1,0 +1,198 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new, Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con as none, ite
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.SeedbedPython.FunsPart001 use slash_with_default
+from ml.SeedbedPython.FunsPart022 use parse-slash_no_default, parse-slash_with_default,
+    seedbed_python-parser-parameter-slash_no_default_then as plain_then,
+    seedbed_python-parser-parameter-slash_with_default_then as default_then,
+    seedbed_python-parser-parameter-repeat-param_no_default as read_plain,
+    seedbed_python-parser-parameter-repeat-param_with_default as read_required
+from ml.SeedbedPython.Types use seedbed_python-parser-parameter-Follow as Follow,
+    seedbed_python-parser-parameter-Follow-comma-con as comma, Follow-rpar-con as rpar,
+    seedbed_python-parser-parameter-PairSequence-coded as seq, NameDefaultPair-coded as pair,
+    SlashWithDefault-coded as slash, TokenKind-slash-con as mark
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-parameter-Follow as tag, parser-SlashWithDefault as value
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.ArgumentValues use pairs, Slash
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.DefaultRun use RequiredInput
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, alt, prove
+from Rattle.seedbed_python.specs.ImportNames use Out
+from Rattle.seedbed_python.specs.ParameterFollow use Tag, Boundary, delimiter, advance, check
+from Rattle.seedbed_python.specs.ParameterRun use Input as PlainInput
+from Rattle.seedbed_python.specs.Series use matches, view, give, emit, prefix
+from Rattle.seedbed_python.specs.Setup use nil
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Result, Ok, Err, Option, None, [], ◌⊎◌, inl, inr
+from std.Logic use ◌≢◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) where
+  abbrev Step : Type 0
+  Step = Result (Option (rt.parser-Hit X)) rt.error-ParseError
+
+  abbrev Rule : Type 0
+  Rule = PairFnT A ⦃cT = a⦄
+
+  mod _ {B Y : Type 0} (b : Coded B) (v : B → Y) (end : B → Count) (seed : Count → B) (blank : ℕ → Y)
+      (start : (p : Count) → blank (count p) ≡ v (seed p))
+      (read : Bytes → model.Parser → Count → B → Run b) (P : Domain) (k : Count → B → Plan a f) where
+    abbrev Compare : List ℕ → Parser → Parser → ℕ → ℕ → Result Y rt.error-ParseError → Type 0
+    Compare xs old mid i d y = (src : Bytes) (s : model.Parser) (n : Count) (q : B) →
+        xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count n → blank i ≡ v q →
+        Agrees b v (read src s n q) y mid
+
+    abbrev Need : Domain
+    Need xs old i d = P xs old i d × ((mid : Parser) (y : Y) → Compare xs old mid i d (Ok y) →
+        (p : Count) → i ≡ count p → (q : B) → y ≡ v q → (k p q).1 xs mid (count (end q)) d)
+
+    abbrev After : List ℕ → Parser → Parser → ℕ → ℕ → Step → Y → Type 0
+    After xs mid new i d r y = (p : Count) → i ≡ count p → (q : B) → y ≡ v q →
+        (k p q).2 xs mid new (count (end q)) d r
+
+    abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+    Calls xs old new i d r = (mid : Parser) × (z : Result Y rt.error-ParseError) ×
+        (P xs old i d → Compare xs old mid i d z) ×
+        (((e : rt.error-ParseError) × (z ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+         ((y : Y) × (z ≡ Ok y) × After xs mid new i d r y))
+
+    abbrev collect : Rule
+    collect src s p d = attempt b (matches a) (λ q t. (k p q).0 src t (end q) d) (read src s d (seed p))
+
+    pub collect_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) →
+        Calls xs old new i d r → Claim a f collect Need xs old new i d r
+    collect_model xs old new i d r h ready src s p n bytes same pos budget =
+        let first = h.2 ready.0 in
+        let Q = λ (y : Y). (q : B) → y ≡ v q → Model a f (k p q).0
+            xs h.0 new (count (end q)) d r in
+        let pass = Passed Q r new h.0 in
+        let ok : pass h.1 = elim h.3 [
+          | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+          | inr z ↦ subst pass (sym z.1) (λ q eq.
+              let call = subst (Compare xs old h.0 i d) z.1 first in
+              (k p q).3 xs h.0 new (count (end q)) d r (z.2 p pos q eq) (ready.1 h.0 z.0 call p pos q eq))
+        ] in
+        chain b (matches a) (λ q t. (k p q).0 src t (end q) n) v (view f) h.0 new r Q (read src s n (seed p))
+            h.1 (first src s n (seed p) bytes same budget (ap blank pos ∙ start p)) ok
+            (λ q t st tail. tail q refl src t (end q) n bytes st refl budget)
+
+    abbrev pub group : Plan a f
+    group = (collect, Need, Calls, collect_model)
+
+  abbrev pub plain : (Count → model.Sequence → Plan a f) → Plan a f
+  plain = group model.Sequence-coded project.parser-Sequence (λ q. q.end) (λ p. record { items = empty; end = p })
+      (λ i. record { items = []; end = i }) (λ p j. record { items = empty_eq j; end = count p }) read_plain PlainInput
+
+  abbrev pub defaults : (Count → model.seedbed_python-parser-parameter-PairSequence → Plan a f) → Plan a f
+  defaults = group seq project.parser-parameter-PairSequence (λ q. q.end)
+      (λ p. record { items = Vec-new model.NameDefaultPair ⦃cα = pair⦄; end = p })
+      (λ i. record { items = []; end = i })
+      (λ p j. record { items = nil pair project.parser-NameDefaultPair j; end = count p }) read_required RequiredInput
+
+  mod _ (p : Count) (g : Plan a f) where
+    abbrev test : Rule
+    test src s e d = ite (Eqᵖ Count e p) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con e p⦄
+        (give a f none s) (g.0 src s e d)
+
+    abbrev Cases : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+    Cases xs old new i d r = (i ≡ count p → (r ≡ Ok None) × (new ≡ old)) ×
+        (i ≢ count p → g.2 xs old new i d r)
+
+    pub test_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) →
+        Cases xs old new i d r → Claim a f test g.1 xs old new i d r
+    test_model xs old new i d r h ready src s e n bytes same pos budget =
+        let dec = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con e p in
+        let c = Aeneas-Std-Result-coded ⦃cα = state_code (code (matches a))⦄ in
+        let no = give a f none s in
+        let yes = g.0 src s e n in
+        let split : (i ≡ count p) ⊎ (i ≢ count p) = grind in
+        elim split [
+          | inl eq ↦
+              let z = h.0 eq in
+              let t = emit a f none s new r z.0 (z.1 ∙ same) in
+              let u = UScalar-eq_of_val_eq UScalarTy-Usize-con e p (sym pos ∙ eq) in
+              (t.0, ite-eq_left _ dec (≡ᵖ_intro Count e p u) _ c no yes ∙ t.1, t.2)
+          | inr ne ↦
+              let t = g.3 xs old new i d r (h.1 ne) ready src s e n bytes same pos budget in
+              (t.0, ite-eq_right _ dec (λ u. ne (pos ∙ ap count (≡ᵖ_elim Count index_code e p u)))
+                  _ c no yes ∙ t.1, t.2)
+        ]
+
+    abbrev pub advanced : Plan a f
+    advanced = (test, g.1, Cases, test_model)
+
+  abbrev choice : (Follow → Plan a f) → Plan a f
+  choice g = depth a f (alt a f (g comma).0 (g comma).1 (leaf a f (g rpar).0 (g rpar).1))
+
+abbrev plain_slash : Follow → Plan vector values
+plain_slash w = plain vector values (λ p q. advanced vector values p
+    (prefix vector values mark (check vector values (delimiter w) (advance vector values (delimiter w) q.items))))
+
+abbrev pub build : Boundary → model.Sequence → Vec model.NameDefaultPair → Plan slash value
+build w x y =
+    (λ src s p d. bind ⦃cα = slash⦄ ⦃cβ = state_code (code (matches slash))⦄ (slash_with_default x.items y)
+        (λ z. (advance slash value w z).0 src s p d),
+     (λ _ _ _ _. Unit {0}),
+     (λ xs old new i d r. (v : rt.parser-SlashWithDefault) × Slash (values x.items) (pairs y) v ×
+         ((z : model.SlashWithDefault) → v ≡ value z → (advance slash value w z).2 xs old new i d r)),
+     λ xs old new i d r h _ src s p b bytes same pos budget.
+        with_value slash value (matches slash) (view value) _ _ h.0 r new (h.1 x.items y refl refl)
+            (λ z eq. (advance slash value w z).3 xs old new i d r (h.2 z eq) tt src s p b bytes same pos budget))
+
+abbrev default_slash : Follow → Plan slash value
+default_slash w = plain slash value (λ _ x. defaults slash value (λ p y. advanced slash value p
+    (prefix slash value mark (check slash value (delimiter w) (build (delimiter w) x y.items)))))
+
+abbrev pub Input : Domain
+Input = (choice vector values plain_slash).1
+
+abbrev pub DefaultInput : Domain
+DefaultInput = (choice slash value default_slash).1
+
+abbrev Output : Type 0
+Output = Result (Option (rt.parser-Hit rt.parser-SlashWithDefault)) rt.error-ParseError
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) where
+  abbrev pub PlainThen : Tag → Out → Type 0
+  PlainThen t r = (w : Follow) → t ≡ tag w →
+      Claim vector values (λ src s p b. plain_then src s p b w) (plain_slash w).1 xs old new i d r
+
+  pub plain_slash_then : (t : Tag) (r : Out) →
+      ((w : Follow) → t ≡ tag w → (plain_slash w).2 xs old new i d r) → PlainThen t r
+  plain_slash_then t r h w eq = (plain_slash w).3 xs old new i d r (h w eq)
+
+  abbrev pub Plain : Out → Type 0
+  Plain = Claim vector values parse-slash_no_default Input xs old new i d
+
+  pub plain_slash_model : (r : Out) → (choice vector values plain_slash).2 xs old new i d r → Plain r
+  plain_slash_model = prove vector values parse-slash_no_default (choice vector values plain_slash) refl xs old new i d
+
+  abbrev pub DefaultThen : Tag → Output → Type 0
+  DefaultThen t r = (w : Follow) → t ≡ tag w →
+      Claim slash value (λ src s p b. default_then src s p b w) (default_slash w).1 xs old new i d r
+
+  pub default_slash_then : (t : Tag) (r : Output) →
+      ((w : Follow) → t ≡ tag w → (default_slash w).2 xs old new i d r) → DefaultThen t r
+  default_slash_then t r h w eq = (default_slash w).3 xs old new i d r (h w eq)
+
+  abbrev pub Default : Output → Type 0
+  Default = Claim slash value parse-slash_with_default DefaultInput xs old new i d
+
+  pub default_slash_model : (r : Output) → (choice slash value default_slash).2 xs old new i d r → Default r
+  default_slash_model = prove slash value parse-slash_with_default (choice slash value default_slash) refl xs old new i d

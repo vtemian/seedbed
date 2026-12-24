@@ -1,0 +1,105 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, Bool-coded, false, true
+from ml.SeedbedPython.FunsPart023 use scan-name, scan_prefix, prefix_letter, byte_at, is_quote, lex-quoted
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+use Rattle.seedbed_python.specs.PrefixScan as prefix
+use Rattle.seedbed_python.specs.Quoted as strings
+from Rattle.seedbed_python.specs.ByteCases use Linked
+from Rattle.seedbed_python.specs.ByteResults use Exact-prefix_letter
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt, Quote, Matches
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dispatch use Op, identifier, letter, bare, prefixed, test
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.Items use increment
+from Rattle.seedbed_python.specs.ScanName use Scan
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.Strings use Prefix
+from Rattle.seedbed_python.specs.TokenWrite use Named, named
+from Rattle.seedbed_python.specs.Trace use OnReturn
+from RattleGenerated.Prelude use List, length, eqb, cond, ◌⊎◌, inl, inr
+from native.List use get_or
+from std.Logic use ◌≢◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Plain : List ℕ → ℕ → Type 0
+Plain xs i = (q : ℕ × ℕ) → Prefix xs i q.0 q.1 →
+    ¬ ((get_or xs q.0 0 ≡ 39) ⊎ (get_or xs q.0 0 ≡ 34))
+
+abbrev Look : List ℕ → ℕ → ℕ → Bool → Type 0
+Look xs i b t = (b ≢ 0) × (p : ℕ × ℕ) × prefix.Scan xs i p × (v : ℕ) × ByteAt xs p.0 v × Quote v t
+
+abbrev Probe : List ℕ → ℕ → ℕ → Type 0
+Probe xs i b = (b ≡ 0) ⊎ Look xs i b false
+
+abbrev pub Word : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
+Word xs old new r n = (b : ℕ) × Exact-prefix_letter n b × Probe xs old.pos b ×
+    (j : ℕ) × Scan xs (old.pos + 1) j × Named xs old new r j
+
+abbrev pub Spelling : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
+Spelling xs old new r n = Word xs old new r n ⊎
+    ((¬ Plain xs old.pos) × (b : ℕ) × Exact-prefix_letter n b × (h : Look xs old.pos b true) ×
+     strings.Lex xs old new h.1.0 h.1.1 r)
+
+mod _ (src : Bytes) (s : model.Lexer) where
+  abbrev quoted : Count × Byte → Bool → Op
+  quoted q b = test b (lex-quoted src s q.0 q.1) (bare src s)
+
+  abbrev read : Count × Byte → Byte → Op
+  read q x = bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (is_quote x) (quoted q)
+
+  abbrev decide : Count × Byte → Op
+  decide q = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (byte_at src q.0) (read q)
+
+  first : (x : Byte) (n b : ℕ) → n ≡ byte x → Exact-prefix_letter n b →
+      letter src s x ≡ cond (eqb b 0) (bare src s) (prefixed src s)
+  unfolding Linked
+  first x n b value flag =
+      let f = flag x value in
+      let k = λ (v : Byte). prefix.check code v (bare src s) (prefixed src s) in
+      advance byte_code code (prefix_letter x) f.0 k f.1 ∙
+          prefix.check_eq code f.0 (bare src s) (prefixed src s) ∙ (grind only f.2)
+
+  dispatch : (xs : List ℕ) (i : ℕ) (x : Byte) (n b : ℕ) (t : Bool) → xs ≡ source src → i ≡ count s.pos →
+      n ≡ byte x → Exact-prefix_letter n b → (look : Look xs i b t) →
+      (a : Count × Byte) × (look.1 ≡ prefix.view a) × (letter src s x ≡ quoted a t)
+  unfolding ByteAt Matches
+  dispatch xs i x n b t same pos value flag look =
+      let a = look.2 src s.pos same pos in
+      let u = look.4 src a.0.0 same (ap (λ (z : ℕ × ℕ). z.0) a.2) in
+      let v = look.5 u.0 u.2 in
+      let eq : letter src s x ≡ prefixed src s = first x n b value flag ∙ (grind only look.0) in
+      (a.0, a.2, eq ∙ advance prefix.code code (scan_prefix src s.pos) a.0 decide a.1 ∙
+          advance byte_code code (byte_at src a.0.0) u.0 (read a.0) u.1 ∙
+          advance Bool-coded code (is_quote u.0) v.0 (quoted a.0) v.1 ∙ ap (quoted a.0) (sym v.2))
+
+  pass : (xs : List ℕ) (i : ℕ) (x : Byte) (n b : ℕ) → xs ≡ source src → i ≡ count s.pos →
+      n ≡ byte x → Exact-prefix_letter n b → Probe xs i b → letter src s x ≡ bare src s
+  pass xs i x n b same pos value flag h =
+      elim h [
+        | inl skip ↦ first x n b value flag ∙ (grind only skip)
+        | inr look ↦ (dispatch xs i x n b false same pos value flag look).2
+      ]
+
+pub word : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ)
+    (src : Bytes) (s : model.Lexer) (x : Byte) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    n ≡ byte x → old.pos < length xs → Spelling xs old new r n → OnReturn code view (letter src s x) (r, new)
+word xs old new r n src s x same state value inside (inr h) z path =
+    let pos = ap (λ (a : rt.lexer-Lexer). a.pos) state in
+    let a = dispatch src s xs old.pos x n h.1 true same pos value h.2 h.3 in
+    h.4 src s a.0.0 a.0.1 same state (ap (λ (p : ℕ × ℕ). p.0) a.1) (ap (λ (p : ℕ × ℕ). p.1) a.1)
+        z (sym a.2 ∙ path)
+word xs old new r n src s x same state value inside (inl h) z path =
+    let pos = ap (λ (a : rt.lexer-Lexer). a.pos) state in
+    let a = increment byte_code byte src s.pos (grind only (inside, same, pos, raw src)) in
+    let j = h.4 src a.0 same ((λ k. pos k + 1) ∙ a.2) in
+    let k = λ (i : Count). bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (scan-name src i) (identifier src s) in
+    let eq = pass src s xs old.pos x n h.0 same pos value h.1 h.2 ∙
+        advance index_code code _ a.0 k a.1 ∙ advance index_code code _ j.0 (identifier src s) j.1 in
+    named xs old new r src s j.0 same state (subst (Named xs old new r) j.2 h.5) z (sym eq ∙ path)

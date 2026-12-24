@@ -1,0 +1,140 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, [], cond, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod TypeResult (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need, typed, type-parameters, parameters
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Phase
+from Rattle.seedbed_typescript.specs.UnionRules cap use Derive, TypeCalls, scoped, signature, plain, conditional
+from Rattle.seedbed_typescript.specs.CallableRules cap use CallableHead, Callable, CallableCalls, callable-type
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant, interpret, encode
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.SignatureLists cap use generics, params
+from Rattle.seedbed_typescript.specs.SignatureAgreement cap use series
+from Rattle.seedbed_typescript.specs.TypeAgreement cap use returned
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.UnionAgreement cap as unions
+use Rattle.seedbed_typescript.specs.TypeOperandAgreement cap as atoms
+
+pub data Shape : View → Type 0 where
+    simple : {v : View} → unions.Or v → Shape v
+    function : {i j : ℕ} {kids : View} → Layout 185 kids → Shape (add nil 185 i j kids)
+    constructor : {i j : ℕ} {kids : View} → Layout 186 kids → Shape (add nil 186 i j kids)
+    branch : {i j : ℕ} {check bound yes no : View} → unions.Or check → Shape bound → Shape yes → Shape no →
+        Layout 195 (join check (join bound (join yes no))) →
+        Shape (add nil 195 i j (join check (join bound (join yes no))))
+
+pub type : {v : View} → Shape v → One ts.TypeNode v
+type (simple d) = unions.type d
+type (function _) = row (grind)
+type (constructor _) = row (grind)
+type (branch _ _ _ _ _) = row (grind)
+
+pub nullable : {v kids : View} {i j : ℕ} → Shape v → v ≡ add nil 315 i j kids → One ts.TypeNode kids
+nullable {kids = kids} (simple (unions.bare (unions.bare (atoms.atom {kids = v} _ _ h _)))) eq =
+    let same : kids ≡ v = grind only (eq) in
+    rw same (h (grind only (eq)))
+nullable {kids = kids} (simple (unions.bare (unions.bare (atoms.doc {kids = v} d _ _)))) eq =
+    let same : kids ≡ v = grind only (eq) in
+    rw same (atoms.type d)
+nullable (simple (unions.bare (unions.bare (atoms.parameter _ _)))) eq = absurd (grind only (eq))
+nullable (simple (unions.bare (unions.bare (atoms.operator _ _)))) eq = absurd (grind only (eq))
+nullable (simple (unions.bare (unions.bare (atoms.array _ _)))) eq = absurd (grind only (eq))
+nullable (simple (unions.bare (unions.bare (atoms.indexed _ _ _)))) eq = absurd (grind only (eq))
+nullable (simple (unions.bare (unions.wrapped _ _ _))) eq = absurd (grind only (eq))
+nullable (simple (unions.wrapped _ _ _)) eq = absurd (grind only (eq))
+nullable (function _) eq = absurd (grind only (eq))
+nullable (constructor _) eq = absurd (grind only (eq))
+nullable (branch _ _ _ _ _) eq = absurd (grind only (eq))
+
+abbrev pub Body : Parser → Parser → Type 0
+Body a b = Grows [] a.nodes → (v : View) × Shape v × Output a b v
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Grows [] a.nodes → (v : View) × Shape v × One ts.TypeNode v × Output a b v
+
+pub extend : (a b : Parser) {v : View} → Grows [] a.nodes → Output a b v → Grows [] b.nodes
+extend a b {v} rows out =
+    let parsed = interpret v a.nodes in
+    rw out (compose {xs = []} {ys = a.nodes} {zs = encode v a.nodes} rows (parsed.0, (v, parsed.1)))
+
+abbrev Modifiers : Bool → View → Type 0
+Modifiers ctor xs = (ctor ≡ true → Many schema.Modifier xs) × (ctor ≡ false → xs ≡ nil)
+
+head : {ctor : Bool} (a p : Parser) → CallableHead ctor a p →
+    (v : View) × Modifiers ctor v × Output a p v
+head a p (inr d) = (nil, (λ _. schema.empty, λ _. refl), grind only (d.3, vacant a.nodes))
+head a p (inl d) =
+    let cases : (a.token.kind ≡ 128) ⊎ ¬ (a.token.kind ≡ 128) = grind in
+    elim cases [
+      | inl hit ↦
+          (add nil 128 a.token.start a.token.end nil,
+           (λ _. schema.append schema.empty (grind), λ miss. absurd (grind only (d.0, miss))),
+           before a d.2 p (leaf 128 a d.2 (d.3.0 hit)) d.4.1)
+      | inr miss ↦ (nil, (λ _. schema.empty, λ _. refl), grind only (d.3.1 miss, d.4.1.1, vacant a.nodes))
+    ]
+
+call : (ctor : Bool) (i j : ℕ) {mods ty args ret : View} → Modifiers ctor mods →
+    Many schema.TypeParameterDeclaration ty → Many schema.ParameterDeclaration args → One ts.TypeNode ret →
+    Shape (add nil (cond ctor 186 185) i j (join mods (join ty (join args ret))))
+call true _ _ mods ty args ret = constructor (schema.constructor-type (mods.0 refl) args ret ty)
+call false _ _ mods ty args ret = function (schema.function-type (mods.1 refl) args ret ty)
+
+abbrev Checked : Calls → Type 0
+Checked calls = (g : Goal) → Need calls g → Run g
+
+callable : {mode : Bool} {a b : Parser} → (d : Callable mode a b (Ok tt)) →
+    Checked (CallableCalls d) → Body a b
+callable {mode} {a} {b} (callable-type {ctor} {x} {y} {z} h arrow d _ eq) next rows =
+    let p = h.1.0 in
+    let q = h.0 in
+    let m = head a p h.1.1 in
+    let ty = generics (next (type-parameters mode p q (Ok tt)) (inl (inl (inr refl)))) (extend a p rows m.2) in
+    let args = params (next (parameters false mode q x (Ok tt)) (inl (inr refl))) ty.3 in
+    let ret = returned d (λ g n. next g (inr n)) in
+    let tail = merge q x z args.2 (after x y z arrow.1 ret.2) in
+    let kids = join m.0 (join ty.0 (join args.0 ret.0)) in
+    let out : Output a z kids = merge a p z m.2 (merge p q z ty.2 tail) in
+    let k = cond ctor 186 185 in
+    let layout = call ctor a.token.start z.end m.1 (series schema.TypeParameterDeclaration refl ty.1)
+        (series schema.ParameterDeclaration refl args.1) ret.1 in
+    let tree = finish a z (close (mark a) k z) k out refl in
+    (add nil k a.token.start z.end kids, layout, grind only (eq, tree))
+
+pub derive : {phase : Phase} {a b : Parser} → (d : Derive BaseSyntax phase a b (Ok tt)) →
+    Checked (TypeCalls d) → Body a b
+derive (scoped d eq) next rows =
+    let v = derive d next rows in
+    (v.0, v.1, grind only (v.2, eq))
+derive (signature _ d) next rows = callable d next rows
+derive (plain h _ eq) next _ =
+    let v = unions.union h.1 (λ g n. next g (inr n)) in
+    (v.0, simple v.1, grind only (v.2, eq))
+derive (conditional {a = a} {q} {x} {y} {t} {u} {f} {b} h d op left sep right eq) next rows =
+    let check = unions.union h.1.1 (λ g n. next g (inl (inr n))) in
+    let lead = before a h.0 q check.2 h.3 in
+    let bound = derive d (λ g n. next g (inr (inl n))) (extend a q rows lead) in
+    let limit = before q x y bound.2 op.1 in
+    let pre = extend q y (extend a q rows lead) limit in
+    let yes = derive left (λ g n. next g (inr (inr (inl n)))) pre in
+    let first = before y t u yes.2 sep.1 in
+    let no = derive right (λ g n. next g (inr (inr (inr n)))) (extend y u pre first) in
+    let kids = join check.0 (join bound.0 (join yes.0 no.0)) in
+    let out : Output a f kids = merge a q f lead (merge q y f limit (merge y u f first no.2)) in
+    let layout = schema.conditional-type (unions.type check.1) (type bound.1) (type no.1) (type yes.1) in
+    let tree = finish a f (close (mark a) 195 f) 195 out refl in
+    (add nil 195 a.token.start f.end kids, branch check.1 bound.1 yes.1 no.1 layout, grind only (eq, tree))
+
+pub actual : {mode : Bool} {a b : Parser} {r : Step} →
+    Run (typed mode a b r) → r ≡ Ok tt → Meaning a b
+actual {r = Err _} _ ok _ = absurd (grind only (ok))
+actual {r = Ok _} (node d next) _ rows =
+    let v = derive d next rows in
+    (v.0, v.1, type v.1, v.2)

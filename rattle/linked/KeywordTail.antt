@@ -1,0 +1,123 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Iter use Coded
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.TotalB use double_starred-after-eq_def
+from ml.SeedbedPython.FunsPart001 use seq_extend, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use double_starred-after
+from ml.SeedbedPython.Types use KeywordGather as Gather, KeywordGather-coded as seq, TokenKind-comma-con as comma,
+    KeywordItem-or_double_starred-con as double
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-argument-KeywordGather as entries
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Extend use Extend, code as vector
+from Rattle.seedbed_python.specs.FileTail use values, deref
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.KeywordGather use gather, Input, Output, lists, Arguments, Pair
+from Rattle.seedbed_python.specs.KeywordLoop use Seq
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Series use matches, view, give, emit
+from Rattle.seedbed_python.specs.SlashArguments use both
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, Passed, passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use pick
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Hit : Type 0
+Hit = rt.parser-Hit Seq
+
+abbrev Found : Type 0
+Found = model.seedbed_python-parser-Hit Gather
+
+abbrev op : Coded (Returned (Maybe (model.seedbed_python-parser-Hit Pair)) model.ParseError × model.Parser)
+op = state_code (code (matches both))
+
+abbrev Keep : Hit → Arguments → Type 0
+Keep z r = r ≡ Ok (Some record { value = (z.value.starred, z.value.keywords); end = z.end })
+
+abbrev Merge : Hit → Arguments → Option Hit → Type 0
+Merge z r None = Keep z r
+Merge z r (Some y) = (xs : Nodes) × (ys : Nodes) × Extend z.value.starred y.value.starred xs ×
+    Extend z.value.keywords y.value.keywords ys × (r ≡ Ok (Some record { value = (xs, ys); end = y.end }))
+
+mod _ (z : Found) where
+  abbrev keep : model.Parser → Run (matches both)
+  keep = give both lists (some record { value = (z.value.starred, z.value.keywords); end = z.end })
+
+  abbrev resume : Maybe Found → model.Parser → Run (matches both)
+  resume x s = elim x [
+    | none ↦ keep s
+    | some y ↦ bind ⦃cα = vector⦄ ⦃cβ = op⦄
+      (seq_extend z.value.starred (Vec-deref ⦃cT = word_code⦄ y.value.starred)) (λ xs.
+      bind ⦃cα = vector⦄ ⦃cβ = op⦄ (seq_extend z.value.keywords (Vec-deref ⦃cT = word_code⦄ y.value.keywords))
+          (λ ys. give both lists (some record { value = (xs, ys); end = y.end }) s))
+  ]
+
+  next : (new : Parser) (r : Arguments) (x : Maybe Found) (s : model.Parser) → new ≡ project.parser-Parser s →
+      Merge (project.parser-Hit entries z) r (view entries x) → Agrees (matches both) (view lists) (resume x s) r new
+  next new r none s same h = emit both lists (some record { value = (z.value.starred, z.value.keywords); end = z.end }) s new r h same
+  next new r (some y) s same h =
+      with_value vector values (matches both) (view lists) _ _ h.0 r new
+          (h.2.1 z.value.starred _ refl (deref y.value.starred)) (λ xs left.
+           with_value vector values (matches both) (view lists) _ _ h.1 r new
+              (h.3.1 z.value.keywords _ refl (deref y.value.keywords)) (λ ys right.
+               emit both lists (some record { value = (xs, ys); end = y.end }) s new r
+                   (h.4 ∙ (λ j. Ok (Some record { value = (left j, right j); end = count y.end }))) same))
+
+abbrev Seen : Parser → ℕ → Type 0
+Seen s i = Has s.tokens i rt.Comma
+
+abbrev pub Ready : ℕ → Domain
+Ready f xs old i d = Seen old i → Input double f xs old (i + 1) d
+
+abbrev Calls : ℕ → List ℕ → Parser → Parser → ℕ → Hit → Arguments → Type 0
+Calls f xs old new d h r = ((¬ Seen old h.end) × Keep h r × (new ≡ old)) ⊎
+    (Seen old h.end × (w : Output) × Claim seq entries (gather double) (Input double f) xs old new (h.end + 1) d w ×
+        Outcome new new r (Merge h r) w)
+
+abbrev pub Check : ℕ → List ℕ → Parser → Parser → ℕ → Hit → Arguments → Type 0
+Check f xs old new d h r = Ready f xs old h.end d →
+    (src : Bytes) (s : model.Parser) (b : Count) (z : Found) → xs ≡ source src → old ≡ project.parser-Parser s →
+    d ≡ count b → h ≡ project.parser-Hit entries z →
+    Agrees (matches both) (view lists) (double_starred-after src s b z) r new
+
+abbrev pub After : List ℕ → Parser → Parser → ℕ → Hit → Arguments → Type 0
+After xs old new d h r = (f : ℕ) → Check f xs old new d h r
+
+pub double_after_model : (xs : List ℕ) (old new : Parser) (d : ℕ) (h : Hit) (r : Arguments) →
+    ((f : ℕ) → Calls f xs old new d h r) → After xs old new d h r
+double_after_model xs old new d h r evidence f ready src s b z bytes same budget eq =
+    let child = λ (q : Count). attempt (matches seq) (matches both) (resume z) (gather double src s q b) in
+    let read = bind ⦃cα = index_code⦄ ⦃cβ = op⦄ (UScalar-add {ty = UScalarTy-Usize-con} z.end one) child in
+    let a = pick op s z.end comma read (keep z s) (update (result (view lists) project.error-ParseError)) (r, new)
+        (λ seen. elim (evidence f) [
+          | inl bad ↦ absurd (bad.0 (grind only (same, eq, seen)))
+          | inr ok ↦
+              let q = consume s z.end comma seen in
+              let pos = ap (λ j. j + 1) (ap (λ (x : Hit). x.end) eq) ∙ q.2 in
+              let call = ok.2 (ready ok.0) src s q.0 b bytes same pos budget in
+              let pass = passed new new r (Merge h r) ok.1 ok.3 in
+              let c = chain (matches seq) (matches both) (resume z) (view entries) (view lists) new new r
+                  (Merge (project.parser-Hit entries z) r) (gather double src s q.0 b) ok.1 call
+                  (subst (λ x. Passed (Merge x r) r new new ok.1) eq pass) (next z new r) in
+              (c.0, follow index_code op _ q.0 child _ q.1 c.1, c.2)
+        ])
+        (λ away. elim (evidence f) [
+          | inl bad ↦ emit both lists (some record { value = (z.value.starred, z.value.keywords); end = z.end }) s new r (subst (λ x. Keep x r) eq bad.1) (bad.2 ∙ same)
+          | inr ok ↦ absurd (away (grind only (same, eq, ok.0)))
+        ]) in
+    (a.0, double_starred-after-eq_def src s b z ∙ a.1, a.2)

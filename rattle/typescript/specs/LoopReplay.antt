@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, ◌≡◌, ◌≤◌, inl, inr
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, join, same, except
+from Rattle.seedbed_typescript.specs.VariableReplay use list
+from Rattle.seedbed_typescript.specs.ExpressionReplay use assignment, sequence
+from Rattle.seedbed_typescript.specs.LoopRules use Initial, Prefix, Tested, Header, of-loop, in-loop, classic,
+    Error, opening, initial, missing-of, of-error, in-error, first-semi, test-error, second-semi, increment-error,
+    InitialCalls, LoopPrefixCalls, TestedCalls, HeaderCalls, LoopErrorCalls
+
+start : {lo hi : ℕ} {p x : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Initial lo p x r) →
+    (u : Initial hi p x r) × Carries (InitialCalls lo p x r d) (InitialCalls hi p x r u)
+start h clear (inl d) = (inl (d.0, (list h clear d.1).0), same clear)
+start h clear (inr d) = (inr (d.0, d.1, λ k. sequence h (d.2 k)), except (same clear))
+
+prefix : {lo hi : ℕ} {a : Parser} {awaited : Bool} {p : Parser} →
+    lo ≤ hi → (d : Prefix lo a awaited p) →
+    (u : Prefix hi a awaited p) ×
+    Carries (LoopPrefixCalls lo {a = a} {awaited = awaited} {p = p} d)
+        (LoopPrefixCalls hi {a = a} {awaited = awaited} {p = p} u)
+prefix h d =
+    let moved = start {p = d.0} {x = d.1} {r = Ok tt} h tt d.3 in
+    ((d.0, d.1, d.2, moved.0, d.4), moved.1)
+
+tested : {lo hi : ℕ} {awaited : Bool} {p q : Parser} → lo ≤ hi → (d : Tested lo awaited p q) →
+    (u : Tested hi awaited p q) ×
+    Carries (TestedCalls lo {awaited = awaited} {p = p} {q = q} d)
+        (TestedCalls hi {awaited = awaited} {p = p} {q = q} u)
+tested h d = ((d.0, d.1, d.2, (d.3.0, λ test. sequence h (d.3.1 test))), except (except (same tt)))
+
+pub header : {lo hi : ℕ} {a b : Parser} {k : ℕ} → lo ≤ hi → (d : Header lo a b k) →
+    (u : Header hi a b k) × Carries (HeaderCalls lo d) (HeaderCalls hi u)
+header {a = a} {b = b} h (of-loop {x = x} pre of-token rhs kind) =
+    let moved = prefix {a = a} h pre in
+    (of-loop moved.0 of-token (assignment {a = x} {b = b} h rhs) kind, join moved.1 (same tt))
+header {a = a} h (in-loop pre plain token rhs kind) =
+    let moved = prefix {a = a} h pre in
+    (in-loop moved.0 plain token (sequence h rhs) kind, join moved.1 (same tt))
+header {a = a} h (classic {p = p} pre d semi inc kind) =
+    let moved = prefix {a = a} h pre in let test = tested {p = p} h d in
+    (classic moved.0 test.0 semi (inc.0, λ k. sequence h (inc.1 k)) kind,
+        join moved.1 (join test.1 (except (same tt))))
+
+pub failure : {lo hi : ℕ} {a b : Parser} {e : Diagnostic} →
+    lo ≤ hi → ¬ (e.code ≡ 2321) → (d : Error lo a b e) →
+    (u : Error hi a b e) × Carries (LoopErrorCalls lo d) (LoopErrorCalls hi u)
+failure _ _ (opening err) = (opening err, none)
+failure {b = b} {e = e} h clear (initial {p = p} intro d) =
+    let moved = start {p = p} {x = b} {r = Err e} h clear d in (initial intro moved.0, moved.1)
+failure {a = a} h _ (missing-of pre await end test err) =
+    let moved = prefix {a = a} h pre in (missing-of moved.0 await end test err, moved.1)
+failure {a = a} {b = b} h clear (of-error {x = x} pre token err) =
+    let moved = prefix {a = a} h pre in
+    (of-error moved.0 token (assignment {a = x} {b = b} h err), join moved.1 (same clear))
+failure {a = a} h clear (in-error pre plain token err) =
+    let moved = prefix {a = a} h pre in
+    (in-error moved.0 plain token (sequence h err), join moved.1 (same clear))
+failure {a = a} h _ (first-semi pre kind err) =
+    let moved = prefix {a = a} h pre in (first-semi moved.0 kind err, moved.1)
+failure {a = a} h clear (test-error pre kind semi err) =
+    let moved = prefix {a = a} h pre in
+    (test-error moved.0 kind semi (err.0, λ k. sequence h (err.1 k)), join moved.1 (same clear))
+failure {a = a} h _ (second-semi {p = p} pre d err) =
+    let moved = prefix {a = a} h pre in let test = tested {p = p} h d in
+    (second-semi moved.0 test.0 err, join moved.1 test.1)
+failure {a = a} h clear (increment-error {p = p} pre d semi err) =
+    let moved = prefix {a = a} h pre in let test = tested {p = p} h d in
+    (increment-error moved.0 test.0 semi (err.0, λ k. sequence h (err.1 k)),
+        join moved.1 (join test.1 (same clear)))

@@ -1,0 +1,149 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, jsx-element
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+use Rattle.seedbed_typescript.specs.JsxOpeningError as opening
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, same, join, guard
+from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
+from Rattle.seedbed_typescript.specs.ArgumentReplay use list as arguments
+from Rattle.seedbed_typescript.specs.ItemReplay use body
+from Rattle.seedbed_typescript.specs.JsxTokens use Finish, child-failed, close-failed, closing
+from Rattle.seedbed_typescript.specs.JsxRules use Container, opening, vacant, ellipsis, absent, invalid, populated,
+    Value, braces, element, adjacent, text, bad-value, Attribute, spread, bad-key, bare, initialized, Prefix, empty, append,
+    Attributes, failed, blocked, done, Child, nested, interpolation, content, Forest, start, more, Children, eof,
+    close-tag, child-error, text-eof, text-error, no-progress, Named, Head, fragment, named, Element, depth,
+    angle, bad-tag, bad-types, bad-attributes, self-closing, bad-head, paired-element,
+    ContainerCalls, ValueCalls, JsxItemCalls, JsxPrefixCalls, JsxListCalls, ChildCalls, ForestCalls, ChildrenCalls,
+    HeadCalls, JsxElementCalls
+
+container : {lo hi : ℕ} {attr dots : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Container lo attr dots a b r) →
+    (u : Container hi attr dots a b r) × Carries (ContainerCalls lo d) (ContainerCalls hi u)
+container _ _ (opening err) = (opening err, none)
+container _ _ (vacant test left right end) = (vacant test left right end, none)
+container _ _ (ellipsis test left err) = (ellipsis test left err, none)
+container _ _ (absent intro stop err) = (absent intro stop err, none)
+container h clear (invalid intro test err) = (invalid intro test (sequence h err), same clear)
+container h _ (populated intro test d right end) = (populated intro test (sequence h d) right end, same tt)
+
+value : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Value lo a b r) →
+    (u : Value hi a b r) × Carries (ValueCalls lo d) (ValueCalls hi u)
+value h clear (braces test d) = let moved = container h clear d in (braces test moved.0, moved.1)
+value {a = a} {b} h clear (element test d root) =
+    (element test (body {a = a} {b = b} h d) root, same clear)
+value {a = a} {b} h _ (adjacent test d root) =
+    (adjacent test (body {a = a} {b = b} h d) root, same tt)
+value _ _ (text test d) = (text test d, none)
+value _ _ (bad-value x y z err end) = (bad-value x y z err end, none)
+
+item : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Attribute lo a b r) →
+    (u : Attribute hi a b r) × Carries (JsxItemCalls lo d) (JsxItemCalls hi u)
+item h clear (spread test d) = let moved = container h clear d in (spread test moved.0, moved.1)
+item _ _ (bad-key test err) = (bad-key test err, none)
+item _ _ (bare test tag stop end) = (bare test tag stop end, none)
+item h clear (initialized test tag eq d end) =
+    let moved = value h clear d in (initialized test tag eq moved.0 end, moved.1)
+
+prefix : {lo hi : ℕ} {a p : Parser} → lo ≤ hi → (d : Prefix lo a p) →
+    (u : Prefix hi a p) × Carries (JsxPrefixCalls lo d) (JsxPrefixCalls hi u)
+prefix _ empty = (empty, none)
+prefix h (append pre test d advance) =
+    let before = prefix h pre in let moved = item h tt d in
+    (append before.0 test moved.0 advance, join before.1 moved.1)
+
+attributes : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Attributes lo a b r) →
+    (u : Attributes hi a b r) × Carries (JsxListCalls lo d) (JsxListCalls hi u)
+attributes h clear (failed pre test err) =
+    let before = prefix h pre in let moved = item h clear err in
+    (failed before.0 test moved.0, join before.1 moved.1)
+attributes h _ (blocked pre test d stuck err) =
+    let before = prefix h pre in let moved = item h tt d in
+    (blocked before.0 test moved.0 stuck err, join before.1 moved.1)
+attributes h _ (done pre stop end) = let before = prefix h pre in (done before.0 stop end, before.1)
+
+child : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Child lo a b r) →
+    (u : Child hi a b r) × Carries (ChildCalls lo d) (ChildCalls hi u)
+child {a = a} {b} h clear (nested bound test slash d root) =
+    (nested bound test slash (body {a = a} {b = b} h d) root, same clear)
+child h clear (interpolation bound test d) =
+    let moved = container h clear d in (interpolation bound test moved.0, moved.1)
+child _ _ (content test run bound pos reset end) = (content test run bound pos reset end, none)
+
+forest : {lo hi : ℕ} {a p : Parser} → lo ≤ hi → (d : Forest lo a p) →
+    (u : Forest hi a p) × Carries (ForestCalls lo d) (ForestCalls hi u)
+forest _ start = (start, none)
+forest h (more pre d advance) =
+    let before = forest h pre in let moved = child h tt d in
+    (more before.0 moved.0 advance, join before.1 moved.1)
+
+children : {lo hi : ℕ} {n : ℕ} {f : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Children lo n f a b r) →
+    (u : Children hi n f a b r) × Carries (ChildrenCalls lo d) (ChildrenCalls hi u)
+children h _ (eof pre bound err) = let before = forest h pre in (eof before.0 bound err, before.1)
+children h _ (close-tag pre test) = let before = forest h pre in (close-tag before.0 test, before.1)
+children h clear (child-error {err = err} pre d answer) =
+    let ok : ¬ (err.code ≡ 2321) = λ limit.
+        let eq = answer.1 (λ u. u.0 limit) in clear (grind only (eq, limit)) in
+    let before = forest h pre in let moved = child h ok d in
+    (child-error before.0 moved.0 answer, join before.1 moved.1)
+children h _ (text-eof pre test run reset err) =
+    let before = forest h pre in (text-eof before.0 test run reset err, before.1)
+children h _ (text-error pre test run bound end) =
+    let before = forest h pre in (text-error before.0 test run bound end, before.1)
+children h _ (no-progress pre d stuck err) =
+    let before = forest h pre in let moved = child h tt d in
+    (no-progress before.0 moved.0 stuck err, join before.1 moved.1)
+
+name : {lo hi : ℕ} {a : Parser} {i j loc : ℕ} {x : Parser} →
+    lo ≤ hi → Named lo a i j loc x → Named hi a i j loc x
+name h d = (d.0, d.1, (grind only (h, d.2.0), d.2.1), d.3, d.4, d.5, d.6, d.7,
+    (λ k. (arguments h (d.8 k) tt).0), d.9)
+
+head : {lo hi : ℕ} {a : Parser} {f : Bool} {i j loc : ℕ} {p : Parser} →
+    lo ≤ hi → (d : Head lo a f i j loc p) →
+    (u : Head hi a f i j loc p) × Carries (HeadCalls lo d) (HeadCalls hi u)
+unfolding name
+head h (fragment intro test flag i j loc) =
+    (fragment (grind only (h, intro.0), intro.1) test flag i j loc, none)
+head {a = a} h (named d flag attrs test) =
+    let moved = attributes h tt attrs in
+    (named (name {a = a} h d) flag moved.0 test, join (guard (λ _. same tt)) moved.1)
+
+inside : {a y b : Parser} {f : Bool} {i j : ℕ} {u r : Step} →
+    Finish a f i j y u b r → Clear r → Clear u
+inside child-failed ok = ok
+inside (close-failed _) _ = tt
+inside (closing _ _ _) _ = tt
+
+transport : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Element lo a b r) →
+    (u : Element hi a b r) × Carries (JsxElementCalls lo d) (JsxElementCalls hi u)
+unfolding name
+transport _ clear (depth _ (_, limit)) = absurd (clear (grind only (limit)))
+transport h _ (angle room err) = (angle (grind only (h, room)) err, none)
+transport h _ (bad-tag intro test err) = (bad-tag (grind only (h, intro.0), intro.1) test err, none)
+transport h clear (bad-types {err = err} intro test tag lt d answer) =
+    let ok : ¬ (err.code ≡ 2321) = λ limit.
+        let eq = answer.0 (λ probe. absurd (grind only (probe, limit))) in clear (grind only (eq, limit)) in
+    (bad-types (grind only (h, intro.0), intro.1) test tag lt (arguments h d ok).0 answer, same ok)
+transport {a = a} h clear (bad-attributes {b = b} d attrs answer) =
+    let moved = attributes h (λ limit. clear ((opening.depth {p = b} answer).1 limit)) attrs in
+    (bad-attributes (name {a = a} h d) moved.0 answer, join (guard (λ _. same tt)) moved.1)
+transport {a = a} h _ (self-closing d attrs slash right end) =
+    let moved = attributes h tt attrs in
+    (self-closing (name {a = a} h d) moved.0 slash right end, join (guard (λ _. same tt)) moved.1)
+transport h _ (bad-head d err) = let moved = head h d in (bad-head moved.0 err, moved.1)
+transport h clear (paired-element d right end kids finish) =
+    let moved = head h d in let rest = children h (inside finish clear) kids in
+    (paired-element moved.0 right end rest.0 finish, join moved.1 rest.1)
+
+pub lift : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (jsx-element a b r)
+        (λ (d : Element lo a b r). Need (JsxElementCalls lo d))
+        (λ (d : Element hi a b r). Need (JsxElementCalls hi d))
+lift h d clear = let x = transport h clear d in (x.0, read x.1)

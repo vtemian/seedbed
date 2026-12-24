@@ -1,0 +1,82 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌≡◌, ◌⊎◌
+mod UnionProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Guard
+from Rattle.seedbed_typescript.specs.UnionRules cap use Constituent, Intersection
+from Rattle.seedbed_typescript.specs.OperandRules cap use OperandParse
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, BaseSyntax, Components, ConstituentCalls, OperandTypeCalls, SeparatedCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+use Rattle.seedbed_typescript.specs.UnionRules cap as joins
+use Rattle.seedbed_typescript.specs.FunctionProbeProof cap as probe
+use Rattle.seedbed_typescript.specs.SeparatedProof cap as lists
+
+abbrev pub Operand : Bool → Clause
+Operand flag mode a b r =
+    (d : OperandParse BaseSyntax flag a b r) × ((g : Goal) → Need (OperandTypeCalls d) g → Evidence mode g)
+
+abbrev Rejected : Bool → Parser → Continue → Step → Type 0
+Rejected _ _ (Err e) r = r ≡ Err e
+Rejected inter a (Ok true) r = r ≡ Err (record { code = cond inter 1387 1385; offset = a.end })
+Rejected inter a (Ok false) r =
+    Constructor a true × r ≡ Err (record { code = cond inter 1388 1386; offset = a.end })
+
+rejected : (inter : Bool) (a : Parser) (t : Continue) {r s : Step} →
+    Rejected inter a t r → Rejected inter a t s → r ≡ s
+rejected _ _ (Err _) l u = grind only (l, u)
+rejected _ _ (Ok true) l u = grind only (l, u)
+rejected _ _ (Ok false) l u = grind only (l.1, u.1)
+
+conflict : (inter : Bool) (a : Parser) {t : Continue} {r : Step} →
+    t ≡ Ok false → Rejected inter a t r → Constructor a false → ⊥
+conflict _ _ {t = Err _} eq _ _ = grind only (eq)
+conflict _ _ {t = Ok true} eq _ _ = grind only (eq)
+conflict _ a {t = Ok false} _ d h = grind only (probe.constructor a d.0 h)
+
+abbrev Test : Bool → Bool → Bool → Clause
+Test flag union inter mode a b r =
+    (Guard union inter × (t : Continue) × probe.Plan mode a t × Rejected inter a t r × b ≡ a) ⊎
+    ((Guard union inter → probe.Plan mode a (Ok false) × Constructor a false) × Operand flag mode a b r)
+
+test : (flag union inter : Bool) → Agrees (Operand flag) → Agrees (Test flag union inter)
+test _ _ inter _ a _ _ _ s (inl l) (inl u) =
+    (grind only (l.4, u.4), rejected inter a l.1 {s = s} l.3 (rw (probe.agree a l.2 u.2) u.3))
+test _ _ inter _ a _ _ _ _ (inl l) (inr u) =
+    let h = u.0 l.0 in absurd (conflict inter a (probe.agree a l.2 h.0) l.3 h.1)
+test _ _ inter _ a _ _ _ _ (inr l) (inl u) =
+    let h = l.0 u.0 in absurd (conflict inter a (grind only (probe.agree a h.0 u.2)) u.3 h.1)
+test _ _ _ same a b c r s (inr l) (inr u) = same a b c r s l.1 u.1
+
+abbrev pub Items : (flag union : Bool) → Components (Constituent BaseSyntax flag union)
+Items _ _ _ _ _ _ d = ConstituentCalls d
+
+item : (flag union inter mode : Bool) {a b : Parser} {r : Step} →
+    lists.Item (Items flag union) inter mode a b r → Test flag union inter mode a b r
+item _ _ _ mode {a} (joins.probe-error {e = e} h d eq, sub) =
+    inl (h, Err e, probe.failed mode a e d sub, refl, eq)
+item _ _ _ mode (joins.function h d eq e, sub) =
+    inl (h, Ok true, probe.plan mode d.0 sub, grind only (e), eq)
+item _ _ _ mode (joins.constructor h d k eq e, sub) =
+    inl (h, Ok false, probe.plan mode d.0 sub, (k, grind only (e)), eq)
+item _ _ _ mode (joins.operand h d, sub) =
+    inr ((λ k. (probe.plan mode (h k).0.0 (λ g n. sub g (inl (k, n))), (h k).1)), (d, λ g n. sub g (inr n)))
+
+pub constituent : (flag union inter : Bool) → Agrees (Operand flag) → Agrees (lists.Item (Items flag union) inter)
+constituent flag union inter same a b c r s l u =
+    test flag union inter same a b c r s (item flag union inter true l) (item flag union inter false u)
+
+pub intersection : (flag union : Bool) → Agrees (Operand flag) → Agrees (lists.Run 51 194 (Items flag union))
+intersection flag union same =
+    lists.agree 51 194 (Items flag union) (λ inter. constituent flag union inter same)
+
+abbrev pub Parts : (flag : Bool) → Components (Intersection BaseSyntax flag)
+Parts flag union _ _ _ d = SeparatedCalls (Items flag union) d
+
+abbrev pub Plan : Bool → Clause
+Plan flag = lists.Run 52 193 (Parts flag)
+
+pub agree : (flag : Bool) → Agrees (Operand flag) → Agrees (Plan flag)
+agree flag same = lists.agree 52 193 (Parts flag) (λ union. intersection flag union same)

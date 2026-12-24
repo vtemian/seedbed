@@ -1,0 +1,79 @@
+from Prim.Native.Nat use ℕ, ◌≤◌
+from ml.Aeneas.Std.Scalar.Casts use U32-cast-Usize_val_eq
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_nat
+from ml.Proofs.Parser.MemoRow use memo-index_spec, decode-memo_spec, decode_slot
+from ml.SeedbedPython.FunsPart001 use memo-index, decode-memo
+from ml.SeedbedPython.Types use seedbed_python-parser-Memo as Memo, seedbed_python-parser-Memo-coded as memo_code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Memo use index, Decodes
+from Rattle.seedbed_python.specs.Results use Agrees, word
+from Rattle.seedbed_python.specs.Storage use count, index_code
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+pub number : (r : model.Memoized) → index (project.parser-Memoized r) ≡ model.Memoized-ctor_idx r
+number model.Memoized-primary-con = refl
+number model.Memoized-expression-con = refl
+number model.Memoized-disjunction-con = refl
+number model.Memoized-bitwise_or-con = refl
+number model.Memoized-strings-con = refl
+number model.Memoized-simple_stmt-con = refl
+number model.Memoized-star_expression-con = refl
+number model.Memoized-star_target-con = refl
+number model.Memoized-target_with_star_atom-con = refl
+number model.Memoized-t_primary-con = refl
+number model.Memoized-del_target-con = refl
+number model.Memoized-dotted_name-con = refl
+number model.Memoized-closed_pattern-con = refl
+number model.Memoized-attr-con = refl
+
+abbrev pub Index : rt.parser-Memoized → ℕ → Type 0
+Index = Agrees index_code project.parser-Memoized count memo-index
+
+pub memo_index_model : (w : rt.parser-Memoized) (n : ℕ) → n ≡ index w → Index w n
+memo_index_model w n eq r same =
+    let i = model.Memoized-ctor_idx r in
+    let a = complete index_code (memo-index r) (λ v. Eqᵖ ℕ (count v) i) (memo-index_spec r) in
+    (a.0, a.1, eq ∙ ap index same ∙ number r ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count a.0) i a.2))
+
+abbrev Native : Type 0
+Native = rt.parser-Memo
+
+yes : (i n : ℕ) → i ≡ n → (x y : Memo) →
+    ite (Eqᵖ ℕ i n) ⦃h = inst_decidable_eq_nat i n⦄ x y ≡ x
+yes i n eq = ite-eq_left (Eqᵖ ℕ i n) (inst_decidable_eq_nat i n) (≡ᵖ_intro ℕ i n eq) Memo memo_code
+
+no : (i n : ℕ) → (i ≡ n → ⊥) → (x y : Memo) →
+    ite (Eqᵖ ℕ i n) ⦃h = inst_decidable_eq_nat i n⦄ x y ≡ y
+no i n ne = ite-eq_right (Eqᵖ ℕ i n) (inst_decidable_eq_nat i n)
+    (λ h. ne (≡ᵖ_elim ℕ ℕ_coded i n h)) Memo memo_code
+
+pub decoded : (s : model.MemoSlot) (r : Native) → Decodes (project.parser-MemoSlot s) r →
+    r ≡ project.parser-Memo (decode_slot s)
+decoded s rt.parser-Memo.Unknown h = sym (ap project.parser-Memo (yes (word s.end) 4294967295 h _ _))
+decoded s rt.parser-Memo.NoMatch h =
+    let i = word s.end in
+    sym (ap project.parser-Memo (no i 4294967295 (λ eq. absurd (grind only (h, eq))) _ _ ∙
+        yes i 4294967294 h _ _))
+decoded s (rt.parser-Memo.Matched node end) h =
+    let i = word s.end in
+    let neq : (n : ℕ) → 4294967294 ≤ n → i ≡ n → ⊥ =
+        λ n large eq. grind only (h.1, h.2, large, eq) in
+    let last = h.1 ∙ sym (U32-cast-Usize_val_eq s.end) in
+    (λ u. rt.parser-Memo.Matched (h.0 u) (last u)) ∙
+        sym (ap project.parser-Memo (no i 4294967295 (neq 4294967295 (grind)) _ _ ∙
+            no i 4294967294 (neq 4294967294 (grind)) _ _))
+
+abbrev pub Decode : rt.parser-MemoSlot → Native → Type 0
+Decode = Agrees memo_code project.parser-MemoSlot project.parser-Memo decode-memo
+
+pub memo_decode_model : (slot : rt.parser-MemoSlot) (r : Native) → Decodes slot r → Decode slot r
+memo_decode_model slot r h s same =
+    let a = complete memo_code (decode-memo s) (λ v. Eqᵖ Memo v (decode_slot s)) (decode-memo_spec s) in
+    let eq = ≡ᵖ_elim Memo memo_code a.0 (decode_slot s) a.2 in
+    (a.0, a.1, decoded s r (subst (λ t. Decodes t r) same h) ∙ ap project.parser-Memo (sym eq))

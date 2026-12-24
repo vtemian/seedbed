@@ -1,0 +1,99 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≡◌
+mod ChainAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, left, Output
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as roots
+use Rattle.seedbed_typescript.specs.PrimaryAgreement cap as primary
+use Rattle.seedbed_typescript.specs.ChainFields cap as fields
+use Rattle.seedbed_typescript.specs.TypeArgumentFields cap as types
+from Rattle.seedbed_typescript.specs.ElementAgreement cap use Values, values, many
+use Rattle.seedbed_typescript.specs.TemplateFields cap as templates
+use Rattle.seedbed_typescript.specs.TemplateAgreement cap as spans
+
+pub type-list : {v : View} → types.ListOfTypes v → Many ts.TypeNode v
+type-list types.empty = schema.empty
+type-list (types.snoc {k = k} d h) = schema.append (type-list d) ((kinds.type-node cap k).1 (inl (inl h)))
+
+dot : {opt : Bool} {v : View} → fields.Optional opt v → schema.Optional schema.QuestionDotToken v
+dot fields.absent = inl refl
+dot fields.present = inr (row refl)
+
+template : {i j : ℕ} {v : View} → templates.Shape i j v → One schema.TemplateLiteral v
+template templates.literal = row (inl refl)
+template (templates.substituted _) = row (inr refl)
+
+pub data Layout : Bool → ℕ → ℕ → View → Type 0 where
+    atom : {ctor : Bool} {i j : ℕ} {v : View} → primary.Shape i j v → Layout ctor i j v
+    construct : {ctor : Bool} {i j l x : ℕ} {v t a : View} →
+        Layout true l x v → Values a → schema.Layout 215 (join (join v t) a) →
+        Layout ctor i j (add nil 215 i j (join (join v t) a))
+    property : {ctor : Bool} {i x l j k : ℕ} {v m : View} →
+        Layout ctor i x v → schema.Layout 212 (add (join v m) k l j nil) →
+        Layout ctor i j (add nil 212 i j (add (join v m) k l j nil))
+    index : {ctor : Bool} {i x j : ℕ} {v m key : View} →
+        Layout ctor i x v → schema.Layout 213 (join (join v m) key) →
+        Layout ctor i j (add nil 213 i j (join (join v m) key))
+    non-null : {ctor : Bool} {i x j : ℕ} {v : View} →
+        Layout ctor i x v → schema.Layout 236 v → Layout ctor i j (add nil 236 i j v)
+    call : {i x j : ℕ} {v m t a : View} →
+        Layout false i x v → Values a → schema.Layout 214 (join (join (join v m) t) a) →
+        Layout false i j (add nil 214 i j (join (join (join v m) t) a))
+    tagged : {ctor : Bool} {i x l j : ℕ} {v m t body : View} →
+        Layout ctor i x v → spans.Shape l j body → schema.Layout 216 (join (join (join v m) t) body) →
+        Layout ctor i j (add nil 216 i j (join (join (join v m) t) body))
+    instantiate : {ctor : Bool} {i x j : ℕ} {v t : View} →
+        Layout ctor i x v → schema.Layout 234 (join v t) → Layout ctor i j (add nil 234 i j (join v t))
+
+abbrev pub Shape : ℕ → ℕ → View → Type 0
+Shape = Layout false
+
+new : {i x : ℕ} {v t a : View} → fields.Layout true i x v → types.ListOfTypes t → Values a →
+    schema.Layout 215 (join (join v t) a)
+new {i} {x} {v} {t} {a} d ty items =
+    let eq : join (join v t) a ≡ join v (join nil (join t a)) = grind only (assoc v t a, left (join t a)) in
+    rw eq (schema.new-expression {slot-questionDotToken = nil} (many items) (i, x, roots.chain d) refl (type-list ty))
+
+pub prove : {ctor : Bool} {i j : ℕ} {v : View} → fields.Layout ctor i j v → Layout ctor i j v
+unfolding join
+prove (fields.atom d) = atom (primary.prove d)
+prove (fields.construct d t a) =
+    let rows = values (grind) a in
+    construct (prove d) rows (new d t rows)
+prove (fields.property {i = i} {x} {l} {j} {k} d m _ h) =
+    property (prove d) (schema.property-access-expression {slot-name = add nil k l j nil}
+        (i, x, roots.chain d) (row (grind only (h))) (dot m))
+prove (fields.index {i = i} {x} {v = v} {m} {key} d q _ e) =
+    index {m = m} {key = key} (prove d) (rw (assoc v m key) (schema.element-access-expression (primary.child e) (i, x, roots.chain d) (dot q)))
+prove (fields.non-null {i = i} {x} d) =
+    let r = roots.chain d in
+    non-null (prove d) (schema.non-null-expression (i, x, (r.0, r.1, grind only (r.2), r.3)))
+prove (fields.call {i} {x} {v = v} {m} {types = t} {args = a} d q ty args) =
+    let items = values (grind) args in
+    call {m = m} {t = t} {a = a} (prove d) items (rw (assoc (join v m) t a) (rw (assoc v m (join t a))
+        (schema.call-expression (many items) (i, x, roots.chain d) (dot q) (type-list ty))))
+prove (fields.tagged {i = i} {x} {v = v} {m} {types = t} {body = a} d q _ ty body) =
+    tagged {m = m} {t = t} {body = a} (prove d) (spans.prove body) (rw (assoc (join v m) t a) (rw (assoc v m (join t a))
+        (schema.tagged-template-expression (dot q) (i, x, roots.chain d) (template body) (type-list ty))))
+prove (fields.instantiate {i = i} {x} d t) =
+    instantiate (prove d) (schema.expression-with-type-arguments (i, x, roots.chain d) (type-list t))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v
+
+pub certified : {a b : Parser} → fields.Meaning a b → Meaning a b
+certified d = (d.0, prove d.1, d.2)
+
+abbrev pub Target : Parser → Parser → Type 0
+Target a b = (x : ℕ) × (v t items : View) × Layout true a.token.start x v × Values items ×
+    schema.Layout 215 (join (join v t) items) × Output a b (join (join v t) items)
+
+pub constructor : {a b : Parser} → fields.New a b → Target a b
+constructor d =
+    let items = values (grind) d.6 in
+    (d.0, d.1, d.2, d.3, prove d.4, items, new d.4 d.5 items, d.7)

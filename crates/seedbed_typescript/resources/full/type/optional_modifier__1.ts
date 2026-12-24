@@ -1,0 +1,1 @@
+type F = /*🍐*/ { [K in T as K extends X ? K : never]?:V };

@@ -1,0 +1,130 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+mod GenericProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, mark
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
+from Rattle.seedbed_typescript.specs.GenericRules cap use GenericStep, GenericPrefix, GenericStart, TypeParameterHead, TypeParameter, GenericListPrefix, GenericList
+from Rattle.seedbed_typescript.specs.ModifierRules cap use ModifierWithConst
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, GenericTailCalls, GenericPrefixCalls, GenericListCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.ModifierLook use with-const
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.GenericRules cap as sigs
+use Rattle.seedbed_typescript.specs.ConstraintProof cap as constraints
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.CommaProof as comma
+
+abbrev End : Parser → Bool → Type 0
+End p seen = ModifierWithConst p false ⊎ (seen ≡ true × p.token.kind ≡ 126)
+
+exclusive : {p q : Parser} {seen : Bool} → End p seen → GenericStep p seen q → ⊥
+exclusive {p} (inl h) d = grind only (with-const {a = p} h d.0)
+exclusive (inr h) d = d.1 h
+
+data Tail : Parser → Bool → Parser → Step → Type 0 where
+    done : {p b : Parser} {seen : Bool} {r : Step} →
+        End p seen → ContextIdentifier p b r → Tail p seen b r
+    stuck : {p b : Parser} {seen : Bool} {e : Diagnostic} →
+        GenericStep p seen b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Tail p seen b (Err e)
+    more : {p q b : Parser} {seen flag : Bool} {r : Step} →
+        GenericStep p seen q → ((flag ≡ true) ↔ ((seen ≡ true) ⊎ (p.token.kind ≡ 126))) →
+        p.token.start < q.token.start → Tail q flag b r → Tail p seen b r
+
+same : {p b c : Parser} {seen : Bool} {r s : Step} →
+    Tail p seen b r → Tail p seen c s → b ≡ c × r ≡ s
+same {p} {b} {c} {r = r} {s} (done _ x) (done _ y) = terminal.context p b c r s x y
+same {p} (done h _) (stuck d _ _) = absurd (exclusive {p = p} h d)
+same {p} (done h _) (more d _ _ _) = absurd (exclusive {p = p} h d)
+same {p} (stuck d _ _) (done h _) = absurd (exclusive {p = p} h d)
+same {p} (more d _ _ _) (done h _) = absurd (exclusive {p = p} h d)
+same {p} (stuck x _ e) (stuck y _ d) = grind only (move.emit {a = p} {k = p.token.kind} x.2 y.2, e, d)
+same {p} (stuck x le _) (more y _ lt _) = absurd (grind only (move.emit {a = p} {k = p.token.kind} x.2 y.2, le, lt))
+same {p} (more x _ lt _) (stuck y le _) = absurd (grind only (move.emit {a = p} {k = p.token.kind} x.2 y.2, le, lt))
+same {p} {c = c} {s = s} (more x l _ xs) (more y u _ ys) =
+    same {c = c} {s = s} xs (rw (move.emit {a = p} {k = p.token.kind} x.2 y.2, bit l u) ys)
+
+rewind : {a p b : Parser} {seen : Bool} {r : Step} →
+    GenericPrefix a p seen → Tail p seen b r → GenericStart a × Tail a false b r
+rewind (sigs.start-generic h) tail = (h, tail)
+rewind (sigs.add-modifier pre d h lt) tail = rewind pre (more d h lt tail)
+
+abbrev Head : Clause
+Head _ = TypeParameterHead
+
+head : Agrees Head
+head _ _ _ _ _ (sigs.invalid-generic _ x y) (sigs.invalid-generic _ p q) = grind only (x, y, p, q)
+head _ _ _ _ _ (sigs.invalid-generic h _ _) (sigs.stalled-generic pre d le e) =
+    absurd (h (rewind pre (stuck d le e)).0)
+head _ _ _ _ _ (sigs.invalid-generic h _ _) (sigs.generic-name pre end id) =
+    absurd (h (rewind pre (done end id)).0)
+head _ _ _ _ _ (sigs.stalled-generic pre d le e) (sigs.invalid-generic h _ _) =
+    absurd (h (rewind pre (stuck d le e)).0)
+head _ _ _ _ _ (sigs.generic-name pre end id) (sigs.invalid-generic h _ _) =
+    absurd (h (rewind pre (done end id)).0)
+head _ _ _ _ _ (sigs.stalled-generic x l le e) (sigs.stalled-generic y u ge d) =
+    same (rewind x (stuck l le e)).1 (rewind y (stuck u ge d)).1
+head _ _ _ _ _ (sigs.stalled-generic x l le e) (sigs.generic-name y u id) =
+    same (rewind x (stuck l le e)).1 (rewind y (done u id)).1
+head _ _ _ _ _ (sigs.generic-name x l id) (sigs.stalled-generic y u le e) =
+    same (rewind x (done l id)).1 (rewind y (stuck u le e)).1
+head _ _ _ _ _ (sigs.generic-name x l i) (sigs.generic-name y u j) =
+    same (rewind x (done l i)).1 (rewind y (done u j)).1
+
+abbrev pub Item : Bool → Clause
+Item flag mode a b r = (x : Parser) × Then Head (constraints.Tail flag) mode a x r × Finish (mark a) 169 x b r
+
+pub item : (flag : Bool) → Agrees (Item flag)
+item flag a b c r s l u =
+    body.finish (mark a) 169 {x = l.0} {y = u.0} {b = b} {c = c} {r = r} {s = s} l.2 u.2
+        (bind {f = Head} {g = constraints.Tail flag} head (constraints.agree flag) a l.0 u.0 r s l.1 u.1)
+
+pub success : (mode flag : Bool) {p x : Parser} → (d : TypeParameter flag p x) →
+    ((g : Goal) → Need (GenericTailCalls d.4) g → Evidence mode g) → Item flag mode p x (Ok tt)
+success mode _ d child = (d.1, next d.3 (constraints.plan mode d.4 child), d.5)
+
+abbrev Items : Bool → Clause
+Items flag mode p b r =
+    comma.Tail (λ q. ¬ (q.token.kind ≡ 32)) (λ q. q.token.kind ≡ 32) (Expect 32) (Item flag mode) b r p
+
+abbrev Plan : Bool → Clause
+Plan flag mode a b r =
+    (¬ (a.token.kind ≡ 30) × b ≡ a × r ≡ Ok tt) ⊎ (p : Parser) × Expect 30 a p (Ok tt) × Items flag mode p b r
+
+prefix : (mode : Bool) {flag : Bool} {a p b : Parser} {r : Step} → (d : GenericListPrefix flag a p) →
+    ((g : Goal) → Need (GenericPrefixCalls d) g → Evidence mode g) → Items flag mode p b r → Plan flag mode a b r
+prefix _ (sigs.open-list {p} h) _ tail = inr (p, h, tail)
+prefix mode {flag} (sigs.next-parameter pre d sep lt) child tail =
+    prefix mode pre (λ g h. child g (inl h))
+        (comma.next d.2 (success mode flag d (λ g h. child g (inr h))) sep lt tail)
+
+plan : (mode : Bool) {flag : Bool} {a b : Parser} {r : Step} → (d : GenericList flag a b r) →
+    ((g : Goal) → Need (GenericListCalls d) g → Evidence mode g) → Plan flag mode a b r
+plan _ (sigs.no-angles h eq) _ = inl (h, eq, refl)
+plan mode {b = b} (sigs.head-error pre h d) child = prefix mode pre child (comma.fail h (b, stop d, refl))
+plan mode {b = b} (sigs.tail-error pre h d t) child =
+    prefix mode pre (λ g req. child g (inl req))
+        (comma.fail h (b, next d (constraints.plan mode t (λ g req. child g (inr req))), refl))
+plan mode {flag} (sigs.stalled-list pre d sep le e) child =
+    prefix mode pre (λ g req. child g (inl req))
+        (comma.stuck d.2 (success mode flag d (λ g req. child g (inr req))) sep le e)
+plan mode (sigs.closed-list pre h right) child = prefix mode pre child (comma.stop h right)
+plan mode {flag} (sigs.last-parameter pre d sep right) child =
+    prefix mode pre (λ g req. child g (inl req))
+        (comma.last d.2 (success mode flag d (λ g req. child g (inr req))) sep right)
+
+agree : (flag : Bool) → Agrees (Plan flag)
+agree _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+agree _ _ _ _ _ _ (inl x) (inr y) = absurd (x.0 y.1.0)
+agree _ _ _ _ _ _ (inr x) (inl y) = absurd (y.0 x.1.0)
+agree flag a _ c _ s (inr x) (inr y) =
+    comma.finish (λ _ h k. h k) (terminal.expect 32) (item flag) {c = c} {s = s}
+        x.2 (rw (move.skip {a = a} x.1.1 y.1.1) y.2)
+
+pub type-parameters : (flag : Bool) (a b : Parser) (r : Step) → Advance (links.type-parameters flag a b r)
+type-parameters flag a b r d child _ c s (node y other) =
+    agree flag a b c r s (plan true d child) (plan false y other)

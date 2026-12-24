@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, length, true, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Tree use Appended, Copied
+from Rattle.seedbed_typescript.specs.Forest use View, Means, Forest, add, empty, snoc, layout
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.CopyProof use Backward, result
+from Prim.Native.Nat use suc
+from native.List use get_or, get_elem?, get_elem?-eq-get_or
+from std.Option use some
+
+pub reindex : {before src after : List Node} {limit lo hi : ℕ} {v : View} →
+    Copied before src after limit → Means src lo hi v → hi ≤ limit →
+    Means after (length before + lo) (length before + hi) v
+reindex _ empty _ = empty
+reindex {before} {src} {after} copy (snoc {lo} {i} {n} {siblings} {children} hit room l u pre kids) bound =
+    let base = length before in
+    let row = record n { first = base + n.first } in
+    let pos : base + i < length after = grind only (copy.1, bound) in
+    let read : get_or src i n ≡ n = grind only (hit, get_elem?-eq-get_or src n room) in
+    let moved : get_elem? after (base + i) ≡ some row =
+        grind only (read, (copy.3 i n (grind only (bound))).1, get_elem?-eq-get_or after n pos) in
+    let tree : Means after (base + lo) (suc (base + i)) (add siblings n.kind n.start n.end children) =
+        snoc {n = row} moved pos (grind only (l)) (grind only (u))
+            (reindex copy pre (grind only (u, bound))) (reindex copy kids (grind only (bound))) in
+    grind only (tree)
+
+pub backward : {src : List Node} → Forest src 0 (length src) → Backward src
+backward {src} d i n room = (layout d i (get_or src i n) room (get_elem?-eq-get_or src n room)).0
+
+abbrev pub Exact : List Node → List Node → List Node → Bool → Type 0
+Exact before src after ok = (v : View) → Means src 0 (length src) v →
+    ok ≡ true × Grows before after × Means after (length before) (length after) v
+
+pub exact : {before src after : List Node} {ok : Bool} →
+    Appended before src after ok → Exact before src after ok
+exact {before} {src} {after} d v tree =
+    let success = (result d).2 (backward (v, tree)) in
+    let copy = d.0 success in
+    let moved : Means after (length before) (length after) v = grind only (copy.1, reindex copy tree (grind)) in
+    (success, (copy.2, (v, moved)), moved)

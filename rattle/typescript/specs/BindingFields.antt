@@ -1,0 +1,109 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod BindingFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, Emit, Step
+from Rattle.seedbed_typescript.specs.Goals use destructure, target, items, element
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant, branch
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, closed, field, finish
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.Slots use Token, Starts, next, token
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.Prediction use Bindable
+from Rattle.seedbed_typescript.specs.BindingRules cap use arrayMode, closer, EndPattern, simple, stopped, last-item,
+    opened, another, initialized, omitted
+
+pub data Element (s : List ℕ) (array : Bool) (i : ℕ) : ℕ → View → Type 0 where
+    hole : {j : ℕ} → array ≡ true → Token s i 28 j → Element s array i i (add nil 233 i i nil)
+    bound : {start stop : ℕ} {kids : View} → Starts s i start →
+        Element s array i stop (add nil 209 start stop kids)
+
+pub data Series (s : List ℕ) (array : Bool) (i start : ℕ) : Bool → ℕ → View → Type 0 where
+    begin : {j : ℕ} → Observed s i start j (cond array 23 19) → Series s array i start true j nil
+    snoc : {j l r : ℕ} {xs row : View} → Series s array i start true j xs →
+        Element s array j l row → Token s l 28 r → Series s array i start true r (join xs row)
+    last : {j l : ℕ} {xs row : View} → Series s array i start true j xs →
+        Element s array j l row → Series s array i start false l (join xs row)
+
+pub data Shape (s : List ℕ) (i start stop : ℕ) : View → Type 0 where
+    identifier : {k : ℕ} → Bindable k → Observed s i start stop k → Shape s i start stop (add nil 80 start stop nil)
+    pattern : {array comma : Bool} {j : ℕ} {kids : View} → Series s array i start comma j kids →
+        Token s j (cond array 24 20) stop → Shape s i start stop (add nil (cond array 208 207) start stop kids)
+
+abbrev Item : Bool → Parser → Parser → Type 0
+Item array p x = (v : View) × Element p.source.now array p.end x.end v × Output p x v
+
+pub item : {array : Bool} {p x : Parser} → Run (destructure (element array) p x (Ok tt)) →
+    Ready p → Item array p x
+item {p = p} (node (omitted arr comma end) _) cur =
+    (add nil 233 p.end p.end nil, rw end (hole arr (token p 28 (grind) cur.0 comma)),
+        grind only (end, branch 233 p.end p.end nil p.nodes, vacant p.nodes))
+item {array} {p} {x} (node (initialized {y = y} d init end) sub) cur =
+    let actual : Run (destructure (element array) p x (Ok tt)) = node (initialized d init end) sub in
+    let shape = closed p y x 209 end in
+    let t = field (λ k. k ≡ 209) p x cur.1 (run actual).0 shape.0 shape.1 in
+    (add nil 209 p.token.start x.end t.1.1, bound (next p cur.0), grind only (t.2, t.1.2, t.1.3))
+
+abbrev Rows : Bool → Parser → Parser → Type 0
+Rows comma a p = (v : View) × Series a.source.now (arrayMode a) a.end a.token.start comma p.end v ×
+    Output a p v × Ready p × a.source.now ≡ p.source.now
+
+series : {a p : Parser} → Run (destructure items a p (Ok tt)) → Ready a → Rows true a p
+series {a} (node (opened {q = q} pat _ op end) _) cur =
+    let seen = ordinary cur.0 (grind only (pat)) in
+    let first : Series a.source.now (arrayMode a) a.end a.token.start true a.token.end nil =
+        begin (grind only (pat, seen)) in
+    (nil, grind only (first, end, op.1), grind only (end, op.1, vacant a.nodes),
+        rw end (pass (enter a) q cur op), grind only (end, op.1))
+series {a} {p = b} (node (another {p = p} {x} _ _ _ sep _) sub) cur =
+    let pre = series (sub (destructure items a p (Ok tt)) (inl refl)) cur in
+    let child = sub (destructure (element (arrayMode a)) p x (Ok tt)) (inr refl) in
+    let row = item child pre.3 in
+    let move = run child in
+    let now = advance p x pre.3 move in
+    let comma = token x 28 (grind) now.0 sep.0 in
+    (join pre.0 row.0, snoc {l = x.end} pre.1 (rw pre.4 row.1) (grind only (comma, pre.4, (move.1 pre.3.0).3, sep.1.1)),
+        before a x b (merge a p x pre.2 row.2) sep.1, pass x b now sep.1,
+        grind only (pre.4, (move.1 pre.3.0).3, sep.1.1))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (v : View) × Shape a.source.now a.end a.token.start b.end v × Output a b v
+
+finish-pattern : (comma : Bool) (a x b : Parser) → Rows comma a x → EndPattern a x b (Ok tt) →
+    (v : View) × Shape a.source.now a.end a.token.start b.end v × Output a b v
+finish-pattern comma a x b pre end =
+    let k = cond (arrayMode a) 208 207 in
+    let final = record x { no_in = a.no_in } in
+    let brace = token x (closer a) (grind) pre.3.0 end.1.0 in
+    let rows = before a final end.0 {v = pre.0} pre.2 end.1.1 in
+    (add nil k a.token.start b.end pre.0,
+        pattern pre.1 (grind only (brace, pre.4, end.1.1.1, end.2)),
+        finish a end.0 (enter b) k rows end.2)
+
+pub derive : {a b : Parser} → Run (destructure target a b (Ok tt)) → Meaning a b
+derive {a} {b} (node (simple miss d) _) cur =
+    let h = d miss in
+    let visible : ¬ (a.token.kind ≡ 81) = λ k. absurd (grind only ((h.0 k).0)) in
+    let ordinary-name = h.2 visible (λ k. absurd (grind only ((h.1 k).0))) in
+    let id : Bindable a.token.kind = grind only (ordinary-name.0, visible, h.1) in
+    let op : Emit 80 a b = grind only (ordinary-name.1, visible) in
+    let seen = ordinary cur.0 (grind only (id)) in
+    (add nil 80 a.token.start b.end nil, identifier id (grind only (op.1, seen)),
+        grind only (op.1, leaf 80 a b op))
+derive {a} {b} (node (stopped {p = p} _ _ end) sub) cur =
+    finish-pattern true a p b (series (sub (destructure items a p (Ok tt)) refl) cur) end
+derive {a} {b} (node (last-item {p = p} {x} _ _ _ _ end) sub) cur =
+    let pre = series (sub (destructure items a p (Ok tt)) (inl refl)) cur in
+    let child = sub (destructure (element (arrayMode a)) p x (Ok tt)) (inr refl) in
+    let row = item child pre.3 in
+    let move = run child in
+    finish-pattern false a x b (join pre.0 row.0, last pre.1 (rw pre.4 row.1), merge a p x pre.2 row.2,
+        advance p x pre.3 move, grind only (pre.4, (move.1 pre.3.0).3)) end
+
+pub success : {a b : Parser} {r : Step} →
+    Run (destructure target a b r) → r ≡ Ok tt → Meaning a b
+success {r = Err _} _ ok _ = absurd (grind only (ok))
+success {r = Ok _} d _ cur = derive d cur

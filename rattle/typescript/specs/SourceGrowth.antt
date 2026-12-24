@@ -1,0 +1,62 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod SourceGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use skip, finish, emit, root
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, close
+from Rattle.seedbed_typescript.specs.Goals use seq, operand
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, Across, All, identity, compose
+use Rattle.seedbed_typescript.specs.SourceRules as s
+
+pub key : (cap : ℕ) (p q : Parser) → s.AttributeKey cap p q → Grows p q
+key cap p q d =
+    let name : Grows p d.0 = elim d.2 [
+      | inl h ↦ emit {a = p} {b = d.0} {k = 11} h.1
+      | inr h ↦ emit {a = p} {b = d.0} {k = 80} h.1
+    ] in
+    compose name (skip d.0 q d.3.1)
+
+delimiter : (cap : ℕ) (more : Bool) (x b : Parser) → s.Delimiter cap x more b → Grows x b
+delimiter _ _ x b (inl d) = skip x b d.2
+delimiter _ _ _ _ (inr d) = rw d.2 identity
+
+pub prefix : {cap : ℕ} {a : Parser} {more : Bool} {b : Parser} → (d : s.Prefix cap a more b) →
+    All (s.AttributeSteps cap d) → Grows a b
+prefix {a = a} {b = b} (s.first token) _ = skip a b token.1
+prefix {cap} {more = more} {b} (s.append {p} {q} {x} pre d _) next =
+    let prior = prefix pre (λ g n. next g (inl n)) in
+    let value = next (operand q x (Ok tt)) (inr refl) in
+    let row = close (mark p) 302 x in
+    let body = root {a = p} {b = x} {c = row} {k = 302} (compose (key cap p q d.0) value) refl in
+    compose (compose prior body) (delimiter cap more row b d.2)
+
+attrs : {cap : ℕ} {m : Mark} {a b : Parser} → (d : s.AttributeList cap m a b (Ok tt)) →
+    All (s.AttributeCalls cap d) → Across m a b
+attrs {m = m} {b = b} (s.closing {p} {q} d _ token end) next = λ xs start pre.
+    finish m 301 q b start (compose (compose pre (prefix d next)) (skip p q token.1)) end
+
+pub options : {cap : ℕ} {a b : Parser} → (d : s.Options cap a b (Ok tt)) →
+    All (s.OptionsCalls cap d) → Grows a b
+options {cap} {a} {b} (s.options-close {x} {y} {z} {more = more} head d sep token) next =
+    let key = head.1 in
+    let brace = skip a key.0 key.1.1 in
+    let name = skip key.0 head.0 (elim key.2 [ | inl h ↦ h.1 | inr h ↦ h.1.1 ]) in
+    let lead = compose (compose brace name) (skip head.0 x head.2.1) in
+    let list = attrs d next (track x) refl identity in
+    compose (compose lead list) (compose (delimiter cap more y z sep) (skip z b token.1))
+
+pub specifier : (cap : ℕ) (a b : Parser) → s.ModuleSpecifier cap a b (Ok tt) →
+    All (s.SourceExpression cap a b (Ok tt)) → Grows a b
+specifier _ a b d next =
+    let cases : (a.token.kind ≡ 11) ⊎ ¬ (a.token.kind ≡ 11) = grind in
+    elim cases [
+      | inl h ↦ emit {a = a} {b = b} {k = 11} (d.0 h).0
+      | inr h ↦ next (seq true a b (Ok tt)) (h, refl)
+    ]
+
+pub source : {cap : ℕ} {a b : Parser} → (d : s.ModuleSource cap a b (Ok tt)) →
+    All (s.SourceCalls cap d) → Grows a b
+source {cap} {a} {b} (s.standalone d _) next = specifier cap a b d next
+source {cap} {a} (s.attributed {p} {x} d _ eq token h) next =
+    let lead = specifier cap a p d (λ g n. next g (inl n)) in
+    compose lead (attrs h (λ g n. next g (inr n)) (track p) (rw eq refl) (skip p x token))

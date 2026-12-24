@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, eqb, length, Ok, inl, inr, refl
+mod PrimaryGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, take, revised
+from Rattle.seedbed_typescript.specs.RegexProof use bounds
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, Skip, Ident
+from Rattle.seedbed_typescript.specs.Goals use operand, property, chain, function, class, decorated-class, template
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, identity, wrap, compose
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use group
+from Rattle.seedbed_typescript.specs.AtomStart use closed
+use Rattle.seedbed_typescript.specs.ItemRules as i
+use Rattle.seedbed_typescript.specs.PrimaryRules as p
+
+pub ident : (a b : Parser) → Ident a b (Ok tt) → Grows a b
+ident a b d = emit {a = a} {b = b} {k = cond (eqb a.token.kind 81) 81 80} d.1
+
+element : {cap k : ℕ} {p b : Parser} → (d : i.Element cap k p b (Ok tt)) →
+    All (i.ElementCalls cap d) → Grows p b
+element {p = p} {b} (i.object _ _ _) next = next (property p b (Ok tt)) refl
+element {p = p} (i.hole _ _ _ end) _ =
+    rw end (wrap {n = record { kind = 233; first = length p.nodes; start = p.end; end = p.end }} identity refl)
+element {p = p} (i.spread {q} {x} _ _ _ token _ end) next =
+    root {a = p} {b = x} {k = 231} (compose (skip p q token) (next (operand q x (Ok tt)) refl)) end
+element {p = p} {b} (i.value _ _ _ _ _) next = next (operand p b (Ok tt)) refl
+
+opened : (use-in : Bool) (a b : Parser) → Skip (cond use-in (record a { no_in = false }) a) b → Grows a b
+opened true a b d = skip (record a { no_in = false }) b d
+opened false a b d = skip a b d
+
+prefix : {cap k : ℕ} {a b : Parser} → (d : i.Prefix cap k a b) → All (i.PrefixCalls cap d) → Grows a b
+prefix {k = k} {a} {b} (i.open-list _ d) _ = opened (eqb k 22) a b d
+prefix {b = b} (i.next-item {x = x} pre d comma _) next =
+    compose (compose (prefix pre (λ g n. next g (inl n))) (element d (λ g n. next g (inr n)))) (skip x b comma.1)
+
+pub items : {cap k : ℕ} {a b : Parser} → (d : i.Items cap k a b (Ok tt)) →
+    All (i.ListCalls cap d) → Grows a b
+items {a = a} {b} (i.ended {p} pre _ token) next =
+    compose (prefix pre next) (skip (record p { no_in = a.no_in }) b token.1)
+items {a = a} {b} (i.final-item {x = x} pre d _ token) next =
+    let body = compose (prefix pre (λ g n. next g (inl n))) (element d (λ g n. next g (inr n))) in
+    compose body (skip (record x { no_in = a.no_in }) b token.1)
+
+pub primary : {cap : ℕ} {ctor : Bool} {a b : Parser} → (deco : Bool) → (d : p.Primary cap ctor a b (Ok tt)) →
+    All (p.PrimaryCalls cap deco d) → Grows a b
+primary {a = a} {b} _ (p.literal _ d) _ = emit {a = a} {b = b} {k = a.token.kind} d
+primary {a = a} {b} _ (p.super _ d _) _ = emit {a = a} {b = b} {k = 108} d
+primary {a = a} _ (p.meta {p} {q} {x} _ _ l r id end) _ =
+    let pre = compose (skip a p l) (skip p q r) in
+    root {a = a} {b = x} {k = 237} (compose pre (emit {a = q} {b = x} {k = 80} id.1)) end
+primary {a = a} {b} _ (p.dynamic _ _ _ d) _ = emit {a = a} {b = b} {k = 102} d
+primary {a = a} {b} deco (p.construct {p} {x} _ _ token _ end) next =
+    let rhs = next (chain true false deco p x (Ok tt)) refl in
+    root {a = a} {b = x} {c = enter b} {k = 215} (compose (skip (enter a) p token) rhs) end
+primary {a = a} _ (p.group {p} {x} _ token d end) next =
+    root {a = a} {b = x} {k = 218} (compose (skip a p token) (group d next)) end
+primary {a = a} _ (p.collection {k} {x} _ d end) next = root {a = a} {b = x} {k = k} (items d next) end
+primary {a = a} {b} _ (p.function {p} _ d _ _) next =
+    next (function (mark a) true (eqb a.token.kind 134) false false p b (Ok tt)) refl (track a) refl (take 134 a p d)
+primary {a = a} {b} _ (p.decorated _ _ _) next = next (decorated-class a b (Ok tt)) refl
+primary {a = a} {b} _ (p.class _ _ _ _) next = next (class (mark a) true false (enter a) (enter b) (Ok tt)) refl (track a) refl identity
+primary {a = a} {b} _ (p.template _ _) next = next (template false a b (Ok tt)) refl
+primary {a = a} {b} _ (p.regex _ (closed {stop = j} pattern lt _ flags d)) _ =
+    let range = bounds pattern lt flags in
+    revised 14 a b record { kind = 14; start = a.token.start; end = j; code = 0; offset = 0 }
+        d (λ cur. (grind only (cur.0, range.0), range.1))
+primary {a = a} {b} _ (p.name _ d) _ = ident a b d

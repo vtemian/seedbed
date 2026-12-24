@@ -1,0 +1,146 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.CachedArgument use positional_arguments-eq_def, parse-args-eq_def
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.SeedbedPython.FunsPart001 use first_item, seq_extend
+from ml.SeedbedPython.FunsPart023 use parse-args, parse-kwargs
+from ml.SeedbedPython.FunsPart024 use positional_arguments, argument_item, trailing_keywords
+from ml.SeedbedPython.Types use Separated-comma_argument-con as tag
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ArgumentItem use Input as Arg
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Extend use Extend, code as vector
+from Rattle.seedbed_python.specs.FileTail use values, deref, empty, empty_eq
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, alt, prove
+from Rattle.seedbed_python.specs.KeywordChoice use Input as Kwargs, trailing
+from Rattle.seedbed_python.specs.KeywordGather use Pair, lists, Arguments
+from Rattle.seedbed_python.specs.OperandCursor use Rest
+from Rattle.seedbed_python.specs.Repeat use separated, Compare
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use matches, view, give, emit, followed
+from Rattle.seedbed_python.specs.Singletons use First
+from Rattle.seedbed_python.specs.SlashArguments use both
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, Passed, passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, Err, [], ◌⊎◌, inl, inr
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Hit : Type 0
+Hit = rt.parser-Hit (Nodes × Nodes)
+
+abbrev Found : Type 0
+Found = model.seedbed_python-parser-Hit Pair
+
+abbrev merge : model.Sequence → Maybe Found → model.Parser → Run (matches both)
+merge q v s = elim v [
+  | none ↦ give both lists (some record { value = (q.items, empty); end = q.end }) s
+  | some h ↦ bind ⦃cα = vector⦄ ⦃cβ = state_code (code (matches both))⦄
+      (seq_extend q.items (Vec-deref ⦃cT = word_code⦄ h.value.0))
+      (λ xs. give both lists (some record { value = (xs, h.value.1); end = h.end }) s)
+]
+
+abbrev Merged : Arguments → Seq → Option Hit → Type 0
+Merged r q None = r ≡ Ok (Some record { value = (q.items, []); end = q.end })
+Merged r q (Some z) = (xs : Nodes) × Extend q.items z.value.0 xs ×
+    (r ≡ Ok (Some record { value = (xs, z.value.1); end = z.end }))
+
+merged : (q : model.Sequence) (new : Parser) (r : Arguments) (v : Maybe Found) (s : model.Parser) →
+    new ≡ project.parser-Parser s → Merged r (project.parser-Sequence q) (view lists v) →
+    Agrees (matches both) (view lists) (merge q v s) r new
+merged q new r none s same h =
+    emit both lists (some record { value = (q.items, empty); end = q.end }) s new r
+        (h ∙ (λ j. Ok (Some record { value = (values q.items, empty_eq j); end = count q.end }))) same
+merged q new r (some z) s same h =
+    with_value vector values (matches both) (view lists) _ _ h.0 r new (h.1.1 q.items _ refl (deref z.value.0))
+        (λ xs eq. emit both lists (some record { value = (xs, z.value.1); end = z.end }) s new r
+            (h.2 ∙ (λ j. Ok (Some record { value = (eq j, values z.value.1); end = count z.end }))) same)
+
+abbrev finish : Bytes → Count → model.Sequence → model.Parser → Run (matches both)
+finish src b q s = attempt (matches both) (matches both) (merge q) (trailing_keywords src s q.end b)
+
+mod _ (f : ℕ) where
+  abbrev End : List ℕ → Parser → Parser → ℕ → Arguments → Seq → Type 0
+  End xs mid new d r q = (w : Arguments) × Claim both lists trailing_keywords (trailing f).1 xs mid new q.end d w ×
+      Outcome new new r (Merged r q) w
+
+  abbrev Next : List ℕ → Parser → Parser → ℕ → Arguments → Seq → Type 0
+  Next xs mid new d r q = End xs mid new d r q × (trailing f).1 xs mid q.end d
+
+  next : (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Arguments) (src : Bytes) (b : Count) →
+      xs ≡ source src → d ≡ count b → (q : model.Sequence) (s : model.Parser) → mid ≡ project.parser-Parser s →
+      Next xs mid new d r (project.parser-Sequence q) → Agrees (matches both) (view lists) (finish src b q s) r new
+  next xs mid new d r src b bytes budget q s same h = chain (matches both) (matches both) (merge q)
+      (view lists) (view lists) new new r (Merged r (project.parser-Sequence q)) (trailing_keywords src s q.end b)
+      h.0.0 (h.0.1 h.1 src s q.end b bytes same refl budget)
+      (passed new new r (Merged r (project.parser-Sequence q)) h.0.0 h.0.2) (merged q new r)
+
+  mod _ (x : Word) where
+    abbrev run : PairFnT Pair ⦃cT = both⦄
+    run src s p b = bind ⦃cα = model.Sequence-coded⦄ ⦃cβ = state_code (code (matches both))⦄ (first_item x p)
+        (λ q. attempt model.Sequence-coded (matches both) (finish src b) ((separated tag).1 src s b q))
+
+    abbrev Need : Domain
+    Need xs old i d = Rest tag (Arg f) xs old i d × ((q : Seq) (mid : Parser) (z : Seq) →
+        First (project.tree-NodeId x) i q → Compare (separated tag) xs old d q mid (Ok z) →
+        (trailing f).1 xs mid z.end d)
+
+    abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → Arguments → Type 0
+    Calls xs old new i d r = (q : Seq) × (mid : Parser) × (w : Answer) × First (project.tree-NodeId x) i q ×
+        (Rest tag (Arg f) xs old q.end d → Compare (separated tag) xs old d q mid w) ×
+        (((e : rt.error-ParseError) × (w ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+         ((z : Seq) × (w ≡ Ok z) × End xs mid new d r z))
+
+    pub rest_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Arguments) →
+        Calls xs old new i d r → Claim both lists run Need xs old new i d r
+    rest_model xs old new i d r h ready src s p b bytes same pos budget =
+        let seed = h.3.1 x p refl pos in
+        let child = h.4 (subst (λ j. Rest tag (Arg f) xs old j d) (λ j. (sym h.3.0 j).end) ready.0) in
+        let Q = Next xs h.1 new d r in
+        let pass = Passed Q r new h.1 in
+        let path : pass h.2 = elim h.5 [
+          | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+          | inr z ↦ subst pass (sym z.1) (z.2, ready.1 h.0 h.1 z.0 h.3
+              (subst (Compare (separated tag) xs old d h.0 h.1) z.1 child))
+        ] in
+        with_value model.Sequence-coded project.parser-Sequence (matches both) (view lists) _ _ h.0 r new seed
+            (λ q initial. chain model.Sequence-coded (matches both) (finish src b) project.parser-Sequence (view lists)
+                h.1 new r Q ((separated tag).1 src s b q) h.2 (child src s b q bytes same budget initial)
+                path (next xs h.1 new d r src b bytes budget))
+
+    abbrev rest : Plan both lists
+    rest = (run, Need, Calls, rest_model)
+
+  abbrev positional : Plan both lists
+  positional = followed both lists word_code project.tree-NodeId
+      (leaf word_code project.tree-NodeId argument_item (Arg f)) rest
+
+  abbrev plan : Plan both lists
+  plan = depth both lists (alt both lists positional_arguments positional.1 (leaf both lists parse-kwargs (Kwargs f)))
+
+  abbrev pub Input : Domain
+  Input = plan.1
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Arguments) where
+  abbrev pub Positional : Type 0
+  Positional = (f : ℕ) → Claim both lists positional_arguments (positional f).1 xs old new i d r
+
+  pub positional_model : ((f : ℕ) → (positional f).2 xs old new i d r) → Positional
+  positional_model h f = prove both lists positional_arguments (positional f)
+      (λ j src s p b. positional_arguments-eq_def src s p b j) xs old new i d r (h f)
+
+  abbrev pub Args : Type 0
+  Args = (f : ℕ) → Claim both lists parse-args (Input f) xs old new i d r
+
+  pub parse_args_model : ((f : ℕ) → (plan f).2 xs old new i d r) → Args
+  parse_args_model h f = prove both lists parse-args (plan f)
+      (λ j src s p b. parse-args-eq_def src s p b j) xs old new i d r (h f)

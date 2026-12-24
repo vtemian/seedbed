@@ -1,0 +1,137 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, true, false
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use add-list, closed-07836c1086ad as one, seedbed_python-parser-action-finish as finish
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Goal, Parser, Store, Nodes as Ids
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, Finish, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BatchFile use pair, body, found, project_pair, pick
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, hit, deref
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, Node
+from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SingleNode use Cases, select, read, scan
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Kind : Type 0
+Kind = (k : model.NodeList → model.NodeKind) × (make : rt.tree-NodeList → rt.tree-NodeKind) ×
+    ((x : model.NodeList) → make (project.tree-NodeList x) ≡ project.tree-NodeKind (k x))
+
+abbrev Item : Type 0
+Item = rt.parser-Hit Ids
+
+abbrev ListRule : Type 0
+ListRule = Bytes → model.Parser → Count → Count → Run lists
+
+mod _ (k : Kind) (stop : model.TokenKind) where
+  abbrev close : ℕ → ℕ → rt.tree-NodeList → Goal
+  close i j ids mid new r = Finish mid new (k.1 ids) i (j + 1) r
+
+  abbrev make : Count → Count → model.NodeList → model.Parser → Run match_code
+  make p e ids s = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} e one) (finish s (k.0 ids) p)
+
+  abbrev build : Count → model.Parser → Vec Word → Count → Run match_code
+  build p s v e = choose (state_code step_code) s e stop
+      (attempt model.NodeList-coded match_code (make p e) (add-list s (Vec-deref ⦃cT = word_code⦄ v))) (miss s)
+
+  abbrev End : Parser → Parser → ℕ → NativeStep → Ids → ℕ → Type 0
+  End mid new i r xs j = Cases mid new j (project.token-TokenKind stop) r (Store xs (close i j) mid new r)
+
+  pub end_model : (mid new : Parser) (i : ℕ) (r : NativeStep) (xs : Ids) (j : ℕ) → End mid new i r xs j →
+      (s : model.Parser) (p : Count) (v : Vec Word) (e : Count) → mid ≡ project.parser-Parser s →
+      i ≡ count p → xs ≡ values v → j ≡ count e → Agrees match_code hit (build p s v e) r new
+  unfolding Add Finish
+  end_model mid new i r xs j h s p v e same pos items at =
+      select mid new j (project.token-TokenKind stop) r _ h s e stop _ same at refl (λ calls seen.
+        let step = consume s e stop seen in
+        let a = calls.2 s (Vec-deref ⦃cT = word_code⦄ v) same (items ∙ deref v) in
+        chain model.NodeList-coded match_code (make p e) project.tree-NodeList hit calls.0 new r
+            (λ x. close i j x calls.0 new r) _ calls.1 a calls.3 (λ ids t final done.
+              let b = done t (k.0 ids) p step.0 final (k.2 ids) pos (ap (λ n. n + 1) at ∙ step.2) in
+              (b.0, follow index_code (state_code step_code) _ step.0 _ b.0 step.1 b.1, b.2)))
+
+  abbrev pub closing : Count → Vec Word → Node
+  closing p v = ((λ _ s e _. build p s v e), (λ _ _ _ _. Unit {0}),
+      (λ _ old new i _ r. (start : ℕ) × (ids : Ids) × (start ≡ count p) × (ids ≡ values v) ×
+          End old new start r ids i),
+      λ xs old new i d r h ready src s e b bytes same pos budget.
+          end_model old new h.0 r h.1 i h.4 s p v e same h.2 h.3 pos)
+
+  abbrev resume : Bool → Count → Count → Nodes → model.Parser → Run match_code
+  resume true p q v s = bind ⦃cα = pair⦄ ⦃cβ = state_code step_code⦄ (body q v) (λ a. build p s a.0 a.1)
+  resume false p q v s = elim v [
+    | none ↦ miss s
+    | some h ↦ build p s h.value h.end
+  ]
+
+  abbrev After : Bool → Parser → Parser → ℕ → NativeStep → Option Item → Type 0
+  After true mid new i r v =
+      (xs : Ids) × (j : ℕ) × (xs ≡ (found (i + 1) v).value) × (j ≡ (found (i + 1) v).end) × End mid new i r xs j
+  After false mid new i r None = Miss mid new r
+  After false mid new i r (Some z) = End mid new i r z.value z.end
+
+  pub complete : (empty : Bool) (mid new : Parser) (i : ℕ) (r : NativeStep) (p q : Count) →
+      i ≡ count p → i + 1 ≡ count q → (v : Nodes) (s : model.Parser) → mid ≡ project.parser-Parser s →
+      After empty mid new i r (view v) → Agrees match_code hit (resume empty p q v s) r new
+  complete true mid new i r p q pos start v s same a =
+      with_value pair project_pair match_code hit _ _ (a.0, a.1) r new
+          (pick (i + 1) q start v a.0 a.1 a.2 a.3)
+          (λ z eq. end_model mid new i r a.0 a.1 a.4 s p z.0 z.1 same pos (λ u. (eq u).0) (λ u. (eq u).1))
+  complete false mid new i r p q pos start none s same a = absent s new r (a.0, a.1 ∙ same)
+  complete false mid new i r p q pos start (some z) s same a =
+      end_model mid new i r _ _ a s p z.value z.end same pos refl refl
+
+  mod _ (empty : Bool) (start : model.TokenKind) (f : ListRule) (P : Domain) where
+    abbrev raw : Rule
+    raw src s p d = read s p start (λ q. attempt lists match_code (resume empty p q) (f src s q d))
+
+    abbrev Need : Domain
+    Need xs old i d = Has old.tokens i (project.token-TokenKind start) → P xs old (i + 1) d
+
+    abbrev Call : Evidence
+    Call xs old new i d r = (mid : Parser) × (v : Out) × Model vector values f xs old mid (i + 1) d v ×
+        (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+         ((m : Option Item) × (v ≡ Ok m) × After empty mid new i r m))
+
+    abbrev Branch : Evidence
+    Branch xs old new i d r = Need xs old i d →
+        Cases old new i (project.token-TokenKind start) r (Call xs old new i d r)
+
+    pub run : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        Branch xs old new i d r → Claim word_code project.tree-NodeId raw Need xs old new i d r
+    run xs old new i d r h ready src s p b bytes same pos budget =
+        scan old new i (project.token-TokenKind start) r (Call xs old new i d r) (h ready) s p start
+            (λ q. attempt lists match_code (resume empty p q) (f src s q b)) same pos refl (λ a q at.
+              let next = After empty a.0 new i r in
+              let pass = Passed next r new a.0 in
+              let ok : pass a.1 = elim a.3 [
+                | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+                | inr found ↦ subst pass (sym found.1) found.2
+              ] in
+              chain lists match_code (resume empty p q) view hit a.0 new r next (f src s q b) a.1
+                  (a.2 src s q b bytes same at budget) ok (complete empty a.0 new i r p q pos at))
+
+    abbrev pub display : Plan word_code project.tree-NodeId
+    display = (raw, Need, Branch, run)

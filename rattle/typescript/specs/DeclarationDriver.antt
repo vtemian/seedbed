@@ -1,0 +1,116 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, length, cond, eqb, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod DeclarationDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark,
+    parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, class, function
+from Rattle.seedbed_typescript.specs.DispatchRules cap use
+    NoDeclaration, ModuleKeyword, bad-modifiers, decl-type, decl-function, decl-class
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use TypeDeclaration, TypeDeclarationCalls
+from Rattle.seedbed_typescript.specs.DispatchAt cap use declared
+from Rattle.seedbed_typescript.specs.Routes cap use Body
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements, rejected
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
+from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variables
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.DeclarationCases cap use
+    Scanned, result, imported, exported, enumeration, variables, namespace, missing
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.ModifierDriver cap as modifiers
+use Rattle.seedbed_typescript.specs.VariableListDriver cap as lists
+
+abbrev pub Function : Mark → Bool → Bool → Bool → Bool → Parser → Type 0
+Function m expr async def exported a = (b : Parser) × (r : Step) × Run (function m expr async def exported a b r) ×
+    Done cap a b r × (r ≡ Ok tt → Root m (cond expr 219 263) b × length a.nodes < length b.nodes)
+
+abbrev pub Class : Mark → Bool → Bool → Parser → Type 0
+Class m expr exported a = (b : Parser) × (r : Step) × Run (class m expr exported a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Root m (cond expr 232 264) b × length a.nodes < length b.nodes)
+
+abbrev pub Typed : Mark → Parser → Type 0
+Typed m a = (b : Parser) × (r : Step) × (d : TypeDeclaration m a b r) ×
+    ((g : Goal) → Need (TypeDeclarationCalls d) g → Run g) × Done cap a b r ×
+    (r ≡ Ok tt → Root m (cond (eqb a.token.kind 156) 266 265) b × length a.nodes < length b.nodes)
+
+abbrev pub Functions : ℕ → Type 0
+Functions n = (m : Mark) (expr async def exported : Bool) (a : Parser) → Ready cap 1 a →
+    cost cap 6 a < n → Function m expr async def exported a
+
+abbrev pub Classes : ℕ → Type 0
+Classes n = (m : Mark) (expr exported : Bool) (a : Parser) → Ready cap 1 a →
+    cost cap 12 a < n → Class m expr exported a
+
+abbrev pub TypeStart : Parser → Type 0
+TypeStart a = (a.token.kind ≡ 120) ⊎ (a.token.kind ≡ 156)
+
+abbrev pub Types : ℕ → Type 0
+Types n = (m : Mark) (a : Parser) → TypeStart a → Ready cap 3 a → cost cap 12 a < n → Typed m a
+
+abbrev pub Additional : ℕ → Type 0
+Additional n = Chains n × Functions n × Classes n × Types n
+
+pub narrow : (n m : ℕ) → m ≤ n → Additional n → Additional m
+narrow n m le d =
+    (λ c h dec a cur lt. d.0 c h dec a cur (grind only (lt, le)),
+     λ mark expr async def exp a cur lt. d.1 mark expr async def exp a cur (grind only (lt, le)),
+     λ mark expr exp a cur lt. d.2 mark expr exp a cur (grind only (lt, le)),
+     λ mark a kw cur lt. d.3 mark a kw cur (grind only (lt, le)))
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = Below n × Variables n × Statements n × Additional n
+
+abbrev Choice : Parser → Type 0
+Choice p =
+    let k = p.token.kind in
+    Head p ⊎ ((k ≡ 162) ⊎ ModuleKeyword k) ⊎ (k ≡ 95) ⊎ (k ≡ 102) ⊎ (k ≡ 94) ⊎
+    (k ≡ 100) ⊎ (k ≡ 86) ⊎ TypeStart p ⊎ NoDeclaration p
+
+choose : (p : Parser) → Choice p
+choose p = grind
+
+branch : (a p : Parser) (f : Flags) → Scanned a p f → Inputs (cost cap 13 a) → Body declared a
+branch a p f pre inputs =
+    let depth = (pre.1.3 refl).0 in
+    let ready : Ready cap 1 p = (pre.2.0, grind only (pre.2.1)) in
+    let below : Below (cost cap 4 p) = λ q cur lt. inputs.0 q cur (grind only (lt, depth)) in
+    elim (choose p) [
+      | inl head ↦
+          let d = lists.total false p head ready (λ allow q cur lt. inputs.1 allow q cur (grind only (lt, depth))) in
+          variables a p f pre head d
+      | inr (inl ns) ↦ namespace a p f pre ns (λ q cur lt. inputs.2 q cur (grind only (lt, depth)))
+      | inr (inr (inl kw)) ↦ exported a p f pre kw below
+      | inr (inr (inr (inl kw))) ↦ imported a p f pre kw below
+      | inr (inr (inr (inr (inl kw)))) ↦ enumeration a p f pre kw below
+      | inr (inr (inr (inr (inr (inl kw))))) ↦
+          let d = inputs.3.1 (mark a) false f.asynchronous f.defaulted f.exported p ready (grind only (depth)) in
+          result a p d.0 d.1 263 (grind) (grind) pre.1 d.3 d.4
+              (node (decl-function (project pre.0) kw)
+                  (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq d.2 ]))
+      | inr (inr (inr (inr (inr (inr (inl kw)))))) ↦
+          let d = inputs.3.2 (mark a) false f.exported p ready (grind only (depth)) in
+          result a p d.0 d.1 264 (grind) (grind) pre.1 d.3 d.4
+              (node (decl-class (project pre.0) kw)
+                  (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq d.2 ]))
+      | inr (inr (inr (inr (inr (inr (inr (inl kw))))))) ↦
+          let d = inputs.3.3 (mark a) p kw (pre.2.0, grind only (pre.2.1)) (grind only (depth)) in
+          result a p d.0 d.1 (cond (eqb p.token.kind 156) 266 265) (grind only (kw)) (grind only (kw)) pre.1 d.4 d.5
+              (node (decl-type (project pre.0) kw d.2)
+                  (λ g h. elim h [ | inl eq ↦ rw eq pre.0 | inr k ↦ d.3 g k ]))
+      | inr (inr (inr (inr (inr (inr (inr (inr bad))))))) ↦ missing a p f pre bad
+    ]
+
+scanned : (a : Parser) → Ready cap 6 a → Inputs (cost cap 13 a) → modifiers.Answer false a → Body declared a
+scanned a cur inputs (b, Err e, bad, done) =
+    rejected declared a b e done (node (bad-modifiers (project bad)) (λ _ eq. rw eq bad))
+scanned a cur inputs (p, Ok f, d, done) =
+    branch a p f (d, done, frame.after a p cur done (grind only (cur.1))) inputs
+
+pub total : (a : Parser) → Ready cap 6 a → Inputs (cost cap 13 a) → Body declared a
+total a cur inputs =
+    let d = modifiers.total false a (cur.0, grind only (cur.1))
+        (λ ctor heritage deco p ready lt. inputs.3.0 ctor heritage deco p ready (grind only (lt))) in
+    scanned a cur inputs d

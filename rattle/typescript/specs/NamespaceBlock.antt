@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, length, refl, ◌<◌, ◌≤◌, ◌≡◌
+mod NamespaceBlock (cap : ℕ) where
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, enter
+from Rattle.seedbed_typescript.specs.NamespaceRules cap use
+    ModuleBody, module-open, module-error, module-stalled, module-close
+from Rattle.seedbed_typescript.specs.StatementRules cap use
+    closing, missing-open, missing-close, rejected, stalled
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, namespace-body
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, smaller
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.BlockDriver as blocks
+
+abbrev pub Answer : Mark → ℕ → Parser → Type 0
+Answer m k a = (b : Parser) × (r : Step) × Run (namespace-body m k a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Root m 268 b × length a.nodes < length b.nodes)
+
+unclose : (p q : Parser) → Done cap p (close (mark p) 242 q) (Ok tt) →
+    length p.nodes < length (close (mark p) 242 q).nodes → Done cap p q (Ok tt)
+unclose p q d added =
+    let le : length p.nodes ≤ length q.nodes = grind only (added, with_elements) in
+    let row = frame.append cap (mark p) 242 q in
+    ((d.0.0, d.0.1, le, d.0.3, λ i v lt.
+        let eq = row.0.4 i v (grind only (lt, le)) in
+        grind only (eq, d.0.4 i v lt), d.0.5, d.0.6, d.0.7), d.1, d.2, d.3)
+
+convert : (m : Mark) (k : ℕ) (a p : Parser) → ModuleBody k a p → Done cap (enter a) p (Ok tt) →
+    blocks.Answer cap p → Answer m k a
+convert m k a p head pre (b, Err e, node (missing-open d) _, done, _) =
+    let out = frame.nested cap a b (Err e) head.1.0.0 (frame.compose (enter a) p b pre done) in
+    (b, Err e, node (module-open head d) (λ _ h. absurd h), out.0, λ ok. absurd (grind only (ok)))
+convert m k a p head pre (b, Err e, node (missing-close prefix eof d) kids, done, _) =
+    let out = frame.nested cap a b (Err e) head.1.0.0 (frame.compose (enter a) p b pre done) in
+    (b, Err e, node (module-close head prefix (λ h. h.1 eof) d refl) kids, out.0, λ ok. absurd (grind only (ok)))
+convert m k a p head pre (b, Err e, node (rejected prefix more bad) kids, done, _) =
+    let out = frame.nested cap a b (Err e) head.1.0.0 (frame.compose (enter a) p b pre done) in
+    (b, Err e, node (module-error head prefix more bad) kids, out.0, λ ok. absurd (grind only (ok)))
+convert m k a p head pre (b, Err e, node (stalled prefix more d le eq) kids, done, _) =
+    let out = frame.nested cap a b (Err e) head.1.0.0 (frame.compose (enter a) p b pre done) in
+    (b, Err e, node (module-stalled head prefix more d le eq) kids, out.0, λ ok. absurd (grind only (ok)))
+convert m k a p head pre (b, Ok _, node (closing {c = q} prefix stop d eq) kids, done, built) =
+    let left = unclose p q (rw eq at done) (rw eq at (built refl).1) in
+    let x = close (mark p) 269 q in
+    let body = frame.wrap cap 269 p q (mark p) left in
+    let before = frame.compose (enter a) p x pre body in
+    let row = frame.append cap m 268 x in
+    let result = frame.wrap cap 268 (enter a) x m before in
+    let y = close m 268 x in
+    let out = frame.nested cap a y (Ok tt) head.1.0.0 result in
+    (frame.leave a y (Ok tt), Ok tt, node (module-close head prefix (λ h. h.0 stop) d out.1) kids,
+        out.0, λ _. (row.1, grind only (before.0.2, row.2)))
+
+pub total : (m : Mark) (k : ℕ) (a p : Parser) → ModuleBody k a p → Ready cap 1 a →
+    Done cap (enter a) p (Ok tt) → Statements (cost cap 0 a) → Answer m k a
+total m k a p head cur pre evaluate =
+    let start : Ready cap 0 (enter a) = (cur.0, grind only (cur.1)) in
+    let ready : Ready cap 0 p = frame.after (enter a) p start pre (grind only (cur.1)) in
+    let room = head.1.0.0 in
+    let depth = (pre.3 refl).0 in
+    let lt : cost cap 1 p < cost cap 0 a =
+        smaller {cap = cap} {parent = 0} {child = 1} a p
+            (grind only (room, depth)) (grind only (depth)) (grind) (grind only (depth)) in
+    convert m k a p head pre (blocks.total cap p ready (λ q ok _ _ lower. evaluate q ok (grind only (lower, lt))))

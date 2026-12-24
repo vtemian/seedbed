@@ -1,0 +1,107 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, refl, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, close
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, expect
+from Rattle.seedbed_typescript.specs.SuffixDecision use checked
+from Rattle.seedbed_typescript.specs.TypeLookahead use TypeStart
+from Rattle.seedbed_typescript.specs.TypeForms use TypeIndex, IndexCalls, array-type, bad-index, indexed
+from Rattle.seedbed_typescript.specs.SignatureRows use Children
+from Rattle.seedbed_typescript.specs.ReferenceOrigin use Parameter
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.RuleBudget use bound
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+from Rattle.seedbed_typescript.specs.Induction use agreement as unique-run
+from Rattle.seedbed_typescript.specs.ExpressionBudget use inputs
+from Rattle.seedbed_typescript.specs.TypeFormReplay use index
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.ConditionalAgreement as ty
+use Rattle.seedbed_typescript.specs.TypeSuffixProof as proof
+use Rattle.seedbed_typescript.specs.TypeSuffixDriver as driver
+use Rattle.seedbed_typescript.specs.TypeAgreement as fields
+
+abbrev pub Execution : ℕ → Mark → Parser → Parser → Step → Type 0
+Execution cap m a b r = (d : TypeIndex cap m a b r) × Children cap (IndexCalls cap d)
+
+abbrev pub End : Mark → ℕ → Parser → Parser → Step → Type 0
+End m k q b r = (x : Parser) × Expected ts.type_close q x r ×
+    b ≡ elim r [ | Ok _ ↦ close m k x | Err _ ↦ x ]
+
+pub data Meaning (cap : ℕ) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    array : {p b : Parser} {r : Step} → Expected ts.type_open a p (Ok tt) → ¬ (TypeStart p) →
+        End m ts.type_arrayNode p b r → Meaning cap m a b r
+    invalid : {p b : Parser} {e : Diagnostic} → Expected ts.type_open a p (Ok tt) → TypeStart p →
+        Parameter cap p b (Err e) → Meaning cap m a b (Err e)
+    access : {p q b : Parser} {r : Step} → Expected ts.type_open a p (Ok tt) → TypeStart p →
+        Parameter cap p q (Ok tt) → End m ts.type_indexNode q b r → Meaning cap m a b r
+
+pub forward : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → Execution cap m a b r → Meaning cap m a b r
+forward {a = a} {r = r} (array-type {p} {x} k s test right eq, _) =
+    let h = (checked {a = a} {answer = false} s).0 test in
+    array {p = p} ((expect {k = 23} {a = a} {b = p} {r = Ok tt}).0 (k, s))
+        (λ bad. absurd (grind only (h.1 bad))) (x, (expect {k = 24} {a = p} {b = x} {r = r}).0 right, eq)
+forward {cap} {a = a} (bad-index {p} k s test child, sub) =
+    invalid {p = p} ((expect {k = 23} {a = a} {b = p} {r = Ok tt}).0 (k, s))
+        (((checked {a = a} {answer = true} s).0 test).0 refl) (child, (ty.agreement cap).0 (sub _ refl))
+forward {cap} {a = a} {r = r} (indexed {p} {q} {x} k s test child right eq, sub) =
+    access {p = p} {q = q} ((expect {k = 23} {a = a} {b = p} {r = Ok tt}).0 (k, s))
+        (((checked {a = a} {answer = true} s).0 test).0 refl) (child, (ty.agreement cap).0 (sub _ refl))
+        (x, (expect {k = 24} {a = q} {b = x} {r = r}).0 right, eq)
+
+pub reverse : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → Meaning cap m a b r → Execution cap m a b r
+reverse {a = a} {r = r} (array {p} left n end) =
+    let d = (expect {k = 23} {a = a} {b = p} {r = Ok tt}).1 left in
+    (array-type {p = p} {x = end.0} d.0 d.1
+        ((checked {a = a} {answer = false} d.1).1 (λ eq. absurd (grind only (eq)), λ h. absurd (n h)))
+        ((expect {k = 24} {a = p} {b = end.0} {r = r}).1 end.1) end.2, λ _ h. absurd h)
+reverse {cap} {a = a} (invalid {p} left h v) =
+    let d = (expect {k = 23} {a = a} {b = p} {r = Ok tt}).1 left in
+    (bad-index d.0 d.1 ((checked {a = a} {answer = true} d.1).1 (λ _. h, λ _. refl)) v.0,
+        λ _ eq. rw eq ((ty.agreement cap).1 v.1))
+reverse {cap} {a = a} {r = r} (access {p} {q} left h v end) =
+    let d = (expect {k = 23} {a = a} {b = p} {r = Ok tt}).1 left in
+    (indexed {x = end.0} d.0 d.1 ((checked {a = a} {answer = true} d.1).1 (λ _. h, λ _. refl)) v.0
+        ((expect {k = 24} {a = q} {b = end.0} {r = r}).1 end.1) end.2,
+        λ _ eq. rw eq ((ty.agreement cap).1 v.1))
+
+pub agreement : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → (Execution cap m a b r ↔ Meaning cap m a b r)
+agreement = (forward, reverse)
+
+abbrev pub Spec : Mark → Parser → Rule
+Spec m a cap = Meaning cap m a
+
+unique : (m : Mark) (a : Parser) → Determined (Spec m a)
+unique m a cap b r d c s u =
+    let l = reverse d in
+    let other = reverse u in
+    proof.index cap m a b c r s (proof.plan cap true l.0 (λ g n. unique-run cap (l.1 g n)))
+        (proof.plan cap false other.0 other.1)
+
+move : (m : Mark) (a : Parser) → Replay (Spec m a)
+move m a cap hi b r d clear le =
+    let pre = reverse d in
+    let moved = index le clear pre.0 in
+    let back = (read moved.1).0 in
+    forward (moved.0, λ g n. run le (pre.1 g (back g n).0) (back g n).1)
+
+pub answer : (m : Mark) (a : Parser) (cap : ℕ) → a.token.kind ≡ ts.type_open → Ready cap 0 a → Answer (Spec m a) cap
+answer m a cap k cur =
+    let d = driver.index cap m a k cur (inputs cap (cost cap 2 a)).1.0.1 in
+    (d.0, d.1, forward (d.2.0, d.2.1), d.3.2)
+
+abbrev pub Result : ℕ → Mark → Parser → Parser → Step → Type 0
+Result cap m a b r = Verified (Spec m a) cap b r (Ready cap 0 a) × (r ≡ Ok tt → fields.Index cap m a b)
+
+pub result : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    a.token.kind ≡ ts.type_open → Execution cap m a b r → Result cap m a b r
+result {cap} {m} {a} k d =
+    (actual (Spec m a) (unique m a) (move m a) (forward d) (answer m a cap k),
+     λ ok. let v = rw ok at d in fields.bracket cap v.0 v.1)
+
+pub total : (m : Mark) (a : Parser) → a.token.kind ≡ ts.type_open → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec m a) (bound a) b r
+total m a k cur =
+    let d = answer m a (bound a) k (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec m a) (unique m a) (move m a) d.2 d.3)

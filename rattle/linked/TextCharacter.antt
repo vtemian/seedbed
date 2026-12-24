@@ -1,0 +1,201 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalar-c_max, UScalarTy-U8-con
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, inst_le_nat, Nat-dec_le, of_decide-eq_true
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
+    closed-fea9af04348d as right
+from ml.SeedbedPython.FunsPart023 use skip-text_character, skip_doubled_brace, skip-escape, character_end, byte_at,
+    is_line-end, is_text, line-end-error, doubles_braces, seedbed_python-lexer-interpolated_string-unterminated as unterminated
+from ml.SeedbedPython.Types use LexError, LexError-coded, LexError-unexpected_byte-con as unexpected,
+    seedbed_python-lexer-interpolated_string-Context as Context, seedbed_python-lexer-interpolated_string-Part as Part,
+    Part-text-con as text, Part-Field-con as field, Part-Spec-con as spec, Part-resumed_spec-con as resume,
+    Literal-text-con as literal
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Blanks as blanks
+use Rattle.seedbed_python.specs.NumberTail as scan
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt, byte_model, LineEnd, Matches
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.NumberTry use c, Answer as Scanned
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.Projection use lexer-interpolated_string-Context as context, error-LexError as error
+from Rattle.seedbed_python.specs.QuoteStart use add
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.StringLoop use Input, close, closed
+from Rattle.seedbed_python.specs.TextCursor use Native, pair, Op, Answer, done, keep, kept, flag, raise, fail,
+    Character, character
+from Rattle.seedbed_python.specs.TextEscape use choose, choose_eq, move, Escape, brace
+from Rattle.seedbed_python.specs.TextStops use Item, left, Double, doubling
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested
+from Rattle.seedbed_python.specs.TokenErrors use code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Ok, Err, length, [], ◌∷◌, eqb, cond, ◌&&◌, ◌⊎◌, inl, inr
+from native.List use get_or, get_elem?-eq-get_or
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev slash : Byte
+slash =
+    let limit : ℕ = UScalar-c_max UScalarTy-U8-con in
+    U8-of_nat 92 (record { out = of_decide-eq_true ((inst_le_nat).le 92 limit) (Nat-dec_le 92 limit) (λ _. true) })
+
+abbrev bad : Count → scan.Op
+bad p = returned ⦃cα = c⦄ (failure (unexpected p))
+
+abbrev check : Count → Byte → Byte → scan.Op
+check p y x = select c y (x ∷ []) (close p two) (bad p)
+
+abbrev read : Bytes → Count → Byte → scan.Op
+read src p y = bind ⦃cα = byte_code⦄ ⦃cβ = c⦄ (Slice-index_usize ⦃cα = byte_code⦄ src p) (check p y)
+
+abbrev look : Bytes → Count → Count → scan.Op
+look src p j = bind ⦃cα = byte_code⦄ ⦃cβ = c⦄ (byte_at src j) (read src p)
+
+abbrev test : Bytes → Count → scan.Op
+test src p = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add p one) (look src p)
+
+abbrev pub Doubled : List ℕ → ℕ → Item → blanks.Native → Type 0
+Doubled xs i a r = (src : Bytes) (p : Count) (x : Context) → xs ≡ source src → i ≡ count p → a ≡ context x →
+    Scanned (skip_doubled_brace src p x) r
+
+pub doubled_model : (xs : List ℕ) (i : ℕ) (a : Item) (r : blanks.Native) → i < length xs →
+    i + 2 ≤ 18446744073709551615 →
+    (((Double a.part × (get_or xs (i + 1) 0 ≡ get_or xs i 0)) × (r ≡ Ok (i + 2))) ⊎
+     ((¬ (Double a.part × (get_or xs (i + 1) 0 ≡ get_or xs i 0))) × (r ≡ Err (rt.UnexpectedByte i)))) →
+    Doubled xs i a r
+unfolding ByteAt
+doubled_model xs i a r inside small h src p x same pos key =
+    let j = plus p one (grind only (pos, small)) in
+    let y = byte_model xs (i + 1) (get_or xs (i + 1) 0) refl src j.0 same (grind only (pos, j.2)) in
+    let ys = same ∙ raw src in
+    let v = item byte_code byte src p (grind only (ys, pos, inside)) in
+    let value : get_or xs i 0 ≡ byte v.0 = grind only (v.2, ys, pos, get_elem?-eq-get_or xs 0 inside) in
+    let eq = advance index_code c _ j.0 (look src p) j.1 ∙ advance byte_code c _ y.0 (read src p) y.1 ∙
+        advance byte_code c _ v.0 (check p y.0) v.1 ∙ select_eq c y.0 (v.0 ∷ []) (close p two) (bad p) in
+    let t = doubling x x.part in
+    tested c (doubles_braces x) (test src p) (bad p) blanks.view r (Double a.part)
+        (t.0, t.1, grind only (t.2, key))
+        (λ ok. elim h [
+          | inl hit ↦
+              let z = closed p two r (grind only (pos, small)) (grind only (pos, hit.1)) in
+              (z.0, eq ∙ (grind only (hit.0.1, value, y.2, z.1)), z.2)
+          | inr miss ↦ (failure (unexpected p), eq ∙ (grind only (ok, miss.0, value, y.2)), grind only (pos, miss.1))
+        ])
+        (λ off. (failure (unexpected p), refl, grind only (pos, off, h)))
+
+abbrev Error : ℕ → Item → rt.error-LexError → Type 0
+Error i a e = ((a.part ≡ rt.lexer-interpolated_string-Part.Text) → e ≡ rt.UnexpectedByte a.opening) ×
+    ((¬ (a.part ≡ rt.lexer-interpolated_string-Part.Text)) → e ≡ rt.UnexpectedByte i)
+
+abbrev pub Line : ℕ → Item → rt.error-LexError → Type 0
+Line i a e = (p : Count) (x : Context) → i ≡ count p → a ≡ context x → Returns LexError-coded error (line-end-error p x) e
+
+abbrev reason : Count → Context → Bool → Run LexError-coded
+reason p x b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ (unterminated x)
+    (returned ⦃cα = LexError-coded⦄ (unexpected p))
+
+line : (p : Count) (x : Context) (t : Part) (e : rt.error-LexError) →
+    Error (count p) (context (record x { part = t })) e →
+    Returns LexError-coded error (line-end-error p (record x { part = t })) e
+line p x text e h = (unexpected x.opening, advance Bool-coded LexError-coded _ true (reason p x) refl, h.0 refl)
+line p x field e h = (unexpected p, advance Bool-coded LexError-coded _ false (reason p x) refl, h.1 (grind))
+line p x spec e h = (unexpected p, advance Bool-coded LexError-coded _ false (reason p x) refl, h.1 (grind))
+line p x resume e h = (unexpected p, advance Bool-coded LexError-coded _ false (reason p x) refl, h.1 (grind))
+
+pub line_error_model : (i : ℕ) (a : Item) (e : rt.error-LexError) → Error i a e → Line i a e
+line_error_model i a e h p x pos key = line p x x.part e (grind only (pos, key, h))
+
+abbrev ending : Count → Context → Op → Bool → Op
+ending p x rest b = choose b (choose x.triple rest (raise (line-end-error p x))) rest
+
+mod _ (src : Bytes) (p : Count) (x : Context) (b : Bool) where
+  abbrev plain : Op
+  plain = keep b (character_end src p literal)
+
+  abbrev other : Byte → Op
+  other v = bind ⦃cα = Bool-coded⦄ ⦃cβ = code pair⦄ (is_line-end v) (ending p x plain)
+
+  abbrev doubled : Op
+  doubled = keep false (skip_doubled_brace src p x)
+
+  abbrev start : Byte → Op
+  start v =
+      let rest = select (code pair) v (left ∷ right ∷ []) doubled
+          (select (code pair) v (slash ∷ []) (skip-escape src p x b) (other v)) in
+      select (code pair) v (right ∷ []) (choose b (move p one false) rest) rest
+
+  route : (v : Byte) (n : ℕ) → n ≡ byte v → start v ≡
+      cond (eqb n 125 && b) (move p one false) (cond (brace n) doubled
+          (cond (eqb n 92) (skip-escape src p x b) (other v)))
+  route v n value =
+      let u = select (code pair) v (slash ∷ []) (skip-escape src p x b) (other v) in
+      let rest = select (code pair) v (left ∷ right ∷ []) doubled u in
+      select_eq (code pair) v (right ∷ []) (choose b (move p one false) rest) rest ∙
+        (grind only (value, choose_eq b (move p one false) rest, select_eq (code pair) v (left ∷ right ∷ []) doubled u,
+            select_eq (code pair) v (slash ∷ []) (skip-escape src p x b) (other v)))
+
+abbrev Cases : List ℕ → ℕ → Item → Bool → Native → ℕ → Type 0
+Cases xs i a b r n =
+    (((eqb n 125 && b) ≡ true) × (r ≡ Ok (i + 1, false))) ⊎
+    (((eqb n 125 && b) ≡ false) ×
+     (((brace n ≡ true) × (v : blanks.Native) × Doubled xs i a v × (r ≡ flag false v)) ⊎
+      ((brace n ≡ false) × (((n ≡ 92) × Escape xs i a b r) ⊎
+       ((¬ (n ≡ 92)) × (t : Bool) × LineEnd n t ×
+        ((((t ≡ true) × (a.triple ≡ false)) × (e : rt.error-LexError) × Line i a e × (r ≡ Err e)) ⊎
+         ((¬ ((t ≡ true) × (a.triple ≡ false))) × Character xs i b r)))))))
+
+abbrev pub Skip : List ℕ → ℕ → Item → Bool → Native → Type 0
+Skip xs i a b r = (src : Bytes) (p : Count) (x : Context) → xs ≡ source src → i ≡ count p → a ≡ context x →
+    Answer (skip-text_character src p x b) r
+
+pub text_character_model : (xs : List ℕ) (i : ℕ) (a : Item) (b : Bool) (r : Native) (n : ℕ) →
+    Input xs i n → i + 1 ≤ 18446744073709551615 → Cases xs i a b r n → Skip xs i a b r
+unfolding Matches
+text_character_model xs i a b r n inside small h src p x same pos key =
+    let ys = same ∙ raw src in
+    let v = item byte_code byte src p (grind only (ys, pos, inside.0)) in
+    let value : n ≡ byte v.0 = grind only (ys, pos, v.2, inside.1) in
+    let u = plain src p x b in
+    let eq = advance byte_code (code pair) _ v.0 (start src p x b) v.1 ∙ route src p x b v.0 n value in
+    elim h [
+    | inl named ↦
+        let j = plus p one (grind only (pos, small)) in
+        let hit : skip-text_character src p x b ≡ move p one false = eq ∙ (grind only named.0) in
+        (success (j.0, false), hit ∙ advance index_code (code pair) _ j.0 (done false) j.1, grind only (named.1, pos, j.2))
+    | inr rest ↦ elim rest.1 [
+        | inl braces ↦
+            let z = kept false _ braces.1 r (braces.2 src p x same pos key) braces.3 in
+            let hit : skip-text_character src p x b ≡ doubled src p x b = eq ∙ (grind only (rest.0, braces.0)) in
+            (z.0, hit ∙ z.1, z.2)
+        | inr more ↦ elim more.1 [
+            | inl escaped ↦
+                let z = escaped.1 src p x same pos key in
+                let hit : skip-text_character src p x b ≡ skip-escape src p x b = eq ∙ (grind only escaped.0) in
+                (z.0, hit ∙ z.1, z.2)
+            | inr last ↦
+                let hit : skip-text_character src p x b ≡ other src p x b v.0 = eq ∙ (grind only (rest.0, more.0, last.0)) in
+                let t = last.2 v.0 value in
+                let test = hit ∙ advance Bool-coded (code pair) _ t.0 (ending p x u) t.1 ∙
+                    choose_eq t.0 (choose x.triple u (raise (line-end-error p x))) u in
+                let triple = choose_eq x.triple u (raise (line-end-error p x)) in
+                elim last.3 [
+                | inl err ↦
+                    let e = err.2 p x pos key in
+                    let path : skip-text_character src p x b ≡ raise (line-end-error p x) =
+                        test ∙ (grind only (triple, key, t.2, err.0)) in
+                    (failure e.0, path ∙ advance LexError-coded (code pair) _ e.0 fail e.1, err.3 ∙ ap Err e.2)
+                | inr normal ↦
+                    let z = character src p xs i b r same pos inside.0 normal.1 in
+                    let path : skip-text_character src p x b ≡ u = test ∙ (grind only (triple, key, t.2, normal.0)) in
+                    (z.0, path ∙ z.1, z.2)
+                ]
+            ]
+        ]
+    ]

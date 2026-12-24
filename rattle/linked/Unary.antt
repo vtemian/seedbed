@@ -1,0 +1,181 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Proofs.Parser.Factor use unary-eq_def, factor-raw-eq_def, parse-factor-eq_def
+from ml.Proofs.Parser.Inversion use inversion-raw-eq_def, parse-inversion-eq_def
+from ml.SeedbedPython.FunsPart001 use unary_token, unary-operator, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart024 use factor-raw, parse-factor, inversion-raw, parse-inversion, parse-comparison
+from ml.SeedbedPython.Types use Unary, Unary-Not-con as neg, Unary-plus-con as plus, Unary-minus-con as minus,
+    Unary-invert-con as inv
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Cases use Model-unary_token, Model-unary_operator
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Depth, descend, down, Call, wrap, apply_call, Act, Post, Good, Outcome
+from Rattle.seedbed_python.specs.ComparisonEntry use Enabled
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Claim, leaf, prove
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Steps use with_value
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.UnaryPlans use Stage, Need, use_op, arm, roll, signs
+from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-expression-Unary
+
+abbrev child : Tag → Rule
+child rt.parser-expression-Unary.Not = parse-inversion
+child _ = parse-factor
+
+abbrev pub inversion : Stage
+inversion P = arm neg P (leaf word_code project.tree-NodeId parse-comparison Enabled)
+
+abbrev stage : Tag → Stage
+stage rt.parser-expression-Unary.Not = inversion
+stage _ = signs
+
+abbrev pub Loop : Stage → Rule → Evidence
+Loop g op xs old new i d r = (f : ℕ) → roll g f xs old i d → Exact op xs old new i d r
+
+abbrev pub Raw : Stage → Rule → Evidence
+Raw g op xs old new i d r = (f : ℕ) → (g (roll g f)).1 xs old i d → Exact op xs old new i d r
+
+abbrev build : Unary → Count → Act
+build w p s z = bind ⦃cα = model.UnaryOperator-coded⦄ ⦃cβ = state_code step_code⦄ (unary-operator w)
+    (λ op. finish s (model.NodeKind-Expr-con (model.Expr-unary_op-con op z.value)) p z.end)
+
+abbrev Tail : Tag → ℕ → Parser → NativeStep → Post
+Tail tag i new r mid z = (op : rt.tree-UnaryOperator) × Model-unary_operator tag op ×
+    Finish mid new (rt.tree-NodeKind.Expr (rt.tree-Expr.UnaryOp op z.value)) i z.end r
+
+good : (w : Unary) (tag : Tag) (p : Count) (i : ℕ) (new : Parser) (r : NativeStep) →
+    tag ≡ project.parser-expression-Unary w → i ≡ count p → Good (build w p) (Tail tag i new r) new r
+unfolding Finish
+good w tag p i new r name pos mid s z same h =
+    let kind = λ (op : model.UnaryOperator). model.NodeKind-Expr-con (model.Expr-unary_op-con op z.value) in
+    with_value model.UnaryOperator-coded project.tree-UnaryOperator match_code hit (unary-operator w)
+        (λ op. finish s (kind op) p z.end) h.0 r new (h.1 w name)
+        (λ op eq. h.2 s (kind op) p z.end same
+            (λ j. rt.tree-NodeKind.Expr (rt.tree-Expr.UnaryOp (eq j) (project.tree-NodeId z.value))) pos refl)
+
+abbrev body : Unary → Rule
+body w src s p d = bind ⦃cα = model.TokenKind-coded⦄ ⦃cβ = state_code step_code⦄ (unary_token w)
+    (λ k. read s p k (λ j. wrap (child (project.parser-expression-Unary w)) (build w p) src s j d))
+
+expand : (w : Unary) → use_op w ≡ descend (body w)
+expand neg = λ j src s p d. unary-eq_def src s p d neg j
+expand plus = λ j src s p d. unary-eq_def src s p d plus j
+expand minus = λ j src s p d. unary-eq_def src s p d minus j
+expand inv = λ j src s p d. unary-eq_def src s p d inv j
+
+abbrev pub Prefix : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Prefix xs old new i d tag r = (f : ℕ) → (w : Unary) → tag ≡ project.parser-expression-Unary w →
+    Claim word_code project.tree-NodeId (use_op w) (Need (roll (stage tag) f) tag) xs old new i d r
+
+abbrev Offer : Stage → Rule → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Offer g op xs old mid i d v = (t : Parser) × (x : NativeStep) × Loop g op xs old t i d x × (mid ≡ t) × (v ≡ x)
+
+abbrev Chosen : Tag → Evidence
+Chosen tag xs old mid i d v =
+    ((tag ≡ rt.parser-expression-Unary.Not) × Offer inversion parse-inversion xs old mid i d v) ⊎
+    ((¬ (tag ≡ rt.parser-expression-Unary.Not)) × Offer signs parse-factor xs old mid i d v)
+
+select : (tag : Tag) (xs : List ℕ) (old mid : Parser) (i d : ℕ) (v : NativeStep) →
+    Chosen tag xs old mid i d v → Loop (stage tag) (child tag) xs old mid i d v
+select tag xs old mid i d v h =
+    let offer : Offer (stage tag) (child tag) xs old mid i d v = elim h [
+      | inl a ↦ subst (λ u. Offer (stage u) (child u) xs old mid i d v) (sym a.0) a.1
+      | inr b ↦ (elim tag as (λ u. ¬ (u ≡ rt.parser-expression-Unary.Not) →
+          Offer (stage u) (child u) xs old mid i d v) [
+          | rt.parser-expression-Unary.Not ↦ λ bad. absurd (bad refl)
+          | rt.parser-expression-Unary.Plus ↦ λ _. b.1
+          | rt.parser-expression-Unary.Minus ↦ λ _. b.1
+          | rt.parser-expression-Unary.Invert ↦ λ _. b.1
+        ]) b.0
+    ] in
+    coe 1 0 (j. Loop (stage tag) (child tag) xs old (offer.3 j) i d (offer.4 j)) offer.2
+
+abbrev Branch : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Branch xs old new i n tag r = (mid : Parser) × (v : NativeStep) ×
+    Chosen tag xs old mid (i + 1) n v × Outcome (Tail tag i new r) mid new r v
+
+abbrev Body : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Body xs old new i n tag r = (k : rt.token-TokenKind) × Model-unary_token tag k ×
+    Cases old new i k r (Branch xs old new i n tag r)
+
+pub unary_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (tag : Tag) (r : NativeStep) →
+    Depth old new i d r (λ n. Body xs old new i n tag r) → Prefix xs old new i d tag r
+unary_model xs old new i d tag r h f w name allowed =
+    subst (λ op. Exact op xs old new i d r) (sym (expand w))
+      (down (body w) xs old new i d r (λ n. (n + 1 ≡ d) × Body xs old new i n tag r)
+        (h.0, λ pos. let a = h.1 pos in (a.0, a.1, (a.1, a.2)))
+        (λ n facts src s p b bytes same pos budget.
+          let a = facts.1 in
+          let c = child (project.parser-expression-Unary w) in
+          let act = build w p in
+          let run = λ (j : Count). wrap c act src s j b in
+          let P = λ (t : Tag). Call (child t) xs old new (i + 1) n r (Tail tag i new r) in
+          let calls : Cases old new i a.0 r (P tag) = elim a.2 [
+            | inl yes_hit ↦ let z = yes_hit.1 in
+                inl (yes_hit.0, (z.0, z.1, select tag xs old z.0 (i + 1) n z.1 z.2 f
+                    (allowed n facts.0 a.0 a.1 yes_hit.0), z.3))
+            | inr stop ↦ inr stop
+          ] in
+          with_value model.TokenKind-coded project.token-TokenKind match_code hit (unary_token w)
+            (λ k. read s p k run) a.0 r new (a.1 w name)
+            (λ k eq. scan old new i a.0 r (P (project.parser-expression-Unary w))
+              (subst (λ t. Cases old new i a.0 r (P t)) name calls)
+              s p k run same pos eq (λ call j start. apply_call c act (Tail tag i new r) xs old new (i + 1) n r
+                  call (good w tag p i new r name pos) src s j b bytes same start budget))))
+
+abbrev pub Signs : Evidence
+Signs = Raw signs factor-raw
+
+abbrev pub Invert : Evidence
+Invert = Raw inversion inversion-raw
+
+pub signs_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((f : ℕ) → (signs (roll signs f)).2 xs old new i d r) → Signs xs old new i d r
+signs_model xs old new i d r h f =
+    prove word_code project.tree-NodeId factor-raw (signs (roll signs f))
+        (λ j src s p b. factor-raw-eq_def src s p b j) xs old new i d r (h f)
+
+pub invert_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((f : ℕ) → (inversion (roll inversion f)).2 xs old new i d r) → Invert xs old new i d r
+invert_model xs old new i d r h f =
+    prove word_code project.tree-NodeId inversion-raw (inversion (roll inversion f))
+        (λ j src s p b. inversion-raw-eq_def src s p b j) xs old new i d r (h f)
+
+entry : (g : Stage) (op raw : Rule) → op ≡ descend raw →
+    (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Raw g raw xs old new i n r) → Loop g op xs old new i d r
+entry g op raw eq xs old new i d r h zero exhausted =
+    subst (λ k. Exact k xs old new i d r) (sym eq)
+      (down raw xs old new i d r (λ n. ⊥) (h.0, λ pos. absurd (grind only (exhausted, pos)))
+        (λ n a. absurd a))
+entry g op raw eq xs old new i d r h (suc f) ready =
+    subst (λ k. Exact k xs old new i d r) (sym eq)
+      (down raw xs old new i d r (λ n. (n + 1 ≡ d) × Raw g raw xs old new i n r)
+        (h.0, λ pos. let a = h.1 pos in (a.0, a.1, (a.1, a.2)))
+        (λ n a. a.1 f (ready n a.0)))
+
+abbrev pub Factor : Evidence
+Factor = Loop signs parse-factor
+
+abbrev pub Not : Evidence
+Not = Loop inversion parse-inversion
+
+pub factor_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Signs xs old new i n r) → Factor xs old new i d r
+factor_model = entry signs parse-factor factor-raw (λ j src s p d. parse-factor-eq_def src s p d j)
+
+pub inversion_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Invert xs old new i n r) → Not xs old new i d r
+inversion_model = entry inversion parse-inversion inversion-raw (λ j src s p d. parse-inversion-eq_def src s p d j)

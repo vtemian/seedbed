@@ -1,0 +1,63 @@
+from RattleGenerated.Prelude use ℕ, Bool, eqb, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod MemberGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, take, finish, semi
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Goals use class-member, modifiers, method, field, property-name, block, annotation, initialize
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, identity, compose
+from Rattle.seedbed_typescript.specs.MethodGrowth enabled use index
+from Rattle.seedbed_typescript.specs.HeaderRules use context, restore
+use Rattle.seedbed_typescript.specs.ClassElements as c
+use Rattle.seedbed_typescript.specs.MemberRules as u
+
+end-field : (cap k pos : ℕ) (typed init : Bool) (a b : Parser) →
+    c.FieldEnd cap k pos typed init a b (Ok tt) → Grows a b
+end-field _ _ _ _ _ a b d =
+    let h = d.2 (λ v. absurd (grind only ((d.0 v).1))) (λ v. absurd (grind only ((d.1 v).1))) in
+    semi a b (h.2 (grind only (h.0, h.1)))
+
+pub field-step : {cap : ℕ} {m : Mark} {k pos : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    GoalStep cap (field m k pos opt a b r)
+field-step {r = Err _} _ _ = tt
+field-step {cap} {m} {k} {pos} {opt} {a} {b} {r = Ok _} (c.field-result {p} {x} {y} {z} d _ _ h end) next = λ xs first pre.
+    let allow = opt ≡ false × a.line ≡ false in
+    let cases : allow ⊎ ¬ allow = grind in
+    let token : Grows a p = elim cases [
+      | inl v ↦ take 54 a p (d.0 v)
+      | inr v ↦ rw (d.1 v) identity
+    ] in
+    let ty = next (annotation true false p x (Ok tt)) (inl refl) in
+    let value = next (initialize (c.fieldContext cap x) y (Ok tt)) (inr refl) in
+    let term = end-field cap k pos (eqb p.token.kind 59) (eqb x.token.kind 64) (c.afterValue cap x y) z h in
+    finish m 173 z b first (compose (compose (compose pre token) ty) (compose value term)) end
+
+pub member : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (class-member a b r)
+member {r = Err _} _ _ = tt
+member {a = a} {r = Ok _} (u.semicolon {p} _ _ token end) _ = root {a = a} {b = p} {k = 241} (skip a p token) end
+member {cap} {a} {r = Ok _} (u.static-block {async} {p} {q} {x} _ _ token _ end) next =
+    let mods = next (modifiers true a p (Ok async)) (inl refl) in
+    let body = next (block (context cap true false q) x (Ok tt)) (inr refl) in
+    root {a = a} {b = restore cap q x} {k = 176} (compose (compose mods (skip p q token)) body) end
+member {a = a} {r = Ok _} (u.index {async} {p} _ _ d) next =
+    let mods = next (modifiers true a p (Ok async)) (inl refl) in
+    index d (λ g n. next g (inr n)) (track a) refl mods
+member {a = a} {b} {r = Ok _} (u.accessor {async} {p} {q} {x} {k = k} d ne _ _) next =
+    let mods = next (modifiers true a p (Ok async)) (inl refl) in
+    let name = next (property-name q x (Ok tt)) (inr (inl refl)) in
+    let pre = compose (compose mods (skip p q (d.2.3 ne))) name in
+    next (method (mark a) k false false false false x b (Ok tt)) (inr (inr refl)) (track a) refl pre
+member {a = a} {b} {r = Ok _} (u.constructor {async} {p} {q} {x} d _ token _) next =
+    let mods = next (modifiers true a p (Ok async)) (inl refl) in
+    let pre = compose (compose mods (take 42 p q d.2)) (skip q x token) in
+    next (method (mark a) 177 false false false false x b (Ok tt)) (inr refl) (track a) refl pre
+member {a = a} {b} {r = Ok _} (u.method {async} {gen} {p = p} {q} {x} {y} d key _ _) next =
+    let mods = next (modifiers true a p (Ok async)) (inl refl) in
+    let name = next (property-name q x (Ok tt)) (inr (inl refl)) in
+    let pre = compose (compose mods (take 42 p q d.2)) (compose name (take 58 x y key.3)) in
+    next (method (mark a) 175 async gen false false y b (Ok tt)) (inr (inr refl)) (track a) refl pre
+member {a = a} {b} {r = Ok _} (u.field {async} {opt = opt} {p} {q} {x} {y} d key _ _) next =
+    let mods = next (modifiers true a p (Ok async)) (inl refl) in
+    let name = next (property-name q x (Ok tt)) (inr (inl refl)) in
+    let pre = compose (compose mods (take 42 p q d.2)) (compose name (take 58 x y key.3)) in
+    next (field (mark a) q.token.kind q.token.start opt y b (Ok tt)) (inr (inr refl)) (track a) refl pre

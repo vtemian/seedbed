@@ -1,0 +1,73 @@
+from RattleGenerated.Prelude use ℕ, Bool
+mod BindingBudget (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Goals use destructure, target, element, binding-variable, variables,
+    initialize, property-name, property, export-statement, import-statement, namespace-body
+from Rattle.seedbed_typescript.specs.RuleBudget use Result, stable
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.ExpressionBudget cap use inputs
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+use Rattle.seedbed_typescript.specs.BindingDriver cap as binding
+use Rattle.seedbed_typescript.specs.BindingElementDriver cap as elements
+use Rattle.seedbed_typescript.specs.VariableDriver cap as variable
+use Rattle.seedbed_typescript.specs.VariableListDriver cap as lists
+use Rattle.seedbed_typescript.specs.PropertyDriver cap as prop
+use Rattle.seedbed_typescript.specs.ObjectDriver cap as object
+use Rattle.seedbed_typescript.specs.ExportDriver cap as exports
+use Rattle.seedbed_typescript.specs.ImportDriver cap as imports
+use Rattle.seedbed_typescript.specs.NamespaceDriver cap as modules
+
+pub name : (a : Parser) → Ready cap 1 a → Result cap (destructure target) a
+name a cur =
+    let d = binding.total a cur (inputs (cost cap 0 a)).1.0.0 in
+    (d.0, d.1, stable d.2.0 d.3.2)
+
+pub item : (array : Bool) (a : Parser) → Ready cap 1 a → Result cap (destructure (element array)) a
+item array a cur =
+    let n = cost cap 4 a in
+    let below = (inputs n).1.0.0 in
+    let d = elements.total array a cur below (binding.targets n below) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub declarator : (allow : Bool) (a : Parser) → Ready cap 1 a → Result cap (binding-variable allow) a
+declarator allow a cur =
+    let pre = (inputs (cost cap 3 a)).1.0 in
+    let d = variable.total allow a cur pre.0 pre.1 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub list : (loop : Bool) (a : Parser) → Head a → Ready cap 1 a → Result cap (variables loop) a
+list loop a head cur =
+    let n = cost cap 4 a in
+    let pre = (inputs n).1.0 in
+    let d = lists.total loop a head cur (variable.variables n pre.0 pre.1) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub initializer : (a : Parser) → Ready cap 0 a → Result cap initialize a
+initializer a cur =
+    let d = prop.initializer a cur (inputs (cost cap 1 a)).1.0.0 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub key : (a : Parser) → Ready cap 0 a → Result cap property-name a
+key a cur =
+    let d = prop.name a cur (inputs (cost cap 3 a)).1.0.0 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub member : (a : Parser) → Ready cap 6 a → Result cap property a
+member a cur =
+    let d = object.total a cur (inputs (cost cap 6 a)) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub exported : (m : Mark) (a : Parser) → Ready cap 6 a → Result cap (export-statement m) a
+exported m a cur =
+    let d = exports.total m a cur (inputs (cost cap 4 a)).1.0.0 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub imported : (m : Mark) (a : Parser) → Ready cap 6 a → Result cap (import-statement m) a
+imported m a cur =
+    let d = imports.total m a cur (inputs (cost cap 4 a)).1.0.0 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub module-body : (m : Mark) (k : ℕ) (a : Parser) → modules.Kind k a → Ready cap 1 a → Result cap (namespace-body m k) a
+module-body m k a head cur =
+    let d = modules.total m k a head cur (inputs (cost cap 0 a)).0 in
+    (d.0, d.1, stable d.2 d.3.2)

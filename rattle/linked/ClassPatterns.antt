@@ -1,0 +1,163 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use false
+from ml.Proofs.Parser.LiteralPatternTotal use class_without_arguments-eq_def, class_positional-eq_def,
+    class_keywords-eq_def, class_positional_keywords-eq_def
+from ml.Proofs.Parser.TotalB use parse_class_pattern-eq_def
+from ml.SeedbedPython.FunsPart001 use class_node, no_arguments, empty-pairs, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use class_head, parse_positional_patterns, parse-keyword-patterns,
+    class_without_arguments, class_positional, class_keywords, class_positional_keywords, parse_class_pattern
+from ml.SeedbedPython.Types use TokenKind-rpar-con as right, TokenKind-comma-con as comma,
+    seedbed_python-parser-pattern-ClassArguments-coded as args, PairItem-Keyword-con as keyword
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, follow
+from Rattle.seedbed_python.specs.ArgumentValues use Keys, NativeKeys, keys, code as both, Empty, Pattern
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.CommaLists use plan as lists
+from Rattle.seedbed_python.specs.CommaLoop use positional_at
+from Rattle.seedbed_python.specs.EdgeRules use class_head-plan
+from Rattle.seedbed_python.specs.Extend use code as nodes
+from Rattle.seedbed_python.specs.FileTail use values, empty, hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, alt, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PatternClass use Class, Args
+from Rattle.seedbed_python.specs.PatternEnd use Node, trailing
+from Rattle.seedbed_python.specs.PatternGather use Input as Pairs
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, followed, prefix
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.Steps use Run, with_value
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose
+from RattleGenerated.Prelude use List
+from std.Path use ap, refl, ◌∙◌
+
+abbrev head : (Count → Word → Node) → Node
+head k = capture word_code project.tree-NodeId (λ p. followed word_code project.tree-NodeId word_code
+    project.tree-NodeId (leaf word_code project.tree-NodeId class_head class_head-plan.1) (k p))
+
+abbrev patterns : Domain → (Vec Word → Node) → Node
+patterns C = followed word_code project.tree-NodeId nodes values
+    (leaf nodes values parse_positional_patterns (lists (positional_at C) false).1)
+
+mod _ (p : Count) (x : Word) where
+  abbrev save : Parser → Parser → ℕ → Args → NativeStep → Type 0
+  save old new j = Class old new (count p) j (project.tree-NodeId x)
+
+  abbrev blank : Node
+  blank = ((λ _ s e _. bind ⦃cα = args⦄ ⦃cβ = state_code step_code⦄ no_arguments (class_node s p e x)),
+      (λ _ _ _ _. Unit {0}), (λ _ old new i _ r. (a : Args) × Pattern a × save old new i a r),
+      λ xs old new i d r h ready src s e b bytes same pos budget.
+        with_value args project.parser-pattern-ClassArguments match_code hit no_arguments (class_node s p e x)
+            h.0 r new h.1 (λ a eq. h.2 s p e x a same refl pos refl eq))
+
+  mod _ (v : Vec Word) where
+    abbrev store : Keys → Node
+    store ks = ((λ _ s e _. class_node s p e x (record { patterns = v; keywords = ks })),
+        (λ _ _ _ _. Unit {0}),
+        (λ _ old new i _ r. save old new i (record { patterns = values v; keywords = keys ks }) r),
+        λ xs old new i d r h ready src s e b bytes same pos budget.
+          h s p e x (record { patterns = v; keywords = ks }) same refl pos refl refl)
+
+    abbrev named : Domain → Node
+    named C = followed word_code project.tree-NodeId both keys
+        (leaf both keys parse-keyword-patterns (Pairs C keyword))
+        (λ ks. trailing (prefix word_code project.tree-NodeId right (store ks)))
+
+    abbrev finish : model.Parser → Count → Keys → Run match_code
+    finish s q ks = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+        (UScalar-add {ty = UScalarTy-Usize-con} q one)
+        (λ e. class_node s p e x (record { patterns = v; keywords = ks }))
+
+    abbrev build : model.Parser → Count → Run match_code
+    build s q = bind ⦃cα = both⦄ ⦃cβ = state_code step_code⦄ empty-pairs (finish s q)
+
+    abbrev read : Rule
+    read src s q b = choose (state_code step_code) s q right (build s q) (miss s)
+
+    abbrev End : Parser → Parser → ℕ → NativeStep → Type 0
+    End old new i r = (w : NativeKeys) × Empty w ×
+        save old new (i + 1) (record { patterns = values v; keywords = w }) r
+
+    abbrev close : Node
+    close = (read, (λ _ _ _ _. Unit {0}), (λ _ old new i _ r. Cases old new i rt.Rpar r (End old new i r)),
+        λ xs old new i d r h ready src s q b bytes same pos budget.
+          select old new i rt.Rpar r (End old new i r) h s q right (build s q) same pos refl (λ a seen.
+            let e = consume s q right seen in
+            with_value both keys match_code hit empty-pairs (finish s q) a.0 r new a.1 (λ ks eq.
+              let k = λ (j : Count). class_node s p j x (record { patterns = v; keywords = ks }) in
+              let z = a.2 s p e.0 x (record { patterns = v; keywords = ks }) same refl
+                  (ap (λ n. n + 1) pos ∙ e.2) refl (λ n. record { patterns = values v; keywords = eq n }) in
+              (z.0, follow index_code (state_code step_code) _ e.0 k _ e.1 z.1, z.2))))
+
+abbrev without : Node
+without = head (λ p x. prefix word_code project.tree-NodeId right (blank p x))
+
+abbrev pub Without : Evidence
+Without = Claim word_code project.tree-NodeId class_without_arguments without.1
+
+pub class_without_arguments_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    without.2 xs old new i d r → Without xs old new i d r
+class_without_arguments_model = prove word_code project.tree-NodeId class_without_arguments without
+    (λ j src s p d. class_without_arguments-eq_def src s p d j)
+
+mod _ (C : Domain) where
+  abbrev plain : Node
+  plain = head (λ p x. patterns C (λ v. trailing (close p x v)))
+
+  abbrev keywords : Node
+  keywords = head (λ p x. named p x empty C)
+
+  abbrev mixed : Node
+  mixed = head (λ p x. patterns C (λ v. prefix word_code project.tree-NodeId comma (named p x v C)))
+
+  abbrev plan : Node
+  plan = depth word_code project.tree-NodeId
+      (alt word_code project.tree-NodeId class_without_arguments without.1
+        (alt word_code project.tree-NodeId class_positional plain.1
+          (alt word_code project.tree-NodeId class_keywords keywords.1
+            (leaf word_code project.tree-NodeId class_positional_keywords mixed.1))))
+
+  abbrev pub Input : Domain
+  Input = plan.1
+
+  abbrev pub Plain : Evidence
+  Plain = Claim word_code project.tree-NodeId class_positional plain.1
+
+  pub class_positional_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plain.2 xs old new i d r → Plain xs old new i d r
+  class_positional_model = prove word_code project.tree-NodeId class_positional plain
+      (λ j src s p d. class_positional-eq_def src s p d j)
+
+  abbrev pub Keywords : Evidence
+  Keywords = Claim word_code project.tree-NodeId class_keywords keywords.1
+
+  pub class_keywords_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      keywords.2 xs old new i d r → Keywords xs old new i d r
+  class_keywords_model = prove word_code project.tree-NodeId class_keywords keywords
+      (λ j src s p d. class_keywords-eq_def src s p d j)
+
+  abbrev pub Mixed : Evidence
+  Mixed = Claim word_code project.tree-NodeId class_positional_keywords mixed.1
+
+  pub class_positional_keywords_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      mixed.2 xs old new i d r → Mixed xs old new i d r
+  class_positional_keywords_model = prove word_code project.tree-NodeId class_positional_keywords mixed
+      (λ j src s p d. class_positional_keywords-eq_def src s p d j)
+
+  abbrev pub Choice : Evidence
+  Choice = Claim word_code project.tree-NodeId parse_class_pattern plan.1
+
+  pub class_choice_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Choice xs old new i d r
+  class_choice_model = prove word_code project.tree-NodeId parse_class_pattern plan
+      (λ j src s p d. parse_class_pattern-eq_def src s p d j)

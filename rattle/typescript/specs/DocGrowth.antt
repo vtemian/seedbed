@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use Bool, ℕ, length, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod DocGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, finish
+from Rattle.seedbed_typescript.specs.Tracking use combine, rows, move
+from Rattle.seedbed_typescript.specs.DocAnchor use adjusted, growth
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Goals use annotation, doc-value, doc-parameter
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, Across, identity, compose
+from Rattle.seedbed_typescript.specs.AnnotationGrowth enabled use result
+from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use phase
+use Rattle.seedbed_typescript.specs.DocRules as doc
+
+pub lead : {cap : ℕ} {a p : Parser} {v : Bool} {i : ℕ} → doc.DocLead cap a v p i → Grows a p
+lead {a = a} {p} {v} d = phase v (record a { doc = true }) p d.0.1 d.0.2
+
+pub anchored : (cap : ℕ) (a q : Parser) (n i : ℕ) → Grows a q →
+    Grows a (doc.anchored cap (mark a) n i q)
+anchored cap a q n i d =
+    let xs = adjusted q.nodes (length a.nodes) n i in
+    let cases : doc.anchored cap (mark a) n i q ≡ q ⊎
+        doc.anchored cap (mark a) n i q ≡ record q { nodes = xs } = grind in
+    elim cases [
+      | inl h ↦ rw h d
+      | inr h ↦ rw h (combine enabled (growth a.nodes q.nodes n i (rows enabled d)) (move enabled d))
+    ]
+
+pub value : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (doc-value a b r)
+value {r = Err _} _ _ = tt
+value {cap} {a} {r = Ok _} (doc.parameter-value {variadic} {display} {p} {q} {x} d t vari plain opt) next =
+    let body = compose (lead {cap = cap} {a = a} {p = p} {v = variadic} {i = display} d) (result t next) in
+    let rest : (variadic ≡ true) ⊎ (variadic ≡ false) = grind in
+    let pre : Grows a x = elim rest [
+      | inl h ↦ root {a = a} {b = doc.anchored cap (mark a) p.token.start display (doc.restore cap a q)} {k = 319}
+          (anchored cap a (doc.restore cap a q) p.token.start display body) (vari h)
+      | inr h ↦ rw (plain h) body
+    ] in
+    let cases : (x.token.kind ≡ 64) ⊎ ¬ (x.token.kind ≡ 64) = grind in
+    elim cases [
+      | inl h ↦ let u = opt.0 h in root {a = a} {b = u.0} {k = 317} (compose pre (skip x u.0 u.1)) u.2
+      | inr h ↦ rw (opt.1 h) pre
+    ]
+
+path : {cap : ℕ} {a b : Parser} → doc.DocPath cap a b (Ok tt) → Grows a b
+path {a = a} (doc.path-empty {p} _ token _ end) = root {a = a} {b = p} {k = 320} (skip (record a { doc = true }) (record p { doc = true }) token.0) end
+path {a = a} (doc.path-ok {x} _ d _ end) =
+    let t = record d.0.token { end = d.1 } in
+    let tail = skip (record d.0 { token = t }) x d.5 in
+    let step : Grows d.0 x = combine enabled (rows enabled tail)
+        (λ _. rw d.5.1 (cursor.revised d.0 x t d.5.0 (λ cur.
+            (grind only (cur.0, cur.1, d.4.0.0), grind only (cur.2, d.4.0.1))))) in
+    root {a = a} {b = x} {k = 320} (compose (skip (record a { doc = true }) (record d.0 { doc = true }) d.2.0) step) end
+
+pub parameter : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (doc-parameter a b r)
+parameter {r = Err _} _ _ = tt
+parameter {cap} {a} {r = Ok _} (doc.doc-item {p} {x} d child end) next =
+    let recv = doc.Receiver cap a.token.kind in
+    let cases : recv ⊎ ¬ recv = grind in
+    let lead : Grows a p = elim cases [
+      | inl h ↦ let u = d.1 h in compose (emit {a = a} {b = u.0} {k = 80} u.1) (skip u.0 p u.2.1)
+      | inr h ↦ rw (d.2 h) identity
+    ] in
+    let paths : (p.token.kind ≡ 144) ⊎ ¬ (p.token.kind ≡ 144) = grind in
+    let body : Grows p x = elim paths [
+      | inl h ↦ path (child.0 h)
+      | inr h ↦ next (doc-value p x (Ok tt)) (h, refl)
+    ] in root {a = a} {b = x} {k = 170} (compose lead body) end
+
+prefix : {cap : ℕ} {a b : Parser} → (d : doc.DocPrefix cap a b) → All (doc.DocPrefixCalls cap d) → Grows a b
+prefix {a = a} {b} (doc.doc-open {p} _ l r) _ = compose (skip a p l) (skip p b r.1)
+prefix {b = b} (doc.doc-more {p} {x} pre _ _ sep _) next =
+    let item = next (doc-parameter p x (Ok tt)) (inr refl) in
+    compose (compose (prefix pre (λ g n. next g (inl n))) item) (skip x b sep.1)
+
+list : {cap : ℕ} {a b : Parser} → (d : doc.DocList cap a b) → All (doc.DocListCalls cap d) → Grows a b
+list (doc.doc-end pre _) next = prefix pre next
+list {b = b} (doc.doc-final {p} pre _ _ _) next =
+    compose (prefix pre (λ g n. next g (inl n))) (next (doc-parameter p b (Ok tt)) (inr refl))
+
+pub function : {cap : ℕ} {m : Mark} {a b : Parser} → (d : doc.DocFunction cap m a b (Ok tt)) →
+    All (doc.DocFunctionCalls cap d) → Across m a b
+function {m = m} {b = b} (doc.doc-result {p} {q} {x} items token _ end) next = λ xs start pre.
+    let lead = compose (list items (λ g n. next g (inl n))) (skip p q token.1) in
+    let out = next (annotation true true q x (Ok tt)) (inr refl) in
+    finish m 318 x b start (compose (compose pre lead) out) end

@@ -1,0 +1,169 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new, Vec-new-proof_1, Vec-from_val, Vec-deref, Vec-val, Vec-property
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.SliceDef use Slice-from_val
+from ml.Base.Data use Bool, Bool-coded, true
+from ml.Base.Explicit use Allᵖ, Andᵖ, Eqᵖ, ∧ᵖ_left, ∧ᵖ_right, ∀ᵖ_elim, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Prop use El
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-some-con as some, ite, List-nil-con, Nat-Ltᵖ
+from ml.Proofs.Parser.CmpLoop use repeat-compare-pair-eq_def
+from ml.Proofs.Parser.CompareAlt use compare-tail-eq, can_skip-comparison_spec, NoCmpᵖ, compare-pair-stop
+from ml.SeedbedPython.FunsPart001 use can_skip-comparison, finish-compare
+from ml.SeedbedPython.FunsPart023 use compare-tail
+from ml.SeedbedPython.Types use Comparisons, Comparisons-coded as code, CmpOperator-coded as cmp
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Hit, Found
+from Rattle.seedbed_python.specs.Comparison use Step
+from Rattle.seedbed_python.specs.ComparisonCalls use CompareOp
+from Rattle.seedbed_python.specs.ComparisonLoop use Ready, Live, Repeat, begin_pairs, end_pairs, keep_pairs
+from Rattle.seedbed_python.specs.Computation use at_return
+from Rattle.seedbed_python.specs.FileTail use empty, empty_eq, deref, hit
+from Rattle.seedbed_python.specs.Guards use Model-can_skip_comparison
+from Rattle.seedbed_python.specs.Projection use parser-expression-Comparisons as pairs
+from Rattle.seedbed_python.specs.SpanActions use Compare
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Result, Some, None, Ok, Err, [], ◌∷◌, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Seq : Type 0
+Seq = rt.parser-expression-Comparisons
+
+abbrev Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+abbrev PairHit : Type 0
+PairHit = rt.parser-Hit (rt.tree-CmpOperator × rt.tree-NodeId)
+
+abbrev start : Hit → Seq
+start x = record { ops = []; comparators = []; end = x.end }
+
+abbrev single : PairHit → Seq
+single h = record { ops = [ h.value.0 ]; comparators = [ h.value.1 ]; end = h.end }
+
+pub skipped : (xs : List ℕ) (old : Parser) (d : ℕ) (q : Seq) →
+    Model-can_skip_comparison old q.end d true → Live xs old d q old (Ok q)
+unfolding Model-can_skip_comparison
+skipped xs old d q can src s b v bytes st depth seq =
+    let p = v.end in
+    let a = can s p b st (λ j. (seq j).end) depth in
+    let lt = Nat-Ltᵖ 1 (count b) in
+    let no = NoCmpᵖ s p in
+    let good = Andᵖ lt no in
+    let wp = at_return Bool-coded (can_skip-comparison s p b) true
+        (λ x. Allᵖ (El (Eqᵖ Bool x true)) (λ _. good))
+        (a.1 ∙ ap (returned ⦃cα = Bool-coded⦄) (sym a.2)) (can_skip-comparison_spec s p b) in
+    let both = ∀ᵖ_elim (El (Eqᵖ Bool true true)) (λ _. good) wp (≡ᵖ_intro Bool true true refl) in
+    ((success v, s), repeat-compare-pair-eq_def src s b v ∙ compare-pair-stop src s p b
+        (record { out = ∧ᵖ_left lt no both }) (record { out = ∧ᵖ_right lt no both }) v.ops v.comparators,
+        λ j. (Ok (seq j), st j))
+
+abbrev Kept : Hit → Parser → Parser → NativeStep → Type 0
+Kept x mid new r = (r ≡ Ok (Some x)) × (new ≡ mid)
+
+abbrev After : ℕ → Hit → Parser → NativeStep → Parser → Seq → Type 0
+After i x new r mid q = ((q.end ≡ x.end) × Kept x mid new r) ⊎
+    (¬ (q.end ≡ x.end) × Compare mid new x.value q.ops q.comparators (i, q.end) r)
+
+mod _ (p : Count) (x : Found) where
+  abbrev decide : Comparisons → model.Parser → Run match_code
+  decide q s = ite (Eqᵖ Count q.end x.end) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end x.end⦄
+      (returned ⦃cα = state_code step_code⦄ (success (some x), s))
+      (finish-compare s x.value (Vec-deref ⦃cT = cmp⦄ q.ops) (Vec-deref ⦃cT = word_code⦄ q.comparators) (p, q.end))
+
+  next : (new : Parser) (r : NativeStep) (mid : Parser) (q : Comparisons) (s : model.Parser) →
+      mid ≡ project.parser-Parser s → After (count p) (project.parser-Hit project.tree-NodeId x) new r mid (pairs q) →
+      Agrees match_code hit (decide q s) r new
+  next new r mid q s st h =
+      let prop = Eqᵖ Count q.end x.end in
+      let dec = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end x.end in
+      let op = Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄ in
+      let left = returned ⦃cα = state_code step_code⦄ (success (some x), s) in
+      let u = Vec-deref ⦃cT = cmp⦄ q.ops in
+      let v = Vec-deref ⦃cT = word_code⦄ q.comparators in
+      let right = finish-compare s x.value u v (p, q.end) in
+      elim h [
+        | inl a ↦
+            let e = UScalar-eq_of_val_eq UScalarTy-Usize-con q.end x.end a.0 in
+            ((success (some x), s), ite-eq_left prop dec (≡ᵖ_intro Count q.end x.end e)
+                (Run match_code) op left right, λ j. (a.1.0 j, (a.1.1 ∙ st) j))
+        | inr a ↦
+            let ops = sym (ap (project.many project.tree-CmpOperator)
+                (Slice-from_val model.CmpOperator cmp (Vec-val ⦃cα = cmp⦄ q.ops)
+                    (Vec-property model.CmpOperator cmp q.ops))) in
+            let z = a.1 s x.value u v (p, q.end) st refl ops (deref q.comparators) refl in
+            (z.0, ite-eq_right prop dec (λ e. a.0 (ap count (≡ᵖ_elim Count index_code q.end x.end e)))
+                (Run match_code) op left right ∙ z.1, z.2)
+      ]
+
+abbrev pub Tail : List ℕ → Parser → Parser → ℕ → ℕ → Hit → NativeStep → Type 0
+Tail xs old new i d left r = Ready xs d old left.end →
+    (src : Bytes) (s : model.Parser) (p b : Count) (x : Found) → xs ≡ source src → old ≡ project.parser-Parser s →
+    i ≡ count p → d ≡ count b → left ≡ project.parser-Hit project.tree-NodeId x →
+    Agrees match_code hit (compare-tail src s p b x) r new
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (left : Hit) (r : NativeStep) where
+  abbrev Collected : Type 0
+  Collected = (mid : Parser) × (out : Answer) × Repeat xs old d (start left) mid out ×
+      Passed (After i left new r mid) r new mid out
+
+  tail_model : Collected → Tail xs old new i d left r
+  tail_model h ready src s p b x bytes st pos depth eq =
+      let q : Comparisons = record { ops = Vec-new model.CmpOperator ⦃cα = cmp⦄; comparators = empty; end = x.end } in
+      let ops = sym (ap (project.many project.tree-CmpOperator)
+          (Vec-from_val model.CmpOperator cmp List-nil-con (Vec-new-proof_1 model.CmpOperator))) in
+      let call = h.2 ready src s b q bytes st depth
+          (λ j. record { ops = ops j; comparators = empty_eq j; end = (eq j).end }) in
+      let post = coe 0 1 (j. Passed (After (pos j) (eq j) new r h.0) r new h.0 h.1) h.3 in
+      let a = chain code match_code (decide p x) pairs hit h.0 new r
+          (After (count p) (project.parser-Hit project.tree-NodeId x) new r h.0) _ h.1 call post (next p x new r h.0) in
+      (a.0, compare-tail-eq src s p b x ∙ a.1, a.2)
+
+  mod _ (mid : Parser) (v : Step) (child : CompareOp xs old mid left.end d v) where
+    abbrev Further : PairHit → Type 0
+    Further h = (Model-can_skip_comparison mid h.end d true ×
+        Compare mid new left.value [ h.value.0 ] [ h.value.1 ] (i, h.end) r) ⊎
+        ((last : Parser) × (out : Answer) × Repeat xs mid d (single h) last out ×
+            Passed (After i left new r last) r new last out)
+
+    abbrev Evidence : Type 0
+    Evidence = ((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+        (((v ≡ Ok None) ⊎ ((h : PairHit) × (v ≡ Ok (Some h)) × (h.end ≤ left.end))) × Kept left mid new r) ⊎
+        ((h : PairHit) × (v ≡ Ok (Some h)) × (left.end < h.end) × Further h)
+
+    pub collect_tail : Evidence → Tail xs old new i d left r
+    collect_tail evidence =
+        let seed = start left in
+        let init = begin_pairs xs old d seed in
+        let stop = λ (out : Answer). end_pairs xs old d seed mid out old seed mid v init child in
+        tail_model (elim evidence [
+          | inl a ↦ (mid, Err a.0, stop (Err a.0) (inl (a.0, a.1, refl, refl)), (a.2, a.3))
+          | inr b ↦ elim b [
+            | inl a ↦
+                (mid, Ok seed, stop (Ok seed) (inr (elim a.0 [
+                  | inl miss ↦ inl (miss, (refl, refl))
+                  | inr z ↦ inr (z.0, z.1, inl (z.2, (refl, refl)))
+                ])), inl (refl, a.1))
+            | inr a ↦
+                let q = single a.0 in
+                let keep = keep_pairs xs old d seed old seed mid v init child a.0 q a.1 a.2
+                    (refl, refl, refl, grind, grind) in
+                elim a.3 [
+                  | inl z ↦ (mid, Ok q, keep mid (Ok q) (λ _. skipped xs mid d q z.0),
+                      inr (grind only (a.2), z.1))
+                  | inr z ↦ (z.0, z.1, keep z.0 z.1 z.2, z.3)
+                ]
+          ]
+        ])

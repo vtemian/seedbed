@@ -1,0 +1,79 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod ClassGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, finish
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last, Step
+from Rattle.seedbed_typescript.specs.Goals use class, class-member, decorated-class, modifiers, type-parameters, type-arguments, chain
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, Cases, identity, compose
+from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use phase as optional
+from Rattle.seedbed_typescript.specs.PrimaryGrowth enabled use ident
+from Rattle.seedbed_typescript.specs.AtomStart use Phase, clauses, bases, complete
+from Rattle.seedbed_typescript.specs.ClassElements use expression-class
+use Rattle.seedbed_typescript.specs.ClassRules as c
+use Rattle.seedbed_typescript.specs.HeritageRules as h
+
+abbrev pub State : Phase → Parser → Parser → Type 0
+State clauses a b = Grows a b
+State (bases m _) a b = Cases m a b
+State complete a b = Grows a b
+
+pub base : {cap : ℕ} {a b : Parser} → (d : h.Base cap a b (Ok tt)) → All (h.BaseCalls cap d) → Grows a b
+base {a = a} (h.base-chain {p} _ d) next =
+    let pre = next (chain false false false a p (Ok tt)) (inl refl) in
+    let cases : ((last p).kind ≡ 234) ⊎ ¬ ((last p).kind ≡ 234) = grind in
+    let angle : (p.token.kind ≡ 30) ⊎ ¬ (p.token.kind ≡ 30) = grind in
+    elim cases [
+      | inl v ↦ rw (d.0 v).0 pre
+      | inr n ↦ elim angle [
+          | inl k ↦
+            let x = (d.2 n k).0 in
+            let types = next (type-arguments p x (Ok tt)) (inr (n, (k, refl))) in
+            root {a = a} {b = x} {k = 234} (compose pre types) (d.2 n k).2
+          | inr k ↦ root {a = a} {b = p} {k = 234} pre (d.1 n k).0
+        ]
+    ]
+
+pub heritage : {cap : ℕ} {a : Parser} {phase : Phase} {b : Parser} → (d : h.Heritage cap a phase b (Ok tt)) →
+    All (h.HeritageCalls cap d) → State phase a b
+heritage h.initial _ = identity
+heritage {b = b} (h.keyword {p = p} pre _ eq token) next = (track p, rw eq refl, heritage pre next, skip p b token)
+heritage {b = b} (h.next-base {sep = sep} {x = x} pre _ item d _) next =
+    let prior = heritage pre (λ g n. next g (inl n)) in
+    let tail = compose (base item (λ g n. next g (inr n))) (optional sep x b d.1 d.2) in
+    (prior.0, prior.1, prior.2, compose prior.3 tail)
+heritage {b = b} (h.next-clause {m} {p = p} pre d _) next =
+    let prior = heritage pre next in
+    compose prior.2 (finish m 299 p b prior.1 prior.3 d.2)
+heritage (h.end-clauses pre _) next = heritage pre next
+
+pub head : (cap : ℕ) (a q : Parser) → c.ClassHead cap a q → Grows a q
+head _ a q d =
+    let lead = skip a d.0 d.1.1 in
+    elim d.2 [
+      | inl h ↦ rw h.1 lead
+      | inr h ↦ compose lead (ident d.0 q h.1)
+    ]
+
+prefix : {cap : ℕ} {exported : Bool} {a b : Parser} → (d : c.Prefix cap exported a b) →
+    All (c.ClassPrefixCalls cap d) → Grows a b
+prefix {cap} {a = a} {b} (c.open-class {x} {p} d token) next =
+    let first = head cap a d.0.0 d.0.1 in
+    let params = next (type-parameters true d.0.0 x (Ok tt)) (inl refl) in
+    let body = heritage d.1 (λ g n. next g (inr n)) in
+    compose (compose first params) (compose body (skip p b token.1))
+prefix {b = b} (c.another {p} pre _ _ _) next =
+    compose (prefix pre (λ g n. next g (inl n))) (next (class-member p b (Ok tt)) (inr refl))
+
+pub declaration : {cap : ℕ} {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} →
+    GoalStep cap (class m expr exported a b r)
+declaration {r = Err _} _ _ = tt
+declaration {m = m} {expr} {a = a} {b} {r = Ok _} (c.end-class {p} {q} d _ token end) next = λ xs start pre.
+    let lead = compose pre (prefix d next) in
+    finish m (cond expr 232 264) (record q { in_async = a.in_async }) b start (compose lead (skip p q token.1)) end
+
+pub decorated : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (decorated-class a b r)
+decorated {r = Err _} _ _ = tt
+decorated {a = a} {b} {r = Ok _} (expression-class {p} d _ _ _) next =
+    let pre = next (modifiers false a p (Ok d.1.0)) (inl refl) in
+    next (class (mark a) true false (enter p) (enter b) (Ok tt)) (inr refl) (track a) refl pre

@@ -1,0 +1,82 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod LiteralTypeProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Skip, Reject, close, issue
+from Rattle.seedbed_typescript.specs.Types use Negative, Numeric
+from Rattle.seedbed_typescript.specs.TypeForms cap use Star, AfterQuestion, UnknownEnd, Nullable
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, typed, NullableCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+use Rattle.seedbed_typescript.specs.Types as ty
+use Rattle.seedbed_typescript.specs.TypeForms cap as typeForms
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev Minus : Mark → Parser → Clause
+Minus m a _ p b r = elim r [
+    | Err e ↦ ¬ (Numeric p.token.kind) × Reject 1110 a b e
+    | Ok _ ↦ Numeric p.token.kind × (x : Parser) × Emit p.token.kind p x × b ≡ close m 202 (close m 225 x)
+]
+
+minus : (m : Mark) (a : Parser) → Agrees (Minus m a)
+minus _ _ _ _ _ (Err _) (Err _) l u = grind only (l.1, u.1)
+minus _ _ _ _ _ (Err _) (Ok _) l u = absurd (l.0 u.0)
+minus _ _ _ _ _ (Ok _) (Err _) l u = absurd (u.0 l.0)
+minus _ _ p _ _ (Ok _) (Ok _) l u =
+    grind only (move.emit {a = p} {k = p.token.kind} l.2 u.2, l.3, u.3)
+
+unary : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} →
+    Negative m a b r → (p : Parser) × Skip a p × Minus m a mode p b r
+unary _ (ty.not-number {p} h n e) = (p, h, (n, e))
+unary _ (ty.negative {p} {x} h n k eq) = (p, h, (n, x, k, eq))
+
+pub negative : (m : Mark) (a b c : Parser) (r s : Step) →
+    Negative m a b r → Negative m a c s → b ≡ c × r ≡ s
+negative m a b c r s x y =
+    let l = unary true x in
+    let u = unary false y in
+    minus m a l.0 b c r s l.2 (rw (move.skip {a = a} l.1 u.1) u.2)
+
+pub star : (a b c : Parser) (r s : Step) → (a.token.kind ≡ 42) ⊎ (a.token.kind ≡ 67) →
+    Star a b r → Star a c s → b ≡ c × r ≡ s
+star a _ _ _ _ h x y =
+    let t = a.token in
+    let split = t.kind ≡ 67 × t.start < t.end in
+    let l = x h in
+    let u = y h in
+    let cases : split ⊎ ¬ split = grind in
+    elim cases [
+      | inl match-k ↦
+          let p = record a { token = record t { end = t.start + 1 } } in
+          (move.emit {a = p} {k = 313} (l.1 match-k) (u.1 match-k), grind only (l.0, u.0))
+      | inr miss-k ↦ (move.emit {a = a} {k = 313} (l.2 miss-k) (u.2 miss-k), grind only (l.0, u.0))
+    ]
+
+abbrev Answer : Mark → Clause
+Answer m mode p b r = (UnknownEnd p.token.kind × b ≡ close m 314 p × r ≡ Ok tt) ⊎
+    (¬ (UnknownEnd p.token.kind) × (x : Parser) × Evidence mode (typed true p x r) ×
+        b ≡ elim r [ | Ok _ ↦ close m 315 x | Err _ ↦ x ])
+
+answer : (m : Mark) → Agrees (Answer m)
+answer _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+answer _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+answer _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+answer _ _ _ _ _ s (inr l) (inr u) = grind only (l.2 u.1 s u.2, l.3, u.3)
+
+abbrev pub Plan : Mark → Clause
+Plan m mode a b r =
+    (a.token.end ≤ a.token.start × b ≡ a × r ≡ Err (issue a.token 1110)) ⊎
+    ((p : Parser) × AfterQuestion a p × Answer m mode p b r)
+
+pub agree : (m : Mark) → Agrees (Plan m)
+agree _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+agree _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.1.0))
+agree _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.1.0, u.0))
+agree m a b c r s (inr l) (inr u) =
+    let eq = move.reset {a = a} {b = l.0} {c = u.0} {i = a.token.start + 1}
+        (l.1.1, l.1.2) (u.1.1, u.1.2) in
+    answer m l.0 b c r s l.2 (rw eq u.2)
+
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Nullable m a b r) →
+    ((g : Goal) → Need (NullableCalls d) g → Evidence mode g) → Plan m mode a b r
+plan _ (typeForms.empty-question le e) _ = inl (le, e.0, grind only (e.1))
+plan _ (typeForms.unknown-type {p} h n eq) _ = inr (p, h, inl (n, eq, refl))
+plan _ (typeForms.nullable-type {p} {x} h n _ eq) sub = inr (p, h, inr (n, x, sub _ refl, eq))

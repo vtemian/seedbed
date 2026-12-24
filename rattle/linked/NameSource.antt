@@ -1,0 +1,92 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌, ◌≤◌, ◌+◌
+from Rattle.core.specs.Text.Char use is_ascii_digit
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Code as code
+use Rattle.seedbed_python.specs.LexStep as step
+from Rattle.seedbed_python.specs.AsciiName use Plain
+from Rattle.seedbed_python.specs.Dispatch use ascii
+from Rattle.seedbed_python.specs.Lines use ReadsBlanks, between_tokens, starts_gap, newline
+from Rattle.seedbed_python.specs.NumberToken use Numeric
+from Rattle.seedbed_python.specs.Punctuation use symbol, Punct
+from Rattle.seedbed_python.specs.Restore use Fits
+from Rattle.seedbed_python.specs.TokenLoop use Covered, History
+from Rattle.seedbed_python.specs.Trivia use Allowed, covered as special
+from RattleGenerated.Prelude use Bool, Ok, cond, eqb, leb, true, false, ◌&&◌, ◌||◌, ◌⊎◌, inl, inr
+from native.List use length, get_or, get_or-eq_default, get_elem?-eq-get_or
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev letter : ℕ → Bool
+letter b = starts_gap b || special b || leb 128 b || ascii b || symbol b || is_ascii_digit b
+
+unfoldable pub names : List ℕ → Bool
+names [] = true
+names (x ∷ xs) = letter x && names xs
+
+member : (xs : List ℕ) (i : ℕ) → names xs ≡ true → i < length xs → letter (get_or xs i 0) ≡ true
+unfolding names
+member [] i all lt = absurd (grind only lt)
+member (x ∷ xs) zero all lt = grind only all
+member (x ∷ xs) (suc i) all lt = member xs i (grind only all) (grind only lt)
+
+plain : (xs : List ℕ) (i : ℕ) → names xs ≡ true → Plain xs i
+plain xs i all q prefix =
+    let cases : (q.0 < length xs) ⊎ (length xs ≤ q.0) = grind in
+    elim cases [
+      | inl lt ↦ grind only (member xs q.0 all lt)
+      | inr ge ↦ grind only (get_or-eq_default xs 0 ge)
+    ]
+
+stop : (xs : List ℕ) (fuel i j : ℕ) → length xs ≤ i + fuel → between_tokens xs fuel i ≡ Ok j →
+    j < length xs → starts_gap (get_or xs j 0) ≡ false
+unfolding between_tokens
+stop xs zero i j enough path lt = absurd (grind only (enough, path, lt))
+stop xs (suc fuel) i j enough path lt =
+    let b = get_or xs i 0 in
+    let cases : (starts_gap b ≡ true) ⊎ (starts_gap b ≡ false) = grind in
+    elim cases [
+      | inl gap ↦
+          let k = cond (eqb b 92) (i + 1 + newline xs (i + 1)) (i + 1) in
+          let more : between_tokens xs fuel k ≡ Ok j = grind only (gap, path) in
+          stop xs fuel k j (grind only enough) more lt
+      | inr done ↦ grind only (done, path)
+    ]
+
+allowed : (xs : List ℕ) (i j : ℕ) → names xs ≡ true → ReadsBlanks xs i (Ok j) → j < length xs →
+    (levels : ℕ) → levels ≡ 0 → Allowed xs j (get_or xs j 0) levels
+allowed xs i j all read lt levels empty =
+    let done = stop xs (length xs) i j (grind) (read (length xs) (grind)) lt in
+    let b = get_or xs j 0 in
+    let cases : (special b ≡ true) ⊎ ((128 ≤ b) ⊎ ((ascii b ≡ true) ⊎ (Punct xs j b ⊎ Numeric xs j b))) =
+        grind only (done, member xs j all lt) in
+    elim cases [
+      | inl hit ↦ inl hit
+      | inr rest ↦ inr (elim rest [
+          | inl high ↦ inl high
+          | inr low ↦ inr (elim low [
+              | inl name ↦ inl (name, plain xs j all)
+              | inr other ↦ inr (elim other [
+                  | inl mark ↦ inl (mark, λ _. empty)
+                  | inr num ↦ inr num
+                ])
+            ])
+        ])
+    ]
+
+ready : (xs : List ℕ) (s : rt.lexer-Lexer) → names xs ≡ true → s.context_levels ≡ 0 → code.Covered xs s
+ready xs s all empty mid prefix j read lt =
+    (get_or xs j 0, get_elem?-eq-get_or xs 0 lt,
+        allowed xs mid.pos j all read lt mid.context_levels (grind only (empty, prefix)))
+
+history : (xs : List ℕ) → names xs ≡ true → (n : ℕ) (s : rt.lexer-Lexer) →
+    History n xs s → Fits s → s.pos < length xs → (s.context_levels ≡ 0) × step.Covered xs s
+history xs all zero s h fits inside =
+    let empty : s.context_levels ≡ 0 = grind only h.2 in
+    (empty, (grind only h.2, ready xs s all empty))
+history xs all (suc n) t h fits inside =
+    let prev = history xs all n h.0 h.1 h.2 h.3 in
+    let empty = (h.5.3 prev.1 refl).0 ∙ prev.0 in
+    (empty, (grind only empty, ready xs t all empty))
+
+pub covered : (xs : List ℕ) → names xs ≡ true → Covered xs
+covered xs all n s h fits inside = (history xs all n s h fits inside).1

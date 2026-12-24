@@ -1,0 +1,132 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod UnaryRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use ◌+◌
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, mark, close, Step, Skip, Expect, Reject
+from Rattle.seedbed_typescript.specs.ChainRules cap use LeftSide
+from Rattle.seedbed_typescript.specs.AtomStart use JsxStart
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body
+from Rattle.seedbed_typescript.specs.Prediction use Operand, Nth, ClosingSlash
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, provided, empty, unary-in, typed, jsx-element, chain
+
+abbrev pub Update : ℕ → Type 0
+Update k = (k ≡ 46) ⊎ (k ≡ 47)
+
+abbrev pub Postfix : Parser → Type 0
+Postfix p = p.line ≡ false × Update p.token.kind
+
+abbrev pub Choose : Parser → ℕ → Type 0
+Choose a k =
+    let t = a.token.kind in
+    let prefix = (t ≡ 40) ⊎ (t ≡ 41) ⊎ (t ≡ 54) ⊎ (t ≡ 55) ⊎ Update t in
+    let assertion = t ≡ 30 × a.tsx ≡ false in
+    (t ≡ 91 → k ≡ 221) × (t ≡ 114 → k ≡ 222) × (t ≡ 116 → k ≡ 223) ×
+    (t ≡ 135 → a.in_async ≡ true → k ≡ 224) ×
+    (t ≡ 135 → a.in_async ≡ false → ((k ≡ 224 × Operand a true) ⊎ (k ≡ 0 × Operand a false))) ×
+    (prefix → k ≡ 225) × (assertion → k ≡ 217) ×
+    (¬ (t ≡ 91) → ¬ (t ≡ 114) → ¬ (t ≡ 116) → ¬ (t ≡ 135) → ¬ prefix → ¬ assertion → k ≡ 0)
+
+abbrev pub Enter : Parser → Parser
+Enter a = record a { depth = a.depth + 1 }
+
+abbrev pub Start : Parser → ℕ → Type 0
+Start a k = Choose a k × ¬ (k ≡ 0) × a.depth < cap
+
+pub data Head (a : Parser) : ℕ → Parser → Type 0 where
+    operator : {k : ℕ} {u : Parser} → Start a k → ¬ (k ≡ 217) → Skip (Enter a) u → Head a k u
+    assertion : {q x u : Parser} → Start a 217 → Expect 30 (Enter a) q (Ok tt) →
+        Entry q x (Ok tt) → Expect 32 x u (Ok tt) → Head a 217 u
+
+abbrev pub Power : Bool → Parser → Parser → Type 0
+Power outer a x = (outer ≡ true × x.token.kind ≡ 43) × ¬ (Update a.token.kind)
+
+abbrev pub AwaitPower : Bool → Parser → Parser → Type 0
+AwaitPower outer a b = outer ≡ true × a.token.kind ≡ 135 × b.token.kind ≡ 43
+
+abbrev pub End : Bool → Parser → Parser → Step → Type 0
+End outer a b r =
+    (AwaitPower outer a b × r ≡ Err record { code = 17006; offset = a.token.start }) ⊎
+    (¬ (AwaitPower outer a b) × r ≡ Ok tt)
+
+abbrev pub Tag : ℕ → Type 0
+Tag k = (k ≡ 32) ⊎ (80 ≤ k)
+
+abbrev pub Plain : Parser → Type 0
+Plain a = Choose a 0 × ¬ (JsxStart a)
+
+abbrev pub Base : Parser → Parser → Type 0
+Base a x = Plain a × LeftSide false a x (Ok tt)
+
+abbrev pub RequiredTag : Parser → Type 0
+RequiredTag u = JsxStart u × ¬ (ClosingSlash u)
+
+pub required : (u : Parser) → RequiredTag u ⊎ ¬ (RequiredTag u)
+required u =
+    let end : ClosingSlash u ⊎ ¬ (ClosingSlash u) = grind in
+    grind only (end)
+
+abbrev pub ArgumentCalls : Parser → Parser → Step → Calls
+ArgumentCalls u b r =
+    both (provided (RequiredTag u) (λ _. one (jsx-element u b r)))
+        (provided (¬ (RequiredTag u)) (λ _. one (unary-in false u b r)))
+
+pub data DeriveIn : Bool → Parser → Parser → Step → Type 0 where
+    jsx : {a b : Parser} {r : Step} {n : ℕ} {outer : Bool} → Choose a 0 → JsxStart a → Nth a 1 n → Tag n →
+        Body a b r → DeriveIn outer a b r
+    invalid-tag : {a b : Parser} {e : Diagnostic} {n : ℕ} {outer : Bool} → Choose a 0 → JsxStart a → Nth a 1 n →
+        ¬ (Tag n) → Reject 1109 a b e → DeriveIn outer a b (Err e)
+    left-error : {a b : Parser} {e : Diagnostic} {outer : Bool} → Plain a → LeftSide false a b (Err e) → DeriveIn outer a b (Err e)
+    bare : {a b : Parser} {outer : Bool} {r : Step} → Base a b → ¬ (Postfix b) → End outer a b r → DeriveIn outer a b r
+    postfix : {a x y b : Parser} {outer : Bool} {r : Step} → Base a x → Postfix x → Skip x y →
+        b ≡ close (mark a) 226 y → End outer a b r → DeriveIn outer a b r
+    depth : {a b : Parser} {e : Diagnostic} {k : ℕ} {outer : Bool} → Choose a k → ¬ (k ≡ 0) →
+        cap ≤ a.depth → b ≡ a → e ≡ depth-limit a → DeriveIn outer a b (Err e)
+    type-error : {a q b : Parser} {e : Diagnostic} {outer : Bool} → Start a 217 →
+        Expect 30 (Enter a) q (Ok tt) → Entry q b (Err e) → DeriveIn outer a b (Err e)
+    greater-error : {a q x b : Parser} {e : Diagnostic} {outer : Bool} → Start a 217 →
+        Expect 30 (Enter a) q (Ok tt) → Entry q x (Ok tt) → Expect 32 x b (Err e) → DeriveIn outer a b (Err e)
+    update-error : {a u b : Parser} {e : Diagnostic} {k : ℕ} {outer : Bool} →
+        Head a k u → Update a.token.kind → LeftSide false u b (Err e) → DeriveIn outer a b (Err e)
+    update : {a u x b : Parser} {k : ℕ} {outer : Bool} →
+        Head a k u → Update a.token.kind → LeftSide false u x (Ok tt) →
+        b ≡ record (close (mark a) k x) { depth = x.depth - 1 } → DeriveIn outer a b (Ok tt)
+    operand-error : {a u b : Parser} {e : Diagnostic} {k : ℕ} {outer : Bool} →
+        Head a k u → ¬ (Update a.token.kind) →
+        (RequiredTag u → Body u b (Err e)) → (¬ (RequiredTag u) → DeriveIn false u b (Err e)) → DeriveIn outer a b (Err e)
+    exponent : {a u b : Parser} {e : Diagnostic} {k : ℕ} {outer : Bool} →
+        Head a k u →
+        (RequiredTag u → Body u b (Ok tt)) → (¬ (RequiredTag u) → DeriveIn false u b (Ok tt)) → Power outer a b →
+        e ≡ record { code = cond (eqb k 217) 17007 17006; offset = a.token.start } → DeriveIn outer a b (Err e)
+    prefix : {a u x b : Parser} {k : ℕ} {outer : Bool} →
+        Head a k u → ¬ (Update a.token.kind) →
+        (RequiredTag u → Body u x (Ok tt)) → (¬ (RequiredTag u) → DeriveIn false u x (Ok tt)) → ¬ (Power outer a x) →
+        b ≡ record (close (mark a) k x) { depth = x.depth - 1 } → DeriveIn outer a b (Ok tt)
+
+abbrev pub Derive : Parser → Parser → Step → Type 0
+Derive = DeriveIn true
+
+abbrev pub UnaryHeadCalls : {a b : Parser} {k : ℕ} → Head a k b → Calls
+UnaryHeadCalls (operator _ _ _) = empty
+UnaryHeadCalls (assertion {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
+
+abbrev pub UnaryCalls : {outer : Bool} {a b : Parser} {r : Step} → DeriveIn outer a b r → Calls
+UnaryCalls (jsx {a} {b} {r} _ _ _ _ _) = one (jsx-element a b r)
+UnaryCalls (invalid-tag _ _ _ _ _) = empty
+UnaryCalls (left-error {a} {b} {e} _ _) = one (chain false false false a b (Err e))
+UnaryCalls (bare {a} {b} _ _ _) = one (chain false false false a b (Ok tt))
+UnaryCalls (postfix {a} {x} _ _ _ _ _) = one (chain false false false a x (Ok tt))
+UnaryCalls (depth _ _ _ _ _) = empty
+UnaryCalls (type-error {q} {b} {e} _ _ _) = one (typed true q b (Err e))
+UnaryCalls (greater-error {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
+UnaryCalls (update-error {u} {b} {e} head _ _) =
+    both (UnaryHeadCalls head) (one (chain false false false u b (Err e)))
+UnaryCalls (update {u} {x} head _ _ _) =
+    both (UnaryHeadCalls head) (one (chain false false false u x (Ok tt)))
+UnaryCalls (operand-error {u} {b} {e} head _ _ _) =
+    both (UnaryHeadCalls head) (ArgumentCalls u b (Err e))
+UnaryCalls (exponent {u} {b} head _ _ _ _) =
+    both (UnaryHeadCalls head) (ArgumentCalls u b (Ok tt))
+UnaryCalls (prefix {u} {x} head _ _ _ _ _) =
+    both (UnaryHeadCalls head) (ArgumentCalls u x (Ok tt))

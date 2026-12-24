@@ -1,0 +1,152 @@
+from Prim.Native.Nat use ℕ, zero, suc
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use true
+from ml.Proofs.Parser.Binary use parse_lr
+from ml.Proofs.Parser.PrimaryAlts use parse-primary-eq
+from ml.Proofs.Parser.PrimaryCalls use call_with_generator_eq, add_two
+from ml.Proofs.Parser.SeedAlt use seed_then
+from ml.Proofs.Parser.TPrimaryBase use parse_tprimary_eq
+from ml.Proofs.Parser.TPrimaryGen use tp_generator_eq
+from ml.SeedbedPython.FunsPart001 use singleton_seq, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart024 use parse-primary, parse_t_primary, parse-genexp, call_with_generator, t_primary_generator
+from ml.SeedbedPython.Types use Memoized-primary-con as primary, Memoized-t_primary-con as key, TokenKind-lpar-con as lpar
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Goal, Plan, Parser, Nodes, Store, write
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Found, Hit, Act, Exact, Post, Good, Call, Outcome, on_hit, wrap
+from Rattle.seedbed_python.specs.Comprehension use generator, Generator
+from Rattle.seedbed_python.specs.ExpressionEntry use inputs
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, hit, deref
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PrimaryTail use Seed, NextAt, Later, Away, child_at, seeded_at
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Singletons use Nodes as Single
+from Rattle.seedbed_python.specs.Steps use with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TargetLookahead use Check, test, check
+from Rattle.seedbed_python.specs.TargetStart use Seed as Target
+from RattleGenerated.Prelude use List, []
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Ids : Type 0
+Ids = rt.tree-NodeList
+
+abbrev pub Both : Nodes → Nodes → (Ids → Ids → Goal) → Goal
+Both xs ys next = Store xs (λ a. Store ys (next a))
+
+unfoldable pub both : (xs ys : Nodes) (v w : Slice Word) → xs ≡ slice word_code project.tree-NodeId v →
+    ys ≡ slice word_code project.tree-NodeId w → (next : Ids → Ids → Goal) →
+    ((a k : model.NodeList) → Plan (next (project.tree-NodeList a) (project.tree-NodeList k))) →
+    Plan (Both xs ys next)
+both xs ys v w args keywords next tail =
+    write xs v args (λ a. Store ys (next a)) (λ a. write ys w keywords (next (project.tree-NodeList a)) (tail a))
+
+abbrev pub Done : rt.tree-NodeId → ℕ → ℕ → Ids → Ids → Goal
+Done f i j a k old new r = Finish old new (rt.tree-NodeKind.Expr (rt.tree-Expr.Call f a k)) i j r
+
+abbrev FinishCall : ℕ → Parser → NativeStep → Hit → Post
+FinishCall i new r z mid h = (xs : Nodes) × Single h.value xs × Both xs [] (Done z.value i h.end) mid new r
+
+abbrev finish_call : Count → Found → Act
+finish_call p z s h = bind ⦃cα = vector⦄ ⦃cβ = state_code step_code⦄ (singleton_seq h.value)
+    (λ v. add_two (Vec-deref ⦃cT = word_code⦄ v) (Vec-deref ⦃cT = word_code⦄ empty)
+      (λ a k t. finish t (model.NodeKind-Expr-con (model.Expr-call-con z.value a k)) p h.end) s)
+
+done : (i : ℕ) (new : Parser) (r : NativeStep) (p : Count) → i ≡ count p → (z : Found) →
+    Good (finish_call p z) (FinishCall i new r (project.parser-Hit project.tree-NodeId z)) new r
+unfolding Add Finish both
+done i new r p pos z mid s h same a =
+    let kind = λ (x y : model.NodeList). model.NodeKind-Expr-con (model.Expr-call-con z.value x y) in
+    with_value vector values match_code hit (singleton_seq h.value)
+        (λ v. add_two (Vec-deref ⦃cT = word_code⦄ v) (Vec-deref ⦃cT = word_code⦄ empty)
+          (λ x y t. finish t (kind x y) p h.end) s) a.0 r new (a.1.1 h.value refl) (λ v items.
+            let finishers = Done (project.tree-NodeId z.value) i (count h.end) in
+            let q = both a.0 [] (Vec-deref ⦃cT = word_code⦄ v) (Vec-deref ⦃cT = word_code⦄ empty)
+                (items ∙ deref v) (empty_eq ∙ deref empty) finishers
+                (λ x y. (λ t. finish t (kind x y) p h.end, λ t old last out eq result.
+                    result t (kind x y) p h.end eq refl pos refl)) in
+            q.1 s mid new r same a.2)
+
+abbrev followed : ℕ → ℕ → Parser → NativeStep → Hit → Post
+followed i d new r z mid h = Check true mid new h.end d r (λ t. FinishCall i new r z t h)
+
+abbrev checked : Bytes → Count → Count → Found → Act
+checked src p b z s h = test true (λ u. finish_call p z u h) src s h.end b
+
+abbrev pub Open : ℕ → Domain
+Open zero = Away lpar
+Open (suc n) = (generator (inputs n)).1
+
+abbrev Read : Evidence
+Read xs mid last j d v = (n : ℕ) → Generator (inputs n) xs mid last j d v
+
+read : (n : ℕ) (xs : List ℕ) (mid last : Parser) (j d : ℕ) (v : NativeStep) →
+    Read xs mid last j d v → Open n xs mid j d → Exact parse-genexp xs mid last j d v
+read zero xs mid last j d v h away = h zero (λ m eq p pos seen. absurd (away seen))
+read (suc n) xs mid last j d v h ready = h n ready
+
+mod _ (w : model.Memoized) (base : Rule) (base_eq : base ≡ parse_lr w) (F : Domain) (f : Rule)
+    (act : Bytes → Count → Count → Found → Act) (Q : ℕ → ℕ → Parser → NativeStep → Hit → Post) where
+  abbrev Body : List ℕ → ℕ → ℕ → Parser → NativeStep → Post
+  Body xs i d new r mid z = (last : Parser) × (v : NativeStep) ×
+      Read xs mid last z.end d v × Outcome (Q i d new r z) last new r v
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = (n : ℕ) → F xs old i d → Call base xs old new i d r
+      (Later (Open n) (Body xs i d new r) xs d)
+
+  abbrev Suffix : Evidence
+  Suffix xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId f (NextAt base F (Open n)) xs old new i d r
+
+  via : f ≡ seed_then w (λ z src s p b. wrap parse-genexp (act src p b z) src s z.end b) →
+      ((i d : ℕ) (new : Parser) (r : NativeStep) (src : Bytes) (p b : Count) → i ≡ count p → d ≡ count b →
+        (z : Found) → Good (act src p b z) (Q i d new r (project.parser-Hit project.tree-NodeId z)) new r) →
+      (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Suffix xs old new i d r
+  via eq good xs old new i d r calls n ready =
+      let P = Open n in
+      let tail = Body xs i d new r in
+      seeded_at w base base_eq f (λ z src s p b. wrap parse-genexp (act src p b z) src s z.end b)
+          eq xs old new i d r (λ mid h. P xs mid h.end d × tail mid h)
+          (child_at base F P tail xs old new i d r ready (calls n)) (λ src p b bytes pos budget mid s z same a.
+            let h = a.1 in
+            let found = read n xs mid h.0 (count z.end) d h.1 h.2 a.0 in
+            on_hit (act src p b z) (Q i d new r (project.parser-Hit project.tree-NodeId z)) h.0 new r h.1
+                (parse-genexp src s z.end b) (found src s z.end b bytes same refl budget)
+                h.3 (good i d new r src p b pos budget z))
+
+abbrev direct : ℕ → ℕ → Parser → NativeStep → Hit → Post
+direct i d = FinishCall i
+
+abbrev pub Generate : Evidence
+Generate = Suffix primary parse-primary parse-primary-eq Seed call_with_generator (λ src p b. finish_call p) direct
+
+pub generator_rule_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Calls primary parse-primary parse-primary-eq Seed call_with_generator (λ src p b. finish_call p) direct
+        xs old new i d r → Generate xs old new i d r
+generator_rule_model = via primary parse-primary parse-primary-eq Seed call_with_generator (λ src p b. finish_call p)
+    direct call_with_generator_eq (λ i d new r src p b pos budget. done i new r p pos)
+
+abbrev pub GenerateTarget : Evidence
+GenerateTarget = Suffix key parse_t_primary parse_tprimary_eq Target t_primary_generator checked followed
+
+pub target_generator : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Calls key parse_t_primary parse_tprimary_eq Target t_primary_generator checked followed xs old new i d r →
+    GenerateTarget xs old new i d r
+target_generator = via key parse_t_primary parse_tprimary_eq Target t_primary_generator checked followed tp_generator_eq
+    (λ i d new r src p b pos budget z mid s h same a.
+      let P = λ (t : Parser). FinishCall i new r (project.parser-Hit project.tree-NodeId z) t
+          (project.parser-Hit project.tree-NodeId h) in
+      check new r P (λ u. finish_call p z u h) true mid (count h.end) d a
+          (λ t u eq last. done i new r p pos z t u h eq last) src s h.end b same refl budget)

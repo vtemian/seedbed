@@ -1,0 +1,109 @@
+import Proofs.TypeScript.Parser.DriverGroupsLast
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.groups
+
+open Spec.TypeScript
+
+variable {src : reader.Input} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
+  {head : Head} {post : Post}
+  {a : full.Items} {xs : List Full.Node} {tr : Initial.Derivation} {seen : Bool}
+
+abbrev decoratorsAt (src : reader.Input) (q : full.Request) (ctx : Initial.Context) (pos : Usize) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
+    .decorator_list ctx pos.val
+
+private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
+    (ht : recorded s t tr) (chunk : Chunk src.spec t a q.pos.val xs)
+    (eq : read src q ctx = Initial.prependReply tr
+      (Full.groupAfterRest src.spec q.depth.val ctx q.pos.val seen
+        (Full.Read.modifierRest src.spec ctx a.span.stop.val
+          q.depth.val q.pos.val xs (src.spec.bytes.length - a.span.stop.val + 1)))) :
+    (do
+      let (r, u) ← modifier_list.read_modifier_rest src t (child q ctx a.span.stop) a
+      match r with
+      | .Ok items =>
+        if seen then complete src u head (some items)
+        else last src u head items
+      | .Err e =>
+        let next ← failed e
+        ok (next, u))
+      ⦃ next u => Delivers src (q.depth.val + 1) post next u ⦄ := by
+  have len : a.values.val.length ≤ a.span.stop.val := by
+    rw [chunk.rel.length]
+    exact chunk.len
+  have spec := modifier_list.read_modifier_rest_spec src t (child q ctx a.span.stop) a xs
+    ctx _ (ready.mode ext) rfl ext.2.1 ready.wide
+    chunk.rel.resolved chunk.rel.bounds.1 chunk.rel.bounds.2 chunk.plain len (Nat.lt_succ_self _)
+  rw [chunk.start_eq] at spec
+  apply WP.spec_bind spec
+  rintro ⟨r, u⟩ ⟨more, reply⟩
+  have grow := ext.trans more
+  cases r with
+  | Err e =>
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
+    cases e
+    case Miss => exact False.elim (Full.Read.modifierRest_committed reply.2)
+    all_goals refine ready.onError grow (by intro bad; cases bad) ?_
+    case TooLarge => exact reply
+    all_goals erw [eq, reply]; rfl
+  | Ok b =>
+    obtain ⟨v, stop, rest, hit, rel, tokens⟩ := reply
+    have cursor := rel.1.1
+    subst stop
+    have trace := recorded_append (rest := rest) ht tokens
+    change Full.Read.modifierRest src.spec ctx
+      a.span.stop.val q.depth.val q.pos.val xs _ = _ at hit
+    erw [hit, Full.groupAfterRest] at eq
+    cases seen with
+    | true =>
+      simp only [↓reduceIte] at eq ⊢
+      exact ready.onHit grow trace rel.1 eq
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, Full.prependReply_append] at eq ⊢
+      exact last_spec ready grow trace (Chunk.ofRest rel) eq
+
+theorem trailing_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
+    (ht : recorded s t tr) (chunk : Chunk src.spec t a q.pos.val xs)
+    (eq : read src q ctx = Initial.prependReply tr
+      (Full.groupTrailing src.spec q.depth.val ctx
+        q.pos.val a.span.stop.val seen xs (decoratorsAt src q ctx a.span.stop))) :
+    Delivers src (q.depth.val + 1) post
+      (.Call (.Items .DecoratorList) (child q ctx a.span.stop)
+        (.GroupTrailing ⟨head, a, seen⟩)) t := by
+  apply Delivers.call (Nat.lt_succ_self _)
+    (ready.children t (child q ctx a.span.stop) (.Items .DecoratorList)
+      ctx rfl (ready.mode ext) rfl ext.2.1)
+  intro r u result
+  change dispatch.StagePost (dispatch.ItemsValue src.spec) t r u
+    (decoratorsAt src q ctx a.span.stop) at result
+  obtain ⟨more, reply⟩ := result
+  have grow := ext.trans more
+  have left := chunk.grow more
+  cases r with
+  | Err e =>
+    cases e with
+    | Pending target =>
+      simp only [resume, trailing]
+      exact ready.onPending grow (by rw [eq, reply.2]; rfl)
+    | Parse e =>
+      cases e <;> simp only [resume, trailing, WP.spec_ok]
+      case Miss =>
+        rw [reply.2] at eq
+        exact finish_chunk ready grow (tr := tr) (by unfold recorded; rw [reply.1]; exact ht) left eq
+      all_goals refine ready.onError grow (by intro bad; cases bad) ?_
+      case TooLarge => exact reply
+      all_goals rw [eq, reply]; rfl
+  | Ok x =>
+    obtain ⟨v, _, rest, hit, ⟨b, rfl, rfl, resolves⟩, tokens⟩ := reply
+    have rel : full.ItemsRel src.spec u b v b.span.stop.val := ⟨rfl, resolves⟩
+    have room := (decorator_bounds hit rel).2
+    rw [hit, Full.groupTrailing, Full.prependReply_append] at eq
+    simp only [resume, trailing, ready.at_eq, Std.bind_ok]
+    apply WP.spec_bind (left.join rel room)
+    rintro out ⟨cursor, combined⟩
+    rw [← cursor] at eq ⊢
+    exact rest_spec ready grow (recorded_append (rest := rest) ht tokens) combined eq
+
+end seedbed_typescript.parser.driver.groups

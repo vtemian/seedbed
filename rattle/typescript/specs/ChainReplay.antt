@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, frame-extend
+from Rattle.seedbed_typescript.specs.Goals use Need, chain
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join
+from Rattle.seedbed_typescript.specs.ChainRules use Suffix, optional-new, property, empty, index, non-null,
+    continued, Chain, begin, more, failed, rejected, stalled, done, LeftSide, SuffixCalls, ChainCalls
+from Rattle.seedbed_typescript.specs.ItemReplay use body, group
+from Rattle.seedbed_typescript.specs.PrimaryReplay use primary
+from Rattle.seedbed_typescript.specs.TailReplay use tail
+
+suffix : {lo hi : ℕ} {m : Mark} {ctor heritage deco : Bool} {p b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Suffix lo m ctor heritage deco p b r) →
+    (u : Suffix hi m ctor heritage deco p b r) × Carries (SuffixCalls lo d) (SuffixCalls hi u)
+suffix _ _ (optional-new ctor k err) = (optional-new ctor k err, none)
+suffix _ _ (property head k skip keep id end) = (property head k skip keep id end, none)
+suffix _ _ (empty head bracket k err) = (empty head bracket k err, none)
+suffix h clear (index head bracket k d end) =
+    let moved = group h clear d in (index head bracket k moved.0 end, moved.1)
+suffix _ _ (non-null head bang skip end) = (non-null head bang skip end, none)
+suffix h _ (continued {r = Ok _} test d) = let moved = tail h tt d in (continued test moved.0, moved.1)
+suffix h clear (continued {r = Err _} test d) = let moved = tail h clear d in (continued test moved.0, moved.1)
+
+steps : {lo hi : ℕ} {ctor heritage deco : Bool} {a : Parser} {full : Bool} {b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Chain lo ctor heritage deco a full b r) →
+    (u : Chain hi ctor heritage deco a full b r) × Carries (ChainCalls lo d) (ChainCalls hi u)
+steps {deco = deco} {a} {b} h _ (begin atom f builds lead depth) =
+    let moved = primary deco h tt atom in
+    (begin moved.0 (frame-extend {a = a} {b = b} h f) builds lead depth, moved.1)
+steps h _ (more pre d progress) =
+    let moved = steps h tt pre in
+    let x = suffix h tt d in
+    (more moved.0 x.0 progress, join moved.1 x.1)
+steps {deco = deco} {a} {b} h clear (failed atom f) =
+    let moved = primary deco h clear atom in
+    (failed moved.0 (frame-extend {a = a} {b = b} h f), moved.1)
+steps h clear (rejected pre d) =
+    let moved = steps h tt pre in
+    let x = suffix h clear d in
+    (rejected moved.0 x.0, join moved.1 x.1)
+steps h _ (stalled pre d stuck e) =
+    let moved = steps h tt pre in
+    let x = suffix h tt d in
+    (stalled moved.0 x.0 stuck e, join moved.1 x.1)
+steps h _ (done pre test d end) =
+    let moved = steps h tt pre in
+    let x = tail h tt d in
+    (done moved.0 test x.0 end, join moved.1 x.1)
+
+pub lift : {lo hi : ℕ} {ctor heritage deco : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (chain ctor heritage deco a b r)
+        (λ (d : Chain lo ctor heritage deco a true b r). Need (ChainCalls lo d))
+        (λ (d : Chain hi ctor heritage deco a true b r). Need (ChainCalls hi d))
+lift h d clear = let x = steps h clear d in (x.0, read x.1)
+
+pub left : {lo hi : ℕ} {deco : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → LeftSide lo deco a b r → LeftSide hi deco a b r
+left {a = a} {b} h clear d = ((lift h d.0 clear).0, body {a = a} {b = b} h d.1, d.2)

@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌
+mod SeriesAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause
+from Rattle.seedbed_typescript.specs.UnionProof cap use Items, Parts, Plan
+use Rattle.seedbed_typescript.specs.SeparatedProof cap as lists
+use Rattle.seedbed_typescript.specs.CompilerTypeSeries cap as ts
+use Rattle.seedbed_typescript.specs.ConstituentAgreement cap as part
+
+abbrev Operand : Bool → Bool → Bool → Clause
+Operand flag outer inner _ = part.Meaning flag outer inner
+
+abbrev pub Intersection : Bool → Bool → Parser → Parser → Step → Type 0
+Intersection flag outer = ts.Intersection (Operand flag) outer false
+
+abbrev pub Union : Bool → Parser → Parser → Step → Type 0
+Union flag = ts.Union (Operand flag) false
+
+pub intersection : {flag outer : Bool} {a b : Parser} {r : Step} →
+    lists.Run 51 194 (Items flag outer) false a b r ↔ Intersection flag outer a b r
+intersection {flag} {outer} =
+    let parse = lists.agreement 51 194 (Items flag outer) false in
+    (λ d. lists.map {left = lists.Item (Items flag outer)} {right = Operand flag outer}
+        (λ _ _ _ _ item. part.forward item) (parse.0 d),
+     λ d. parse.1 (lists.map {left = Operand flag outer} {right = lists.Item (Items flag outer)}
+        (λ _ _ _ _ item. part.reverse item) d))
+
+pub forward : {flag : Bool} {a b : Parser} {r : Step} → Plan flag false a b r → Union flag a b r
+forward {flag} d =
+    let items = (lists.agreement 52 193 (Parts flag) false).0 d in
+    lists.map {left = lists.Item (Parts flag)} {right = ts.Intersection (Operand flag)}
+        (λ outer _ _ _ item. (intersection {flag = flag} {outer = outer}).0 item) items
+
+pub reverse : {flag : Bool} {a b : Parser} {r : Step} → Union flag a b r → Plan flag false a b r
+reverse {flag} d =
+    let items = lists.map {left = ts.Intersection (Operand flag)} {right = lists.Item (Parts flag)}
+        (λ outer _ _ _ item. (intersection {flag = flag} {outer = outer}).1 item) d in
+    (lists.agreement 52 193 (Parts flag) false).1 items
+
+pub union : {flag : Bool} {a b : Parser} {r : Step} → Plan flag false a b r ↔ Union flag a b r
+union = (forward, reverse)

@@ -1,0 +1,128 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.LiteralPatternTotal use mapping_items_rest-eq_def
+from ml.SeedbedPython.FunsPart001 use mapping_node, empty-pairs, node-range, parse_double_star-pattern,
+    mapping_rest_only, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use mapping_items_rest
+from ml.SeedbedPython.Types use TokenKind-comma-con as comma, TokenKind-rbrace-con as brace
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, follow
+from Rattle.seedbed_python.specs.ArgumentValues use Keys, NativeKeys, keys, code as both, Empty
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.Items use decrement
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PatternEnd use Node, advance, trailing, items
+from Rattle.seedbed_python.specs.PatternMapping use Mapping
+from Rattle.seedbed_python.specs.Series use capture, followed, prefix
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Steps use Run, Agrees
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose
+from RattleGenerated.Prelude use List, Option, Some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev Rest : Type 0
+Rest = Option rt.text-TextRange
+
+abbrev pub Stored : Maybe Keys → Parser → Parser → ℕ → ℕ → Rest → NativeStep → Type 0
+Stored none old new i j rest r = (v : NativeKeys) × Empty v × Mapping old new i j v rest r
+Stored (some v) old new i j rest r = Mapping old new i j (keys v) rest r
+
+abbrev pub store : Maybe Keys → model.Parser → Count → Count → Maybe model.TextRange → Run match_code
+store none s p e x = bind ⦃cα = both⦄ ⦃cβ = state_code step_code⦄ empty-pairs (λ v. mapping_node s p e v x)
+store (some v) s p e x = mapping_node s p e v x
+
+pub stored : (v : Maybe Keys) (old new : Parser) (i j : ℕ) (rest : Rest) (r : NativeStep) →
+    Stored v old new i j rest r → (s : model.Parser) (p e : Count) (x : Maybe model.TextRange) →
+    old ≡ project.parser-Parser s → i ≡ count p → j ≡ count e → rest ≡ project.optional project.text-TextRange x →
+    Agrees match_code hit (store v s p e x) r new
+stored none old new i j rest r h s p e x same start end tag =
+    let a = h.2 s p e h.1.0 x same start end h.1.2 tag in
+    (a.0, follow both (state_code step_code) empty-pairs h.1.0 (λ v. mapping_node s p e v x) _ h.1.1 a.1, a.2)
+stored (some v) old new i j rest r h s p e x same start end tag = h s p e v x same start end refl tag
+
+mod _ (p : Count) (v : Maybe Keys) (e : Count) where
+  abbrev save : model.Parser → Count → model.TextRange → Run match_code
+  save s q x = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} q one) (λ j. store v s p j (some x))
+
+  abbrev read : model.Parser → Count → Count → Run match_code
+  read s q i = bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = state_code step_code⦄ (node-range s i e) (save s q)
+
+  abbrev write : model.Parser → Count → Run match_code
+  write s q = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+      (UScalar-sub {ty = UScalarTy-Usize-con} e one) (read s q)
+
+  abbrev build : Rule
+  build src s q b = choose (state_code step_code) s q brace (write s q) (miss s)
+
+  abbrev Close : Parser → Parser → ℕ → NativeStep → Type 0
+  Close old new j r = (x : rt.text-TextRange) × (0 < count e) × Range old (count e - 1) (count e) x ×
+      Stored v old new (count p) (j + 1) (Some x) r
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = Cases old new i rt.Rbrace r (Close old new i r)
+
+  pub close_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId build (λ _ _ _ _. Unit {0}) xs old new i d r
+  unfolding Range
+  close_model xs old new i d r h ready src s q b bytes same pos budget =
+      select old new i rt.Rbrace r (Close old new i r) h s q brace (write s q) same pos refl (λ a seen.
+        let first = decrement e a.1 in
+        let span = a.2 s first.0 e same first.2 refl in
+        let end = consume s q brace seen in
+        let z = stored v old new (count p) (i + 1) (Some a.0) r a.3 s p end.0 (some span.0) same refl
+            (ap (λ n. n + 1) pos ∙ end.2) (λ j. Some (span.2 j)) in
+        let c = state_code step_code in
+        let saved = follow index_code c _ end.0 (λ t. store v s p t (some span.0)) _ end.1 z.1 in
+        let got = follow model.TextRange-coded c _ span.0 (save s q) _ span.1 saved in
+        (z.0, follow index_code c _ first.0 (read s q) _ first.1 got, z.2))
+
+  abbrev end_plan : Node
+  end_plan = (build, (λ _ _ _ _. Unit {0}), Calls, close_model)
+
+abbrev rest : Count → Maybe Keys → Node
+rest p v = followed word_code project.tree-NodeId word_code project.tree-NodeId
+    (leaf word_code project.tree-NodeId parse_double_star-pattern (λ _ _ _ _. Unit {0}))
+    (λ _. capture word_code project.tree-NodeId (λ e. trailing (end_plan p v e)))
+
+abbrev alone : Node
+alone = capture word_code project.tree-NodeId (λ p. advance (rest p none))
+
+abbrev pub Alone : Domain
+Alone = alone.1
+
+abbrev pub RestOnly : Evidence
+RestOnly = Claim word_code project.tree-NodeId mapping_rest_only alone.1
+
+pub mapping_rest_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    alone.2 xs old new i d r → RestOnly xs old new i d r
+mapping_rest_model = prove word_code project.tree-NodeId mapping_rest_only alone refl
+
+mod _ (C : Domain) where
+  abbrev mixed : Node
+  mixed = items C (λ p v. prefix word_code project.tree-NodeId comma (rest p (some v)))
+
+  abbrev pub Input : Domain
+  Input = mixed.1
+
+  abbrev pub Mixed : Evidence
+  Mixed = Claim word_code project.tree-NodeId mapping_items_rest Input
+
+  pub mapping_mixed_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      mixed.2 xs old new i d r → Mixed xs old new i d r
+  mapping_mixed_model = prove word_code project.tree-NodeId mapping_items_rest mixed
+      (λ j src s p b. mapping_items_rest-eq_def src s p b j)

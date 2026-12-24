@@ -1,0 +1,70 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart022 use parse-param, parse-param-star-annotation, parse-annotation,
+    parse-star-annotation, add_annotated_arg
+from ml.SeedbedPython.Types use TokenKind-name-con as name
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.EdgeRules use parse_annotation-plan, parse_star_annotation-plan
+from Rattle.seedbed_python.specs.Guarded use Node, Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.LambdaParam use Annotated
+from Rattle.seedbed_python.specs.OptionalChild use optional
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, prefix, followed
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Option, Some, None
+from native.List use length
+from std.Path use refl
+
+abbrev view : Maybe Word → Option rt.tree-NodeId
+view = project.optional project.tree-NodeId
+
+abbrev build : Count → Maybe Word → Node
+build p x =
+    (λ src s e b. add_annotated_arg s p x e,
+     (λ _ _ _ _. Unit {0}),
+     (λ xs old new i d r. (count p < length old.tokens) × Annotated old new (count p) (view x) i r),
+     λ xs old new i d r h _ src s q b bytes same pos budget.
+        h.1 h.0 s p x q same refl refl pos)
+
+abbrev parameter : (Count → Node) → Node
+parameter k =
+    let f = project.tree-NodeId in
+    depth word_code f (capture word_code f (λ p. prefix word_code f name (k p)))
+
+abbrev plain : Node
+plain =
+    let f = project.tree-NodeId in
+    let ann = leaf word_code f parse-annotation parse_annotation-plan.1 in
+    parameter (λ p. optional word_code f (Option-coded ⦃cα = word_code⦄) view none None refl some Some (λ _. refl)
+        word_code f ann (build p))
+
+abbrev star : Node
+star =
+    let f = project.tree-NodeId in
+    let ann = leaf word_code f parse-star-annotation parse_star_annotation-plan.1 in
+    parameter (λ p. followed word_code f word_code f ann (λ x. build p (some x)))
+
+abbrev pub Input : Domain
+Input = plain.1
+
+abbrev pub StarInput : Domain
+StarInput = star.1
+
+abbrev pub Plain : Evidence
+Plain = Claim word_code project.tree-NodeId parse-param Input
+
+abbrev pub Star : Evidence
+Star = Claim word_code project.tree-NodeId parse-param-star-annotation StarInput
+
+pub parameter_name_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    plain.2 xs old new i d r → Plain xs old new i d r
+parameter_name_model = prove word_code project.tree-NodeId parse-param plain refl
+
+pub star_annotation_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    star.2 xs old new i d r → Star xs old new i d r
+star_annotation_model = prove word_code project.tree-NodeId parse-param-star-annotation star refl

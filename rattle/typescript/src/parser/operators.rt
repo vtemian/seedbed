@@ -1,0 +1,59 @@
+use crate::kind::*;
+
+ghost { use Rattle.seedbed_typescript.specs.Operators as operators };
+ghost { use Rattle.seedbed_typescript.specs.CompilerOperators as compiler };
+
+#[total]
+pub(crate) fn precedence(k: usize) -> usize
+    ensures { result ≡ operators.precedence k }
+    ensures bound { result ≤ 11 }
+    ensures oracle { result ≡ compiler.rank k }
+{
+    match k {
+        BAR_BAR | QUESTION_QUESTION => 1,
+        AMPERSAND_AMPERSAND => 2,
+        BAR => 3,
+        CARET => 4,
+        AMPERSAND => 5,
+        EQUALS_EQUALS..=EXCLAMATION_EQUALS_EQUALS => 6,
+        LESS_THAN | GREATER_THAN | LESS_THAN_EQUALS | GREATER_THAN_EQUALS | IN_KW
+        | INSTANCE_OF_KW | AS_KW | SATISFIES_KW => 7,
+        LESS_THAN_LESS_THAN..=GREATER_THAN_GREATER_THAN_GREATER_THAN => 8,
+        PLUS | MINUS => 9,
+        ASTERISK | SLASH | PERCENT => 10,
+        ASTERISK_ASTERISK => 11,
+        _ => 0,
+    }
+}
+
+#[total]
+pub(super) fn next_min(k: usize, rank: usize) -> usize
+    requires { rank ≤ 11 }
+    ensures oracle { (other : ℕ) → (result ≤ other) ↔ compiler.Operand k rank other }
+    ensures threshold { result ≡ cond (eqb k 43) rank (rank + 1) }
+    ensures { (other : ℕ) → (result ≤ other) ↔ operators.RightOperand k rank other }
+{
+    if k == ASTERISK_ASTERISK { rank } else { rank + 1 }
+}
+
+#[total]
+pub(super) fn continues(k: usize, rank: usize, min: usize, no_in: bool, line: bool) -> bool
+    ensures { (result ≡ true) ↔ operators.Continues k rank min no_in line }
+{
+    rank > 0 && rank >= min && !(no_in && k == IN_KW)
+        && !(line && (k == AS_KW || k == SATISFIES_KW))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn binary_context() {
+        assert!(!continues(IN_KW, precedence(IN_KW), 1, true, false));
+        assert!(!continues(AS_KW, precedence(AS_KW), 1, false, true));
+        assert!(continues(PLUS, precedence(PLUS), 1, true, true));
+        assert_eq!(next_min(ASTERISK_ASTERISK, 11), 11);
+        assert_eq!(next_min(MINUS, 9), 10);
+    }
+}

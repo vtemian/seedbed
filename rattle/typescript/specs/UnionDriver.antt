@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod UnionDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Roots use Builds
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Operand, Constructor
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, OperandParse, OperandTypeCalls
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Guard, Components, SeparatedCalls
+from Rattle.seedbed_typescript.specs.UnionRules cap use Constituent, ConstituentCalls, Intersection, IntersectionType,
+    function, constructor, operand
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.CallablePrediction cap use Test
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+use Rattle.seedbed_typescript.specs.CallablePrediction cap as predict
+use Rattle.seedbed_typescript.specs.SeparatedDriver cap as lists
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Rule : Bool → Parser → Parser → Step → Type 0
+Rule mode a b r = (d : OperandParse BaseSyntax mode a b r) × ((g : Goal) → Need (OperandTypeCalls d) g → Run g) ×
+    (r ≡ Ok tt → Builds Operand a b)
+
+abbrev pub Operands : ℕ → Type 0
+Operands n = (mode : Bool) (a : Parser) → Ready cap 2 a → cost cap 10 a < n → Answer cap (Rule mode) a
+
+abbrev Inputs : ℕ → Type 0
+Inputs n = Below n × Operands n
+
+narrow : (n m : ℕ) → m ≤ n → Inputs n → Inputs m
+narrow n m le d =
+    (λ p r lt. d.0 p r (grind only (lt, le)), λ mode p r lt. d.1 mode p r (grind only (lt, le)))
+
+abbrev parts : (mode union : Bool) → Components (Constituent BaseSyntax mode union)
+parts mode union inter a b r d = ConstituentCalls d
+
+abbrev Item : Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Item mode union = lists.Item (Constituent BaseSyntax mode union) (parts mode union) Operand
+
+guarded : (mode union inter : Bool) (a : Parser) → Ready cap 2 a → Guard union inter →
+    Test a false → Operands (cost cap 11 a) → Answer cap (Item mode union inter) a
+guarded mode union inter a cur guard probe evaluate =
+    let c = predict.constructor a in
+    let cases : (c.0 ≡ true) ⊎ (c.0 ≡ false) = grind only (cur.1) in
+    elim cases [
+      | inl hit ↦
+          let code = cond inter 1388 1386 in
+          (a, Err record { code = code; offset = a.end },
+              (constructor guard probe.0 (rw hit at c.1) refl refl, probe.1, λ ok. absurd (grind only (ok))),
+              (frame.same cap a, cur.0.1, grind, λ ok. absurd (grind only (ok))))
+      | inr miss ↦
+          let d = evaluate mode a cur (grind only (miss)) in
+          (d.0, d.1, (operand (λ _. (probe.0, rw miss at c.1)) d.2.0,
+              λ g j. elim j [ | inl l ↦ probe.1 g l.1 | inr r ↦ d.2.1 g r ], d.2.2), d.3)
+    ]
+
+pub constituent : (mode union inter : Bool) (a : Parser) → Ready cap 2 a → Inputs (cost cap 11 a) →
+    Answer cap (Item mode union inter) a
+constituent mode union inter a cur inputs =
+    let cases : Guard union inter ⊎ ¬ (Guard union inter) = grind only (cur.1) in
+    elim cases [
+      | inr first ↦
+          let d = inputs.1 mode a cur (grind only (cur.1)) in
+          (d.0, d.1, (operand (λ guard. absurd (first guard)) d.2.0,
+              λ g j. elim j [ | inl l ↦ absurd (first l.0) | inr r ↦ d.2.1 g r ], d.2.2), d.3)
+      | inl guard ↦
+          let d = predict.total a (cur.0, grind only (cur.1)) (λ x r lt. inputs.0 x r (grind only (lt))) in
+          let bits : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (cur.1) in
+          elim bits [
+            | inr miss ↦ guarded mode union inter a cur guard (rw miss at d.1) inputs.1
+            | inl hit ↦
+                let test : Test a true = rw hit at d.1 in
+                let code = cond inter 1387 1385 in
+                (a, Err record { code = code; offset = a.end },
+                    (function guard test.0 refl refl, test.1, λ ok. absurd (grind only (ok))),
+                    (frame.same cap a, cur.0.1, grind, λ ok. absurd (grind only (ok))))
+          ]
+    ]
+
+abbrev terms : (mode : Bool) → Components (Intersection BaseSyntax mode)
+terms mode union a b r d = SeparatedCalls (parts mode union) d
+
+abbrev Term : Bool → Bool → Parser → Parser → Step → Type 0
+Term mode = lists.Item (Intersection BaseSyntax mode) (terms mode) IntersectionType
+
+pub intersection : (mode union : Bool) (a : Parser) → Ready cap 2 a → Inputs (cost cap 12 a) →
+    Answer cap (Term mode union) a
+intersection mode union a cur inputs =
+    lists.total (Constituent BaseSyntax mode union) (parts mode union) Operand 51 194 a cur
+        (λ inter p depth ready. constituent mode union inter p ready
+            (narrow (cost cap 12 a) (cost cap 11 p) (grind only (depth)) inputs))
+
+abbrev pub Union : Bool → Parser → Parser → Step → Type 0
+Union mode = lists.Rule (Intersection BaseSyntax mode) (terms mode) IntersectionType 52 193
+
+pub total : (mode : Bool) (a : Parser) → Ready cap 2 a → Below (cost cap 13 a) → Operands (cost cap 13 a) →
+    Answer cap (Union mode) a
+total mode a cur below evaluate =
+    lists.total (Intersection BaseSyntax mode) (terms mode) IntersectionType 52 193 a cur
+        (λ union p depth ready. intersection mode union p ready
+            (narrow (cost cap 13 a) (cost cap 12 p) (grind only (depth)) (below, evaluate)))

@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, Ok, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use type-arguments
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready
+from Rattle.seedbed_typescript.specs.RuleBudget use bound, stable
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.TypeBudget use arguments
+use Rattle.seedbed_typescript.specs.ArgumentProduction as list
+use Rattle.seedbed_typescript.specs.TypeArgumentFields as fields
+
+abbrev pub Spec : Parser → Rule
+Spec a cap = list.Meaning cap a
+
+pub unique : (a : Parser) → Determined (Spec a)
+unique a cap b r d c s other = agreement cap (list.reverse cap d) c s (list.reverse cap other)
+
+pub move : (a : Parser) → Replay (Spec a)
+move a cap hi b r d clear le = list.forward hi ((stable (list.reverse cap d) clear).1 hi le).0
+
+pub answer : (a : Parser) (cap : ℕ) → Ready cap 0 a → Answer (Spec a) cap
+answer a cap cur =
+    let d = arguments cap a cur in
+    (d.0, d.1, list.forward cap (d.2.1 cap (grind)).0, d.2.0)
+
+abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
+Result cap a b r =
+    Verified (Spec a) cap b r (Ready cap 0 a) × (r ≡ Ok tt → fields.Meaning cap a b)
+
+pub result : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (type-arguments a b r) → Result cap a b r
+result {cap} {a} d =
+    (actual (Spec a) (unique a) (move a) (list.forward cap d) (answer a cap),
+     λ ok. fields.derive cap (rw ok at d))
+
+pub total : (a : Parser) → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec a) (bound a) b r
+total a cur =
+    let d = answer a (bound a) (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec a) (unique a) (move a) d.2 d.3)

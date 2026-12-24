@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌≡◌, ◌⊎◌
+mod CallableProof (cap : ℕ) where
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Take, mark, close
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor
+from Rattle.seedbed_typescript.specs.CallableRules cap use Callable, CallableHead, CallableGenerics, CallableParameters
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, type-parameters, parameters, CallableHeadCalls, CallableGenericCalls, CallableParamCalls, CallableCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.CallableRules cap as forms
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.FunctionProbeProof cap as probe
+use Rattle.seedbed_typescript.specs.ReturnProof cap as returns
+
+abbrev Result : Bool → Parser → Clause
+Result ctor a mode y b r = (z : Parser) × returns.Result mode y z r ×
+    b ≡ elim r [
+      | Ok _ ↦ record (close (mark a) (cond ctor 186 185) z) { depth = a.depth - 1 }
+      | Err _ ↦ z
+    ]
+
+result : (ctor : Bool) (a : Parser) → Agrees (Result ctor a)
+result _ _ y _ _ r s l u = grind only (returns.agree y l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev Arrow : Bool → Parser → Clause
+Arrow ctor a = Then (Token 39) (Result ctor a)
+
+abbrev Params : Bool → Bool → Parser → Clause
+Params flag ctor a = Then (Call (parameters false flag)) (Arrow ctor a)
+
+abbrev Tail : Bool → Bool → Parser → Clause
+Tail flag ctor a = Then (Call (type-parameters flag)) (Params flag ctor a)
+
+tail : (flag ctor : Bool) (a : Parser) → Agrees (Tail flag ctor a)
+tail flag ctor a =
+    bind {f = Call (type-parameters flag)} {g = Params flag ctor a} (λ _ _ j _ z h d. h j z d)
+        (bind {f = Call (parameters false flag)} {g = Arrow ctor a} (λ _ _ j _ z h d. h j z d)
+            (bind {f = Token 39} {g = Result ctor a} (token 39) (result ctor a)))
+
+abbrev pub Plan : Bool → Clause
+Plan flag mode a b r =
+    (Constructor a true × (z : Parser) × Take 128 a z × Then (Token 105) (Tail flag true a) mode z b r) ⊎
+    (Constructor a false × probe.Plan mode a (Ok true) × Tail flag false a mode a b r)
+
+pub agree : (flag : Bool) → Agrees (Plan flag)
+agree flag a b c r s (inl l) (inl u) =
+    bind {f = Token 105} {g = Tail flag true a} (token 105) (tail flag true a)
+        l.1 b c r s l.3 (rw (terminal.take {k = 128} {a = a} l.2 u.2) u.3)
+agree _ a _ _ _ _ (inl l) (inr u) = absurd (grind only (probe.constructor a l.0 u.0))
+agree _ a _ _ _ _ (inr l) (inl u) = absurd (grind only (probe.constructor a l.0 u.0))
+agree flag a b c r s (inr l) (inr u) = tail flag false a a b c r s l.2 u.2
+
+shift : (mode flag : Bool) {ctor other : Bool} (a : Parser) {p q b : Parser} {r : Step} →
+    ctor ≡ other → p ≡ q → Tail flag ctor a mode p b r → Tail flag other a mode q b r
+shift _ _ _ k eq d = rw (← k, ← eq) d
+
+head : (mode flag : Bool) {ctor : Bool} {a p b : Parser} {r : Step} → (h : CallableHead ctor a p) →
+    ((g : Goal) → Need (CallableHeadCalls h) g → Evidence mode g) →
+    Tail flag ctor a mode p b r → Plan flag mode a b r
+head mode flag {a = a} (inl h) _ d = inl (h.1, h.2, h.3, next h.4 (shift mode flag a h.0 refl d))
+head mode flag {a = a} (inr h) sub d = inr (h.1, probe.plan mode h.2.0 sub, shift mode flag a h.0 h.3 d)
+
+generic : (mode flag : Bool) {ctor : Bool} {a q b : Parser} {r : Step} →
+    (h : CallableGenerics flag ctor a q) → ((g : Goal) → Need (CallableGenericCalls h) g → Evidence mode g) →
+    Params flag ctor a mode q b r → Plan flag mode a b r
+generic mode flag h sub d = head mode flag h.1 (λ g k. sub g (inl k)) (next (sub _ (inr refl)) d)
+
+parameters-done : (mode flag : Bool) {ctor : Bool} {a x b : Parser} {r : Step} →
+    (h : CallableParameters flag ctor a x) → ((g : Goal) → Need (CallableParamCalls h) g → Evidence mode g) →
+    Arrow ctor a mode x b r → Plan flag mode a b r
+parameters-done mode flag h sub d = generic mode flag h.1 (λ g k. sub g (inl k)) (next (sub _ (inr refl)) d)
+
+pub plan : (mode flag : Bool) {a b : Parser} {r : Step} → (d : Callable flag a b r) →
+    ((g : Goal) → Need (CallableCalls d) g → Evidence mode g) → Plan flag mode a b r
+plan _ _ (forms.missing-new {z} h k e) _ = inl (h, z, k, stop e)
+plan mode flag (forms.callable-generics h _) sub =
+    head mode flag h (λ g k. sub g (inl k)) (stop (sub _ (inr refl)))
+plan mode flag (forms.callable-parameters h _) sub =
+    generic mode flag h (λ g k. sub g (inl k)) (stop (sub _ (inr refl)))
+plan mode flag (forms.missing-arrow h e) sub = parameters-done mode flag h sub (stop e)
+plan mode flag (forms.callable-return {b = b} h e d) sub =
+    parameters-done mode flag h (λ g k. sub g (inl k)) (next e (b, returns.plan mode d (λ g k. sub g (inr k)), refl))
+plan mode flag (forms.callable-type {z = z} h e d _ eq) sub =
+    parameters-done mode flag h (λ g k. sub g (inl k)) (next e (z, returns.plan mode d (λ g k. sub g (inr k)), eq))

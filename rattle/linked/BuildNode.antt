@@ -1,0 +1,88 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule, Call, wrap, apply_call, Act, Post, Good
+from Rattle.seedbed_python.specs.Guarded use Plan, Claim, Domain
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List
+from std.Path use refl, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Kind : Type 0
+Kind = (k : Word → model.NodeKind) × (make : rt.tree-NodeId → rt.tree-NodeKind) ×
+    ((x : Word) → make (project.tree-NodeId x) ≡ project.tree-NodeKind (k x))
+
+abbrev pub star : Kind
+star = (λ x. model.NodeKind-Expr-con (model.Expr-starred-con x model.ExprContext-load-con),
+    λ x. rt.tree-NodeKind.Expr (rt.tree-Expr.Starred x rt.tree-ExprContext.Load), λ x. refl)
+
+abbrev pub await_node : Kind
+await_node = (λ x. model.NodeKind-Expr-con (model.Expr-await-con x),
+    λ x. rt.tree-NodeKind.Expr (rt.tree-Expr.Await x), λ x. refl)
+
+abbrev pub statement : Kind
+statement = (λ x. model.NodeKind-Stmt-con (model.Stmt-Expr-con x),
+    λ x. rt.tree-NodeKind.Stmt (rt.tree-Stmt.Expr x), λ x. refl)
+
+abbrev pub act : Kind → Count → Act
+act k p s z = finish s (k.0 z.value) p z.end
+
+abbrev pub built : Kind → ℕ → Parser → NativeStep → Post
+built k i new r mid z = Finish mid new (k.1 z.value) i z.end r
+
+pub good : (k : Kind) (p : Count) (i : ℕ) (new : Parser) (r : NativeStep) → i ≡ count p →
+    Good (act k p) (built k i new r) new r
+unfolding Finish
+good k p i new r pos mid s z same h = h s (k.0 z.value) p z.end same (k.2 z.value) pos refl
+
+mod _ (f : Rule) (P : Domain) (k : Kind) where
+  abbrev wrap_node : Rule
+  wrap_node src s p d = wrap f (act k p) src s p d
+
+  abbrev Direct : Evidence
+  Direct xs old new i d r = P xs old i d → Call f xs old new i d r (built k i new r)
+
+  pub direct_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Direct xs old new i d r → Claim word_code project.tree-NodeId wrap_node P xs old new i d r
+  direct_model xs old new i d r h ready src s p b bytes same pos budget =
+      apply_call f (act k p) (built k i new r) xs old new i d r (h ready) (good k p i new r pos)
+          src s p b bytes same pos budget
+
+  abbrev pub direct : Plan word_code project.tree-NodeId
+  direct = (wrap_node, P, Direct, direct_model)
+
+  mod _ (t : model.TokenKind) where
+    abbrev token : rt.token-TokenKind
+    token = project.token-TokenKind t
+
+    abbrev read_node : Rule
+    read_node src s p d = read s p t (λ j. wrap f (act k p) src s j d)
+
+    abbrev Need : Domain
+    Need xs old i d = Has old.tokens i token → P xs old (i + 1) d
+
+    abbrev Prefix : Evidence
+    Prefix xs old new i d r = Need xs old i d →
+        Cases old new i token r (Call f xs old new (i + 1) d r (built k i new r))
+
+    pub prefix_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        Prefix xs old new i d r → Claim word_code project.tree-NodeId read_node Need xs old new i d r
+    prefix_model xs old new i d r h ready src s p b bytes same pos budget =
+        let post = built k i new r in
+        scan old new i token r (Call f xs old new (i + 1) d r post) (h ready) s p t
+            (λ j. wrap f (act k p) src s j b) same pos refl
+            (λ child j start. apply_call f (act k p) post xs old new (i + 1) d r child (good k p i new r pos)
+                src s j b bytes same start budget)
+
+    abbrev pub prefix : Plan word_code project.tree-NodeId
+    prefix = (read_node, Need, Prefix, prefix_model)

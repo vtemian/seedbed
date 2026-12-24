@@ -1,0 +1,152 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use true, false
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-42a00af5f58a as zero,
+    closed-957d96e3a304 as dot, closed-40dcbbb03657 as underscore
+from ml.SeedbedPython.FunsPart023 use lex_prefixed, lex_decimal, scan-groups, is_digit, in_radix, end_of_number,
+    skip_byte, only_zeros, is_float_tail, lex_fraction, lex-exponent
+from ml.SeedbedPython.Types use Radix, Radix-decimal-con as decimal
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Blanks use Native, view
+from Rattle.seedbed_python.specs.ByteTests use byte, source, Digit, FloatTail, Radix as InRadix
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.Newlines use add
+from Rattle.seedbed_python.specs.NumberFloat use Exponent, Fraction
+from Rattle.seedbed_python.specs.NumberTail use Op, Lex, Skip, Only
+from Rattle.seedbed_python.specs.NumberTry use c, Answer, Read, read, choose, attempt, Groups, grouped,
+    fail, failed, later, compare
+from Rattle.seedbed_python.specs.NumberWords use End
+from Rattle.seedbed_python.specs.Projection use lexer-number-Radix as tag
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, Err, Some, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Bad : ℕ → Native → Type 0
+Bad i r = r ≡ Err (rt.UnexpectedByte i)
+
+abbrev Last : List ℕ → Native → ℕ → Type 0
+Last xs r i = Read xs i Digit (Bad i r) ((i ≤ length xs) × End xs i r)
+
+abbrev First : List ℕ → rt.lexer-number-Radix → Native → ℕ → Type 0
+First xs t r i = Read xs i (InRadix t) (Groups xs i t r (Last xs r)) (Bad i r)
+
+abbrev pub Prefixed : List ℕ → ℕ → rt.lexer-number-Radix → Native → Type 0
+Prefixed xs i t r = (src : Bytes) (p : Count) (w : Radix) →
+    xs ≡ source src → i ≡ count p → t ≡ tag w → Answer (lex_prefixed src p w) r
+
+mod _ (src : Bytes) where
+  abbrev last : Count → Op
+  last p = read src p is_digit (fail p) (end_of_number src p)
+
+  abbrev first : Radix → Count → Op
+  first w p = read src p (in_radix w) (attempt (scan-groups src p w) last) (fail p)
+
+  stop : (xs : List ℕ) (r : Native) (p : Count) → xs ≡ source src → Last xs r (count p) → Answer (last p) r
+  stop xs r p same h = choose src p is_digit (fail p) (end_of_number src p) r xs (count p)
+      (Bad (count p) r) ((count p ≤ length xs) × End xs (count p) r) same refl h
+      (failed p r) (λ end. end.1 end.0 src p same refl)
+
+pub lex_prefixed_model : (xs : List ℕ) (i : ℕ) (t : rt.lexer-number-Radix) (r : Native) →
+    ((j : ℕ) × Skip xs i 95 95 j × First xs t r j) → Prefixed xs i t r
+unfolding InRadix
+lex_prefixed_model xs i t r h src p w same pos base =
+    let a = h.1 src p underscore underscore same pos refl refl in
+    let j = h.0 in
+    let z = h.2 in
+    let b = choose src a.0 (in_radix w) (attempt (scan-groups src a.0 w) (last src)) (fail a.0)
+        r xs j (Groups xs j t r (Last xs r)) (Bad j r) same a.2 (z.0, z.1, z.2, z.3 w base, z.4)
+        (λ g. grouped (last src) (Last xs r) r src a.0 w xs j same a.2
+            (subst (λ u. Groups xs j u r (Last xs r)) base g) (λ q. stop src xs r q same))
+        (λ bad. failed a.0 r (grind only (bad, a.2))) in
+    (b.0, advance index_code c _ a.0 (first src w) a.1 ∙ b.1, b.2)
+
+abbrev Continue : List ℕ → ℕ → Native → Type 0
+Continue xs j r = (k : ℕ) × Skip xs j 46 46 k ×
+    (((j < k) × Fraction xs k r) ⊎ (¬ (j < k) × Exponent xs j r))
+
+abbrev Leading : List ℕ → ℕ → ℕ → Native → Type 0
+Leading xs i j r = (n : ℕ) × (get_elem? xs i ≡ Some n) ×
+    ((¬ (n ≡ 48) × Continue xs j r) ⊎ ((n ≡ 48) ×
+        ((Only xs i j true × Continue xs j r) ⊎ (Only xs i j false × Bad i r))))
+
+abbrev Tail : List ℕ → ℕ → Native → ℕ → Type 0
+Tail xs i r j = Read xs j FloatTail (Continue xs j r) (Leading xs i j r)
+
+abbrev pub Decimal : List ℕ → ℕ → Native → Type 0
+Decimal = Lex lex_decimal
+
+mod _ (src : Bytes) (q : Count) where
+  abbrev finish : Count → Op
+  finish u = later q u (lex_fraction src u) (lex-exponent src q)
+
+  abbrev more : Op
+  more = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (skip_byte src q dot dot) finish
+
+  next : (xs : List ℕ) (r : Native) → xs ≡ source src → Continue xs (count q) r → Answer more r
+  next xs r same h =
+      let a = h.1 src q dot dot same refl refl refl in
+      let b = compare q a.0 (lex_fraction src a.0) (lex-exponent src q) r (elim h.2 [
+        | inl hit ↦ inl (grind only (hit.0, a.2), hit.1 src a.0 same a.2)
+        | inr miss ↦ inr (grind only (miss.0, a.2), miss.1 src q same refl)
+      ]) in
+      (b.0, advance index_code c _ a.0 finish a.1 ∙ b.1, b.2)
+
+  mod _ (p : Count) where
+    abbrev zeros : Op
+    zeros = decide c (only_zeros src p q) more (fail p)
+
+    abbrev leading : Op
+    leading = bind ⦃cα = byte_code⦄ ⦃cβ = c⦄ (Slice-index_usize ⦃cα = byte_code⦄ src p)
+        (λ x. select c x (zero ∷ []) zeros more)
+
+    check : (xs : List ℕ) (i : ℕ) (r : Native) → xs ≡ source src → i ≡ count p → i < length xs →
+        Leading xs i (count q) r → Answer leading r
+    check xs i r same pos room h =
+        let ys = same ∙ raw src in
+        let a = item byte_code byte src p (grind only (room, ys, pos)) in
+        let val : h.0 ≡ byte a.0 = grind only (h.1, a.2, ys, pos) in
+        let path = advance byte_code c _ a.0 (λ x. select c x (zero ∷ []) zeros more) a.1 ∙
+            select_eq c a.0 (zero ∷ []) zeros more in
+        elim h.2 [
+          | inl plain ↦
+              let eq : leading ≡ more = path ∙ (grind only (plain.0, val)) in
+              let b = next xs r same plain.1 in
+              (b.0, eq ∙ b.1, b.2)
+          | inr start ↦
+              let eq : leading ≡ zeros = path ∙ (grind only (start.0, val)) in
+              let b : Answer zeros r = elim start.1 [
+                | inl good ↦
+                    let z = good.0 src p q same pos refl in
+                    tested c (only_zeros src p q) more (fail p) view r (true ≡ true)
+                        (true, z.1 ∙ ap done (sym z.2), (λ x. x, λ x. x))
+                        (λ _. next xs r same good.1) (λ bad. absurd (bad refl))
+                | inr bad ↦
+                    let z = bad.0 src p q same pos refl in
+                    tested c (only_zeros src p q) more (fail p) view r (false ≡ true)
+                        (false, z.1 ∙ ap done (sym z.2), (λ x. x, λ x. x))
+                        (λ h. absurd (grind only h)) (λ _. failed p r (grind only (bad.1, pos)))
+              ] in
+              (b.0, eq ∙ b.1, b.2)
+        ]
+
+abbrev tail : Bytes → Count → Count → Op
+tail src p q = read src q is_float_tail (more src q) (leading src q p)
+
+pub lex_decimal_model : (xs : List ℕ) (i : ℕ) (r : Native) →
+    (i < length xs) × Groups xs (i + 1) rt.Decimal r (Tail xs i r) → Decimal xs i r
+lex_decimal_model xs i r h src p same pos =
+    let a = add src p one (grind only (h.0, same, pos)) in
+    let start = λ (u : Count). attempt (scan-groups src u decimal) (tail src p) in
+    let b = grouped (tail src p) (Tail xs i r) r src a.0 decimal xs (i + 1) same
+        (ap (λ n. n + 1) pos ∙ a.2) h.1 (λ q z. choose src q is_float_tail (more src q) (leading src q p)
+            r xs (count q) (Continue xs (count q) r) (Leading xs i (count q) r) same refl z
+            (next src q xs r same) (check src q p xs i r same pos h.0)) in
+    (b.0, advance index_code c _ a.0 start a.1 ∙ b.1, b.2)

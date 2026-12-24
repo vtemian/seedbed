@@ -1,0 +1,217 @@
+from RattleGenerated.Prelude use ℕ, ◌≤◌
+from Rattle.seedbed_typescript.specs.Goals use Goal
+use Rattle.seedbed_typescript.specs.Goals as goals
+from Rattle.seedbed_typescript.specs.Replay use Lift, Ordinary, Keep, Transport
+from Rattle.seedbed_typescript.specs.Derivations use Needs, Run, node, Local
+from Rattle.seedbed_typescript.specs.Induction use Visit, here, down
+from Rattle.seedbed_typescript.specs.ArgumentReplay use speculate as replay-probe
+from Rattle.seedbed_typescript.specs.DocReplay use value as replay-doc-value
+from Rattle.seedbed_typescript.specs.DocReplay use parameter as replay-doc-parameter
+from Rattle.seedbed_typescript.specs.ArrowReplay use header as replay-arrow-signature
+from Rattle.seedbed_typescript.specs.ArrowReplay use look as replay-arrow-probe
+from Rattle.seedbed_typescript.specs.GenericReplay use lift as replay-type-parameters
+from Rattle.seedbed_typescript.specs.ArgumentReplay use list as replay-type-arguments
+from Rattle.seedbed_typescript.specs.UnionReplay use constraint as replay-constraint-body
+from Rattle.seedbed_typescript.specs.ParameterReplay use lift as replay-parameter
+from Rattle.seedbed_typescript.specs.ParameterListReplay use lift as replay-parameters
+from Rattle.seedbed_typescript.specs.AnnotationReplay use lift as replay-annotation
+from Rattle.seedbed_typescript.specs.UnionReplay use lift as replay-typed
+from Rattle.seedbed_typescript.specs.JsxReplay use lift as replay-jsx-element
+from Rattle.seedbed_typescript.specs.TemplateReplay use lift as replay-template
+from Rattle.seedbed_typescript.specs.ExpressionReplay use lift as replay-seq
+from Rattle.seedbed_typescript.specs.AssignmentReplay use body as replay-arrow
+from Rattle.seedbed_typescript.specs.BinaryReplay use accepted as replay-precedence
+from Rattle.seedbed_typescript.specs.BinaryReplay use rejected as replay-rejected-infix
+from Rattle.seedbed_typescript.specs.UnaryReplay use lift as replay-unary-expression
+from Rattle.seedbed_typescript.specs.ChainReplay use lift as replay-chain
+from Rattle.seedbed_typescript.specs.ModifierReplay use decorate as replay-decoration
+from Rattle.seedbed_typescript.specs.ModifierReplay use lift as replay-modifiers
+from Rattle.seedbed_typescript.specs.ModifierReplay use flags as replay-summary
+from Rattle.seedbed_typescript.specs.DispatchReplay use lift as replay-declaration
+from Rattle.seedbed_typescript.specs.ModuleReplay use load as replay-import-statement
+from Rattle.seedbed_typescript.specs.ModuleReplay use publish as replay-export-statement
+from Rattle.seedbed_typescript.specs.NamespaceReplay use lift as replay-namespace-body
+from Rattle.seedbed_typescript.specs.ClassReplay use lift as replay-class
+from Rattle.seedbed_typescript.specs.ElementReplay use expression as replay-decorated-class
+from Rattle.seedbed_typescript.specs.BindingReplay use lift as replay-destructure
+from Rattle.seedbed_typescript.specs.VariableReplay use single as replay-binding-variable
+from Rattle.seedbed_typescript.specs.JumpReplay use declaration as replay-variable-statement
+from Rattle.seedbed_typescript.specs.VariableReplay use lift as replay-variables
+from Rattle.seedbed_typescript.specs.PropertyReplay use init as replay-initialize
+from Rattle.seedbed_typescript.specs.PropertyReplay use name as replay-property-name
+from Rattle.seedbed_typescript.specs.ElementReplay use lift as replay-field
+from Rattle.seedbed_typescript.specs.MemberReplay use lift as replay-class-member
+from Rattle.seedbed_typescript.specs.MethodReplay use lift as replay-method
+from Rattle.seedbed_typescript.specs.MethodReplay use routine as replay-function
+from Rattle.seedbed_typescript.specs.ObjectReplay use lift as replay-property
+from Rattle.seedbed_typescript.specs.AssignmentReplay use value as replay-operand
+from Rattle.seedbed_typescript.specs.StatementReplay use evaluate as replay-expression
+from Rattle.seedbed_typescript.specs.ConditionReplay use lift as replay-condition
+from Rattle.seedbed_typescript.specs.FlowReplay use iterate as replay-iteration
+from Rattle.seedbed_typescript.specs.JumpReplay use transfer as replay-jump
+from Rattle.seedbed_typescript.specs.FlowReplay use select as replay-selection
+from Rattle.seedbed_typescript.specs.FlowReplay use labels as replay-cases
+from Rattle.seedbed_typescript.specs.FlowReplay use contents as replay-clause
+from Rattle.seedbed_typescript.specs.FlowReplay use handle as replay-handler
+from Rattle.seedbed_typescript.specs.FlowReplay use flow as replay-control
+from Rattle.seedbed_typescript.specs.StatementReplay use require as replay-required
+from Rattle.seedbed_typescript.specs.StatementReplay use lift as replay-statement
+from Rattle.seedbed_typescript.specs.StatementReplay use before as replay-prefix
+from Rattle.seedbed_typescript.specs.StatementReplay use group as replay-block
+
+step : {lo hi : ℕ} → lo ≤ hi → (g : Goal) → Lift g (Needs lo g) (Needs hi g)
+step h (goals.probe heritage a b r) =
+    replay-probe {heritage = heritage} {a = a} {b = b} {r = r} h
+step h (goals.doc-value a b r) =
+    replay-doc-value {a = a} {b = b} {r = r} h
+step h (goals.doc-parameter a b r) =
+    replay-doc-parameter {a = a} {b = b} {r = r} h
+step h (goals.arrow-signature async a b r) =
+    replay-arrow-signature {async = async} {a = a} {b = b} {r = r} h
+step h (goals.arrow-probe a b r) =
+    replay-arrow-probe {a = a} {b = b} {r = r} h
+step h (goals.type-parameters mode a b r) =
+    replay-type-parameters {mode = mode} {a = a} {b = b} {r = r} h
+step h (goals.type-arguments a b r) =
+    replay-type-arguments {a = a} {b = b} {r = r} h
+step h (goals.constraint-body a b r) =
+    replay-constraint-body {a = a} {b = b} {r = r} h
+step h (goals.parameter mode a b r) =
+    replay-parameter {mode = mode} {a = a} {b = b} {r = r} h
+step h (goals.parameters bracket mode a b r) =
+    replay-parameters {bracket = bracket} {mode = mode} {a = a} {b = b} {r = r} h
+step h (goals.annotation mode returned a b r) =
+    replay-annotation {mode = mode} {returned = returned} {a = a} {b = b} {r = r} h
+step h (goals.typed mode a b r) =
+    replay-typed {mode = mode} {a = a} {b = b} {r = r} h
+step h (goals.jsx-element a b r) =
+    replay-jsx-element {a = a} {b = b} {r = r} h
+step h (goals.template tagged a b r) =
+    replay-template {tagged = tagged} {a = a} {b = b} {r = r} h
+step h (goals.seq full a b r) =
+    replay-seq {full = full} {a = a} {b = b} {r = r} h
+step h (goals.arrow m async allow a b r) =
+    replay-arrow {allow = allow} {m = m} {async = async} {a = a} {b = b} {r = r} h
+step h (goals.precedence limit a b) =
+    replay-precedence {limit = limit} {a = a} {b = b} h
+step h (goals.rejected-infix limit a b e) =
+    replay-rejected-infix {limit = limit} {a = a} {b = b} {e = e} h
+step h (goals.unary-in outer a b r) =
+    replay-unary-expression {outer = outer} {a = a} {b = b} {r = r} h
+step h (goals.chain ctor heritage deco a b r) =
+    replay-chain {ctor = ctor} {heritage = heritage} {deco = deco} {a = a} {b = b} {r = r} h
+step h (goals.decoration a b r) =
+    replay-decoration {a = a} {b = b} {r = r} h
+step h (goals.modifiers member a b r) =
+    replay-modifiers {member = member} {a = a} {b = b} {r = r} h
+step h (goals.summary member a b r) =
+    replay-summary {member = member} {a = a} {b = b} {r = r} h
+step h (goals.declaration a b r) =
+    replay-declaration {a = a} {b = b} {r = r} h
+step h (goals.import-statement m a b r) =
+    replay-import-statement {m = m} {a = a} {b = b} {r = r} h
+step h (goals.export-statement m a b r) =
+    replay-export-statement {m = m} {a = a} {b = b} {r = r} h
+step h (goals.namespace-body m k a b r) =
+    replay-namespace-body {m = m} {k = k} {a = a} {b = b} {r = r} h
+step h (goals.class m expr exported a b r) =
+    replay-class {m = m} {expr = expr} {exported = exported} {a = a} {b = b} {r = r} h
+step h (goals.decorated-class a b r) =
+    replay-decorated-class {a = a} {b = b} {r = r} h
+step h (goals.destructure part a b r) =
+    replay-destructure {part = part} {a = a} {b = b} {r = r} h
+step h (goals.binding-variable allow a b r) =
+    replay-binding-variable {allow = allow} {a = a} {b = b} {r = r} h
+step h (goals.variable-statement a b r) =
+    replay-variable-statement {a = a} {b = b} {r = r} h
+step h (goals.variables loop a b r) =
+    replay-variables {loop = loop} {a = a} {b = b} {r = r} h
+step h (goals.initialize a b r) =
+    replay-initialize {a = a} {b = b} {r = r} h
+step h (goals.property-name a b r) =
+    replay-property-name {a = a} {b = b} {r = r} h
+step h (goals.field m k start opt a b r) =
+    replay-field {m = m} {k = k} {start = start} {opt = opt} {a = a} {b = b} {r = r} h
+step h (goals.class-member a b r) =
+    replay-class-member {a = a} {b = b} {r = r} h
+step h (goals.method m k async gen obj exported a b r) =
+    replay-method {m = m} {k = k} {async = async} {gen = gen} {obj = obj} {exported = exported} {a = a} {b = b} {r = r} h
+step h (goals.function m expr async def exported a b r) =
+    replay-function {m = m} {expr = expr} {async = async} {def = def} {exported = exported} {a = a} {b = b} {r = r} h
+step h (goals.property a b r) =
+    replay-property {a = a} {b = b} {r = r} h
+step h (goals.operand-in allow a b r) =
+    replay-operand {allow = allow} {a = a} {b = b} {r = r} h
+step h (goals.expression a b r) =
+    replay-expression {a = a} {b = b} {r = r} h
+step h (goals.condition a b r) =
+    replay-condition {a = a} {b = b} {r = r} h
+step h (goals.iteration m a b r) =
+    replay-iteration {m = m} {a = a} {b = b} {r = r} h
+step h (goals.jump m a b r) =
+    replay-jump {m = m} {a = a} {b = b} {r = r} h
+step h (goals.selection m a b r) =
+    replay-selection {m = m} {a = a} {b = b} {r = r} h
+step h (goals.cases g a b) =
+    replay-cases {g = g} {a = a} {b = b} h
+step h (goals.clause g c k a b) =
+    replay-clause {g = g} {c = c} {k = k} {a = a} {b = b} h
+step h (goals.handler m a b r) =
+    replay-handler {m = m} {a = a} {b = b} {r = r} h
+step h (goals.control m a b r) =
+    replay-control {m = m} {a = a} {b = b} {r = r} h
+step h (goals.required a b r) =
+    replay-required {a = a} {b = b} {r = r} h
+step h (goals.statement file a b r) =
+    replay-statement {file = file} {a = a} {b = b} {r = r} h
+step h (goals.prefix a b) =
+    replay-prefix {a = a} {b = b} h
+step h (goals.block a b r) =
+    replay-block {a = a} {b = b} {r = r} h
+
+pub run : {lo hi : ℕ} → lo ≤ hi → {g : Goal} → Run lo g → Ordinary g → Run hi g
+run h (node {g} d next) ok =
+    let moved = step h g d ok in
+    node moved.0 (λ c req. let old = moved.1.0 c req in run h (next c old.0) old.1)
+
+abbrev pub Trace : {lo hi : ℕ} {g : Goal} → Run lo g → Run hi g → Type 0
+Trace {lo} {hi} {g} d u = (k : Goal) → Visit hi g u k → Visit lo g d k × Ordinary k
+
+trace-node : {lo hi : ℕ} {g : Goal} {d : Local lo g} {u : Local hi g}
+    {old : (c : Goal) → Needs lo g d c → Run lo c} {new : (c : Goal) → Needs hi g u c → Run hi c} →
+    Ordinary g → (keep : Keep (Needs lo g d) (Needs hi g u)) →
+    ((c : Goal) (h : Needs hi g u c) → Trace (old c (keep c h).0) (new c h)) →
+    Trace (node d old) (node u new)
+trace-node ok _ _ _ here = (here, ok)
+trace-node _ keep children k (down {child = c} h path) =
+    let sub = children c h k path in (down (keep c h).0 sub.0, sub.1)
+
+pub trace : {lo hi : ℕ} → (h : lo ≤ hi) → {g : Goal} → (d : Run lo g) → (ok : Ordinary g) →
+    Trace d (run h d ok)
+unfolding run
+trace h (node {g} d next) ok =
+    let moved = step h g d ok in
+    trace-node ok moved.1.0 (λ c req. let old = moved.1.0 c req in trace h (next c old.0) old.1)
+
+abbrev pub Across : {lo hi : ℕ} {g : Goal} → Run lo g → Run hi g → Type 0
+Across {lo} {hi} {g} d u = (k : Goal) → Visit lo g d k → Visit hi g u k × Ordinary k
+
+forward-node : {lo hi : ℕ} {g : Goal} {d : Local lo g} {u : Local hi g}
+    {old : (c : Goal) → Needs lo g d c → Run lo c} {new : (c : Goal) → Needs hi g u c → Run hi c} →
+    Ordinary g → (m : Transport (Needs lo g d) (Needs hi g u)) →
+    ((c : Goal) (h : Needs hi g u c) → Across (old c (m.0 c h).0) (new c h)) →
+    Across (node d old) (node u new)
+forward-node ok _ _ _ here = (here, ok)
+forward-node _ m children k (down {child = c} h path) =
+    let q = m.1 c h in
+    let sub = children c q.0 k (rw q.1 path) in (down q.0 sub.0, sub.1)
+
+pub forward : {lo hi : ℕ} → (h : lo ≤ hi) → {g : Goal} → (d : Run lo g) → (ok : Ordinary g) →
+    Across d (run h d ok)
+unfolding run
+forward h (node {g} d next) ok =
+    let moved = step h g d ok in
+    forward-node ok moved.1 (λ c req. let old = moved.1.0 c req in forward h (next c old.0) old.1)
+
+pub ordinary : {cap : ℕ} {g k : Goal} {d : Run cap g} → Ordinary g → Visit cap g d k → Ordinary k
+ordinary {cap} {d = d} ok path = (forward {hi = cap} (grind) d ok _ path).1

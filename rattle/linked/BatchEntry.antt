@@ -1,0 +1,133 @@
+from Prim.Native.Nat use ℕ
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.StatementBatch use statement_batch-eq_def
+from ml.SeedbedPython.FunsPart022 use simple_batch, parse-simple_stmts, simple_stmts_gathered,
+    seedbed_python-parser-statement-simple_stmts_single as single
+from ml.SeedbedPython.FunsPart024 use parse_compound_stmt, statement_batch, parse-statement
+from ml.SeedbedPython.Types use closed-bf4a85f97b96 as matches
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use Match, match_code, NativeStep
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, leaf, depth, prove
+use Rattle.seedbed_python.specs.ImportNames as nodes
+use Rattle.seedbed_python.specs.OneBatch as batch
+from Rattle.seedbed_python.specs.OneBatch use Out, one, view, emit, gather, Many, returned_batch, many
+from Rattle.seedbed_python.specs.StatementEntry use Enabled
+from Rattle.seedbed_python.specs.StatementItems use Input as GroupInput, Group
+from Rattle.seedbed_python.specs.StatementList use Convert, compose
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, inl, inr
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Choice : Type 1
+Choice = Plan model.Statements-coded project.parser-statement-Statements
+
+abbrev Grouped : batch.Rule
+Grouped src s p d = attempt lists matches gather (simple_stmts_gathered src s p d)
+
+abbrev GroupCall : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+GroupCall xs old new i d r = (w : nodes.Out) × Group xs old new i d w × Outcome new new r (Many r) w
+
+abbrev fallback : Choice
+fallback = (Grouped, GroupInput, GroupCall, λ xs old new i d r a ready src s p n bytes same pos budget.
+    chain lists matches gather nodes.view view new new r (Many r) (simple_stmts_gathered src s p n)
+        a.0 (a.1 ready src s p n bytes same pos budget) (passed new new r (Many r) a.0 a.2) (many new r))
+
+mod _ (f : Rule) (P : Domain) (g : Choice) where
+  abbrev resume : Bytes → Count → Count → Match → model.Parser → Run matches
+  resume src p d found s = elim found [
+    | none ↦ g.0 src s p d
+    | some z ↦ emit (some record { value = model.Statements-One-con z.value; end = z.end }) s
+  ]
+
+  abbrev body : batch.Rule
+  body src s p d = attempt match_code matches (resume src p d) (f src s p d)
+
+  abbrev Need : Domain
+  Need xs old i d = P xs old i d × ((mid : Parser) → Exact f xs old mid i d (Ok None) → g.1 xs mid i d)
+
+  abbrev After : Parser → Parser → Out → Type 0 → Option Hit → Type 0
+  After mid new r miss None = miss
+  After mid new r miss (Some z) = (new ≡ mid) × (r ≡ Ok (Some (one z)))
+
+  abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  Calls xs old new i d r = (mid : Parser) × (v : NativeStep) × (P xs old i d → Exact f xs old mid i d v) ×
+      Outcome mid new r (After mid new r (g.2 xs mid new i d r)) v
+
+  next : (xs : List ℕ) (mid new : Parser) (i d : ℕ) (r : Out) (src : Bytes) (p n : Count) →
+      xs ≡ source src → i ≡ count p → d ≡ count n → (x : Match) (s : model.Parser) →
+      mid ≡ project.parser-Parser s → After mid new r (batch.Exact g.0 xs mid new i d r) (hit x) →
+      Agrees matches view (resume src p n x s) r new
+  next xs mid new i d r src p n bytes pos budget none s same call = call src s p n bytes same pos budget
+  next xs mid new i d r src p n bytes pos budget (some z) s same h =
+      returned_batch (some record { value = model.Statements-One-con z.value; end = z.end }) s new r h.1 (h.0 ∙ same)
+
+  pub compare : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) → Calls xs old new i d r →
+      Need xs old i d → batch.Exact body xs old new i d r
+  compare xs old new i d r a ready src s p n bytes same pos budget =
+      let first = a.2 ready.0 in
+      let Q = After a.0 new r (batch.Exact g.0 xs a.0 new i d r) in
+      let paths : Outcome a.0 new r Q a.1 = elim a.3 [
+        | inl bad ↦ inl bad
+        | inr ok ↦ inr (elim ok [
+            | inl miss ↦ inl (miss.0, g.3 xs a.0 new i d r miss.1
+                (ready.1 a.0 (subst (Exact f xs old a.0 i d) miss.0 first)))
+            | inr found ↦ inr found
+          ])
+      ] in
+      chain match_code matches (resume src p n) hit view a.0 new r Q (f src s p n)
+          a.1 (first src s p n bytes same pos budget) (passed a.0 new r Q a.1 paths)
+          (next xs a.0 new i d r src p n bytes pos budget)
+
+  abbrev choose : Choice
+  choose = depth model.Statements-coded project.parser-statement-Statements (body, Need, Calls, compare)
+
+abbrev simple : Choice
+simple = choose single Enabled fallback
+
+abbrev pub Simple : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Simple = Claim model.Statements-coded project.parser-statement-Statements simple_batch simple.1
+
+pub simple_action : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    simple.2 xs old new i d r → Simple xs old new i d r
+simple_action = prove model.Statements-coded project.parser-statement-Statements simple_batch simple refl
+
+abbrev statement : Domain → Choice
+statement P = choose parse_compound_stmt P
+    (leaf model.Statements-coded project.parser-statement-Statements simple_batch simple.1)
+
+abbrev pub Input : Domain → Domain
+Input P = (statement P).1
+
+abbrev pub Under : Domain → List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Under P = Claim model.Statements-coded project.parser-statement-Statements statement_batch (Input P)
+
+pub statement_under : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (statement P).2 xs old new i d r → Under P xs old new i d r
+statement_under P = prove model.Statements-coded project.parser-statement-Statements statement_batch (statement P)
+    (λ j src s p b. statement_batch-eq_def src s p b j)
+
+abbrev pub SimpleInput : Domain
+SimpleInput = simple.1
+
+abbrev pub SimpleList : List ℕ → Parser → Parser → ℕ → ℕ → nodes.Out → Type 0
+SimpleList = Claim vector values parse-simple_stmts SimpleInput
+
+pub simple_nodes : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : nodes.Out) (v : Out) →
+    Simple xs old new i d v → Convert v r → SimpleList xs old new i d r
+simple_nodes xs old new i d r v h conv ready = compose simple_batch xs old new i d v r conv (h ready)
+
+abbrev pub NodeListFor : Domain → List ℕ → Parser → Parser → ℕ → ℕ → nodes.Out → Type 0
+NodeListFor P = Claim vector values parse-statement (Input P)
+
+pub nodes_under : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : nodes.Out) (v : Out) →
+    Under P xs old new i d v → Convert v r → NodeListFor P xs old new i d r
+nodes_under P xs old new i d r v h conv ready = compose statement_batch xs old new i d v r conv (h ready)

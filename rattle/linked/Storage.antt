@@ -1,0 +1,107 @@
+from Prim.Native.Nat use ℕ, zero, suc
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-val, Vec-from_val, Vec-new, Vec-new-proof_1, Vec-length, from_elem_global, from_elem_global_spec
+from ml.Aeneas.Std.Array.Array use Array-repeat, Array-repeat_val
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalar-val, UScalarTy-Usize-con, UScalar-coded
+from ml.Aeneas.Std.Scalar.Ops.Div use UScalar-div, Usize-div_spec
+from ml.Base.Explicit use Eqᵖ, Andᵖ, ∧ᵖ_left, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-div
+from ml.Init.Data.List.Basic use List-replicate
+from ml.Init.Prelude use List as LeanList, List-coded, List-nil-con
+from ml.Proofs.Parser.Entry use memo_row_clone
+from ml.SeedbedPython.FunsPart001 use empty_slot, closed-2b3e25d67008 as two, closed-3a1e5d14a36f as zero32,
+    closed-7e3e49fe0ab6 as four
+from ml.SeedbedPython.FunsPart023 use empty_row, empty-memo, MemoRow-core_clone_clone as clone
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Memo as memo
+from Rattle.seedbed_python.specs.Results use Agrees, Returns
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from native.List use replicate
+from native.Nat use suc-ne-zero
+from std.List use ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev row : model.MemoRow
+row = record { slots = Array-repeat ⦃cα = model.MemoSlot-coded⦄ two empty_slot; extra = zero32 }
+
+abbrev pub Row : rt.parser-MemoRow → Type 0
+Row = Returns model.MemoRow-coded project.parser-MemoRow empty_row
+
+empty : memo.empty_row ≡ project.parser-MemoRow row
+unfolding replicate empty_slot
+empty =
+    let slots = Array-repeat_val model.MemoSlot model.MemoSlot-coded two empty_slot in
+    λ i. record { slots = project.many project.parser-MemoSlot (sym slots i); extra = 0 }
+
+pub row_model : (x : rt.parser-MemoRow) → x ≡ memo.empty_row → Row x
+row_model x eq = (row, refl, eq ∙ empty)
+
+abbrev pub Count : Type 0
+Count = UScalar UScalarTy-Usize-con
+
+abbrev pub count : Count → ℕ
+count = UScalar-val {ty = UScalarTy-Usize-con}
+
+abbrev pub index_code : Coded Count
+index_code = UScalar-coded {ty = UScalarTy-Usize-con}
+
+abbrev rows_code : Coded (Vec model.MemoRow)
+rows_code = Vec-coded ⦃cα = model.MemoRow-coded⦄
+
+abbrev rows : Vec model.MemoRow → LeanList model.MemoRow
+rows = Vec-val ⦃cα = model.MemoRow-coded⦄
+
+abbrev copies : ℕ → model.MemoRow → LeanList model.MemoRow
+copies = List-replicate ⦃cα = model.MemoRow-coded⦄
+
+abbrev allocate : Count → Computation (Vec model.MemoRow) ⦃cα = rows_code⦄
+allocate = from_elem_global ⦃cT = model.MemoRow-coded⦄ clone row
+
+abbrev table_code : Coded model.MemoTable
+table_code = model.MemoTable-coded
+
+repeat : (n : ℕ) → replicate n memo.empty_row ≡ project.many project.parser-MemoRow (copies n row)
+unfolding replicate
+repeat zero = refl
+repeat (suc n) = λ i. empty i ∷ repeat n i
+
+abbrev extras : Vec model.ExtraRow
+extras = Vec-new model.ExtraRow ⦃cα = model.ExtraRow-coded⦄
+
+abbrev result : Vec model.MemoRow → Count → Computation model.MemoTable ⦃cα = table_code⦄
+result v _ = returned ⦃cα = table_code⦄ (record { rows = v; extra = extras })
+
+abbrev capacity : Count → Computation Count ⦃cα = index_code⦄
+capacity m = UScalar-div {ty = UScalarTy-Usize-con} m four
+
+abbrev remaining : Count → Vec model.MemoRow → Computation model.MemoTable ⦃cα = table_code⦄
+remaining m v = bind ⦃cα = index_code⦄ ⦃cβ = table_code⦄ (capacity m) (result v)
+
+abbrev fill : Count → model.MemoRow → Computation model.MemoTable ⦃cα = table_code⦄
+fill m r = bind ⦃cα = rows_code⦄ ⦃cβ = table_code⦄ (from_elem_global ⦃cT = model.MemoRow-coded⦄ clone r m) (remaining m)
+
+abbrev pub Table : ℕ → rt.parser-MemoTable → Type 0
+Table = Agrees table_code count project.parser-MemoTable empty-memo
+
+pub table_model : (n : ℕ) (x : rt.parser-MemoTable) → memo.Initial n x → Table n x
+table_model n x initial m same =
+    let p = λ (v : Vec model.MemoRow). Eqᵖ (LeanList model.MemoRow) (rows v) (copies (count m) row) in
+    let q = λ (v : Vec model.MemoRow). Eqᵖ ℕ (Vec-length ⦃cα = model.MemoRow-coded⦄ v) (count m) in
+    let v = complete rows_code (allocate m) (λ a. Andᵖ (p a) (q a))
+        (from_elem_global_spec model.MemoRow model.MemoRow-coded clone row m (memo_row_clone row)) in
+    let exact = ≡ᵖ_elim (LeanList model.MemoRow) (List-coded ⦃cα = model.MemoRow-coded⦄)
+        (rows v.0) (copies (count m) row) (∧ᵖ_left (p v.0) (q v.0) v.2) in
+    let i = complete index_code (capacity m) (λ z. Eqᵖ ℕ (count z) (Nat-div (count m) 4))
+        (Usize-div_spec m four (suc-ne-zero 3)) in
+    let path = advance model.MemoRow-coded table_code empty_row row (fill m) refl ∙
+        advance rows_code table_code (allocate m) v.0 (remaining m) v.1 ∙
+        advance index_code table_code (capacity m) i.0 (result v.0) i.1 in
+    let slots = initial.0 ∙ ap (λ k. replicate k memo.empty_row) same ∙ repeat (count m) ∙
+        ap (project.many project.parser-MemoRow) (sym exact) in
+    let nil = Vec-from_val model.ExtraRow model.ExtraRow-coded List-nil-con (Vec-new-proof_1 model.ExtraRow) in
+    let other = initial.1 ∙ ap (project.many project.parser-ExtraRow) (sym nil) in
+    (record { rows = v.0; extra = extras }, path, λ j. record { rows = slots j; extra = other j })

@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, eqb, refl, ◌≡◌, ◌⊎◌
+mod FieldProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, MemberEnd, close as wrap
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.ParameterLists cap use Index
+from Rattle.seedbed_typescript.specs.ClassElements cap use FieldMark, FieldEnd, fieldContext, afterValue, ClassField
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, node, annotation, initialize, parameters, FieldCalls, IndexSignatureCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ParameterLists cap as sigs
+use Rattle.seedbed_typescript.specs.ClassElements cap as methods
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+marker : (opt : Bool) (a : Parser) {p q : Parser} → FieldMark opt a p → FieldMark opt a q → p ≡ q
+marker opt a l u =
+    let allow = opt ≡ false × a.line ≡ false in
+    let cases : allow ⊎ ¬ allow = grind in
+    elim cases [
+      | inl h ↦ terminal.take {k = 54} {a = a} (l.0 h) (u.0 h)
+      | inr h ↦ grind only (l.1 h, u.1 h)
+    ]
+
+finish : {m : Mark} {x b : Parser} {r : Step} →
+    b ≡ elim r [ | Ok _ ↦ wrap m 173 x | Err _ ↦ x ] → Finish m 173 x b r
+finish {r = Ok _} eq = eq
+finish {r = Err _} eq = eq
+
+abbrev Close : Mark → ℕ → ℕ → Parser → Parser → Clause
+Close m k start p x _ y b r = (z : Parser) ×
+    FieldEnd k start (eqb p.token.kind 59) (eqb x.token.kind 64) (afterValue x y) z r × Finish m 173 z b r
+
+close : (m : Mark) (k start : ℕ) (p x : Parser) → Agrees (Close m k start p x)
+close m k start p x y b c r s l u =
+    body.finish m 173 {x = l.0} {y = u.0} {b = b} {c = c} {r = r} {s = s} l.2 u.2
+        (terminal.field-end k start (eqb p.token.kind 59) (eqb x.token.kind 64) (afterValue x y) l.0 u.0 r s l.1 u.1)
+
+abbrev Value : Mark → ℕ → ℕ → Parser → Clause
+Value m k start p mode x = Then (Call initialize) (Close m k start p x) mode (fieldContext x)
+
+value : (m : Mark) (k start : ℕ) (p : Parser) → Agrees (Value m k start p)
+value m k start p x = bind {f = Call initialize} {g = Close m k start p x}
+    (λ _ _ j _ z h d. h j z d) (close m k start p x) (fieldContext x)
+
+abbrev Plan : Mark → ℕ → ℕ → Bool → Clause
+Plan m k start opt mode a b r = (p : Parser) × FieldMark opt a p ×
+    Then (Call (annotation true false)) (Value m k start p) mode p b r
+
+plan : (mode : Bool) {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    (d : ClassField m k start opt a b r) →
+    ((g : Goal) → Need (FieldCalls d) g → Evidence mode g) → Plan m k start opt mode a b r
+plan _ (methods.field-type-error {p} h _) child = (p, h, stop (child _ refl))
+plan _ (methods.field-value-error {p} h _ _) child =
+    (p, h, next (child _ (inl refl)) (stop (child _ (inr refl))))
+plan _ {m} {b = b} {r} (methods.field-result {p} {z = z} h _ _ d eq) child =
+    (p, h, next (child _ (inl refl)) (next (child _ (inr refl)) (z, d, finish {m = m} {x = z} {b = b} {r = r} eq)))
+
+pub field : (m : Mark) (k start : ℕ) (opt : Bool) (a b : Parser) (r : Step) →
+    Advance (links.field m k start opt a b r)
+field m k start opt a b r d child _ c s (node y other) =
+    let l = plan true d child in
+    let u = plan false y other in
+    bind {f = Call (annotation true false)} {g = Value m k start l.0} (λ _ _ j _ z h v. h j z v)
+        (value m k start l.0) l.0 b c r s l.2 (rw (marker opt a l.1 u.1) u.2)
+
+abbrev Terminate : Mark → Clause
+Terminate m _ = MemberEnd m 182
+
+abbrev IndexAnnotation : Parser → Clause
+IndexAnnotation a mode q = Call (annotation true false) mode (sigs.index-return a q)
+
+abbrev pub Signature : Mark → Clause
+Signature m mode a = Then (Call (parameters true true)) (Then (IndexAnnotation a) (Terminate m)) mode (sigs.index-start a)
+
+pub signature : (m : Mark) → Agrees (Signature m)
+signature m a = bind {f = Call (parameters true true)} {g = Then (IndexAnnotation a) (Terminate m)}
+    (λ _ _ j _ z h d. h j z d)
+    (bind {f = IndexAnnotation a} {g = Terminate m} (λ _ _ j _ z h d. h j z d) (terminal.member-end m 182))
+    (sigs.index-start a)
+
+pub index : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Index m a b r) →
+    ((g : Goal) → Need (IndexSignatureCalls d) g → Evidence mode g) → Signature m mode a b r
+index _ (sigs.list-error _) child = stop (child _ refl)
+index _ (sigs.type-error _ _) child = next (child _ (inl refl)) (stop (child _ (inr refl)))
+index _ (sigs.signature _ _ end) child = next (child _ (inl refl)) (next (child _ (inr refl)) end)

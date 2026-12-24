@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, length, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod BindingGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, take
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, Step
+from Rattle.seedbed_typescript.specs.Goals use BindingPart, destructure, target, items, element, selected, initialize, property-name
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, identity, wrap, compose
+from Rattle.seedbed_typescript.specs.PrimaryGrowth enabled use ident
+use Rattle.seedbed_typescript.specs.BindingRules as r
+
+destination : (cap : ℕ) (array : Bool) (a x : Parser) → (d : r.Destination cap array a x) →
+    All (r.DestinationCalls cap {array = array} {a = a} {x = x} d) → Grows a x
+destination _ true a x d _ = take 26 a x (d.0 refl).2
+destination _ false a x d next =
+    let k = d.1 refl in
+    let pre = take 26 a k.0 k.2.0.2 in
+    let key = next (property-name k.0 k.1 (Ok tt)) (refl, refl) in
+    compose (compose pre key) (skip k.1 x k.4.1)
+
+end-pattern : (cap : ℕ) (a x b : Parser) → r.EndPattern cap a x b (Ok tt) → Grows a x → Grows a b
+end-pattern cap a x b d pre =
+    let token = skip (record x { no_in = a.no_in }) d.0 d.1.1 in
+    root {a = a} {b = d.0} {c = enter b} {k = cond (r.arrayMode cap a) 208 207} (compose pre token) d.2
+
+pub binding : {cap : ℕ} {part : BindingPart} {a b : Parser} {r : Step} → GoalStep cap (destructure part a b r)
+binding {r = Err _} _ _ = tt
+binding {a = a} {b} {r = Ok _} (r.simple no-pattern d) _ =
+    let h = d no-pattern in
+    ident a b (h.2 (λ k. absurd (grind only ((h.0 k).0))) (λ k. absurd (grind only ((h.1 k).0))))
+binding {a = a} {r = Ok _} (r.opened {q = q} _ _ token end) _ = rw end (skip (enter a) q token)
+binding {cap} {a = a} {b} {r = Ok _} (r.another {p = p} {x} _ _ _ sep _) next =
+    let pre = next (destructure items a p (Ok tt)) (inl refl) in
+    let item = next (destructure (element (r.arrayMode cap a)) p x (Ok tt)) (inr refl) in
+    compose (compose pre item) (skip x b sep.1)
+binding {cap} {a = a} {b} {r = Ok _} (r.stopped {p = p} _ _ end) next =
+    end-pattern cap a p b end (next (destructure items a p (Ok tt)) refl)
+binding {cap} {a = a} {b} {r = Ok _} (r.last-item {p = p} {x} _ _ _ _ end) next =
+    let pre = next (destructure items a p (Ok tt)) (inl refl) in
+    let item = next (destructure (element (r.arrayMode cap a)) p x (Ok tt)) (inr refl) in
+    end-pattern cap a x b end (compose pre item)
+binding {a = a} {r = Ok _} (r.omitted _ _ end) _ =
+    rw end (wrap {n = record { kind = 233; first = length a.nodes; start = a.end; end = a.end }} identity refl)
+binding {cap} {a = a} {b} {r = Ok _} (r.nested {array} {x = x} d _) next =
+    let pre = destination cap array a x d (λ g n. next g (inl n)) in
+    compose pre (next (destructure target x b (Ok tt)) (inr refl))
+binding {a = a} {b} {r = Ok _} (r.shorthand {p = p} _ d _) next =
+    compose (take 26 a p d.0.2) (next (property-name p b (Ok tt)) refl)
+binding {a = a} {r = Ok _} (r.initialized {array} {x = x} {y} _ _ end) next =
+    let pre = next (destructure (selected array) a x (Ok tt)) (inl refl) in
+    root {a = a} {b = y} {k = 209} (compose pre (next (initialize x y (Ok tt)) (inr refl))) end

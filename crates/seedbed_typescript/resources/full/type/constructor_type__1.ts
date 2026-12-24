@@ -1,0 +1,1 @@
+f<new(x:T)=>x is T>(x)

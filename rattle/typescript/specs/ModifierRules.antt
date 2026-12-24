@@ -1,0 +1,133 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, ◌&&◌, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ModifierRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, enter, close, mark, issue, Skip, Take, Emit
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
+from Rattle.seedbed_typescript.specs.ChainRules cap use LeftSide
+from Rattle.seedbed_typescript.specs.Prediction use Modifier, Target as ModifierTarget, Nth
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, guarded, chain, decoration, modifiers
+
+abbrev pub At : Parser → Parser → Type 0
+At a p = a.token.kind ≡ 60 × a.depth < cap × Skip (enter a) p
+
+abbrev pub decorator-operand : Parser → Parser
+decorator-operand p =
+    let t = p.token in
+    let invalid = p.in_async && eqb t.kind 135 && eqb t.code 0 in
+    record p { token = record t { code = cond invalid 1109 t.code; offset = cond invalid t.start t.offset } }
+
+pub data Decorator (a : Parser) : Parser → Step → Type 0 where
+    decorator-depth : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 60 → cap ≤ a.depth →
+        Exhausted a b e → Decorator a b (Err e)
+    operand-error : {p b : Parser} {e : Diagnostic} → At a p →
+        LeftSide true (decorator-operand p) b (Err e) → Decorator a b (Err e)
+    decorated : {p x b : Parser} → At a p → LeftSide true (decorator-operand p) x (Ok tt) →
+        enter b ≡ close (mark a) 171 x → Decorator a b (Ok tt)
+
+abbrev pub ModifierWithConst : Parser → Bool → Type 0
+ModifierWithConst a result =
+    (a.token.kind ≡ 87 → (n : ℕ) × SameLine a n × ((result ≡ true) ↔ ModifierTarget n)) ×
+    (¬ (a.token.kind ≡ 87) → Modifier a result)
+
+abbrev pub InMode : Bool → Parser → Bool → Type 0
+InMode member p answer =
+    (member ≡ false → Modifier p answer) ×
+    (member ≡ true → ¬ (p.token.kind ≡ 126) → ModifierWithConst p answer) ×
+    (member ≡ true → p.token.kind ≡ 126 → (n : ℕ) × Nth p 1 n ×
+        (n ≡ 19 → answer ≡ false) × (¬ (n ≡ 19) → ModifierWithConst p answer))
+
+abbrev pub ModifierStep : Bool → Parser → ℕ → Bool → Parser → ℕ → Bool → Type 0
+ModifierStep member p phase seen q next static =
+    let k = p.token.kind in
+    (k ≡ 60 → ¬ (phase ≡ 3) × Decorator p q (Ok tt) × static ≡ seen ×
+        next ≡ cond (eqb phase 1) 2 phase) ×
+    (¬ (k ≡ 60) → InMode member p true × ¬ (seen ≡ true × k ≡ 126) × Emit k p q ×
+        ((static ≡ true) ↔ ((seen ≡ true) ⊎ (k ≡ 126))) ×
+        (phase < 2 → next ≡ 1) × (2 ≤ phase → next ≡ 3))
+
+abbrev pub flags : Bool → Bool → Bool → Bool → Flags
+flags async exported defaulted dec =
+    record { asynchronous = async; exported = exported; defaulted = defaulted; decorated = dec }
+
+abbrev pub Noted : Flags → ℕ → Flags → Type 0
+Noted prev k next =
+    ((next.asynchronous ≡ true) ↔ ((prev.asynchronous ≡ true) ⊎ (k ≡ 134))) ×
+    ((next.exported ≡ true) ↔ ((prev.exported ≡ true) ⊎ (k ≡ 95))) ×
+    ((next.defaulted ≡ true) ↔ ((prev.defaulted ≡ true) ⊎ (k ≡ 90))) ×
+    ((next.decorated ≡ true) ↔ ((prev.decorated ≡ true) ⊎ (k ≡ 60)))
+
+pub data ModifierPrefix (member : Bool) (a : Parser) : Parser → ℕ → Bool → Flags → Type 0 where
+    begin : ModifierPrefix member a a 0 false (flags false false false false)
+    applied : {p q : Parser} {phase next : ℕ} {seen static : Bool} {prev found : Flags} →
+        ModifierPrefix member a p phase seen prev → ModifierStep member p phase seen q next static →
+        Noted prev p.token.kind found → p.token.start < q.token.start →
+        ModifierPrefix member a q next static found
+
+abbrev pub EndModifiers : Bool → Parser → ℕ → Bool → Type 0
+EndModifiers member p phase seen =
+    (InMode member p false × ¬ (p.token.kind ≡ 60)) ⊎
+    (p.token.kind ≡ 126 × seen ≡ true) ⊎ (p.token.kind ≡ 60 × phase ≡ 3)
+
+pub data Modifiers (member : Bool) (a : Parser) : Parser → Result Bool Diagnostic → Type 0 where
+    exhausted : {b : Parser} {phase : ℕ} {seen : Bool} {f : Flags} →
+        ModifierPrefix member a b phase seen f → EndModifiers member b phase seen → Modifiers member a b (Ok f.asynchronous)
+    decorator-error : {p b : Parser} {e : Diagnostic} {phase : ℕ} {seen : Bool} {f : Flags} →
+        ModifierPrefix member a p phase seen f → ¬ (phase ≡ 3) → Decorator p b (Err e) → Modifiers member a b (Err e)
+    stalled-modifier : {p b : Parser} {e : Diagnostic} {phase next : ℕ} {seen static : Bool} {f : Flags} →
+        ModifierPrefix member a p phase seen f → ModifierStep member p phase seen b next static →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Modifiers member a b (Err e)
+
+abbrev pub Summary : Bool → Parser → Parser → Result Flags Diagnostic → Type 0
+Summary member a b (Ok f) =
+    (phase : ℕ) × (seen : Bool) × ModifierPrefix member a b phase seen f × EndModifiers member b phase seen
+Summary member a b (Err e) = Modifiers member a b (Err e)
+
+abbrev pub Modified : Parser → Parser → Type 0
+Modified a q = (async : Bool) × Modifiers false a q (Ok async)
+
+abbrev pub decorator-input : Parser → Parser
+decorator-input a = record a { in_async = a.decorator_await }
+
+abbrev pub parameter-resume : Parser → Parser → Parser
+parameter-resume a p = record p { in_async = a.in_async }
+
+abbrev pub ParameterHead : Parser → Parser → Type 0
+ParameterHead a q = (p : Parser) × Modified (decorator-input a) p × q ≡ parameter-resume a p
+
+abbrev pub Receiver : Parser → Parser → Type 0
+Receiver a q = ParameterHead a q × q.token.kind ≡ 110
+
+abbrev pub Rest : Parser → Parser → Type 0
+Rest a p = (q : Parser) × ParameterHead a q × ¬ (q.token.kind ≡ 110) × Take 26 q p
+
+abbrev pub DecoratorCalls : {a b : Parser} {r : Step} → Decorator a b r → Calls
+DecoratorCalls (decorator-depth _ _ _) = empty
+DecoratorCalls (operand-error {p} {b} {e} _ _) = one (chain false false true (decorator-operand p) b (Err e))
+DecoratorCalls (decorated {p} {x} _ _ _) = one (chain false false true (decorator-operand p) x (Ok tt))
+
+abbrev pub DecoratorStep : Parser → Parser → Calls
+DecoratorStep a b = guarded a.token.kind 60 (λ _. one (decoration a b (Ok tt)))
+
+abbrev pub ModifierPrefixCalls : {member : Bool} {a p : Parser} {phase : ℕ} {seen : Bool} {f : Flags} →
+    ModifierPrefix member a p phase seen f → Calls
+ModifierPrefixCalls begin = empty
+ModifierPrefixCalls (applied {p} {q} pre _ _ _) = both (ModifierPrefixCalls pre) (DecoratorStep p q)
+
+abbrev pub ModifierCalls : {member : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
+    Modifiers member a b r → Calls
+ModifierCalls (exhausted pre _) = ModifierPrefixCalls pre
+ModifierCalls (decorator-error {p} {b} {e} pre _ _) =
+    both (ModifierPrefixCalls pre) (one (decoration p b (Err e)))
+ModifierCalls (stalled-modifier {p} {b} pre _ _ _) = both (ModifierPrefixCalls pre) (DecoratorStep p b)
+
+abbrev pub SummaryCalls : {member : Bool} {a b : Parser} {r : Result Flags Diagnostic} →
+    Summary member a b r → Calls
+SummaryCalls {r = Ok _} d = ModifierPrefixCalls d.2
+SummaryCalls {r = Err _} d = ModifierCalls d
+
+abbrev pub ModifiedCalls : {a p : Parser} → Modified a p → Calls
+ModifiedCalls {a} {p} d = one (modifiers false a p (Ok d.0))
+
+abbrev pub ParameterHeadCalls : {a q : Parser} → ParameterHead a q → Calls
+ParameterHeadCalls d = ModifiedCalls d.1

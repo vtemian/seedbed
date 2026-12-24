@@ -1,0 +1,117 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Base.Data use true
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.SimpleTotal use parse_del_stmt-eq_def
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart024 use parse_del_stmt, parse_del_targets
+from ml.SeedbedPython.Types use TokenKind-kw_del-con as del, TokenKind-semi-con as semi, TokenKind-newline-con as newline
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Goal, Plan, Store, Parser
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.CommaLists use plan
+from Rattle.seedbed_python.specs.TargetLoop use deleting
+from Rattle.seedbed_python.specs.CompoundActions use vector
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.Guarded use Plan as Node, Domain, Claim, depth, prove
+from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SingleNode use Cases, select, read, scan
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TokenChoice use choose, chosen, rejected, Seen
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev close : ℕ → ℕ → rt.tree-NodeList → Goal
+close i e ids mid new r = Finish mid new (rt.tree-NodeKind.Stmt (rt.tree-Stmt.Delete ids)) i e r
+
+abbrev pub build : (p e : Count) (ids : Vec Word) → Plan (Store (values ids) (close (count p) (count e)))
+unfolding Finish
+build p e ids = vector ids (close (count p) (count e)) (λ x.
+    let k = model.NodeKind-Stmt-con (model.Stmt-delete-con x) in
+    (λ s. finish s k p e, λ s old new r same h. h s k p e same refl refl refl))
+
+abbrev resume : Count → Nodes → model.Parser → Run match_code
+resume p v s = elim v [
+  | none ↦ miss s
+  | some h ↦
+    let f = (build p h.end h.value).0 s in
+    choose (state_code step_code) s h.end semi f (choose (state_code step_code) s h.end newline f (miss s))
+]
+
+abbrev After : Parser → Parser → ℕ → NativeStep → Option (rt.parser-Hit (List rt.tree-NodeId)) → Type 0
+After mid new i r None = Miss mid new r
+After mid new i r (Some h) =
+    let put = Store h.value (close i h.end) mid new r in
+    (Has mid.tokens h.end rt.Semi × put) ⊎ ((¬ Has mid.tokens h.end rt.Semi) × Cases mid new h.end rt.Newline r put)
+
+pub complete : (mid new : Parser) (i : ℕ) (r : NativeStep) (p : Count) → i ≡ count p →
+    (v : Nodes) (s : model.Parser) → mid ≡ project.parser-Parser s → After mid new i r (view v) →
+    Agrees match_code hit (resume p v s) r new
+complete mid new i r p pos none s same a = absent s new r (a.0, a.1 ∙ same)
+complete mid new i r p pos (some h) s same a =
+    let c = state_code step_code in
+    let j = count h.end in
+    let b = build p h.end h.value in
+    let f = b.0 s in
+    let fallback = choose c s h.end newline f (miss s) in
+    let put = Store (values h.value) (close i j) mid new r in
+    let store : put → Agrees match_code hit f r new = λ x.
+        b.1 s mid new r same (subst (λ start. Store (values h.value) (close start j) mid new r) pos x) in
+    let eq : Has mid.tokens j rt.Semi ≡ Seen s h.end semi = λ u. Has (same u).tokens j rt.Semi in
+    elim a [
+      | inl yes_hit ↦
+          let z = store yes_hit.1 in
+          (z.0, chosen c s h.end semi f fallback (subst (λ X. X) eq yes_hit.0) ∙ z.1, z.2)
+      | inr other ↦
+          let z = select mid new j rt.Newline r put other.1 s h.end newline f same refl refl (λ x _. store x) in
+          (z.0, rejected c s h.end semi f fallback (λ seen. other.0 (subst (λ X. X) (sym eq) seen)) ∙ z.1, z.2)
+    ]
+
+abbrev raw : Rule
+raw src s p d = read s p del (λ q. attempt lists match_code (resume p) (parse_del_targets src s q d))
+
+abbrev Need : Domain
+Need xs old i d = Has old.tokens i rt.KwDel → (n : ℕ) × (plan (deleting n) true).1 xs old (i + 1) d
+
+abbrev Call : Evidence
+Call xs old new i d r = (mid : Parser) × (v : Out) ×
+    Model (Vec-coded ⦃cα = word_code⦄) values parse_del_targets xs old mid (i + 1) d v ×
+    Outcome mid new r (After mid new i r) v
+
+abbrev Branch : Evidence
+Branch xs old new i d r = Need xs old i d → Cases old new i rt.KwDel r (Call xs old new i d r)
+
+pub run : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Branch xs old new i d r → Claim word_code project.tree-NodeId raw Need xs old new i d r
+run xs old new i d r h ready src s p b bytes same pos budget =
+    scan old new i rt.KwDel r (Call xs old new i d r) (h ready) s p del (λ q. attempt lists match_code (resume p) (parse_del_targets src s q b))
+        same pos refl (λ a q start.
+          let tail = After a.0 new i r in
+          chain lists match_code (resume p) view hit a.0 new r tail (parse_del_targets src s q b) a.1
+              (a.2 src s q b bytes same start budget)
+              (passed a.0 new r tail a.1 a.3) (complete a.0 new i r p pos))
+
+abbrev pub deletePlan : Node word_code project.tree-NodeId
+deletePlan = depth word_code project.tree-NodeId (raw, Need, Branch, run)
+
+abbrev pub Delete : Evidence
+Delete = Claim word_code project.tree-NodeId parse_del_stmt deletePlan.1
+
+pub delete_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    deletePlan.2 xs old new i d r → Delete xs old new i d r
+unfolding Add Finish
+delete_model = prove word_code project.tree-NodeId parse_del_stmt deletePlan
+    (λ j src s p b. parse_del_stmt-eq_def src s p b j)

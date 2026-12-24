@@ -1,0 +1,119 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod TypeExpressionDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, last, enter
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor, Dispatch, Syntax
+from Rattle.seedbed_typescript.specs.TypeStartAt cap use syntax-missing
+from Rattle.seedbed_typescript.specs.SeparatedTypes use body
+from Rattle.seedbed_typescript.specs.UnionRules cap use Derive, signature, Extends, Head, invalid-union, plain, UnionType
+from Rattle.seedbed_typescript.specs.Derivations cap use BaseSyntax
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend, smaller
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.UnionDriver cap use Operands
+use Rattle.seedbed_typescript.specs.OperandDriver cap as operand
+from Rattle.seedbed_typescript.specs.BaseDriver cap use bases
+from Rattle.seedbed_typescript.specs.ConditionalTypeDriver cap use Result
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Expressions, entries
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+from Rattle.seedbed_typescript.specs.ChainDriver cap use chains
+from Rattle.seedbed_typescript.specs.ExpressionDriver cap use methods, expressions
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.CallablePrediction cap as predict
+use Rattle.seedbed_typescript.specs.CallableDriver cap as callable
+use Rattle.seedbed_typescript.specs.UnionDriver cap as unions
+use Rattle.seedbed_typescript.specs.ConditionalTypeDriver cap as branch
+
+abbrev Choice : Bool → Parser → Type 0
+Choice ctor p = (ctor ≡ true × Constructor p true) ⊎
+    (ctor ≡ false × Constructor p false × predict.Test p true)
+
+signature-result : (mode ctor : Bool) (a : Parser) → a.depth < cap → Choice ctor (enter a) →
+    callable.Result mode ctor a → Result mode a
+signature-result mode ctor a room choice d =
+    let parsed : Derive BaseSyntax (body mode) a d.0 d.1 = signature room d.2 in
+    let start : Dispatch a d.0 d.1 =
+        (λ le. absurd (grind only (le, room)), λ _. elim choice [
+          | inl new ↦ inl (new.1, λ ok. grind only ((d.5 ok).0.1, new.0))
+          | inr fn ↦ inr (fn.1, inl (fn.2.0.0, λ ok. grind only ((d.5 ok).0.1, fn.0)))
+        ]) in
+    (d.0, d.1, (parsed, d.3, (start, d.4.0, λ ok.
+        ((d.4.0, grind only ((d.4.3 ok).0), (d.5 ok).1, (d.5 ok).0.0, grind only ((d.5 ok).0.1)),
+            λ _. grind only ((d.5 ok).0.1)), syntax-missing parsed)), d.4)
+
+ordinary-kind : (k : ℕ) → UnionType k → Syntax k × (¬ (k ≡ 185) × ¬ (k ≡ 186)) × ¬ (k ≡ 195)
+ordinary-kind k hit = grind only (hit)
+
+ordinary : (mode : Bool) (a : Parser) → Ready cap 2 (enter a) → a.depth < cap →
+    Constructor (enter a) false → predict.Test (enter a) false → Inputs (cost cap 13 (enter a)) →
+    Expressions (cost cap 13 (enter a)) → Operands (cost cap 13 (enter a)) → Result mode a
+ordinary mode a cur room other test inputs evaluate operands =
+    let d = unions.total mode (enter a) cur inputs.1.0.0 operands in
+    bind (enter a) (unions.Union mode) d
+        (λ b e bad tail. branch.bad mode a b e (room, other, test.0)
+            (invalid-union (room, other, test.0) bad.0)
+            (λ g j. elim j [ | inl l ↦ test.1 g l | inr r ↦ bad.1 g r ]) tail)
+        (λ p result step.
+            let head : Head BaseSyntax mode a p = ((room, other, test.0), result.0) in
+            let cases : Extends mode p ⊎ ¬ (Extends mode p) = grind only (room) in
+            elim cases [
+              | inr end ↦
+                  let built = result.2 refl in
+                  let kind = ordinary-kind (last p).kind built.2 in
+                  branch.success mode a p head.0 (plain head end refl)
+                      (λ g j. elim j [ | inl l ↦ test.1 g l | inr r ↦ result.1 g r ]) step
+                      (built.0, built.1, kind.0) kind.1 (λ _. kind.2)
+              | inl hit ↦
+                  let ready : Ready cap 0 p = frame.after (enter a) p cur step (grind only (hit)) in
+                  let q = advance p ready (grind only (hit.2)) in
+                  let full = frame.compose (enter a) p q.0 step q.2 in
+                  branch.total mode a q.0 ((p, head, hit, q.1),
+                      λ g j. elim j [ | inl l ↦ test.1 g l | inr r ↦ result.1 g r ])
+                      (full, (q.3.0, grind only (q.3.1)),
+                          λ flag x r lt. evaluate flag x r (grind only (lt, (full.3 refl).0)))
+            ])
+
+pub total : (mode : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 13 (enter a)) →
+    Expressions (cost cap 13 (enter a)) → Operands (cost cap 13 (enter a)) → Result mode a
+total mode a cur inputs evaluate operands =
+    let room = descend {p = a} cur (grind only (cur.1)) in
+    let ctor = predict.constructor (enter a) in
+    let cases : (ctor.0 ≡ true) ⊎ (ctor.0 ≡ false) = grind only (room) in
+    elim cases [
+      | inl hit ↦
+          let new : Constructor (enter a) true = rw hit at ctor.1 in
+          signature-result mode true a room (inl (refl, new)) (callable.constructor mode a cur inputs.1 new)
+      | inr miss ↦
+          let other : Constructor (enter a) false = rw miss at ctor.1 in
+          let d = predict.total (enter a) (cur.0, grind only (cur.1))
+              (λ p r lt. inputs.1.0.0 p r (grind only (lt))) in
+          let next : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (room) in
+          elim next [
+            | inl fn ↦
+                let test : predict.Test (enter a) true = rw fn at d.1 in
+                signature-result mode false a room (inr (refl, other, test))
+                    (callable.function mode a cur inputs.1 other test)
+            | inr base ↦ ordinary mode a (cur.0, grind only (cur.1)) room other (rw base at d.1)
+                inputs evaluate operands
+          ]
+    ]
+
+pub types : (n : ℕ) → Statements n → Expressions n
+types zero _ = λ _ _ _ lt. absurd (grind only (lt))
+types (suc n) statements =
+    let s : Statements n = λ p r lt. statements p r (grind only (lt)) in
+    let evaluate = types n s in
+    let t = entries n evaluate in
+    let c = chains n s t in
+    let inputs : Inputs n = (s, methods n (s, t, c) (expressions n (s, t, c))) in
+    let operands = operand.operands n (bases n inputs) evaluate in
+    λ mode a cur lt.
+        let room = descend {p = a} cur (grind only (lt)) in
+        let lower : cost cap 13 (enter a) < cost cap 0 a =
+            smaller {cap = cap} {parent = 0} {child = 13} a (enter a)
+                (grind only (room)) (grind) (grind) (grind) in
+        total mode a cur (narrow n (cost cap 13 (enter a)) (grind only (lt, lower)) inputs)
+            (λ flag p r sub. evaluate flag p r (grind only (sub, lt, lower)))
+            (λ flag p r sub. operands flag p r (grind only (sub, lt, lower)))

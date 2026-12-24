@@ -1,0 +1,1 @@
+let g = /*🍐*/ async function* g<T>(x:T) {yield await x;};

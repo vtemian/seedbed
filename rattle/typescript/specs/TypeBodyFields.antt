@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, List, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌
+mod TypeBodyFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, MemberEnd, advance as skip, Root
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.TypeMemberGrowth true use member as step
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, field, closed
+from Rattle.seedbed_typescript.specs.Slots use Token, Starts, token, next
+from Rattle.seedbed_typescript.specs.ItemActions use Root as Item
+from Rattle.seedbed_typescript.specs.HeaderRules cap use restore
+from Rattle.seedbed_typescript.specs.ParameterLists cap use signature
+from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeSignature, signature-end, signature-body,
+    TypeMember, TypeMemberCalls, call-signature, construct-signature, index-signature, accessor-signature,
+    method-signature, property-signature, MemberPrefix, MemberPrefixCalls, no-members, next-member,
+    TypeBody, TypeBodyCalls, opened, close-members
+
+abbrev pub Kind : ℕ → Type 0
+Kind k = (k ≡ 172) ⊎ (k ≡ 174) ⊎ (178 ≤ k × k ≤ 182)
+
+ending : (a b : Parser) (k : ℕ) {p : Parser} → MemberEnd (mark a) k p b (Ok tt) → Root (mark a) k b
+ending a b k {p} (inl d) = closed a (skip p b.token b.line) b k d.2
+ending a b k {p} (inr d) = closed a p b k d.2
+
+signed : (a b : Parser) (k : ℕ) {p : Parser} → TypeSignature (mark a) k p b (Ok tt) → Root (mark a) k b
+signed a b k {p} (signature-body {y = y} _ _ _ end) = closed a (restore p y) b k end
+signed a b k (signature-end {x = x} _ _ end) = ending a b k {p = x} end
+
+member : (a b : Parser) → TypeMember a b (Ok tt) → Item Kind a b
+member a b (call-signature _ _ sig) =
+    let d = signed a b 180 sig in (d.0, grind only (d.1))
+member a b (construct-signature _ _ _ _ _ sig) =
+    let d = signed a b 181 sig in (d.0, grind only (d.1))
+member a b (index-signature _ _ (signature {x = x} _ _ end)) =
+    let d = ending a b 182 {p = x} end in (d.0, grind only (d.1))
+member a b (accessor-signature {k = k} _ kind _ sig) =
+    let d = signed a b k sig in (d.0, grind only (d.1, kind))
+member a b (method-signature _ _ sig) =
+    let d = signed a b 174 sig in (d.0, grind only (d.1))
+member a b (property-signature {t = t} _ _ _ end) =
+    let d = ending a b 172 {p = t} end in (d.0, grind only (d.1))
+
+abbrev pub Produced : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Produced s start stop k kids = (p b : Parser) × (d : TypeMember p b (Ok tt)) ×
+    ((g : Goal) → Need (TypeMemberCalls d) g → Run g) × Ready p × Builds p b k kids ×
+    p.source.now ≡ s × p.token.start ≡ start × b.end ≡ stop
+
+pub data Series (s : List ℕ) (i : ℕ) : ℕ → View → Type 0 where
+    empty : Series s i i nil
+    snoc : {j k start stop : ℕ} {pre kids : View} → Series s i j pre → Starts s j start → Kind k →
+        Produced s start stop k kids → Series s i stop (add pre k start stop kids)
+
+abbrev Parts : Parser → Parser → Type 0
+Parts a b = (xs : View) × Series a.source.now a.end b.end xs × Output a b xs ×
+    Ready b × a.source.now ≡ b.source.now
+
+pub prefix : {a b : Parser} → (d : MemberPrefix a b) →
+    ((g : Goal) → Need (MemberPrefixCalls d) g → Run g) → Ready a → Parts a b
+unfolding join
+prefix {a} no-members _ cur = (nil, empty, rw (vacant a.nodes) refl, cur, refl)
+prefix {a} {b} (next-member {p} d _ entry _) sub cur =
+    let pre = prefix d (λ g n. sub g (inl n)) cur in
+    let move = step entry (λ g n. run (sub g (inr n))) in
+    let item = member p b entry in
+    let v = field Kind p b pre.3.1 move.0 item.0 item.1 in
+    let row = add nil v.1.0 p.token.start b.end v.1.1 in
+    let out = merge a p b {x = pre.0} {y = row} pre.2 (rw (← v.1.3) v.2) in
+    (add pre.0 v.1.0 p.token.start b.end v.1.1, snoc pre.1 (rw pre.4 (next p pre.3.0)) v.1.2
+        (p, b, entry, λ g n. sub g (inr n), pre.3, rw (← v.1.3) v.2, grind only (pre.4), refl, refl),
+        out, advance p b pre.3 move, grind only (pre.4, (move.1 pre.3.0).3))
+
+abbrev pub Shape : List ℕ → ℕ → ℕ → View → Type 0
+Shape s i stop rows = (first end : ℕ) × Token s i 19 first × Series s first end rows × Token s end 20 stop
+
+pub derive : {a b : Parser} → (d : TypeBody a b (Ok tt)) →
+    ((g : Goal) → Need (TypeBodyCalls d) g → Run g) → Ready a →
+    (rows : View) × Shape a.source.now a.end b.end rows × Output a b rows
+derive {a} {b} (opened {p} left (close-members {p = x} d _ right)) sub cur =
+    let v = prefix d sub (pass a p cur left.1) in
+    let open-token = token a 19 (grind) cur.0 left.0 in
+    let close-token = token x 20 (grind) v.3.0 right.0 in
+    (v.0, (a.token.end, x.end, open-token, grind only (v.1, left.1.1),
+        grind only (close-token, right.1.1, v.4, left.1.1)),
+        after a p b left.1 (before p x b v.2 right.1))

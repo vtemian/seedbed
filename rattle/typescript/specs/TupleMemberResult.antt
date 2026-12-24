@@ -1,0 +1,61 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, inl, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.RuleBudget use bound
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+from Rattle.seedbed_typescript.specs.Induction use agreement as unique-run
+from Rattle.seedbed_typescript.specs.StatementInduction use total as children, other
+from Rattle.seedbed_typescript.specs.TypeDriver use entries
+from Rattle.seedbed_typescript.specs.TupleMember use Execution, Meaning, forward, reverse
+from Rattle.seedbed_typescript.specs.TupleHeading use Site
+use Rattle.seedbed_typescript.specs.TupleAgreement as fields
+use Rattle.seedbed_typescript.specs.TupleProof as proof
+use Rattle.seedbed_typescript.specs.TupleReplay as replay
+use Rattle.seedbed_typescript.specs.TupleDriver as driver
+
+abbrev pub Spec : Parser → Rule
+Spec a cap = Meaning cap a
+
+unique : (a : Parser) → Site a → Determined (Spec a)
+unique a site cap b r d c s u =
+    let l = reverse cap site d in
+    let v = reverse cap site u in
+    proof.item cap a b c r s
+        (proof.member cap true l.0 (λ g n. unique-run cap (l.1 g n)))
+        (proof.member cap false v.0 v.1)
+
+move : (a : Parser) → Site a → Replay (Spec a)
+move a site cap hi b r d clear le =
+    let pre = reverse cap site d in
+    let moved = replay.member le clear pre.0 in
+    let back = (read moved.1).0 in
+    forward hi site (moved.0, λ g n. run le (pre.1 g (back g n).0) (back g n).1)
+
+pub answer : (a : Parser) (cap : ℕ) → Ready cap 3 a → Answer (Spec a) cap
+answer a cap cur =
+    let n = cost cap 3 a in
+    let d = driver.member cap a cur (entries cap n (other cap n (children cap n)).1) in
+    (d.0, d.1, forward cap (inl cur.0) d.2, d.3.2)
+
+abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
+Result cap a b r = Verified (Spec a) cap b r (Ready cap 3 a) ×
+    (r ≡ Ok tt → fields.Item cap a b)
+
+abbrev pub Checked : ℕ → Parser → Parser → Step → Type 0
+Checked cap a b r = Site a → Result cap a b r
+
+pub result : {cap : ℕ} {a b : Parser} {r : Step} →
+    Execution cap a b r → Site a → Result cap a b r
+result {cap} {a} d site =
+    (actual (Spec a) (unique a site) (move a site) (forward cap site d) (answer a cap),
+     λ ok. let v = rw ok at d in fields.member cap v.0 v.1)
+
+pub total : (a : Parser) → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec a) (bound a) b r
+total a cur =
+    let d = answer a (bound a) (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec a) (unique a (inl cur)) (move a (inl cur)) d.2 d.3)

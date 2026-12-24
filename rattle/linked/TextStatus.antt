@@ -1,0 +1,141 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Init.Core use ite-eq_right
+from ml.Init.Data.List.Sublist use List-prefix_append, List-prefix_iff_eq-append
+from ml.Init.Data.List.TakeDrop use List-drop_left
+from ml.Init.Prelude use Option as Maybe, Option-map, Option-none-con, Option-some-con, Option-coded, List-length,
+    inst_decidable_eq_nat
+from ml.Proofs.Lexical.LineMap use shift_err
+from ml.Proofs.Lexical.SourceCharacter use Spec-decode-ascii, Spec-decode_of_prefix, Spec-decode-eq-none
+from ml.Proofs.Lexical.SourceText use lsc_decode, lsc_nil, lsc_none, shift_err-add, shift_err-zero
+use ml.Spec.Lexical.Basic as spec
+from ml.Spec.Lexical.Basic use Spec-LexError, Spec-LexError-coded, Spec-LexError-null_byte-con as nul,
+    Spec-LexError-unexpected_byte-con as bad
+from ml.Spec.Lexical.Encoding use Spec-lexical_source_character as inspect
+from ml.Spec.Lexical.SourceCharacter use Spec-utf8
+from Rattle.core.specs.Text.Utf8 use AreScalars, HasNo, IsFirst, IsScalar, encode, encode_all
+from Rattle.core.specs.Lemmas.Text.Utf8 use encode_length
+from Rattle.seedbed_python.specs.Comments use project_bytes as view
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.SourceText use Valid, FirstError
+from Rattle.seedbed_python.specs.Spelling use Bytes, append, embed, restore, glue, prefix, scalar, spelling, width, sum
+use Rattle.seedbed_python.types as rt
+from RattleGenerated.Prelude use List, [], ◌∷◌, ◌++◌, drop, length, take, inl, inr
+from native.List use get_or, get_or-drop, length-append, length-drop, length-take_of_le, drop_left, drop-length,
+    take-append-drop
+from native.Nat use add-zero, sub-zero
+from std.List use append_assoc
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Status : Type 0
+Status = Maybe Spec-LexError
+
+abbrev pub status : List ℕ → Status
+status xs = inspect (embed xs)
+
+abbrev shift : ℕ → Status → Status
+shift i = Option-map (shift_err i)
+
+start : (r : Status) → r ≡ shift 0 r
+start Option-none-con = refl
+start (Option-some-con e) = ap Option-some-con (sym (shift_err-zero e))
+
+combine : (i j : ℕ) (r : Status) → shift i (shift j r) ≡ shift (i + j) r
+combine i j Option-none-con = refl
+combine i j (Option-some-con e) = ap Option-some-con (shift_err-add i j e ∙ ap (λ k. shift_err k e) (sum i j))
+
+project : (xs : List ℕ) → view (embed xs) ≡ xs
+project [] = refl
+project (x ∷ xs) = ap (λ ys. x ∷ ys) (project xs)
+
+one : (c : ℕ) (tail : List ℕ) → IsScalar c → ¬ (c ≡ 0) →
+    status (encode c ++ tail) ≡ shift (length (encode c)) (status tail)
+one c tail scalar_c positive =
+    let w = append (Spec-utf8 c) (embed tail) in
+    let eq = glue (Spec-utf8 c) (embed tail) ∙ (λ i. spelling c i ++ project tail i) in
+    let n = List-length (Spec-utf8 c) in
+    let ok = Spec-decode_of_prefix w c ((scalar c).1 scalar_c)
+        (List-prefix_append ℕ ℕ_coded (Spec-utf8 c) (embed tail)) in
+    ap inspect (sym (ap embed eq) ∙ restore w) ∙ lsc_decode w c n ok ∙
+      ite-eq_right (Eqᵖ ℕ c 0) (inst_decidable_eq_nat c 0)
+        (λ h. positive (≡ᵖ_elim ℕ ℕ_coded c 0 h)) Status (Option-coded ⦃cα = Spec-LexError-coded⦄)
+        (Option-some-con (nul 0)) _ ∙
+      (λ i. shift (sym (width c) i) (inspect (List-drop_left ℕ ℕ_coded (Spec-utf8 c) (embed tail) i)))
+
+abbrev Positive : List ℕ → List ℕ → Type 0
+Positive xs rest = (j : ℕ) → j < length xs → 0 < get_or (xs ++ rest) j 0
+
+later : (xs ys rest : List ℕ) → Positive (xs ++ ys) rest → Positive ys rest
+later xs ys rest h j lt =
+    let n = length xs in
+    let yes = h (n + j) (grind only (lt, length-append xs ys)) in
+    let eq = append_assoc xs ys rest in
+    let tail = drop_left xs (ys ++ rest) in
+    grind only (yes, eq, tail, get_or-drop n (xs ++ (ys ++ rest)) j 0)
+
+skip : (cs rest : List ℕ) → AreScalars cs → Positive (encode_all cs) rest →
+    status (encode_all cs ++ rest) ≡ shift (length (encode_all cs)) (status rest)
+skip [] rest _ _ = start (status rest)
+skip (c ∷ cs) rest valid h =
+    let xs = encode c in
+    let ys = encode_all cs in
+    let head = h 0 (grind only (length-append xs ys, encode_length c)) in
+    let nonzero : ¬ (c ≡ 0) = λ eq. absurd (grind only (eq, head)) in
+    ap status (append_assoc xs ys rest) ∙ one c (ys ++ rest) valid.0 nonzero ∙
+      ap (shift (length xs)) (skip cs rest valid.1 (later xs ys rest h)) ∙
+      combine (length xs) (length ys) (status rest) ∙
+      ap (λ n. shift n (status rest)) (sym (length-append xs ys))
+
+advance : (xs : List ℕ) (i : ℕ) → Valid xs 0 i → status xs ≡ shift i (status (drop i xs))
+advance xs i h =
+    let cs = h.2.0 in
+    let head = sym h.2.2 ∙ ap (λ k. take k xs) (sub-zero i) in
+    let size = ap length head ∙ length-take_of_le i xs h.1 in
+    let join = ap (λ ys. ys ++ drop i xs) head ∙ take-append-drop i xs in
+    let good : Positive (encode_all cs) (drop i xs) = λ j lt.
+        subst (λ s. 0 < get_or s j 0) (sym join) (h.3 j (grind) (grind only (size, lt))) in
+    sym (ap status join) ∙ skip cs (drop i xs) h.2.1 good ∙ ap (λ n. shift n (status (drop i xs))) size
+
+pub success : (xs : List ℕ) → Valid xs 0 (length xs) → status xs ≡ Option-none-con
+success xs h = advance xs (length xs) h ∙ ap (shift (length xs)) (ap status (drop-length xs) ∙ lsc_nil)
+
+zero_byte : (xs : List ℕ) → 0 < length xs → get_or xs 0 0 ≡ 0 → status xs ≡ Option-some-con (nul 0)
+zero_byte [] h _ = absurd (grind only h)
+zero_byte (x ∷ xs) _ eq = ap (λ b. status (b ∷ xs)) eq ∙
+    lsc_decode (embed (0 ∷ xs)) 0 1 (Spec-decode-ascii 0 (embed xs) (record { out = to_lt 0 128 (grind) }))
+
+malformed : (xs : List ℕ) → 0 < length xs → HasNo IsFirst xs → status xs ≡ Option-some-con (bad 0)
+malformed xs h miss =
+    let w = embed xs in
+    let none = (Spec-decode-eq-none w).1 (λ c valid p.
+        let eq = (List-prefix_iff_eq-append ℕ ℕ_coded (Spec-utf8 c) w).0 p in
+        miss c (drop (length (encode c)) (view w)) ((scalar c).0 valid, sym (project xs) ∙ sym (ap view eq) ∙ prefix w c)) in
+    lsc_none w none (λ eq. absurd (grind only (h, sym (project xs) ∙ ap view eq)))
+
+abbrev pub native_error : Spec-LexError → rt.error-LexError
+native_error (spec.Spec-LexError-unexpected_byte-con i) = rt.UnexpectedByte i
+native_error (spec.Spec-LexError-null_byte-con i) = rt.NullByte i
+native_error (spec.Spec-LexError-unsupported_encoding-con i) = rt.UnsupportedEncoding i
+native_error (spec.Spec-LexError-inconsistent_tabs-con i) = rt.InconsistentTabs i
+native_error (spec.Spec-LexError-too_many_indent_levels-con i) = rt.TooManyIndentLevels i
+native_error (spec.Spec-LexError-indent_too_wide-con i) = rt.IndentTooWide i
+native_error (spec.Spec-LexError-inconsistent_dedent-con i) = rt.InconsistentDedent i
+native_error (spec.Spec-LexError-unmatched_bracket-con i) = rt.UnmatchedBracket i
+native_error (spec.Spec-LexError-unclosed_bracket-con i) = rt.UnclosedBracket i
+native_error (spec.Spec-LexError-too_many_nested_brackets-con i) = rt.TooManyNestedBrackets i
+native_error (spec.Spec-LexError-too_many_nested_strings-con i) = rt.TooManyNestedStrings i
+native_error (spec.Spec-LexError-too_many_nested_fields-con i) = rt.TooManyNestedFields i
+
+pub failure : (xs : List ℕ) (e : rt.error-LexError) → FirstError xs 0 e →
+    (r : Spec-LexError) × (status xs ≡ Option-some-con r) ×
+        (e ≡ native_error r)
+failure xs e (i, before, (inside, issue)) =
+    let step = advance xs i before in
+    let size : 0 < length (drop i xs) = grind only (inside, length-drop i xs) in
+    elim issue [
+      | inl z ↦ (nul i, step ∙ ap (shift i) (zero_byte (drop i xs) size
+            (grind only (z.1, get_or-drop i xs 0 0))) ∙ ap (λ n. Option-some-con (nul n)) (sum i 0 ∙ add-zero i), z.0)
+      | inr b ↦ (bad i, step ∙ ap (shift i) (malformed (drop i xs) size b.1) ∙
+            ap (λ n. Option-some-con (bad n)) (sum i 0 ∙ add-zero i), b.0)
+    ]

@@ -1,0 +1,116 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ReceiverSite (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.NamedDriver cap use Shape
+from Rattle.seedbed_typescript.specs.ReferenceOrigin cap use Parameter
+from Rattle.seedbed_typescript.specs.BaseProduction cap use Execution
+from Rattle.seedbed_typescript.specs.GroupedType cap use Receiver, simple, predicate
+from Rattle.seedbed_typescript.specs.AssertionProduction cap use Name, invalid, present, absent
+use Rattle.seedbed_typescript.specs.AssertionProduction cap as assertions
+use Rattle.seedbed_typescript.specs.AssertionResult as checked
+use Rattle.seedbed_typescript.specs.AtomBranch cap as branch
+use Rattle.seedbed_typescript.specs.BaseResult as result
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub Node : Parser → Parser → Type 0
+Node a p = p ≡ leaf ts.subjectNode a
+
+pub node : {a p : Parser} → (Emit 198 a p ↔ Node a p)
+node = emission
+
+abbrev pub Tail : Mark → Parser → Parser → Step → Type 0
+Tail m p b r = (x : Parser) × Parameter (next p) x r ×
+    b ≡ elim r [ | Ok _ ↦ close m ts.predicateNode x | Err _ ↦ x ]
+
+abbrev Branch : Type 0 → Mark → Parser → Parser → Parser → Step → Type 0
+Branch selected m p plain b r = (¬ selected → b ≡ plain × r ≡ Ok tt) × (selected → Tail m p b r)
+
+abbrev pub Guard : Parser → Type 0
+Guard a = a.token.kind ≡ ts.receiver
+
+abbrev pub Action : Parser → Parser → Step → Type 0
+Action a b r = (p : Parser) × Node a p × Branch (ts.Receiver p.token.kind p.line) (mark a) p p b r
+
+open-subject : {a b : Parser} {r : Step} → Receiver a b r → Action a b r
+open-subject {b = b} (simple d n) = (b, node.0 d, (λ _. (refl, refl), λ h. absurd (n h)))
+open-subject (predicate {p} {x} d k u eq) = (p, node.0 d, (λ n. absurd (n k), λ _. (x, u, eq)))
+
+restore : {a b : Parser} {r : Step} → Action a b r → Receiver a b r
+restore {a} d =
+    let k = ts.Receiver d.0.token.kind d.0.line in
+    let cases : k ⊎ ¬ k = grind in
+    let emit = (node {a = a} {p = d.0}).1 d.1 in
+    elim cases [
+      | inl selected ↦ let u = d.2.1 selected in predicate emit selected u.1 u.2
+      | inr other ↦ let eq = d.2.0 other in rw eq.0 (rw eq.1 (simple emit other))
+    ]
+
+abbrev pub Meaning : Parser → Parser → Step → Type 0
+Meaning a b r = Frame a b × (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) × Action a b r
+
+pub agreement : {a b : Parser} {r : Step} → Guard a → (Execution a b r ↔ Meaning a b r)
+agreement {a} {b} {r} k =
+    let proof = branch.agreement branch.receiver {a = a} {b = b} {r = r} k in
+    (λ h. let d = proof.0 h in (d.0, d.1, open-subject d.2),
+     λ d. proof.1 (d.0, d.1, restore d.2))
+
+pub actual : {a b : Parser} {r : Step} → Guard a → result.Result cap a b r → Meaning a b r
+actual k h = let d = branch.actual branch.receiver k h in (d.0, d.1, open-subject d.2)
+
+abbrev pub Narrow : Parser → Parser → Parser → Step → Type 0
+Narrow a p b r = Frame a b × (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) × Tail (mark a) p b r
+
+pub narrow : {a p b : Parser} {r : Step} → Node a p → ts.Receiver p.token.kind p.line →
+    (Meaning a b r ↔ Narrow a p b r)
+narrow {a} {p} hit selected =
+    (λ d. let eq : p ≡ d.2.0 = grind only (hit, d.2.1) in
+        (d.0, d.1, rw eq (d.2.2.1 (rw (← eq) selected))),
+     λ d. (d.0, d.1, (p, hit, (λ other. absurd (other selected), λ _. d.2))))
+
+pub guarded : {a p b : Parser} {r : Step} → Guard a → Node a p → ts.Receiver p.token.kind p.line →
+    (Execution a b r ↔ Narrow a p b r) × (result.Result cap a b r → Narrow a p b r)
+guarded {a} {p} {b} {r} k hit test =
+    let full = agreement {a = a} {b = b} {r = r} k in
+    let tail = narrow {a = a} {p = p} {b = b} {r = r} hit test in
+    ((λ d. tail.0 (full.0 d), λ d. full.1 (tail.1 d)), λ d. tail.0 (actual k d))
+
+abbrev pub Asserted : Mark → Parser → Parser → Step → Type 0
+Asserted m a b r =
+    let q = leaf ts.assertsToken a in
+    (p : Parser) × Node q p × Branch (p.token.kind ≡ ts.isToken) m p (close m ts.predicateNode p) b r
+
+subject : {a p : Parser} → Guard (leaf ts.assertsToken a) → Name a p → Node (leaf ts.assertsToken a) p
+subject {a} h d =
+    let k : assertions.SubjectKind d.0 ≡ ts.subjectNode = grind only (h, d.1) in
+    grind only (k, d.1, d.3)
+
+observe : {a b : Parser} {m : Mark} {r : Step} → Guard (leaf ts.assertsToken a) →
+    assertions.Meaning m a b r → Asserted m a b r
+observe h (invalid intro bad) = absurd (bad.0 (inl (grind only (h, intro))))
+observe h (absent {p} d n eq) = (p, subject h d, (λ _. (eq, refl), λ k. absurd (n k)))
+observe h (present {p} {x} d k u eq) = (p, subject h d, (λ n. absurd (n k), λ _. (x, u, eq)))
+
+pub asserted : {a b : Parser} {m : Mark} {r : Step} → Guard (leaf ts.assertsToken a) →
+    checked.Result cap m a b r → Asserted m a b r
+asserted h d = observe h d.0.0.0
+
+rebuild : {a b : Parser} {m : Mark} {r : Step} → Guard (leaf ts.assertsToken a) →
+    Asserted m a b r → assertions.Meaning m a b r
+rebuild {a} h d =
+    let q = leaf ts.assertsToken a in
+    let k : assertions.SubjectKind q ≡ ts.subjectNode = grind only (h) in
+    let named : Name a d.0 = (q, refl, inl h, rw k d.1) in
+    let test = d.0.token.kind ≡ ts.isToken in
+    let cases : test ⊎ ¬ test = grind in
+    elim cases [
+      | inl given ↦ let u = d.2.1 given in present named given u.1 u.2
+      | inr n ↦ let eq = d.2.0 n in rw eq.1 (absent named n eq.0)
+    ]
+
+pub assertion : {a b : Parser} {m : Mark} {r : Step} → Guard (leaf ts.assertsToken a) →
+    (assertions.Execution m a b r ↔ Asserted m a b r)
+assertion h = (λ d. observe h (assertions.forward d), λ d. assertions.reverse (rebuild h d))

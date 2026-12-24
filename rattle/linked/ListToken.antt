@@ -1,0 +1,61 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option-none-con
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.ImportNames use Out, view, give, returned_list
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Steps use Run, Agrees
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use Seen, choose, pick
+from RattleGenerated.Prelude use Ok, None, ◌⊎◌, inl, inr
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Miss : Parser → Parser → Out → Type 0
+Miss old new r = (r ≡ Ok None) × (new ≡ old)
+
+abbrev pub Cases : Parser → Parser → ℕ → rt.token-TokenKind → Out → Type 0 → Type 0
+Cases old new i token r P = (Has old.tokens i token × P) ⊎ ((¬ Has old.tokens i token) × Miss old new r)
+
+abbrev Body : Type 0
+Body = Count → Run lists
+
+abbrev accept : Count → Body → Run lists
+accept p f = bind ⦃cα = index_code⦄ ⦃cβ = state_code (code lists)⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} p one) f
+
+abbrev pub read : model.Parser → Count → model.TokenKind → Body → Run lists
+read s p k f = choose (state_code (code lists)) s p k (accept p f) (give Option-none-con s)
+
+pub scan : (old new : Parser) (i : ℕ) (token : rt.token-TokenKind) (r : Out) (P : Type 0) →
+    Cases old new i token r P → (s : model.Parser) (p : Count) (k : model.TokenKind) (f : Body) →
+    old ≡ project.parser-Parser s → i ≡ count p → token ≡ project.token-TokenKind k →
+    (P → (j : Count) → i + 1 ≡ count j → Agrees lists view (f j) r new) →
+    Agrees lists view (read s p k f) r new
+scan old new i token r P h s p k f same pos tag body =
+    let c = state_code (code lists) in
+    let at : Has old.tokens i token ≡ Seen s p k = λ u. Has (same u).tokens (pos u) (tag u) in
+    pick c s p k (accept p f) (give Option-none-con s) (update (result view project.error-ParseError)) (r, new)
+        (λ seen. elim h [
+          | inl ok ↦
+              let a = consume s p k seen in
+              let b = body ok.1 a.0 (ap (λ n. n + 1) pos ∙ a.2) in
+              (b.0, follow index_code c _ a.0 f _ a.1 b.1, b.2)
+          | inr absent ↦ absurd (absent.0 (subst (λ X. X) (sym at) seen))
+        ])
+        (λ failed. elim h [
+          | inl ok ↦ absurd (failed (subst (λ X. X) at ok.0))
+          | inr absent ↦ returned_list Option-none-con s new r absent.1.0 (absent.1.1 ∙ same)
+        ])

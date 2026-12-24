@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod BaseProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark, last
+from Rattle.seedbed_typescript.specs.Prediction use BaseStart
+from Rattle.seedbed_typescript.specs.ClassRules cap use ClassName
+from Rattle.seedbed_typescript.specs.HeritageRules cap use Base, base-error, base-chain
+from Rattle.seedbed_typescript.specs.ChainRules cap use Finish
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, BaseCalls, chain, type-arguments
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.BodyAt cap use finish
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub class-name : (a : Parser) {x y : Bool} → ClassName a x → ClassName a y → x ≡ y
+class-name a {y = y} l u =
+    let cases : (a.token.kind ≡ 119) ⊎ ¬ (a.token.kind ≡ 119) = grind in
+    elim cases [
+      | inr h ↦ bit (l.1 h) (u.1 h)
+      | inl h ↦
+          let p = l.0 h in
+          let q = u.0 h in
+          bit {y = y} p.2 (rw (move.nth {p = a} p.1 q.1) q.2)
+    ]
+
+pub begins : (a : Parser) {x y : Bool} → BaseStart a x → BaseStart a y → x ≡ y
+begins a {y = y} l u =
+    let brace : (a.token.kind ≡ 19) ⊎ ¬ (a.token.kind ≡ 19) = grind in
+    let imported : (a.token.kind ≡ 102) ⊎ ¬ (a.token.kind ≡ 102) = grind in
+    let keyword : (a.token.kind ≡ 119) ⊎ ¬ (a.token.kind ≡ 119) = grind in
+    elim brace [
+      | inl h ↦
+          let p = l.0 h in
+          let q = u.0 h in
+          let eq = move.nth {p = a} p.1 q.1 in
+          let cases : (p.0 ≡ 20) ⊎ ¬ (p.0 ≡ 20) = grind in
+          elim cases [
+            | inr n ↦ grind only (p.2 n, q.2 (rw (← eq) n))
+            | inl k ↦
+                let t = p.3 k in
+                let v = q.3 (rw (← eq) k) in
+                bit {y = y} t.2 (rw (move.nth {p = a} t.1 v.1) v.2)
+          ]
+      | inr n ↦ elim imported [
+          | inl h ↦
+              let p = l.1 h in
+              let q = u.1 h in
+              bit {y = y} p.2 (rw (move.nth {p = a} p.1 q.1) q.2)
+          | inr other ↦ elim keyword [
+              | inr ordinary ↦ bit (l.3 n other ordinary) (u.3 n other ordinary)
+              | inl h ↦
+                  let p = l.2 h in
+                  let q = u.2 h in
+                  let eq = move.nth {p = a} p.1 q.1 in
+                  let cases : (p.0 ≡ 102) ⊎ ¬ (p.0 ≡ 102) = grind in
+                  elim cases [
+                    | inr k ↦ bit {y = y} (p.3 k) (rw eq (q.3 (rw (← eq) k)))
+                    | inl k ↦
+                        let t = p.2 k in
+                        let v = q.2 (rw (← eq) k) in
+                        bit {y = y} t.2 (rw (move.nth {p = a} t.1 v.1) v.2)
+                  ]
+            ]
+        ]
+    ]
+
+abbrev End : Parser → Clause
+End a mode p b r =
+    let existing = (last p).kind ≡ 234 in
+    let angle = p.token.kind ≡ 30 in
+    (existing → b ≡ p × r ≡ Ok tt) ×
+    (¬ existing → ¬ angle → b ≡ close (mark a) 234 p × r ≡ Ok tt) ×
+    (¬ existing → angle → (x : Parser) × Evidence mode (type-arguments p x r) × Finish (mark a) 234 x b r)
+
+end : (a : Parser) → Agrees (End a)
+end a p b c r s l u =
+    let existing : ((last p).kind ≡ 234) ⊎ ¬ ((last p).kind ≡ 234) = grind in
+    let angle : (p.token.kind ≡ 30) ⊎ ¬ (p.token.kind ≡ 30) = grind in
+    elim existing [
+      | inl h ↦ grind only (l.0 h, u.0 h)
+      | inr n ↦ elim angle [
+          | inr k ↦ grind only (l.1 n k, u.1 n k)
+          | inl k ↦
+              let x = l.2 n k in
+              let y = u.2 n k in
+              finish (mark a) 234 x.2 y.2 (x.1 y.0 s y.1)
+        ]
+    ]
+
+abbrev pub Plan : Clause
+Plan mode a = Then (Call (chain false false false)) (End a) mode a
+
+pub agree : Agrees Plan
+agree a = bind {f = Call (chain false false false)} {g = End a} (λ _ _ j _ z h d. h j z d) (end a) a
+
+pub plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Base a b r) →
+    ((g : Goal) → Need (BaseCalls d) g → Evidence mode g) → Plan mode a b r
+plan _ (base-error _) child = stop (child _ refl)
+plan _ (base-chain _ d) child =
+    next (child _ (inl refl)) (d.0, d.1, λ fresh angle.
+        ((d.2 fresh angle).0, child _ (inr (fresh, (angle, refl))), (d.2 fresh angle).2))

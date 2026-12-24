@@ -1,0 +1,124 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod HeritageBaseDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, last
+from Rattle.seedbed_typescript.specs.HeritageRules cap use Base, BaseCalls, base-error, base-chain
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.Prediction use BaseStart, BaseOperand, ImportFollower, OperandStart
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Side, Chains, left
+use Rattle.seedbed_typescript.specs.TypeArgumentDriver cap as args
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Follower : ℕ → ℕ → Bool → Type 0
+Follower t level no-in = OperandStart t ⊎ (t ≡ 21) ⊎ (15 ≤ t × t ≤ 16) ⊎
+    (0 < level × ¬ (no-in ≡ true × t ≡ 103))
+
+following : (t level : ℕ) (no-in : Bool) → (¬ (Follower t level no-in)) ⊎ ¬ (¬ (Follower t level no-in))
+following t level no-in =
+    let cases : OperandStart t ⊎ ¬ (OperandStart t) = grind in
+    elim cases [
+      | inl hit ↦ inr (λ bad. bad (inl hit))
+      | inr miss ↦
+          let rest = (t ≡ 21) ⊎ (15 ≤ t × t ≤ 16) ⊎ (0 < level × ¬ (no-in ≡ true × t ≡ 103)) in
+          let choice : rest ⊎ ¬ rest = grind in
+          elim choice [
+            | inl more ↦ inr (λ bad. bad (inr more))
+            | inr absent ↦ inl (λ h. elim h [ | inl op ↦ miss op | inr other ↦ absent other ])
+          ]
+    ]
+
+pub predict : (a : Parser) → (b : Bool) × BaseStart a b
+predict a =
+    let k = a.token.kind in
+    let cases : (k ≡ 19) ⊎ (k ≡ 102) ⊎ (k ≡ 119) ⊎
+        (¬ (k ≡ 19) × ¬ (k ≡ 102) × ¬ (k ≡ 119)) = grind in
+    elim cases [
+      | inl brace ↦
+          let t = nth a 1 in
+          let choice : (t.0 ≡ 20) ⊎ ¬ (t.0 ≡ 20) = grind only (brace) in
+          elim choice [
+            | inr miss ↦ (true, (λ _. (t.0, t.1, λ _. refl, λ bad. absurd (miss bad)),
+                grind only (brace), grind only (brace), grind only (brace)))
+            | inl end ↦
+                let u = nth a 2 in
+                let d = flag ((u.0 ≡ 28) ⊎ (u.0 ≡ 19) ⊎ (u.0 ≡ 96) ⊎ (u.0 ≡ 119)) (grind only (end)) in
+                (d.0, (λ _. (t.0, t.1, λ bad. absurd (bad end), λ _. (u.0, u.1, d.1)),
+                    grind only (brace), grind only (brace), grind only (brace)))
+          ]
+      | inr (inl imp) ↦
+          let t = nth a 1 in
+          let d = flag (ImportFollower t.0) (grind only (imp)) in
+          (d.0, (grind only (imp), λ _. (t.0, t.1, d.1), grind only (imp), grind only (imp)))
+      | inr (inr (inl keyword)) ↦
+          let t = nth a 1 in
+          let choice : (t.0 ≡ 102) ⊎ ¬ (t.0 ≡ 102) = grind only (keyword) in
+          elim choice [
+            | inl imp ↦
+                let u = nth a 2 in
+                let d = flag (¬ (ImportFollower u.0)) (grind only (imp)) in
+                (d.0, (grind only (keyword), grind only (keyword),
+                    λ _. (t.0, t.1, λ _. (u.0, u.1, d.1), λ bad. absurd (bad imp)), grind only (keyword)))
+            | inr other ↦
+                let d = flag (¬ (Follower t.0 (precedence t.0) a.no_in))
+                    (following t.0 (precedence t.0) a.no_in) in
+                (d.0, (grind only (keyword), grind only (keyword),
+                    λ _. (t.0, t.1, λ bad. absurd (other bad), λ _. d.1), grind only (keyword)))
+          ]
+      | inr (inr (inr rest)) ↦
+          let d = flag (BaseOperand a k) (grind only (rest)) in
+          (d.0, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ h. absurd (rest.2 h), λ _ _ _. d.1))
+    ]
+
+abbrev pub Rule : Parser → Parser → Step → Type 0
+Rule a b r = (d : Base a b r) × ((g : Goal) → Need (BaseCalls d) g → Run g) ×
+    (r ≡ Ok tt → Root (mark a) 234 b)
+
+finish : (a : Parser) → Ready cap 3 a → Entries (cost cap 10 a) → Side false a → Answer cap Rule a
+finish a _ _ (b, Err e, bad, step, d) =
+    (b, Err e, (base-error d.0, λ _ h. rw h bad, λ ok. absurd (grind only (ok))), step)
+finish a cur entries (p, Ok _, child, step, d) =
+    let old = (last p).kind ≡ 234 in
+    let angle = p.token.kind ≡ 30 in
+    let cases : old ⊎ (¬ old × ¬ angle) ⊎ (¬ old × angle) = grind only (cur.1) in
+    elim cases [
+      | inl hit ↦
+          (p, Ok tt, (base-chain d.0 (λ _. (refl, refl), λ miss. absurd (miss hit), λ miss. absurd (miss hit)),
+              λ _ h. elim h [ | inl eq ↦ rw eq child | inr more ↦ absurd (more.0 hit) ],
+              λ _. ((d.2 refl).1, hit)), step)
+      | inr (inl plain) ↦
+          (close (mark a) 234 p, Ok tt, (base-chain d.0
+              (λ hit. absurd (plain.0 hit), λ _ _. (refl, refl), λ _ hit. absurd (plain.1 hit)),
+              λ _ h. elim h [ | inl eq ↦ rw eq child | inr more ↦ absurd (plain.1 more.1.0) ],
+              λ _. (frame.append cap (mark a) 234 p).1), frame.wrap cap 234 a p (mark a) step)
+      | inr (inr typed) ↦
+          let ready : Ready cap 0 p = frame.after a p cur step (grind only (typed)) in
+          let lower : Entries (cost cap 2 p) = λ mode q r lt. entries mode q r (grind only (lt, (step.3 refl).0)) in
+          bind p args.ListRule (args.total p ready lower)
+              (λ b e bad tail. (b, Err e, (base-chain d.0
+                  (λ hit. absurd (typed.0 hit), λ _ miss. absurd (miss typed.1), λ _ _. (b, project bad, refl)),
+                  λ _ h. elim h [ | inl eq ↦ rw eq child | inr more ↦ rw more.1.1 bad ],
+                  λ ok. absurd (grind only (ok))), frame.compose a p b step tail))
+              (λ x run tail. (close (mark a) 234 x, Ok tt, (base-chain d.0
+                  (λ hit. absurd (typed.0 hit), λ _ miss. absurd (miss typed.1), λ _ _. (x, project run, refl)),
+                  λ _ h. elim h [ | inl eq ↦ rw eq child | inr more ↦ rw more.1.1 run ],
+                  λ _. (frame.append cap (mark a) 234 x).1),
+                  frame.wrap cap 234 a x (mark a) (frame.compose a p x step tail)))
+    ]
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = Chains n × Entries n
+
+pub narrow : (n m : ℕ) → m ≤ n → Inputs n → Inputs m
+narrow n m le d =
+    (λ c h dec q r lt. d.0 c h dec q r (grind only (lt, le)),
+     λ mode q r lt. d.1 mode q r (grind only (lt, le)))
+
+pub total : (a : Parser) → Ready cap 3 a → Inputs (cost cap 10 a) → Answer cap Rule a
+total a cur inputs = finish a cur inputs.1 (left false a cur inputs.0)

@@ -1,0 +1,434 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+pub mod Termination
+pub from Rattle.seedbed_typescript.crate.invariants.Termination use *
+from Rattle.seedbed_typescript.crate.given use parser-statement-starts_declaration-given
+from Rattle.seedbed_typescript.crate.given use parser-types-entity_name-given
+from Rattle.seedbed_typescript.specs.Modules use EntityPrefix, SpecifierPrefix
+from Rattle.seedbed_typescript.specs.Prediction use DeclPrefix
+from RattleGenerated.Prelude use ◌↔◌
+from Rattle.seedbed_typescript.specs.ConstructorText use Spells
+from RattleGenerated.Prelude use ◌≡◌, cond, eqb
+from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌, ◌+◌
+from Rattle.seedbed_typescript.crate.given use
+    ascii-scan_digits-given, ascii-scan_part-given, ascii-scan_space-given
+from Rattle.seedbed_typescript.specs.Ascii use Prefix, digit, part, space
+from native.List use length
+from Rattle.seedbed_typescript.crate.given use check-spans-given, check-children-given
+from Rattle.seedbed_typescript.specs.ForestCheck use Remaining
+from Rattle.seedbed_typescript.crate.given use parser-external-marker_child-given, parser-external-module_declarations-given,
+    parser-external-contains_meta-given
+from Rattle.seedbed_typescript.crate.given use parser-awaits-marked_child-given, parser-awaits-await_flags-given, parser-awaits-schedule-given,
+    parser-awaits-next_plain-given
+use Rattle.seedbed_typescript.specs.AwaitCursor as await-cursor
+use Rattle.seedbed_typescript.specs.ScheduleScan as entries
+use Rattle.seedbed_typescript.specs.AwaitScan as marks
+use Rattle.seedbed_typescript.specs.DescendantScan as descendants
+use Rattle.seedbed_typescript.specs.MetaProperty as property
+use Rattle.seedbed_typescript.specs.ModuleIndicator as indicator
+use Rattle.seedbed_typescript.specs.SiblingScan as siblings
+from Rattle.seedbed_typescript.crate.given use parser-expression-optional_receiver-given, parser-expression-doc_return-given
+use Rattle.seedbed_typescript.specs.ArrowReturn as returned
+from Rattle.seedbed_typescript.crate.given use parser-types-anchor_doc-given
+use Rattle.seedbed_typescript.specs.DocAnchor as anchors
+use Rattle.seedbed_typescript.specs.OptionalChain as chain
+from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix, Copied
+from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix, FileFrame
+from Rattle.seedbed_typescript.specs.Grammar use Frame
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, ModifiersTo, MemberScan, TypeScan
+from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-given, parser-types-type_member_start-given
+from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
+from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
+from Rattle.seedbed_typescript.specs.Identifier use NamePrefix, Pending, LiteralRun
+from Rattle.seedbed_typescript.crate.given use name-contains-given
+from Rattle.seedbed_typescript.specs.Atoms use Pattern
+from Rattle.seedbed_typescript.specs.Jsx use Plain, Path as JsxPath, Padding, TextRun, Bytes, Parts
+from Rattle.seedbed_typescript.crate.given use parser-context-plain_name-given
+from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding, SuffixPrefix, EscapeDigits
+from Rattle.seedbed_typescript.specs.Numbers use Prefix as DigitPrefix, OctalPrefix
+from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed, Prefix as QuotedPrefix
+from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
+from native.List use get_or
+from RattleGenerated.Prelude use true, false, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading, Spaces, ConflictPrefix
+from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix, PathPrefix, Back
+from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
+from Rattle.seedbed_typescript.crate.given use parser-types-doc_path_end-given
+from Rattle.seedbed_typescript.crate.given use parser-context-same_spelling-given, parser-context-same_tag-given
+from Rattle.seedbed_typescript.crate.given use parser-context-text_end-given, parser-context-text_start-given, parser-context-suffix-given, parser-context-attribute_end-given
+from Rattle.seedbed_typescript.crate.given use parser-previous_character-given, parser-append_nodes-given, parser-file-given, parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
+from Rattle.seedbed_typescript.crate.given use
+    name-decode-given, name-escaped-given, name-constructor_text-given, name-word-given, name-name-given
+from Rattle.seedbed_typescript.crate.given use
+    literal-single_unit-given, literal-digits-given, literal-escape-given, literal-number-given, literal-quoted-given
+
+from Rattle.seedbed_typescript.crate.given use
+    parser-context-parse_regex-given, parser-context-tag_name-given, parser-statement-parse_specifiers-given
+
+abbrev pub name-contains {𝓁} : name-contains-given {𝓁, _}
+name-contains = record {
+  loop-lo = λ now. Search now.ranges.now now.c now.lo now.hi;
+  loop-lo-measure = λ now. now.hi - now.lo;
+}
+
+abbrev pub parser-expression-doc_return {𝓁} : parser-expression-doc_return-given {𝓁, _}
+parser-expression-doc_return = record {
+  loop-pos = λ now. returned.Remaining now.nodes.now now.lo now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-expression-optional_receiver {𝓁} : parser-expression-optional_receiver-given {𝓁, _}
+parser-expression-optional_receiver = record {
+  loop-pos = λ now. chain.Remaining now.nodes.now now.lo now.parent now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-awaits-next_plain {𝓁} : parser-awaits-next_plain-given {𝓁, _}
+parser-awaits-next_plain = record {
+  loop-pos = λ now. await-cursor.Remaining now.entries.now now.stop now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-awaits-schedule {𝓁} : parser-awaits-schedule-given {𝓁, _}
+parser-awaits-schedule = record {
+  loop-pos = λ now. entries.Remaining (now.s.now, now.probe) now.nodes.now now.hi now.pos now.out;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-awaits-await_flags {𝓁} : parser-awaits-await_flags-given {𝓁, _}
+parser-awaits-await_flags = record {
+  loop-i = λ now. now.i ≤ now.hi × length now.flags ≡ now.i × marks.Table (now.s.now, now.probe) now.nodes.now now.flags;
+  loop-i-measure = λ now. now.hi - now.i;
+}
+
+abbrev pub parser-awaits-marked_child {𝓁} : parser-awaits-marked_child-given {𝓁, _}
+parser-awaits-marked_child = record {
+  loop-pos = λ now. marks.Remaining (now.s.now, now.probe) now.nodes.now now.lo now.hi now.parent now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-external-contains_meta {𝓁} : parser-external-contains_meta-given {𝓁, _}
+parser-external-contains_meta = record {
+  loop-pos = λ now. descendants.Progress (property.Test now.s.now) now.nodes.now now.hi now.pos;
+  loop-pos-measure = λ now. now.hi - now.pos;
+}
+
+abbrev pub parser-external-marker_child {𝓁} : parser-external-marker_child-given {𝓁, _}
+parser-external-marker_child = record {
+  loop-pos = λ now. siblings.Remaining (indicator.Direct now.marker now.reference) now.nodes.now now.lo now.hi now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-external-module_declarations {𝓁} : parser-external-module_declarations-given {𝓁, _}
+parser-external-module_declarations = record {
+  loop-pos = λ now. siblings.Remaining indicator.Declaration now.nodes.now 0 now.hi now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
+check-children = record {
+  loop-pos = λ now. Remaining now.nodes.now now.lo now.hi now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub check-spans {𝓁} : check-spans-given {𝓁, _}
+check-spans = record {
+  loop-i = λ now. TreePrefix now.nodes.now now.size now.i;
+  loop-i-measure = λ now. length now.nodes - now.i;
+}
+
+abbrev pub ascii-scan_digits {𝓁} : ascii-scan_digits-given {𝓁, _}
+ascii-scan_digits = record {
+  loop-pos = λ now. Prefix digit now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub ascii-scan_part {𝓁} : ascii-scan_part-given {𝓁, _}
+ascii-scan_part = record {
+  loop-pos = λ now. Prefix part now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub ascii-scan_space {𝓁} : ascii-scan_space-given {𝓁, _}
+ascii-scan_space = record {
+  loop-pos = λ now. Prefix space now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-space {𝓁} : lexer-space-given {𝓁, _}
+lexer-space = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      (now.args.start < now.i → (space (get_or now.s.now now.args.start 0) ≡ true) ⊎
+          (128 ≤ get_or now.s.now now.args.start 0)) ×
+      (now.args.start < length now.s.now → space (get_or now.s.now now.args.start 0) ≡ true →
+          now.args.start < now.i) × Spaces now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-comment {𝓁} : lexer-comment-given {𝓁, _}
+lexer-comment = record {
+  loop-i = λ now. Body now.s.now now.args.start now.kind now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
+lexer-tokenize = record {
+  loop-i = λ now. now.i ≤ length now.source.now × Run now.tokens now.i × Trail now.source.now now.tokens now.i;
+  loop-i-measure = λ now. length now.source - now.i;
+}
+
+abbrev pub name-decode {𝓁} : name-decode-given {𝓁, _}
+name-decode = record {
+  loop-j = λ now. 1 ≤ now.j × now.j ≤ now.width ×
+      (now.j ≤ 1 → now.value < 32) ×
+      (now.j ≤ 2 → now.value < 2048) ×
+      (now.j ≤ 3 → now.value < 131072) ×
+      Decoding now.s.now now.args.i now.width now.min now.j now.value;
+  loop-j-measure = λ now. now.width - now.j;
+}
+
+abbrev pub name-escaped {𝓁} : name-escaped-given {𝓁, _}
+name-escaped = record {
+  loop-j = λ now. EscapeDigits now.s.now now.i now.braces now.j now.c;
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub name-constructor_text {𝓁} : name-constructor_text-given {𝓁, _}
+name-constructor_text = record {
+  loop-i = λ now. now.i ≤ now.end × now.n ≤ 11 ×
+      (Spells now.s.now now.end now.start 0 ↔ Spells now.s.now now.end now.i now.n);
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub name-word {𝓁} : name-word-given {𝓁, _}
+name-word = record {
+  loop-i = λ now. now.i ≤ now.end × length now.bytes ≤ 12 ×
+      Pending now.s.now now.start now.end now.run now.i now.bytes;
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub name-name {𝓁} : name-name-given {𝓁, _}
+name-name = record {
+  loop-i = λ now. now.first ≤ now.i × now.i ≤ length now.s.now ×
+      NamePrefix now.s.now now.first now.i now.code now.offset now.escape ×
+      (now.first ≡ now.i → now.code ≡ 0 × now.offset ≡ 0 × now.escape ≡ false);
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub literal-single_unit {𝓁} : literal-single_unit-given {𝓁, _}
+literal-single_unit = record {
+  loop-i = λ now. now.i ≤ now.end × LiteralRun now.s.now (now.args.start + 1) now.i;
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub literal-digits {𝓁} : literal-digits-given {𝓁, _}
+literal-digits = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      DigitPrefix now.s.now now.args.start now.args.base now.args.after_digit
+          now.args.t.old.code now.args.t.old.offset now.i now.t.old.code now.t.old.offset;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub literal-number {𝓁} : literal-number-given {𝓁, _}
+literal-number = record {
+  loop-i = λ now. OctalPrefix now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub literal-escape {𝓁} : literal-escape-given {𝓁, _}
+literal-escape = record {
+  loop-i = λ now. now.args.slash + 3 ≤ now.i × now.i ≤ length now.s.now ×
+      HexRun now.s.now (now.args.slash + 3) now.i now.value;
+  loop-i-measure = λ now. length now.s - now.i;
+  loop-j = λ now. now.j ≤ now.end × Fixed now.s.now (now.args.slash + 2) now.j;
+  loop-j-measure = λ now. now.end - now.j;
+}
+
+abbrev pub literal-quoted {𝓁} : literal-quoted-given {𝓁, _}
+literal-quoted = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now ×
+      (now.args.tagged ≡ true → now.t.code ≡ 0) ×
+      QuotedPrefix now.s.now now.args.start now.args.tagged now.i now.t.code now.t.offset;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-single_line {𝓁} : parser-single_line-given {𝓁, _}
+parser-single_line = record {
+  loop-i = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ now.end) ×
+      SingleLine now.s.now now.args.start now.i;
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub parser-previous_character {𝓁} : parser-previous_character-given {𝓁, _}
+parser-previous_character = record {
+  loop-i = λ now. Back now.s.now now.args.end now.i;
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub parser-significant {𝓁} : parser-significant-given {𝓁, _}
+parser-significant = record {
+  loop-t = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ length now.s.now) ×
+      Leading now.s.now now.args.start now.i now.newline;
+  loop-t-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-impl-Parser-a-nth {𝓁} : parser-impl-Parser-a-nth-given {𝓁, _}
+parser-impl-Parser-a-nth = record {
+  loop-count = λ now. now.count ≤ now.n × (now.count ≡ 0 → now.token ≡ now.args.self.now.token) ×
+      (now.args.self.now.token.kind ≡ 1 → length now.args.self.now.source.now ≤ now.args.self.now.token.end →
+       now.token.kind ≡ 1 × length now.args.self.now.source.now ≤ now.token.end) ×
+      Steps now.args.self.now.source.now now.args.self.now.token (doc.mode now.args.self.now) now.count now.token;
+  loop-count-measure = λ now. now.n - now.count;
+}
+
+abbrev pub parser-context-same_spelling {𝓁} : parser-context-same_spelling-given {𝓁, _}
+parser-context-same_spelling = record {
+  loop-i = λ now. now.i ≤ now.width × Bytes now.s.now now.x now.y now.i;
+  loop-i-measure = λ now. now.width - now.i;
+}
+
+abbrev pub parser-context-same_tag {𝓁} : parser-context-same_tag-given {𝓁, _}
+parser-context-same_tag = record {
+  loop-i = λ now. now.i ≤ now.width × Parts now.p.now now.first now.other now.i;
+  loop-i-measure = λ now. now.width - now.i;
+}
+
+abbrev pub parser-context-text_end {𝓁} : parser-context-text_end-given {𝓁, _}
+parser-context-text_end = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      TextRun now.s.now now.args.start now.i now.error;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-context-text_start {𝓁} : parser-context-text_start-given {𝓁, _}
+parser-context-text_start = record {
+  loop-i = λ now. now.args.start ≤ now.i × (now.args.start ≤ now.args.stop → now.i ≤ now.args.stop) ×
+      Padding now.s.now now.args.start now.args.stop now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-context-suffix {𝓁} : parser-context-suffix-given {𝓁, _}
+parser-context-suffix = record {
+  loop-i = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ length now.s.now) ×
+      SuffixPrefix now.s.now now.args.start now.args.jsx now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-types-doc_path_end {𝓁} : parser-types-doc_path_end-given {𝓁, _}
+parser-types-doc_path_end = record {
+  loop-i = λ now. PathPrefix now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-context-plain_name {𝓁} : parser-context-plain_name-given {𝓁, _}
+parser-context-plain_name = record {
+  loop-i = λ now. now.args.start ≤ now.i × Plain now.s.now now.args.start now.i;
+  loop-i-measure = λ now. now.args.end - now.i;
+}
+
+abbrev pub parser-context-attribute_end {𝓁} : parser-context-attribute_end-given {𝓁, _}
+parser-context-attribute_end = record {
+  loop-i = λ now. AttributePrefix now.s.now now.args.start now.quote now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-marker {𝓁} : lexer-marker-given {𝓁, _}
+lexer-marker = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ now.args.start + 7 ×
+      Same now.s.now now.args.start now.i;
+  loop-i-measure = λ now. now.args.start + 7 - now.i;
+}
+
+abbrev pub lexer-conflict {𝓁} : lexer-conflict-given {𝓁, _}
+lexer-conflict = record {
+  loop-i = λ now. ConflictPrefix now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-context-parse_regex {𝓁} : parser-context-parse_regex-given {𝓁, _}
+parser-context-parse_regex = record {
+  loop-i = λ now. now.i ≤ length now.s.now × Pattern now.s.now now.start now.i now.set now.escaped;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-context-tag_name {𝓁} : parser-context-tag_name-given {𝓁, _}
+parser-context-tag_name = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old ×
+      now.args.tag ≡ true × JsxPath now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-statement-parse_specifiers {𝓁} : parser-statement-parse_specifiers-given {𝓁, _}
+parser-statement-parse_specifiers = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old ×
+    SpecifierPrefix now.args.importing now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-file {𝓁} : parser-file-given {𝓁, _}
+parser-file = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth ×
+      StatementPrefix now.args.p.old now.p.old × FileFrame now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-starts_argument {𝓁} : parser-types-starts_argument-given {𝓁, _}
+parser-types-starts_argument = record {
+  loop-token = λ now. Parentheses now.args.p.now now.token ×
+      (¬ (now.args.p.now.token.kind ≡ 21) → now.token ≡ now.args.p.now.token);
+  loop-token-measure = λ now. cond (eqb now.token.kind 21) (18446744073709551616 - now.token.end) 0;
+}
+
+abbrev pub parser-types-signature_modifiers {𝓁} : parser-types-signature_modifiers-given {𝓁, _}
+parser-types-signature_modifiers = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old ×
+      (now.emit ≡ false → now.p.old.nodes ≡ now.args.p.old.nodes) ×
+      ModifiersTo now.emit now.args.p.old now.p.old now.seen;
+  loop-p-measure = λ now. cond (eqb now.p.token.kind 1) 0 (18446744073709551616 - now.p.token.end);
+}
+
+abbrev pub parser-types-type_parameter_head {𝓁} : parser-types-type_parameter_head-given {𝓁, _}
+parser-types-type_parameter_head = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old ×
+      GenericPrefix now.args.p.old now.p.old now.seen;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-anchor_doc {𝓁} : parser-types-anchor_doc-given {𝓁, _}
+parser-types-anchor_doc = record {
+  loop-i = λ now. anchors.Prefix now.args.out.old now.first now.physical now.display now.i now.out.old;
+  loop-i-measure = λ now. length now.out - now.i;
+}
+
+abbrev pub parser-append_nodes {𝓁} : parser-append_nodes-given {𝓁, _}
+parser-append_nodes = record {
+  loop-i = λ now. now.base ≡ length now.args.out.old × Copied now.args.out.old now.src.now now.out.old now.i;
+  loop-i-measure = λ now. length now.src - now.i;
+}
+
+abbrev pub parser-declaration-class_start {𝓁} : parser-declaration-class_start-given {𝓁, _}
+parser-declaration-class_start = record {
+  loop-token = λ now. MemberScan now.args.p.now now.token now.line now.seen;
+  loop-token-measure = λ now. cond (eqb now.token.kind 1) 0 (18446744073709551616 - now.token.end);
+}
+
+abbrev pub parser-types-type_member_start {𝓁} : parser-types-type_member_start-given {𝓁, _}
+parser-types-type_member_start = record {
+  loop-token = λ now. TypeScan now.args.p.now now.token now.line now.seen;
+  loop-token-measure = λ now. cond (eqb now.token.kind 1) 0 (18446744073709551616 - now.token.end);
+}
+
+abbrev pub parser-statement-starts_declaration {𝓁} : parser-statement-starts_declaration-given {𝓁, _}
+parser-statement-starts_declaration = record {
+  loop-action = λ now. DeclPrefix now.args.p.now now.look;
+  loop-action-measure = λ now. cond (eqb now.look.token.kind 1) 0 (18446744073709551616 - now.look.token.end);
+}
+
+abbrev pub parser-types-entity_name {𝓁} : parser-types-entity_name-given {𝓁, _}
+parser-types-entity_name = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old ×
+      EntityPrefix now.args.strict now.args.missing now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}

@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use ℕ, Result, Option, eqb, cond, Bool, true, false, Ok, Err, None, Some, refl, ◌||◌, ◌≡◌, ◌⊎◌
+mod ArrowChoice (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step
+from Rattle.seedbed_typescript.specs.ArrowRules cap use Probe
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, ArrowHead, arrow, arrow-probe
+from Rattle.seedbed_typescript.specs.Replay use Clear
+
+abbrev pub ResultOfChoice : Type 0
+ResultOfChoice = Result Bool Diagnostic
+
+abbrev pub missing : ℕ → Diagnostic
+missing i = record { code = 1005; offset = i }
+
+abbrev pub first : Option ℕ → Diagnostic → Diagnostic
+first None e = e
+first (Some i) _ = missing i
+
+abbrev pub keep : Step → Option ℕ → ResultOfChoice
+keep (Ok _) None = Ok true
+keep (Ok _) (Some i) = Err (missing i)
+keep (Err e) pos = Err (cond (eqb e.code 2321) e (first pos e))
+
+pub no-miss : (pos : Option ℕ) → ¬ (keep (Ok tt) pos ≡ Ok false)
+no-miss None = grind
+no-miss (Some _) = grind
+
+pub present : (pos : Option ℕ) → keep (Ok tt) pos ≡ Ok true → pos ≡ None
+present None = grind
+present (Some _) = grind
+
+pub pending : {r : Step} {pos : Option ℕ} {i : ℕ} → Clear r → pos ≡ Some i → Err (missing i) ≡ keep r pos
+pending {r = Ok _} _ eq = rw eq refl
+pending {r = Err e} clear eq = rw eq (grind only (clear))
+
+abbrev pub Restore : Bool → ArrowHead → Parser → Step → Type 0
+Restore allow h x r =
+    allow ≡ false × h.1 ≡ false × h.2 ≡ true × ¬ (x.token.kind ≡ 59) × Clear r
+
+abbrev pub Outcome : Bool → ArrowHead → Parser → Parser → Step → Parser → ResultOfChoice → Type 0
+Outcome allow h a x r b s =
+    (Restore allow h x r × b ≡ a × s ≡ Ok false) ⊎ (¬ (Restore allow h x r) × b ≡ x × s ≡ keep r h.3)
+
+pub data Choice (allow : Bool) (a : Parser) : Parser → ResultOfChoice → Type 0 where
+    miss : Probe a a (Ok None) → Choice allow a a (Ok false)
+    failure : {b : Parser} {e : Diagnostic} → Probe a b (Err e) → Choice allow a b (Err e)
+    attempt : {q x b : Parser} {h : ArrowHead} {r : Step} {s : ResultOfChoice} → Probe a q (Ok (Some h)) →
+        Outcome allow h a x r b s → Choice allow a b s
+
+abbrev pub Required : {allow : Bool} {a b : Parser} {s : ResultOfChoice} → Choice allow a b s → Calls
+Required {a = a} (miss _) = one (arrow-probe a a (Ok None))
+Required {a = a} (failure {b} {e} _) = one (arrow-probe a b (Err e))
+Required {allow} {a} (attempt {q} {x} {h = h} {r} _ _) =
+    both (one (arrow-probe a q (Ok (Some h)))) (one (arrow (mark a) h.0 (allow || h.1) q x r))

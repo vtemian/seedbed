@@ -1,0 +1,74 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.SeedbedPython.FunsPart001 use add_number, node-range, number_kind, parse_real_number, parse_imaginary_number
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, follow, step_code, match_code, NativeStep
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Constants use next_token, Push
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordRules use gate, miss
+from Rattle.seedbed_python.specs.NumericKind use Number
+from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.ChildNode use Exact
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Steps use Agrees
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose
+from RattleGenerated.Prelude use List, Err, length
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+unfoldable pub Add : List ℕ → Parser → Parser → ℕ → NativeStep → Type 0
+Add xs old new i r = i < length old.tokens → (src : Bytes) (s : model.Parser) (p : Count) →
+    xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → Agrees match_code hit (add_number src s p) r new
+
+pub add_number_model : (xs : List ℕ) (old new : Parser) (i : ℕ) (r : NativeStep) (span : rt.text-TextRange)
+    (k : rt.tree-LiteralKind) → Range old i (i + 1) span → Number xs span k →
+    Push old new (record { range = span; kind = k }) i r → Add xs old new i r
+unfolding Add Range Push
+add_number_model xs old new i r span k range kind push inside src s p bytes same pos =
+    let a = next_token s p (subst (λ P. P) (λ u. pos u < length (same u).tokens) inside) in
+    let b = range s p a.0 same pos (ap (λ n. n + 1) pos ∙ a.2) in
+    let tag = kind src b.0 bytes b.2 in
+    let q = push inside s (record { range = b.0; kind = tag.0 }) p same
+        (λ u. record { range = b.2 u; kind = tag.2 u }) pos in
+    let c = state_code step_code in
+    (q.0, follow index_code c _ a.0 _ q.0 a.1
+        (follow model.TextRange-coded c (node-range s p a.0) b.0 _ q.0 b.1
+            (follow model.LiteralKind-coded c (number_kind src b.0) tag.0 _ q.0 tag.1 q.1)), q.2)
+
+abbrev pub Ready : List ℕ → Parser → Parser → ℕ → NativeStep → Type 0
+Ready xs old new i r = (i < length old.tokens) × Add xs old new i r
+
+abbrev Facts : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Facts xs old new i d r = (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → Cases old new i rt.token-TokenKind.Number r (Ready xs old new i r))
+
+abbrev pub Real : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Real = Exact parse_real_number
+
+pub real_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Facts xs old new i d r → Real xs old new i d r
+unfolding Add
+real_model xs old new i d r h src s p depth bytes same pos budget =
+    let k = model.TokenKind-number-con in
+    let op = add_number src s p in
+    let body = choose (state_code step_code) s p k op (miss s) in
+    gate s p depth body r new
+        (λ z. let a = h.0 (budget ∙ z) in
+              (a.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (same u).tokens (pos u)))), a.1 ∙ same))
+        (λ more. select old new i rt.token-TokenKind.Number r (Ready xs old new i r)
+            (h.1 (grind only (more, budget))) s p k op same pos refl
+            (λ ready _. ready.1 ready.0 src s p bytes same pos))
+
+abbrev pub Imaginary : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Imaginary = Exact parse_imaginary_number
+
+pub imaginary_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Facts xs old new i d r → Imaginary xs old new i d r
+imaginary_model = real_model

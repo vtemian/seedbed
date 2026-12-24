@@ -1,0 +1,124 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use ite, inst_decidable_eq_bool
+from ml.SeedbedPython.FunsPart001 use build-field, build-interpolation, conversion_code, add-node, debug-pair,
+    closed-07836c1086ad as one
+from ml.SeedbedPython.Types use LiteralKind-str-con as str
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, Add
+from Rattle.seedbed_python.specs.Arena use word_code, Native
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Constants use done, matched_at, matched_model, next_token
+from Rattle.seedbed_python.specs.DebugPair use Pair, Debug, run, compare
+from Rattle.seedbed_python.specs.FieldInfo use Code
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Results use Word, word
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, length, ◌⊎◌, inl, inr
+from std.Path use ap, sym, refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev Field : Type 0
+Field = rt.parser-string-Field
+
+abbrev Output : Type 1
+Output = Parser → Id → Type 0
+
+abbrev Tail : Type 0
+Tail = Count → Word → model.Parser → Run match_code
+
+abbrev branch : Bool → Run match_code → Run match_code → Run match_code
+branch b x y = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ x y
+
+abbrev Post : Output → Bool → ℕ → Parser → NativeStep → Parser → Id → Type 0
+Post P b j new r mid id =
+    ((b ≡ true) × P mid id) ⊎ ((b ≡ false) × done r (j + 1) id × (new ≡ mid))
+
+abbrev Build : List ℕ → Parser → Parser → ℕ → ℕ → Field → NativeStep → (ℕ → rt.tree-NodeKind) → Output → Type 0
+Build xs old new i j field r kind P = (j < length old.tokens) × (n : ℕ) × Code xs old field n ×
+    (mid : Parser) × (out : Native) × Add old mid (kind n) i (j + 1) out ×
+    Passed (Post P field.debug j new r mid) r new mid out
+
+mod _ (s : model.Parser) (p q : Count) (v : model.Field) (make : Word → model.NodeKind) (tail : Tail) where
+  abbrev finish : Count → Word → model.Parser → Run match_code
+  finish e x u = branch v.debug (tail e x u) (matched_at e x u)
+
+  abbrev create : Word → Count → Run match_code
+  create n e = attempt word_code match_code (finish e) (add-node s (make n) p e)
+
+  abbrev construct : Word → Run match_code
+  construct n = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} q one) (create n)
+
+  build : (src : Bytes) (xs : List ℕ) (old new : Parser) (i j : ℕ) (field : Field) (r : NativeStep)
+      (kind : ℕ → rt.tree-NodeKind) (P : Output) → Build xs old new i j field r kind P →
+      xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → j ≡ count q → field ≡ project.parser-string-Field v →
+      ((x : Word) → kind (word x) ≡ project.tree-NodeKind (make x)) →
+      ((mid : Parser) (e : Count) (x : Word) (u : model.Parser) → j + 1 ≡ count e → mid ≡ project.parser-Parser u →
+          P mid (project.tree-NodeId x) → Agrees match_code hit (tail e x u) r new) →
+      Agrees match_code hit
+          (bind ⦃cα = word_code⦄ ⦃cβ = state_code step_code⦄ (conversion_code src s v) construct) r new
+  unfolding Add
+  build src xs old new i j field r kind P h bytes same pos close eq node debug =
+      let step = next_token s q (grind only (close, same, h.0)) in
+      with_value word_code word match_code hit _ construct h.1 r new (h.2 src s v bytes same eq) (λ n code.
+        with_value index_code count match_code hit _ (create n) (j + 1) r new
+            (step.0, step.1, grind only (step.2, close)) (λ e end.
+          chain word_code match_code (finish e) project.tree-NodeId hit h.3 new r (Post P field.debug j new r h.3)
+              (add-node s (make n) p e) h.4 (h.5 s (make n) p e same (ap kind code ∙ node n) pos end) h.6
+              (λ x u state out.
+                let result : Bool → Type 0 = λ b. Agrees match_code hit (branch b (tail e x u) (matched_at e x u)) r new in
+                elim out [
+                  | inl a ↦ subst result (sym a.0 ∙ (λ t. (eq t).debug)) (debug h.3 e x u end state a.1)
+                  | inr a ↦ subst result (sym a.0 ∙ (λ t. (eq t).debug))
+                      (matched_model e (j + 1) r new end x u (a.2 ∙ state) a.1)
+                ])))
+
+abbrev formatted : Field → ℕ → rt.tree-NodeKind
+formatted f n = rt.tree-NodeKind.Expr (rt.tree-Expr.FormattedValue f.value n f.format)
+
+abbrev interpolation : rt.parser-string-Template → ℕ → rt.tree-NodeKind
+interpolation t n = rt.tree-NodeKind.Expr (rt.tree-Expr.Interpolation t.field.value
+    (record { range = t.text; kind = rt.tree-LiteralKind.Str }) n t.field.format)
+
+mod _ (xs : List ℕ) (old new : Parser) where
+  abbrev pub Formatted : ℕ → ℕ → Field → NativeStep → Type 0
+  Formatted i j field r = (src : Bytes) (s : model.Parser) (p q : Count) (v : model.Field) →
+      xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → j ≡ count q → field ≡ project.parser-string-Field v →
+      Agrees match_code hit (build-field src s p q v) r new
+
+  pub build_field_model : (i j : ℕ) (field : Field) (r : NativeStep) →
+      Build xs old new i j field r (formatted field) (λ mid id. Debug xs mid new i j field id r) → Formatted i j field r
+  build_field_model i j field r h src s p q v bytes same pos close eq =
+      let kind : Word → model.NodeKind = λ n. model.NodeKind-Expr-con (model.Expr-formatted_value-con v.value n v.format) in
+      let tail : Tail = λ e x u. run (matched_at e) src u x p q v in
+      build s p q v kind tail src xs old new i j field r (formatted field) (λ mid id. Debug xs mid new i j field id r)
+          h bytes same pos close eq (λ x. ap (λ f. formatted f (word x)) eq)
+          (λ mid e x u end state z.
+            compare xs mid new i j field _ r z src u x p q v bytes state refl pos close eq (matched_at e)
+                (matched_model e (j + 1) r new end))
+
+  abbrev pub Interpolation : rt.parser-string-Template → NativeStep → Type 0
+  Interpolation t r = (src : Bytes) (s : model.Parser) (v : model.Template) →
+      xs ≡ source src → old ≡ project.parser-Parser s → t ≡ project.parser-string-Template v →
+      Agrees match_code hit (build-interpolation src s v) r new
+
+  pub build_interpolation_model : (t : rt.parser-string-Template) (r : NativeStep) →
+      Build xs old new t.«open» t.close t.field r (interpolation t) (λ mid id. Pair xs mid new t id r) → Interpolation t r
+  build_interpolation_model t r h src s v bytes same eq =
+      let kind : Word → model.NodeKind = λ n. model.NodeKind-Expr-con (model.Expr-Interpolation-con v.field.value
+          (record { range = v.text; kind = str }) n v.field.format) in
+      let tail : Tail = λ _ x u. debug-pair src u v x in
+      build s v.open' v.close v.field kind tail src xs old new t.«open» t.close t.field r (interpolation t)
+          (λ mid id. Pair xs mid new t id r) h bytes same (λ u. (eq u).«open») (λ u. (eq u).close) (λ u. (eq u).field)
+          (λ x. ap (λ q. interpolation q (word x)) eq) (λ mid e x u end state z. z src u v x bytes state eq refl)

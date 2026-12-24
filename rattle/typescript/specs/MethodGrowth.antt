@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌||◌, ◌⊎◌, ◌≡◌
+mod MethodGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, skip, take, finish, semi
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, MemberEnd, advance, close
+from Rattle.seedbed_typescript.specs.Goals use method, function, type-parameters, parameters, annotation, block
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, Across, identity, compose
+from Rattle.seedbed_typescript.specs.Prediction use Bindable
+from Rattle.seedbed_typescript.specs.HeaderRules use context, restore, method-params, method-result
+use Rattle.seedbed_typescript.specs.ParameterLists as p
+use Rattle.seedbed_typescript.specs.MethodRules as r
+
+pub member-end : (m : Mark) (k : ℕ) (x b : Parser) → MemberEnd m k x b (Ok tt) → Across m x b
+member-end m k x b (inl d) = λ xs start pre. let p = advance x b.token b.line in
+    finish m k p b start (compose pre (skip x p (d.1, refl))) d.2
+member-end m k x b (inr d) = λ xs start pre. finish m k x b start pre d.2
+
+pub index : {cap : ℕ} {m : Mark} {a b : Parser} → (d : p.Index cap m a b (Ok tt)) →
+    All (p.IndexSignatureCalls cap d) → Across m a b
+index {cap} {m} {a} {b} (p.signature {q} {x} _ _ end) next = λ xs start pre.
+    let args = next (parameters true true (p.index-start cap a) q (Ok tt)) (inl refl) in
+    let ret = next (annotation true false (p.index-return cap a q) x (Ok tt)) (inr refl) in
+    member-end m 182 x b end xs start (compose (compose pre args) ret)
+
+pub children : {cap : ℕ} {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} →
+    (d : r.Method cap m k async gen obj exported a b (Ok tt)) → All (r.MethodCalls cap d) →
+    (p : Parser) × Grows a p × b ≡ close m k p
+children {cap} {m} {k} {async} {gen} {obj} {exported} {a} {b} (r.complete {x} {y} d _ end eq) next =
+    let types = next (type-parameters true a d.0 (Ok tt)) (inl (inl refl)) in
+    let args = next (parameters false true (method-params cap async gen exported a d.0) d.1 (Ok tt)) (inl (inr (inl refl))) in
+    let ret = next (annotation true true (method-result cap exported a d.1) x (Ok tt)) (inl (inr (inr refl))) in
+    let cases : (x.token.kind ≡ 19) ⊎ ¬ (x.token.kind ≡ 19) = grind in
+    let body : Grows x y = elim cases [
+      | inl h ↦ next (block (context cap async gen x) y (Ok tt)) (inr (h, refl))
+      | inr h ↦ semi x y (end h).1
+    ] in
+    let head = compose (compose types args) ret in
+    (restore cap a y, compose head body, eq)
+
+pub routine : {cap : ℕ} {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
+    GoalStep cap (method m k async gen obj exported a b r)
+routine {r = Err _} _ _ = tt
+routine {cap} {m} {k} {b = b} {r = Ok _} d next = λ xs start pre.
+    let v = children {cap = cap} d next in
+    finish m k v.0 b start (compose pre v.1) v.2
+
+pub declaration : {cap : ℕ} {m : Mark} {expr async def exported : Bool} {a b : Parser} {r : Step} →
+    GoalStep cap (function m expr async def exported a b r)
+declaration {r = Err _} _ _ = tt
+declaration {m = m} {expr} {async} {exported = exported} {a} {b} {r = Ok _} (r.function {gen} {p} {q} d name _) next = λ xs start pre.
+    let lead = compose (skip a d.0 d.1.1) (take 42 d.0 p d.2) in
+    let cases : Bindable p.token.kind ⊎ ¬ (Bindable p.token.kind) = grind in
+    let id : Grows p q = elim cases [
+      | inl h ↦ emit {a = p} {b = q} {k = 80} (name.0 h)
+      | inr h ↦ rw (name.1 h).1 identity
+    ] in
+    next (method m (cond expr 219 263) async gen false exported q b (Ok tt)) refl xs start (compose (compose pre lead) id)

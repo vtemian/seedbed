@@ -1,0 +1,164 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, cond, eqb, true, false, Ok, Err, Some, inl, inr, refl, ◌||◌, ◌≡◌, ◌⊎◌
+mod AssignmentFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, Take, Span
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, ArrowHead, operand, operand-in, arrow, block, arrow-probe, precedence
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.AssignmentRules cap use bare-yield, yielded, plain, assign, conditional,
+    lambda, block as compound, expression, context
+from Rattle.seedbed_typescript.specs.ArrowChoice cap use Choice, Required, attempt, present
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Transitions true use emit, take
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish, after, skip, Item, closed, field, agree
+use Rattle.seedbed_typescript.specs.BinaryRules cap as chains
+from Rattle.seedbed_typescript.specs.CompilerKinds use Left
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+use Rattle.seedbed_typescript.specs.ArrowFields cap as heads
+from Rattle.seedbed_typescript.specs.CompilerOperators use Assign
+use Rattle.seedbed_typescript.specs.BinaryFields cap as operators
+use Rattle.seedbed_typescript.specs.BlockFields cap as blocks
+
+abbrev pub Star : View → Type 0
+Star v = (v ≡ nil) ⊎ ((i j : ℕ) × v ≡ add nil 42 i j nil)
+
+pub data Shape (s : List ℕ) : ℕ → ℕ → View → Type 0 where
+    binary : {i j : ℕ} {v : View} → operators.Tree 1 i j v → Shape s i j v
+    bare : {i j : ℕ} → Shape s i j (add nil 230 i j nil)
+    yielding : {i j x : ℕ} {pre v : View} → Star pre → Shape s x j v →
+        Shape s i j (add nil 230 i j (join pre v))
+    assignment : {i j k left op end right : ℕ} {v w : View} →
+        operators.Tree 1 i left v → Item Left i left v → Assign k → Shape s right j w →
+        Shape s i j (add nil 227 i j (join (add v k op end nil) w))
+    choice : {i j left q qe x mid colon ce y : ℕ} {v w z : View} →
+        operators.Tree 1 i left v → Shape s x mid w → Shape s y j z →
+        Shape s i j (add nil 228 i j (join (add (join (add v 58 q qe nil) w) 59 colon ce nil) z))
+    arrow-block : {i j x : ℕ} {h : ArrowHead} {v w : View} → heads.Shape h v → blocks.Braces s x j w →
+        Shape s i j (add nil 220 i j (add v 242 x j w))
+    arrow-expression : {i j x : ℕ} {h : ArrowHead} {v w : View} → heads.Shape h v → Shape s x j w →
+        Shape s i j (add nil 220 i j (join v w))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (v : View) × Shape a.source.now a.token.start b.end v × Output a b v
+
+star : (p q : Parser) → Take 42 p q → (v : View) × Star v × Output p q v
+star p q t =
+    let cases : (p.token.kind ≡ 42) ⊎ ¬ (p.token.kind ≡ 42) = grind in
+    elim cases [
+      | inl h ↦ (add nil 42 p.token.start p.token.end nil, inr (p.token.start, p.token.end, refl), leaf 42 p q (t.0 h))
+      | inr h ↦ (nil, inl refl, grind only (t.1 h, vacant p.nodes))
+    ]
+
+data Task : Goal → Type 0 where
+    value : {allow : Bool} {a b : Parser} → Task (operand-in allow a b (Ok tt))
+    tail : {allow : Bool} {a q b : Parser} {h : ArrowHead} {v : View} →
+        heads.Shape h v → Output a q v → Task (arrow (mark a) h.0 allow q b (Ok tt))
+
+abbrev Result : {g : Goal} → Task g → Type 0
+Result (value {a = a} {b}) = Meaning a b
+Result (tail {a = a} {q} {b} _ _) = Ready q →
+    (v : View) × Shape q.source.now a.token.start b.end v × Output a b v
+
+choice-tail : {allow : Bool} {a b : Parser} → (d : Choice allow a b (Ok true)) →
+    ((g : Goal) → Need (Required d) g → Run g) →
+    ((q x : Parser) (h : ArrowHead) (v : View) (head : heads.Shape h v) (pre : Output a q v) →
+        Need (Required d) (arrow (mark a) h.0 (allow || h.1) q x (Ok tt)) →
+        Result (tail {allow = allow || h.1} {a = a} {q = q} {b = x} {h = h} {v = v} head pre)) → Meaning a b
+choice-tail (attempt {r = Err _} _ out) _ _ _ = absurd (grind only (out))
+choice-tail {allow} {a} {b} (attempt {q} {x} {h = h} {r = Ok _} _ out) calls ih cur =
+    let head = calls (arrow-probe a q (Ok (Some h))) (inl refl) in
+    let pre = heads.derive head h refl cur.1 in
+    let move = run head in
+    let clear = present h.3 (grind only (out)) in
+    let shape : heads.Shape h pre.0 = elim pre.1 [
+      | inl real ↦ real
+      | inr pending ↦ absurd (grind only (pending.0, clear))
+    ] in
+    let v = ih q x h pre.0 shape pre.2 (inr refl) (advance a q cur move) in
+    let same : b ≡ x = grind only (out) in
+    (v.0, grind only (same, (move.1 cur.0).3, v.1), grind only (same, v.2))
+
+span : {full : Bool} {limit : ℕ} {a p : Parser} → chains.Chain full limit a p → Span (mark a) p
+span (chains.first d) = d.0.3.1
+span (chains.cast {a = a} {c = p} _ (op, _, stop, (_, _, _, _, _, eq)) _) =
+    (closed a stop p (cond (eqb op.token.kind 130) 235 239) eq).0
+span (chains.pair {a = a} {stop = x} {c = p} _ _ _ eq _) = (closed a x p 227 eq).0
+span (chains.done d (_, scan, _, end)) = grind only (span d, scan, end)
+
+build : {g : Goal} → (t : Task g) → Run g → Result t
+unfolding join
+build (value {a = a} {b}) (node (bare-yield {p = p} d _ end) _) = λ cur.
+    let out = skip (enter a) p d.2 in
+    (add nil 230 a.token.start b.end nil, bare, finish a p (enter b) 230 out end)
+build (value {a = a} {b}) (node (yielded {p = p} {q} {x} d _ token _ end) calls) = λ cur.
+    let pre = star p q token in
+    let now = pass (enter a) p cur d.2 in
+    let move = take 42 p q token in
+    let child = build value (calls (operand q x (Ok tt)) refl) (advance p q now move) in
+    let out = merge a q x (after (enter a) p q d.2 pre.2) child.2 in
+    (add nil 230 a.token.start b.end (join pre.0 child.0),
+     yielding {x = q.token.start} pre.1 (grind only (d.2.1, (move.1 now.0).3, child.1, end)), finish a x (enter b) 230 out end)
+build (value {a = a} {b}) (node (plain {p = p} _ _ _ end) calls) = λ cur.
+    let v = operators.derive (calls (precedence 1 (enter a) p) (inr refl)) in
+    (v.0, binary (grind only (end, v.1)), grind only (end, v.2))
+build (value {allow} {a} {b}) (node (assign {p = p} {q} {x} head k target op _ end) calls) = λ cur.
+    let left = calls (precedence 1 (enter a) p) (inr (inl refl)) in
+    let v = operators.derive left in
+    let first = run left in
+    let now = advance (enter a) p cur first in
+    let root = field Left (enter a) p cur.1 first.0 (span head.1) target in
+    let at-left : Item Left a.token.start p.end v.0 = rw (agree (enter a) p v.2 root.2) root.1 in
+    let move = emit {a = p} {b = q} {k = p.token.kind} op in
+    let w = build value (calls (operand-in allow q x (Ok tt)) (inr (inr refl))) (advance p q now move) in
+    let out = merge a q x (merge a p q v.2 (leaf p.token.kind p q op)) w.2 in
+    let rows = join (add v.0 p.token.kind p.token.start p.token.end nil) w.0 in
+    (add nil 227 a.token.start b.end rows,
+     assignment {right = q.token.start} v.1 at-left k (grind only ((first.1 cur.0).3, op.1, w.1, end)),
+     finish a x (enter b) 227 out end)
+build (value {allow} {a} {b}) (node (conditional {p = p} {q} {x} {y} {z} d _ _ op _ end) calls) = λ cur.
+    let left = calls (precedence 1 (enter a) p) (inr (inl refl)) in
+    let v = operators.derive left in
+    let first = run left in
+    let now = advance (enter a) p cur first in
+    let before = advance p q now (emit {a = p} {b = q} {k = 58} d.2) in
+    let pos = record q { no_in = false } in
+    let mid = calls (operand-in false pos x (Ok tt)) (inr (inr (inl refl))) in
+    let w = build value (calls (operand-in false pos x (Ok tt)) (inr (inr (inl refl)))) before in
+    let second = run mid in
+    let colon = record x { no_in = q.no_in } in
+    let ready = advance pos x before second in
+    let start = advance colon y ready (emit {a = colon} {b = y} {k = 59} op) in
+    let u = build value (calls (operand-in allow y z (Ok tt)) (inr (inr (inr refl)))) start in
+    let head = merge a q x (merge a p q v.2 (leaf 58 p q d.2)) w.2 in
+    let out = merge a y z (merge a colon y head (leaf 59 colon y op)) u.2 in
+    let prefix = join (add v.0 58 p.token.start p.token.end nil) w.0 in
+    let rows = join (add prefix 59 x.token.start x.token.end nil) u.0 in
+    let same : a.source.now ≡ q.source.now = grind only ((first.1 cur.0).3, d.2.1) in
+    (add nil 228 a.token.start b.end rows,
+     choice {x = q.token.start} {mid = x.end} {y = y.token.start} v.1 (rw same w.1)
+        (grind only (same, (second.1 before.0).3, op.1, end, u.1)),
+     finish a z (enter b) 228 out end)
+build (value {allow} {a} {b}) (node (lambda _ d) calls) = λ cur.
+    choice-tail d calls (λ q x h v head pre child.
+        build (tail {allow = allow || h.1} {a = enter a} {q = q} {b = x} {h = h} {v = v} head pre)
+            (calls (arrow (mark a) h.0 (allow || h.1) q x (Ok tt)) child)) cur
+build (tail {allow} {a} {q} {b} {h} {v} head pre) (node (compound {x = x} _ _ end) calls) = λ cur.
+    let body = record (context h.0 q) { no_in = false } in
+    let tree = blocks.derive (calls (block body x (Ok tt)) refl) cur.1 in
+    let ok = blocks.delimiters {a = body} {b = x} {v = tree.0} cur tree.1 in
+    let final = record x { in_async = q.in_async; generator = q.generator; no_in = q.no_in } in
+    let rows = add v 242 q.token.start x.end tree.0 in
+    (add nil 220 a.token.start b.end rows,
+     grind only (end, arrow-block {i = a.token.start} {h = h} head ok),
+     finish a final b 220 (merge a q x pre tree.1.4) end)
+build (tail {allow} {a} {q} {b} {h} {v} head pre) (node (expression {x = x} _ _ _ end) calls) = λ cur.
+    let w = build value (calls (operand-in allow (context h.0 q) x (Ok tt)) refl) cur in
+    let final = record x { in_async = q.in_async; generator = q.generator; no_in = q.no_in } in
+    (add nil 220 a.token.start b.end (join v w.0),
+     arrow-expression {x = q.token.start} {h = h} head (grind only (end, w.1)),
+     finish a final b 220 (merge a q x pre w.2) end)
+
+pub derive : {allow : Bool} {a b : Parser} → Run (operand-in allow a b (Ok tt)) → Meaning a b
+derive = build value

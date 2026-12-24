@@ -1,0 +1,197 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod TailDriver (cap : ℕ) (deco : Bool) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Span, issue, last, close
+from Rattle.seedbed_typescript.specs.Roots use Left
+from Rattle.seedbed_typescript.specs.AtomStart use Tag
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue, Tail, TailCalls, TypeCall, TypeList, Later, Member,
+    probe-error, reported, arguments-error, tagged, new-optional, new-property, new-index, Index, constructor, call, missing, dot, instantiate, stop
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, probe, type-arguments, template
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, fail
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.ModifierDriver cap use erase
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TypeArgumentDriver cap as arguments
+use Rattle.seedbed_typescript.specs.ProbeDriver cap as probes
+use Rattle.seedbed_typescript.specs.ItemsDriver cap as items
+use Rattle.seedbed_typescript.specs.TemplateDriver cap as templates
+
+abbrev pub Result : Mark → Bool → Bool → Bool → Parser → Type 0
+Result m ctor h opt a =
+    (b : Parser) × (r : Continue) × (d : Tail m ctor h opt deco a b r) ×
+    ((g : Goal) → Need (TailCalls d) g → Run g) × Done cap a b (erase r) ×
+    (r ≡ Ok true → Span m b × Left (last b).kind × length a.nodes < length b.nodes) ×
+    (r ≡ Ok false → ctor ≡ false → h ≡ false → opt ≡ false × b ≡ a)
+
+abbrev Prefix : Bool → Bool → Parser → Parser → Type 0
+Prefix h args a p = TypeList h args a p × Run (TypeCall h args a p) ×
+    Done cap a p (Ok tt) × (args ≡ false → p ≡ a)
+
+bad : {m : Mark} {ctor h opt : Bool} {a : Parser} (b : Parser) (e : Diagnostic)
+    (d : Tail m ctor h opt deco a b (Err e)) → ((g : Goal) → Need (TailCalls d) g → Run g) →
+    Done cap a b (Err e) → Result m ctor h opt a
+bad b e d sub done =
+    (b, Err e, d, sub, done, λ eq. absurd (grind only (eq)), λ eq. absurd (grind only (eq)))
+
+more : {m : Mark} {ctor h opt : Bool} {a : Parser} (x : Parser) (k : ℕ) → Left k →
+    (d : Tail m ctor h opt deco a (close m k x) (Ok true)) → ((g : Goal) → Need (TailCalls d) g → Run g) →
+    Done cap a x (Ok tt) → Result m ctor h opt a
+more {m} {a = a} x k left d sub done =
+    let row = frame.append cap m k x in
+    (close m k x, Ok true, d, sub, frame.wrap cap k a x m done,
+        λ _. (row.1.0, rw row.1.1 left, grind only (done.0.2, row.2)), λ eq. absurd (grind only (eq)))
+
+member : (p : Parser) → (b : Bool) × Member p b
+member p =
+    let cases : (p.token.kind ≡ 29) ⊎ ¬ (p.token.kind ≡ 29) = grind in
+    elim cases [
+      | inl hit ↦
+          let t = nth p 1 in
+          let d = flag (80 ≤ t.0) (grind only (hit)) in
+          (d.0, (λ _. (t.0, t.1, d.1), λ miss. absurd (miss hit)))
+      | inr miss ↦
+          let d = flag (p.token.kind ≡ 25) (grind only (miss)) in
+          (d.0, (λ hit. absurd (miss hit), λ _. d.1))
+    ]
+
+later : (m : Mark) (ctor h opt args : Bool) (a p : Parser) → Prefix h args a p → Ready cap 0 p →
+    Later p → ctor ≡ false → Result m ctor h opt a
+later m ctor h opt args a p pre cur rest plain =
+    let cases : (opt ≡ true) ⊎ (opt ≡ false × args ≡ true × h ≡ false) ⊎
+        (opt ≡ false × ¬ (args ≡ true × h ≡ false)) = grind only (plain) in
+    elim cases [
+      | inl hit ↦
+          let code = cond args 1005 1003 in
+          bad p (issue p.token code) (missing pre.0 plain rest hit (refl, refl)) (λ _ eq. rw eq pre.1)
+              (frame.compose a p p pre.2 (fail cap code p cur.0 (grind only (hit))))
+      | inr (inl use-types) ↦
+          let selected : Prefix h true a p = rw use-types.1 at pre in
+          let d = member p in
+          let bits : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (plain) in
+          elim bits [
+            | inl hit ↦
+                bad p (record { code = 1477; offset = a.token.start })
+                    (dot selected.0 rest plain use-types.0 use-types.2 (rw hit at d.1) refl)
+                    (λ _ eq. rw eq selected.1) (pre.2.0, pre.2.1, grind, λ eq. absurd (grind only (eq)))
+            | inr miss ↦
+                more p 234 (grind) (instantiate selected.0 rest plain use-types.0 use-types.2 (rw miss at d.1) refl)
+                    (λ _ eq. rw eq selected.1) pre.2
+          ]
+      | inr (inr end) ↦
+          (p, Ok false, stop pre.0 rest plain end.0 end.1, (λ _ eq. rw eq pre.1), pre.2,
+              λ eq. absurd (grind only (eq)), λ _ _ no-heritage.
+                  (end.0, pre.3 (grind only (end.1, no-heritage))))
+    ]
+
+construct : (m : Mark) (ctor h opt args : Bool) (a p : Parser) → Prefix h args a p → Ready cap 0 p →
+    Inputs (cost cap 7 p) → ¬ (Tag p) → ctor ≡ true → Result m ctor h opt a
+construct m ctor h opt args a p pre cur inputs other new =
+    let cases : (p.token.kind ≡ 29) ⊎ (args ≡ true × p.token.kind ≡ 25) ⊎
+        Index args deco p ⊎
+        (¬ (p.token.kind ≡ 29) × ¬ (args ≡ true × p.token.kind ≡ 25) × ¬ (Index args deco p)) = grind only (new) in
+    elim cases [
+      | inl question ↦
+          bad p (issue p.token 1209) (new-optional pre.0 new question refl) (λ _ eq. rw eq pre.1)
+              (frame.compose a p p pre.2 (fail cap 1209 p cur.0 (grind only (question))))
+      | inr (inl prop) ↦
+          let selected : Prefix h true a p = rw prop.0 at pre in
+          bad p (record { code = 1477; offset = a.token.start }) (new-property selected.0 new prop.1 refl)
+              (λ _ eq. rw eq selected.1) (pre.2.0, pre.2.1, grind, λ eq. absurd (grind only (eq)))
+      | inr (inr (inl hit)) ↦
+          let selected : Prefix h true a p = rw hit.0 at pre in
+          more p 234 (grind) (new-index selected.0 new hit.1 hit.2 refl) (λ _ eq. rw eq selected.1) pre.2
+      | inr (inr (inr regular)) ↦
+          let paren : (p.token.kind ≡ 21) ⊎ ¬ (p.token.kind ≡ 21) = grind only (new) in
+          elim paren [
+            | inr miss ↦
+                (p, Ok false, constructor pre.0 other new regular.0 regular.1 regular.2
+                    (λ _. (refl, refl)) (λ hit. absurd (miss hit)),
+                    (λ _ j. elim j [ | inl eq ↦ rw eq pre.1 | inr r ↦ absurd (miss r.0) ]), pre.2,
+                    λ eq. absurd (grind only (eq)), λ _ c. absurd (grind only (new, c)))
+            | inl hit ↦
+                bind p (items.Listed 22) (items.total 22 p cur (grind only (hit)) inputs)
+                    (λ b e err tail.
+                        bad b e (constructor pre.0 other new regular.0 regular.1 regular.2
+                            (λ miss. absurd (miss hit)) (λ _. err.0))
+                            (λ g j. elim j [ | inl eq ↦ rw eq pre.1 | inr r ↦ err.1 g r.1 ])
+                            (frame.compose a p b pre.2 tail))
+                    (λ b d tail.
+                        (b, Ok false, constructor pre.0 other new regular.0 regular.1 regular.2
+                            (λ miss. absurd (miss hit)) (λ _. (refl, d.0)),
+                            (λ g j. elim j [ | inl eq ↦ rw eq pre.1 | inr r ↦ d.1 g r.1 ]),
+                            frame.compose a p b pre.2 tail, λ eq. absurd (grind only (eq)),
+                            λ _ c. absurd (grind only (new, c))))
+          ]
+    ]
+
+abbrev Tagged : Parser → Parser → Step → Type 0
+Tagged a b r = Run (template true a b r)
+
+follow : (m : Mark) (ctor h opt args : Bool) (a p : Parser) → Prefix h args a p → Ready cap 0 a →
+    Inputs (cost cap 8 a) → Result m ctor h opt a
+follow m ctor h opt args a p pre ready inputs =
+    let cur : Ready cap 0 p = frame.after a p ready pre.2 (grind only (ready.1)) in
+    let lower = narrow (cost cap 8 a) (cost cap 7 p) (grind only ((pre.2.3 refl).0)) inputs in
+    let cases : Tag p ⊎ (¬ (Tag p) × ctor ≡ true) ⊎ (ctor ≡ false × p.token.kind ≡ 21) ⊎
+        (Later p × ctor ≡ false) = grind only (ready.1) in
+    elim cases [
+      | inl tag ↦
+          let d = templates.total true p cur tag (λ x r lt. lower.1.0.0 x r (grind only (lt))) in
+          bind p Tagged (d.0, d.1, d.2, d.3)
+              (λ b e err tail.
+                  bad b e (tagged pre.0 tag (tail.0, λ ok. (tail.3 ok).0))
+                      (λ _ j. elim j [ | inl l ↦ rw l pre.1 | inr r ↦ rw r err ])
+                      (frame.compose a p b pre.2 tail))
+              (λ x run step.
+                  more x 216 (grind) (tagged pre.0 tag (refl, x, (step.0, λ ok. (step.3 ok).0), refl))
+                      (λ _ j. elim j [ | inl l ↦ rw l pre.1 | inr r ↦ rw r run ])
+                      (frame.compose a p x pre.2 step))
+      | inr (inl new) ↦ construct m ctor h opt args a p pre cur lower new.0 new.1
+      | inr (inr (inl paren)) ↦
+          bind p (items.Listed 22) (items.total 22 p cur (grind only (paren)) lower)
+              (λ b e err tail.
+                  bad b e (call pre.0 paren.0 paren.1 err.0)
+                      (λ g j. elim j [ | inl l ↦ rw l pre.1 | inr r ↦ err.1 g r ])
+                      (frame.compose a p b pre.2 tail))
+              (λ x d step.
+                  more x 214 (grind) (call pre.0 paren.0 paren.1 (refl, x, d.0, refl))
+                      (λ g j. elim j [ | inl l ↦ rw l pre.1 | inr r ↦ d.1 g r ])
+                      (frame.compose a p x pre.2 step))
+      | inr (inr (inr end)) ↦ later m ctor h opt args a p pre cur end.0 end.1
+    ]
+
+speculated : (m : Mark) (ctor h opt : Bool) (a : Parser) → probes.Result h a → Ready cap 0 a →
+    Inputs (cost cap 8 a) → ¬ (h ≡ true × a.token.kind ≡ 30) → Result m ctor h opt a
+speculated m ctor h opt a (p, Ok args, run, done, undo) cur inputs miss =
+    let select : TypeCall h args a p ≡ probe h a p (Ok args) = grind only (miss) in
+    follow m ctor h opt args a p
+        ((λ hit. absurd (miss hit), λ _. project run), rw select run, done, λ eq. undo (grind only (eq))) cur inputs
+speculated m ctor h opt a (b, Err e, run, done, _) _ _ miss =
+    let d = member b in
+    bad b (reported ctor opt d.0 a.token.start b e) (probe-error miss (project run) (d.0, d.1, refl))
+        (λ _ eq. rw eq run) (done.0, done.1, grind only (done.2), λ eq. absurd (grind only (eq)))
+
+pub total : (m : Mark) (ctor h opt : Bool) (a : Parser) → Ready cap 0 a → Inputs (cost cap 8 a) →
+    Result m ctor h opt a
+total m ctor h opt a cur inputs =
+    let forced = h ≡ true × a.token.kind ≡ 30 in
+    let cases : forced ⊎ ¬ forced = grind only (cur.1) in
+    elim cases [
+      | inl hit ↦
+          let d = arguments.total a cur (λ mode p r lt. inputs.1.0.1 mode p r (grind only (lt))) in
+          bind a arguments.ListRule d
+              (λ b e err tail. bad b e (arguments-error hit.0 hit.1 (project err)) (λ _ eq. rw eq err) tail)
+              (λ p run step.
+                  let select : TypeCall h true a p ≡ type-arguments a p (Ok tt) = grind only (hit) in
+                  follow m ctor h opt true a p
+                      ((λ _. (refl, project run), λ miss. absurd (miss hit)), rw select run, step,
+                       λ eq. absurd (grind only (eq))) cur inputs)
+      | inr miss ↦
+          let d = probes.total h a cur (λ mode p r lt. inputs.1.0.1 mode p r (grind only (lt))) in
+          speculated m ctor h opt a d cur inputs miss
+    ]

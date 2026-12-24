@@ -1,0 +1,137 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod AtomBranch (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, enter, depth-limit
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.NamedDriver cap use Shape, absent
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+from Rattle.seedbed_typescript.specs.BaseProduction cap use Execution, Finish, simple, exhausted, prefix
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, invalid, number, Signed
+from Rattle.seedbed_typescript.specs.CompilerLookahead use NegativeLiteral, type_bang
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+use Rattle.seedbed_typescript.specs.BaseResult as result
+use Rattle.seedbed_typescript.specs.BaseProduction cap as base
+use Rattle.seedbed_typescript.specs.AtomicProduction cap as core
+use Rattle.seedbed_typescript.specs.NamedProduction cap as names
+use Rattle.seedbed_typescript.specs.LiteralProduction as literal
+use Rattle.seedbed_typescript.specs.GroupedType cap as grouped
+
+pub data Form : Type 0 where
+    value : Bool → Form
+    star : Form
+    parentheses : Form
+    receiver : Form
+    question : Form
+    bang : Form
+
+abbrev pub Guard : Form → Parser → Type 0
+Guard (value false) a = ts.Literal a.token.kind
+Guard (value true) a = NegativeLiteral a.token.kind (next a).token.kind
+Guard star a = ts.Star a.token.kind
+Guard parentheses a = a.token.kind ≡ 21
+Guard receiver a = a.token.kind ≡ 110
+Guard question a = ts.Question a.token.kind
+Guard bang a = a.token.kind ≡ type_bang
+
+pub data NonNull (a : Parser) : Parser → Step → Type 0 where
+    limit : {b : Parser} {e : Diagnostic} → cap ≤ (next a).depth →
+        b ≡ next a → e ≡ depth-limit (next a) → NonNull a b (Err e)
+    child : {x b : Parser} {r : Step} → (next a).depth < cap → base.Meaning (enter (next a)) x r →
+        b ≡ Finish (mark a) (next a) x r → NonNull a b r
+
+abbrev pub Action : Form → Parser → Parser → Step → Type 0
+Action (value false) a b r = (x : Parser) × literal.Value a x × b ≡ close (mark a) 202 x × r ≡ Ok tt
+Action (value true) a b r =
+    b ≡ close (mark a) 202 (close (mark a) 225 (leaf (next a).token.kind (next a))) × r ≡ Ok tt
+Action star a b r = r ≡ Ok tt × (literal.Split a → b ≡ leaf 313 (literal.single a)) ×
+    (¬ (literal.Split a) → b ≡ leaf 313 a)
+Action parentheses a b r = grouped.Parentheses a b r
+Action receiver a b r = grouped.Receiver a b r
+Action question a b r = grouped.Prefix a b r
+Action bang a b r = NonNull a b r
+
+abbrev pub Meaning : Form → Parser → Parser → Step → Type 0
+Meaning f a b r = Frame a b × (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) × Action f a b r
+
+signed : {a b : Parser} {r : Step} → Guard (value true) a → Signed a b r → Action (value true) a b r
+signed h (invalid n _ _) = absurd (n h)
+signed _ (number _ eq) = (eq, grind)
+
+select : (f : Form) {a b : Parser} {r : Step} → Guard f a → core.Meaning a b r →
+    (a.token.kind ≡ type_bang → NonNull a b r) → Action f a b r
+select (value false) h d _ = d.3.1 h
+select (value true) h d _ = signed h (d.3.0 h.0)
+select star h d _ = d.4 h
+select parentheses h d _ = d.8 h
+select receiver h d _ = d.9 h
+select question h d _ = d.10 h
+select bang h _ more = more h
+
+extract : (f : Form) {a b : Parser} {r : Step} → Guard f a → base.Meaning a b r → Meaning f a b r
+extract f h (simple n d) = (d.0, d.1, select f h d (λ k. absurd (n k)))
+extract f h (exhausted _ d le eq e) = (d.0, d.1, select f h d (λ _. limit le eq e))
+extract f h (prefix _ d lt u eq) = (d.0, d.1, select f h d (λ _. child lt u eq))
+
+abbrev Cases : Parser → Parser → Step → Type 0
+Cases a b r = literal.Meaning a b r × literal.Wildcard a b r ×
+    (a.token.kind ≡ 21 → grouped.Parentheses a b r) × (a.token.kind ≡ 110 → grouped.Receiver a b r) ×
+    (ts.Question a.token.kind → grouped.Prefix a b r) × (a.token.kind ≡ type_bang → NonNull a b r)
+
+abbrev Special : ℕ → Type 0
+Special k = ts.Literal k ⊎ (k ≡ 41) ⊎ ts.Star k ⊎ (k ≡ 21) ⊎ (k ≡ 110) ⊎ ts.Question k ⊎ (k ≡ type_bang)
+
+signed-action : {a b : Parser} {r : Step} → Guard (value true) a → Action (value true) a b r → Signed a b r
+signed-action h d = rw d.1 (number h d.0)
+
+expand : (f : Form) {a b : Parser} {r : Step} → Guard f a → Action f a b r →
+    Special a.token.kind × Cases a b r
+expand (value true) h d =
+    (grind only (h), ((λ _. signed-action h d, grind only (h)), grind only (h),
+        grind only (h), grind only (h), grind only (h), grind only (h)))
+expand (value false) h d =
+    (grind only (h), ((grind only (h), λ _. d), grind only (h),
+        grind only (h), grind only (h), grind only (h), grind only (h)))
+expand star h d =
+    (grind only (h), ((grind only (h), grind only (h)), λ _. d,
+        grind only (h), grind only (h), grind only (h), grind only (h)))
+expand parentheses h d =
+    (grind only (h), ((grind only (h), grind only (h)), grind only (h),
+        λ _. d, grind only (h), grind only (h), grind only (h)))
+expand receiver h d =
+    (grind only (h), ((grind only (h), grind only (h)), grind only (h),
+        grind only (h), λ _. d, grind only (h), grind only (h)))
+expand question h d =
+    (grind only (h), ((grind only (h), grind only (h)), grind only (h),
+        grind only (h), grind only (h), λ _. d, grind only (h)))
+expand bang h d =
+    (grind only (h), ((grind only (h), grind only (h)), grind only (h),
+        grind only (h), grind only (h), grind only (h), λ _. d))
+
+nonnull : {a b : Parser} {r : Step} → a.token.kind ≡ type_bang →
+    core.Meaning a b r → NonNull a b r → base.Meaning a b r
+nonnull k d (limit le eq e) = exhausted k d le eq e
+nonnull k d (child lt u eq) = prefix k d lt u eq
+
+assemble : {a b : Parser} {r : Step} → core.Meaning a b r →
+    (a.token.kind ≡ type_bang → NonNull a b r) → base.Meaning a b r
+assemble {a} d more =
+    let cases : (a.token.kind ≡ type_bang) ⊎ ¬ (a.token.kind ≡ type_bang) = grind in
+    elim cases [
+      | inl k ↦ nonnull k d (more k)
+      | inr n ↦ simple n d
+    ]
+
+restore : (f : Form) {a b : Parser} {r : Step} → Guard f a → Meaning f a b r → base.Meaning a b r
+restore f {a} {b} {r} h d =
+    let parts = expand f h d.2 in
+    let k = parts.0 in
+    let c = parts.1 in
+    let unnamed = (absent a b r (grind only (k))).1 in
+    assemble (d.0, d.1, names.forward unnamed, c.0, c.1, grind only (k),
+        grind only (k), grind only (k), c.2, c.3, c.4, grind only (k)) c.5
+
+pub agreement : (f : Form) {a b : Parser} {r : Step} → Guard f a → (Execution a b r ↔ Meaning f a b r)
+agreement f h = (λ d. extract f h (base.forward d), λ d. base.reverse (restore f h d))
+
+pub actual : (f : Form) {a b : Parser} {r : Step} → Guard f a → result.Result cap a b r → Meaning f a b r
+actual f h d = extract f h d.0.0

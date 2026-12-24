@@ -1,0 +1,78 @@
+from RattleGenerated.Prelude use ℕ, Ok, inl, inr, ◌↔◌, ◌≡◌, ◌⊎◌
+mod NamedSite (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.NamedDriver cap use Shape
+from Rattle.seedbed_typescript.specs.BaseProduction cap use Execution, simple, exhausted, prefix
+from Rattle.seedbed_typescript.specs.NamedProduction cap use Domain, Choice, choose, recover, domain, dotted
+from Rattle.seedbed_typescript.specs.TokenSite use preview
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.AtomDecision use following
+from Rattle.seedbed_typescript.specs.CompilerLookahead use ref_dot
+use Rattle.seedbed_typescript.specs.NamedProduction cap as names
+use Rattle.seedbed_typescript.specs.BaseProduction cap as base
+use Rattle.seedbed_typescript.specs.BaseResult as result
+use Rattle.seedbed_typescript.specs.ReferenceResult as ref
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub Guard : Parser → Type 0
+Guard a = Domain a.token.kind
+
+abbrev pub Meaning : Parser → Parser → Step → Type 0
+Meaning a b r = Frame a b × (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) × Choice (mark a) a b r
+
+select : {a b : Parser} {r : Step} → Guard a → base.Meaning a b r → Meaning a b r
+select k (simple _ d) = (d.0, d.1, choose k d.2)
+select k (exhausted h _ _ _ _) = absurd (grind only (domain.0 k, h))
+select k (prefix h _ _ _ _) = absurd (grind only (domain.0 k, h))
+
+restore : {a b : Parser} {r : Step} → Guard a → Meaning a b r → base.Meaning a b r
+restore h d =
+    let k = domain.0 h in
+    simple (grind only (k)) (d.0, d.1, recover d.2,
+        (grind only (k), grind only (k)), grind only (k), grind only (k),
+        grind only (k), grind only (k), grind only (k), grind only (k), grind only (k), grind only (k))
+
+pub agreement : {a b : Parser} {r : Step} → Guard a → (Execution a b r ↔ Meaning a b r)
+agreement k = (λ d. select k (base.forward d), λ d. base.reverse (restore k d))
+
+pub actual : {a b : Parser} {r : Step} → Guard a → result.Result cap a b r → Meaning a b r
+actual k d = select k d.0.0
+
+abbrev pub Keyword : Parser → Type 0
+Keyword a = ts.Keyword a.token.kind
+
+abbrev pub Trial : Parser → Parser → Step → Type 0
+Trial a b r =
+    let p = leaf a.token.kind a in
+    (p.token.kind ≡ ref_dot → ref.Result cap (mark a) a b r) ×
+    (¬ (p.token.kind ≡ ref_dot) → b ≡ p × r ≡ Ok tt)
+
+abbrev pub Decision : Parser → Parser → Step → Type 0
+Decision a b r = Frame a b × (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) × Trial a b r
+
+keyword : {a b : Parser} {r : Step} → Keyword a → Meaning a b r → Decision a b r
+keyword {a} h d =
+    let details = recover d.2 in
+    (d.0, d.1, (λ dot. details.2 h (grind only (dot, preview a)),
+        λ n. let out = details.1 (inr (h, grind only (n, preview a))) in
+             ((emission {k = a.token.kind} {a = a}).0 out.0, out.1)))
+
+commit : {a b : Parser} {r : Step} → Keyword a → Decision a b r → Meaning a b r
+commit {a} h d =
+    let cases : (following a ≡ ref_dot) ⊎ ¬ (following a ≡ ref_dot) = grind in
+    (d.0, d.1, elim cases [
+      | inl dot ↦ dotted h dot (d.2.0 (grind only (dot, preview a)))
+      | inr n ↦
+          let out = d.2.1 (grind only (n, preview a)) in
+          names.leaf (inr (h, n)) ((emission {k = a.token.kind} {a = a}).1 out.0, out.1)
+    ])
+
+pub decision : {a b : Parser} {r : Step} → Keyword a → (Execution a b r ↔ Decision a b r)
+decision {a} h =
+    let k : Guard a = inr (inr (inr (inl h))) in
+    (λ d. keyword h (select k (base.forward d)), λ d. base.reverse (restore k (commit h d)))
+
+pub observed : {a b : Parser} {r : Step} → Keyword a → result.Result cap a b r → Decision a b r
+observed h d = keyword h (actual (inr (inr (inr (inl h)))) d)

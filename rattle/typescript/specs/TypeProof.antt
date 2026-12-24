@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, refl, Ok, Err, inl, inr, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod TypeProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, depth-limit, mark, close
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Atomic, Bang, BangCalls, bang-child, bang-depth
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Agrees, Evidence
+from Rattle.seedbed_typescript.specs.TypeOperandProof cap use Basic
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.AtomicProof cap as atom
+use Rattle.seedbed_typescript.specs.TypeRecursionProof cap as recursion
+
+data Plan (mode : Bool) : Parser → Parser → Step → Type 0 where
+    plain : {a b : Parser} {r : Step} → ¬ (a.token.kind ≡ 54) → atom.Raw mode a b r → Plan mode a b r
+    limit : {a p b : Parser} {e : Diagnostic} → a.token.kind ≡ 54 → Skip a p → cap ≤ p.depth →
+        b ≡ p → e ≡ depth-limit p → Plan mode a b (Err e)
+    prefix : {a p x b : Parser} {r : Step} → a.token.kind ≡ 54 → Skip a p → p.depth < cap →
+        Plan mode (enter p) x r → b ≡ elim r [
+          | Ok _ ↦ close (mark a) 316 (record x { depth = p.depth })
+          | Err _ ↦ x
+        ] → Plan mode a b r
+
+same : Agrees Plan
+same a b c r s (plain n d) (plain _ h) = atom.unique a b c r s n d h
+same _ _ _ _ _ (plain n _) (limit k _ _ _ _) = absurd (n k)
+same _ _ _ _ _ (plain n _) (prefix k _ _ _ _) = absurd (n k)
+same _ _ _ _ _ (limit k _ _ _ _) (plain n _) = absurd (n k)
+same _ _ _ _ _ (prefix k _ _ _ _) (plain n _) = absurd (n k)
+same a _ _ _ _ (limit _ l _ p e) (limit _ u _ q d) = grind only (move.skip {a = a} l u, p, q, e, d)
+same a _ _ _ _ (limit _ l le _ _) (prefix _ u lt _ _) = absurd (grind only (move.skip {a = a} l u, le, lt))
+same a _ _ _ _ (prefix _ l lt _ _) (limit _ u le _ _) = absurd (grind only (move.skip {a = a} l u, le, lt))
+same a _ _ r s (prefix {p = p} {x} _ l _ d eq) (prefix {x = y} _ u _ h e) =
+    let step = move.skip {a = a} l u in
+    grind only (same (enter p) x y r s d (rw step h), eq, e, step)
+
+shift : {m n : Mark} {b p x : Parser} {r : Step} → m ≡ n →
+    b ≡ elim r [ | Ok _ ↦ close m 316 (record x { depth = p.depth }) | Err _ ↦ x ] →
+    b ≡ elim r [ | Ok _ ↦ close n 316 (record x { depth = p.depth }) | Err _ ↦ x ]
+shift k h = rw (← k) h
+
+bang : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Bang Atomic m a b r) →
+    m ≡ mark a →
+    ((g : Goal) → Need (BangCalls d) g → Evidence mode g) → a.token.kind ≡ 54 → Plan mode a b r
+bang _ (bang-depth h le eq e) _ _ k = limit k h le eq e
+bang mode (bang-child {p = p} {x} {b} {r} h lt d more eq) root sub k =
+    let cases : (p.token.kind ≡ 54) ⊎ ¬ (p.token.kind ≡ 54) = grind in
+    prefix k h lt (elim cases [
+      | inl again ↦ bang mode (more again) refl (λ g n. sub g (inr (again, n))) again
+      | inr absent ↦ plain absent (d, λ g n. sub g (inl n))
+    ]) (shift {b = b} {p = p} {x = x} {r = r} root eq)
+
+plan : (mode : Bool) (a b : Parser) (r : Step) → Basic mode a b r → Plan mode a b r
+plan mode a _ _ (d, sub) =
+    let cases : (a.token.kind ≡ 54) ⊎ ¬ (a.token.kind ≡ 54) = grind in
+    elim cases [
+      | inl h ↦ bang mode (d.1 h) refl (λ g n. sub g (inr (h, n))) h
+      | inr n ↦ plain n (d.0, λ g k. sub g (inl k))
+    ]
+
+pub basic : Agrees Basic
+basic a b c r s l u = same a b c r s (plan true a b r l) (plan false a c s u)
+
+pub typed : (flag : Bool) (a b : Parser) (r : Step) → Advance (links.typed flag a b r)
+typed flag a b r d sub _ = recursion.typed basic flag a b r d sub
+
+pub constraint-body : (a b : Parser) (r : Step) → Advance (links.constraint-body a b r)
+constraint-body a b r d sub _ = recursion.constraint-body basic a b r d sub

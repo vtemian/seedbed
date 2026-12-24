@@ -1,0 +1,167 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ReturnDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue, Expect
+from Rattle.seedbed_typescript.specs.Roots use Builds
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use
+    SameLine, Predicate, Return, ReturnCalls, ordinary, missing-is, rejected-type, predicate, AnnotationMode,
+    Subject, SubjectError, Asserted, Assertion, AssertionCalls, bad-subject, bare, bad-type, asserted
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, annotation
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, State
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entry, Entries, Annotated
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+pub same-line : (a : Parser) → (k : ℕ) × SameLine a k
+same-line a =
+    let t = doc.ahead a a.token.end in
+    (cond t.1 0 t.0.kind, (t.0, t.1, t.2, refl))
+
+pub prefix : (a : Parser) → (b : Bool) × Predicate a b
+prefix a =
+    let cases : ContextName a a.token.kind ⊎ ¬ (ContextName a a.token.kind) = grind in
+    elim cases [
+      | inr other ↦ (false, (λ _. refl, λ bad. absurd (other bad)))
+      | inl name ↦
+          let n = same-line a in
+          let d = flag (n.0 ≡ 142) (grind only (name)) in
+          (d.0, (λ bad. absurd (bad name), λ _. (n.0, n.1, d.1)))
+    ]
+
+abbrev pub Returned : Parser → Parser → Step → Type 0
+Returned a b r = (d : Return a b r) × ((g : Goal) → Need (ReturnCalls d) g → Run g) ×
+    (r ≡ Ok tt → Builds Syntax a b)
+
+pub total : (a : Parser) → Ready cap 3 a → Entries (cost cap 2 a) → Answer cap Returned a
+total a cur evaluate =
+    let test = prefix a in
+    let cases : (test.0 ≡ true) ⊎ (test.0 ≡ false) = grind only (cur.1) in
+    elim cases [
+      | inr plain ↦
+          let d = evaluate true a cur (grind only (cur.1)) in
+          (d.0, d.1, (ordinary (rw plain at test.1) d.2.1, λ _ h. rw h d.2.0, d.2.4), d.3)
+      | inl hit ↦
+          let pred : Predicate a true = rw hit at test.1 in
+          let q = emit 80 a in
+          let pre = (frame.emit cap 80 a q.0 cur.0 q.1).0 in
+          bind q.0 (Expect 142) (token.expect cap 142 q.0 (frame.state a q.0 cur.0 pre))
+              (λ b e bad done.
+                  (b, Err e, (missing-is pred q.1 bad, λ _ h. absurd h, λ ok. absurd (grind only (ok))),
+                      frame.compose a q.0 b pre done))
+              (λ x kw done.
+                  let left = frame.compose a q.0 x pre done in
+                  let ready : Ready cap 3 x = frame.after a x cur left (grind only (cur.1)) in
+                  bind x (Entry true) (evaluate true x ready (grind only ((left.3 refl).0)))
+                      (λ b e bad end.
+                          (b, Err e, (rejected-type pred q.1 kw bad.1, λ _ h. rw h bad.0,
+                              λ ok. absurd (grind only (ok))), frame.compose a x b left end))
+                      (λ y d end.
+                          let before = frame.compose a x y left end in
+                          let row = frame.append cap (mark a) 183 y in
+                          (close (mark a) 183 y, Ok tt, (predicate pred q.1 kw d.1 refl, λ _ h. rw h d.0,
+                              λ _. (grind only (before.0.2, row.2), row.1.0, grind only (row.1.1))),
+                              frame.wrap cap 183 a y (mark a) before)))
+    ]
+
+pub annotate-mode : (mode : Bool) (a : Parser) → Ready cap 0 a → Entries (cost cap 3 a) → Answer cap (Annotated mode true) a
+annotate-mode mode a cur evaluate =
+    let cases : (a.token.kind ≡ 59) ⊎ ¬ (a.token.kind ≡ 59) = grind only (cur.1) in
+    elim cases [
+      | inr absent ↦
+          let rule : AnnotationMode mode true a a (Ok tt) = (λ _. (refl, refl), λ h. absurd (absent h)) in
+          (a, Ok tt, (node rule (λ _ h. absurd (absent h.0)), λ _. (refl, refl)), frame.unchanged cap a cur.0)
+      | inl colon ↦
+          let p = advance a cur (grind only (colon)) in
+          let d = total p.0 (p.3.0, grind only (p.3.1))
+              (λ mode q ready lt. evaluate mode q ready (grind only (lt, (p.2.3 refl).0))) in
+          let rule : AnnotationMode mode true a d.0 d.1 =
+              (λ bad. absurd (bad colon), λ _. (p.0, p.1, λ _. d.2.0, λ bad. absurd (grind only (bad)))) in
+          let run : Run (annotation mode true a d.0 d.1) = node rule (λ g h. elim h.1 [
+            | inl child ↦ d.2.1 g child.1
+            | inr bad ↦ absurd (grind only (bad.0))
+          ]) in
+          (d.0, d.1, (run, λ bad. absurd (bad colon)), frame.compose a p.0 d.0 p.2 d.3)
+    ]
+
+pub annotate : (a : Parser) → Ready cap 0 a → Entries (cost cap 3 a) → Answer cap (Annotated true true) a
+annotate = annotate-mode true
+
+abbrev pub Assert : Mark → Parser → Parser → Step → Type 0
+Assert m a b r = (d : Assertion m a b r) × ((g : Goal) → Need (AssertionCalls d) g → Run g) ×
+    (r ≡ Ok tt → Root m 183 b × length a.nodes < length b.nodes)
+
+abbrev Bad : Parser → Parser → Step → Type 0
+Bad a b (Ok _) = ⊥
+Bad a b (Err e) = SubjectError a b e
+
+invalid : (p : Parser) → State p → ¬ (Subject p.token.kind) → Answer cap Bad p
+invalid p cur other =
+    let k = p.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    let cases : (k ≡ 81) ⊎ reserved ⊎ (¬ (k ≡ 81) × ¬ reserved) = grind only (other) in
+    elim cases [
+      | inl priv ↦
+          (p, Err (issue p.token 18016), (other, λ _. (refl, refl),
+              λ bad. absurd (grind only (priv, bad)), λ bad. absurd (bad priv)),
+              token.fail cap 18016 p cur (grind only (priv)))
+      | inr (inl word) ↦
+          (p, Err (issue p.token 1359), (other, λ bad. absurd (grind only (word, bad)),
+              λ _. (refl, refl), λ _ bad. absurd (bad word)), token.fail cap 1359 p cur (grind only (word)))
+      | inr (inr missing) ↦
+          (p, Err (issue p.token 1003), (other, λ bad. absurd (missing.0 bad), λ bad. absurd (missing.1 bad),
+              λ _ _. (refl, refl)), token.fail cap 1003 p cur (grind only (other)))
+    ]
+
+assert-type : (m : Mark) (a p : Parser) → Asserted a p → Ready cap 0 a → Done cap a p (Ok tt) →
+    Entries (cost cap 2 a) → Answer cap (Assert m) a
+assert-type m a p hit cur pre evaluate =
+    let cases : (p.token.kind ≡ 142) ⊎ ¬ (p.token.kind ≡ 142) = grind only (cur.1) in
+    elim cases [
+      | inr plain ↦
+          let row = frame.append cap m 183 p in
+          (close m 183 p, Ok tt, (bare hit plain refl, λ _ h. absurd h,
+              λ _. (row.1, grind only (pre.0.2, row.2))), frame.wrap cap 183 a p m pre)
+      | inl kw ↦
+          let ready : Ready cap 0 p = frame.after a p cur pre (grind only (kw)) in
+          let x = advance p ready (grind only (kw)) in
+          let left = frame.compose a p x.0 pre x.2 in
+          let d = evaluate true x.0 (x.3.0, grind only (x.3.1)) (grind only ((left.3 refl).0)) in
+          bind x.0 (Entry true) d
+              (λ b e bad done.
+                  (b, Err e, (bad-type hit (kw, x.1) bad.1, λ _ h. rw h bad.0,
+                      λ ok. absurd (grind only (ok))), frame.compose a x.0 b left done))
+              (λ y entry done.
+                  let before = frame.compose a x.0 y left done in
+                  let row = frame.append cap m 183 y in
+                  (close m 183 y, Ok tt, (asserted hit (kw, x.1) entry.1 refl, λ _ h. rw h entry.0,
+                      λ _. (row.1, grind only (before.0.2, row.2))), frame.wrap cap 183 a y m before))
+    ]
+
+pub assertion : (m : Mark) (a : Parser) → a.token.kind ≡ 131 → Ready cap 0 a → Entries (cost cap 2 a) →
+    Answer cap (Assert m) a
+assertion m a kw cur evaluate =
+    let q = emit 131 a in
+    let pre = (frame.emit cap 131 a q.0 cur.0 q.1).0 in
+    let now = frame.state a q.0 cur.0 pre in
+    let k = q.0.token.kind in
+    let cases : Subject k ⊎ ¬ (Subject k) = grind only (kw) in
+    elim cases [
+      | inr other ↦
+          bind q.0 Bad (invalid q.0 now other)
+              (λ b e bad done. (b, Err e, (bad-subject q.1 bad, λ _ h. absurd h,
+                  λ ok. absurd (grind only (ok))), frame.compose a q.0 b pre done))
+              (λ _ h _. absurd h)
+      | inl subject ↦
+          let kind = cond (eqb k 110) 198 80 in
+          let p = emit kind q.0 in
+          let done = (frame.emit cap kind q.0 p.0 now p.1).0 in
+          assert-type m a p.0 (q.0, q.1, subject, p.1) cur (frame.compose a q.0 p.0 pre done) evaluate
+    ]

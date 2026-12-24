@@ -1,0 +1,121 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, cond, inl, inr, refl, ◌≡◌
+mod UnionAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Prefix, begin, more, Separated, done,
+    Components, TypePrefixCalls, SeparatedCalls
+from Rattle.seedbed_typescript.specs.UnionRules cap use Constituent, ConstituentCalls, operand,
+    Intersection, Union, UnionCalls
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish, skip
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.TypeOperandAgreement cap as atoms
+
+pub data Series (P : View → Type 0) : View → Type 0 where
+    empty : Series P nil
+    snoc : {pre item : View} → Series P pre → P item → Series P (join pre item)
+
+pub data Layer (P : View → Type 0) (k : ℕ) : View → Type 0 where
+    bare : {v : View} → P v → Layer P k v
+    wrapped : {i j : ℕ} {pre item : View} → Series P pre → P item → Layout k (join pre item) →
+        Layer P k (add nil k i j (join pre item))
+
+abbrev pub And : View → Type 0
+And = Layer atoms.Shape 194
+
+abbrev pub Or : View → Type 0
+Or = Layer And 193
+
+abbrev pub Meaning : (View → Type 0) → Parser → Parser → Type 0
+Meaning P a b = (v : View) × P v × Output a b v
+
+abbrev pub Conjunction : Parser → Parser → Type 0
+Conjunction = Meaning And
+
+abbrev pub Disjunction : Parser → Parser → Type 0
+Disjunction = Meaning Or
+
+abbrev Typed : (View → Type 0) → Type 0
+Typed P = (v : View) → P v → One ts.TypeNode v
+
+conjunct : {v : View} → And v → One ts.TypeNode v
+conjunct (bare d) = atoms.type d
+conjunct (wrapped _ _ _) = row (grind)
+
+pub type : {v : View} → Or v → One ts.TypeNode v
+type (bare d) = conjunct d
+type (wrapped _ _ _) = row (grind)
+
+append : {x y : View} → Many ts.TypeNode x → One ts.TypeNode y → Many ts.TypeNode (join x y)
+unfolding join
+append xs item = rw item.2.3 (schema.append xs item.2.2)
+
+many : {P : View → Type 0} → Typed P → {v : View} → Series P v → Many ts.TypeNode v
+many _ empty = schema.empty
+many typed (snoc xs item) = append (many typed xs) (typed _ item)
+
+abbrev Part : Type 1
+Part = Bool → Parser → Parser → Step → Type 0
+
+abbrev Checked : Calls → Type 0
+Checked calls = (g : Goal) → Need calls g → Run g
+
+abbrev Each : {part : Part} → Components part → (View → Type 0) → Type 0
+Each {part} collect P = (f : Bool) (x y : Parser) → (d : part f x y (Ok tt)) →
+    Checked (collect f x y (Ok tt) d) → Meaning P x y
+
+prefix : {op : ℕ} {part : Part} {P : View → Type 0} (collect : Components part) → Each collect P →
+    {a b : Parser} {active : Bool} (d : Prefix op part a active b) → Checked (TypePrefixCalls collect d) →
+    Meaning (Series P) a b × (active ≡ false → b ≡ a)
+prefix _ _ {a} {b} (begin (inl d)) _ = ((nil, empty, skip a b d.2), λ miss. absurd (grind only (d.1, miss)))
+prefix _ _ {a} (begin (inr d)) _ = ((nil, empty, grind only (d.2, vacant a.nodes)), λ _. d.2)
+prefix collect each {a} {b} (more {active} {p} {x} pre d sep _) next =
+    let lead = (prefix collect each pre (λ g n. next g (inl n))).0 in
+    let item = each active p x d (λ g n. next g (inr n)) in
+    let out = merge a p x {x = lead.0} {y = item.0} lead.2 item.2 in
+    ((join lead.0 item.0, snoc lead.1 item.1, before a x b out sep.1), λ miss. absurd (grind only (miss)))
+
+abbrev LayoutOf : ℕ → Type 0
+LayoutOf k = (v : View) → Many ts.TypeNode v → Layout k v
+
+joined : {P : View → Type 0} {k : ℕ} → Typed P → LayoutOf k → (active : Bool) (a p x b : Parser) →
+    Meaning (Series P) a p × (active ≡ false → p ≡ a) → Meaning P p x →
+    b ≡ cond active (close (mark a) k x) x → Meaning (Layer P k) a b
+joined _ _ false _ _ _ _ pre item eq = (item.0, bare item.1, grind only (pre.1 refl, item.2, eq))
+joined {k = k} typed layout true a p x b pre item eq =
+    let v = pre.0 in
+    let out = merge a p x {x = v.0} {y = item.0} v.2 item.2 in
+    let fields = layout _ (append (many typed v.1) (typed _ item.1)) in
+    (add nil k a.token.start b.end (join v.0 item.0), wrapped v.1 item.1 fields,
+        finish a x b k out eq)
+
+list : {op k : ℕ} {part : Part} {P : View → Type 0} → Typed P → LayoutOf k →
+    (collect : Components part) → Each collect P → {a b : Parser} (d : Separated op k part a b (Ok tt)) →
+    Checked (SeparatedCalls collect d) → Meaning (Layer P k) a b
+list typed layout collect each {a} {b} (done {active} {p} {x} pre d _ eq) next =
+    let lead = prefix collect each pre (λ g n. next g (inl n)) in
+    let item = each active p x d (λ g n. next g (inr n)) in
+    joined typed layout active a p x b lead item eq
+
+part : {mode union inter : Bool} {a b : Parser} → (d : Constituent BaseSyntax mode union inter a b (Ok tt)) →
+    Checked (ConstituentCalls d) → Meaning atoms.Shape a b
+part (operand _ d) next = atoms.derive d (λ g n. next g (inr n))
+
+pub intersection : {mode union : Bool} {a b : Parser} → (d : Intersection BaseSyntax mode union a b (Ok tt)) →
+    Checked (SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) d) → Conjunction a b
+intersection d =
+    list (λ _ d. atoms.type d) (λ _ xs. schema.intersection-type xs) (λ _ _ _ _ item. ConstituentCalls item) (λ _ _ _ item. part item) d
+
+pub union : {mode : Bool} {a b : Parser} → (d : Union BaseSyntax mode a b (Ok tt)) →
+    Checked (UnionCalls d) → Disjunction a b
+union d =
+    list (λ _ d. conjunct d) (λ _ xs. schema.union-type xs)
+        (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) inner)
+        (λ _ _ _ inner. intersection inner) d

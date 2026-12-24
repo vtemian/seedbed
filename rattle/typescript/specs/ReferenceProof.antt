@@ -1,0 +1,143 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod ReferenceProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, close
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use
+    Optional, ReferenceStart, NamedSyntax, ImportSource, ReferenceSource, ReferenceName, Reference, HasArguments
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, typed, type-arguments, ImportTypeCalls, ReferenceSourceCalls, ReferenceCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.ReferenceRules cap as forms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.SourceProof cap as source
+use Rattle.seedbed_typescript.specs.EntityProof as entity
+
+optional : (k : ℕ) (a : Parser) {x y : Parser} {s t : Bool} →
+    Optional k a s x → Optional k a t y → s ≡ t × x ≡ y
+optional _ a (inl l) (inl u) = (grind only (l.1, u.1), move.skip {a = a} l.2 u.2)
+optional _ _ (inl l) (inr u) = absurd (u.0 l.0)
+optional _ _ (inr l) (inl u) = absurd (l.0 u.0)
+optional _ _ (inr l) (inr u) = grind only (l.1, u.1, l.2, u.2)
+
+start : (a : Parser) {x y : Parser} {q i t j : Bool} →
+    ReferenceStart a q i x → ReferenceStart a t j y → q ≡ t × i ≡ j × x ≡ y
+start a l u =
+    let eq = optional 114 a l.1 u.1 in
+    let rest = optional 102 l.0 l.2 (rw eq.1 u.2) in (eq.0, rest.0, rest.1)
+
+abbrev Attributes : Clause
+Attributes mode y b r = (¬ (y.token.kind ≡ 28) × b ≡ y × r ≡ Ok tt) ⊎
+    ((q : Parser) × y.token.kind ≡ 28 × Skip y q × source.OptionsPlan mode q b r)
+
+attributes : Agrees Attributes
+attributes _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+attributes _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.1)
+attributes _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.1)
+attributes y b c r s (inr l) (inr u) = source.options l.0 b c r s l.3 (rw (move.skip {a = y} l.2 u.2) u.3)
+
+abbrev Body : Clause
+Body = Then (Then (Token 21) (Call (typed true))) Attributes
+
+body : Agrees Body
+body = bind {f = Then (Token 21) (Call (typed true))} {g = Attributes}
+    (bind {f = Token 21} {g = Call (typed true)} (token 21) (λ _ _ j _ z h d. h j z d)) attributes
+
+abbrev Import : Bool → Clause
+Import false _ p b r = b ≡ p × r ≡ Ok tt
+Import true mode p b r = Then Body (Token 22) mode p b r
+
+imported : (i : Bool) → Agrees (Import i)
+imported false = λ _ _ _ _ _ l u. grind only (l, u)
+imported true = bind {f = Body} {g = Token 22} body (token 22)
+
+abbrev Name : Bool → Bool → Clause
+Name query i _ y b r = (i ≡ true × ¬ (y.token.kind ≡ 25) × b ≡ y × r ≡ Ok tt) ⊎ ReferenceName query i y b r
+
+name : (query i : Bool) → Agrees (Name query i)
+name _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+name _ _ _ _ _ _ _ (inl l) (inr (_, inl u, _)) = absurd (grind only (l.0, u.0))
+name _ _ _ _ _ _ _ (inl l) (inr (_, inr u, _)) = absurd (l.1 u.1.0)
+name _ _ _ _ _ _ _ (inr (_, inl l, _)) (inl u) = absurd (grind only (l.0, u.0))
+name _ _ _ _ _ _ _ (inr (_, inr l, _)) (inl u) = absurd (u.1 l.1.0)
+name query i _ b c r s (inr (p, inl l, x)) (inr (_, inl u, y)) =
+    entity.unique false (cond i 1110 (cond query 1003 1110)) p b c r s x (rw (l.1, ← u.1) y)
+name _ _ _ _ _ _ _ (inr (_, inl l, _)) (inr (_, inr u, _)) = absurd (grind only (l.0, u.0))
+name _ _ _ _ _ _ _ (inr (_, inr l, _)) (inr (_, inl u, _)) = absurd (grind only (l.0, u.0))
+name query i a b c r s (inr (p, inr l, x)) (inr (_, inr u, y)) =
+    entity.unique false (cond i 1110 (cond query 1003 1110)) p b c r s x (rw (move.skip {a = a} l.1.1 u.1.1) y)
+
+abbrev Args : Mark → Bool → Bool → Clause
+Args m query i mode p b r =
+    let finish = close m (cond i 206 (cond query 187 184)) in
+    (¬ (HasArguments query i p) × b ≡ finish p × r ≡ Ok tt) ⊎
+    ((x : Parser) × HasArguments query i p × Evidence mode (type-arguments p x r) ×
+        b ≡ elim r [ | Ok _ ↦ finish x | Err _ ↦ x ])
+
+args : (m : Mark) (query i : Bool) → Agrees (Args m query i)
+args _ _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+args _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.1)
+args _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.1)
+args _ _ _ _ _ _ _ s (inr l) (inr u) = grind only (l.2 u.0 s u.2, l.3, u.3)
+
+abbrev Tail : Mark → Bool → Bool → Clause
+Tail m q i = Then (Name q i) (Args m q i)
+
+abbrev pub Plan : Mark → Clause
+Plan m mode a b r = (q i : Bool) × (p : Parser) × ReferenceStart a q i p ×
+    Then (Import i) (Tail m q i) mode p b r
+
+pub agree : (m : Mark) → Agrees (Plan m)
+agree m a b c r s l u =
+    let eq = start a l.3 u.3 in
+    bind {f = Import l.1} {g = Tail m l.0 l.1} (imported l.1)
+        (bind {f = Name l.0 l.1} {g = Args m l.0 l.1} (name l.0 l.1) (args m l.0 l.1))
+        l.2 b c r s l.4 (rw (eq.0, eq.1, eq.2) u.4)
+
+input : (mode : Bool) {query : Bool} {a z : Parser} → (d : ImportSource NamedSyntax a query z) →
+    ((g : Goal) → Need (ImportTypeCalls d) g → Evidence mode g) →
+    (x : Parser) × ReferenceStart a query true x × Body mode x z (Ok tt)
+input _ (_, arg, inl l) sub =
+    (arg.0, arg.2, next (next arg.3 (sub _ refl)) (inl (l.0, l.1, refl)))
+input mode (_, arg, inr l) sub =
+    (arg.0, arg.2, next (next arg.3 (sub _ (inl refl)))
+        (inr (l.0, l.1, l.2, source.options-plan mode l.3 (λ g k. sub g (inr k)))))
+
+shift : (mode : Bool) {m : Mark} {query i j : Bool} {a b : Parser} {r : Step} →
+    i ≡ j → Tail m query i mode a b r → Tail m query j mode a b r
+shift _ eq t = rw (← eq) t
+
+src : (mode : Bool) {m : Mark} {query i : Bool} {a y b : Parser} {r : Step} →
+    (d : ReferenceSource NamedSyntax a query i y) →
+    ((g : Goal) → Need (ReferenceSourceCalls d) g → Evidence mode g) →
+    Tail m query i mode y b r → Plan m mode a b r
+src mode {query = query} {y = y} (inl l) _ tail =
+    (query, false, y, l.1, next (refl, refl) (shift mode l.0 tail))
+src mode {query = query} (inr l) sub tail =
+    let h = input mode l.2 sub in
+    (query, true, h.0, h.1, next (next h.2 l.3) (shift mode l.0 tail))
+
+base : (mode : Bool) {m : Mark} {query i : Bool} {a p b : Parser} {r : Step} →
+    (d : forms.ReferenceBase NamedSyntax a query i p) →
+    ((g : Goal) → Need (ReferenceSourceCalls d.1) g → Evidence mode g) →
+    Args m query i mode p b r → Plan m mode a b r
+base mode (_, d, inl h) sub tail = src mode d sub (next (inl (h.0, h.1, h.2, refl)) tail)
+base mode (_, d, inr h) sub tail = src mode d sub (next (inr h) tail)
+
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} →
+    (d : Reference NamedSyntax m a b r) →
+    ((g : Goal) → Need (ReferenceCalls d) g → Evidence mode g) → Plan m mode a b r
+plan _ (forms.import-open {query} {x} h e) _ = (query, true, x, h, stop (stop (stop (stop e))))
+plan _ (forms.import-type {query} {x} h k _) sub =
+    (query, true, x, h, stop (stop (stop (next k (sub _ refl)))))
+plan mode (forms.import-options {query} {q = q} arg k h opts) sub =
+    (query, true, arg.0, arg.2, stop (stop (next (next arg.3 (sub _ (inl refl)))
+        (inr (q, k, h, source.options-plan mode opts (λ g z. sub g (inr z)))))))
+plan mode (forms.import-close {query} d e) sub =
+    let h = input mode d sub in (query, true, h.0, h.1, stop (next h.2 e))
+plan mode (forms.reference-name d e) sub = src mode d sub (stop (inr e))
+plan mode (forms.reference-args {b = b} d h _) sub =
+    base mode d (λ g k. sub g (inl k)) (inr (b, h, sub _ (inr refl), refl))
+plan mode (forms.reference-end d (inl h) eq) sub =
+    base mode d sub (inl (h.0, rw (← h.1) eq, refl))
+plan mode (forms.reference-end {x = x} d (inr h) eq) sub =
+    base mode d (λ g k. sub g (inl k)) (inr (x, h.0, sub _ (inr refl), eq))

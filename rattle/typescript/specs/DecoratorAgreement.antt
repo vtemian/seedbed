@@ -1,0 +1,29 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, refl, ◌≡◌
+mod DecoratorAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, Step
+from Rattle.seedbed_typescript.specs.Goals use decoration, chain
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.Fields use after, finish
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.ModifierRules cap use decorated, decorator-operand
+from Rattle.seedbed_typescript.specs.CompilerFields use Layout, decorator
+use Rattle.seedbed_typescript.specs.ChainFields cap as fields
+use Rattle.seedbed_typescript.specs.ChainAgreement cap as chains
+use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as roots
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (v : View) × (start : ℕ) × chains.Shape start b.end v × Layout 171 v × Builds a b 171 v
+
+pub derive : {a b : Parser} → Run (decoration a b (Ok tt)) → Meaning a b
+derive {a} {b} (node (decorated {p} {x} at _ end) next) =
+    let call = next (chain false false true (decorator-operand p) x (Ok tt)) refl in
+    let d = fields.derive call in
+    let layout = decorator (p.token.start, x.end, roots.chain d.1) in
+    let out = after (enter a) p x {v = d.0} at.2 d.2 in
+    (d.0, p.token.start, grind only (end, chains.prove d.1), layout, finish a x (enter b) 171 out end)
+
+pub success : {a b : Parser} {r : Step} → Run (decoration a b r) → r ≡ Ok tt → Meaning a b
+success {r = Err _} _ ok = absurd (grind only (ok))
+success {r = Ok _} d _ = derive d

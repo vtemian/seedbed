@@ -1,0 +1,1 @@
+let g = /*🍐*/ async function a(){return await x;};

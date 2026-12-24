@@ -1,0 +1,186 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod SpecifierDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue, Module, Expect
+from Rattle.seedbed_typescript.specs.ModuleBindings use
+    SpecifierStart, SpecifierTarget, BadBinding, Specifier, stray-from, bad-source, missing-as,
+    missing-name, bad-binding, specifier, SpecifierPrefix, left-brace, another, EndSpecifiers,
+    Specifiers, no-brace, bad-specifier, no-progress, right-brace
+from Rattle.seedbed_typescript.specs.Prediction use TypeSpecifier, Nth, ContextName
+from Rattle.seedbed_typescript.specs.Names use ModuleName
+from Rattle.seedbed_typescript.specs.SourceRules 256 use Item
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+flip : (P : Type 0) → P ⊎ ¬ P → ¬ P ⊎ ¬ (¬ P)
+flip _ (inl yes-p) = inr (λ bad. bad yes-p)
+flip _ (inr no-p) = inl no-p
+
+pub typed : (a : Parser) → (b : Bool) × TypeSpecifier a b
+typed a =
+    let x = nth a 1 in
+    let y = nth a 2 in
+    let z = nth a 3 in
+    let cases : ¬ (a.token.kind ≡ 156) ⊎ (a.token.kind ≡ 156 × ¬ (x.0 ≡ 130)) ⊎
+        (a.token.kind ≡ 156 × x.0 ≡ 130 × ¬ (y.0 ≡ 130)) ⊎
+        (a.token.kind ≡ 156 × x.0 ≡ 130 × y.0 ≡ 130) = grind in
+    elim cases [
+      | inl other ↦ (false, (λ _. refl, λ kw. absurd (other kw)))
+      | inr (inl first) ↦
+          let d = flag (ModuleName x.0) (grind only (first)) in
+          (d.0, (λ bad. absurd (bad first.0), λ _. (x.0, x.1, λ _. d.1, λ h. absurd (first.1 h))))
+      | inr (inr (inl second)) ↦
+          let d = flag (¬ (ModuleName y.0)) (flip (ModuleName y.0) (grind only (second))) in
+          (d.0, (λ bad. absurd (bad second.0), λ _. (x.0, x.1, λ bad. absurd (bad second.1),
+              λ _. (y.0, y.1, λ _. d.1, λ h. absurd (second.2 h)))))
+      | inr (inr (inr third)) ↦
+          let d = flag (ModuleName z.0) (grind only (third)) in
+          (d.0, (λ bad. absurd (bad third.0), λ _. (x.0, x.1, λ bad. absurd (bad third.1),
+              λ _. (y.0, y.1, λ bad. absurd (bad third.2), λ _. (z.0, z.1, d.1)))))
+    ]
+
+abbrev One : Bool → Parser → Type 0
+One importing a = Answer cap (Specifier importing) a
+
+classify : (importing : Bool) (p : Parser) → (p.token.kind ≡ 1) ⊎
+    (¬ (p.token.kind ≡ 1) × BadBinding importing p) ⊎ (¬ (p.token.kind ≡ 1) × ¬ (BadBinding importing p))
+classify importing p =
+    let k = p.token.kind in
+    let h = flag (ContextName p k) (grind) in
+    let cases : (k ≡ 1) ⊎ (¬ (k ≡ 1) × importing ≡ true × ¬ (k ≡ 81) × h.0 ≡ false) ⊎
+        (¬ (k ≡ 1) × ((importing ≡ false) ⊎ (k ≡ 81) ⊎ (h.0 ≡ true))) = grind only (h.0) in
+    elim cases [
+      | inl eof ↦ inl eof
+      | inr (inl bad) ↦ inr (inl (bad.0, (bad.1, bad.2, λ n. absurd (grind only (bad.3, h.1.1 n)))))
+      | inr (inr good) ↦ inr (inr (good.0, λ bad. bad.2 (h.1.0 (grind only (good.1, bad.0, bad.1)))))
+    ]
+
+name : (importing : Bool) (a p : Parser) → State a → SpecifierTarget a p → Done cap a p (Ok tt) → One importing a
+name importing a p cur target pre =
+    let now = frame.state a p cur pre in
+    elim (classify importing p) [
+      | inl eof ↦ (p, Err record { code = 1003; offset = p.end }, missing-name target eof refl,
+          (pre.0, pre.1, grind only (eof), λ ok. absurd (grind only (ok))))
+      | inr (inl bad) ↦
+          (p, Err (issue p.token 1003), bad-binding target bad.0 bad.1 (refl, refl),
+              frame.compose a p p pre (token.fail cap 1003 p now (grind only (bad))))
+      | inr (inr good) ↦
+          token.bind p Module (token.module-name cap p now)
+            (λ b e d done.
+                (b, Err e, specifier target good.0 good.1 d refl, frame.compose a p b pre done))
+            (λ b d done.
+                let k = cond importing 277 282 in
+                (close (mark a) k b, Ok tt, specifier target good.0 good.1 d refl,
+                    frame.wrap cap k a b (mark a) (frame.compose a p b pre done)))
+    ]
+
+target : (importing : Bool) (a x : Parser) → State a → SpecifierStart a x → Done cap a x (Ok tt) → One importing a
+target importing a x cur start pre =
+    let now = frame.state a x cur pre in
+    let n = nth x 1 in
+    let cases : (n.0 ≡ 130) ⊎ ¬ (n.0 ≡ 130) = grind only (now.1.0) in
+    elim cases [
+      | inr plain ↦ name importing a x cur (x, start, n.0, n.1, λ hit. absurd (plain hit), λ _. refl) pre
+      | inl hit ↦
+          let first : Nth x 1 130 = rw hit at n.1 in
+          token.bind x Module (token.module-name cap x now)
+            (λ b e d done.
+                (b, Err e, bad-source start first d, frame.compose a x b pre done))
+            (λ y source left.
+                let before = frame.compose a x y pre left in
+                token.bind y (Expect 130) (token.expect cap 130 y (frame.state a y cur before))
+                  (λ b e d done.
+                      (b, Err e, missing-as start first source d, frame.compose a y b before done))
+                  (λ p d done.
+                      name importing a p cur
+                          (x, start, 130, first, λ _. (y, source, d), λ bad. absurd (bad refl))
+                          (frame.compose a y p before done)))
+    ]
+
+pub one : (importing : Bool) (a : Parser) → State a → One importing a
+one importing a cur =
+    let n = nth a 1 in
+    let cases : (a.token.kind ≡ 161 × n.0 ≡ 11) ⊎ (a.token.kind ≡ 161 → ¬ (n.0 ≡ 11)) =
+        grind only (cur.1.0) in
+    elim cases [
+      | inl bad ↦
+          (a, Err (issue a.token 1005), stray-from bad.0 (rw bad.1 at n.1) (refl, refl),
+              token.fail cap 1005 a cur (grind only (bad)))
+      | inr good ↦
+          let check : a.token.kind ≡ 161 → (n : ℕ) × Nth a 1 n × ¬ (n ≡ 11) = λ kw. (n.0, n.1, good kw) in
+          let t = typed a in
+          let test : (t.0 ≡ true) ⊎ (t.0 ≡ false) = grind only (cur.1.0) in
+          elim test [
+            | inl yes-type ↦
+                let x = skip a in
+                let kw : a.token.kind ≡ 156 = grind only (t.1.0, yes-type) in
+                target importing a x.0 cur
+                    (check, true, rw yes-type at t.1, λ _. (kw, x.1), λ bad. absurd (grind only (bad)))
+                    (frame.skip cap a x.0 cur x.1)
+            | inr no-type ↦
+                target importing a a cur
+                    (check, false, rw no-type at t.1, λ bad. absurd (grind only (bad)), λ _. refl)
+                    (frame.unchanged cap a cur)
+          ]
+    ]
+
+abbrev ListAnswer : Bool → Parser → Type 0
+ListAnswer importing a = Answer cap (Specifiers importing) a
+
+finish : (importing : Bool) (a p : Parser) → State a → EndSpecifiers importing a p →
+    Done cap a p (Ok tt) → ListAnswer importing a
+finish importing a p cur end pre =
+    token.bind p (Expect 20) (token.expect cap 20 p (frame.state a p cur pre))
+        (λ b e d done. (b, Err e, right-brace end d refl, frame.compose a p b pre done))
+        (λ b d done.
+            let k = cond importing 276 280 in
+            (close (mark a) k b, Ok tt, right-brace end d refl,
+                frame.wrap cap k a b (mark a) (frame.compose a p b pre done)))
+
+items : (n : ℕ) (importing : Bool) (a p : Parser) → State a → SpecifierPrefix importing a p →
+    Done cap a p (Ok tt) → length p.source.now < p.token.start + n → ListAnswer importing a
+items zero _ a p cur _ pre bound =
+    let now = frame.state a p cur pre in
+    absurd (grind only (bound, now.0.1, now.0.2))
+items (suc n) importing a p cur prefix pre bound =
+    let now = frame.state a p cur pre in
+    let cases : Item p ⊎ ¬ (Item p) = grind only (bound) in
+    elim cases [
+      | inr end ↦ finish importing a p cur (inl (prefix, end)) pre
+      | inl start ↦
+          token.bind p (Specifier importing) (one importing p now)
+              (λ b e d done. (b, Err e, bad-specifier prefix start d, frame.compose a p b pre done))
+              (λ x item done.
+                  let before = frame.compose a p x pre done in
+                  let comma : (x.token.kind ≡ 28) ⊎ ¬ (x.token.kind ≡ 28) = grind only (bound) in
+                  elim comma [
+                    | inr last ↦ finish importing a x cur (inr (p, prefix, start, item, last)) before
+                    | inl hit ↦
+                        let q = skip x in
+                        let moved = frame.skip cap x q.0 (frame.state a x cur before) q.1 in
+                        let left = frame.compose a x q.0 before moved in
+                        let progress : (p.token.start < q.0.token.start) ⊎ (q.0.token.start ≤ p.token.start) =
+                            grind only (bound) in
+                        elim progress [
+                          | inl lt ↦
+                              items n importing a q.0 cur (another prefix start item (hit, q.1) lt)
+                                  left (grind only (bound, lt, pre.0.0, left.0.0))
+                          | inr stuck ↦
+                              let error = token.fail cap 1128 q.0 (frame.state a q.0 cur left) (grind only (stuck)) in
+                              (q.0, Err (issue q.0.token 1128), no-progress prefix start item (hit, q.1) stuck refl,
+                                  frame.compose a q.0 q.0 left error)
+                        ]
+                  ])
+    ]
+
+pub total : (importing : Bool) (a : Parser) → State a → ListAnswer importing a
+total importing a cur =
+    token.bind a (Expect 19) (token.expect cap 19 a cur)
+        (λ b e d done. (b, Err e, no-brace d, done))
+        (λ p d done. items (suc (length p.source.now)) importing a p cur (left-brace d) done (grind only (cur.1.0)))

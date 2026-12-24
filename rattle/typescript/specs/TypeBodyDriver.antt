@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod TypeBodyDriver (cap : ℕ) where
+use Rattle.seedbed_typescript.specs.CompilerLists as ts
+use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue
+from Rattle.seedbed_typescript.specs.TypeMembers cap use EndMembers, MemberPrefix, no-members, next-member,
+    Members, rejected-member, stalled-member, close-members, TypeBody, missing-open, opened,
+    MemberPrefixCalls, MembersCalls, TypeBodyCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, expect, fail
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TypeMemberDriver cap as member
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = (pre : MemberPrefix a p) × ((g : Goal) → Need (MemberPrefixCalls pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 1 p
+
+abbrev pub ListRule : Parser → Parser → Step → Type 0
+ListRule a b r = (d : Members a b r) × ((g : Goal) → Need (MembersCalls d) g → Run g)
+
+abbrev pub Body : Parser → Parser → Step → Type 0
+Body a b r = (d : TypeBody a b r) × ((g : Goal) → Need (TypeBodyCalls d) g → Run g)
+
+loop : (n : ℕ) (a p : Parser) → Open a p → Inputs (cost cap 7 a) →
+    length p.source.now < p.token.start + n → Answer cap ListRule a
+loop zero _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+loop (suc n) a p pre inputs bound =
+    let stop = ts.StopTypeMembers p.token.kind in
+    let cases : stop ⊎ ¬ stop = grind only (bound) in
+    elim cases [
+      | inl found ↦
+          let end = (lists.members p).1 found in
+          let close = expect cap 20 p pre.3.0 in
+          (close.0, close.1, (close-members pre.0 end close.2, pre.1), frame.compose a p close.0 pre.2 close.3)
+      | inr inside ↦
+          let more : ¬ (EndMembers p) = λ h. inside ((lists.members p).0 h) in
+          let lower = narrow (cost cap 7 a) (cost cap 6 p) (grind only ((pre.2.3 refl).0)) inputs in
+          bind p member.Rule (member.total p pre.3 lower)
+              (λ b e bad tail. (b, Err e, (rejected-member pre.0 more bad.0,
+                  λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ]), frame.compose a p b pre.2 tail))
+              (λ b d step.
+                  let full = frame.compose a p b pre.2 step in
+                  let ready : Ready cap 1 b = frame.after p b pre.3 step (grind only (bound)) in
+                  let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind only (bound) in
+                  elim progress [
+                    | inr stuck ↦
+                        (b, Err (issue b.token 1128), (stalled-member pre.0 more d.0 stuck refl,
+                            λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ]),
+                            frame.compose a b b full (fail cap 1128 b ready.0 (grind only (stuck))))
+                    | inl lt ↦
+                        loop n a b (next-member pre.0 more d.0 lt,
+                            λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ], full, ready)
+                            inputs (grind only (bound, lt, step.0.0))
+                  ])
+    ]
+
+pub members : (a : Parser) → Ready cap 1 a → Inputs (cost cap 7 a) → Answer cap ListRule a
+members a cur inputs =
+    loop (suc (length a.source.now)) a a (no-members, λ _ j. absurd j, frame.unchanged cap a cur.0, cur)
+        inputs (grind only (cur.1))
+
+pub total : (a : Parser) → Ready cap 0 a → Inputs (cost cap 8 a) → Answer cap Body a
+total a cur inputs =
+    let cases : (a.token.kind ≡ 19) ⊎ ¬ (a.token.kind ≡ 19) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦
+          (a, Err (issue a.token 1005), (missing-open (miss, (refl, refl)), λ _ j. absurd j),
+              fail cap 1005 a cur.0 (grind only (miss)))
+      | inl brace ↦
+          let p = advance a cur (grind only (brace)) in
+          let lower = narrow (cost cap 8 a) (cost cap 7 p.0) (grind only ((p.2.3 refl).0)) inputs in
+          let d = members p.0 (p.3.0, grind only (p.3.1)) lower in
+          (d.0, d.1, (opened (brace, p.1) d.2.0, d.2.1), frame.compose a p.0 d.0 p.2 d.3)
+    ]

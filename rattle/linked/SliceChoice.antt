@@ -1,0 +1,93 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.CachedArgument use parse-starred-expression-eq_def
+from ml.Proofs.Parser.TotalA use slice_or_starred-eq_def, single-slice-eq_def
+from ml.Proofs.Parser.TotalB use parse-slice-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-expression, parse-named-expression
+from ml.SeedbedPython.FunsPart024 use parse-starred-expression, parse-slice, slice-range, single-slice, slice_or_starred
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BuildNode use prefix, star
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Edges use reject
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf, depth, prove
+from Rattle.seedbed_python.specs.NamedExpr use Enabled as Named, element as plain
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.SliceInput use Required, One, Named as IndexedNamed, Element
+from RattleGenerated.Prelude use List
+from std.Path use ◌≡◌
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+mod _ (f : Rule) (plan : ℕ → Node) where
+  abbrev pub Indexed : Evidence
+  Indexed xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId f (plan n).1 xs old new i d r
+
+  abbrev pub Paths : Evidence
+  Paths xs old new i d r = (n : ℕ) → (plan n).2 xs old new i d r
+
+  pub via : ((n : ℕ) → f ≡ (plan n).0) → (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+      Paths xs old new i d r → Indexed xs old new i d r
+  via eq xs old new i d r h n = prove word_code project.tree-NodeId f (plan n) (eq n) xs old new i d r (h n)
+
+abbrev one : ℕ → Node
+one n = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId slice-range (Required (roll n))
+    (leaf word_code project.tree-NodeId parse-named-expression Named))
+
+abbrev single : ℕ → Node
+single n = reject model.TokenKind-comma-con parse-slice (One (roll n))
+
+abbrev pub starred : ℕ → Node
+starred n = depth word_code project.tree-NodeId (prefix parse-expression (roll n) star model.TokenKind-star-con)
+
+abbrev alternative : ℕ → Node
+alternative n = alt word_code project.tree-NodeId parse-slice (One (roll n))
+    (leaf word_code project.tree-NodeId parse-starred-expression (starred n).1)
+
+abbrev pub Solo : ℕ → Domain
+Solo n = (single n).1
+
+abbrev pub Item : ℕ → Domain
+Item n = (alternative n).1
+
+pub element : (n : ℕ) (xs : List ℕ) (old : rt.parser-Parser) (i d : ℕ) →
+    Element (roll n) xs old i d → plain.1 xs old i d
+element n xs old i d h = (λ j e start. (n, h.0 j e start), λ mid miss. (n, h.1 mid miss))
+
+pub named : (n : ℕ) (xs : List ℕ) (old : rt.parser-Parser) (i d : ℕ) →
+    IndexedNamed (roll n) xs old i d → Named xs old i d
+named n xs old i d h m eq = element n xs old i m (h m eq)
+
+abbrev pub Slice : Evidence
+Slice xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId parse-slice (One (roll n)) xs old new i d r
+
+pub slice_rule_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths parse-slice one xs old new i d r → Slice xs old new i d r
+slice_rule_model xs old new i d r h n ready =
+    via parse-slice one (λ f j src s p b. parse-slice-eq_def src s p b j) xs old new i d r h n
+        (λ m eq. let a = ready m eq in (a.0, λ mid miss. named n xs mid i m (a.1 mid miss)))
+
+abbrev pub Single : Evidence
+Single = Indexed single-slice single
+
+pub single_slice_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths single-slice single xs old new i d r → Single xs old new i d r
+single_slice_model = via single-slice single (λ n j src s p d. single-slice-eq_def src s p d j)
+
+abbrev pub Starred : Evidence
+Starred = Indexed parse-starred-expression starred
+
+pub starred_slice_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths parse-starred-expression starred xs old new i d r → Starred xs old new i d r
+starred_slice_model = via parse-starred-expression starred (λ n j src s p d. parse-starred-expression-eq_def src s p d j)
+
+abbrev pub Alternative : Evidence
+Alternative = Indexed slice_or_starred alternative
+
+pub slice_item_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths slice_or_starred alternative xs old new i d r → Alternative xs old new i d r
+slice_item_model = via slice_or_starred alternative (λ n j src s p d. slice_or_starred-eq_def src s p d j)

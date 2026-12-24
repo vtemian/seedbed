@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, Result, Option, None, Some, cond, eqb, Bool, true, false, Ok, Err, ⊤, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod TypeArguments (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Split, Skip, Expect, issue
+from Rattle.seedbed_typescript.specs.Restart use Gap, Reopen, Blocked, keep
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, type-arguments, typed
+
+abbrev pub Separator : Parser → Parser → Type 0
+Separator a b = a.token.kind ≡ 28 × Skip a b
+
+pub data Prefix (a : Parser) : Parser → Type 0 where
+    angle : {q b : Parser} → Split a q → Expect 30 q b (Ok tt) → Prefix a b
+    item : {p x b : Parser} → Prefix a p → Argument p true → Entry p x (Ok tt) →
+        Separator x b → p.token.start < b.token.start → Prefix a b
+
+pub data Arguments (a : Parser) : Parser → Step → Type 0 where
+    left-error : {q b : Parser} {e : Diagnostic} →
+        Split a q → Expect 30 q b (Err e) → Arguments a b (Err e)
+    type-error : {p b : Parser} {e : Diagnostic} →
+        Prefix a p → Argument p true → Entry p b (Err e) → Arguments a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} →
+        Prefix a p → Argument p true → Entry p x (Ok tt) → Separator x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Arguments a b (Err e)
+    stop : {p b : Parser} {r : Step} →
+        Prefix a p → Argument p false → Expect 32 p b r → Arguments a b r
+    final : {p x b : Parser} {r : Step} →
+        Prefix a p → Argument p true → Entry p x (Ok tt) → ¬ (x.token.kind ≡ 28) →
+        Expect 32 x b r → Arguments a b r
+
+abbrev pub Angle : Parser → Type 0
+Angle a = (a.token.kind ≡ 30) ⊎ (a.token.kind ≡ 48)
+
+abbrev pub Decision : Bool → Parser → Step → Bool → Type 0
+Decision heritage p r answer =
+    elim r [
+      | Err e ↦ ¬ (e.code ≡ 2321) × answer ≡ false
+      | Ok _ ↦ (heritage ≡ true → answer ≡ true) ×
+          (heritage ≡ false → Instantiation p answer)
+    ]
+
+abbrev pub Missing : Parser → Parser → Diagnostic → Type 0
+Missing q x e = Gap q.token.start q.depth x e
+
+pub data Trail (a : Parser) : Parser → Option Diagnostic → Type 0 where
+    opening : {q : Parser} → Split a q → Trail a q None
+    missing : {p x q : Parser} {first : Option Diagnostic} {e : Diagnostic} →
+        Trail a p first → Arguments p x (Err e) → Missing p x e → Reopen a e.offset q →
+        Trail a q (Some (keep first e))
+
+abbrev pub Settled : Parser → Parser → Parser → Step → Type 0
+Settled a q x r = elim r [
+    | Err e ↦ ¬ (Missing q x e) ⊎ Blocked a e.offset
+    | Ok _ ↦ ⊤
+  ]
+
+pub data Speculate (heritage : Bool) (a : Parser) : Parser → Result Bool Diagnostic → Type 0 where
+    exhausted : {q b : Parser} {first : Option Diagnostic} {e : Diagnostic} →
+        Angle a → Trail a q first → Arguments q b (Err e) → e.code ≡ 2321 → Speculate heritage a b (Err e)
+    absent : {b : Parser} → ¬ (Angle a) → b ≡ a → Speculate heritage a b (Ok false)
+    attempt : {q x b : Parser} {first : Option Diagnostic} {r : Step} {answer : Bool} →
+        Angle a → Trail a q first → Arguments q x r → Settled a q x r → Decision heritage x r answer →
+        (answer ≡ true → b ≡ x × first ≡ None) → (answer ≡ false → b ≡ a) → Speculate heritage a b (Ok answer)
+    recovered : {q b : Parser} {e : Diagnostic} →
+        Angle a → Trail a q (Some e) → Arguments q b (Ok tt) → Decision heritage b (Ok tt) true →
+        Speculate heritage a b (Err e)
+
+abbrev pub TrailCalls : {a q : Parser} {first : Option Diagnostic} → Trail a q first → Calls
+TrailCalls (opening _) = empty
+TrailCalls (missing {p} {x} {e = e} pre _ _ _) = both (TrailCalls pre) (one (type-arguments p x (Err e)))
+
+abbrev pub ProbeCalls : {heritage : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
+    Speculate heritage a b r → Calls
+ProbeCalls (exhausted {q} {b} {e = e} _ pre _ _) = both (TrailCalls pre) (one (type-arguments q b (Err e)))
+ProbeCalls (absent _ _) = empty
+ProbeCalls (attempt {q} {x} {r = r} _ pre _ _ _ _ _) = both (TrailCalls pre) (one (type-arguments q x r))
+ProbeCalls (recovered {q} {b} _ pre _ _) = both (TrailCalls pre) (one (type-arguments q b (Ok tt)))
+
+abbrev pub TypeItemCalls : {a b : Parser} → Prefix a b → Calls
+TypeItemCalls (angle _ _) = empty
+TypeItemCalls (item {p} {x} pre _ _ _ _) = both (TypeItemCalls pre) (one (typed true p x (Ok tt)))
+
+abbrev pub TypeArgumentCalls : {a b : Parser} {r : Step} → Arguments a b r → Calls
+TypeArgumentCalls (left-error _ _) = empty
+TypeArgumentCalls (type-error {p} {b} {e} pre _ _) = both (TypeItemCalls pre) (one (typed true p b (Err e)))
+TypeArgumentCalls (stalled {p} {x} pre _ _ _ _ _) = both (TypeItemCalls pre) (one (typed true p x (Ok tt)))
+TypeArgumentCalls (stop pre _ _) = TypeItemCalls pre
+TypeArgumentCalls (final {p} {x} pre _ _ _ _) = both (TypeItemCalls pre) (one (typed true p x (Ok tt)))

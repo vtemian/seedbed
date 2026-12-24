@@ -1,0 +1,115 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Data use false
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.TotalA use seedbed_python-parser-expression-star-expressions-body-eq_def as body_eq,
+    parse-star-expressions-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-star-expression as first, parse-star-expressions
+from ml.SeedbedPython.FunsPart024 use seedbed_python-parser-expression-star-expressions-body as body
+from ml.SeedbedPython.Types use Separated-comma_star_expression-con as tag, TokenKind-comma-con as comma
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Tuples as tuples
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Match, NativeStep, Finish, update, step
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Found, Act, Post, Good, Outcome, on_hit, resume
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, depth, leaf
+from Rattle.seedbed_python.specs.IndexedItems use stars
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.OperandCursor use Rest
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
+from Rattle.seedbed_python.specs.StarEntry use Enabled as Item, Entry
+from Rattle.seedbed_python.specs.Steps use Run, attempt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from RattleGenerated.Prelude use List, Ok, Some, ◌⊎◌, inl, inr
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Need : ℕ → Domain
+Need n xs old i d = Item n xs old i d × ((mid : Parser) (h : Hit) →
+    Exact first xs old mid i d (Ok (Some h)) → Has mid.tokens h.end rt.Comma → Rest tag (Item n) xs mid h.end d)
+
+abbrev Test : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+Test xs new i d r mid h =
+    (Has mid.tokens h.end rt.Comma × tuples.Body first tag stars false xs new i d r mid h) ⊎
+    ((¬ Has mid.tokens h.end rt.Comma) × (r ≡ Ok (Some h)) × (new ≡ mid))
+
+abbrev Ready : ℕ → List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+Ready n xs new i d r mid h = Test xs new i d r mid h ×
+    (Has mid.tokens h.end rt.Comma → Rest tag (Item n) xs mid h.end d)
+
+mod _ (src : Bytes) (p b : Count) where
+  abbrev keep : Match → model.Parser → Run match_code
+  keep v s = returned ⦃cα = state_code step_code⦄ (success v, s)
+
+  abbrev run : model.Parser → Match → Found → Run match_code
+  run s v x = choose (state_code step_code) s x.end comma
+      (tuples.collect first tag stars false src p b s x) (keep v s)
+
+  abbrev act : Act
+  act s x = run s (some x) x
+
+  abbrev original : Match → model.Parser → Run match_code
+  original v s = elim v as (λ _. Run match_code) [ none ↦ miss s | some x ↦ run s v x ]
+
+  restore : (v : Match) (s : model.Parser) → original v s ≡ resume act v s
+  restore none s = refl
+  restore (some x) s = refl
+
+  good : (n : ℕ) (new : Parser) (r : NativeStep) →
+      Good act (Ready n (source src) new (count p) (count b) r) new r
+  good n new r mid s x same h =
+      pick (state_code step_code) s x.end comma (tuples.collect first tag stars false src p b s x)
+          (keep (some x) s) (update step) (r, new)
+          (λ yes. elim h.0 [
+            | inl a ↦ tuples.good first tag stars false src p b n new r mid s x same (a.1, h.1 a.0)
+            | inr a ↦ absurd (a.0 (coe 1 0 (j. Has (same j).tokens (count x.end) rt.Comma) yes))
+          ])
+          (λ no. elim h.0 [
+            | inl a ↦ absurd (no (coe 0 1 (j. Has (same j).tokens (count x.end) rt.Comma) a.0))
+            | inr a ↦ ((success (some x), s), refl, λ j. (a.1 j, (a.2 ∙ same) j))
+          ])
+
+abbrev pub Body : Evidence
+Body xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId body (Need n) xs old new i d r
+
+pub star_list_body : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((mid : Parser) × (v : NativeStep) × Entry xs old mid i d v × Outcome (Test xs new i d r) mid new r v) →
+    Body xs old new i d r
+unfolding Add Finish
+star_list_body xs old new i d r h n ready src s p b bytes same pos budget =
+    let left = h.2 n ready.0 in
+    let next : Outcome (Ready n xs new i d r) h.0 new r h.1 = elim h.3 [
+      | inl bad ↦ inl bad
+      | inr ok ↦ inr (elim ok [
+          | inl missed ↦ inl missed
+          | inr found ↦ inr (found.0, found.1, (found.2,
+              ready.1 h.0 found.0 (subst (Exact first xs old h.0 i d) found.1 left)))
+        ])
+    ] in
+    let extra = coe 0 1 (j. Outcome (Ready n (bytes j) new (pos j) (budget j) r) h.0 new r h.1) next in
+    let a = on_hit (act src p b) (Ready n (source src) new (count p) (count b) r)
+        h.0 new r h.1 (first src s p b) (left src s p b bytes same pos budget) extra (good src p b n new r) in
+    (a.0, body_eq src s p b ∙ (λ j. attempt match_code match_code (λ v t. restore src p b v t j)
+        (first src s p b)) ∙ a.1, a.2)
+
+abbrev plan : ℕ → Plan word_code project.tree-NodeId
+plan n = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId body (Need n))
+
+abbrev pub Enabled : ℕ → Domain
+Enabled n = (plan n).1
+
+abbrev pub Expressions : Evidence
+Expressions = Indexed parse-star-expressions plan
+
+pub star_list_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths parse-star-expressions plan xs old new i d r → Expressions xs old new i d r
+star_list_entry = via parse-star-expressions plan (λ n j src s p b. parse-star-expressions-eq_def src s p b j)

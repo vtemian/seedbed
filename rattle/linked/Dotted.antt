@@ -1,0 +1,167 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Proofs.Parser.AttrBase use attr_dispatch_eq
+from ml.Proofs.Parser.FirstRound use left_recursive-eq_def, first_round-eq_def
+from ml.Proofs.Parser.ImportDottedName use dotted-name_dispatch_eq
+from ml.Proofs.Parser.ImportTotal use dotted-name-raw-eq_def, dotted-name_extend-eq_def
+from ml.Proofs.Parser.TotalB use parse-dotted-name-eq_def
+from ml.SeedbedPython.FunsPart001 use dotted-name-node, dotted-name_first, closed-07836c1086ad as one,
+    closed-2b3e25d67008 as two
+from ml.SeedbedPython.FunsPart023 use parse-dotted-name
+from ml.SeedbedPython.FunsPart024 use left_recursive, seedbed_python-parser-grow as grow, dotted-name-raw, dotted-name_extend,
+    attr-raw
+from ml.SeedbedPython.Types use Memoized-dotted_name-con as dotted_rule, Memoized-attr-con as attr_rule, Memo-unknown-con as unknown,
+    Memo-no_match-con, Memo-matched-con, seedbed_python-parser-Memo as Memo, seedbed_python-parser-Memo-coded as memo_code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Projection use parser-Parser as state, parser-Memo as entry, tree-NodeId as node, parser-Hit
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+use Rattle.seedbed_python.specs.Cached as cached
+from Rattle.seedbed_python.specs.ChildNode use Exact, Call, Hit, Found, on_hit, down, Depth
+from Rattle.seedbed_python.specs.Choices use Choice, choose as alternative
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Growth use Model, Grow, Dispatch, Round, dotted, attribute
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.SingleNode use Dotted, First
+from Rattle.seedbed_python.specs.Steps use Run
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Trace use unique
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use Ok, List, length, ◌⊎◌, inl, inr
+from std.Logic use ◌≢◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub more : Parser → ℕ → Type 0
+more mid j = Has mid.tokens j rt.Dot × Has mid.tokens (j + 1) rt.Name
+
+abbrev Tail : Parser → ℕ → NativeStep → Parser → Hit → Type 0
+Tail new i r mid h =
+    (more mid h.end → (h.end + 2 ≤ length mid.tokens) × Dotted mid new i (h.end + 2) r) ×
+    (¬ more mid h.end → Miss mid new r)
+
+abbrev extend : Count → model.Parser → Found → Run match_code
+extend p s h =
+    let c = state_code step_code in
+    let add = λ (n : Count). UScalar-add {ty = UScalarTy-Usize-con} h.end n in
+    let end = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add two) (dotted-name-node s p) in
+    let name = λ (j : Count). choose c s j model.TokenKind-name-con end (miss s) in
+    choose c s h.end model.TokenKind-dot-con (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add one) name) (miss s)
+
+abbrev pub Extend : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Extend = Exact dotted-name_extend
+
+pub extend_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Call parse-dotted-name xs old new i d r (Tail new i r) → Extend xs old new i d r
+unfolding Dotted
+extend_model xs old new i d r h src s p depth bytes st pos budget =
+    let a = on_hit (extend p) (Tail new i r) h.0 new r h.1 (parse-dotted-name src s p depth)
+        (h.2 src s p depth bytes st pos budget) h.3 (λ mid t z same facts.
+          let b = subst (λ u. Tail new i r u (parser-Hit node z)) same facts in
+          let c = state_code step_code in
+          let q = z.end in
+          let dot = model.TokenKind-dot-con in
+          let k = model.TokenKind-name-con in
+          let add = λ (n : Count). UScalar-add {ty = UScalarTy-Usize-con} q n in
+          let end = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add two) (dotted-name-node t p) in
+          let name = λ (j : Count). choose c t j k end (miss t) in
+          let read = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add one) name in
+          let fallback = λ (bad : ¬ more (state t) (count q)). absent t new r (b.1 bad) in
+          pick c t q dot read (miss t) (update step) (r, new)
+              (λ period.
+                let j = consume t q dot period in
+                let child = pick c t j.0 k end (miss t) (update step) (r, new)
+                    (λ id.
+                      let ok = b.0 (period, grind only (j.2, id)) in
+                      let e = offset t q two ok.0 in
+                      let y = ok.1 t p e.0 refl pos e.2 in
+                      (y.0, follow index_code c _ e.0 _ _ e.1 y.1, y.2))
+                    (λ bad. fallback (λ ok. bad (grind only (ok.1, j.2)))) in
+                (child.0, follow index_code c _ j.0 name _ j.1 child.1, child.2))
+              (λ bad. fallback (λ ok. bad ok.0))) in
+    (a.0, dotted-name_extend-eq_def src s p depth ∙ a.1, a.2)
+
+abbrev pub Raw : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Raw = Exact dotted-name-raw
+
+pub raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Choice word_code node dotted-name_extend xs old new i d r (λ mid. First mid new i r) → Raw xs old new i d r
+raw_model xs old new i d r h src s p depth bytes st pos budget =
+    let a = alternative word_code node dotted-name_extend (λ _ t q _. dotted-name_first t q)
+        xs old new i d r (λ mid. First mid new i r) h (λ mid f _ t q _ _ eq at _. f t q eq at)
+        src s p depth bytes st pos budget in
+    (a.0, dotted-name-raw-eq_def src s p depth ∙ a.1, a.2)
+
+pub dispatch_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) →
+    (name ≡ rt.DottedName → Raw xs old new i d r) ×
+    (name ≡ rt.parser-Memoized.Attr → Exact attr-raw xs old new i d r) → Dispatch xs old new i d name r
+dispatch_model xs old new i d name r h src s p depth _ dotted bytes st pos budget tag =
+    let a = h.0 tag src s p depth bytes st pos budget in
+    (a.0, dotted-name_dispatch_eq src s p depth ∙ a.1, a.2)
+dispatch_model xs old new i d name r h src s p depth _ attribute bytes st pos budget tag =
+    let a = h.1 tag src s p depth bytes st pos budget in
+    (a.0, attr_dispatch_eq src s p depth ∙ a.1, a.2)
+
+pub round_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) →
+    (name ≡ rt.DottedName → Dispatch xs old new i d name r) ×
+    (name ≡ rt.parser-Memoized.Attr → Dispatch xs old new i d name r) → Round xs old new i d name r
+round_model xs old new i d name r h src s p depth _ dotted bytes st pos budget tag =
+    let a = h.0 tag src s p depth dotted_rule dotted bytes st pos budget tag in
+    (a.0, first_round-eq_def src s p depth dotted_rule ∙ a.1, a.2)
+round_model xs old new i d name r h src s p depth _ attribute bytes st pos budget tag =
+    let a = h.1 tag src s p depth attr_rule attribute bytes st pos budget tag in
+    (a.0, first_round-eq_def src s p depth attr_rule ∙ a.1, a.2)
+
+abbrev pub Left : List ℕ → Parser → Parser → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Left xs old new i d name r = cached.Left xs old new i d name r × Model left_recursive xs old new i d name r
+
+pub empty : (m : Memo) → entry m ≡ rt.Unknown → m ≡ unknown
+empty unknown h = refl
+empty Memo-no_match-con h = absurd (grind only h)
+empty (Memo-matched-con _ _) h = absurd (grind only h)
+
+pub left_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e →
+    ((e ≡ rt.Unknown) × Grow xs old new i d name r) ⊎ ((e ≢ rt.Unknown) × (new ≡ old) × (r ≡ Ok (found e))) →
+    Left xs old new i d name r
+left_model xs old new i d name r e read cases =
+    let known = cached.left xs old new i d name r e read (elim cases [
+      | inl a ↦ inl a.0
+      | inr b ↦ inr (b.1, b.2)
+    ]) in
+    (known, λ src s p depth w ok bytes st pos budget tag.
+        let a = read s p w st pos tag in
+        elim cases [
+          | inl fresh ↦
+              let init = a.1 ∙ ap (returned ⦃cα = memo_code⦄) (empty a.0 (sym a.2 ∙ fresh.0)) in
+              let op = grow src s p depth w in
+              let b = fresh.1 src s p depth w ok bytes st pos budget tag in
+              let eq = left_recursive-eq_def src s p depth w ∙
+                  advance memo_code (state_code step_code) _ unknown (cached.select s op) init in
+              (b.0, eq ∙ b.1, b.2)
+          | inr saved ↦ known src s p depth w bytes st pos budget tag (λ z.
+              saved.0 (a.2 ∙ ap entry (unique memo_code a.0 unknown (sym a.1 ∙ z))))
+        ])
+
+abbrev pub Parse : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Parse = Exact parse-dotted-name
+
+pub dotted_parse_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Left xs old new i n rt.DottedName r) → Parse xs old new i d r
+dotted_parse_model xs old new i d r h src s p depth bytes st pos budget =
+    let a = down (λ b t q n. left_recursive b t q n dotted_rule) xs old new i d r
+        (λ n. Left xs old new i n rt.DottedName r) h (λ n next b t q k text same at size.
+          next.1 b t q k dotted_rule dotted text same at size refl) src s p depth bytes st pos budget in
+    (a.0, parse-dotted-name-eq_def src s p depth ∙ a.1, a.2)

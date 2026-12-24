@@ -1,0 +1,90 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod MappedHeadDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, IdentifierName, Expect, mark, close
+from Rattle.seedbed_typescript.specs.Prediction use Mapped, MappedKey, ContextName
+from Rattle.seedbed_typescript.specs.Types use MappedModifier
+from Rattle.seedbed_typescript.specs.TupleRules cap use MappedParameter, MappedParameterCalls, bad-name, missing-in, constraint
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, expect, name, take
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entry, Entries
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+pub key : (a : Parser) (t : Token) → (b : Bool) × MappedKey a t b
+key a t =
+    let cases : (t.kind ≡ 23) ⊎ ¬ (t.kind ≡ 23) = grind in
+    elim cases [
+      | inr other ↦ (false, (λ _. refl, λ bad. absurd (other bad)))
+      | inl left ↦
+          let u = ahead a t.end in
+          let names : ContextName a u.0.kind ⊎ ¬ (ContextName a u.0.kind) = grind only (left) in
+          elim names [
+            | inr invalid ↦ (false, (λ bad. absurd (bad left), λ _.
+                (u.0, u.1, u.2, λ _. refl, λ h. absurd (invalid h))))
+            | inl allowed ↦
+                let v = ahead a u.0.end in
+                let d = flag (v.0.kind ≡ 103) (grind only (left)) in
+                (d.0, (λ bad. absurd (bad left), λ _.
+                    (u.0, u.1, u.2, λ h. absurd (h allowed), λ _. (v.0, v.1, v.2, d.1))))
+          ]
+    ]
+
+pub predict : (a : Parser) → (b : Bool) × Mapped a b
+predict a =
+    let t = ahead a a.token.end in
+    let sign = (t.0.kind ≡ 40) ⊎ (t.0.kind ≡ 41) in
+    let cases : sign ⊎ (t.0.kind ≡ 148) ⊎ (¬ sign × ¬ (t.0.kind ≡ 148)) = grind in
+    elim cases [
+      | inl hit ↦
+          let u = ahead a t.0.end in
+          let d = flag (u.0.kind ≡ 148) (grind only (hit)) in
+          (d.0, (t.0, t.1, t.2, (λ _. (u.0, u.1, u.2, d.1),
+              λ bad. absurd (grind only (bad, hit)), λ bad. absurd (bad hit))))
+      | inr (inl readonly) ↦
+          let u = ahead a t.0.end in
+          let d = key a u.0 in
+          (d.0, (t.0, t.1, t.2, (λ bad. absurd (grind only (bad, readonly)),
+              λ _. (u.0, u.1, u.2, d.1), λ _ bad. absurd (bad readonly))))
+      | inr (inr plain) ↦
+          let d = key a t.0 in
+          (d.0, (t.0, t.1, t.2, (λ h. absurd (plain.0 h), λ h. absurd (plain.1 h), λ _ _. d.1)))
+    ]
+
+pub modifier : (k : ℕ) (a : Parser) → State a → Answer cap (MappedModifier k) a
+modifier k a cur =
+    let sign = (a.token.kind ≡ 40) ⊎ (a.token.kind ≡ 41) in
+    let cases : sign ⊎ ¬ sign = grind only (cur.0.2) in
+    elim cases [
+      | inl hit ↦
+          let p = emit a.token.kind a in
+          let step = (frame.emit cap a.token.kind a p.0 cur p.1).0 in
+          let d = expect cap k p.0 (frame.state a p.0 cur step) in
+          (d.0, d.1, (λ _. (p.0, p.1, d.2), λ bad. absurd (bad hit)), frame.compose a p.0 d.0 step d.3)
+      | inr plain ↦
+          let d = take cap k a cur in
+          (d.0, Ok tt, (λ bad. absurd (plain bad), λ _. (d.1, refl)), d.2)
+    ]
+
+abbrev pub Parameter : Parser → Parser → Step → Type 0
+Parameter a b r = (d : MappedParameter a b r) × ((g : Goal) → Need (MappedParameterCalls d) g → Run g)
+
+pub parameter : (a : Parser) → Ready cap 3 a → Entries (cost cap 2 a) → Answer cap Parameter a
+parameter a cur evaluate =
+    bind a IdentifierName (name cap a cur.0)
+        (λ b e bad tail. (b, Err e, (bad-name bad, λ _ h. absurd h), tail))
+        (λ p id pre.
+            bind p (Expect 103) (expect cap 103 p (frame.state a p cur.0 pre))
+                (λ b e bad tail. (b, Err e, (missing-in id bad, λ _ h. absurd h), frame.compose a p b pre tail))
+                (λ q keyword step.
+                    let full = frame.compose a p q pre step in
+                    let ready : Ready cap 3 q = frame.after a q cur full (grind only (cur.1)) in
+                    bind q (Entry true) (evaluate true q ready (grind only ((full.3 refl).0)))
+                        (λ b e bad tail. (b, Err e, (constraint id keyword bad.1 refl, λ _ eq. rw eq bad.0),
+                            frame.compose a q b full tail))
+                        (λ x child done. (close (mark a) 169 x, Ok tt,
+                            (constraint id keyword child.1 refl, λ _ eq. rw eq child.0),
+                            frame.wrap cap 169 a x (mark a) (frame.compose a q x full done)))))

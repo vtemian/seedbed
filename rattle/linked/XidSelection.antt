@@ -1,0 +1,86 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Array.Array use Aeneas-Std-Array as Array
+from ml.Aeneas.Std.Array.ArraySlice use Array-to_slice, Array-val_to_slice
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use List as LeanList, ite, Nat-Ltᵖ, Nat-dec_lt
+use ml.Proofs.Lexical.Xid as certificate
+use ml.SeedbedPython.FunsPart023 as program
+from ml.Spec.Lexical.Names use Spec-table_ranges
+from Rattle.seedbed_python.specs.Names use Rows
+from Rattle.seedbed_python.specs.RangeSearch use code, words, view, rows
+from Rattle.seedbed_python.specs.Results use Agrees, Returns, transport, Word, word
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use cond, ltb
+from native.Decide use dec_lt
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Selection : (Word → Run code) → ℕ → Rows → Type 0
+Selection = Agrees code word view
+
+abbrev Plan : Type 0
+Plan = (op : Word → Run code) × (expected : ℕ → Rows) ×
+    ((c : Word) → Returns code view (op c) (expected (word c)))
+
+abbrev table : {n : Count} (a : Array (Word × Word) n) {rs : LeanList (ℕ × ℕ)} →
+    Spec-table_ranges {n = n} a ≡ rs → Plan
+table {n} a {rs} h =
+    let s = Array-to_slice ⦃cα = words⦄ {n = n} a in
+    let eq = ap (λ xs. rows (certificate.nat_ranges xs)) (Array-val_to_slice (Word × Word) words n a) ∙ ap rows h in
+    (λ _. returned ⦃cα = code⦄ s, λ _. rows rs, λ _. (s, refl, sym eq))
+
+abbrev branch : ℕ → Plan → Plan → Plan
+branch k a b =
+    let select = λ (c : Word). ite (Nat-Ltᵖ (word c) k) ⦃h = Nat-dec_lt (word c) k⦄ (a.0 c) (b.0 c) in
+    let choose = λ (n : ℕ). cond (ltb n k) (a.1 n) (b.1 n) in
+    (select, choose, λ c.
+        let n = word c in
+        let d = Nat-dec_lt n k in
+        let co = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+        elim (dec_lt n k) [
+          | yes h ↦
+              let r = a.2 c in
+              let eq : choose n ≡ a.1 n = grind only h in
+              (r.0, ite-eq_left (Nat-Ltᵖ n k) d (to_lt n k h) (Run code) co (a.0 c) (b.0 c) ∙ r.1,
+                  eq ∙ r.2)
+          | no bad ↦
+              let r = b.2 c in
+              let eq : choose n ≡ b.1 n = grind only bad in
+              (r.0, ite-eq_right (Nat-Ltᵖ n k) d (λ p. bad (from_lt n k p)) (Run code) co (a.0 c) (b.0 c) ∙ r.1,
+                  eq ∙ r.2)
+        ])
+
+abbrev initial : Plan
+initial =
+    branch 2947 (table program.xid_start_0 certificate.read-xid_start_0)
+    (branch 5984 (table program.xid_start_1 certificate.read-xid_start_1)
+    (branch 42240 (table program.xid_start_2 certificate.read-xid_start_2)
+    (branch 66464 (table program.xid_start_3 certificate.read-xid_start_3)
+    (branch 70583 (table program.xid_start_4 certificate.read-xid_start_4)
+    (branch 119977 (table program.xid_start_5 certificate.read-xid_start_5)
+        (table program.xid_start_6 certificate.read-xid_start_6))))))
+
+abbrev subsequent : Plan
+subsequent =
+    branch 2790 (table program.xid_continue_0 certificate.read-xid_continue_0)
+    (branch 3902 (table program.xid_continue_1 certificate.read-xid_continue_1)
+    (branch 8204 (table program.xid_continue_2 certificate.read-xid_continue_2)
+    (branch 64112 (table program.xid_continue_3 certificate.read-xid_continue_3)
+    (branch 68352 (table program.xid_continue_4 certificate.read-xid_continue_4)
+    (branch 72016 (table program.xid_continue_5 certificate.read-xid_continue_5)
+    (branch 119982 (table program.xid_continue_6 certificate.read-xid_continue_6)
+        (table program.xid_continue_7 certificate.read-xid_continue_7)))))))
+
+abbrev pub Start : ℕ → Rows → Type 0
+Start = Selection program.xid_start
+
+abbrev pub Continue : ℕ → Rows → Type 0
+Continue = Selection program.xid_continue
+
+pub xid_start_model : (x : ℕ) (rs : Rows) → rs ≡ initial.1 x → Start x rs
+xid_start_model = transport code word view program.xid_start initial.1 initial.2
+
+pub xid_continue_model : (x : ℕ) (rs : Rows) → rs ≡ subsequent.1 x → Continue x rs
+xid_continue_model = transport code word view program.xid_continue subsequent.1 subsequent.2

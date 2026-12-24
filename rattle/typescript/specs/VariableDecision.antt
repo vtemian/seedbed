@@ -1,0 +1,106 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
+mod VariableDecision (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Emit, issue
+from Rattle.seedbed_typescript.specs.TokenDomain use after
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.VariableRules cap use Omitted, Prefix, begin, append, Start, End, Intro, Head, Definite
+from Rattle.seedbed_typescript.specs.ListAgreement cap use variables-end
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.CompilerLists as lists
+
+abbrev pub Missing : Parser → Type 0
+Missing a =
+    let t = doc.ahead a a.token.end in
+    let u = doc.ahead a t.0.end in
+    ts.OmitVariables a.token.kind a.generator a.in_async t.0.kind u.0.kind
+
+pub omitted : {a : Parser} {answer : Bool} → (Omitted a answer ↔ ((answer ≡ true) ↔ Missing a))
+omitted {a} =
+    let t = doc.ahead a a.token.end in
+    let u = doc.ahead a t.0.end in
+    let names : ContextName a t.0.kind ↔ ts.Name a.generator a.in_async t.0.kind =
+        grind only ((doc.bounds t.2.1).3) in
+    (λ d.
+        let cases : (a.token.kind ≡ 165) ⊎ ¬ (a.token.kind ≡ 165) = grind in
+        elim cases [
+          | inr absent ↦ grind only (absent, d.0 absent)
+          | inl of ↦
+              let x = d.1 of in
+              let eq = (t.3 x.0 x.1 x.2).0 in
+              let choices : ContextName a x.0.kind ⊎ ¬ (ContextName a x.0.kind) = grind in
+              elim choices [
+                | inr absent ↦ grind only (names, eq, absent, x.3 absent)
+                | inl valid ↦
+                    let y = x.4 valid in
+                    let same = (u.3 y.0 y.1 (rw eq y.2)).0 in
+                    grind only (of, eq, names, valid, same, y.3)
+              ]
+        ],
+     λ h. (λ absent. grind only (absent, h), λ of.
+        (t.0, t.1, t.2, λ absent. grind only (names, absent, h), λ valid.
+            (u.0, u.1, u.2, grind only (of, valid, h, names)))))
+
+pub bound : {loop : Bool} {a p : Parser} → Prefix loop a p → p.token.kind ≤ 166
+bound (begin intro _ eq) = grind only (after {a = intro.0} intro.4, eq)
+bound (append {x = x} _ _ sep _) = (after {a = x} sep.1).0
+
+pub choose : {loop : Bool} {a p : Parser} → Prefix loop a p →
+    (Start p ↔ ts.VariableItem p.token.kind) ×
+    (¬ (Start p) → (End p ↔ lists.StopVariableDeclarations p.token.kind p.line))
+choose {p = p} d = (grind only (bound d), variables-end p)
+
+abbrev pub Lead : Parser → Parser → Type 0
+Lead a x =
+    (p : Parser) × ts.VariableHead a.token.kind ×
+    ((ts.AwaitHead a.token.kind × (Skip a p × ts.UsingHead p.token.kind)) ⊎
+     (¬ (ts.AwaitHead a.token.kind) × p ≡ a)) × Skip p x
+
+pub head : {a : Parser} → (Head a ↔ ts.VariableHead a.token.kind)
+head = grind
+
+pub lead : {a x : Parser} → (Intro a x ↔ Lead a x)
+lead {a} =
+    (λ h.
+        let cases : ts.AwaitHead a.token.kind ⊎ ¬ (ts.AwaitHead a.token.kind) = grind in
+        (h.0, (head {a = a}).0 h.1, elim cases [
+          | inl k ↦ inl (k, h.2 k)
+          | inr k ↦ inr (k, h.3 k)
+        ], h.4),
+     λ h. (h.0, (head {a = a}).1 h.1,
+        λ k. elim h.2 [ | inl d ↦ d.1 | inr d ↦ absurd (d.0 k) ],
+        λ k. elim h.2 [ | inl d ↦ absurd (k d.0) | inr d ↦ d.1 ], h.3))
+
+abbrev pub Marker : Bool → Parser → Parser → Parser → Type 0
+Marker allow a p q =
+    let take = ts.DefiniteAssignment allow a.token.kind p.token.kind p.line in
+    (take → Emit p.token.kind p q) × (¬ take → q ≡ p)
+
+retag : {p q : Parser} {k l : ℕ} → k ≡ l → Emit k p q → Emit l p q
+retag eq d = rw (← eq) d
+
+pub marker : {allow : Bool} {a p q : Parser} → (Definite allow a p q ↔ Marker allow a p q)
+marker {p = p} {q} =
+    (λ d. (λ h. retag {p = p} {q = q} {k = 54} {l = p.token.kind} (grind only (h)) ((d.0 (grind only (h))).0 h.2), λ miss.
+        let cases : (p.token.kind ≡ 54) ⊎ ¬ (p.token.kind ≡ 54) = grind in
+        elim cases [
+          | inl k ↦ d.1 (grind only (miss, k))
+          | inr n ↦ grind only (d, n)
+        ]),
+     λ h. (λ active. (λ k. retag {p = p} {q = q} k (h.0 (grind only (active, k))),
+          λ k. h.1 (grind only (k))), λ absent. h.1 (grind only (absent))))
+
+abbrev pub Error : Parser → Diagnostic → Type 0
+Error p e = (code : ℕ) × ts.VariableError p.token.kind code × e ≡ issue p.token code
+
+pub error : {p : Parser} {e : Diagnostic} → ¬ (Start p) →
+    (((83 ≤ p.token.kind × p.token.kind ≤ 118) → e ≡ issue p.token 1389) ×
+     (¬ (83 ≤ p.token.kind × p.token.kind ≤ 118) → e ≡ issue p.token 1134) ↔ Error p e)
+error {p} bad =
+    let word = 83 ≤ p.token.kind × p.token.kind ≤ 118 in
+    let cases : word ⊎ ¬ word = grind in
+    (λ d. elim cases [
+       | inl k ↦ (1389, grind only (k), d.0 k)
+       | inr n ↦ (1134, grind only (n, bad), d.1 n)
+     ], λ d. (λ k. grind only (d.1, d.2, k), λ n. grind only (d.1, d.2, n, bad)))

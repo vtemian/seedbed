@@ -1,0 +1,183 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, ◌+◌, cond, eqb, inl, inr, refl,
+    ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod JsxHeadDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use enter, Expect, issue, mark, close
+from Rattle.seedbed_typescript.specs.Roots use Jsx
+from Rattle.seedbed_typescript.specs.JsxTokens use TagName, Recoverable, OpenEnd, ArgumentError, unclosed, leave
+from Rattle.seedbed_typescript.specs.JsxRules cap use
+    Start, Named, Head, fragment, named, HeadCalls, TagArguments, angle, bad-tag, bad-types, bad-attributes, self-closing
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, jsx-element
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind, expect, fail
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use Element
+from Rattle.seedbed_typescript.specs.JsxStringDriver use stop
+use Rattle.seedbed_typescript.specs.JsxOpeningError as opening
+from Rattle.seedbed_typescript.specs.JsxNameDriver cap use total as tag
+use Rattle.seedbed_typescript.specs.TypeArgumentDriver cap as args
+use Rattle.seedbed_typescript.specs.JsxAttributeDriver cap as attrs
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+argument : (loc : ℕ) (p : Parser) (err : Diagnostic) → ¬ (err.code ≡ 2321) →
+    (e : Diagnostic) × ArgumentError loc p err e × ¬ (e.code ≡ 2321)
+argument loc p err clear =
+    let k = p.token.kind in
+    let probe = Recoverable err.code k in
+    let cases : probe ⊎ ¬ probe = grind only (clear) in
+    elim cases [
+      | inr miss ↦ (err, (λ _. refl, λ bad. absurd (miss bad)), clear)
+      | inl hit ↦
+          let d = nth p 1 in
+          let u = nth p 2 in
+          let v = nth p 3 in
+          let finish-tag = OpenEnd k d.0 u.0 v.0 in
+          let choice : finish-tag ⊎ ¬ finish-tag = grind only (hit) in
+          elim choice [
+            | inr miss ↦ (err, (λ _. refl, λ _. (d.0, u.0, v.0, d.1, u.1, v.1, λ _. refl, λ bad. absurd (miss bad))), clear)
+            | inl ok ↦
+                let t = stop p.source.now p.token.end 60 in
+                let e = cond (eqb t.0 (length p.source.now)) (unclosed loc false) err in
+                (e, (λ bad. absurd (bad hit),
+                    λ _. (d.0, u.0, v.0, d.1, u.1, v.1, λ bad. absurd (bad ok), λ _. (t.0, t.1, refl))), grind only (clear))
+          ]
+    ]
+
+pub failure : (a b : Parser) (e : Diagnostic) → a.depth < cap →
+    Done cap (enter a) b (Err e) → Run (jsx-element a b (Err e)) → Element a
+failure a b e lt step run =
+    (b, Err e, run, (frame.nested cap a b (Err e) lt step).0, λ ok. absurd (grind only (ok)))
+
+restore : (a b c : Parser) → b ≡ c → Done cap a c (Ok tt) → Done cap a b (Ok tt)
+restore _ _ _ eq step = rw eq step
+
+pub success : (a p : Parser) (k : ℕ) → a.depth < cap → Jsx k → Done cap (enter a) p (Ok tt) →
+    Run (jsx-element a (leave (close (mark a) k p)) (Ok tt)) → Element a
+success a p k lt kind step run =
+    let y = close (mark a) k p in
+    let row = frame.append cap (mark a) k p in
+    let full = frame.wrap cap k (enter a) p (mark a) step in
+    let out = frame.nested cap a y (Ok tt) lt full in
+    let eq : leave y ≡ frame.leave a y (Ok tt) = grind only ((step.3 refl).0) in
+    (leave y, Ok tt, run, restore a (leave y) (frame.leave a y (Ok tt)) eq out.0, λ _. (grind only (step.0.2, row.2), row.1.0, rw row.1.1 kind))
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = attrs.Inputs n × Entries n
+
+abbrev pub Open : Parser → Type 0
+Open a = (f : Bool) × (i j loc : ℕ) × (p : Parser) × (h : Head a f i j loc p) ×
+    ((g : Goal) → Need (HeadCalls h) g → Run g) × Done cap (enter a) p (Ok tt) × Ready cap 6 p
+
+abbrev Next : Parser → Type 0
+Next a = Element a ⊎ Open a
+
+pub below : (a p : Parser) → a.depth < cap → Done cap (enter a) p (Ok tt) →
+    Inputs (cost cap 0 a) → attrs.Inputs (cost cap 3 p)
+below a p lt pre d = attrs.narrow (cost cap 0 a) (cost cap 3 p) (grind only (lt, (pre.3 refl).0)) d.0
+
+diagnose : (loc : ℕ) (b : Parser) (e : Diagnostic) → (answer : Diagnostic) × opening.Diagnosis loc b e answer
+diagnose loc b e =
+    let cases : opening.Probe b e ⊎ ¬ (opening.Probe b e) = grind in
+    elim cases [
+      | inr n ↦ (e, (λ h. absurd (n h.0), λ _. refl))
+      | inl h ↦
+          let s = b.source.now in
+          let start = b.token.end + 1 in
+          let gt = stop s start 62 in
+          let slash = stop s start 47 in
+          let lt = stop s start 60 in
+          let found = opening.recognize s start gt.0 slash.0 lt.0 (grind only (h)) gt.1 slash.1 lt.1 in
+          let test = gt.0 < slash.0 × lt.0 ≡ length s in
+          let split : test ⊎ ¬ test = grind in
+          elim split [
+            | inl ok ↦ (unclosed loc false, (λ _. refl, λ bad. absurd (bad (h, found.0 ok))))
+            | inr miss ↦ (e, (λ bad. absurd (miss (found.1 bad.1)), λ _. refl))
+          ]
+    ]
+
+attributes : (a x : Parser) (i j loc : ℕ) → a.depth < cap → (name : Named a i j loc x) →
+    ((g : Goal) → Need (TagArguments name.1 x) g → Run g) → Done cap (enter a) x (Ok tt) →
+    Ready cap 6 x → Inputs (cost cap 0 a) → Next a
+attributes a x i j loc lt name calls pre cur inputs =
+    bind x attrs.ListRule (attrs.total x cur (below a x lt pre inputs))
+        (λ b e bad tail.
+            let fixed = diagnose loc b e in
+            let full = frame.compose (enter a) x b pre tail in
+            let clear : ¬ (fixed.0.code ≡ 2321) = λ limit. full.2 ((opening.depth {p = b} fixed.1).0 limit) in
+            inl (failure a b fixed.0 lt (full.0, full.1, clear, λ ok. absurd (grind only (ok)))
+                (node (bad-attributes name bad.0 fixed.1) (λ g h. elim h [ | inl l ↦ calls g l | inr r ↦ bad.1 g r ]))))
+        (λ p d tail.
+            let step = frame.compose (enter a) x p pre tail in
+            let ready : Ready cap 6 p = frame.after x p cur tail (grind only (lt)) in
+            let cases : (p.token.kind ≡ 44) ⊎ ¬ (p.token.kind ≡ 44) = grind only (lt) in
+            elim cases [
+              | inr miss ↦ inr (false, i, j, loc, p, named name refl d.0 miss,
+                  λ g h. elim h [ | inl l ↦ calls g l | inr r ↦ d.1 g r ], step, ready)
+              | inl slash ↦
+                  let q = skip p in
+                  let move = frame.skip cap p q.0 ready.0 q.1 in
+                  let mid = frame.compose (enter a) p q.0 step move in
+                  bind q.0 (Expect 32) (expect cap 32 q.0 (frame.state p q.0 ready.0 move))
+                      (λ b e bad last. inl (failure a b e lt (frame.compose (enter a) q.0 b mid last)
+                          (node (self-closing name d.0 (slash, q.1) bad refl)
+                              (λ g h. elim h [ | inl l ↦ calls g l | inr r ↦ d.1 g r ]))))
+                      (λ b hit last. inl (success a b 286 lt (grind only (slash))
+                          (frame.compose (enter a) q.0 b mid last)
+                          (node (self-closing name d.0 (slash, q.1) hit refl)
+                              (λ g h. elim h [ | inl l ↦ calls g l | inr r ↦ d.1 g r ]))))
+            ])
+
+named-tag : (a p y : Parser) → Start a p → ¬ (p.token.kind ≡ 32) → TagName true p y (Ok tt) →
+    Done cap (enter a) y (Ok tt) → Ready cap 6 y → Inputs (cost cap 0 a) → Next a
+named-tag a p y start regular key pre cur inputs =
+    let cases : (y.token.kind ≡ 30) ⊎ ¬ (y.token.kind ≡ 30) = grind only (regular) in
+    let i = length p.nodes in
+    let j = length y.nodes in
+    let loc = p.token.start in
+    elim cases [
+      | inr miss ↦ attributes a y i j loc start.0
+          (p, y, start, regular, refl, refl, key, refl, λ bad. absurd (miss bad), λ _. refl)
+          (λ _ h. absurd (miss h.0)) pre cur inputs
+      | inl left ↦
+          let small : Entries (cost cap 2 y) = λ mode q r lt.
+              inputs.1 mode q r (grind only (lt, start.0, (pre.3 refl).0)) in
+          bind y args.ListRule (args.total y (cur.0, grind only (cur.1)) small)
+              (λ b err bad step.
+                  let e = argument loc b err step.2 in
+                  let full = frame.compose (enter a) y b pre step in
+                  inl (failure a b e.0 start.0 (full.0, full.1, e.2, λ ok. absurd (grind only (ok)))
+                      (node (bad-types start regular key left (project bad) e.1) (λ _ h. rw h bad))))
+              (λ x d step. attributes a x i j loc start.0
+                  (p, y, start, regular, refl, refl, key, refl, λ _. project d, λ bad. absurd (bad left))
+                  (λ _ h. rw h.1 d) (frame.compose (enter a) y x pre step)
+                  (frame.after y x cur step (grind only (left))) inputs)
+    ]
+
+pub total : (a : Parser) → Ready cap 2 a → Inputs (cost cap 0 a) → Next a
+total a cur inputs =
+    let lt = descend {p = a} cur (grind only (cur.1)) in
+    let cases : (a.token.kind ≡ 30) ⊎ ¬ (a.token.kind ≡ 30) = grind only (lt) in
+    elim cases [
+      | inr miss ↦ inl (failure a (enter a) (issue a.token 1005) lt
+          (fail cap 1005 (enter a) cur.0 (grind only (lt)))
+          (node (angle lt (miss, (refl, refl))) (λ _ h. absurd h)))
+      | inl left ↦
+          let d = advance (enter a) (cur.0, grind only (cur.1)) (grind only (left)) in
+          let p = d.0 in
+          let start : Start a p = (lt, (left, d.1)) in
+          let choice : (p.token.kind ≡ 32) ⊎ ¬ (p.token.kind ≡ 32) = grind only (lt) in
+          elim choice [
+            | inl right ↦ inr (true, length p.nodes, length p.nodes, p.token.start, p,
+                fragment start right refl refl refl refl, λ _ h. absurd h, d.2, d.3)
+            | inr regular ↦
+                bind p (TagName true) (tag true p d.3.0)
+                    (λ b e bad tail. inl (failure a b e lt (frame.compose (enter a) p b d.2 tail)
+                        (node (bad-tag start regular bad) (λ _ h. absurd h))))
+                    (λ y key tail. named-tag a p y start regular key (frame.compose (enter a) p y d.2 tail)
+                        (frame.after p y d.3 tail (grind only (lt))) inputs)
+          ]
+    ]

@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, None, Some, inl, inr, refl, ◌||◌, ◌≡◌
+mod ArrowChoiceProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Goal, Need
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
+from Rattle.seedbed_typescript.specs.ArrowChoice cap use ResultOfChoice, Outcome, Choice, Required, miss, failure, attempt
+
+abbrev pub Plan : Bool → Bool → Parser → Parser → ResultOfChoice → Type 0
+Plan allow mode a b r = (d : Choice allow a b r) × ((g : Goal) → Need (Required d) g → Evidence mode g)
+
+same : {allow : Bool} {h : ArrowHead} {a x b c : Parser} {r : Step} {s t : ResultOfChoice} →
+    Outcome allow h a x r b s → Outcome allow h a x r c t → b ≡ c × s ≡ t
+same (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+same (inr l) (inr u) = grind only (l.1, l.2, u.1, u.2)
+same (inl l) (inr u) = absurd (u.0 l.0)
+same (inr l) (inl u) = absurd (l.0 u.0)
+
+pub agree : {allow : Bool} {a b c : Parser} {r s : ResultOfChoice} →
+    Plan allow true a b r → Plan allow false a c s → b ≡ c × r ≡ s
+agree (miss _, _) (miss _, _) = (refl, refl)
+agree (miss _, l) (failure {b} {e} _, u) = absurd (grind only (l _ refl b (Err e) (u _ refl)))
+agree (miss _, l) (attempt {q} {h = h} _ _, u) = absurd (grind only (l _ refl q (Ok (Some h)) (u _ (inl refl))))
+agree {a = a} (failure _, l) (miss _, u) = absurd (grind only (l _ refl a (Ok None) (u _ refl)))
+agree (failure _, l) (failure {b} {e} _, u) = grind only (l _ refl b (Err e) (u _ refl))
+agree (failure _, l) (attempt {q} {h = h} _ _, u) = absurd (grind only (l _ refl q (Ok (Some h)) (u _ (inl refl))))
+agree {a = a} (attempt _ _, l) (miss _, u) = absurd (grind only (l _ (inl refl) a (Ok None) (u _ refl)))
+agree (attempt _ _, l) (failure {b} {e} _, u) = absurd (grind only (l _ (inl refl) b (Err e) (u _ refl)))
+agree {allow} {a} {b} {c} {r} {s}
+    (attempt {q} {x} {h = h} {r = v} _ d, l) (attempt {q = p} {x = y} {h = k} {r = w} _ f, u) =
+    let eq = l _ (inl refl) p (Ok (Some k)) (u _ (inl refl)) in
+    let flags : h ≡ k = grind only (eq.1) in
+    let child = l _ (inr refl) y w (rw (eq.0, flags) (u _ (inr refl))) in
+    same {allow = allow} {h = h} {a = a} {x = x} {b = b} {c = c} {r = v} {s = r} {t = s}
+        d (rw (flags, child.0, child.1) f)

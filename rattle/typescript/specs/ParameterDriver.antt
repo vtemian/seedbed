@@ -1,0 +1,159 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ParameterDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue
+from Rattle.seedbed_typescript.specs.Goals use target
+from Rattle.seedbed_typescript.specs.ParameterRules cap use
+    Named, modifier-error, modified-this, this-error, this-parameter, forbidden, target-error,
+    annotation-error, default-error, named
+from Rattle.seedbed_typescript.specs.ModifierRules cap use Receiver, Rest, decorator-input, parameter-resume
+from Rattle.seedbed_typescript.specs.BindingRules cap use Target
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, parameter, modifiers, destructure, annotation
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Annotated, Entries, annotate
+from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.ModifierDriver cap as scan
+use Rattle.seedbed_typescript.specs.BindingDriver cap as bindings
+use Rattle.seedbed_typescript.specs.BindingElementDriver cap as elements
+use Rattle.seedbed_typescript.specs.PropertyDriver cap as property
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = Below n × Entries n × Chains n
+
+pub narrow : (n m : ℕ) → m ≤ n → Inputs n → Inputs m
+narrow n m le d =
+    (λ p cur lt. d.0 p cur (grind only (lt, le)),
+     λ mode p cur lt. d.1 mode p cur (grind only (lt, le)),
+     λ ctor heritage deco p cur lt. d.2 ctor heritage deco p cur (grind only (lt, le)))
+
+abbrev pub Answer : Bool → Parser → Type 0
+Answer mode a = (b : Parser) × (r : Step) × Run (parameter mode a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Root (mark a) 170 b)
+
+receiver : (mode : Bool) (a q : Parser) → (head : Receiver a q) → Run (modifiers false (decorator-input a) head.0.0 (Ok head.0.1.0)) →
+    Ready cap 1 a → Done cap a q (Ok tt) → Inputs (cost cap 3 a) → Answer mode a
+receiver mode a q head mods cur pre inputs =
+    let same = length a.nodes ≡ length q.nodes in
+    let cases : same ⊎ ¬ same = grind only (cur.1) in
+    elim cases [
+      | inr diff ↦
+          (q, Err record { code = 1433; offset = a.end }, node (modified-this head diff refl) (λ _ h. rw h mods),
+              (pre.0, pre.1, grind only (cur.1), λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+      | inl eq ↦
+          let x = emit 80 q in
+          let step = (frame.emit cap 80 q x.0 (frame.state a q cur.0 pre) x.1).0 in
+          let left = frame.compose a q x.0 pre step in
+          let ready : Ready cap 0 x.0 = frame.after a x.0 cur left (grind only (cur.1)) in
+          let types = (narrow (cost cap 3 a) (cost cap 2 x.0) (grind only ((left.3 refl).0)) inputs).1 in
+          bind x.0 (Annotated mode false) (annotate mode x.0 ready types)
+              (λ b e bad done.
+                  (b, Err e, node (this-error head eq x.1 (project bad.0))
+                      (λ _ h. elim h [ | inl l ↦ rw l mods | inr r ↦ rw r bad.0 ]),
+                      frame.compose a x.0 b left done, λ ok. absurd (grind only (ok))))
+              (λ y d done.
+                  (close (mark a) 170 y, Ok tt, node (this-parameter head eq x.1 (project d.0) refl)
+                      (λ _ h. elim h [ | inl l ↦ rw l mods | inr r ↦ rw r d.0 ]),
+                      frame.wrap cap 170 a y (mark a) (frame.compose a x.0 y left done),
+                      λ _. (frame.append cap (mark a) 170 y).1))
+    ]
+
+finish : (mode : Bool) (a y z : Parser) → (name : Named a y) →
+    Run (modifiers false (decorator-input a) name.2.1.0 (Ok name.2.1.1.0)) → Run (destructure target name.0 name.1 (Ok tt)) →
+    Run (annotation mode false y z (Ok tt)) → Ready cap 1 a → Done cap a z (Ok tt) →
+    Inputs (cost cap 3 a) → Answer mode a
+finish mode a y z name mods child ann cur pre inputs =
+    let ready : Ready cap 0 z = frame.after a z cur pre (grind only (cur.1)) in
+    let below = (narrow (cost cap 3 a) (cost cap 1 z) (grind only ((pre.3 refl).0)) inputs).0 in
+    bind z property.Initial (property.initializer z ready below)
+        (λ b e bad done.
+            let run : Run (parameter mode a b (Err e)) = node (default-error name (project ann) (project bad))
+                (λ _ h. elim h [
+                  | inl eq ↦ rw eq mods
+                  | inr (inl eq) ↦ rw eq child
+                  | inr (inr (inl eq)) ↦ rw eq ann
+                  | inr (inr (inr eq)) ↦ rw eq bad
+                ]) in
+            (b, Err e, run, frame.compose a z b pre done, λ ok. absurd (grind only (ok))))
+        (λ u d done.
+            let b = close (mark a) 170 u in
+            let run : Run (parameter mode a b (Ok tt)) = node (named name (project ann) (project d) refl)
+                (λ _ h. elim h [
+                  | inl eq ↦ rw eq mods
+                  | inr (inl eq) ↦ rw eq child
+                  | inr (inr (inl eq)) ↦ rw eq ann
+                  | inr (inr (inr eq)) ↦ rw eq d
+                ]) in
+            (b, Ok tt, run, frame.wrap cap 170 a u (mark a) (frame.compose a z u pre done),
+                λ _. (frame.append cap (mark a) 170 u).1))
+
+typed : (mode : Bool) (a y : Parser) → (name : Named a y) →
+    Run (modifiers false (decorator-input a) name.2.1.0 (Ok name.2.1.1.0)) → Run (destructure target name.0 name.1 (Ok tt)) →
+    Ready cap 1 a → Done cap a y (Ok tt) → Inputs (cost cap 3 a) → Answer mode a
+typed mode a y name mods child cur pre inputs =
+    let ready : Ready cap 0 y = frame.after a y cur pre (grind only (cur.1)) in
+    let types = (narrow (cost cap 3 a) (cost cap 2 y) (grind only ((pre.3 refl).0)) inputs).1 in
+    bind y (Annotated mode false) (annotate mode y ready types)
+        (λ b e bad done.
+            (b, Err e, node (annotation-error name (project bad.0))
+                (λ _ h. elim h [
+                  | inl eq ↦ rw eq mods
+                  | inr (inl eq) ↦ rw eq child
+                  | inr (inr eq) ↦ rw eq bad.0
+                ]), frame.compose a y b pre done, λ ok. absurd (grind only (ok))))
+        (λ z d done. finish mode a y z name mods child d.0 cur (frame.compose a y z pre done) inputs)
+
+rest : (mode : Bool) (a p : Parser) → (start : Rest a p) → Run (modifiers false (decorator-input a) start.1.0 (Ok start.1.1.0)) →
+    Ready cap 1 a → Done cap a p (Ok tt) → Inputs (cost cap 3 a) → Answer mode a
+rest mode a p start mods cur pre inputs =
+    let k = p.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    let ready : Ready cap 1 p = frame.after a p cur pre (grind only (cur.1)) in
+    let cases : (k ≡ 81) ⊎ reserved ⊎ (¬ (k ≡ 81) × ¬ reserved) = grind only (cur.1) in
+    elim cases [
+      | inl priv ↦
+          let bad = token.fail cap 18009 p ready.0 (grind only (priv)) in
+          (p, Err (issue p.token 18009), node (forbidden start (inl (priv, (refl, refl)))) (λ _ h. rw h mods),
+              frame.compose a p p pre bad, λ ok. absurd (grind only (ok)))
+      | inr (inl word) ↦
+          let bad = token.fail cap 1359 p ready.0 (grind only (word)) in
+          (p, Err (issue p.token 1359), node (forbidden start (inr (word.0, word.1, (refl, refl)))) (λ _ h. rw h mods),
+              frame.compose a p p pre bad, λ ok. absurd (grind only (ok)))
+      | inr (inr good) ↦
+          let below = (narrow (cost cap 3 a) (cost cap 0 p) (grind only ((pre.3 refl).0)) inputs).0 in
+          bind p elements.Target (bindings.total p ready below)
+              (λ b e bad done.
+                  let tgt : Target p b (Err e) =
+                      (good.0, good.1, project bad.0, bad.2, λ plain. (bad.1 plain).2 good.0 good.1) in
+                  (b, Err e, node (target-error start tgt) (λ _ h. elim h [ | inl l ↦ rw l mods | inr r ↦ rw r bad.0 ]),
+                      frame.compose a p b pre done, λ ok. absurd (grind only (ok))))
+              (λ x d done.
+                  let tgt : Target p x (Ok tt) = (good.0, good.1, project d.0, d.2, λ plain. (d.1 plain).2 good.0 good.1) in
+                  let y = token.take cap 58 x (frame.state p x ready.0 done) in
+                  typed mode a y.0 (p, x, start, tgt, y.1) mods d.0 cur
+                      (frame.compose a x y.0 (frame.compose a p x pre done) y.2) inputs)
+    ]
+
+scanned : (mode : Bool) (a : Parser) → Ready cap 1 a → Inputs (cost cap 3 a) → scan.ListAnswer false (decorator-input a) → Answer mode a
+scanned mode a cur inputs (b, Err e, bad, done) =
+    (b, Err e, node (modifier-error (project bad)) (λ _ h. rw h bad), done, λ ok. absurd (grind only (ok)))
+scanned mode a cur inputs (raw, Ok async, mods, pre) =
+    let q = parameter-resume a raw in
+    let cases : (q.token.kind ≡ 110) ⊎ ¬ (q.token.kind ≡ 110) = grind only (cur.1) in
+    elim cases [
+      | inl kw ↦ receiver mode a q ((raw, (async, project mods), refl), kw) mods cur pre inputs
+      | inr other ↦
+          let p = token.take cap 26 q (frame.state a q cur.0 pre) in
+          rest mode a p.0 (q, (raw, (async, project mods), refl), other, p.1) mods cur (frame.compose a q p.0 pre p.2) inputs
+    ]
+
+pub total : (mode : Bool) (a : Parser) → Ready cap 1 a → Inputs (cost cap 3 a) → Answer mode a
+total mode a cur inputs =
+    let chain = (narrow (cost cap 3 a) (cost cap 1 a) (grind only (cur.1)) inputs).2 in
+    scanned mode a cur inputs (scan.listed false (decorator-input a) (scan.total false (decorator-input a) cur chain))

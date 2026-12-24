@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 from check_grammar import GRAMMAR, PARSER, ROOT, read_rules, required
 
@@ -22,7 +23,10 @@ WRAPPERS = {
     "()": "from_lookahead",
     "Operator": "from_operator",
 }
-SIGNATURE = re.compile(r"fn parse_(\w+)\(\s*_?source: &\[u8\],\s*_?state: &mut Parser,\s*_?pos: usize,\s*_?budget: usize,\s*\) -> Step<(.*)> \{")
+SIGNATURE = re.compile(
+    r"fn parse_(\w+)\(\s*_?source: &\[u8\],\s*_?state: &mut Parser,"
+    r"\s*_?pos: usize,\s*_?budget: usize,\s*\) -> Step<(.+?)>\s*(?:\{|ensures\b)"
+)
 
 
 def camel(name: str) -> str:
@@ -34,10 +38,10 @@ def variant_name(name: str) -> str:
     return f"{text}Rule" if text in LEAN_NAMES else text
 
 
-def read_functions() -> dict[str, tuple[str, str]]:
+def read_functions(target: Path) -> dict[str, tuple[str, str]]:
     found: dict[str, tuple[str, str]] = {}
-    for path in sorted((PARSER / "parser").glob("*.rs")):
-        if path == TARGET:
+    for path in sorted(target.parent.glob(f"*{target.suffix}")):
+        if path == target:
             continue
         for match in SIGNATURE.finditer(path.read_text()):
             found[match.group(1)] = (path.stem, match.group(2))
@@ -102,21 +106,23 @@ def format_rust(text: str) -> str:
     return done.stdout
 
 
-def main() -> int:
+def generate(target: Path) -> str:
     wanted = [rule.name for rule in required(read_rules(GRAMMAR / "python.gram"))]
-    functions = read_functions()
+    functions = read_functions(target)
     missing = [name for name in wanted if name not in functions]
     if missing:
-        print("no parse function for: " + ", ".join(missing))
-        return 1
+        raise SystemExit("no parse function for: " + ", ".join(missing))
     unknown = [name for name in wanted if functions[name][1] not in WRAPPERS]
     if unknown:
-        print("no result wrapper for: " + ", ".join(unknown))
-        return 1
+        raise SystemExit("no result wrapper for: " + ", ".join(unknown))
     grouped: dict[str, list[str]] = {}
     for name in wanted:
         grouped.setdefault(functions[name][0], []).append(name)
-    TARGET.write_text(format_rust(render(grouped, functions)))
+    return format_rust(render(grouped, functions))
+
+
+def main() -> int:
+    TARGET.write_text(generate(TARGET))
     return 0
 
 

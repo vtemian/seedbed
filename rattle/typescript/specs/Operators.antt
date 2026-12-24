@@ -1,0 +1,29 @@
+from RattleGenerated.Prelude use
+    Bool, cond, eqb, true, ℕ, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌
+
+abbrev pub relational : ℕ → Bool
+relational k =
+    eqb k 30 || eqb k 32 || eqb k 33 || eqb k 34 ||
+    eqb k 103 || eqb k 104 || eqb k 130 || eqb k 152
+
+abbrev pub precedence : ℕ → ℕ
+precedence k =
+    cond (eqb k 57 || eqb k 61) 1
+    (cond (eqb k 56) 2
+    (cond (eqb k 52) 3
+    (cond (eqb k 53) 4
+    (cond (eqb k 51) 5
+    (cond (eqb k 35 || eqb k 36 || eqb k 37 || eqb k 38) 6
+    (cond (relational k) 7
+    (cond (eqb k 48 || eqb k 49 || eqb k 50) 8
+    (cond (eqb k 40 || eqb k 41) 9
+    (cond (eqb k 42 || eqb k 44 || eqb k 45) 10
+    (cond (eqb k 43) 11 0))))))))))
+
+abbrev pub RightOperand : ℕ → ℕ → ℕ → Type 0
+RightOperand k rank other = (rank < other) ⊎ ((rank ≡ other) × (k ≡ 43))
+
+abbrev pub Continues : ℕ → ℕ → ℕ → Bool → Bool → Type 0
+Continues k rank minimum no_in line =
+    0 < rank × minimum ≤ rank × (no_in ≡ true → ¬ (k ≡ 103)) ×
+    (line ≡ true → ¬ (k ≡ 130) × ¬ (k ≡ 152))

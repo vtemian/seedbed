@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod VariableGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, take
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use variables, binding-variable, destructure, target, annotation, initialize
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, identity, compose
+from Rattle.seedbed_typescript.specs.Prediction use Pattern
+use Rattle.seedbed_typescript.specs.VariableRules as v
+
+pub variable : {cap : ℕ} {allow : Bool} {a b : Parser} {r : Step} → GoalStep cap (binding-variable allow a b r)
+variable {r = Err _} _ _ = tt
+variable {allow = allow} {a} {r = Ok _} (v.declared {q} {x} {y} d _ _ end) next =
+    let name = next (destructure target a d.0 (Ok tt)) (inl refl) in
+    let permit = allow ≡ true × ¬ (Pattern a) × d.0.line ≡ false in
+    let cases : permit ⊎ ¬ permit = grind in
+    let suffix : Grows d.0 q = elim cases [
+      | inl h ↦ take 54 d.0 q (d.3.0 h)
+      | inr h ↦ rw (d.3.1 h) identity
+    ] in
+    let ty = next (annotation true false q x (Ok tt)) (inr (inl refl)) in
+    let init = next (initialize x y (Ok tt)) (inr (inr refl)) in
+    root {a = a} {b = y} {k = 261} (compose (compose name suffix) (compose ty init)) end
+
+intro : (cap : ℕ) (a x : Parser) → v.Intro cap a x → Grows a x
+intro _ a x d =
+    let cases : (a.token.kind ≡ 135) ⊎ ¬ (a.token.kind ≡ 135) = grind in
+    let await : Grows a d.0 = elim cases [
+      | inl h ↦ skip a d.0 (d.2 h).0
+      | inr h ↦ rw (d.3 h) identity
+    ] in
+    compose await (skip d.0 x d.4)
+
+prefix : {cap : ℕ} {loop : Bool} {a b : Parser} → (d : v.Prefix cap loop a b) →
+    All (v.VariableSteps cap d) → Grows a b
+prefix {cap} {a = a} (v.begin {x} d _ eq) _ = rw eq (intro cap a x d)
+prefix {loop = loop} {b = b} (v.append {p} {x} pre _ sep _) next =
+    let lead = prefix pre (λ g n. next g (inl n)) in
+    let item = next (binding-variable (cond loop false true) p x (Ok tt)) (inr refl) in
+    compose (compose lead item) (skip x b sep.1)
+
+pub list : {cap : ℕ} {loop : Bool} {a b : Parser} {r : Step} → GoalStep cap (variables loop a b r)
+list {r = Err _} _ _ = tt
+list {cap} {a = a} {r = Ok _} (v.empty {x} d _ eq) _ = root {a = a} {b = x} {k = 262} (intro cap a x d) eq
+list {a = a} {r = Ok _} (v.stopped {p} pre _ _ end) next =
+    root {a = a} {b = record p { no_in = a.no_in }} {k = 262} (prefix pre next) end
+list {loop = loop} {a} {r = Ok _} (v.last {p} {x} pre _ _ end) next =
+    let lead = prefix pre (λ g n. next g (inl n)) in
+    let item = next (binding-variable (cond loop false true) p x (Ok tt)) (inr refl) in
+    root {a = a} {b = record x { no_in = a.no_in }} {k = 262} (compose lead item) end

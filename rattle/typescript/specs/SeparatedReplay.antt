@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ℕ, Bool
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, join
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Prefix, begin, more, Separated, rejected, stalled, done,
+    Components, TypePrefixCalls, SeparatedCalls
+
+abbrev pub Part : Type 1
+Part = Bool → Parser → Parser → Step → Type 0
+
+abbrev pub Transfer : {part out : Part} → Components part → Components out → Type 0
+Transfer {part} {out} old new = (f : Bool) (x y : Parser) (r : Step) → Clear r →
+    (d : part f x y r) → (u : out f x y r) × Carries (old f x y r d) (new f x y r u)
+
+prefix : {op : ℕ} {part out : Part} (old : Components part) (new : Components out) →
+    Transfer old new → {a b : Parser} {active : Bool} (d : Prefix op part a active b) →
+    (u : Prefix op out a active b) × Carries (TypePrefixCalls old d) (TypePrefixCalls new u)
+prefix _ _ _ (begin lead) = (begin lead, none)
+prefix old new move (more pre item sep advance) =
+    let moved = prefix old new move pre in let tail = move _ _ _ _ tt item in
+    (more moved.0 tail.0 sep advance, join moved.1 tail.1)
+
+pub list : {op kind : ℕ} {part out : Part} (old : Components part) (new : Components out) →
+    Transfer old new → {a b : Parser} {r : Step} → Clear r → (d : Separated op kind part a b r) →
+    (u : Separated op kind out a b r) × Carries (SeparatedCalls old d) (SeparatedCalls new u)
+list old new move clear (rejected pre item) =
+    let moved = prefix old new move pre in let tail = move _ _ _ _ clear item in
+    (rejected moved.0 tail.0, join moved.1 tail.1)
+list old new move _ (stalled pre item sep stuck err) =
+    let moved = prefix old new move pre in let tail = move _ _ _ _ tt item in
+    (stalled moved.0 tail.0 sep stuck err, join moved.1 tail.1)
+list old new move _ (done pre item stop end) =
+    let moved = prefix old new move pre in let tail = move _ _ _ _ tt item in
+    (done moved.0 tail.0 stop end, join moved.1 tail.1)

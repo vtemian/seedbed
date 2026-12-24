@@ -1,0 +1,692 @@
+use super::*;
+use crate::ascii::byte_at;
+use crate::lexer::{marker, wide_space};
+use crate::name::{allowed, decode, escaped};
+
+ghost { use Rattle.seedbed_typescript.specs.JsxOpeningError as opening };
+ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.Links as links };
+ghost { use Rattle.seedbed_typescript.specs.TemplateFields as template_fields };
+ghost { use Rattle.seedbed_typescript.specs.TemplateAgreement as template_schema };
+ghost { use Rattle.seedbed_typescript.specs.Jsx as jsx };
+ghost { use Rattle.seedbed_typescript.specs.JsxTree as jsx_tree };
+ghost { use Rattle.seedbed_typescript.specs.JsxNames as jsx_names };
+ghost { use Rattle.seedbed_typescript.specs.JsxContainers as jsx_containers };
+ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
+ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
+ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
+
+#[total]
+fn suffix(s: &[u8], start: usize, jsx: bool) -> usize
+    ensures trace { identifier.Suffix s.now start jsx result }
+    ensures { start ≤ result × (start < result → result ≤ length s.now) }
+{
+    let mut i = start;
+    while i < s.len() {
+        let (c, width) = decode(s, i);
+        if !(jsx && c == 45) && !allowed(c, false) {
+            return i;
+        }
+        i += width;
+    }
+    i
+}
+
+#[total]
+pub(super) fn closing_slash(p: &Parser) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.ClosingSlash p.now }
+{
+    let i = p.token.end;
+    p.tsx && p.at(LESS_THAN) && i < p.source.len()
+        && byte_at(p.source, i) == b'/' && byte_at(p.source, i + 1) != b'*'
+}
+
+#[total]
+fn attribute_end(s: &[u8], start: usize, quote: u8) -> usize
+    ensures { stream.AttributeEnd s.now start quote result }
+{
+    let mut i = start;
+    while i < s.len() && s[i] != quote {
+        i += 1;
+    }
+    i
+}
+
+#[total]
+fn attribute_string(p: &mut Parser) -> Step
+    requires { p.old.token.kind ≡ 11 }
+    ensures derivation { jsx.AttributeString p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    let start = p.token.start;
+    if start != p.end {
+        p.leaf();
+        return Ok(());
+    }
+    if start >= p.source.len() {
+        return Err(p.fail(1002));
+    }
+    let end = attribute_end(p.source, start + 1, p.source[start]);
+    if end == p.source.len() {
+        return Err(Diagnostic { code: 1002, offset: end });
+    }
+    p.token = Token::new(STRING_LITERAL, start, end + 1);
+    p.leaf();
+    Ok(())
+}
+
+#[total]
+pub(super) fn parse_regex(p: &mut Parser) -> Step
+    requires { atoms.Slash p.old }
+    ensures derivation { atoms.Regex p.old p.new result }
+    ensures form {
+        result ≡ Ok tt → forms.Root (grammar.mark p.old) 14 p.new ×
+          length p.old.nodes < length p.new.nodes
+    }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    let start = p.token.start;
+    let s = p.source;
+    if start >= s.len() {
+        return Err(p.fail(1161));
+    }
+    let mut i = start + 1;
+    let mut set = false;
+    let mut escaped = false;
+    while i < s.len() && line(s, i) == 0 {
+        let b = s[i];
+        i += 1;
+        if escaped {
+            escaped = false;
+        } else if b == b'\\' {
+            escaped = true;
+        } else if b == b'[' {
+            set = true;
+        } else if b == b']' {
+            set = false;
+        } else if b == b'/' && !set {
+            i = suffix(s, i, false);
+            p.token = Token::new(REGULAR_EXPRESSION_LITERAL, start, i);
+            p.leaf();
+            return Ok(());
+        }
+    }
+    let error = p.fail(1161);
+    p.reset(i);
+    Err(error)
+}
+
+#[total]
+pub(super) fn template_token(p: &mut Parser, tagged: bool)
+    ensures trace { grammar.TemplateToken tagged p.old p.new }
+    ensures direct { grammar.TemplateEmission tagged p.old p.new }
+    ensures form { forms.Root (grammar.mark p.old) p.old.token.kind p.new × length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    if tagged && p.token.code != 0 {
+        let rescanned = quoted(p.source, p.token.start, true);
+        p.token.code = rescanned.code;
+        p.token.offset = rescanned.offset;
+    }
+    p.leaf();
+}
+
+#[total]
+fn template_value(p: &mut Parser) -> Step
+    ensures derivation { links.Substitution p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let outer = p.no_in;
+    p.no_in = false;
+    let value = parse_sequence(p);
+    p.no_in = outer;
+    value
+}
+
+#[total]
+pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
+    requires { (p.old.token.kind ≡ 15) ⊎ (p.old.token.kind ≡ 16) }
+    ensures derivation { links.ExpressionTemplate tagged p.old p.new result }
+    ensures fields { result ≡ Ok tt → template_fields.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → template_schema.Meaning 256 p.old p.new }
+    ensures form {
+        result ≡ Ok tt → forms.Root (grammar.mark p.old) (cond (eqb p.old.token.kind 15) 15 229) p.new ×
+          length p.old.nodes < length p.new.nodes
+    }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    let simple = p.at(NO_SUBSTITUTION_TEMPLATE_LITERAL);
+    template_token(p, tagged);
+    if simple {
+        return Ok(());
+    }
+    loop {
+        let before = p.token.start;
+        let span = p.mark();
+        template_value(p)?;
+        if !p.at(CLOSE_BRACE) {
+            return Err(p.missing_template_brace());
+        }
+        p.rescan_template();
+        let tail = p.at(TEMPLATE_TAIL);
+        template_token(p, tagged);
+        p.finish(span, TEMPLATE_SPAN);
+        if tail {
+            p.finish(mark, TEMPLATE_EXPRESSION);
+            return Ok(());
+        }
+        p.progress(before)?;
+    }
+}
+
+#[total]
+pub(super) fn plain_name(s: &[u8], start: usize, end: usize) -> bool
+    ensures { (result ≡ true) ↔ jsx.Plain s.now start end }
+{
+    let mut i = start;
+    while i < end {
+        if byte_at(s, i) == b'\\' {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+fn jsx_escape(p: &Parser, end: usize) -> Option<Diagnostic>
+    ensures trace { jsx.EscapeIssue p.now end result }
+{
+    let start = p.token.start;
+    if p.token.code != 0 {
+        return None;
+    }
+    if !plain_name(p.source, start, p.token.end) {
+        return Some(Diagnostic { code: 17021, offset: start });
+    }
+    if p.token.end < end && end < p.source.len() && p.source[end] == b'\\' {
+        let (c, width, issue) = escaped(p.source, end);
+        if allowed(c, false) {
+            if issue != 0 {
+                return Some(Diagnostic { code: issue, offset: end + width });
+            }
+            return Some(Diagnostic { code: 17021, offset: start });
+        }
+    }
+    None
+}
+
+#[total]
+fn jsx_ident(p: &mut Parser, tag: bool) -> Step
+    ensures derivation { jsx.Identifier tag p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    if p.kind() < IDENTIFIER {
+        if p.kind() != MULTI_LINE_COMMENT_TRIVIA && p.token.start < p.token.offset {
+            return Err(Diagnostic { code: 1003, offset: p.token.start });
+        }
+        return identifier_name(p);
+    }
+    let end = suffix(p.source, p.token.end, true);
+    if let Some(error) = jsx_escape(p, end) {
+        return Err(error);
+    }
+    if tag && p.at(THIS_KW) && end == p.token.end && p.nth(1) != COLON {
+        p.leaf();
+        return Ok(());
+    }
+    p.token.end = end;
+    p.emit(IDENTIFIER);
+    Ok(())
+}
+
+#[total]
+fn tag_name(p: &mut Parser, tag: bool) -> Step
+    ensures derivation { jsx.TagName tag p.old p.new result }
+    ensures compiler { result ≡ Ok tt → jsx_names.Meaning tag p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    let m = p.mark();
+    jsx_ident(p, tag)?;
+    if p.eat(COLON) {
+        jsx_ident(p, false)?;
+        p.finish(m, JSX_NAMESPACED_NAME);
+        return Ok(());
+    }
+    if !tag {
+        return Ok(());
+    }
+    while p.at(DOT) {
+        let before = p.token.start;
+        p.bump();
+        let problem = jsx_escape(p, p.token.end);
+        entity_right(p, false)?;
+        if let Some(error) = problem {
+            return Err(error);
+        }
+        p.finish(m, PROPERTY_ACCESS_EXPRESSION);
+        p.progress(before)?;
+    }
+    Ok(())
+}
+
+#[total]
+fn jsx_error(p: &Parser, code: usize) -> Diagnostic
+    ensures priority { jsx.Priority p.now code result }
+{
+    if p.kind() != MULTI_LINE_COMMENT_TRIVIA && p.token.start < p.token.offset {
+        return Diagnostic { code, offset: p.token.start };
+    }
+    p.fail(code)
+}
+
+#[total]
+fn jsx_expression(p: &mut Parser, attribute: bool, spread: bool) -> Step
+    ensures derivation { links.Container attribute spread p.old p.new result }
+    ensures compiler { result ≡ Ok tt → jsx_containers.Meaning 256 spread p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let m = p.mark();
+    p.expect(OPEN_BRACE)?;
+    if !spread && p.at(CLOSE_BRACE) {
+        p.bump();
+        p.finish(m, JSX_EXPRESSION);
+        return Ok(());
+    }
+    if spread {
+        if !p.eat(DOT_DOT_DOT) {
+            if p.at(MULTI_LINE_COMMENT_TRIVIA) || (p.at(END_OF_FILE) && p.end < p.token.start) {
+                return Err(Diagnostic { code: 1109, offset: p.end });
+            }
+            return Err(jsx_error(p, 1005));
+        }
+    } else if !attribute {
+        p.take(DOT_DOT_DOT);
+    }
+    prove! { jsx.Opened attribute spread args.p.old p.old };
+    if matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
+        return Err(Diagnostic { code: 1109, offset: p.end });
+    }
+    parse_sequence(p)?;
+    p.expect(CLOSE_BRACE)?;
+    p.finish(m, if spread { JSX_SPREAD_ATTRIBUTE } else { JSX_EXPRESSION });
+    Ok(())
+}
+
+#[total]
+fn attributes(p: &mut Parser) -> Step
+    ensures derivation { links.JsxAttributes p.old p.new result }
+    ensures compiler { result ≡ Ok tt → jsx_tree.Attributes p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mut m = p.mark();
+    if p.at(SLASH) || p.at(GREATER_THAN) {
+        m.start = p.end;
+    }
+    while !matches!(p.kind(), SLASH | GREATER_THAN | END_OF_FILE) {
+        let before = p.token.start;
+        let item = p.mark();
+        if p.at(OPEN_BRACE) {
+            jsx_expression(p, true, true)?;
+        } else {
+            tag_name(p, false)?;
+            if p.eat(EQUALS) {
+                if p.at(OPEN_BRACE) {
+                    jsx_expression(p, true, false)?;
+                } else if p.at(LESS_THAN) {
+                    let start = p.token.start;
+                    let jsx = p.tsx;
+                    parse_jsx(p)?;
+                    if jsx && p.at(LESS_THAN) && !closing_slash(p) {
+                        return Err(Diagnostic { code: 2657, offset: start });
+                    }
+                } else if p.at(STRING_LITERAL) {
+                    attribute_string(p)?;
+                } else {
+                    return Err(jsx_error(p, 1145));
+                }
+            }
+            p.finish(item, JSX_ATTRIBUTE);
+        }
+        prove! { links.JsxAdded args.p.old before p.old };
+        p.progress(before)?;
+    }
+    p.finish(m, JSX_ATTRIBUTES);
+    Ok(())
+}
+
+#[total]
+fn text_start(s: &[u8], start: usize, stop: usize) -> usize
+    ensures trace { jsx.TextStart s.now start stop result }
+    ensures { start ≤ result × (start ≤ stop → result ≤ stop) }
+{
+    let mut i = start;
+    while i < stop && i < s.len() {
+        let (c, width) = decode(s, i);
+        if i + width > stop || !(matches!(c, 9..=13 | 32 | 8232 | 8233) || wide_space(c)) {
+            return i;
+        }
+        i += width;
+    }
+    i
+}
+
+#[total]
+fn text_end(s: &[u8], start: usize) -> (usize, Option<Diagnostic>)
+    requires { start < length s.now }
+    ensures trace { jsx.TextEnd s.now start result.0 result.1 }
+    ensures { start ≤ result.0 × result.0 ≤ length s.now }
+{
+    let mut i = start;
+    let mut error = None;
+    while i < s.len() && !matches!(s[i], b'{' | b'<') {
+        if error.is_none() && matches!(s[i], b'>' | b'}') {
+            error = Some(Diagnostic {
+                code: if s[i] == b'}' { 1381 } else { 1382 },
+                offset: i,
+            });
+        }
+        i += 1;
+    }
+    if i < s.len() && s[i] == b'<' && marker(s, i) {
+        if let Some(first) = error {
+            if first.offset == start {
+                return (i, error);
+            }
+        }
+        return (i, Some(Diagnostic { code: 1005, offset: start }));
+    }
+    (i, error)
+}
+
+#[total]
+fn child_error(p: &Parser, missing: Diagnostic, error: Diagnostic) -> Diagnostic
+    ensures choice { jsx.ChildError p.now missing error result }
+{
+    if error.code != 2321 && matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
+        return missing;
+    }
+    error
+}
+
+#[total]
+fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
+    ensures derivation { links.JsxChildren name fragment p.old p.new result }
+    ensures compiler { result ≡ Ok tt → jsx_tree.Children p.old p.new }
+    ensures closing { result ≡ Ok tt → jsx.Closing p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let missing = Diagnostic { code: if fragment { 17014 } else { 17008 }, offset: name };
+    loop {
+        let start = p.end;
+        if start >= p.source.len() {
+            return Err(missing);
+        }
+        if p.source[start] == b'<' {
+            if byte_at(p.source, start + 1) == b'/' {
+                return Ok(());
+            }
+            if let Err(error) = parse_jsx(p) {
+                return Err(child_error(p, missing, error));
+            }
+        } else if p.source[start] == b'{' {
+            if let Err(error) = jsx_expression(p, false, false) {
+                return Err(child_error(p, missing, error));
+            }
+        } else {
+            let (end, error) = text_end(p.source, start);
+            if end == p.source.len() {
+                p.reset(end);
+                return Err(missing);
+            }
+            if let Some(problem) = error {
+                return Err(problem);
+            }
+            let mut text = p.mark();
+            text.start = text_start(p.source, start, end);
+            p.reset(end);
+            p.finish(text, JSX_TEXT);
+        }
+        prove! { links.JsxChildStep args.p.old start p.old };
+        if p.end <= start {
+            return Err(p.fail(1128));
+        }
+    }
+}
+
+#[total]
+fn same_spelling(s: &[u8], x: Node, y: Node) -> bool
+    ensures { (result ≡ true) ↔ jsx.Spelling s.now x y }
+{
+    if x.start > x.end || x.end > s.len() || y.start > y.end || y.end > s.len() {
+        return false;
+    }
+    let width = x.end - x.start;
+    if width != y.end - y.start {
+        return false;
+    }
+    let mut i = 0;
+    while i < width {
+        if byte_at(s, x.start + i) != byte_at(s, y.start + i) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+fn same_tag(p: &Parser, first: usize, last: usize, other: usize) -> bool
+    ensures { (result ≡ true) ↔ jsx.Equivalent p.now first last other }
+{
+    if first >= last || last > other || other > p.nodes.len() {
+        return false;
+    }
+    let width = last - first;
+    if width != p.nodes.len() - other {
+        return false;
+    }
+    let mut i = 0;
+    while i < width {
+        let x = p.nodes[first + i];
+        let y = p.nodes[other + i];
+        if x.kind != y.kind || (x.kind == IDENTIFIER && !same_spelling(p.source, x, y)) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+fn closing_name(p: &mut Parser, fragment: bool, first: usize, last: usize) -> Step
+    requires { jsx.Closing p.old }
+    ensures derivation { jsx.ClosingName fragment first last p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    p.reset(p.end + 2);
+    if fragment {
+        if !p.at(GREATER_THAN) {
+            return Err(jsx_error(p, 17015));
+        }
+        return Ok(());
+    }
+    let other = p.nodes.len();
+    let mismatch = Diagnostic { code: 17002, offset: p.end };
+    if let Err(error) = tag_name(p, true) {
+        if mismatch.offset < error.offset {
+            return Err(mismatch);
+        }
+        return Err(error);
+    }
+    if !same_tag(p, first, last, other) {
+        return Err(mismatch);
+    }
+    Ok(())
+}
+
+#[total]
+fn jsx_type_error(p: &Parser, name: usize, error: Diagnostic) -> Diagnostic
+    ensures choice { jsx.ArgumentError name p.now error result }
+{
+    if !(error.code == 1005 && is_name(p.kind())) && !(error.code == 1110 && p.at(COMMA)) {
+        return error;
+    }
+    let first = p.nth(1);
+    let second = p.nth(2);
+    let third = p.nth(3);
+    if p.at(COMMA) {
+        if second != GREATER_THAN || (first != GREATER_THAN
+            && !((is_name(first) || first == COMMA) && third == GREATER_THAN)) {
+            return error;
+        }
+    } else if first != GREATER_THAN {
+        return error;
+    }
+    if attribute_end(p.source, p.token.end, b'<') == p.source.len() {
+        return Diagnostic { code: 17008, offset: name };
+    }
+    error
+}
+
+#[total]
+fn jsx_attribute_error(p: &Parser, name: usize, error: Diagnostic) -> Diagnostic
+    ensures choice { opening.Diagnosis name p.now error result }
+{
+    if error.code != 1003 || error.offset != p.token.start || !closing_slash(p) {
+        return error;
+    }
+    let start = p.token.end + 1;
+    let close = attribute_end(p.source, start, b'>');
+    let slash = attribute_end(p.source, start, b'/');
+    let next = attribute_end(p.source, start, b'<');
+    prove! { (close < slash × next ≡ length p.now.source.now) ↔ opening.Ending p.now.source.now start };
+    if close < slash && next == p.source.len() {
+        return Diagnostic { code: 17008, offset: name };
+    }
+    error
+}
+
+#[total]
+pub(super) fn parse_jsx(p: &mut Parser) -> Step
+    ensures derivation { links.JsxElement p.old p.new result }
+    ensures compiler { result ≡ Ok tt → jsx_tree.Meaning p.old p.new }
+    ensures form { result ≡ Ok tt → expr.Builds expr.Jsx p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.enter()?;
+    let mark = p.mark();
+    let full_start = p.end;
+    p.expect(LESS_THAN)?;
+    let name = p.token.start;
+    let fragment = p.at(GREATER_THAN);
+    let first = p.nodes.len();
+    let mut last = first;
+    if !fragment {
+        tag_name(p, true)?;
+        last = p.nodes.len();
+        if p.at(LESS_THAN) {
+            if let Err(error) = parse_type_arguments(p) {
+                return Err(jsx_type_error(p, name, error));
+            }
+        }
+        prove! { links.JsxNamed args.p.old first last name p.old };
+        if let Err(error) = attributes(p) {
+            return Err(jsx_attribute_error(p, name, error));
+        }
+        if p.eat(SLASH) {
+            p.expect(GREATER_THAN)?;
+            p.finish(mark, JSX_SELF_CLOSING_ELEMENT);
+            p.leave();
+            return Ok(());
+        }
+    }
+    prove! { links.JsxHead args.p.old fragment first last name p.old };
+    p.expect(GREATER_THAN)?;
+    p.finish(
+        mark,
+        if fragment {
+            JSX_OPENING_FRAGMENT
+        } else {
+            JSX_OPENING_ELEMENT
+        },
+    );
+    children(p, if fragment { full_start } else { name }, fragment)?;
+    let close = Mark { first: p.nodes.len(), start: p.end };
+    closing_name(p, fragment, first, last)?;
+    p.expect(GREATER_THAN)?;
+    p.finish(
+        close,
+        if fragment {
+            JSX_CLOSING_FRAGMENT
+        } else {
+            JSX_CLOSING_ELEMENT
+        },
+    );
+    p.finish(mark, if fragment { JSX_FRAGMENT } else { JSX_ELEMENT });
+    p.leave();
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Diagnostic, Parser, jsx_attribute_error, parse, significant};
+
+    #[test]
+    fn generic_opening_needs_its_own_angle() {
+        fn check(s: &[u8], code: usize, offset: usize) {
+            let Err(error) = parse(s, true) else {
+                assert!(false);
+                return;
+            };
+            assert_eq!(error.code, code);
+            assert_eq!(error.offset, offset);
+        }
+        check(b"const x = <A<T></A>;", 17008, 11);
+        check(b"const x = <A.B<T,></A.B>;", 17008, 11);
+        check(b"const x = <A x</A>;", 17008, 11);
+        check(b"const x = <A<T></A/>;", 1003, 15);
+        check(b"const x = <A<T></A></A>;", 1003, 15);
+        assert!(parse(b"const x = <A<T>></A>;", true).is_ok());
+    }
+
+    #[test]
+    fn closing_angle_without_an_opening_end() {
+        fn check(source: &[u8], code: usize, expected: usize) {
+            let (token, line) = significant(source, 1);
+            let p = Parser {
+                source, token, end: 1, line, nodes: Vec::new(), depth: 0, tsx: true,
+                error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
+                schedule: &[], left: 0, reparsing: false,
+                doc: false, doc_token: false,
+            };
+            let answer = jsx_attribute_error(&p, 0, Diagnostic { code, offset: 1 });
+            assert_eq!(answer.code, expected);
+            assert_eq!(answer.offset, if expected == 17008 { 0 } else { 1 });
+        }
+        check(b"A</A>", 1003, 17008);
+        check(b"A</>", 1003, 17008);
+        check(b"A</ns:b>text", 1003, 17008);
+        check(b"A</A>", 2321, 2321);
+        check(b"A</A", 1003, 1003);
+        check(b"A</A/>", 1003, 1003);
+        check(b"A</A></A>", 1003, 1003);
+        check(b"A< /A>", 1003, 1003);
+    }
+}

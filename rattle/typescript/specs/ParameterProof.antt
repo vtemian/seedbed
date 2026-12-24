@@ -1,0 +1,181 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, length, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ParameterProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Take, Emit, mark, Expect
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.ParameterRules cap use Forbidden, ParameterRun
+from Rattle.seedbed_typescript.specs.ModifierRules cap use decorator-input, parameter-resume
+from Rattle.seedbed_typescript.specs.ParameterLists cap use Prefix, ParametersIn, Unexpected
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, Needs, node, annotation, destructure, initialize, modifiers, ParameterPrefixCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.Goals as sigs
+use Rattle.seedbed_typescript.specs.ParameterRules cap as parameterRules
+use Rattle.seedbed_typescript.specs.ParameterLists cap as parameterLists
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.CommaProof as comma
+
+abbrev Target : Clause
+Target mode p b r =
+    ((e : Diagnostic) × Forbidden p b e × r ≡ Err e) ⊎
+    (¬ (p.token.kind ≡ 81) × ¬ (83 ≤ p.token.kind × p.token.kind ≤ 118) ×
+        Evidence mode (destructure sigs.target p b r))
+
+target : Agrees Target
+target _ _ _ _ _ (inl x) (inl y) = grind only (x.1, x.2, y.1, y.2)
+target _ _ _ _ _ (inl x) (inr y) = absurd (grind only (x.1, y.0, y.1))
+target _ _ _ _ _ (inr x) (inl y) = absurd (grind only (x.0, x.1, y.1))
+target _ _ c _ s (inr x) (inr y) = x.2 c s y.2
+
+abbrev Typed : Bool → Clause
+Typed flag mode x b r =
+    (p : Parser) × Take 58 x p × Then (Call (annotation flag false)) (Call initialize) mode p b r
+
+typed : (flag : Bool) → Agrees (Typed flag)
+typed flag x b c r s l u =
+    let same = terminal.take {k = 58} {a = x} {b = l.0} {c = u.0} l.1 u.1 in
+    bind {f = Call (annotation flag false)} {g = Call initialize}
+        (λ _ _ j _ z h d. h j z d) (λ _ _ j _ z h d. h j z d) l.0 b c r s l.2 (rw same u.2)
+
+abbrev Ordinary : Bool → Clause
+Ordinary flag mode q b r = (p : Parser) × Take 26 q p × Then Target (Typed flag) mode p b r
+
+ordinary : (flag : Bool) → Agrees (Ordinary flag)
+ordinary flag q b c r s x y =
+    let same = terminal.take {k = 26} {a = q} {b = x.0} {c = y.0} x.1 y.1 in
+    bind {f = Target} {g = Typed flag} target (typed flag) x.0 b c r s x.2 (rw same y.2)
+
+abbrev This : Parser → Bool → Clause
+This a flag mode q b r =
+    (¬ (length a.nodes ≡ length q.nodes) × b ≡ q × r ≡ Err record { code = 1433; offset = a.end }) ⊎
+    (length a.nodes ≡ length q.nodes × (p : Parser) × Emit 80 q p × Evidence mode (annotation flag false p b r))
+
+this : (a : Parser) (flag : Bool) → Agrees (This a flag)
+this _ _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+this _ _ _ _ _ _ _ (inl x) (inr y) = absurd (x.0 y.0)
+this _ _ _ _ _ _ _ (inr x) (inl y) = absurd (y.0 x.0)
+this _ _ q _ c _ s (inr x) (inr y) = x.3 c s (rw (move.emit {a = q} {k = 80} x.2 y.2) y.3)
+
+abbrev Body : Parser → Bool → Clause
+Body a flag mode q b r =
+    (q.token.kind ≡ 110 × This a flag mode q b r) ⊎ (¬ (q.token.kind ≡ 110) × Ordinary flag mode q b r)
+
+compare : (a : Parser) (flag : Bool) → Agrees (Body a flag)
+compare a flag q b c r s (inl x) (inl y) = this a flag q b c r s x.1 y.1
+compare _ _ _ _ _ _ _ (inl x) (inr y) = absurd (y.0 x.0)
+compare _ _ _ _ _ _ _ (inr x) (inl y) = absurd (x.0 y.0)
+compare _ flag q b c r s (inr x) (inr y) = ordinary flag q b c r s x.1 y.1
+
+abbrev End : Parser → Bool → Continue → Clause
+End _ _ (Err e) = λ _ q b r. b ≡ q × r ≡ Err e
+End a flag (Ok _) = λ mode q b r.
+    (p : Parser) × p ≡ parameter-resume a q × (y : Parser) × Body a flag mode p y r × Finish (mark a) 170 y b r
+
+end : (a : Parser) (flag : Bool) (t : Continue) → Agrees (End a flag t)
+end _ _ (Err _) _ _ _ _ _ x y = grind only (x, y)
+end a flag (Ok _) q b c r s x y =
+    let same : x.0 ≡ y.0 = grind only (x.1, y.1) in
+    body.finish (mark a) 170 {x = x.2} {y = y.2} {b = b} {c = c} {r = r} {s = s}
+        x.4 y.4 (compare a flag x.0 x.2 y.2 r s x.3 (rw same y.3))
+
+abbrev Plan : Bool → Clause
+Plan flag mode a b r =
+    (q : Parser) × (t : Continue) × Evidence mode (modifiers false (decorator-input a) q t) × End a flag t mode q b r
+
+named : (mode flag : Bool) {a b y : Parser} (u : Parser) {r : Step} → (d : parameterRules.Named a y) →
+    Evidence mode (modifiers false (decorator-input a) d.2.1.0 (Ok d.2.1.1.0)) →
+    Evidence mode (destructure sigs.target d.0 d.1 (Ok tt)) →
+    Then (Call (annotation flag false)) (Call initialize) mode y u r → Finish (mark a) 170 u b r →
+    Plan flag mode a b r
+named _ _ {y = y} u d mods name tail eq =
+    (d.2.1.0, Ok d.2.1.1.0, mods, (d.2.0, d.2.1.2, u,
+        inr (d.2.2, (d.0, d.2.3, next (inr (d.3.0, d.3.1, name)) (y, d.4, tail))), eq))
+
+plan : (mode : Bool) {flag : Bool} {a b : Parser} {r : Step} → (d : ParameterRun flag a b r) →
+    ((g : Goal) → Needs (links.parameter flag a b r) d g → Evidence mode g) → Plan flag mode a b r
+plan _ (parameterRules.modifier-error {b} {e} _) child = (b, Err e, child _ refl, (refl, refl))
+plan _ (parameterRules.modified-this {b} d h eq) child =
+    (d.0.0, Ok d.0.1.0, child _ refl, (b, d.0.2, b, inl (d.1, inl (h, refl, grind only (eq))), refl))
+plan _ (parameterRules.this-error {q} {x} {b} d h step _) child =
+    (d.0.0, Ok d.0.1.0, child _ (inl refl), (q, d.0.2, b, inl (d.1, inr (h, x, step, child _ (inr refl))), refl))
+plan _ (parameterRules.this-parameter {q} {x} {y} d h step _ eq) child =
+    (d.0.0, Ok d.0.1.0, child _ (inl refl), (q, d.0.2, y, inl (d.1, inr (h, x, step, child _ (inr refl))), eq))
+plan _ (parameterRules.forbidden {p} {b} {e} d err) child =
+    (d.1.0, Ok d.1.1.0, child _ refl, (d.0, d.1.2, b, inr (d.2, (p, d.3, stop (inl (e, err, refl)))), refl))
+plan _ (parameterRules.target-error {p} {b} d x) child =
+    (d.1.0, Ok d.1.1.0, child _ (inl refl),
+        (d.0, d.1.2, b, inr (d.2, (p, d.3, stop (inr (x.0, x.1, child _ (inr refl))))), refl))
+plan mode {flag} (parameterRules.annotation-error {y} {b} d _) child =
+    named mode flag {y = y} b d (child _ (inl refl)) (child _ (inr (inl refl))) (stop (child _ (inr (inr refl)))) refl
+plan mode {flag} (parameterRules.default-error {y} {b = b} d _ _) child =
+    named mode flag {y = y} b d (child _ (inl refl)) (child _ (inr (inl refl)))
+        (next (child _ (inr (inr (inl refl)))) (child _ (inr (inr (inr refl))))) refl
+plan mode {flag} (parameterRules.named {y} {u = u} d _ _ eq) child =
+    named mode flag {y = y} u d (child _ (inl refl)) (child _ (inr (inl refl)))
+        (next (child _ (inr (inr (inl refl)))) (child _ (inr (inr (inr refl))))) eq
+
+pub parameter : (flag : Bool) (a b : Parser) (r : Step) → Advance (links.parameter flag a b r)
+parameter flag a b r d child _ c s (node y other) =
+    let l = plan true d child in
+    let u = plan false y other in
+    let same = l.2 u.0 u.1 u.2 in
+    end a flag l.1 l.0 b c r s l.3 (rw (same.0, same.1) u.3)
+
+abbrev More : Parser → Type 0
+More p = ¬ (parameterRules.Stop p.token.kind)
+
+abbrev Item : Bool → Clause
+Item flag mode p b r = ((e : Diagnostic) × Unexpected p b e × r ≡ Err e) ⊎
+    (parameterRules.Start p.token.kind × Evidence mode (links.parameter flag p b r))
+
+item : (flag : Bool) → Agrees (Item flag)
+item _ _ _ _ _ _ (inl x) (inl y) = grind only (x.1.2, x.1.3, x.2, y.1.2, y.1.3, y.2)
+item _ _ _ _ _ _ (inl x) (inr y) = absurd (x.1.1 y.0)
+item _ _ _ _ _ _ (inr x) (inl y) = absurd (y.1.1 x.0)
+item _ _ _ c _ s (inr x) (inr y) = x.1 c s y.1
+
+abbrev Items : Bool → Bool → Clause
+Items bracket flag mode p b r =
+    comma.Tail More (λ q. parameterRules.Stop q.token.kind) (Expect (cond bracket 24 22)) (Item flag mode) b r p
+
+abbrev List : Bool → Bool → Clause
+List bracket flag = Then (Token (cond bracket 23 21)) (Items bracket flag)
+
+more : {p : Parser} → parameterRules.Start p.token.kind → More p
+more h = grind only (h)
+
+prefix : (mode : Bool) {bracket flag : Bool} {a p b : Parser} {r : Step} → (d : Prefix bracket flag a p) →
+    ((g : Goal) → Need (ParameterPrefixCalls d) g → Evidence mode g) →
+    Items bracket flag mode p b r → List bracket flag mode a b r
+prefix _ (parameterLists.left left) _ tail = next left tail
+prefix mode (parameterLists.item {p} pre d sep lt) child tail =
+    prefix mode pre (λ g req. child g (inl req))
+        (comma.next (more {p = p} d.0) (inr (d.0, child _ (inr refl))) sep lt tail)
+
+list : (mode : Bool) {bracket flag : Bool} {a b : Parser} {r : Step} → (d : ParametersIn bracket flag a b r) →
+    ((g : Goal) → Needs (links.parameters bracket flag a b r) d g → Evidence mode g) → List bracket flag mode a b r
+list _ (parameterLists.left-error e) _ = stop e
+list mode (parameterLists.unexpected {e = e} pre d) child = prefix mode pre child (comma.fail d.0 (inl (e, d, refl)))
+list mode (parameterLists.rejected {p} pre d) child =
+    prefix mode pre (λ g req. child g (inl req)) (comma.fail (more {p = p} d.0) (inr (d.0, child _ (inr refl))))
+list mode (parameterLists.stalled {p} pre d sep le e) child =
+    prefix mode pre (λ g req. child g (inl req))
+        (comma.stuck (more {p = p} d.0) (inr (d.0, child _ (inr refl))) sep le e)
+list mode (parameterLists.stop pre h right) child = prefix mode pre child (comma.stop h right)
+list mode (parameterLists.final {p} pre d sep right) child =
+    prefix mode pre (λ g req. child g (inl req))
+        (comma.last (more {p = p} d.0) (inr (d.0, child _ (inr refl))) sep right)
+
+items : (bracket flag : Bool) → Agrees (Items bracket flag)
+items bracket flag _ _ c _ s x y =
+    comma.finish (λ _ h k. h k) (terminal.expect (cond bracket 24 22)) (item flag) {c = c} {s = s} x y
+
+pub parameters : (bracket flag : Bool) (a b : Parser) (r : Step) → Advance (links.parameters bracket flag a b r)
+parameters bracket flag a b r d child _ c s (node y other) =
+    bind {f = Token (cond bracket 23 21)} {g = Items bracket flag}
+        (token (cond bracket 23 21)) (items bracket flag) a b c r s (list true d child) (list false y other)

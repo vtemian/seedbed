@@ -1,0 +1,48 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.BranchTotal use branch-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-named-expression
+from ml.SeedbedPython.FunsPart023 use parse-block
+from ml.SeedbedPython.FunsPart024 use branch
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Blocks use Input as Block
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.NamedExpr use Enabled
+from Rattle.seedbed_python.specs.Series use done, prefix, followed, matches
+from Rattle.seedbed_python.specs.Steps use Run
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count
+from RattleGenerated.Prelude use List, Result, Option
+from std.Path use ◌≡◌
+
+abbrev pub Out : Type 0
+Out = Result (Option (rt.parser-Hit rt.parser-compound-Branch)) rt.error-ParseError
+
+abbrev pub rule : model.TokenKind → Bytes → model.Parser → Count → Count → Run (matches model.Branch-coded)
+rule k src s p d = branch src s p d k
+
+abbrev pub plan : Domain → model.TokenKind → Plan model.Branch-coded project.parser-compound-Branch
+plan L k =
+    let a = model.Branch-coded in
+    let f = project.parser-compound-Branch in
+    let test = leaf word_code project.tree-NodeId parse-named-expression Enabled in
+    let body = leaf vector values parse-block (Block L) in
+    prefix a f k (followed a f word_code project.tree-NodeId test (λ x.
+        prefix a f model.TokenKind-colon-con (followed a f vector values body (λ xs.
+            done a f record { test = x; body = xs }))))
+
+abbrev pub Check : Domain → List ℕ → Parser → Parser → ℕ → ℕ → rt.token-TokenKind → Out → Type 0
+Check L xs old new i d t r = (k : model.TokenKind) → t ≡ project.token-TokenKind k →
+    Claim model.Branch-coded project.parser-compound-Branch (rule k) (plan L k).1 xs old new i d r
+
+pub branch_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (t : rt.token-TokenKind) (r : Out) →
+    ((k : model.TokenKind) → t ≡ project.token-TokenKind k → (plan L k).2 xs old new i d r) →
+    Check L xs old new i d t r
+branch_model L xs old new i d t r h k tag =
+    prove model.Branch-coded project.parser-compound-Branch (rule k) (plan L k)
+        (λ j src s p b. branch-eq_def src s p b k j) xs old new i d r (h k tag)

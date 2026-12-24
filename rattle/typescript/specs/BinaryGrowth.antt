@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, cond, eqb, Ok, inl, inr, refl, ◌≡◌
+mod BinaryGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip
+from Rattle.seedbed_typescript.specs.Tracking use combine
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+use Rattle.seedbed_typescript.specs.ForestGrowth as forest
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter
+from Rattle.seedbed_typescript.specs.Goals use precedence, unary-expression, typed
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose
+from Rattle.seedbed_typescript.specs.BinaryRules use Scan, Chain, first, cast, pair, done, InfixCalls
+
+rescan : (cap : ℕ) (a b : Parser) → Scan cap a b → Grows a b
+rescan cap a b d =
+    let same : b.nodes ≡ a.nodes = grind only (d) in
+    combine enabled (rw same forest.identity) (λ _. cursor.scan cap a b d)
+
+chain : {cap : ℕ} {full : Bool} {limit : ℕ} {a b : Parser} → (d : Chain cap full limit a b) →
+    All (InfixCalls cap d) → Grows a b
+chain (first {a = a} {b} _) next = next (unary-expression (enter a) b (Ok tt)) refl
+chain {cap} (cast {a = a} {b} pre (op, rhs, stop, (scan, _, _, token, _, eq)) _) next =
+    let left = chain pre (λ g h. next g (inl h)) in
+    let before : Grows a rhs = compose (compose left (rescan cap b op scan)) (skip op rhs token) in
+    let right = next (typed true rhs stop (Ok tt)) (inr refl) in
+    root {a = a} {b = stop} {k = cond (eqb op.token.kind 130) 235 239} (compose before right) eq
+chain {cap} (pair {next = min} {a} {b} {rhs} {stop} pre (op, (scan, _, _, _, token, _)) _ eq _) calls =
+    let left : Grows a op = compose (chain pre (λ g h. calls g (inl h))) (rescan cap b op scan) in
+    let leaf = emit {a = op} {b = rhs} {k = op.token.kind} token in
+    let right = calls (precedence min rhs stop) (inr refl) in
+    root {a = a} {b = stop} {k = 227} (compose (compose left leaf) right) eq
+chain {cap} (done {b = b} pre (op, scan, _, eq)) next =
+    rw eq (compose (chain pre next) (rescan cap b op scan))
+
+pub binary : {cap : ℕ} {limit : ℕ} {a b : Parser} → GoalStep cap (precedence limit a b)
+binary d next = chain d next

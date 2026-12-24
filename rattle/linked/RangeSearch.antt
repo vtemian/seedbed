@@ -1,0 +1,120 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.SliceDef use Slice, Slice-val, Slice-coded
+from ml.Base.Data use Bool, Bool-coded, true, Prod-coded, ℕ_coded
+from ml.Base.Explicit use Allᵖ, Eqᵖ, ∧ᵖ_left, ∧ᵖ_right, ∀ᵖ_elim, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.NatLaws use Nat-ble_native
+from ml.Base.Prop use El, Ω
+from ml.Init.GetElem use List-inst_get_elem_nat_lt_length
+from ml.Init.Prelude use List as LeanList, List-nil-con as nil, List-cons-con as cons, List-length,
+    Nat-Leᵖ, Nat-Ltᵖ, Nat-not_lt-zero, Nat-le_of_succ-le-succ
+from ml.Proofs.Lexical.Xid use Table, Proofs-Lexical-hits as hits, nat_ranges, in_ranges_eq
+from ml.SeedbedPython.FunsPart023 use in_ranges
+from Rattle.seedbed_python.specs.Arena use size, word_code
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Lookahead use settle
+from Rattle.seedbed_python.specs.Names use Rows, row, Sorted, Contains
+from Rattle.seedbed_python.specs.Projection use many
+from Rattle.seedbed_python.specs.Results use Word, word, Returns
+from Rattle.seedbed_python.specs.Runs use both, union
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use length, ◌⊎◌, inl, inr
+from std.Logic use ◌↔◌
+from std.Path use refl, sym, subst, ◌≡◌
+
+abbrev Pair : Type 0
+Pair = ℕ × ℕ
+
+abbrev pair_code : Coded Pair
+pair_code = Prod-coded ℕ ⦃cα = ℕ_coded⦄ ℕ ⦃cβ = ℕ_coded⦄
+
+abbrev pub words : Coded (Word × Word)
+words = Prod-coded Word ⦃cα = word_code⦄ Word ⦃cβ = word_code⦄
+
+abbrev pub Ranges : Type 0
+Ranges = Slice (Word × Word)
+
+abbrev pub code : Coded Ranges
+code = Slice-coded ⦃cα = words⦄
+
+abbrev pub ranges : Ranges → LeanList Pair
+ranges s = nat_ranges (Slice-val ⦃cα = words⦄ s)
+
+abbrev pub rows : LeanList Pair → Rows
+rows = many (λ x. x)
+
+abbrev pub view : Ranges → Rows
+view s = rows (ranges s)
+
+abbrev Inside : LeanList Pair → ℕ → Type 0
+Inside xs i = El (Nat-Ltᵖ i (List-length xs))
+
+abbrev entry : (xs : LeanList Pair) (i : ℕ) → Inside xs i → Pair
+entry = (List-inst_get_elem_nat_lt_length ⦃cα = pair_code⦄).get_elem
+
+at_index : (xs : LeanList Pair) (i : ℕ) (h : Inside xs i) → row (rows xs) i ≡ entry xs i h
+at_index nil i h = absurd (Nat-not_lt-zero i (record { out = h }))
+at_index (cons x xs) zero h = refl
+at_index (cons x xs) (suc i) h = at_index xs i (Nat-le_of_succ-le-succ (suc i) (List-length xs) (record { out = h })).out
+
+mod _ (xs : LeanList Pair) where
+  abbrev Valid : ℕ → Ω
+  Valid i = Allᵖ (Inside xs i) (λ h. Nat-Leᵖ (entry xs i h).0 (entry xs i h).1)
+
+  abbrev Order : ℕ → ℕ → Ω
+  Order i j = Allᵖ (Inside xs i) (λ a. Allᵖ (Inside xs j) (λ b. Allᵖ (El (Nat-Ltᵖ i j))
+      (λ _. Nat-Ltᵖ (entry xs i a).1 (entry xs j b).0)))
+
+  sorted : Table xs → Sorted (rows xs)
+  sorted t i j before bound =
+      let inside = λ (n : ℕ) (h : n < List-length xs). to_lt n (List-length xs) h in
+      let length_eq = size (λ (x : Pair). x) xs in
+      let a = inside i (grind only (length_eq, before, bound)) in
+      let b = inside j (grind only (length_eq, bound)) in
+      let valid = ∧ᵖ_left (Allᵖ ℕ Valid) (Allᵖ ℕ (λ u. Allᵖ ℕ (Order u))) t.out in
+      let good = λ (n : ℕ) (h : Inside xs n). (le (entry xs n h).0 (entry xs n h).1).2.0
+          (∀ᵖ_elim (Inside xs n) (λ u. Nat-Leᵖ (entry xs n u).0 (entry xs n u).1) (∀ᵖ_elim ℕ Valid valid n) h) in
+      let ordered = ∧ᵖ_right (Allᵖ ℕ Valid) (Allᵖ ℕ (λ u. Allᵖ ℕ (Order u))) t.out in
+      let at_i = ∀ᵖ_elim ℕ (λ u. Allᵖ ℕ (Order u)) ordered i in
+      let at_j = ∀ᵖ_elim ℕ (Order i) at_i j in
+      let P = λ (u : Inside xs i) (v : Inside xs j). Allᵖ (El (Nat-Ltᵖ i j))
+          (λ _. Nat-Ltᵖ (entry xs i u).1 (entry xs j v).0) in
+      let by_i = ∀ᵖ_elim (Inside xs i) (λ u. Allᵖ (Inside xs j) (P u)) at_j a in
+      let by_j = ∀ᵖ_elim (Inside xs j) (P a) by_i b in
+      let sep = λ (lt : i < j). from_lt (entry xs i a).1 (entry xs j b).0
+          (∀ᵖ_elim (El (Nat-Ltᵖ i j)) (λ _. Nat-Ltᵖ (entry xs i a).1 (entry xs j b).0) by_j (to_lt i j lt)) in
+      grind only (before, good i a, good j b, sep, at_index xs i a, at_index xs j b)
+
+abbrev Split : Pair → LeanList Pair → ℕ → Type 0
+Split x xs n = ((x.0 ≤ n) × (n ≤ x.1)) ⊎ Contains (rows xs) n
+
+split : (x : Pair) (xs : LeanList Pair) (n : ℕ) → Contains (rows (cons x xs)) n → Split x xs n
+split x xs n (zero, h) = inl (h.1, h.2)
+split x xs n (suc i, h) = inr (i, (grind only h.0, h.1, h.2))
+
+join : (x : Pair) (xs : LeanList Pair) (n : ℕ) → Split x xs n → Contains (rows (cons x xs)) n
+join x xs n (inl h) = (zero, (grind, h.0, h.1))
+join x xs n (inr h) = (suc h.0, (grind only h.1.0, h.1.1, h.1.2))
+
+member : (xs : LeanList Pair) (n : ℕ) → (hits n xs ≡ true) ↔ Contains (rows xs) n
+member nil n = (λ h. absurd (grind only h), λ h. absurd (grind only h.1.0))
+member (cons x xs) n =
+    let eq = union (both (sym (Nat-ble_native x.0 n)) (sym (Nat-ble_native n x.1))) (λ _. hits n xs) in
+    let tail = member xs n in
+    (λ h. join x xs n (grind only (eq, h, tail)), λ h. grind only (eq, split x xs n h, tail))
+
+abbrev pub Search : Rows → ℕ → Bool → Type 0
+Search rs n b = (s : Ranges) (c : Word) → rs ≡ view s → n ≡ word c → Table (ranges s) →
+    Returns Bool-coded (λ x. x) (in_ranges s c) b
+
+pub search_model : (rs : Rows) (n : ℕ) (b : Bool) →
+    (Sorted rs → ((b ≡ true) ↔ Contains rs n)) → Search rs n b
+search_model rs n b h s c same eq t =
+    let xs = ranges s in
+    let expected = hits (word c) xs in
+    let a = complete Bool-coded (in_ranges s c) (λ y. Eqᵖ Bool y expected) (in_ranges_eq s c t) in
+    let value = ≡ᵖ_elim Bool Bool-coded a.0 expected a.2 in
+    let test = subst (λ y. (y ≡ true) ↔ Contains (rows xs) (word c)) (sym value) (member xs (word c)) in
+    let native = subst (λ P. P) (λ i. Sorted (same i) → ((b ≡ true) ↔ Contains (same i) (eq i))) h in
+    settle (a.0, a.1, test) b (native (sorted xs t))

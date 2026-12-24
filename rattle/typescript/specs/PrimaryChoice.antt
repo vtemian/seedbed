@@ -1,0 +1,150 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, refl, inl, inr, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+mod PrimaryChoice (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Slash, Tag, Import, Unsupported, Constructor, Reserved, PrimaryName
+from Rattle.seedbed_typescript.specs.PrimaryRules cap use Primary
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+use Rattle.seedbed_typescript.specs.PrimaryRules cap as atoms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+pub data Target : Type 0 where
+    literal : Target
+    base : Target
+    reject : Target
+    meta : Target
+    dynamic : Target
+    limit : Target
+    construct : Target
+    group : Target
+    array : Target
+    object : Target
+    function : Target
+    decorated : Target
+    class : Target
+    template : Target
+    regex : Target
+    name : Target
+
+abbrev Deep : Parser → Target → Target → Type 0
+Deep a branch t = (cap ≤ a.depth × t ≡ limit) ⊎ (a.depth < cap × t ≡ branch)
+
+abbrev Ordinary : Bool → Parser → Target → Type 0
+Ordinary ctor a t =
+    let k = a.token.kind in
+    ((Leaf k × t ≡ literal) ⊎ (k ≡ 108 × t ≡ base) ⊎ (k ≡ 21 × t ≡ group)) ⊎
+    ((k ≡ 23 × t ≡ array) ⊎ (k ≡ 19 × t ≡ object) ⊎ (k ≡ 100 × t ≡ function)) ⊎
+    ((k ≡ 60 × t ≡ decorated) ⊎ (k ≡ 86 × Deep a class t)) ⊎
+    ((Tag a × t ≡ template) ⊎ (Slash a × t ≡ regex)) ⊎
+    (¬ (k ≡ 102) × Unsupported ctor a 0 × t ≡ reject)
+
+abbrev Key : Bool → Parser → Target → Type 0
+Key ctor a t =
+    let k = a.token.kind in
+    (ctor ≡ true × k ≡ 102 × t ≡ reject) ⊎
+    (((k ≡ 102 × ctor ≡ false) ⊎ (k ≡ 105)) × (n : ℕ) × Nth a 1 n ×
+        ((n ≡ 25 × t ≡ meta) ⊎
+          (k ≡ 105 × ¬ (n ≡ 25) × Deep a construct t) ⊎
+          (k ≡ 102 × Import n × t ≡ dynamic) ⊎
+          (k ≡ 102 × ¬ (Import n) × ¬ (n ≡ 25) × t ≡ reject)))
+
+abbrev Bound : Parser → Target → Type 0
+Bound a t =
+    let k = a.token.kind in
+    (Reserved a × t ≡ reject) ⊎
+    (PrimaryName a × (¬ (k ≡ 134) → t ≡ name) ×
+        (k ≡ 134 → (n : ℕ) × SameLine a n × ((n ≡ 100 × t ≡ function) ⊎ (¬ (n ≡ 100) × t ≡ name))))
+
+abbrev Choice : Bool → Parser → Target → Type 0
+Choice ctor a t = Ordinary ctor a t ⊎ Key ctor a t ⊎ Bound a t
+
+key : (ctor : Bool) (a : Parser) {x y : Target} → Key ctor a x → Key ctor a y → x ≡ y
+key _ _ (inl l) (inl u) = grind only (l.2, u.2)
+key _ _ (inl l) (inr u) = absurd (grind only (l, u.0))
+key _ _ (inr l) (inl u) = absurd (grind only (u, l.0))
+key _ a (inr l) (inr u) = grind only (move.nth {p = a} l.2 u.2, l.3, u.3)
+
+bound : (a : Parser) {x y : Target} → Bound a x → Bound a y → x ≡ y
+bound _ (inl l) (inl u) = grind only (l.1, u.1)
+bound _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+bound _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+bound a (inr l) (inr u) =
+    let cases : (a.token.kind ≡ 134) ⊎ ¬ (a.token.kind ≡ 134) = grind in
+    elim cases [
+      | inr n ↦ grind only (l.1 n, u.1 n)
+      | inl h ↦
+          let p = l.2 h in
+          let q = u.2 h in
+          grind only (terminal.same-line {a = a} p.1 q.1, p.2, q.2)
+    ]
+
+same : (ctor : Bool) (a : Parser) {x y : Target} → Choice ctor a x → Choice ctor a y → x ≡ y
+same _ _ (inl l) (inl u) = grind only (l, u)
+same _ _ (inl l) (inr u) = absurd (grind only (l, u))
+same _ _ (inr l) (inl u) = absurd (grind only (l, u))
+same ctor a (inr (inl l)) (inr (inl u)) = key ctor a l u
+same _ _ (inr (inl l)) (inr (inr u)) = absurd (grind only (l, u))
+same _ _ (inr (inr l)) (inr (inl u)) = absurd (grind only (l, u))
+same _ a (inr (inr l)) (inr (inr u)) = bound a l u
+
+abbrev pub route : {ctor : Bool} {a b : Parser} {r : Step} → Primary ctor a b r → Target
+route (atoms.literal _ _) = literal
+route (atoms.super _ _ _) = base
+route (atoms.super-error _ _ _ _) = base
+route (atoms.import-target _ _ _) = reject
+route (atoms.meta _ _ _ _ _ _) = meta
+route (atoms.dynamic _ _ _ _) = dynamic
+route (atoms.depth _ _ _) = limit
+route (atoms.construct _ _ _ _ _) = construct
+route (atoms.group _ _ _ _) = group
+route (atoms.collection (inl _) _ _) = array
+route (atoms.collection (inr _) _ _) = object
+route (atoms.function _ _ _ _) = function
+route (atoms.decorated _ _ _) = decorated
+route (atoms.class _ _ _ _) = class
+route (atoms.template _ _) = template
+route (atoms.regex _ _) = regex
+route (atoms.reserved _ _) = reject
+route (atoms.name _ _) = name
+route (atoms.invalid _ _) = reject
+
+constructing : {ctor : Bool} {a : Parser} {t : Target} → Constructor a → Deep a construct t → Key ctor a t
+constructing h d = inr (inr h.0, h.1, h.2, inr (inl (h.0, h.3, d)))
+
+classify : {ctor : Bool} {a b : Parser} {r : Step} → (d : Primary ctor a b r) → Choice ctor a (route d)
+classify (atoms.literal h _) = inl (inl (inl (h, refl)))
+classify (atoms.super h _ _) = inl (inl (inr (inl (h, refl))))
+classify (atoms.super-error h _ _ _) = inl (inl (inr (inl (h, refl))))
+classify (atoms.import-target k h _) = inr (inl (inl (k, h, refl)))
+classify (atoms.meta h n _ _ _ _) = inr (inl (inr (h, 25, n, inl (refl, refl))))
+classify (atoms.dynamic {n} h k t _) = inr (inl (inr (inl h, n, k, inr (inr (inl (h.0, t, refl))))))
+classify {a = a} (atoms.depth (inl h) le _) = inr (inl (constructing {a = a} h (inl (le, refl))))
+classify (atoms.depth (inr h) le _) = inl (inr (inr (inl (inr (h, inl (le, refl))))))
+classify {a = a} (atoms.construct h lt _ _ _) = inr (inl (constructing {a = a} h (inr (lt, refl))))
+classify (atoms.group h _ _ _) = inl (inl (inr (inr (h, refl))))
+classify (atoms.collection (inl h) _ _) = inl (inr (inl (inl (h.0, refl))))
+classify (atoms.collection (inr h) _ _) = inl (inr (inl (inr (inl (h.0, refl)))))
+classify (atoms.function (inl h) _ _ _) = inl (inr (inl (inr (inr (h, refl)))))
+classify (atoms.function (inr h) _ _ _) =
+    inr (inr (inr (grind only (h.0), λ n. absurd (n h.0), λ _. (100, h.1, inl (refl, refl)))))
+classify (atoms.decorated h _ _) = inl (inr (inr (inl (inl (h, refl)))))
+classify (atoms.class h lt _ _) = inl (inr (inr (inl (inr (h, inr (lt, refl))))))
+classify (atoms.template h _) = inl (inr (inr (inr (inl (inl (h, refl))))))
+classify (atoms.regex h _) = inl (inr (inr (inr (inl (inr (h, refl))))))
+classify (atoms.reserved h _) = inr (inr (inl (h, refl)))
+classify (atoms.name {n = n} h _) =
+    inr (inr (inr (h.0, λ _. refl, λ k. (n, (h.1 k).0, inr ((h.1 k).1, refl)))))
+classify {a = a} (atoms.invalid {n = n} h _) =
+    let cases : (a.token.kind ≡ 102) ⊎ ¬ (a.token.kind ≡ 102) = grind in
+    elim cases [
+      | inl k ↦
+          let p = h.14 k in
+          inr (inl (inr (inl (k, p.0), n, p.1, inr (inr (inr (k, p.2, p.3, refl))))))
+      | inr absent ↦ inl (grind only (absent, h))
+    ]
+
+pub unique : {ctor : Bool} {a b c : Parser} {r s : Step} → (x : Primary ctor a b r) →
+    (y : Primary ctor a c s) → route x ≡ route y
+unique {ctor} {a} x y = same ctor a (classify x) (classify y)

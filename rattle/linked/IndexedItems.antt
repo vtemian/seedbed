@@ -1,0 +1,106 @@
+from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌<◌
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.ArgumentItem use Item as Argument, Input as Arg
+from Rattle.seedbed_python.specs.Cases use Model-separator
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
+from Rattle.seedbed_python.specs.ExpressionEntry use Expression, roll
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.OperandCursor use item, Need, Rest
+from Rattle.seedbed_python.specs.Repeat use separated, Trace, begin, keep, stop, Compare, Exit
+from Rattle.seedbed_python.specs.Separated use Selected, run_item, next
+from Rattle.seedbed_python.specs.SingleNode use Cases
+from Rattle.seedbed_python.specs.SliceChoice use Alternative, Item as Slice
+from Rattle.seedbed_python.specs.StarEntry use Entry, Enabled
+from Rattle.seedbed_python.specs.TypeVariable use Parameter, plan as parameter
+from RattleGenerated.Prelude use Result, Ok, Some
+from native.List use length
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Path use subst, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Kind : Type 0
+Kind = rt.parser-Separated
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+pub data Rule : model.Separated → Type 0 where
+  slices : Rule model.Separated-comma_slice_or_starred-con
+  expressions : Rule model.Separated-comma_expression-con
+  stars : Rule model.Separated-comma_star_expression-con
+  params : Rule model.Separated-comma_type_param-con
+  arguments : Rule model.Separated-comma_argument-con
+
+abbrev pub Input : (k : model.Separated) → Rule k → ℕ → Domain
+Input _ slices = Slice
+Input _ expressions = roll
+Input _ stars = Enabled
+Input _ params = λ _. parameter.1
+Input _ arguments = Arg
+
+abbrev Chosen : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Chosen rt.parser-Separated.CommaSliceOrStarred = Alternative
+Chosen rt.parser-Separated.CommaExpression = Expression
+Chosen rt.parser-Separated.CommaStarExpression = Entry
+Chosen rt.parser-Separated.CommaTypeParam = Parameter
+Chosen rt.parser-Separated.CommaArgument = Argument
+Chosen _ = λ _ _ _ _ _ _. Unit {0}
+
+invoke : (k : model.Separated) (u : Rule k) (n : ℕ) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Chosen (project.parser-Separated k) xs old new i d r → Input k u n xs old i d →
+    Exact (λ src s p b. next k src s b p) xs old new i d r
+invoke _ slices n xs old new i d r h = h n
+invoke _ expressions n xs old new i d r h = h n
+invoke _ stars n xs old new i d r h = h n
+invoke _ params n xs old new i d r h = h
+invoke _ arguments n xs old new i d r h = h n
+
+abbrev pub Item : List ℕ → Parser → Parser → ℕ → ℕ → Kind → NativeStep → Type 0
+Item xs old new i d w r = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) (n : ℕ) →
+    Need k (Input k u n) xs old i d → Exact (item k) xs old new i d r
+
+pub indexed_item : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Kind) (r : NativeStep)
+    (t : rt.token-TokenKind) → Model-separator w t →
+    Cases old new i t r (Selected Chosen w xs old new i d r t) → Item xs old new i d w r
+indexed_item xs old new i d w r t checked cases k tag u n ready =
+    run_item Chosen xs old new i d w r t checked cases k tag (λ seen h.
+        invoke k u n xs old new (i + 1) d r (subst (λ z. Chosen z xs old new (i + 1) d r) tag h)
+            (ready t (subst (λ z. Model-separator z t) tag checked) seen))
+
+mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (w : Kind) (seed : Seq) where
+  abbrev pub Track : Parser → Seq → Type 0
+  Track mid current = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) (n : ℕ) →
+      Rest k (Input k u n) xs old seed.end d →
+      Trace (separated k) xs old d seed mid current × Rest k (Input k u n) xs mid current.end d
+
+  pub begin_items : Track old seed
+  begin_items k tag u n ready = (begin (separated k) xs old d seed, ready)
+
+  pub keep_items : (mid : Parser) (current : Seq) (new : Parser) (found : NativeStep) → Track mid current →
+      Item xs mid new current.end d w found → (h : Hit) (items : List rt.tree-NodeId) → found ≡ Ok (Some h) →
+      current.end < h.end → items ≡ current.items ++ [ h.value ] → length current.items < 18446744073709551615 →
+      Track new (record { items = items; end = h.end })
+  keep_items mid current new found track call h items ok more pushed room k tag u n ready =
+      let a = track k tag u n ready in
+      let eq = call k tag u n (a.1 1).0 in
+      (keep (separated k) xs old d seed mid current new found a.0 eq h items ok more pushed room,
+        λ j. (a.1 (suc j)).1 new h (subst (Exact (item k) xs mid new current.end d) ok eq) more)
+
+  abbrev pub Repeat : Parser → Answer → Type 0
+  Repeat new out = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) (n : ℕ) →
+      Rest k (Input k u n) xs old seed.end d → Compare (separated k) xs old d seed new out
+
+  pub end_items : (new : Parser) (out : Answer) (mid : Parser) (current : Seq) (after : Parser) (found : NativeStep) →
+      Track mid current → Item xs mid after current.end d w found → new ≡ after →
+      ((v : NativeStep) × (found ≡ v) × Exit current v out) → Repeat new out
+  end_items new out mid current after found track call final exit k tag u n ready =
+      let a = track k tag u n ready in
+      stop (separated k) xs old d seed new out mid current after found a.0 (call k tag u n (a.1 1).0) final exit

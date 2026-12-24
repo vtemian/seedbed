@@ -1,0 +1,82 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use next-operator
+from ml.SeedbedPython.Types use closed-7cd31e09d449 as code, BinaryLevel, Parser, TokenKind, Operator
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Projection use parser-Parser as state, parser-expression-BinaryLevel as level,
+    tree-Operator as operator, token-TokenKind as token, optional
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, [], ◌∷◌, Option, Some, None
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Row : Type 0
+Row = TokenKind × Operator
+
+abbrev Level : Type 0
+Level = rt.parser-expression-BinaryLevel
+
+abbrev Answer : Type 0
+Answer = Option rt.tree-Operator
+
+abbrev rows : Level → List Row
+rows rt.parser-expression-BinaryLevel.BitwiseOr =
+    (model.TokenKind-vbar-con, model.Operator-bit_or-con) ∷ []
+rows rt.parser-expression-BinaryLevel.BitwiseXor =
+    (model.TokenKind-circumflex-con, model.Operator-bit_xor-con) ∷ []
+rows rt.parser-expression-BinaryLevel.BitwiseAnd =
+    (model.TokenKind-amper-con, model.Operator-bit_and-con) ∷ []
+rows rt.parser-expression-BinaryLevel.ShiftExpr =
+    (model.TokenKind-left_shift-con, model.Operator-l_shift-con) ∷
+    (model.TokenKind-right_shift-con, model.Operator-r_shift-con) ∷ []
+rows rt.parser-expression-BinaryLevel.Sum =
+    (model.TokenKind-plus-con, model.Operator-Add-con) ∷
+    (model.TokenKind-minus-con, model.Operator-Sub-con) ∷ []
+rows rt.parser-expression-BinaryLevel.Term =
+    (model.TokenKind-star-con, model.Operator-mult-con) ∷
+    (model.TokenKind-slash-con, model.Operator-Div-con) ∷
+    (model.TokenKind-double_slash-con, model.Operator-floor_div-con) ∷
+    (model.TokenKind-percent-con, model.Operator-Mod-con) ∷
+    (model.TokenKind-at-con, model.Operator-mat_mult-con) ∷ []
+
+abbrev run : List Row → Parser → Count → Run code
+run [] s p = returned ⦃cα = code⦄ none
+run (row ∷ rest) s p =
+    choose code s p row.0 (returned ⦃cα = code⦄ (some row.1)) (run rest s p)
+
+equation : (w : BinaryLevel) (s : Parser) (p : Count) → next-operator s p w ≡ run (rows (level w)) s p
+equation model.BinaryLevel-bitwise_or-con s p = refl
+equation model.BinaryLevel-bitwise_xor-con s p = refl
+equation model.BinaryLevel-bitwise_and-con s p = refl
+equation model.BinaryLevel-shift_expr-con s p = refl
+equation model.BinaryLevel-sum-con s p = refl
+equation model.BinaryLevel-term-con s p = refl
+
+abbrev Facts : List Row → rt.parser-Parser → ℕ → Answer → Type 0
+Facts [] old i r = r ≡ None
+Facts (row ∷ rest) old i r =
+    let seen = Has old.tokens i (token row.0) in
+    (seen → r ≡ Some (operator row.1)) × (¬ seen → Facts rest old i r)
+
+table : (xs : List Row) (s : Parser) (p : Count) (r : Answer) → Facts xs (state s) (count p) r →
+    Returns code (optional operator) (run xs s p) r
+table [] s p r h = (none, refl, h)
+table (row ∷ rest) s p r h =
+    pick code s p row.0 (returned ⦃cα = code⦄ (some row.1)) (run rest s p) (optional operator) r
+        (λ seen. (some row.1, refl, h.0 seen)) (λ absent. table rest s p r (h.1 absent))
+
+abbrev pub Exact : rt.parser-Parser → ℕ → Level → Answer → Type 0
+Exact old i tag r = (s : Parser) (p : Count) (w : BinaryLevel) → old ≡ state s → i ≡ count p → tag ≡ level w →
+    Returns code (optional operator) (next-operator s p w) r
+
+pub binary_operator : (old : rt.parser-Parser) (i : ℕ) (tag : Level) (r : Answer) →
+    ((k : Level) × (tag ≡ k) × Facts (rows k) old i r) → Exact old i tag r
+binary_operator old i tag r h s p w same pos key =
+    let a = table (rows (level w)) s p r
+        (subst (λ P. P) (λ j. Facts (rows ((sym h.1 ∙ key) j)) (same j) (pos j) r) h.2) in
+    (a.0, equation w s p ∙ a.1, a.2)

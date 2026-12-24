@@ -1,0 +1,61 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard, except
+from Rattle.seedbed_typescript.specs.EntryReplay use entry
+from Rattle.seedbed_typescript.specs.Goals use Need, unary-in
+from Rattle.seedbed_typescript.specs.ItemReplay use body
+from Rattle.seedbed_typescript.specs.ChainReplay use left
+from Rattle.seedbed_typescript.specs.UnaryRules use Start, Head, operator, assertion, DeriveIn, jsx, invalid-tag, left-error,
+    bare, postfix, depth, type-error, greater-error, update-error, update, operand-error, exponent, prefix, UnaryHeadCalls,
+    UnaryCalls
+
+start : {lo hi k : ℕ} {a : Parser} → lo ≤ hi → Start lo a k → Start hi a k
+start h d = (d.0, d.1, grind only (h, d.2))
+
+head : {lo hi k : ℕ} {a b : Parser} → lo ≤ hi → (d : Head lo a k b) →
+    (u : Head hi a k b) × Carries (UnaryHeadCalls lo d) (UnaryHeadCalls hi u)
+head {a = a} h (operator d test skip) = (operator (start {a = a} h d) test skip, none)
+head {a = a} h (assertion begin lt d gt) = (assertion (start {a = a} h begin) lt (entry h tt d) gt, same tt)
+
+pub derive : {lo hi : ℕ} {outer : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : DeriveIn lo outer a b r) →
+    (u : DeriveIn hi outer a b r) × Carries (UnaryCalls lo d) (UnaryCalls hi u)
+derive h clear (jsx {a} {b} test angle look tag d) =
+    (jsx test angle look tag (body {a = a} {b = b} h d), same clear)
+derive _ _ (invalid-tag test angle look tag err) = (invalid-tag test angle look tag err, none)
+derive h clear (left-error test d) = (left-error test (left h clear d), same clear)
+derive h _ (bare d test last) = (bare (d.0, left h tt d.1) test last, same tt)
+derive h _ (postfix {x = x} d test skip end last) =
+    (postfix {x = x} (d.0, left h tt d.1) test skip end last, same tt)
+derive _ clear (depth _ _ _ _ limit) = absurd (clear (grind only (limit)))
+derive h clear (type-error {a} begin lt d) = (type-error (start {a = a} h begin) lt (entry h clear d), same clear)
+derive h _ (greater-error {a} begin lt d err) = (greater-error (start {a = a} h begin) lt (entry h tt d) err, same tt)
+derive h clear (update-error op test d) =
+    let moved = head h op in
+    (update-error moved.0 test (left h clear d), join moved.1 (same clear))
+derive h _ (update {x = x} op test d end) =
+    let moved = head h op in
+    (update {x = x} moved.0 test (left h tt d) end, join moved.1 (same tt))
+derive h clear (operand-error {u = u} {b} op test tagged d) =
+    let moved = head h op in
+    (operand-error moved.0 test
+        (λ tag. body {a = u} {b = b} h (tagged tag)) (λ no. (derive h clear (d no)).0),
+        join moved.1 (join (guard (λ _. same clear)) (guard (λ _. same clear))))
+derive h _ (exponent {u = u} {b} op tagged d test err) =
+    let moved = head h op in
+    (exponent moved.0
+        (λ tag. body {a = u} {b = b} h (tagged tag)) (λ no. (derive h tt (d no)).0) test err,
+        join moved.1 (join (guard (λ _. same tt)) (guard (λ _. same tt))))
+derive h _ (prefix {u = u} {x} op test tagged d power end) =
+    let moved = head h op in
+    (prefix moved.0 test
+        (λ tag. body {a = u} {b = x} h (tagged tag)) (λ no. (derive h tt (d no)).0) power end,
+        join moved.1 (join (guard (λ _. same tt)) (guard (λ _. same tt))))
+
+pub lift : {lo hi : ℕ} {outer : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (unary-in outer a b r)
+        (λ (d : DeriveIn lo outer a b r). Need (UnaryCalls lo d))
+        (λ (d : DeriveIn hi outer a b r). Need (UnaryCalls hi d))
+lift h d clear = let x = derive h clear d in (x.0, read x.1)

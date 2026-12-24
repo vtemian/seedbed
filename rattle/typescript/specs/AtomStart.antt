@@ -1,0 +1,136 @@
+from RattleGenerated.Prelude use ℕ, Result, List, length, ◌+◌, Bool, eqb, ◌↔◌, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, Reset, Reject, Emit, mark, close
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Tokens use line
+from Rattle.seedbed_typescript.specs.Identifier use Suffix as FlagSuffix
+use Rattle.seedbed_typescript.specs.Names as names
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.Prediction use Bindable, Nth
+from Rattle.seedbed_typescript.specs.Types use SameLine
+
+abbrev pub Peek : Parser → ℕ → Type 0
+Peek a n =
+    let k = a.token.kind in
+    ((k ≡ 102) ⊎ (k ≡ 105) → Nth a 1 n) × (k ≡ 134 → SameLine a n)
+
+abbrev pub Leaf : ℕ → Type 0
+Leaf k = (9 ≤ k × k ≤ 11) ⊎ (k ≡ 81) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112)
+
+abbrev pub Super : Bool → ℕ → Type 0
+Super ctor k = (ctor ≡ true) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎ (k ≡ 25) ⊎ (k ≡ 30)
+
+abbrev pub SuperAngle : Bool → Parser → Type 0
+SuperAngle ctor p = ctor ≡ false × p.token.kind ≡ 30
+
+abbrev pub super-error-at : Parser → Result Bool Diagnostic → Diagnostic
+super-error-at p (Ok true) = record { code = 2754; offset = p.end }
+super-error-at p (Ok false) = issue p.token 1034
+super-error-at p (Err e) = cond (eqb e.code 1110) (record { code = 2754; offset = p.end }) e
+
+abbrev pub Import : ℕ → Type 0
+Import k = (k ≡ 21) ⊎ (k ≡ 30)
+
+abbrev pub Constructor : Parser → Type 0
+Constructor a = a.token.kind ≡ 105 × (n : ℕ) × Nth a 1 n × ¬ (n ≡ 25)
+
+abbrev pub Reserved : Parser → Type 0
+Reserved a =
+    (a.token.kind ≡ 127 × a.generator ≡ true) ⊎
+    (a.token.kind ≡ 135 × a.in_async ≡ true × ¬ (a.token.code ≡ 1109 × a.token.offset ≡ a.token.start))
+
+abbrev pub PrimaryName : Parser → Type 0
+PrimaryName a = Bindable a.token.kind × ¬ (Reserved a)
+
+abbrev pub Name : Parser → ℕ → Type 0
+Name a n =
+    PrimaryName a ×
+    (a.token.kind ≡ 134 → SameLine a n × ¬ (n ≡ 100))
+
+abbrev pub Unsupported : Bool → Parser → ℕ → Type 0
+Unsupported ctor a n =
+    let k = a.token.kind in
+    ¬ (Leaf k) × ¬ (Bindable k) × ¬ (k ≡ 108) × ¬ (k ≡ 105) × ¬ (k ≡ 21) × ¬ (k ≡ 23) ×
+    ¬ (k ≡ 19) × ¬ (k ≡ 100) × ¬ (k ≡ 86) × ¬ (k ≡ 44) × ¬ (k ≡ 69) × ¬ (k ≡ 16) ×
+    ¬ (k ≡ 15) × ¬ (k ≡ 60) ×
+    (k ≡ 102 → ctor ≡ false × Nth a 1 n × ¬ (Import n) × ¬ (n ≡ 25))
+
+abbrev pub End : Parser → ℕ → Parser → Parser → Step → Type 0
+End a k p b r = elim r [ | Ok _ ↦ b ≡ close (mark a) k p | Err _ ↦ b ≡ p ]
+
+abbrev pub Delimiters : ℕ → ℕ → Type 0
+Delimiters t k = (t ≡ 23 × k ≡ 210) ⊎ (t ≡ 19 × k ≡ 211)
+
+abbrev pub Tag : Parser → Type 0
+Tag p = (p.token.kind ≡ 15) ⊎ (p.token.kind ≡ 16)
+
+abbrev pub RegexMove : ℕ → Bool → Bool → Bool → Bool → Type 0
+RegexMove byte inside escaped next escape =
+    (escaped ≡ true → next ≡ inside × escape ≡ false) ×
+    (escaped ≡ false → ¬ (byte ≡ 47 × inside ≡ false) × escape ≡ eqb byte 92 ×
+        next ≡ cond (eqb byte 91) true (cond (eqb byte 93) false inside))
+
+pub data Pattern (s : List ℕ) (start : ℕ) : ℕ → Bool → Bool → Type 0 where
+    slash : start < length s → Pattern s start (start + 1) false false
+    byte : {i : ℕ} {inside escaped next escape : Bool} → Pattern s start i inside escaped →
+        i < length s → line s i ≡ 0 → RegexMove (get_or s i 0) inside escaped next escape →
+        Pattern s start (i + 1) next escape
+
+pub data Regex (a : Parser) : Parser → Step → Type 0 where
+    outside : {b : Parser} {e : Diagnostic} → length a.source.now ≤ a.token.start → Reject 1161 a b e →
+        Regex a b (Err e)
+    unterminated : {i : ℕ} {inside escaped : Bool} {b : Parser} {e : Diagnostic} →
+        Pattern a.source.now a.token.start i inside escaped →
+        (i ≡ length a.source.now) ⊎ ¬ (line a.source.now i ≡ 0) → Reset a i b → e ≡ issue a.token 1161 →
+        Regex a b (Err e)
+    closed : {i stop : ℕ} {b : Parser} → Pattern a.source.now a.token.start i false false →
+        i < length a.source.now → get_or a.source.now i 0 ≡ 47 → FlagSuffix a.source.now (i + 1) false stop →
+        Emit 14 (record a { token = record { kind = 14; start = a.token.start; end = stop; code = 0; offset = 0 } }) b →
+        Regex a b (Ok tt)
+
+abbrev pub Slash : Parser → Type 0
+Slash a = (a.token.kind ≡ 44) ⊎ (a.token.kind ≡ 69)
+
+abbrev pub JsxStart : Parser → Type 0
+JsxStart a = a.token.kind ≡ 30 × a.tsx ≡ true
+
+abbrev pub ObjectStart : ℕ → Type 0
+ObjectStart k = names.LiteralProperty k ⊎ (k ≡ 23) ⊎ (k ≡ 42) ⊎ (k ≡ 26) ⊎ (k ≡ 25)
+
+abbrev pub ExpressionAt : Parser → ℕ → Type 0
+ExpressionAt p level =
+    let k = p.token.kind in
+    Leaf k ⊎ Bindable k ⊎ Tag p ⊎ Slash p ⊎ JsxStart p ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
+    (k ≡ 86) ⊎ (k ≡ 100) ⊎ (k ≡ 105) ⊎ (k ≡ 108) ⊎ (k ≡ 30) ⊎
+    (k ≡ 46) ⊎ (k ≡ 47) ⊎ (k ≡ 54) ⊎ (k ≡ 55) ⊎ (k ≡ 60) ⊎
+    (k ≡ 91) ⊎ (k ≡ 114) ⊎ (k ≡ 116) ⊎
+    (0 < level × ¬ (p.no_in ≡ true × k ≡ 103))
+
+abbrev pub ExpressionStart : Parser → Type 0
+ExpressionStart p = ExpressionAt p (precedence p.token.kind)
+
+abbrev pub ItemStart : ℕ → Parser → Bool → Type 0
+ItemStart end p result =
+    let k = p.token.kind in
+    (end ≡ 20 → ((result ≡ true) ↔ ObjectStart k)) ×
+    (¬ (end ≡ 20) → k ≡ 102 → (n : ℕ) × Nth p 1 n × ((result ≡ true) ↔ (Import n ⊎ (n ≡ 25)))) ×
+    (¬ (end ≡ 20) → ¬ (k ≡ 102) →
+        ((result ≡ true) ↔ (ExpressionStart p ⊎ (k ≡ 26) ⊎ (end ≡ 24 × ((k ≡ 25) ⊎ (k ≡ 28))))))
+
+abbrev pub Opens : ℕ → Parser → Type 0
+Opens k a =
+    (a.token.kind ≡ 19 × k ≡ 20) ⊎ (a.token.kind ≡ 21 × k ≡ 22) ⊎ (a.token.kind ≡ 23 × k ≡ 24)
+
+abbrev pub Inside : ℕ → Parser → Type 0
+Inside k p = ¬ (p.token.kind ≡ k) × ¬ (p.token.kind ≡ 1) × ¬ (k ≡ 22 × p.token.kind ≡ 27)
+
+abbrev pub Allowed : ℕ → Parser → Type 0
+Allowed k p = Inside k p × ItemStart k p true
+
+abbrev pub Code : ℕ → ℕ
+Code k = cond (eqb k 22) 1135 (cond (eqb k 20) 1136 1137)
+
+pub data Phase : Type 0 where
+    clauses : Phase
+    bases : Mark → Bool → Phase
+    complete : Phase

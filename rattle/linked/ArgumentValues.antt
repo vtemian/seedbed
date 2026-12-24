@@ -1,0 +1,112 @@
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-new
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con
+from ml.SeedbedPython.FunsPart001 use name-default-pair, slash_with_default, star_etc, empty_parts, empty-pairs, no_arguments
+from ml.SeedbedPython.FunsPart022 use class_arguments_of
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code, vector
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.Setup use nil
+from RattleGenerated.Prelude use List, Option, None
+from std.List use []
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev pub Pair : Id → Option Id → rt.parser-NameDefaultPair → Type 0
+Pair arg value r = (x : Word) (v : Maybe Word) → arg ≡ project.tree-NodeId x → value ≡ project.optional project.tree-NodeId v →
+    Returns model.NameDefaultPair-coded project.parser-NameDefaultPair (name-default-pair x v) r
+
+pub name_default_pair_model : (arg : Id) (value : Option Id) (r : rt.parser-NameDefaultPair) →
+    r ≡ record { arg = arg; value = value } → Pair arg value r
+name_default_pair_model arg value r eq x v a b =
+    (record { arg = x; value = v }, refl, eq ∙ (λ i. record { arg = a i; value = b i }))
+
+abbrev pub pairs : Vec model.NameDefaultPair → List rt.parser-NameDefaultPair
+pairs = vector model.NameDefaultPair-coded project.parser-NameDefaultPair
+
+abbrev pub Slash : List Id → List rt.parser-NameDefaultPair → rt.parser-SlashWithDefault → Type 0
+Slash plain names r = (xs : Vec Word) (ys : Vec model.NameDefaultPair) → plain ≡ values xs → names ≡ pairs ys →
+    Returns model.SlashWithDefault-coded project.parser-SlashWithDefault (slash_with_default xs ys) r
+
+pub slash_with_default_model : (plain : List Id) (names : List rt.parser-NameDefaultPair) (r : rt.parser-SlashWithDefault) →
+    r ≡ record { plain_names = plain; names_with_defaults = names } → Slash plain names r
+slash_with_default_model plain names r eq xs ys a b =
+    (record { plain_names = xs; names_with_defaults = ys }, refl,
+        eq ∙ (λ i. record { plain_names = a i; names_with_defaults = b i }))
+
+abbrev pub Star : Option Id → List rt.parser-NameDefaultPair → Option Id → rt.parser-StarEtc → Type 0
+Star args names kwargs r = (x : Maybe Word) (ys : Vec model.NameDefaultPair) (z : Maybe Word) →
+    args ≡ project.optional project.tree-NodeId x → names ≡ pairs ys → kwargs ≡ project.optional project.tree-NodeId z →
+    Returns model.StarEtc-coded project.parser-StarEtc (star_etc x ys z) r
+
+pub star_etc_model : (args : Option Id) (names : List rt.parser-NameDefaultPair) (kwargs : Option Id) (r : rt.parser-StarEtc) →
+    r ≡ record { vararg = args; kwonlyargs = names; kwarg = kwargs } → Star args names kwargs r
+star_etc_model args names kwargs r eq x ys z a b c =
+    (record { vararg = x; kwonlyargs = ys; kwarg = z }, refl,
+        eq ∙ (λ i. record { vararg = a i; kwonlyargs = b i; kwarg = c i }))
+
+abbrev pub Parts : rt.parser-action-ArgumentParts → Type 0
+Parts = Returns model.ArgumentParts-coded project.parser-action-ArgumentParts empty_parts
+
+pub empty_parts_model : (r : rt.parser-action-ArgumentParts) →
+    r ≡ record { slash_without_default = []; slash_with_default = None; plain_names = []; names_with_default = [];
+        star_etc = None } → Parts r
+empty_parts_model r eq =
+    let blank = Vec-new model.NameDefaultPair ⦃cα = model.NameDefaultPair-coded⦄ in
+    let zero = nil model.NameDefaultPair-coded project.parser-NameDefaultPair in
+    (record { slash_without_default = empty; slash_with_default = Option-none-con; plain_names = empty;
+        names_with_default = blank; star_etc = Option-none-con }, refl,
+     eq ∙ (λ i. record { slash_without_default = empty_eq i; slash_with_default = None; plain_names = empty_eq i;
+        names_with_default = zero i; star_etc = None }))
+
+abbrev pub Keys : Type 0
+Keys = Vec (Maybe Word) × Vec Word
+
+abbrev pub optional : Coded (Maybe Word)
+optional = Option-coded ⦃cα = word_code⦄
+
+abbrev pub code : Coded Keys
+code = Prod-coded (Vec (Maybe Word)) ⦃cα = Vec-coded ⦃cα = optional⦄⦄ (Vec Word) ⦃cβ = Vec-coded ⦃cα = word_code⦄⦄
+
+abbrev pub NativeKeys : Type 0
+NativeKeys = List (Option Id) × List Id
+
+abbrev pub keys : Keys → NativeKeys
+keys xs = (vector optional (project.optional project.tree-NodeId) xs.0, values xs.1)
+
+abbrev pub Empty : NativeKeys → Type 0
+Empty = Returns code keys empty-pairs
+
+pub empty_pairs_model : (r : NativeKeys) → r ≡ ([], []) → Empty r
+empty_pairs_model r eq =
+    let blank = Vec-new (Maybe Word) ⦃cα = optional⦄ in
+    let zero = nil optional (project.optional project.tree-NodeId) in
+    ((blank, empty), refl, eq ∙ (λ i. (zero i, empty_eq i)))
+
+abbrev pub Pattern : rt.parser-pattern-ClassArguments → Type 0
+Pattern = Returns model.seedbed_python-parser-pattern-ClassArguments-coded project.parser-pattern-ClassArguments no_arguments
+
+pub no_arguments_model : (r : rt.parser-pattern-ClassArguments) (ks : NativeKeys) → Empty ks →
+    r ≡ record { patterns = []; keywords = ks } → Pattern r
+no_arguments_model r ks h eq =
+    (record { patterns = empty; keywords = h.0 },
+     advance code model.seedbed_python-parser-pattern-ClassArguments-coded empty-pairs h.0 _ h.1,
+     eq ∙ (λ i. record { patterns = empty_eq i; keywords = h.2 i }))
+
+abbrev pub Class : List Id × List Id → rt.parser-definition-ClassArguments → Type 0
+Class args r = (v : Vec Word × Vec Word) → args ≡ (values v.0, values v.1) →
+    Returns model.seedbed_python-parser-definition-ClassArguments-coded project.parser-definition-ClassArguments
+        (class_arguments_of v) r
+
+pub class_arguments_of_model : (args : List Id × List Id) (r : rt.parser-definition-ClassArguments) →
+    r ≡ record { bases = args.0; keywords = args.1 } → Class args r
+class_arguments_of_model args r eq v h =
+    (record { bases = v.0; keywords = v.1 }, refl, eq ∙ (λ i. record { bases = (h i).0; keywords = (h i).1 }))

@@ -1,0 +1,114 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, eqb, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod LoopBoundary (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Expect, mark, Step, Skip, Take
+from Rattle.seedbed_typescript.specs.StatementRules cap use for-error, for-close, for-body
+from Rattle.seedbed_typescript.specs.LoopRules cap use
+    Open, Initial, Prefix, Error, Header, InitialCalls, opening, initial
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, Need, LoopErrorCalls, LoopPrefixCalls, HeaderCalls
+from Rattle.seedbed_typescript.specs.DispatchAt cap use iteration
+from Rattle.seedbed_typescript.specs.Routes cap use Body, Category
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Inputs as Expressions, Bodies, complete, rejected, finished
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use within
+from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variables
+from Rattle.seedbed_typescript.specs.GroupDriver cap use restore, inner
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.PredictionDriver use variables, head
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.Cursor use consumes
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.VariableListDriver cap as lists
+
+abbrev pub Inputs : Parser → Type 0
+Inputs a = Expressions (cost cap 5 a) × Variables (cost cap 5 a)
+
+abbrev pub Start : Parser → Bool → Parser → Type 0
+Start a awaited p = (pre : Prefix a awaited p) ×
+    ((g : Goal) → Need (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 6 p
+
+abbrev pub Result : Parser → Type 0
+Result a = Body iteration a ⊎ ((awaited : Bool) × (p : Parser) × Start a awaited p)
+
+pub fail : (a b : Parser) (e : Diagnostic) → Done cap a b (Err e) → (d : Error a b e) →
+    ((g : Goal) → Need (LoopErrorCalls d) g → Run g) → Body iteration a
+fail a b e d bad children = rejected iteration a b e d (node (for-error bad) children)
+
+abbrev First : Parser → Type 0
+First p = (b : Parser) × (r : Step) × (d : Initial p b r) ×
+    ((g : Goal) → Need (InitialCalls p b r d) g → Run g) × Done cap p b r
+
+first : (a p : Parser) → Inputs a → Ready cap 6 p → p.depth ≡ a.depth → First p
+first a p evaluate cur depth =
+    let q = record p { no_in = true } in
+    let pred = variables true q in
+    let cases : (pred.0 ≡ true) ⊎ (pred.0 ≡ false × p.token.kind ≡ 27) ⊎
+        (pred.0 ≡ false × ¬ (p.token.kind ≡ 27)) = grind only (depth) in
+    elim cases [
+      | inl yes-list ↦
+          let hit = rw yes-list at pred.1 in
+          let d = lists.total true q (head cap hit) (cur.0, grind only (cur.1))
+              (λ allow x ready lower. evaluate.1 allow x ready (grind only (lower, depth))) in
+          (d.0, d.1, inl (hit, project d.2), λ _ eq. rw eq d.2, d.3)
+      | inr (inl absent) ↦
+          (q, Ok tt, inr (rw absent.0 at pred.1, λ _. (refl, refl), λ h. absurd (h absent.1)),
+              λ _ h. absurd (h.0 absent.1), frame.unchanged cap p cur.0)
+      | inr (inr expr) ↦
+          let d = within (cost cap 5 a) q cur (grind only (depth)) evaluate.0.0 in
+          (d.0, d.1, inr (rw expr.0 at pred.1, λ h. absurd (expr.1 h), λ _. project d.2),
+              λ _ h. rw h.1 d.2, d.3)
+    ]
+
+read : (a p : Parser) (awaited : Bool) → Open a awaited p (Ok tt) →
+    Ready cap 6 a → Done cap a p (Ok tt) → First p → Result a
+read a p awaited start _ pre (b, Err e, bad, children, d) =
+    inl (fail a b e (frame.compose a p b pre d) (initial {awaited = awaited} start bad) children)
+read a p awaited start cur pre (x, Ok _, item, children, d) =
+    let b = inner x in
+    let left = frame.compose a p x pre d in
+    let prefix : Prefix a awaited b = (p, x, start, item, refl) in
+    inr (awaited, b, (prefix, children, left, frame.after a b cur left (grind only (cur.1))))
+
+opened : (a x y : Parser) → Skip a x → Take 135 x y → Ready cap 6 a → Done cap a y (Ok tt) →
+    Inputs a → token.Answer cap (Expect 21) y → Result a
+opened a x y moved take _ pre _ (b, Err e, bad, d) =
+    let h : Open a (eqb x.token.kind 135) b (Err e) = (x, y, moved, take, grind only (bad.0), bad) in
+    inl (fail a b e (frame.compose a y b pre d) (opening {awaited = eqb x.token.kind 135} h) (λ _ h. absurd h))
+opened a x y moved take cur pre evaluate (p, Ok _, hit, d) =
+    let left = frame.compose a y p pre d in
+    let ready : Ready cap 6 p = frame.after a p cur left (grind only (cur.1)) in
+    read a p (eqb x.token.kind 135) (x, y, moved, take, grind only (hit.0), hit)
+        cur left (first a p evaluate ready (left.3 refl).0)
+
+pub start : (a : Parser) → Ready cap 6 a → Inputs a → Result a
+start a cur evaluate =
+    let x = skip a in
+    let d = frame.skip cap a x.0 cur.0 x.1 in
+    let ready : Ready cap 6 x.0 = frame.after a x.0 cur d (grind only (cur.1)) in
+    let y = token.take cap 135 x.0 ready.0 in
+    let left = frame.compose a x.0 y.0 d y.2 in
+    let next : Ready cap 6 y.0 = frame.after a y.0 cur left (grind only (cur.1)) in
+    opened a x.0 y.0 x.1 y.1 cur left evaluate (token.expect cap 21 y.0 next.0)
+
+closed : (a x : Parser) (k : ℕ) → Category iteration a k → Ready cap 6 x → Done cap a x (Ok tt) →
+    Bodies (cost cap 5 a) → (h : Header a x k) → ((g : Goal) → Need (HeaderCalls h) g → Run g) →
+    token.Answer cap (Expect 22) (restore a x) → Body iteration a
+closed a x k _ _ left _ h children (b, Err e, bad, d) =
+    rejected iteration a b e (frame.compose a x b left d) (node (for-close h bad) children)
+closed a x k category cur left evaluate h children (y, Ok _, close, d) =
+    let strict = consumes (restore a x) y close.1 cur.0.0 (grind only (close.0)) in
+    let ready : Ready cap 7 y = progressed x y cur (d.3 refl).1 strict
+        (grind only ((d.3 refl).0)) d.1 (grind only (strict)) in
+    let pre = frame.compose a x y left d in
+    let child = evaluate y ready (grind only ((pre.3 refl).0)) in
+    complete iteration a k child.0 child.1 category (frame.compose a y child.0 pre child.3)
+        (node (for-body h close (project child.2) (finished a k child.0 child.1))
+            (λ g goal. elim goal [ | inl dep ↦ children g dep | inr eq ↦ rw eq child.2 ]))
+
+pub finish : (a x : Parser) (k : ℕ) → Category iteration a k → Ready cap 6 x → Done cap a x (Ok tt) →
+    Bodies (cost cap 5 a) → (h : Header a x k) → ((g : Goal) → Need (HeaderCalls h) g → Run g) → Body iteration a
+finish a x k category cur d evaluate h children =
+    closed a x k category cur d evaluate h children (token.expect cap 22 (restore a x) cur.0)

@@ -1,0 +1,209 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded, Prod-coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-add, Nat-ble, Nat-beq
+from ml.Base.NatLaws use Nat-ble_native, Nat-beq_native, Nat-sub_native, ble_of_le
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Data.List.Basic use List-drop_while
+from ml.Init.Data.List.TakeDrop use List-drop-drop, List-length-drop, List-take_while-cons_of_pos, List-take_while-cons_of_neg
+from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
+from ml.Init.Prelude use List-length, List-nil-con as nil, List-cons-con as cons, Bool-and, Bool-or,
+    Option as Maybe, Option-map, Option-some-con as some, Option-none-con as none, Option-coded, inst_decidable_eq_bool,
+    Nat-le_of_ble-eq_true, ite
+from ml.Proofs.Lexical.DeclarationCheck use blank_or_comment-eq, second_line-name-eq, drop_while-eq-drop
+from ml.Proofs.Lexical.DeclarationLists use drop-take_while_of, Proofs-Lexical-Lines-line as line
+from ml.Proofs.Lexical.DeclarationLoop use line_ws, ws_le-line
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length, run_p
+from ml.Proofs.Lexical.LineMap use pair_val, name_pair
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart024 use blank_or_comment, second_line-name
+from ml.SeedbedPython.Types use Run-line_text-con as text, Run-line_blank-con as blank
+from ml.Spec.Lexical.Encoding use Spec-comment_only_line, Spec-encoding_declaration, Spec-declaration_at, Spec-text-start
+from Rattle.seedbed_python.types use LineText
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use source, conjunction
+from Rattle.seedbed_python.specs.Comments use project_bytes as view, byte_code, either
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Declaration use Scanned, OnlyComment, Second as NextLine, Selected, Either
+from Rattle.seedbed_python.specs.First use Found, lift, code, project, recover, answer, select
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Runs use stop, skip, matches
+from Rattle.seedbed_python.specs.Spelling use Bytes, suffix, sum
+from Rattle.seedbed_python.specs.Stopped use Bytes as Slice
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, length, Some, None, inl, inr, eqb, ◌||◌, ◌&&◌
+from native.Bool use leb
+from native.List use get_or
+from std.Logic use ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev comment : Bytes → Bool
+comment xs = elim xs [ nil ↦ true | cons x _ ↦ Bool-or (Nat-beq x 35) (Nat-beq x 13) ]
+
+abbrev allows : List ℕ → ℕ → Type 0
+allows s p = (length s ≤ p) ⊎ (get_or s p 0 ≡ 35) ⊎ Either (get_or s p 0) 13 10
+
+head : (s : Bytes) (p : ℕ) → (comment (line (suffix s p)) ≡ true) ↔ allows (view s) p
+head nil zero = grind
+head nil (suc p) = grind
+head (cons x xs) zero =
+    let cases : (x ≡ 10) ⊎ ¬ (x ≡ 10) = grind in
+    elim cases [
+      | inl lf ↦
+          let eq = List-take_while-cons_of_neg ℕ ℕ_coded (run_p text) x xs (λ bad. (matches text x).0 bad lf) in
+          (λ _. grind only lf, λ _. ap comment eq)
+      | inr rest ↦
+          let eq = List-take_while-cons_of_pos ℕ ℕ_coded (run_p text) x xs ((matches text x).1 rest) in
+          let path = either (eqb x 35) (eqb x 13) ∙
+              sym (λ t. Bool-or (Nat-beq_native x 35 t) (Nat-beq_native x 13 t)) ∙ sym (ap comment eq) in
+          (λ ok. grind only (path, rest, ok), λ ok. grind only (path, rest, ok))
+    ]
+head (cons x xs) (suc p) =
+    let h = head xs p in
+    (λ ok. grind only (h.0 ok), λ ok. h.1 (grind only ok))
+
+abbrev quiet : Bytes → ℕ → Bool
+quiet s i = Spec-comment_only_line (line (suffix s i))
+
+strip : (s : Bytes) (i p : ℕ) → p ≡ i + skip s blank i → quiet s i ≡ comment (line (suffix s p))
+unfolding Nat-bitwise
+strip s i p pos =
+    let u = suffix s i in
+    let n = skip s blank i in
+    let a = drop_while-eq-drop (run_p blank) (line u) ∙ ap (suffix (line u)) (ap List-length (line_ws u)) in
+    let b = drop-take_while_of (run_p text) u n (ws_le-line u) in
+    let c = List-drop-drop ℕ ℕ_coded n i s ∙ ap (suffix s) (sum i n ∙ sym pos) in
+    ap comment (a ∙ b ∙ ap line c)
+
+only : (s : Bytes) (i : ℕ) (b : Bool) → OnlyComment (view s) i b → b ≡ quiet s i
+only s i b h =
+    let eq = strip s i h.0 (stop s blank i h.0 h.1) in
+    let same = head s h.0 in
+    grind only (eq, same, h.2)
+
+unfoldable pub Blank : List ℕ → ℕ → Bool → Type 0
+Blank xs i b = (src : Slice) (a : Count) → xs ≡ source src → i ≡ count a →
+    Returns Bool-coded (λ v. v) (blank_or_comment src a) b
+
+pub blank_model : (xs : List ℕ) (i : ℕ) (b : Bool) → OnlyComment xs i b → Blank xs i b
+unfolding Blank
+blank_model xs i b h src a same pos =
+    let s = spec_src src in
+    let k = count a in
+    let q = subst (λ j. OnlyComment (source src) j b) pos (subst (λ ys. OnlyComment ys i b) same h) in
+    let len = size (λ n. n) s ∙ spec_src-length src in
+    let room : k ≤ Slice-length ⦃cα = byte_code⦄ src = grind only (q.1.0.0, q.1.0.1, len) in
+    let lo = Nat-le_of_ble-eq_true k (Slice-length ⦃cα = byte_code⦄ src) (ble_of_le room) in
+    let r = complete Bool-coded (blank_or_comment src a) (λ v. Eqᵖ Bool v (quiet s k)) (blank_or_comment-eq src a lo) in
+    (r.0, r.1, only s k b q ∙ sym (≡ᵖ_elim Bool Bool-coded r.0 (quiet s k) r.2))
+
+abbrev eligible : Bytes → ℕ → Bool
+eligible s i = Bool-and (quiet s i) (Nat-ble (suc (skip s text i)) (List-length (suffix s i)))
+
+condition : (s : Bytes) (i e : ℕ) (b : Bool) → Scanned (view s) LineText i e → OnlyComment (view s) i b →
+    (eligible s i ≡ true) ↔ ((b ≡ true) × e < length (view s))
+condition s i e b scan h =
+    let n = skip s text i in
+    let len = List-length (suffix s i) in
+    let path = conjunction b (leb (suc n) len) ∙
+        (λ t. Bool-and (only s i b h t) (sym (Nat-ble_native (suc n) len) t)) in
+    let left = List-length-drop ℕ ℕ_coded i s ∙ Nat-sub_native (List-length s) i in
+    let bound = size (λ n. n) s in
+    let end = stop s text i e scan in
+    grind only (path, left, bound, end, scan.0.0, scan.0.1)
+
+abbrev lookup : Bytes → ℕ → Maybe ℕ
+lookup s i =
+    let n = skip s text i in
+    Option-map (Nat-add (Nat-add (Nat-add i n) 1))
+        (Spec-encoding_declaration (line (suffix (suffix s i) (Nat-add n 1))))
+
+abbrev chosen : {A : Type 0} → Bool → Maybe A → Maybe A
+chosen b x = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ x none
+
+abbrev pair_code : Coded (Maybe (ℕ × ℕ))
+pair_code = Option-coded ⦃cα = Prod-coded ℕ ⦃cα = ℕ_coded⦄ ℕ ⦃cβ = ℕ_coded⦄⦄
+
+abbrev next : Bytes → ℕ → Maybe (ℕ × ℕ)
+next s i = chosen (eligible s i) (Option-map (name_pair s) (lookup s i))
+
+move : (s : Bytes) (i e : ℕ) → Scanned (view s) LineText i e →
+    Option-map (name_pair s) (lookup s i) ≡ answer s (e + 1)
+move s i e scan =
+    let n = skip s text i in
+    let end = sum i n ∙ sym (stop s text i e scan) in
+    let a = sum (Nat-add i n) 1 ∙ ap (λ k. k + 1) end in
+    let b = List-drop-drop ℕ ℕ_coded (Nat-add n 1) i s in
+    let pos : Nat-add i (Nat-add n 1) ≡ e + 1 = grind only (end, sum i n, sum i (Nat-add n 1), sum n 1) in
+    let c = b ∙ ap (suffix s) pos in
+    ap (Option-map (name_pair s))
+        (λ t. Option-map (Nat-add (a t)) (Spec-encoding_declaration (line (c t))))
+
+second : (s : Bytes) (i e : ℕ) (v : Found) → Scanned (view s) LineText i e →
+    NextLine (view s) i e v → next s i ≡ lift v
+second s i e v scan h =
+    let b = eligible s i in
+    let x = Option-map (name_pair s) (lookup s i) in
+    let test = condition s i e h.0 scan h.1 in
+    elim h.2 [
+      | inl off ↦
+          let bad : ¬ (b ≡ true) = λ ok. absurd (grind only (off.0, test.0 ok)) in
+          ite-eq_right (Eqᵖ Bool b true) (inst_decidable_eq_bool b true)
+              (λ ok. bad (≡ᵖ_elim Bool Bool-coded b true ok)) (Maybe (ℕ × ℕ)) pair_code x none ∙ sym (ap lift off.1)
+      | inr on ↦
+          ite-eq_left (Eqᵖ Bool b true) (inst_decidable_eq_bool b true)
+              (≡ᵖ_intro Bool b true (test.1 (on.0, on.1))) (Maybe (ℕ × ℕ)) pair_code x none ∙
+          move s i e scan ∙ select s (e + 1) on.2 v on.3 on.4
+    ]
+
+unfoldable pub Next : List ℕ → ℕ → ℕ → Found → Type 0
+Next xs i e v = Scanned xs LineText i e → (src : Slice) (a b : Count) →
+    xs ≡ source src → i ≡ count a → e ≡ count b → Returns code project (second_line-name src a b) v
+
+pub second_line_model : (xs : List ℕ) (i e : ℕ) (v : Found) → NextLine xs i e v → Next xs i e v
+unfolding Next
+second_line_model xs i e v h bound src a b same pos end =
+    let s = spec_src src in
+    let k = count a in
+    let w = subst (λ ys. Scanned ys LineText i e) same bound in
+    let scan = subst (λ j. Scanned (source src) LineText j e) pos w in
+    let proof = subst (λ j. NextLine (source src) j e v) pos (subst (λ ys. NextLine ys i e v) same h) in
+    let len = size (λ n. n) s ∙ spec_src-length src in
+    let room : k ≤ Slice-length ⦃cα = byte_code⦄ src = grind only (scan.0.0, scan.0.1, len) in
+    let lo = Nat-le_of_ble-eq_true k (Slice-length ⦃cα = byte_code⦄ src) (ble_of_le room) in
+    let hi = sym end ∙ stop s text k e scan ∙ sym (sum k (skip s text k)) in
+    let r = complete code (second_line-name src a b)
+        (λ z. Eqᵖ (Maybe (ℕ × ℕ)) (Option-map pair_val z) (next s k)) (second_line-name-eq src a b lo hi) in
+    let eq = ≡ᵖ_elim (Maybe (ℕ × ℕ)) pair_code (Option-map pair_val r.0) (next s k) r.2 in
+    (r.0, r.1, recover r.0 v (eq ∙ second s k e v scan proof))
+
+abbrev prefer : Bytes → ℕ → Maybe ℕ → Maybe ℕ
+prefer s i x = elim x [ none ↦ chosen (eligible s i) (lookup s i) | some k ↦ some (Nat-add i k) ]
+
+map_chosen : (s : Bytes) (b : Bool) (x : Maybe ℕ) →
+    Option-map (name_pair s) (chosen b x) ≡ chosen b (Option-map (name_pair s) x)
+map_chosen s true x = refl
+map_chosen s false x = refl
+
+keep : (s : Bytes) (i : ℕ) (x : Maybe ℕ) (p : ℕ × ℕ) →
+    Option-map (name_pair s) (Option-map (Nat-add i) x) ≡ some p →
+    Option-map (name_pair s) (prefer s i x) ≡ some p
+keep s i none p h = absurd (grind only h)
+keep s i (some k) p h = h
+
+fallback : (s : Bytes) (i : ℕ) (x : Maybe ℕ) → Option-map (name_pair s) (Option-map (Nat-add i) x) ≡ none →
+    Option-map (name_pair s) (prefer s i x) ≡ next s i
+fallback s i none h = map_chosen s (eligible s i) (lookup s i)
+fallback s i (some k) h = absurd (grind only h)
+
+pub selected : (s : Bytes) (v : Found) → Selected (view s) (Spec-text-start s) v →
+    Option-map (name_pair s) (Spec-declaration_at s) ≡ lift v
+selected s v h =
+    let i = Spec-text-start s in
+    let x = Spec-encoding_declaration (line (suffix s i)) in
+    elim h.2 [
+      | inl found ↦ keep s i x found.0 (select s i h.0 (Some found.0) h.1 found.2) ∙ sym (ap lift found.1)
+      | inr rest ↦ fallback s i x (select s i h.0 None h.1 rest.0) ∙ second s i h.0 v h.1 rest.1
+    ]

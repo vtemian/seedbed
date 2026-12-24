@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+mod PostfixProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue
+from Rattle.seedbed_typescript.specs.OperandRules cap use Operator, OrdinaryType, BaseSyntax, Postfix,
+    atom-type, suffix-type, PostfixTypeCalls, suffix-end, suffix-error, suffix-stalled, base-error
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.BaseProduction cap as base
+from Rattle.seedbed_typescript.specs.UnionProof cap use Operand
+from Rattle.seedbed_typescript.specs.SuffixDecision use Select
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+use Rattle.seedbed_typescript.specs.SuffixDecision as suffix
+use Rattle.seedbed_typescript.specs.IndexProduction as bracket
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+pub operator : {k : ℕ} → (Operator k ↔ ts.TypeOperator k)
+operator = grind
+
+abbrev pub Plain : Parser → Type 0
+Plain a = ¬ (ts.TypeOperator a.token.kind) × ¬ (a.token.kind ≡ ts.type_infer)
+
+pub ordinary : {a : Parser} → (OrdinaryType a ↔ Plain a)
+ordinary = (λ d. (λ h. d.0 (operator.1 h), d.1), λ d. (λ h. d.0 (operator.0 h), d.1))
+
+abbrev pub Punctuation : Parser → Parser → Parser → Type 0
+Punctuation a p b =
+    (Select p ts.type_bang × b ≡ close (mark a) ts.type_bangNode (next p)) ⊎
+    (Select p ts.type_question × b ≡ close (mark a) ts.type_questionNode (next p))
+
+pub data Walk (a : Parser) : Parser → Type 0 where
+    start : {b : Parser} → base.Meaning a b (Ok tt) → Walk a b
+    punctuate : {p b : Parser} → Walk a p → Punctuation a p b → p.token.start < b.token.start → Walk a b
+    indexed : {p b : Parser} → Walk a p → Select p ts.type_open → bracket.Meaning cap (mark a) p b (Ok tt) →
+        p.token.start < b.token.start → Walk a b
+
+abbrev pub Chain : Parser → Parser → Type 0
+Chain a b = (d : Postfix BaseSyntax a b) × Children (PostfixTypeCalls d)
+
+prefix : {a b : Parser} → (d : Postfix BaseSyntax a b) → Children (PostfixTypeCalls d) → Plain a × Walk a b
+prefix {a} (atom-type k d) sub = ((ordinary {a = a}).0 k, start (base.forward (d, sub)))
+prefix (suffix-type {p} pre (inl d) grow) sub =
+    let l = prefix pre sub in
+    let eq = (advance {a = p}).0 d.1 in
+    (l.0, punctuate l.1 (elim d.2 [
+        | inl v ↦ inl (suffix.forward v.0, rw eq at v.1)
+        | inr v ↦ inr (suffix.forward v.0, rw eq at v.1)
+    ]) grow)
+prefix (suffix-type pre (inr d) grow) sub =
+    let l = prefix pre (λ g n. sub g (inl n)) in
+    (l.0, indexed l.1 (suffix.forward d.0) (bracket.forward (d.1, λ g n. sub g (inr n))) grow)
+
+restore : {a b : Parser} → Plain a → Walk a b → Chain a b
+restore {a} k (start d) =
+    let t = base.reverse d in
+    (atom-type ((ordinary {a = a}).1 k) t.0, t.1)
+restore k (punctuate {p} pre d grow) =
+    let l = restore k pre in
+    (suffix-type l.0 (inl (next p, (advance {a = p}).1 refl, elim d [
+        | inl v ↦ inl (suffix.reverse v.0, v.1)
+        | inr v ↦ inr (suffix.reverse v.0, v.1)
+    ])) grow, l.1)
+restore k (indexed pre left d grow) =
+    let l = restore k pre in
+    let u = bracket.reverse d in
+    (suffix-type l.0 (inr (suffix.reverse left, u.0)) grow,
+        λ g n. elim n [ | inl x ↦ l.1 g x | inr y ↦ u.1 g y ])
+
+pub chain : {a b : Parser} → (Chain a b ↔ (Plain a × Walk a b))
+chain = (λ d. prefix d.0 d.1, λ d. restore d.0 d.1)
+
+pub data Meaning (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → base.Meaning a b (Err e) → Meaning a b (Err e)
+    rejected : {p b : Parser} {e : Diagnostic} → Walk a p → Select p ts.type_open →
+        bracket.Meaning cap (mark a) p b (Err e) → Meaning a b (Err e)
+    stalled : {p b : Parser} {e : Diagnostic} → Walk a p → (Punctuation a p b ⊎
+        (Select p ts.type_open × bracket.Meaning cap (mark a) p b (Ok tt))) →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Meaning a b (Err e)
+    done : {b : Parser} → Walk a b → Select b 0 → Meaning a b (Ok tt)
+
+pub reverse : (mode : Bool) {a b : Parser} {r : Step} → Plain a → Meaning a b r → Operand mode false a b r
+reverse _ {a} k (invalid d) =
+    let t = base.reverse d in
+    (base-error ((ordinary {a = a}).1 k) t.0, t.1)
+reverse _ k (rejected pre left d) =
+    let l = restore k pre in
+    let u = bracket.reverse d in
+    (suffix-error l.0 (suffix.reverse left) u.0, λ g n. elim n [ | inl x ↦ l.1 g x | inr y ↦ u.1 g y ])
+reverse _ k (stalled {p} pre (inl d) stuck eq) =
+    let l = restore k pre in
+    (suffix-stalled l.0 (inl (next p, (advance {a = p}).1 refl, elim d [
+        | inl v ↦ inl (suffix.reverse v.0, v.1)
+        | inr v ↦ inr (suffix.reverse v.0, v.1)
+    ])) stuck eq, l.1)
+reverse _ k (stalled pre (inr d) stuck eq) =
+    let l = restore k pre in
+    let u = bracket.reverse d.1 in
+    (suffix-stalled l.0 (inr (suffix.reverse d.0, u.0)) stuck eq,
+        λ g n. elim n [ | inl x ↦ l.1 g x | inr y ↦ u.1 g y ])
+reverse _ k (done pre stop) =
+    let l = restore k pre in
+    (suffix-end l.0 (suffix.reverse stop), l.1)

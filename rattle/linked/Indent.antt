@@ -1,0 +1,107 @@
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded,
+    Aeneas-Std-bind as bind
+from ml.Base.NatLaws use ble_of_le, le_of_ble
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Unit-unit, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le, ite
+from ml.SeedbedPython.FunsPart023 use lex-indent, max_levels, save_indent, seedbed_python-lexer-push as push
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, closed-73eb0929e304 as Pair
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+from Rattle.seedbed_python.specs.Capacity use pushed
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Emission use Push
+from Rattle.seedbed_python.specs.Saves use Indent
+from Rattle.seedbed_python.specs.Storage use count, Count
+from Rattle.seedbed_python.specs.Trace use Run, OnReturn, split, exact, unique
+from RattleGenerated.Prelude use Ok, Err, inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub view : Pair → checked.Native × rt.lexer-Lexer
+view v = (checked.view v.0, project.lexer-Lexer v.1)
+
+abbrev set_column : rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → rt.lexer-Lexer
+set_column s c j = record s { pos = j; indent = c }
+
+abbrev done : model.Lexer → Run code
+done s = returned ⦃cα = code⦄ (success Unit-unit, s)
+
+abbrev tail : model.Column → Count → Count → model.Lexer → Run code
+tail c i j t = bind ⦃cα = model.Lexer-coded⦄ ⦃cβ = code⦄
+    (push (record t { pos = j; indent = c }) model.TokenKind-indent-con i j) done
+
+abbrev emit : model.Lexer → model.Column → Count → Count → Run code
+emit s c i j = bind ⦃cα = model.Lexer-coded⦄ ⦃cβ = code⦄ (save_indent s) (tail c i j)
+
+issued : (s : model.Lexer) (c : model.Column) (i j : Count) (old new saved : rt.lexer-Lexer)
+    (col : rt.lexer-indentation-Column) (start end : ℕ) → old ≡ project.lexer-Lexer s →
+    col ≡ project.lexer-indentation-Column c → start ≡ count i → end ≡ count j →
+    Indent old saved → Push (set_column saved col end) new rt.Indent start end →
+    OnReturn code view (emit s c i j) (Ok tt, new)
+unfolding Indent
+issued s c i j old new saved col start end same column left right store call z eq =
+    let r = store s same in
+    let a = advance model.Lexer-coded code (save_indent s) r.0 (tail c i j) r.1 in
+    let t = record r.0 { pos = j; indent = c } in
+    let op = push t model.TokenKind-indent-con i j in
+    let q = split model.Lexer-coded code op done z (sym a ∙ eq) in
+    let state = pushed (set_column saved col end) new rt.Indent start end call
+        t model.TokenKind-indent-con i j (λ u. set_column (r.2 u) (column u) (right u)) refl left right q.0 q.1 in
+    (λ u. (Ok tt, state u)) ∙ ap view (unique code (success Unit-unit, q.0) z q.2)
+
+abbrev pub branch : ℕ → ℕ → Run code → Run code → Run code
+branch n m x y = ite (Nat-Leᵖ n m) ⦃h = Nat-dec_le n m⦄ x y
+
+pub take : (n m : ℕ) (x y : Run code) → n ≤ m → branch n m x y ≡ x
+take n m x y le = ite-eq_left (Nat-Leᵖ n m) (Nat-dec_le n m)
+    (Nat-le_of_ble-eq_true n m (ble_of_le le)).out (Run code) (Aeneas-Std-Result-coded ⦃cα = code⦄) x y
+
+pub skip : (n m : ℕ) (x y : Run code) → m < n → branch n m x y ≡ y
+skip n m x y lt = ite-eq_right (Nat-Leᵖ n m) (Nat-dec_le n m)
+    (λ h. absurd (grind only (lt, le_of_ble n m (Nat-ble-eq_true_of_le n m (record { out = h })))))
+    (Run code) (Aeneas-Std-Result-coded ⦃cα = code⦄) x y
+
+abbrev Cases : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → ℕ → checked.Native → Type 0
+Cases old new col start end r =
+    (99 ≤ old.levels × (new ≡ old) × (r ≡ Err (rt.TooManyIndentLevels end))) ⊎
+    (old.levels < 99 × col.tab_as_one ≤ old.indent.tab_as_one × (new ≡ old) × (r ≡ Err (rt.InconsistentTabs end))) ⊎
+    (old.levels < 99 × old.indent.tab_as_one < col.tab_as_one × (r ≡ Ok tt) ×
+        (saved : rt.lexer-Lexer) × Indent old saved × Push (set_column saved col end) new rt.Indent start end)
+
+unfoldable pub Lex : rt.lexer-Lexer → rt.lexer-Lexer → rt.lexer-indentation-Column → ℕ → ℕ → checked.Native → Type 0
+Lex old new col start end r = (s : model.Lexer) (c : model.Column) (i j : Count) →
+    old ≡ project.lexer-Lexer s → col ≡ project.lexer-indentation-Column c → start ≡ count i → end ≡ count j →
+    OnReturn code view (lex-indent s c i j) (r, new)
+
+pub indent_model : (old new : rt.lexer-Lexer) (col : rt.lexer-indentation-Column) (start end : ℕ) (r : checked.Native) →
+    Cases old new col start end r → Lex old new col start end r
+unfolding Lex max_levels
+indent_model old new col start end r h s c i j same column left right =
+    let full : Pair = (failure (model.LexError-too_many_indent_levels-con j), s) in
+    let tabs : Pair = (failure (model.LexError-inconsistent_tabs-con j), s) in
+    let first = returned ⦃cα = code⦄ full in
+    let second = returned ⦃cα = code⦄ tabs in
+    let n = count c.tab_as_one in
+    let m = count s.indent.tab_as_one in
+    let last = emit s c i j in
+    let rest = branch n m second last in
+    let op = lex-indent s c i j in
+    let result : checked.Native × rt.lexer-Lexer = (r, new) in
+    let less = skip 99 (count s.levels) first rest in
+    elim h [
+      | inl a ↦ exact code view op result
+          (full, take 99 (count s.levels) first rest (grind only (a.0, same)),
+              λ u. ((a.2 ∙ ap (λ p. Err (rt.TooManyIndentLevels p)) right) u, (a.1 ∙ same) u))
+      | inr b ↦ elim b [
+          | inl a ↦ exact code view op result
+              (tabs, less (grind only (a.0, same)) ∙ take n m second last (grind only (a.1, same, column)),
+                  λ u. ((a.3 ∙ ap (λ p. Err (rt.InconsistentTabs p)) right) u, (a.2 ∙ same) u))
+          | inr a ↦
+              let path = less (grind only (a.0, same)) ∙ skip n m second last (grind only (a.1, same, column)) in
+              λ z eq. (λ u. (a.2 u, new)) ∙ issued s c i j old new a.3 col start end same column left right
+                  a.4 a.5 z (sym path ∙ eq)
+        ]
+    ]

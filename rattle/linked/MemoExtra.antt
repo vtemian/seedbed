@@ -1,0 +1,175 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-len, Vec-push
+from ml.Aeneas.Std.Array.Array use Array-repeat, Array-repeat_val
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, Aeneas-Std-Result-coded, uncurry
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalarTy-U32-con, Usize-max, Usize-of_nat,
+    UScalar-eq_of_val_eq, inst_b_eq_u_scalar_1, inst_lawful_b_eq_u_scalar
+from ml.Aeneas.Std.Scalar.CoreConvertNum use try_from
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, Bool-coded, true, Prod-coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Init.Core use bne, ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
+    Unit-unit, ite, inst_decidable_eq_bool
+from ml.Init.SimpLemmas use bne_iff_ne
+from ml.SeedbedPython.FunsPart001 use extra-index, extra-index-proof_1, empty_slot, closed-3a1e5d14a36f as zero32,
+    closed-07836c1086ad as one, widen
+from ml.SeedbedPython.Types use MemoTable, MemoRow, ExtraRow, MemoTable-coded, MemoRow-coded, ExtraRow-coded, MemoSlot,
+    MemoSlot-coded
+from Rattle.seedbed_python.types use parser-MemoTable as Table
+from Rattle.seedbed_python.specs.Projection use parser-MemoTable as table, parser-MemoRow as base,
+    parser-ExtraRow as extra, parser-MemoSlot as slot, many, optional
+from Rattle.seedbed_python.specs.Arena use word_code, Conversion, conversion, limit, max32, max64, cast, fits, over,
+    vector_size, append_room
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use access, vector_item, decrement
+from Rattle.seedbed_python.specs.Memo use Located, row, empty_row, blank, reserve
+from Rattle.seedbed_python.specs.Results use Word, word, widen as wider, Returns
+from Rattle.seedbed_python.specs.Stack use pair, borrow, borrowed, increment
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use Option, ◌++◌, ◌∷◌, []
+from native.Decide use dec_lt
+from native.List use get_elem?-eq-get_or, length, replicate, set
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Output : Type 0
+Output = Maybe Count × MemoTable
+
+abbrev pub code : Coded Output
+code = Prod-coded (Maybe Count) ⦃cα = Option-coded ⦃cα = index_code⦄⦄ MemoTable ⦃cβ = MemoTable-coded⦄
+
+abbrev pub view : Output → Option ℕ × Table
+view z = (optional count z.0, table z.1)
+
+abbrev Op : Type 0
+Op = Run code
+
+abbrev done : Output → Op
+done = returned ⦃cα = code⦄
+
+abbrev size : MemoTable → Count
+size t = Vec-len ⦃cα = ExtraRow-coded⦄ t.extra
+
+abbrev empty : ExtraRow
+empty = record { slots = Array-repeat ⦃cα = MemoSlot-coded⦄ (Usize-of_nat 12 extra-index-proof_1) empty_slot }
+
+unused : blank ≡ extra empty
+unfolding replicate empty_slot
+unused =
+    let slots = Array-repeat_val MemoSlot MemoSlot-coded (Usize-of_nat 12 extra-index-proof_1) empty_slot in
+    λ i. record { slots = many slot (sym slots i) }
+
+abbrev store : MemoTable → Count → Word → Vec ExtraRow → Op
+store t p next v = bind ⦃cα = pair MemoRow-coded⦄ ⦃cβ = code⦄ (borrow MemoRow-coded t.rows p)
+    (uncurry (λ r back. done (some (size t), record { rows = back (record r { extra = next }); extra = v })))
+
+abbrev accept : MemoTable → Count → Conversion → Op
+accept t p c = elim c [
+  | success next ↦ bind ⦃cα = Vec-coded ⦃cα = ExtraRow-coded⦄⦄ ⦃cβ = code⦄
+      (Vec-push ⦃cα = ExtraRow-coded⦄ t.extra empty) (store t p next)
+  | failure _ ↦ done (none, t)
+]
+
+abbrev check : MemoTable → Count → Count → Op
+check t p n = bind ⦃cα = conversion⦄ ⦃cβ = code⦄ (try_from n) (accept t p)
+
+abbrev fresh : MemoTable → Count → Op
+fresh t p = bind ⦃cα = index_code⦄ ⦃cβ = code⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} (size t) one) (check t p)
+
+abbrev Outcome : MemoTable → Count → Op → Type 0
+Outcome t p op = (z : Output) × (op ≡ done z) × Located (table t) (table z.1) (count p) (optional count z.0)
+
+allocate : (t : MemoTable) (p : Count) → count p < length (table t).rows →
+    length (table t).extra < Usize-max → (row (table t) (count p)).extra ≡ 0 → Outcome t p (fresh t p)
+allocate t p inside room vacant =
+    let j = count p in
+    let m = table t in
+    let n = length m.extra in
+    let len = vector_size ExtraRow-coded extra t.extra in
+    let small : count (size t) < Usize-max = grind only (room, len) in
+    let a = increment (size t) small in
+    let begin = advance index_code code _ a.0 (check t p) a.1 in
+    elim (dec_lt limit (count a.0)) [
+      | yes full ↦
+          let eq = begin ∙ advance conversion code _ (failure Unit-unit) (accept t p) (over a.0 full) in
+          ((none, t), eq, grind only (vacant, full, max32, len, a.2))
+      | no ok ↦
+          let k = cast a.0 in
+          let c = fits a.0 (grind only ok) in
+          let v = append_room ExtraRow-coded extra t.extra empty small in
+          let b = borrowed MemoRow-coded base t.rows p inside in
+          let eq = begin ∙ advance conversion code _ (success k) (accept t p) c.0 ∙
+              advance (Vec-coded ⦃cα = ExtraRow-coded⦄) code _ v.0 (store t p k) v.1 ∙
+              advance (pair MemoRow-coded) code _ b.0 (uncurry (λ r back.
+                  done (some (size t), record { rows = back (record r { extra = k }); extra = v.0 }))) b.1 in
+          let old : row m j ≡ base b.0.0 = grind only (b.2, get_elem?-eq-get_or m.rows empty_row inside) in
+          let next : MemoRow = record b.0.0 { extra = k } in
+          let u : MemoTable = record { rows = b.0.1 next; extra = v.0 } in
+          let mark : n + 1 ≡ word k = grind only (c.1, a.2, len) in
+          let rows = ap (set m.rows j) (λ i. record (old i) { extra = mark i }) ∙ b.3 next in
+          let spill = ap (λ e. m.extra ++ [ e ]) unused ∙ v.2 in
+          let updated : reserve m j ≡ table u = λ i. record { rows = rows i; extra = spill i } in
+          ((some (size t), u), eq, grind only (vacant, ok, max32, len, a.2, updated))
+    ]
+
+abbrev previous : MemoTable → Count → Op
+previous t i = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} i one)
+    (λ j. done (some j, t))
+
+abbrev existing : MemoTable → Word → Op
+existing t w = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (widen w) (previous t)
+
+abbrev occupied : Word → Bool
+occupied w = bne ⦃i1 = inst_b_eq_u_scalar_1 {ty = UScalarTy-U32-con}⦄ w zero32
+
+abbrev choose : MemoTable → Count → MemoRow → Op
+choose t p r = ite (Eqᵖ Bool (occupied r.extra) true) ⦃h = inst_decidable_eq_bool (occupied r.extra) true⦄
+    (existing t r.extra) (fresh t p)
+
+pub exact : (t : MemoTable) (p : Count) → count p < length (table t).rows →
+    length (table t).extra < Usize-max → Outcome t p (extra-index t p)
+exact t p inside room =
+    let m = table t in
+    let a = vector_item MemoRow-coded base t.rows p inside in
+    let start = advance MemoRow-coded code (access MemoRow-coded t.rows p) a.0 (choose t p) a.1 in
+    let w = a.0.extra in
+    let mark : (row m (count p)).extra ≡ word w = grind only (a.2, get_elem?-eq-get_or m.rows empty_row inside) in
+    let test = bne_iff_ne Word word_code (inst_b_eq_u_scalar_1 {ty = UScalarTy-U32-con})
+        (inst_lawful_b_eq_u_scalar UScalarTy-U32-con) w zero32 in
+    let q = Eqᵖ Bool (occupied w) true in
+    let d = inst_decidable_eq_bool (occupied w) true in
+    let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    elim (dec_lt 0 (word w)) [
+      | yes used ↦
+          let h = test.1 (λ eq. absurd (grind only (used, ap word eq))) in
+          let branch = ite-eq_left q d (≡ᵖ_intro Bool (occupied w) true h) Op c (existing t w) (fresh t p) in
+          let i = wider (word w) (word w) refl w refl in
+          let j = decrement i.0 (grind only (used, i.2)) in
+          let out = start ∙ branch ∙ advance index_code code _ i.0 (previous t) i.1 ∙
+              advance index_code code _ j.0 (λ v. done (some v, t)) j.1 in
+          ((some j.0, t), out, grind only (mark, used, i.2, j.2))
+      | no free ↦
+          let eq = UScalar-eq_of_val_eq UScalarTy-U32-con w zero32 (grind only free) in
+          let branch = ite-eq_right q d (λ h. test.0 (≡ᵖ_elim Bool Bool-coded (occupied w) true h) eq)
+              Op c (existing t w) (fresh t p) in
+          let out = allocate t p inside room (grind only (free, mark)) in
+          (out.0, start ∙ branch ∙ out.1, out.2)
+    ]
+
+abbrev pub Extra : Table → Table → ℕ → Option ℕ → Type 0
+Extra old new i r = (t : MemoTable) (p : Count) → old ≡ table t → i ≡ count p →
+    Returns code view (extra-index t p) (r, new)
+
+pub extra_index_model : (old new : Table) (i : ℕ) (r : Option ℕ) → i < length old.rows →
+    Located old new i r → length old.extra < 18446744073709551615 → Extra old new i r
+extra_index_model old new i r inside h room t p same pos =
+    let out = exact t p (grind only (inside, same, pos)) (grind only (room, same, max64)) in
+    let loc = subst (λ u. Located u (table out.0.1) i (optional count out.0.0)) (sym same)
+        (subst (λ j. Located (table t) (table out.0.1) j (optional count out.0.0)) (sym pos) out.2) in
+    (out.0, out.1, grind only (loc, h))

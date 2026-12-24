@@ -1,0 +1,96 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con, Option-some-con, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use unicode-marker, closed-07836c1086ad as one, closed-56cf3548daf9 as lower_u
+from ml.SeedbedPython.Types use closed-1fa6b84fc448 as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use member, select, select_eq
+from Rattle.seedbed_python.specs.Items use item, increment, slice_size, slice
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, cond, Option, Some, None
+from native.Decide use dec_lt
+from native.List use get_elem?-eq-get_or, get_or
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev miss : Run code
+miss = returned ⦃cα = code⦄ Option-none-con
+
+abbrev keys : List Byte
+keys = lower_u ∷ []
+
+mod _ (j : Count) where
+  abbrev literal : Count → model.seedbed_python-tree-Literal
+  literal e = record { range = record { start = j; end = e }; kind = model.LiteralKind-str-con }
+
+  abbrev hit : Count → Run code
+  hit e = returned ⦃cα = code⦄ (Option-some-con (literal e))
+
+  abbrev found : Run code
+  found = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) hit
+
+  abbrev read : Byte → Run code
+  read x = select code x keys found miss
+
+  abbrev inspect : Bytes → Run code
+  inspect src = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src j) read
+
+abbrev Mark : Type 0
+Mark = Option rt.tree-Literal
+
+abbrev marked : ℕ → Mark
+marked i = Some (record { range = record { start = i; end = i + 1 }; kind = rt.tree-LiteralKind.Str })
+
+abbrev pub Marker : List ℕ → rt.text-TextRange → Mark → Type 0
+Marker xs span r = (src : Bytes) (q : model.TextRange) → xs ≡ source src → span ≡ project.text-TextRange q →
+    Returns code (project.optional project.tree-Literal) (unicode-marker src q) r
+
+pub marker_model : (xs : List ℕ) (span : rt.text-TextRange) (r : Mark) →
+    (((span.start < length xs) × (get_or xs span.start 0 ≡ 117)) → r ≡ marked span.start) ×
+    (¬ ((span.start < length xs) × (get_or xs span.start 0 ≡ 117)) → r ≡ None) → Marker xs span r
+marker_model xs span r h src q same eq =
+    let i = span.start in
+    let j = q.start in
+    let bytes = same ∙ raw src in
+    let pos : i ≡ count j = λ t. (eq t).start in
+    let len = ap length bytes ∙ slice_size byte_code byte src in
+    let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    let d = Nat-dec_lt (count j) n in
+    elim (dec_lt i (length xs)) [
+      | no bad ↦ (Option-none-con, ite-eq_right (Nat-Ltᵖ (count j) n) d
+          (λ p. absurd (grind only (bad, pos, len, from_lt (count j) n p))) (Run code) c (inspect j src) miss,
+          h.1 (λ y. bad y.0))
+      | yes valid ↦
+          let below : count j < length (slice byte_code byte src) =
+              grind only (valid, bytes, pos) in
+          let x = item byte_code byte src j below in
+          let val : get_or xs i 0 ≡ byte x.0 = grind only (x.2, bytes, pos, get_elem?-eq-get_or xs 0 valid) in
+          let step : unicode-marker src q ≡ cond (member (byte x.0) keys) (found j) miss =
+              ite-eq_left (Nat-Ltᵖ (count j) n) d (to_lt (count j) n (grind only (valid, pos, len)))
+                  (Run code) c (inspect j src) miss ∙
+              advance byte_code code _ x.0 (read j) x.1 ∙ select_eq code x.0 keys (found j) miss in
+          elim (member (byte x.0) keys) as (λ b. member (byte x.0) keys ≡ b →
+              unicode-marker src q ≡ cond b (found j) miss →
+              Returns code (project.optional project.tree-Literal) (unicode-marker src q) r) [
+            | false ↦ λ no_u w. (Option-none-con, w, h.1 (λ y. grind only (no_u, val, y.1)))
+            | true ↦ λ yes_u w.
+                let a = increment byte_code byte src j below in
+                (Option-some-con (literal j a.0), w ∙ advance index_code code _ a.0 (hit j) a.1,
+                    h.0 (valid, grind only (yes_u, val)) ∙ ap marked pos ∙
+                    (λ t. Some (record { range = record { start = count j; end = a.2 t }; kind = rt.tree-LiteralKind.Str })))
+          ] refl step
+    ]

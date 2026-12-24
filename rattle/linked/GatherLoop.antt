@@ -1,0 +1,161 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.Proofs.Parser.LoopTryHelpers use repeat-except-block-eq_def, repeat-except-star-block-eq_def
+from ml.SeedbedPython.FunsPart001 use singleton_seq, seq_extend
+from ml.SeedbedPython.FunsPart024 use parse-except-block, repeat-except-block, repeat-except-block-loop,
+    repeat-except-block-loop-eq_def, parse-except-star-block, repeat-except-star-block, repeat-except-star-block-loop,
+    repeat-except-star-block-loop-eq_def
+from ml.SeedbedPython.Types use closed-ea0ad2b3bc56 as Run, closed-3033850baee7 as run_code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use Match, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Found, Hit, Exact
+from Rattle.seedbed_python.specs.Extend use Extend, code as vector
+from Rattle.seedbed_python.specs.FileTail use values, deref, hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.HandlerChoice use Input, StarInput
+from Rattle.seedbed_python.specs.RepeatStep use Loop
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Singletons use Nodes as Singleton
+from Rattle.seedbed_python.specs.Steps use Agrees, Passed, Outcome, passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+mod _ (go : Loop) (src : Bytes) (d : Count) (q : model.Sequence) (t : model.Parser) where
+  abbrev stop : Run
+  stop = returned ⦃cα = run_code⦄ (success q, t)
+
+  abbrev append : Found → Run
+  append h = bind ⦃cα = vector⦄ ⦃cβ = run_code⦄ (singleton_seq h.value) (λ v.
+      bind ⦃cα = vector⦄ ⦃cβ = run_code⦄ (seq_extend q.items (Vec-deref ⦃cT = word_code⦄ v))
+          (λ ys. go src t d record { items = ys; end = h.end }))
+
+  abbrev resume : Match → Run
+  resume x = elim x [
+    | none ↦ stop
+    | some z ↦ ite (Nat-Ltᵖ (count q.end) (count z.end)) ⦃h = Nat-dec_lt (count q.end) (count z.end)⦄
+        (append z) stop
+  ]
+
+abbrev step : Rule → Loop → Loop
+step f go src s d q = attempt match_code model.Sequence-coded (λ x t. resume go src d q t x) (f src s q.end d)
+
+abbrev pub Program : Type 0
+Program = (f : Rule) × (run : Loop) × (go : Loop) × (run ≡ go) × (go ≡ step f go)
+
+abbrev pub plain : Program
+plain = (parse-except-block, repeat-except-block, repeat-except-block-loop,
+    (λ i src s d q. repeat-except-block-eq_def src s d q i),
+    λ i src s d q. repeat-except-block-loop-eq_def src s d q i)
+
+abbrev pub star : Program
+star = (parse-except-star-block, repeat-except-star-block, repeat-except-star-block-loop,
+    (λ i src s d q. repeat-except-star-block-eq_def src s d q i),
+    λ i src s d q. repeat-except-star-block-loop-eq_def src s d q i)
+
+mod _ (k : Program) where
+  abbrev pub Compare : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+  Compare xs old d initial new out = (src : Bytes) (s : model.Parser) (depth : Count) (q : model.Sequence) →
+      xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count depth → initial ≡ project.parser-Sequence q →
+      Agrees model.Sequence-coded project.parser-Sequence (k.1 src s depth q) out new
+
+  abbrev Halt : Seq → Parser → Parser → Answer → Type 0
+  Halt q mid new out = (out ≡ Ok q) × (new ≡ mid)
+
+  abbrev After : List ℕ → ℕ → Seq → Parser → Parser → Answer → Option Hit → Type 0
+  After xs d q mid new out None = Halt q mid new out
+  After xs d q mid new out (Some h) = ((h.end ≤ q.end) × Halt q mid new out) ⊎
+      ((one : Nodes) × (items : Nodes) × (q.end < h.end) × Singleton h.value one × Extend q.items one items ×
+          Compare xs mid d (record { items = items; end = h.end }) new out)
+
+  mod _ (src : Bytes) (d : Count) (q : model.Sequence) (xs : List ℕ) (mid new : Parser) (out : Answer) where
+    next : xs ≡ source src → (x : Match) (t : model.Parser) → mid ≡ project.parser-Parser t →
+        After xs (count d) (project.parser-Sequence q) mid new out (hit x) →
+        Agrees model.Sequence-coded project.parser-Sequence (resume k.2 src d q t x) out new
+    next bytes none t same h = ((success q, t), refl, λ i. (h.0 i, (h.1 ∙ same) i))
+    next bytes (some z) t same (inl h) =
+        let i = count q.end in
+        let j = count z.end in
+        ((success q, t), ite-eq_right (Nat-Ltᵖ i j) (Nat-dec_lt i j)
+            (λ lt. absurd (grind only (h.0, from_lt i j lt))) Run (Aeneas-Std-Result-coded ⦃cα = run_code⦄)
+            _ (stop k.2 src d q t), λ u. (h.1.0 u, (h.1.1 ∙ same) u))
+    next bytes (some z) t same (inr h) =
+        let a : Agrees model.Sequence-coded project.parser-Sequence (append k.2 src d q t z) out new =
+            with_value vector values model.Sequence-coded project.parser-Sequence _ _ h.0 out new (h.3.1 z.value refl)
+                (λ v item. with_value vector values model.Sequence-coded project.parser-Sequence _ _ h.1 out new
+                    (h.4.1 q.items (Vec-deref ⦃cT = word_code⦄ v) refl (item ∙ deref v)) (λ ys eq.
+                        let u : model.Sequence = record { items = ys; end = z.end } in
+                        let b = h.5 src t d u bytes same refl (λ j. record { items = eq j; end = count z.end }) in
+                        (b.0, sym (λ j. k.3 j src t d u) ∙ b.1, b.2))) in
+        let i = count q.end in
+        let j = count z.end in
+        (a.0, ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j) (to_lt i j h.2) Run
+            (Aeneas-Std-Result-coded ⦃cα = run_code⦄) _ (stop k.2 src d q t) ∙ a.1, a.2)
+
+  iteration : (xs : List ℕ) (old : Parser) (d : ℕ) (initial : Seq) (mid : Parser) (v : NativeStep)
+      (new : Parser) (out : Answer) → Exact k.0 xs old mid initial.end d v →
+      Passed (After xs d initial mid new out) out new mid v → Compare xs old d initial new out
+  iteration xs old d initial mid v new out call pass src s depth q bytes st budget start =
+      let p = subst (λ P. P) (λ i. Passed (After xs (budget i) (start i) mid new out) out new mid v) pass in
+      let z = chain match_code model.Sequence-coded (λ x t. resume k.2 src depth q t x) hit project.parser-Sequence
+          mid new out (After xs (count depth) (project.parser-Sequence q) mid new out) (k.0 src s q.end depth) v
+          (call src s q.end depth bytes st (λ i. (start i).end) budget) p (next src depth q xs mid new out bytes) in
+      (z.0, (λ j. k.3 j src s depth q) ∙ (λ j. k.4 j src s depth q) ∙ z.1, z.2)
+
+  mod _ (P : Domain) where
+    abbrev Tail : ℕ → Domain
+    Tail zero xs old i d = Unit {0}
+    Tail (suc n) xs old i d = P xs old i d × ((mid : Parser) (h : Hit) →
+        Exact k.0 xs old mid i d (Ok (Some h)) → i < h.end → Tail n xs mid h.end d)
+
+    abbrev pub Remaining : Domain
+    Remaining xs old i d = (n : ℕ) → Tail n xs old i d
+
+    mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+      abbrev pub Invariant : Parser → Seq → Type 0
+      Invariant mid q = Remaining xs old seed.end d → Remaining xs mid q.end d ×
+          ((new : Parser) (out : Answer) → Compare xs mid d q new out → Compare xs old d seed new out)
+
+      pub begin : Invariant old seed
+      begin ready = (ready, λ _ _ tail. tail)
+
+      pub keep : (mid : Parser) (q : Seq) (after : Parser) (v : NativeStep) → Invariant mid q →
+          Claim word_code project.tree-NodeId k.0 P xs mid after q.end d v → (h : Hit) (one items : Nodes) →
+          v ≡ Ok (Some h) → q.end < h.end → Singleton h.value one → Extend q.items one items →
+          Invariant after (record { items = items; end = h.end })
+      keep mid q after v track child h one items ok more unit longer ready =
+          let a = track ready in
+          let call = child (a.0 1).0 in
+          ((λ n. (a.0 (suc n)).1 after h (subst (Exact k.0 xs mid after q.end d) ok call) more),
+           λ new out tail. a.1 new out (iteration xs mid d q after v new out call
+              (subst (Passed (After xs d q after new out) out new after) (sym ok)
+                  (inr (one, items, more, unit, longer, tail)))))
+
+      abbrev pub Comparison : Parser → Answer → Type 0
+      Comparison new out = Remaining xs old seed.end d → Compare xs old d seed new out
+
+      pub exit : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : NativeStep) →
+          Invariant mid q → Claim word_code project.tree-NodeId k.0 P xs mid after q.end d v →
+          Outcome after new out (After xs d q after new out) v → Comparison new out
+      exit new out mid q after v track child stop ready =
+          let a = track ready in
+          a.1 new out (iteration xs mid d q after v new out (child (a.0 1).0)
+              (passed after new out (After xs d q after new out) v stop))
+
+abbrev pub Ordinary : Domain → List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+Ordinary L = Comparison plain (Input L)
+
+abbrev pub Starred : Domain → List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+Starred L = Comparison star (StarInput L)

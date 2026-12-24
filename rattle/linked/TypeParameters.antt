@@ -1,0 +1,107 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Base.Iter use Coded
+from ml.Base.Data use true, false
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.TotalB use parse_type_param-seq-eq_def, parse_type_params-eq_def
+from ml.SeedbedPython.FunsPart022 use parse_type_params
+from ml.SeedbedPython.FunsPart023 use parse_type_param, parse_type_param-seq
+from ml.SeedbedPython.Types use Separated-comma_type_param-con as tag, TokenKind-lsqb-con as left, TokenKind-rsqb-con as right
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.CommaLists use series
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, depth, prove
+from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view, give, returned_list
+from Rattle.seedbed_python.specs.ListToken use Miss, Cases, read, scan
+from Rattle.seedbed_python.specs.OperandCursor use Rest
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Repeat use separated
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use match_code as lists, Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TypeVariable use plan as parameter
+from RattleGenerated.Prelude use List, Ok, Option, Some, None
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev vector : Coded (Vec Word)
+vector = Vec-coded ⦃cα = word_code⦄
+
+abbrev sequence : Plan vector values
+sequence = depth vector values
+    (series (parse_type_param, parameter.1, separated tag, Rest tag parameter.1) true false)
+
+abbrev pub Sequence : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Sequence = Claim vector values parse_type_param-seq sequence.1
+
+pub type_param_seq_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    sequence.2 xs old new i d r → Sequence xs old new i d r
+type_param_seq_model = prove vector values parse_type_param-seq sequence
+    (λ j src s p b. parse_type_param-seq-eq_def src s p b j)
+
+abbrev Hit : Type 0
+Hit = rt.parser-Hit (List rt.tree-NodeId)
+
+abbrev close : Nodes → model.Parser → Run lists
+close v s = elim v [
+  | none ↦ give none s
+  | some h ↦ read s h.end right (λ e. give (some record { value = h.value; end = e }) s)
+]
+
+abbrev After : Parser → Parser → Out → Option Hit → Type 0
+After mid new r None = Miss mid new r
+After mid new r (Some h) = Cases mid new h.end rt.Rsqb r
+    ((r ≡ Ok (Some record { value = h.value; end = h.end + 1 })) × (new ≡ mid))
+
+closed : (mid new : Parser) (r : Out) (v : Nodes) (s : model.Parser) → mid ≡ project.parser-Parser s →
+    After mid new r (view v) → Agrees lists view (close v s) r new
+closed mid new r none s same a = returned_list none s new r a.0 (a.1 ∙ same)
+closed mid new r (some h) s same a =
+    let ids = values h.value in
+    let j = count h.end in
+    let P = (r ≡ Ok (Some record { value = ids; end = j + 1 })) × (new ≡ mid) in
+    scan mid new j rt.Rsqb r P a s h.end right (λ e. give (some record { value = h.value; end = e }) s)
+        same refl refl (λ pair e end. returned_list (some record { value = h.value; end = e }) s new r
+            (pair.0 ∙ (λ k. Ok (Some record { value = ids; end = end k }))) (pair.1 ∙ same))
+
+abbrev body : Bytes → model.Parser → Count → Count → Run lists
+body src s p b = read s p left (λ q. attempt lists lists close (parse_type_param-seq src s q b))
+
+abbrev Need : Domain
+Need xs old i d = Has old.tokens i rt.Lsqb → sequence.1 xs old (i + 1) d
+
+abbrev Call : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Call xs old new i d r = (mid : Parser) × (v : Out) × Model vector values parse_type_param-seq xs old mid i d v ×
+    Outcome mid new r (After mid new r) v
+
+abbrev Branch : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Branch xs old new i d r = Cases old new i rt.Lsqb r (Need xs old i d → Call xs old new (i + 1) d r)
+
+pub brackets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    Branch xs old new i d r → Claim vector values body Need xs old new i d r
+brackets xs old new i d r h ready src s p b bytes same pos budget =
+    scan old new i rt.Lsqb r (Need xs old i d → Call xs old new (i + 1) d r) h s p left
+        (λ q. attempt lists lists close (parse_type_param-seq src s q b)) same pos refl (λ proof q start.
+          let call = proof ready in
+          let tail = After call.0 new r in
+          chain lists lists close view view call.0 new r tail (parse_type_param-seq src s q b)
+              call.1 (call.2 src s q b bytes same start budget) (passed call.0 new r tail call.1 call.3)
+              (closed call.0 new r))
+
+abbrev plan : Plan vector values
+plan = depth vector values (body, Need, Branch, brackets)
+
+abbrev pub Input : Domain
+Input = plan.1
+
+abbrev pub Parameters : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Parameters = Claim vector values parse_type_params Input
+
+pub type_params_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    plan.2 xs old new i d r → Parameters xs old new i d r
+type_params_model = prove vector values parse_type_params plan (λ j src s p b. parse_type_params-eq_def src s p b j)

@@ -1,0 +1,165 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Bool-not, Bool-beq
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-fea9af04348d as right, escape-end-proof_1
+from ml.SeedbedPython.FunsPart023 use byte_at, closes, opens_field, closes_spec, doubles_braces, is_spec, text_stops
+from ml.SeedbedPython.Types use seedbed_python-lexer-interpolated_string-Context as Context,
+    seedbed_python-lexer-interpolated_string-Part as Part, Part-text-con as text, Part-Field-con as field,
+    Part-Spec-con as spec, Part-resumed_spec-con as resume
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt, byte_model
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Conditions use either
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done, settle
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.Projection use lexer-interpolated_string-Context as context,
+    lexer-interpolated_string-Part as part
+from Rattle.seedbed_python.specs.QuoteStart use add, equal, equal_eq, second, both, both_eq
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TripleQuote use pair
+from RattleGenerated.Prelude use List, [], ◌∷◌, eqb, cond, ◌&&◌, ◌⊎◌, inl, inr
+from native.List use get_or
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Item : Type 0
+Item = rt.lexer-interpolated_string-Context
+
+abbrev pub Double : rt.lexer-interpolated_string-Part → Type 0
+Double t = (t ≡ rt.lexer-interpolated_string-Part.Text) ⊎ (t ≡ rt.lexer-interpolated_string-Part.ResumedSpec)
+
+abbrev Spec : rt.lexer-interpolated_string-Part → Type 0
+Spec t = (t ≡ rt.lexer-interpolated_string-Part.Spec) ⊎ (t ≡ rt.lexer-interpolated_string-Part.ResumedSpec)
+
+pub doubling : (c : Context) (p : Part) → Test (doubles_braces (record c { part = p })) (Double (part p))
+doubling c text = (true, refl, grind)
+doubling c field = (false, refl, grind)
+doubling c spec = (false, refl, grind)
+doubling c resume = (true, refl, grind)
+
+specification : (c : Context) (p : Part) → Test (is_spec (record c { part = p })) (Spec (part p))
+specification c text = (false, refl, grind)
+specification c field = (false, refl, grind)
+specification c spec = (true, refl, grind)
+specification c resume = (true, refl, grind)
+
+abbrev pub Closing : List ℕ → ℕ → Item → Type 0
+Closing xs i c = (get_or xs i 0 ≡ c.quote) × (c.triple ≡ true →
+    (get_or xs (i + 1) 0 ≡ c.quote) × (get_or xs (i + 2) 0 ≡ c.quote))
+
+abbrev pub Opening : List ℕ → ℕ → Item → Type 0
+Opening xs i c = (get_or xs i 0 ≡ 123) × (Double c.part → ¬ (get_or xs (i + 1) 0 ≡ 123))
+
+abbrev pub Ending : List ℕ → ℕ → Item → Type 0
+Ending xs i c = (get_or xs i 0 ≡ 125) × Spec c.part
+
+abbrev read : Bytes → Count → Byte → Run → Run
+read src p a rest = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (byte_at src p)
+    (λ x. select Bool-coded x (a ∷ []) rest (done false))
+
+match_byte : (src : Bytes) (p : Count) (a : Byte) (xs : List ℕ) (i n : ℕ) → xs ≡ source src →
+    i ≡ count p → n ≡ byte a → {op : Run} {P : Type 0} → Test op P → Test (read src p a op) ((get_or xs i 0 ≡ n) × P)
+unfolding ByteAt
+match_byte src p a xs i n same pos key {op} {P} t =
+    let x = byte_model xs i (get_or xs i 0) refl src p same pos in
+    let eq = advance byte_code Bool-coded _ x.0 (λ v. select Bool-coded v (a ∷ []) op (done false)) x.1 ∙
+        select_eq Bool-coded x.0 (a ∷ []) op (done false) in
+    (eqb (get_or xs i 0) n && t.0, eq ∙ (grind only (x.2, key, t.1)), grind only t.2)
+
+abbrev choose : Bool → Run → Run → Run
+choose b hit miss = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ hit miss
+
+abbrev triple : Bytes → Count → Byte → Count → Run
+triple src p a j = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (byte_at src j) (both src p a)
+
+abbrev look : Bytes → Count → Byte → Run
+look src p a = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (add p one) (triple src p a)
+
+width : (src : Bytes) (p : Count) (a : Byte) (xs : List ℕ) (i n : ℕ) (t : Bool) →
+    xs ≡ source src → i ≡ count p → n ≡ byte a → i + 2 ≤ 18446744073709551615 →
+    Test (choose t (look src p a) (done true)) (t ≡ true →
+        (get_or xs (i + 1) 0 ≡ n) × (get_or xs (i + 2) 0 ≡ n))
+unfolding ByteAt
+width src p a xs i n false same pos key small = (true, refl, grind)
+width src p a xs i n true same pos key small =
+    let j = plus p one (grind only (pos, small)) in
+    let x = byte_model xs (i + 1) (get_or xs (i + 1) 0) refl src j.0 same (grind only (pos, j.2)) in
+    (pair xs i n, advance index_code Bool-coded _ j.0 (triple src p a) j.1 ∙
+        advance byte_code Bool-coded _ x.0 (both src p a) x.1 ∙ both_eq src p a x.0 xs i n same pos key x.2 small,
+        grind)
+
+abbrev pub left : Byte
+left = U8-of_nat 123 escape-end-proof_1
+
+abbrev brace : Bytes → Count → Run
+brace src p = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (add p one) (second src left)
+
+abbrev flip : Bool → Run
+flip b = done (Bool-not (Bool-beq b true))
+
+abbrev check : Bytes → Count → Bool → Run
+check src p b = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (choose b (brace src p) (done false)) flip
+
+abbrev single : Bytes → Count → Context → Run
+single src p c = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (doubles_braces c) (check src p)
+
+pub brace_eq : (src : Bytes) (p : Count) (xs : List ℕ) (i : ℕ) → xs ≡ source src → i ≡ count p →
+    i + 1 ≤ 18446744073709551615 → brace src p ≡ done (eqb (get_or xs (i + 1) 0) 123)
+unfolding ByteAt
+brace_eq src p xs i same pos small =
+    let j = plus p one (grind only (pos, small)) in
+    let x = byte_model xs (i + 1) (get_or xs (i + 1) 0) refl src j.0 same (grind only (pos, j.2)) in
+    advance index_code Bool-coded _ j.0 (second src left) j.1 ∙
+        advance byte_code Bool-coded _ x.0 (equal left) x.1 ∙ equal_eq left x.0 ∙ (grind only x.2)
+
+invert : (src : Bytes) (p : Count) (b v : Bool) → brace src p ≡ done v →
+    check src p b ≡ done (cond (b && v) false true)
+invert src p false v eq = advance Bool-coded Bool-coded _ false flip refl
+invert src p true false eq = advance Bool-coded Bool-coded _ false flip eq
+invert src p true true eq = advance Bool-coded Bool-coded _ true flip eq
+
+lone : (src : Bytes) (p : Count) (c : Context) (xs : List ℕ) (i : ℕ) →
+    xs ≡ source src → i ≡ count p → i + 2 ≤ 18446744073709551615 →
+    Test (single src p c) (Double (part c.part) → ¬ (get_or xs (i + 1) 0 ≡ 123))
+lone src p c xs i same pos small =
+    let d = doubling c c.part in
+    let a = eqb (get_or xs (i + 1) 0) 123 in
+    (cond (d.0 && a) false true, advance Bool-coded Bool-coded _ d.0 (check src p) d.1 ∙
+        invert src p d.0 a (brace_eq src p xs i same pos (grind only small)), grind only d.2)
+
+mod _ (src : Bytes) (p : Count) (c : Context) (xs : List ℕ) (i : ℕ) (same : xs ≡ source src) (pos : i ≡ count p)
+    (small : i + 2 ≤ 18446744073709551615) where
+  pub closing : Test (closes src p c) (Closing xs i (context c))
+  closing = match_byte src p c.quote xs i (byte c.quote) same pos refl
+      (width src p c.quote xs i (byte c.quote) c.triple same pos refl small)
+
+  pub opening : Test (opens_field src p c) (Opening xs i (context c))
+  opening = match_byte src p left xs i 123 same pos refl (lone src p c xs i same pos small)
+
+  pub ending : Test (closes_spec src p c) (Ending xs i (context c))
+  ending = match_byte src p right xs i 125 same pos refl (specification c c.part)
+
+  last : (b : Bool) → Test (choose b (done false) (closes_spec src p c))
+      ((b ≡ false) × Ending xs i (context c))
+  last true = (false, refl, grind)
+  last false = (ending.0, ending.1, grind only ending.2)
+
+abbrev pub Stops : List ℕ → ℕ → Item → Bool → Bool → Type 0
+Stops xs i item named b = (src : Bytes) (p : Count) (c : Context) → xs ≡ source src → i ≡ count p →
+    item ≡ context c → text_stops src p c named ≡ done b
+
+pub text_stops_model : (xs : List ℕ) (i : ℕ) (item : Item) (named b : Bool) → i + 2 ≤ 18446744073709551615 →
+    ((b ≡ true) ↔ (Closing xs i item ⊎ (Opening xs i item ⊎ ((named ≡ false) × Ending xs i item)))) →
+    Stops xs i item named b
+text_stops_model xs i item named b small h src p c same pos key =
+    let t = either (closing src p c xs i same pos small)
+        (either (opening src p c xs i same pos small) (last src p c xs i same pos small named)) in
+    let eq = settle t b (subst (λ x. (b ≡ true) ↔
+        (Closing xs i x ⊎ (Opening xs i x ⊎ ((named ≡ false) × Ending xs i x)))) key h) in
+    eq.1 ∙ ap done (sym eq.2)

@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use Bool, true, false, Ok, Err, ℕ, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod AccessProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, close
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.ChainRules cap use Finish
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Group, group
+from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
+from Rattle.seedbed_typescript.specs.InvocationProof cap use Invocation, same
+use Rattle.seedbed_typescript.specs.Movement as move
+from Rattle.seedbed_typescript.specs.AccessName use Read
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique, after-dot
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+abbrev pub again : Step → Continue
+again r = elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]
+
+pub finish : (m : Mark) (k : ℕ) (x b : Parser) (r : Step) → Finish m k x b r →
+    b ≡ elim r [ | Ok _ ↦ close m k x | Err _ ↦ x ]
+finish _ _ _ _ (Ok _) h = h
+finish _ _ _ _ (Err _) h = h
+
+same-read : (lo : ℕ) (opt : Bool) → Unique (Read lo opt)
+same-read _ _ _ _ _ _ _ (inl x) (inl y) = grind only (x.1, x.2, y.1, y.2)
+same-read _ _ a _ _ _ _ (inl (inl x, _, _)) (inr y) = absurd (grind only (after-dot {a = a} x y.0))
+same-read _ _ _ _ _ _ _ (inl (inr x, _, _)) (inr y) = absurd (y.1 x)
+same-read _ _ a _ _ _ _ (inr x) (inl (inl y, _, _)) = absurd (grind only (after-dot {a = a} x.0 y))
+same-read _ _ _ _ _ _ _ (inr x) (inl (inr y, _, _)) = absurd (x.1 y)
+same-read _ _ _ _ _ _ _ (inr (_, _, inl x)) (inr (_, _, inl y)) =
+    grind only (x.1, x.3, x.4, y.1, y.3, y.4)
+same-read _ _ _ _ _ _ _ (inr (_, _, inl x)) (inr (_, _, inr y)) = absurd (y.0 x.0)
+same-read _ _ _ _ _ _ _ (inr (_, _, inr x)) (inr (_, _, inl y)) = absurd (x.0 y.0)
+same-read _ _ a b c r s (inr (_, _, inr x)) (inr (_, _, inr y)) = terminal.ident a b c r s x.1 y.1
+
+abbrev pub Name : ℕ → Bool → Clause
+Name lo opt _ q y r = (x : Parser) × (opt ≡ false → Skip q x) × (opt ≡ true → x ≡ q) × Read lo opt x y r
+
+name : (lo : ℕ) (opt : Bool) → Agrees (Name lo opt)
+name lo true _ b c r s l u =
+    same-read lo true l.0 b c r s l.3 (rw (l.2 refl) (rw (← u.2 refl) u.3))
+name lo false q b c r s l u =
+    same-read lo false l.0 b c r s l.3 (rw (move.skip {a = q} (l.1 refl) (u.1 refl)) u.3)
+
+abbrev pub Property : Mark → Bool → Action
+Property m opt = Invocation m 212 (Name m.first opt)
+
+pub property : (m : Mark) (opt : Bool) → Same (Property m opt)
+property m opt = same m 212 {f = Name m.first opt} (name m.first opt)
+
+abbrev pub Element : Mark → Action
+Element m mode x b r =
+    (x.token.kind ≡ 24 × b ≡ x × r ≡ Err (issue x.token 1011)) ⊎
+    (¬ (x.token.kind ≡ 24) × Invocation m 213 (Group 24) mode x b r)
+
+pub element : (m : Mark) → Same (Element m)
+element _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+element _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+element _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+element m x b c r s (inr l) (inr u) = same m 213 {f = Group 24} (group 24) x b c r s l.1 u.1

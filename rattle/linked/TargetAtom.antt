@@ -1,0 +1,60 @@
+from Prim.Native.Nat use ℕ
+from ml.SeedbedPython.FunsPart023 use parenthesized_target, parse_del_target
+from ml.SeedbedPython.FunsPart024 use parse-target_with_star-atom, tuple-target, list-target, del_parenthesized,
+    del_tuple, del_list
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.DisplayRules as display
+from Rattle.seedbed_python.specs.Edges use prefix, close
+use Rattle.seedbed_python.specs.Ordered as ordered
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Atom use stored, added
+from Rattle.seedbed_python.specs.AtomGate use token
+from Rattle.seedbed_python.specs.Guarded use Plan, Claim, Domain, alt, depth, leaf
+from Rattle.seedbed_python.specs.ParserInput use Has
+from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+mod _ (name : ordered.Plan) (other : Node) where
+  abbrev by_name : ordered.Plan
+  by_name = token model.TokenKind-name-con name (ordered.leaf other.0)
+
+  abbrev Need : Domain
+  Need xs old i d = (¬ Has old.tokens i rt.Name) → other.1 xs old i d
+
+  abbrev Branch : ordered.Evidence
+  Branch xs old new i d r = (Has old.tokens i rt.Name × name.1 xs old new i d r) ⊎
+      ((¬ Has old.tokens i rt.Name) × other.2 xs old new i d r)
+
+  pub select : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Branch xs old new i d r → Claim word_code project.tree-NodeId by_name.0 Need xs old new i d r
+  select xs old new i d r h ready = by_name.2 xs old new i d r (elim h [
+    | inl a ↦ inl a
+    | inr b ↦ inr (b.0, other.3 xs old new i d r b.1 (ready b.0))
+  ])
+
+  abbrev pub test : Node
+  test = (by_name.0, Need, Branch, select)
+
+abbrev pub writing : Domain → Node
+writing F = prefix model.TokenKind-lpar-con (close model.TokenKind-rpar-con parse-target_with_star-atom F)
+
+abbrev pub deleting : Domain → Node
+deleting F = prefix model.TokenKind-lpar-con (close model.TokenKind-rpar-con parse_del_target F)
+
+abbrev pub star : Domain → Domain → Node
+star F S = depth word_code project.tree-NodeId (test stored
+    (alt word_code project.tree-NodeId parenthesized_target (writing F).1
+      (alt word_code project.tree-NodeId tuple-target (display.tuple_target_plan S).1
+        (leaf word_code project.tree-NodeId list-target (display.list_target_plan S).1))))
+
+abbrev pub deletion : Domain → Node
+deletion F = depth word_code project.tree-NodeId (test (added model.ExprContext-del-con)
+    (alt word_code project.tree-NodeId del_parenthesized (deleting F).1
+      (alt word_code project.tree-NodeId del_tuple (display.del_tuple_plan F).1
+        (leaf word_code project.tree-NodeId del_list (display.del_list_plan F).1))))

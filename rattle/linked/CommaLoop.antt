@@ -1,0 +1,174 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, true, false
+from ml.Init.Prelude use Option-none-con as none
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.Types use closed-ea0ad2b3bc56 as Run, closed-3033850baee7 as code, TokenKind-comma-con as comma
+use ml.SeedbedPython.FunsPart022 as early
+use ml.SeedbedPython.FunsPart023 as late
+use ml.SeedbedPython.FunsPart024 as later
+use ml.Proofs.Parser.TargetTotal as TargetTotal
+use ml.Proofs.Parser.StarTargetTotal as StarTargetTotal
+use ml.Proofs.Parser.TotalA as TotalA
+use ml.Proofs.Parser.TotalB as TotalB
+use ml.Proofs.Parser.LiteralPatternTotal as LiteralPatternTotal
+from Rattle.seedbed_python.specs.ColdMemo use Ready
+from Rattle.seedbed_python.specs.Disjunction use Enabled as Test
+from Rattle.seedbed_python.specs.PatternAs use Input as Single, Maybe
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, Step, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule, Hit, Exact
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use flow
+from Rattle.seedbed_python.specs.Edges use prefix
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, leaf
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use consume, probe
+from Rattle.seedbed_python.specs.Repeat use Trace, Compare, Exit, begin, keep, stop
+from Rattle.seedbed_python.specs.RepeatStep use Program, Loop, branch, unroll
+from Rattle.seedbed_python.specs.Steps use Run as StepRun, attempt, resume
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use Seen, choose, chosen, rejected
+from RattleGenerated.Prelude use List, Ok, Some, Result, length, ◌++◌, ◌∷◌, []
+from std.Bool use true≢false
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+abbrev item : model.TokenKind → Rule → Domain → Plan word_code project.tree-NodeId
+item k f P = prefix k (leaf word_code project.tree-NodeId f P)
+
+mod _ (k : model.TokenKind) (f : Rule) (go : Loop) (src : Bytes) (s : model.Parser) (d : Count) (q : model.Sequence) where
+  abbrev read : Count → Run
+  read j = attempt match_code model.Sequence-coded (λ v t. branch go src d q t v) (f src s j d)
+
+  abbrev more : Run
+  more = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} q.end one) read
+
+  abbrev done : Run
+  done = returned ⦃cα = code⦄ (success q, s)
+
+  abbrev body : Run
+  body = choose code s q.end k more done
+
+  abbrev call : Count → StepRun match_code
+  call j = f src s j d
+
+  abbrev next : StepRun match_code
+  next = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} q.end one) call
+
+  pub align : (P : Domain) (b : Bool) → ((b ≡ true) ↔ Seen s q.end k) →
+      body ≡ unroll (item k f P).0 go src s d q
+  align P true h =
+      let a = consume s q.end k (h.0 refl) in
+      let run = attempt match_code model.Sequence-coded (λ v t. branch go src d q t v) in
+      chosen code s q.end k more done (h.0 refl) ∙ advance index_code code _ a.0 read a.1 ∙
+      sym (ap run (chosen (state_code step_code) s q.end k next (miss s) (h.0 refl) ∙
+          advance index_code (state_code step_code) _ a.0 call a.1))
+  align P false h =
+      let away = λ (seen : Seen s q.end k). true≢false (sym (h.1 seen)) in
+      let c = state_code step_code in
+      let eq = rejected c s q.end k next (miss s) away ∙
+          bind_tc_ok Step step_code (Step × model.Parser) c (success none) (λ v. returned ⦃cα = c⦄ (v, s)) in
+      rejected code s q.end k more done away ∙
+          sym (advance c code _ (success none, s) (resume match_code model.Sequence-coded (λ v t. branch go src d q t v)) eq ∙
+              advance (flow match_code) code _ (ControlFlow-continue-con none) _ refl)
+
+abbrev pub Spec : Type 1
+Spec = (f : Rule) × Domain × (entry : Loop) × (go : Loop) × (entry ≡ go) × (k : model.TokenKind) × (go ≡ body k f go)
+
+abbrev pub using : Spec → Domain → Spec
+using g F = (g.0, F, g.2, g.3, g.4, g.5, g.6)
+
+mod _ (g : Spec) where
+  abbrev read_item : Plan word_code project.tree-NodeId
+  read_item = item g.5 g.0 g.1
+
+  abbrev pub program : Program
+  program = (read_item.0, g.2, g.3, g.4, g.6 ∙ (λ j src s d q.
+      let a = probe s q.end g.5 in align g.5 g.0 g.3 src s d q g.1 a.0 a.2 j))
+
+  abbrev pub Tail : ℕ → Domain
+  Tail zero xs old i d = Unit {0}
+  Tail (suc n) xs old i d = read_item.1 xs old i d × ((mid : Parser) (h : Hit) →
+      Exact read_item.0 xs old mid i d (Ok (Some h)) → i < h.end → Tail n xs mid h.end d)
+
+  abbrev pub Rest : Domain
+  Rest xs old i d = (n : ℕ) → Tail n xs old i d
+
+  mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+    abbrev pub Track : Parser → Seq → Type 0
+    Track mid q = Rest xs old seed.end d → Trace program xs old d seed mid q × Rest xs mid q.end d
+
+    pub begin_comma : Track old seed
+    begin_comma ready = (begin program xs old d seed, ready)
+
+    pub keep_comma : (mid : Parser) (q : Seq) (new : Parser) (v : NativeStep) → Track mid q →
+        read_item.2 xs mid new q.end d v → (h : Hit) (items : List rt.tree-NodeId) → v ≡ Ok (Some h) →
+        q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
+        Track new (record { items = items; end = h.end })
+    keep_comma mid q new v inv read h items ok more pushed room ready =
+        let a = inv ready in
+        let r = read_item.3 xs mid new q.end d v read (a.1 1).0 in
+        (keep program xs old d seed mid q new v a.0 r h items ok more pushed room,
+          λ n. (a.1 (suc n)).1 new h (subst (Exact read_item.0 xs mid new q.end d) ok r) more)
+
+    abbrev pub Repeat : Parser → Answer → Type 0
+    Repeat new out = Rest xs old seed.end d → Compare program xs old d seed new out
+
+    pub end_comma : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : NativeStep) →
+        Track mid q → read_item.2 xs mid after q.end d v → new ≡ after →
+        ((result : NativeStep) × (v ≡ result) × Exit q result out) → Repeat new out
+    end_comma new out mid q after v inv read final exit ready =
+        let a = inv ready in
+        stop program xs old d seed new out mid q after v a.0
+            (read_item.3 xs mid after q.end d v read (a.1 1).0) final exit
+
+abbrev pub deleting : Spec
+deleting = (late.parse_del_target, (λ xs old i d. Ready old i d model.Memoized-del_target-con), later.repeat_del_target,
+    later.repeat_del_target-loop, (λ j src s b q. TargetTotal.repeat_del_target-eq_def src s b q j), comma,
+    λ j src s b q. later.repeat_del_target-loop-eq_def src s b q j)
+
+abbrev pub target : Spec
+target = (late.parse-star-target, (λ xs old i d. Ready old i d model.Memoized-star_target-con), late.repeat-star-target,
+    late.repeat-star-target-loop, (λ j src s b q. StarTargetTotal.repeat-star-target-eq_def src s b q j), comma,
+    λ j src s b q. late.repeat-star-target-loop-eq_def src s b q j)
+
+abbrev pub named_at : Domain → Spec
+named_at F = (early.parse-star-named-expression, F, later.repeat-star-named-expression,
+    later.repeat-star-named-expression-loop, (λ j src s b q. TotalA.repeat-star-named-expression-eq_def src s b q j), comma,
+    λ j src s b q. later.repeat-star-named-expression-loop-eq_def src s b q j)
+
+abbrev pub maybe_at : Domain → Spec
+maybe_at C = (later.parse_maybe_star-pattern, Maybe (Single C), later.repeat_maybe_star-pattern,
+    later.repeat_maybe_star-pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_maybe_star-pattern-eq_def src s b q j), comma,
+    λ j src s b q. later.repeat_maybe_star-pattern-loop-eq_def src s b q j)
+
+abbrev pub positional_at : Domain → Spec
+positional_at C = (early.parse-pattern, Single C, later.repeat_positional_pattern,
+    later.repeat_positional_pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_positional_pattern-eq_def src s b q j), comma,
+    λ j src s b q. later.repeat_positional_pattern-loop-eq_def src s b q j)
+
+abbrev pub PatternRepeat : (Domain → Spec) → Domain → List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+PatternRepeat g C = Repeat (g C)
+
+abbrev pub conditions : Spec
+conditions = (late.parse-disjunction, Test, later.repeat_if_condition, late.repeat_if_condition_loop,
+    (λ j src s b q. TotalB.repeat_if_condition-eq_def src s b q j), model.TokenKind-kw_if-con,
+    λ j src s b q. late.repeat_if_condition_loop-eq_1 src s b q j)

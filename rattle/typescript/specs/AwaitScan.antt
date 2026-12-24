@@ -1,0 +1,114 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, ◌++◌, Bool, true, false, eqb, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use suc, zero as z
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from native.List use get_elem?, get_or-append, get_elem?-eq-get_or
+from std.Option use some
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, zero
+from Rattle.seedbed_typescript.specs.AwaitTree use Context, Edge, Marked, Own, last-kind, last-end
+from Rattle.seedbed_typescript.specs.AwaitRows use Last
+from Rattle.seedbed_typescript.specs.AwaitRole use Allowed
+
+abbrev pub Flag : Context → List Node → ℕ → Node → Bool → Type 0
+Flag s xs i n b = (kids : View) → Means xs n.first i kids → ((b ≡ true) ↔ Own s n.kind n.start n.end kids)
+
+abbrev pub Table : Context → List Node → List Bool → Type 0
+Table s xs flags = (i : ℕ) (n : Node) (b : Bool) →
+    get_elem? xs i ≡ some n → get_elem? flags i ≡ some b → Flag s xs i n b
+
+abbrev pub Answer : Context → List Node → ℕ → ℕ → ℕ → Bool → Type 0
+Answer s xs lo hi parent b = (v : View) → Means xs lo hi v → ((b ≡ true) ↔ Marked s parent true v)
+
+abbrev pub Remaining : Context → List Node → ℕ → ℕ → ℕ → ℕ → Type 0
+Remaining s xs lo hi parent pos = lo ≤ pos × pos ≤ hi ×
+    ((v : View) → Means xs lo hi v → (w : View) × Means xs lo pos w ×
+        (Marked s parent true v ↔ Marked s parent (eqb pos hi) w))
+
+pub begin : (s : Context) (xs : List Node) (lo hi parent : ℕ) →
+    lo ≤ hi → Remaining s xs lo hi parent hi
+begin _ _ _ _ _ lt = (lt, grind, λ v d. (v, d, grind))
+
+pub end : {s : Context} {xs : List Node} {lo hi parent pos : ℕ} →
+    Remaining s xs lo hi parent pos → pos ≤ lo → Answer s xs lo hi parent false
+unfolding Marked
+end {lo = lo} {pos = pos} cur done v d =
+    let w = cur.2 v d in
+    let eq : pos ≡ lo = grind only (cur.0, done) in
+    let none : w.0 ≡ nil = zero (rw (← eq) at w.1) in
+    (λ bad. absurd (grind only (bad)), λ good. absurd (rw none at (w.2.0 good)))
+
+abbrev Part : Context → List Node → ℕ → ℕ → ℕ → ℕ → Node → View → Type 0
+Part s xs lo hi parent i n v =
+    (pre kids : View) × lo ≤ n.first × n.first ≤ i × Means xs lo n.first pre × Means xs n.first i kids ×
+    (Marked s parent true v ↔
+        ((Edge s parent (eqb (suc i) hi) pre n.kind × Own s n.kind n.start n.end kids) ⊎ Marked s parent false pre))
+
+peel : {s : Context} {xs : List Node} {lo hi parent i : ℕ} {n : Node} {v w : View} →
+    lo < suc i → get_elem? xs i ≡ some n →
+    (Marked s parent true v ↔ Marked s parent (eqb (suc i) hi) w) →
+    Means xs lo (suc i) w → Part s xs lo hi parent i n v
+unfolding Marked
+peel lt _ _ empty = absurd (grind only (lt))
+peel {n = n} _ hit iff (snoc {n = m} {siblings} {children} read _ left right pre kids) =
+    let eq : n ≡ m = grind only (hit, read) in
+    rw eq (siblings, children, left, right, pre, kids, iff)
+
+pub split : {s : Context} {xs : List Node} {lo hi parent pos i : ℕ} {n : Node} →
+    Remaining s xs lo hi parent pos → lo < pos → pos ≡ suc i → get_elem? xs i ≡ some n →
+    (v : View) → Means xs lo hi v → Part s xs lo hi parent i n v
+split cur lt eq hit v d =
+    let w = cur.2 v d in
+    peel (grind only (lt, eq)) hit (rw eq at w.2) (rw eq at w.1)
+
+pub reject : {s : Context} {xs : List Node} {lo hi parent pos i : ℕ} {n : Node} →
+    Remaining s xs lo hi parent pos → lo < pos → pos ≡ suc i → get_elem? xs i ≡ some n →
+    ¬ (lo ≤ n.first × n.first ≤ i) → Answer s xs lo hi parent false
+reject cur lt eq hit bad v d =
+    let h = split cur lt eq hit v d in
+    absurd (bad (h.2, h.3))
+
+abbrev pub Match : Context → ℕ → Bool → ℕ → ℕ → ℕ → Bool → Type 0
+Match s parent last kind k j b = b ≡ true × ¬ (kind ≡ 263) × Allowed s.0 parent kind last k j
+
+pub found : {s : Context} {xs : List Node} {lo hi parent pos i : ℕ} {n : Node} {k j : ℕ} {b : Bool} →
+    Remaining s xs lo hi parent pos → lo < pos → pos ≡ suc i → get_elem? xs i ≡ some n →
+    Flag s xs i n b → Last xs lo n.first k j → Match s parent (eqb pos hi) n.kind k j b →
+    Answer s xs lo hi parent true
+found cur lt eq hit flag last ok v d =
+    let h = split cur lt eq hit v d in
+    let before = last h.0 h.4 in
+    (λ _. h.6.1 (inl ((ok.1, grind only (eq, before, ok.2)), (flag h.1 h.5).0 ok.0)), λ _. refl)
+
+pub skip : {s : Context} {xs : List Node} {lo hi parent pos i : ℕ} {n : Node} {k j : ℕ} {b : Bool} →
+    Remaining s xs lo hi parent pos → lo < pos → pos ≡ suc i → get_elem? xs i ≡ some n →
+    n.first ≤ i → lo ≤ n.first → Flag s xs i n b → Last xs lo n.first k j →
+    ¬ (Match s parent (eqb pos hi) n.kind k j b) → Remaining s xs lo hi parent n.first
+skip {hi = hi} {n = n} cur lt eq hit right left flag last bad =
+    let earlier : eqb n.first hi ≡ false = grind only (right, eq, cur.1) in
+    (left, grind only (right, eq, cur.1), λ v d.
+        let h = split cur lt eq hit v d in
+        let before = last h.0 h.4 in
+        (h.0, h.4, rw earlier (λ good. elim (h.6.0 good) [
+          | inl ok ↦ absurd (bad ((flag h.1 h.5).1 ok.1, ok.0.0, grind only (eq, before, ok.0.1)))
+          | inr pre ↦ pre
+        ], λ pre. h.6.1 (inr pre))))
+
+within : (xs : List Bool) (i : ℕ) {b : Bool} → get_elem? xs i ≡ some b → i < length xs
+within [] _ h = absurd (grind only (h))
+within (_ ∷ _) z _ = grind with_elements
+within (_ ∷ xs) (suc i) h = grind only (within xs i h, with_elements)
+
+pub push : {s : Context} {xs : List Node} {flags : List Bool} {i : ℕ} {n : Node} {b : Bool} →
+    Table s xs flags → length flags ≡ i → get_elem? xs i ≡ some n → Flag s xs i n b →
+    Table s xs (flags ++ [ b ])
+push {flags = flags} {i} {n} {b} table size read row j m bit hit seen =
+    let room : j < length (flags ++ [ b ]) = within (flags ++ [ b ]) j seen in
+    let cases : (j < length flags) ⊎ (j ≡ i) = grind only (room, size, with_elements) in
+    elim cases [
+      | inl earlier ↦ table j m bit hit (grind only (seen, get_or-append flags [ b ] bit j earlier,
+          get_elem?-eq-get_or flags bit earlier, get_elem?-eq-get_or (flags ++ [ b ]) bit room))
+      | inr last ↦
+          let node : m ≡ n = grind only (read, hit, last) in
+          let same : bit ≡ b = grind only (seen, last, size, with_elements) in
+          rw node (rw same (rw last row))
+    ]

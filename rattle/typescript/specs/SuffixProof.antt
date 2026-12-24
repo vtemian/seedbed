@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, refl, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌+◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Identifier use Allowed, Decoded, Suffix, SuffixPrefix, begin, extend
+from Rattle.seedbed_typescript.specs.Maximal use Path, done, more, unique
+use Rattle.seedbed_typescript.specs.NameProof as names
+use Rattle.seedbed_typescript.specs.Utf8 as utf8
+
+abbrev Step : List ℕ → Bool → ℕ → ℕ → Type 0
+Step s jsx i j = (c w : ℕ) × i < length s × Decoded s i c w ×
+    ((jsx ≡ true × c ≡ 45) ⊎ Allowed c false true) × j ≡ i + w
+
+abbrev Halt : List ℕ → Bool → ℕ → Type 0
+Halt s jsx i = i < length s → (c w : ℕ) × Decoded s i c w × ¬ (jsx ≡ true × c ≡ 45) × Allowed c false false
+
+advance : {s : List ℕ} {jsx : Bool} (i j k : ℕ) → Step s jsx i j → Step s jsx i k → j ≡ k
+advance _ _ _ l u = grind only (utf8.unique l.3 u.3, l.5, u.5)
+
+disjoint : {s : List ℕ} {jsx : Bool} (i j : ℕ) → Halt s jsx i → Step s jsx i j → ⊥
+disjoint _ _ stop step =
+    let end = stop step.2 in
+    let eq = utf8.unique step.3 end.2 in
+    elim step.4 [
+      | inl h ↦ end.3 (grind only (h, eq))
+      | inr h ↦ names.classified {c = step.0} {first = false} h (rw eq.0 end.4)
+    ]
+
+rewind : {s : List ℕ} {jsx : Bool} {start i stop : ℕ} → SuffixPrefix s start jsx i →
+    Path (Step s jsx) (Halt s jsx) stop i → Path (Step s jsx) (Halt s jsx) stop start
+rewind begin tail = tail
+rewind (extend {c = c} {w} pre lt d h) tail = rewind pre (more (c, w, lt, d, h, refl) tail)
+
+pub suffix : {s : List ℕ} {jsx : Bool} {start i j : ℕ} → Suffix s start jsx i → Suffix s start jsx j → i ≡ j
+suffix {s} {jsx} l u =
+    unique {step = Step s jsx} {halt = Halt s jsx} (advance {s = s} {jsx = jsx}) (disjoint {s = s} {jsx = jsx})
+        (rewind l.0 (done l.1)) (rewind u.0 (done u.1))
+
+pub bounds : {s : List ℕ} {jsx : Bool} {start stop : ℕ} →
+    SuffixPrefix s start jsx stop → start ≤ length s → start ≤ stop × stop ≤ length s
+bounds begin room = (grind, room)
+bounds (extend pre lt d _) room =
+    (grind only ((bounds pre room).0), utf8.inside d lt)

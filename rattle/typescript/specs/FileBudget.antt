@@ -1,0 +1,63 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Err, ◌+◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.FileRules use Parse, Checked
+from Rattle.seedbed_typescript.specs.FileProof use Exact
+from Rattle.seedbed_typescript.specs.FileAgreement use exact, checked-exact
+from Rattle.seedbed_typescript.specs.FileReplay use parse, checked
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+
+abbrev pub Grammar : Type 1
+Grammar = ℕ → List ℕ → Bool → Output → Type 0
+
+abbrev pub Settled : Grammar → ℕ → List ℕ → Bool → Output → Type 0
+Settled spec cap s tsx out = Clear out × spec cap s tsx out
+
+abbrev pub Finite : Grammar → List ℕ → Bool → Output → Type 0
+Finite spec s tsx out = (cap : ℕ) × Settled spec cap s tsx out
+
+abbrev Unique : Grammar → List ℕ → Bool → Type 0
+Unique spec s tsx = (cap : ℕ) (r : Output) → spec cap s tsx r → Exact (spec cap) s tsx r
+
+abbrev Replay : Grammar → List ℕ → Bool → Type 0
+Replay spec s tsx = (lo hi : ℕ) (r : Output) → lo ≤ hi → Clear r → spec lo s tsx r → spec hi s tsx r
+
+pub finite : {spec : Grammar} {s : List ℕ} {tsx : Bool} {out : Output} →
+    Replay spec s tsx → Unique spec s tsx → Finite spec s tsx out → Exact (Finite spec) s tsx out
+finite move unique (lo, (clear, x)) other =
+    (λ eq. rw (← eq) (lo, (clear, x)),
+     λ y. let top = lo + y.0 in
+         let first = move lo top _ (grind) clear x in
+         let second = move y.0 top other (grind) y.1.0 y.1.1 in
+         (unique top _ first other).1 second)
+
+abbrev pub Stable : Grammar → List ℕ → Bool → Output → Type 0
+Stable spec s tsx out =
+    (Clear out → Exact (Finite spec) s tsx out) ×
+    (Clear out → (hi : ℕ) → 256 ≤ hi → Exact (spec hi) s tsx out) ×
+    ((lo : ℕ) → lo ≤ 256 → (other : Output) → Settled spec lo s tsx other → out ≡ other) ×
+    ((e : Diagnostic) → out ≡ Err e → e.code ≡ 2321 →
+        (lo : ℕ) → lo ≤ 256 → (other : Output) → ¬ (Settled spec lo s tsx other))
+
+pub establish : {spec : Grammar} {s : List ℕ} {tsx : Bool} {out : Output} →
+    Replay spec s tsx → Unique spec s tsx → spec 256 s tsx out → Stable spec s tsx out
+establish {spec} move unique d =
+    let answer = unique 256 _ d in
+    ((λ clear. finite {spec = spec} move unique (256, (clear, d))),
+        (λ clear hi h. unique hi _ (move 256 hi _ h clear d)),
+        (λ lo h other x. (answer other).1 (move lo 256 other h x.0 x.1)),
+        λ e err limit lo h other x.
+            let eq = (answer other).1 (move lo 256 other h x.0 x.1) in
+            refusal {e = e} x.0 (grind only (eq, err)) limit)
+
+abbrev pub Raw : List ℕ → Bool → Output → Type 0
+Raw = Stable Parse
+
+abbrev pub AfterCheck : List ℕ → Bool → Output → Type 0
+AfterCheck = Stable Checked
+
+pub raw : {s : List ℕ} {tsx : Bool} {out : Output} → Parse 256 s tsx out → Raw s tsx out
+raw d = establish {spec = Parse} (λ _ _ _ h ok x. parse h ok x) (λ cap _. exact cap) d
+
+pub after-check : {s : List ℕ} {tsx : Bool} {out : Output} → Checked 256 s tsx out → AfterCheck s tsx out
+after-check d = establish {spec = Checked} (λ _ _ _ h ok x. checked h ok x) (λ cap _. checked-exact cap) d

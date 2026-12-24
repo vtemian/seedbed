@@ -1,0 +1,170 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ArrowRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use ◌+◌, Option, None, Some, length
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close, issue, last
+from Rattle.seedbed_typescript.specs.ArrowReturn use Doc
+from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, ModifierKind, ContextName
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation, SameLine
+from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
+from Rattle.seedbed_typescript.specs.ParameterLists cap use Parameters
+from Rattle.seedbed_typescript.specs.HeaderRules cap use SignatureHeader, local-params, local-result
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Calls, both, one, provided, empty, type-parameters, parameters, arrow-signature
+
+abbrev pub Angle : Parser → Type 0
+Angle p = p.tsx ≡ true × p.token.kind ≡ 30
+
+abbrev pub Separator : Parser → ℕ → Bool → Type 0
+Separator p i sure =
+    (k : ℕ) × Nth p i k ×
+    (k ≡ 96 → (next : ℕ) × Nth p (i + 1) next ×
+        ((sure ≡ true) ↔ ¬ ((next ≡ 64) ⊎ (next ≡ 32) ⊎ (next ≡ 44)))) ×
+    (¬ (k ≡ 96) → ((sure ≡ true) ↔ ((k ≡ 28) ⊎ (k ≡ 64))))
+
+abbrev pub Generic : Parser → Bool → Type 0
+Generic p sure =
+    (head : ℕ) × Nth p 1 head ×
+    (head ≡ 87 → Separator p 3 sure) ×
+    (¬ (head ≡ 87) → ContextName p head → Separator p 2 sure) ×
+    (¬ (head ≡ 87) → ¬ (ContextName p head) → sure ≡ false)
+
+pub data Signature (async : Bool) (a : Parser) : Parser → Step → Type 0 where
+    generic-error : {b : Parser} {e : Diagnostic} →
+        Generics a b (Err e) → Signature async a b (Err e)
+    parameter-error : {p b : Parser} {e : Diagnostic} →
+        Generics a p (Ok tt) → Parameters false (local-params async a p) b (Err e) → Signature async a b (Err e)
+    returned : {p q b : Parser} {r : Step} →
+        Generics a p (Ok tt) → Parameters false (local-params async a p) q (Ok tt) →
+        Annotation true (local-result a q) b r → Signature async a b r
+
+abbrev pub Compound : ℕ → Type 0
+Compound k = (k ≡ 21) ⊎ (k ≡ 30)
+
+abbrev pub Candidate : Parser → Bool → Type 0
+Candidate a answer =
+    let k = a.token.kind in
+    let common = Compound k ⊎ (k ≡ 134) in
+    (common → answer ≡ true) ×
+    (¬ common → ¬ (Name k) → answer ≡ false) ×
+    (¬ common → Name k → (n : ℕ) × Nth a 1 n × ((answer ≡ true) ↔ (n ≡ 39)))
+
+abbrev pub Prefix : Parser → Parser → Bool → Type 0
+Prefix a p async =
+    Candidate a true ×
+    (a.token.kind ≡ 134 → (n : ℕ) × Nth a 1 n × ((async ≡ true) ↔ ¬ (n ≡ 39))) ×
+    (¬ (a.token.kind ≡ 134) → async ≡ false) ×
+    (async ≡ true → Emit 134 a p) × (async ≡ false → p ≡ a)
+
+abbrev pub Typed : Parser → ℕ → ℕ → Bool → Type 0
+Typed p head tail sure =
+    let modifier = ModifierKind head × ¬ (head ≡ 134) × ContextName p tail in
+    let name = (head ≡ 110) ⊎ ContextName p head in
+    (modifier → ((sure ≡ true) ↔ ¬ (tail ≡ 130))) ×
+    (¬ modifier → ¬ name → sure ≡ false) ×
+    (¬ modifier → name → ¬ (tail ≡ 58) → ((sure ≡ true) ↔ (tail ≡ 59))) ×
+    (¬ modifier → name → tail ≡ 58 → (k : ℕ) × Nth p 3 k ×
+        ((sure ≡ true) ↔ ((k ≡ 59) ⊎ (k ≡ 28) ⊎ (k ≡ 64) ⊎ (k ≡ 22))))
+
+abbrev pub Definite : Parser → Bool → Type 0
+Definite p sure =
+    (Angle p → Generic p sure) ×
+    (¬ (Angle p) → ¬ (p.token.kind ≡ 21) → sure ≡ false) ×
+    (p.token.kind ≡ 21 → (head : ℕ) × Nth p 1 head ×
+        (head ≡ 26 → sure ≡ true) ×
+        (¬ (head ≡ 26) → (tail : ℕ) × Nth p 2 tail ×
+            (head ≡ 22 → ((sure ≡ true) ↔ ((tail ≡ 39) ⊎ (tail ≡ 59) ⊎ (tail ≡ 19)))) ×
+            (¬ (head ≡ 22) → Typed p head tail sure)))
+
+abbrev pub Following : Bool → Parser → ℕ → Type 0
+Following async p n = (async ≡ true → SameLine p n) × (async ≡ false → Nth p 1 n)
+
+abbrev pub Single : Bool → Parser → Parser → Bool → Type 0
+Single async p x ok =
+    (¬ (ContextName p p.token.kind) → ok ≡ false) ×
+    (ContextName p p.token.kind → (n : ℕ) × Following async p n × ((ok ≡ true) ↔ (n ≡ 39))) ×
+    (ok ≡ true → (q : Parser) × Emit 80 p q × x ≡ close (mark p) 170 q) ×
+    (ok ≡ false → x ≡ p)
+
+abbrev pub Ambiguous : Parser → ℕ → ℕ → Type 0
+Ambiguous p head tail =
+    (head ≡ 19) ⊎ (head ≡ 23) ⊎
+    (((head ≡ 110) ⊎ ContextName p head) × ((tail ≡ 28) ⊎ (tail ≡ 64) ⊎ (tail ≡ 22)))
+
+abbrev pub Excluded : Parser → Type 0
+Excluded p = Angle p ⊎ (p.token.kind ≡ 21 × (head tail : ℕ) ×
+    Nth p 1 head × Nth p 2 tail × ¬ (Ambiguous p head tail))
+
+abbrev pub Attempt : Parser → Parser → Bool → Bool → Bool → Type 0
+Attempt a x async sure ok =
+    (p : Parser) × Prefix a p async × (async ≡ true → p.line ≡ false) × (Definite p sure × (Excluded p → sure ≡ true)) ×
+    (Compound p.token.kind → (r : Step) × Signature async p x r × ((ok ≡ true) ↔ (r ≡ Ok tt)) ×
+        ((e : Diagnostic) → r ≡ Err e → sure ≡ false × ¬ (e.code ≡ 2321))) ×
+    (¬ (Compound p.token.kind) → Single async p x ok)
+
+abbrev pub annotated : ℕ → Parser → Bool
+annotated count p =
+    let k = (last p).kind in
+    cond (eqb (length p.nodes - count) 0) false
+        (cond (eqb k 134) false (cond (eqb k 169) false (cond (eqb k 170) false true)))
+
+abbrev pub head : Parser → Parser → Bool → Bool → ArrowHead
+head a x async sure = (async, sure, annotated (length a.nodes) x, None)
+
+abbrev pub Brace : Parser → Parser → Type 0
+Brace a x = x.token.kind ≡ 19 × ¬ (Doc x.nodes (length a.nodes))
+
+abbrev pub Required : Parser → Parser → Bool → Type 0
+Required a x sure = (sure ≡ true) ⊎ (Brace a x × annotated (length a.nodes) x ≡ false)
+
+abbrev pub Tentative : Parser → Parser → Bool → Type 0
+Tentative a x sure = sure ≡ false × Brace a x × annotated (length a.nodes) x ≡ true
+
+abbrev pub deferred : Parser → Bool → ArrowHead
+deferred x async = (async, false, true, Some x.token.start)
+
+abbrev pub ResultOfProbe : Type 0
+ResultOfProbe = Result (Option ArrowHead) Diagnostic
+
+pub data Probe (a : Parser) : Parser → ResultOfProbe → Type 0 where
+    absent : Candidate a false → Probe a a (Ok None)
+    newline : {p : Parser} → Prefix a p true → p.line ≡ true → Probe a a (Ok None)
+    excluded : {p : Parser} {async : Bool} →
+        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → Excluded p → Probe a a (Ok None)
+    rejected : {p b : Parser} {async : Bool} {e : Diagnostic} →
+        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p true →
+        Signature async p b (Err e) → Probe a b (Err e)
+    exhausted : {p b : Parser} {async : Bool} {e : Diagnostic} →
+        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → ¬ (Excluded p) → Compound p.token.kind →
+        Signature async p b (Err e) → e.code ≡ 2321 → Probe a b (Err e)
+    rollback : {x : Parser} {async sure ok : Bool} → Attempt a x async sure ok →
+        sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (Brace a x)) → Probe a a (Ok None)
+    missing : {b : Parser} {async sure : Bool} {e : Diagnostic} → Attempt a b async sure true →
+        ¬ (b.token.kind ≡ 39) → Required a b sure →
+        e ≡ issue b.token 1005 → Probe a b (Err e)
+    provisional : {b : Parser} {async sure : Bool} → Attempt a b async sure true →
+        Tentative a b sure → Probe a b (Ok (Some (deferred b async)))
+    commit : {x b : Parser} {async sure : Bool} → Attempt a x async sure true →
+        x.token.kind ≡ 39 → Emit 39 x b → Probe a b (Ok (Some (head a x async sure)))
+
+abbrev pub ArrowSignatureCalls : {async : Bool} {a b : Parser} {r : Step} → Signature async a b r → Calls
+ArrowSignatureCalls {async} {a} (generic-error {b} {e} _) = one (type-parameters true a b (Err e))
+ArrowSignatureCalls {async} {a} (parameter-error {p} {b} {e} _ _) =
+    both (one (type-parameters true a p (Ok tt))) (one (parameters false true (local-params async a p) b (Err e)))
+ArrowSignatureCalls {async} {a} (returned {p} {q} {b} {r} _ _ _) =
+    SignatureHeader a p (local-params async a p) q (local-result a q) b r
+
+abbrev pub AttemptCalls : {a x : Parser} {async sure ok : Bool} → Attempt a x async sure ok → Calls
+AttemptCalls {x = x} {async = async} d =
+    provided (Compound d.0.token.kind) (λ h. one (arrow-signature async d.0 x (d.4 h).0))
+
+abbrev pub ArrowProbeCalls : {a b : Parser} {r : ResultOfProbe} → Probe a b r → Calls
+ArrowProbeCalls (absent _) = empty
+ArrowProbeCalls (newline _ _) = empty
+ArrowProbeCalls (excluded _ _ _ _) = empty
+ArrowProbeCalls (rejected {p} {b} {async} {e} _ _ _ _) = one (arrow-signature async p b (Err e))
+ArrowProbeCalls (exhausted {p} {b} {async} {e} _ _ _ _ _ _ _) = one (arrow-signature async p b (Err e))
+ArrowProbeCalls (rollback d _ _) = AttemptCalls d
+ArrowProbeCalls (missing d _ _ _) = AttemptCalls d
+ArrowProbeCalls (provisional d _) = AttemptCalls d
+ArrowProbeCalls (commit d _ _) = AttemptCalls d

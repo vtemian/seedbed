@@ -1,0 +1,143 @@
+from RattleGenerated.Prelude use Bool, None, Some, true, false, ℕ, Ok, Err, cond, eqb, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod PrimaryProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use
+    Step, Skip, Emit, Take, Ident, IdentifierName, issue, mark, close, depth-limit, enter
+from Rattle.seedbed_typescript.specs.PrimaryRules cap use Primary
+from Rattle.seedbed_typescript.specs.AtomStart use Regex, End
+from Rattle.seedbed_typescript.specs.SuperProof cap use Base, base
+from Rattle.seedbed_typescript.specs.ItemRules cap use Items
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, ListCalls, PrimaryCalls, GroupCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Group, group, stop, next
+from Rattle.seedbed_typescript.specs.PrimaryChoice cap use Target, route
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.DispatchAt cap use restore
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+use Rattle.seedbed_typescript.specs.PrimaryRules cap as atoms
+use Rattle.seedbed_typescript.specs.PrimaryChoice cap as pick
+use Rattle.seedbed_typescript.specs.RegexProof as regex
+use Rattle.seedbed_typescript.specs.ItemsProof cap as items
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub grouped : (mode : Bool) {k : ℕ} {a b : Parser} {r : Step} → (d : expr.Group k a b r) →
+    ((g : Goal) → Need (GroupCalls d) g → Evidence mode g) → Group k mode a b r
+grouped _ (expr.bad-sequence _) sub = stop (sub _ refl)
+grouped _ (expr.grouped _ h) sub = next (sub _ refl) h
+
+abbrev Wrap : ℕ → Clause → Clause
+Wrap kind f mode a b r = (x : Parser) × f mode a x r ×
+    b ≡ elim r [ | Ok _ ↦ close (mark a) kind x | Err _ ↦ x ]
+
+wrap : (kind : ℕ) {f : Clause} → Agrees f → Agrees (Wrap kind f)
+wrap _ same a _ _ r s l u = grind only (same a l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev Meta : Clause
+Meta _ a b r = (p q : Parser) × Skip a p × Skip p q × IdentifierName q b r
+
+meta : Agrees Meta
+meta a b c r s l u =
+    let first = move.skip {a = a} l.2 u.2 in
+    let eq = move.skip {a = l.0} {c = u.1} l.3 (rw first u.3) in
+    terminal.name l.1 b c r s l.4 (rw eq u.4)
+
+abbrev Paren : Clause
+Paren mode a b r = (p : Parser) × Skip a p × Group 22 mode p b r
+
+paren : Agrees Paren
+paren a b c r s l u = group 22 l.0 b c r s l.2 (rw (move.skip {a = a} l.1 u.1) u.2)
+
+abbrev Constructor : Bool → Clause
+Constructor deco mode a b r = (p : Parser) × Skip (enter a) p × Evidence mode (links.chain true false deco p b r)
+
+constructor : (deco : Bool) → Agrees (Constructor deco)
+constructor _ a _ c _ s l u = l.2 c s (rw (move.skip {a = enter a} l.1 u.1) u.2)
+
+abbrev Outcome : Bool → Bool → Target → Clause
+Outcome _ _ pick.literal _ a b r = Emit a.token.kind a b × r ≡ Ok tt
+Outcome ctor _ pick.base mode a b r = Base ctor mode a b r
+Outcome _ _ pick.reject _ a b r = b ≡ a × r ≡ Err (issue a.token 1109)
+Outcome _ _ pick.meta mode a b r = Wrap 237 Meta mode a b r
+Outcome _ _ pick.dynamic _ a b r = Emit 102 a b × r ≡ Ok tt
+Outcome _ _ pick.limit _ a b r = b ≡ a × r ≡ Err (depth-limit a)
+Outcome _ deco pick.construct mode a b r = Wrap 215 (Constructor deco) mode a (child b r) r
+Outcome _ _ pick.group mode a b r = Wrap 218 Paren mode a b r
+Outcome _ _ pick.array mode a b r = Wrap 210 (items.Plan 24) mode a b r
+Outcome _ _ pick.object mode a b r = Wrap 211 (items.Plan 20) mode a b r
+Outcome _ _ pick.function mode a b r = (p : Parser) × Take 134 a p ×
+    Evidence mode (links.function (mark a) true (eqb a.token.kind 134) false false p b r)
+Outcome _ _ pick.decorated mode a b r = Evidence mode (links.decorated-class a b r)
+Outcome _ _ pick.class mode a b r = Evidence mode (links.class (mark a) true false (enter a) (child b r) r)
+Outcome _ _ pick.template mode a b r = Evidence mode (links.template false a b r)
+Outcome _ _ pick.regex _ a b r = Regex a b r
+Outcome _ _ pick.name _ a b r = Ident a b r
+
+agree : (ctor deco : Bool) (target : Target) → Agrees (Outcome ctor deco target)
+agree _ _ pick.literal a _ _ _ _ l u =
+    (move.emit {a = a} {k = a.token.kind} l.0 u.0, grind only (l.1, u.1))
+agree ctor _ pick.base a b c r s l u = base ctor a b c r s l u
+agree _ _ pick.reject _ _ _ _ _ l u = grind only (l, u)
+agree _ _ pick.meta a b c r s l u = wrap 237 {f = Meta} meta a b c r s l u
+agree _ _ pick.dynamic a _ _ _ _ l u =
+    (move.emit {a = a} {k = 102} l.0 u.0, grind only (l.1, u.1))
+agree _ _ pick.limit _ _ _ _ _ l u = grind only (l, u)
+agree _ deco pick.construct a b c r s l u =
+    restore {b = b} {c = c} {r = r} {s = s}
+        (wrap 215 {f = Constructor deco} (constructor deco) a (child b r) (child c s) r s l u)
+agree _ _ pick.group a b c r s l u = wrap 218 {f = Paren} paren a b c r s l u
+agree _ _ pick.array a b c r s l u = wrap 210 {f = items.Plan 24} (items.agree 24) a b c r s l u
+agree _ _ pick.object a b c r s l u = wrap 211 {f = items.Plan 20} (items.agree 20) a b c r s l u
+agree _ _ pick.function a _ c _ s l u = l.2 c s (rw (terminal.take {k = 134} {a = a} l.1 u.1) u.2)
+agree _ _ pick.decorated _ _ c _ s l u = l c s u
+agree _ _ pick.class _ b c r s l u =
+    restore {b = b} {c = c} {r = r} {s = s} (l (child c s) s u)
+agree _ _ pick.template _ _ c _ s l u = l c s u
+agree _ _ pick.regex a b c r s l u = regex.regex a b c r s l u
+agree _ _ pick.name a b c r s l u = terminal.ident a b c r s l u
+
+abbrev Collection : ℕ → Clause
+Collection k = Wrap k (items.Plan (cond (eqb k 210) 24 20))
+
+collection : (mode : Bool) {k v : ℕ} {a x b : Parser} {r : Step} → k ≡ v →
+    (d : Items (cond (eqb k 210) 24 20) a x r) →
+    ((g : Goal) → Need (ListCalls d) g → Evidence mode g) → End a k x b r → Collection v mode a b r
+collection mode {k} {a = a} {x} {b} {r} eq d sub e =
+    rw (← eq) (x, items.plan mode d sub, items.wrap a k x b r e)
+
+plan : (deco mode : Bool) {ctor : Bool} {a b : Parser} {r : Step} → (d : Primary ctor a b r) →
+    ((g : Goal) → Need (PrimaryCalls deco d) g → Evidence mode g) → Outcome ctor deco (route d) mode a b r
+plan _ _ (atoms.literal _ h) _ = (h, refl)
+plan _ _ (atoms.super {b} _ h k) _ = (b, h, inl (refl, k.1, inl (k.0, refl)))
+plan _ _ (atoms.super-error {p} _ h None e) _ =
+    (p, h, inl (e.1.0, grind only (e.0), inr (e.0, grind only (e.1.1))))
+plan _ _ (atoms.super-error {p} _ h (Some r) e) child =
+    (p, h, inr (e.0, r, child _ refl, grind only (e.1)))
+plan _ _ (atoms.import-target _ _ e) _ = (e.0, grind only (e.1))
+plan _ _ {a = a} {b} {r} (atoms.meta {p} {q} {x} _ _ h k d end) _ =
+    (x, (p, q, h, k, d), items.wrap a 237 x b r end)
+plan _ _ (atoms.dynamic _ _ _ h) _ = (h, refl)
+plan _ _ (atoms.depth _ _ e) _ = (e.0, grind only (e.1))
+plan _ _ {a = a} {b} {r} (atoms.construct {p} {x} _ _ h _ end) sub =
+    (x, (p, h, sub _ refl), items.wrap a 215 x (child b r) r end)
+plan _ mode {a = a} {b} {r} (atoms.group {p} {x} _ h d end) sub =
+    (x, (p, h, grouped mode d sub), items.wrap a 218 x b r end)
+plan _ mode (atoms.collection (inl h) d e) sub = collection mode {v = 210} h.1 d sub e
+plan _ mode (atoms.collection (inr h) d e) sub = collection mode {v = 211} h.1 d sub e
+plan _ _ (atoms.function {p} _ h _ _) sub = (p, h, sub _ refl)
+plan _ _ (atoms.decorated _ _ _) sub = sub _ refl
+plan _ _ (atoms.class _ _ _ _) sub = sub _ refl
+plan _ _ (atoms.template _ _) sub = sub _ refl
+plan _ _ (atoms.regex _ d) _ = d
+plan _ _ (atoms.reserved _ e) _ = (e.0, grind only (e.1))
+plan _ _ (atoms.name _ d) _ = d
+plan _ _ (atoms.invalid _ e) _ = (e.0, grind only (e.1))
+
+abbrev pub Plan : Bool → Bool → Clause
+Plan ctor deco mode a b r = (d : Primary ctor a b r) ×
+    ((g : Goal) → Need (PrimaryCalls deco d) g → Evidence mode g)
+
+pub unique : (ctor deco : Bool) → Agrees (Plan ctor deco)
+unique ctor deco a b c r s l u =
+    agree ctor deco (route l.0) a b c r s (plan deco true l.0 l.1)
+        (rw (pick.unique l.0 u.0) (plan deco false u.0 u.1))

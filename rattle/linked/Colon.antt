@@ -1,0 +1,121 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, uncurry
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use lex_colon, byte_at, with_equal, field_context, with_part, replace_top,
+    seedbed_python-lexer-emit as emit
+from ml.SeedbedPython.Types use closed-688da6917feb as opt, Lexer, Lexer-coded as code,
+    TokenKind, TokenKind-colon-con as single, TokenKind-colon_equal-con as double,
+    seedbed_python-lexer-interpolated_string-Context as Context, seedbed_python-lexer-interpolated_string-Context-coded as ctx,
+    Part-Spec-con
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Contexts as top
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, ByteAt, source
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Emission use Emit
+from Rattle.seedbed_python.specs.FieldContext use Field
+from Rattle.seedbed_python.specs.Newlines use add
+from Rattle.seedbed_python.specs.OperatorTail use pair, suffix
+from Rattle.seedbed_python.specs.Projection use lexer-Lexer as state, lexer-interpolated_string-Context as context,
+    token-TokenKind as kind
+from Rattle.seedbed_python.specs.ReplaceContext use Change, Replace
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TokenWrite use room, Stable
+from Rattle.seedbed_python.specs.Trace use Run, OnReturn, exact, split
+from RattleGenerated.Prelude use List, Some, None, length
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev Item : Type 0
+Item = rt.lexer-interpolated_string-Context
+
+abbrev pub Checked : List ℕ → State → State → Type 0
+Checked xs old new = (old.context_levels ≡ 0 → Stable old new) ×
+    (old.pos < length xs → (src : Bytes) (s : Lexer) → xs ≡ source src → old ≡ state s →
+        OnReturn code state (lex_colon src s) new)
+
+abbrev Ordinary : List ℕ → State → State → Type 0
+Ordinary xs old new = Stable old new × (n : ℕ) × ByteAt xs (old.pos + 1) n × (k : rt.token-TokenKind) × (w : ℕ) ×
+    (n ≡ 61 → (k ≡ rt.ColonEqual) × (w ≡ 2)) × (¬ (n ≡ 61) → (k ≡ rt.Colon) × (w ≡ 1)) ×
+    (old.pos < length xs → old.pos + w ≤ length xs) × Emit old new k (old.pos + w)
+
+abbrev Cases : List ℕ → State → State → top.Native → Type 0
+Cases xs old new None = Ordinary xs old new
+Cases xs old new (Some c) = (mid : State) × Emit old mid rt.Colon (old.pos + 1) ×
+    (v : Item) × Change c c.depth c.fields rt.lexer-interpolated_string-Part.Spec v × Replace mid new v
+
+abbrev after : Context → Lexer → Run code
+after x m = bind ⦃cα = ctx⦄ ⦃cβ = code⦄ (with_part x x.depth x.fields Part-Spec-con) (replace_top m)
+
+abbrev field : Lexer → Context → Count → Run code
+field s x j = bind ⦃cα = code⦄ ⦃cβ = code⦄ (emit s single j) (after x)
+
+abbrev move : Lexer → TokenKind → Count → Run code
+move s k w = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} s.pos w) (emit s k)
+
+abbrev look : Lexer → Byte → Run code
+look s b = bind ⦃cα = pair⦄ ⦃cβ = code⦄ (with_equal b single double one) (uncurry (move s))
+
+abbrev read : Bytes → Lexer → Count → Run code
+read src s j = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (byte_at src j) (look s)
+
+abbrev step : Bytes → Lexer → Maybe Context → Count → Run code
+step src s none = read src s
+step src s (some x) = field s x
+
+abbrev next : Bytes → Lexer → Maybe Context → Run code
+next src s v = elim v [
+  | none ↦ bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} s.pos one) (read src s)
+  | some x ↦ bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} s.pos one) (field s x)
+]
+
+next_eq : (src : Bytes) (s : Lexer) (v : Maybe Context) → next src s v ≡
+    bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} s.pos one) (step src s v)
+next_eq src s none = refl
+next_eq src s (some x) = refl
+
+resume : (xs : List ℕ) (old new : State) (src : Bytes) (s : Lexer) (v : Maybe Context) (j : Count) →
+    old.pos < length xs → xs ≡ source src → old ≡ state s → old.pos + 1 ≡ count j →
+    Cases xs old new (top.view v) → OnReturn code state (step src s v j) new
+unfolding ByteAt Emit
+resume xs old new src s none j inside same st end h z path =
+    let b = h.2 src j same end in
+    let r = Some (h.3, h.4) in
+    let a = suffix b.0 single double one r (grind)
+        (λ yes. grind only (b.2, yes, h.5), λ no. grind only (b.2, no, h.6)) in
+    let key : h.3 ≡ kind a.0.0 = grind only a.2 in
+    let width : h.4 ≡ count a.0.1 = grind only a.2 in
+    let pos = ap (λ (t : State). t.pos) st in
+    let w = add src s.pos a.0.1 (grind only (pos, width, h.7 inside, same)) in
+    let eq = advance byte_code code _ b.0 (look s) b.1 ∙ advance pair code _ a.0 (uncurry (move s)) a.1 ∙
+        advance index_code code _ w.0 (emit s a.0.0) w.1 in
+    let ok = sym eq ∙ path in
+    let can = room s a.0.0 w.0 z ok in
+    exact code state (emit s a.0.0 w.0) new
+        (h.8 (grind only (can, st)) s a.0.0 w.0 st key (grind only (pos, width, w.2))) z ok
+resume xs old new src s (some x) j inside same st end h z path =
+    let m = split code code (emit s single j) (after x) z path in
+    let can = room s single j m.0 m.1 in
+    let mid = exact code state (emit s single j) h.0 (h.1 (grind only (can, st)) s single j st refl end) m.0 m.1 in
+    let a = h.3 x x.depth x.fields Part-Spec-con refl refl refl refl in
+    let eq = advance ctx code _ a.0 (replace_top m.0) a.1 in
+    exact code state (replace_top m.0 a.0) new (h.4 m.0 a.0 mid a.2) z (sym eq ∙ m.2)
+
+pub colon_model : (xs : List ℕ) (old new : State) (v : top.Native) → Field old v →
+    (w : top.Native) × (v ≡ w) × Cases xs old new w → Checked xs old new
+colon_model xs old new v f h =
+    (λ empty. (subst (Cases xs old new) (sym h.1 ∙ f.0 (grind only empty)) h.2).0,
+     λ inside src s same st z path.
+      let a = f.1 s st in
+      let pos = ap (λ (t : State). t.pos) st in
+      let j = add src s.pos one (grind only (inside, same, pos)) in
+      let eq = advance opt code (field_context s) a.0 (next src s) a.1 ∙ next_eq src s a.0 ∙
+          advance index_code code _ j.0 (step src s a.0) j.1 in
+      resume xs old new src s a.0 j.0 inside same st (ap (λ i. i + 1) pos ∙ j.2)
+          (subst (Cases xs old new) (sym h.1 ∙ a.2) h.2) z (sym eq ∙ path))

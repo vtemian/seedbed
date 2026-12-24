@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, List, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌, true
+mod VariableStatementFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Semicolon
+from Rattle.seedbed_typescript.specs.Goals use variables, variable-statement
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.Slots use Token
+from Rattle.seedbed_typescript.specs.SimpleFields cap use ends, ending
+from Rattle.seedbed_typescript.specs.DeclarationKinds cap use Origin, binding
+from Rattle.seedbed_typescript.specs.ModifierFields cap use Prefix, empty, derive as modifiers
+from Rattle.seedbed_typescript.specs.ModifierRules cap use flags
+use Rattle.seedbed_typescript.specs.VariableListFields cap as lists
+use Rattle.seedbed_typescript.specs.VariableBoundary cap as boundary
+
+abbrev pub Shape : List ℕ → ℕ → View → Type 0
+Shape s stop kids =
+    (i start end : ℕ) × (f : Flags) × (pre rows : View) × Prefix f pre ×
+    lists.Shape s false i start end rows × (Token s end 27 stop ⊎ stop ≡ end) ×
+    kids ≡ add pre 262 start end rows
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (kids : View) × Shape a.source.now b.end kids × Builds a b 244 kids
+
+complete : (a p x y b : Parser) (f : Flags) (pre : View) →
+    Prefix f pre → Output a p pre → a.source.now ≡ p.source.now → Ready p →
+    Run (variables false p x (Ok tt)) → Semicolon x y (Ok tt) → b ≡ close (mark a) 244 y → Meaning a b
+unfolding join
+complete a p x y b f pre lead initial source cur call semi end =
+    let v = lists.derive call refl cur in
+    let move = run call in
+    let stop = ending x y (advance p x cur move) semi in
+    let kids = add pre 262 p.token.start x.end v.0 in
+    let out = merge a p x {x = pre} {y = add nil 262 p.token.start x.end v.0} initial v.2 in
+    let rows : Output a y kids = grind only (out, ends x y semi) in
+    (kids, (p.end, p.token.start, x.end, f, pre, v.0, lead, rw source v.1,
+        grind only (source, (move.1 cur.0).3, stop, end), refl), finish a y b 244 rows end)
+
+pub derive : (a b : Parser) → Run (variable-statement a b (Ok tt)) ⊎ Origin a b 244 → Ready a → Meaning a b
+derive a b (inl (node d sub)) cur =
+    complete a a d.0 d.1 b (flags false false false false) nil empty (grind only (vacant a.nodes))
+        refl cur (sub (variables false a d.0 (Ok tt)) refl) d.3 d.4
+derive a b (inr (p, f, scan, binding {x} {y} call semi end)) cur =
+    let pre = modifiers scan cur.1 in
+    let move = run scan in
+    complete a p x y b f pre.0 pre.1 pre.2 (move.1 cur.0).3 (advance a p cur move) (boundary.recover call) semi end

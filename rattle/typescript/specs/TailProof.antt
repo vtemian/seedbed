@@ -1,0 +1,145 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TailProof (cap : ℕ) (deco : Bool) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use close, issue
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue, Member, Later, Tail, Reported
+from Rattle.seedbed_typescript.specs.AtomStart use Tag
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, TailCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
+from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
+use Rattle.seedbed_typescript.specs.TailRules cap as atoms
+use Rattle.seedbed_typescript.specs.TypeListProof cap as types
+use Rattle.seedbed_typescript.specs.InvocationProof cap as invoke
+
+abbrev pub angle : Parser → Diagnostic
+angle a = record { code = 1477; offset = a.token.start }
+
+abbrev pub Construct : Parser → Bool → Action
+Construct a args mode p b r =
+    (p.token.kind ≡ 29 × b ≡ p × r ≡ Err (issue p.token 1209)) ⊎
+    (args ≡ true × p.token.kind ≡ 25 × b ≡ p × r ≡ Err (angle a)) ⊎
+    (¬ (p.token.kind ≡ 29) × ¬ (args ≡ true × p.token.kind ≡ 25) × invoke.New mode p b r)
+
+construct : (a : Parser) (args : Bool) → Same (Construct a args)
+construct _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+construct _ _ _ _ _ _ _ (inl l) (inr (inl u)) = absurd (grind only (l.0, u.1))
+construct _ _ _ _ _ _ _ (inr (inl l)) (inl u) = absurd (grind only (l.1, u.0))
+construct _ _ _ _ _ _ _ (inl l) (inr (inr u)) = absurd (u.0 l.0)
+construct _ _ _ _ _ _ _ (inr (inr l)) (inl u) = absurd (l.0 u.0)
+construct _ _ _ _ _ _ _ (inr (inl l)) (inr (inl u)) = grind only (l, u)
+construct _ _ _ _ _ _ _ (inr (inl l)) (inr (inr u)) = absurd (u.1 (l.0, l.1))
+construct _ _ _ _ _ _ _ (inr (inr l)) (inr (inl u)) = absurd (l.1 (u.0, u.1))
+construct _ _ p b c r s (inr (inr l)) (inr (inr u)) = invoke.constructor p b c r s l.2 u.2
+
+abbrev Build : Mark → Parser → Bool → Action
+Build m a args mode p b r =
+    (atoms.Index args deco p × b ≡ close m 234 p × r ≡ Ok true) ⊎
+    (¬ (atoms.Index args deco p) × Construct a args mode p b r)
+
+build : (m : Mark) (a : Parser) (args : Bool) → Same (Build m a args)
+build _ _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+build _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+build _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+build _ a args p b c r s (inr l) (inr u) = construct a args p b c r s l.1 u.1
+
+abbrev pub Final : Mark → Parser → Bool → Bool → Bool → Action
+Final m a args heritage opt _ p b r =
+    (opt ≡ true × b ≡ p × r ≡ Err (issue p.token (cond args 1005 1003))) ⊎
+    (opt ≡ false × ¬ (args ≡ true × heritage ≡ false) × b ≡ p × r ≡ Ok false) ⊎
+    (opt ≡ false × args ≡ true × heritage ≡ false × (dot : Bool) × Member p dot ×
+        b ≡ cond dot p (close m 234 p) × r ≡ cond dot (Err (angle a)) (Ok true))
+
+final : (m : Mark) (a : Parser) (args heritage opt : Bool) → Same (Final m a args heritage opt)
+final _ _ _ _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+final _ _ _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u))
+final _ _ _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l, u.0))
+final _ _ _ _ _ _ _ _ _ _ (inr (inl l)) (inr (inl u)) = grind only (l, u)
+final _ _ _ _ _ _ _ _ _ _ (inr (inl l)) (inr (inr u)) = absurd (l.1 (u.1, u.2))
+final _ _ _ _ _ _ _ _ _ _ (inr (inr l)) (inr (inl u)) = absurd (u.1 (l.1, l.2))
+final _ _ _ _ _ p _ _ _ _ (inr (inr l)) (inr (inr u)) =
+    grind only (types.member p l.4 u.4, l.5, l.6, u.5, u.6)
+
+pub data After (m : Mark) (ctor heritage opt : Bool) (a : Parser) (args mode : Bool) (p b : Parser) (r : Continue) : Type 0 where
+    tagged : Tag p → invoke.Tagged m mode p b r → After m ctor heritage opt a args mode p b r
+    new : ¬ (Tag p) → ctor ≡ true → Build m a args mode p b r → After m ctor heritage opt a args mode p b r
+    call : ctor ≡ false → p.token.kind ≡ 21 → invoke.Called m mode p b r → After m ctor heritage opt a args mode p b r
+    end : ctor ≡ false → Later p → Final m a args heritage opt mode p b r → After m ctor heritage opt a args mode p b r
+
+after : (m : Mark) (ctor heritage opt : Bool) (a : Parser) (args : Bool) → Same (After m ctor heritage opt a args)
+after m _ _ _ _ _ p b c r s (tagged _ l) (tagged _ u) = invoke.tagged m p b c r s l u
+after _ _ _ _ _ _ _ _ _ _ _ (tagged h _) (new n _ _) = absurd (n h)
+after _ _ _ _ _ _ _ _ _ _ _ (new n _ _) (tagged h _) = absurd (n h)
+after _ _ _ _ _ _ _ _ _ _ _ (tagged h _) (call _ k _) = absurd (grind only (h, k))
+after _ _ _ _ _ _ _ _ _ _ _ (call _ k _) (tagged h _) = absurd (grind only (h, k))
+after _ _ _ _ _ _ _ _ _ _ _ (tagged h _) (end _ n _) = absurd (n.0 h)
+after _ _ _ _ _ _ _ _ _ _ _ (end _ n _) (tagged h _) = absurd (n.0 h)
+after m _ _ _ a args p b c r s (new _ _ l) (new _ _ u) = build m a args p b c r s l u
+after _ _ _ _ _ _ _ _ _ _ _ (new _ h _) (call k _ _) = absurd (grind only (h, k))
+after _ _ _ _ _ _ _ _ _ _ _ (call k _ _) (new _ h _) = absurd (grind only (h, k))
+after _ _ _ _ _ _ _ _ _ _ _ (new _ h _) (end k _ _) = absurd (grind only (h, k))
+after _ _ _ _ _ _ _ _ _ _ _ (end k _ _) (new _ h _) = absurd (grind only (h, k))
+after m _ _ _ _ _ p b c r s (call _ _ l) (call _ _ u) = invoke.called m p b c r s l u
+after _ _ _ _ _ _ _ _ _ _ _ (call _ h _) (end _ n _) = absurd (n.1 h)
+after _ _ _ _ _ _ _ _ _ _ _ (end _ n _) (call _ h _) = absurd (n.1 h)
+after m _ heritage opt a args p b c r s (end _ _ l) (end _ _ u) = final m a args heritage opt p b c r s l u
+
+pub data Plan (m : Mark) (ctor heritage opt mode : Bool) (a : Parser) : Parser → Continue → Type 0 where
+    fail : {b : Parser} {e : Diagnostic} → heritage ≡ true × a.token.kind ≡ 30 →
+        types.Plan heritage mode a b (Err e) → Plan m ctor heritage opt mode a b (Err e)
+    explained : {b : Parser} {e d : Diagnostic} → ¬ (heritage ≡ true × a.token.kind ≡ 30) →
+        types.Plan heritage mode a b (Err e) → Reported ctor opt a.token.start b e d →
+        Plan m ctor heritage opt mode a b (Err d)
+    next : {p b : Parser} {args : Bool} {r : Continue} → types.Plan heritage mode a p (Ok args) →
+        After m ctor heritage opt a args mode p b r → Plan m ctor heritage opt mode a b r
+
+pub same : (m : Mark) (ctor heritage opt : Bool) → Same (Plan m ctor heritage opt)
+same _ _ h _ a b c r s (fail _ l) (fail _ u) = types.agree h a b c r s l u
+same _ _ _ _ _ _ _ _ _ (fail k _) (explained n _ _) = absurd (n k)
+same _ _ _ _ _ _ _ _ _ (explained n _ _) (fail k _) = absurd (n k)
+same _ _ h _ a b c _ _ (explained {e = e} _ l x) (explained {e = f} _ u y) =
+    let eq = types.agree h a b c (Err e) (Err f) l u in
+    let dot = types.member b {y = y.0} x.1 (rw eq.0 y.1) in
+    (eq.0, grind only (eq.0, eq.1, dot, x.2, y.2))
+same _ _ h _ a b _ _ _ (explained {e = e} _ l _) (next {p} {args} u _) =
+    absurd (grind only (types.agree h a b p (Err e) (Ok args) l u))
+same _ _ h _ a _ c _ _ (next {p} {args} l _) (explained {e = e} _ u _) =
+    absurd (grind only (types.agree h a p c (Ok args) (Err e) l u))
+same _ _ h _ a b _ r _ (fail _ l) (next {p} {args} u _) = absurd (grind only (types.agree h a b p r (Ok args) l u))
+same _ _ h _ a _ c _ s (next {p} {args} l _) (fail _ u) = absurd (grind only (types.agree h a p c (Ok args) s l u))
+same m ctor h opt a b c r s (next {p} {args} l d) (next {p = q} {args = x} u e) =
+    let eq = types.agree h a p q (Ok args) (Ok x) l u in
+    let flag : args ≡ x = grind only (eq.1) in
+    after m ctor h opt a args p b c r s d (rw flag (rw eq.0 e))
+
+pub plan : (mode : Bool) {m : Mark} {ctor heritage opt : Bool} {a b : Parser} {r : Continue} →
+    (d : Tail m ctor heritage opt deco a b r) →
+    ((g : Goal) → Need (TailCalls d) g → Evidence mode g) → Plan m ctor heritage opt mode a b r
+plan _ (atoms.probe-error n _ out) sub = explained n (inr (n, sub _ refl)) out
+plan _ (atoms.arguments-error {e = e} h k _) sub = fail (h, k) (inl ((h, k), Err e, sub _ refl, refl))
+plan mode {m} {heritage = h} {a} {b} {r} (atoms.tagged {p} {args} l k d) sub =
+    next (types.list mode h args a p l (sub _ (inl refl)))
+        (tagged k (invoke.tag m mode p b r d (λ g n. sub g (inr n))))
+plan mode {heritage = h} {a} {b} (atoms.new-optional {args = args} l c k e) sub =
+    next (types.list mode h args a b l (sub _ refl))
+        (new (grind only (k)) c (inr (grind only (k), inl (k, refl, grind only (e)))))
+plan mode {heritage = h} {a} {b} (atoms.new-property l c k e) sub =
+    next (types.list mode h true a b l (sub _ refl))
+        (new (grind only (k)) c (inr (grind only (k), inr (inl (refl, k, refl, grind only (e))))))
+plan mode {heritage = h} {a} (atoms.new-index {p} l c u k e) sub =
+    next (types.list mode h true a p l (sub _ refl))
+        (new (grind only (k)) c (inl ((refl, u, k), e, refl)))
+plan mode {heritage = h} {a} {b} {r} (atoms.constructor {p} {args} l n c k f miss absent d) sub =
+    next (types.list mode h args a p l (sub _ (inl refl)))
+        (new n c (inr (miss, inr (inr (k, f, invoke.construct mode p b r absent d (λ g t. sub g (inr t)))))))
+plan mode {m} {heritage = h} {a} {b} {r} (atoms.call {p} {args} l c k d) sub =
+    next (types.list mode h args a p l (sub _ (inl refl)))
+        (call c k (invoke.call m mode p b r d (λ g n. sub g (inr n))))
+plan mode {heritage = h} {a} (atoms.missing {p} {args} l c n k e) sub =
+    next (types.list mode h args a p l (sub _ refl)) (end c n (inl (k, e.0, grind only (e.1))))
+plan mode {heritage = h} {a} {b} (atoms.dot l n c k f d e) sub =
+    next (types.list mode h true a b l (sub _ refl))
+        (end c n (inr (inr (k, refl, f, true, d, refl, grind only (e)))))
+plan mode {heritage = h} {a} (atoms.instantiate {p} l n c k f d e) sub =
+    next (types.list mode h true a p l (sub _ refl)) (end c n (inr (inr (k, refl, f, false, d, e, refl))))
+plan mode {heritage = h} {a} {b} (atoms.stop {args = args} l n c k f) sub =
+    next (types.list mode h args a b l (sub _ refl)) (end c n (inr (inl (k, f, refl, refl))))

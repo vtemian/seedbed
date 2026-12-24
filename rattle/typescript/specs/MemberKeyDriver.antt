@@ -1,0 +1,79 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, cond, eqb, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod MemberKeyDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Prediction use Index, IndexTail, ModifierKind, ContextName
+from Rattle.seedbed_typescript.specs.Names use LiteralProperty
+from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+index-tail : (p : Parser) (k : ℕ) (t : Token) → (b : Bool) × IndexTail p k t b
+index-tail p k t =
+    let l = t.kind in
+    let cases : (l ≡ 58) ⊎ ¬ (l ≡ 58) = grind in
+    elim cases [
+      | inl optional ↦
+          let u = doc.ahead p t.end in
+          let d = flag ((u.0.kind ≡ 24) ⊎ (u.0.kind ≡ 28) ⊎ (u.0.kind ≡ 59)) (grind only (optional)) in
+          (d.0, (λ bad. absurd (bad optional), λ _. (u.0, u.1, u.2, d.1)))
+      | inr ordinary ↦
+          let pair = ModifierKind k × ContextName p l in
+          let d = flag (pair ⊎ (l ≡ 59) ⊎ (l ≡ 28)) (grind only (ordinary)) in
+          (d.0, (λ _. d.1, λ bad. absurd (ordinary bad)))
+    ]
+
+pub index : (a : Parser) → (b : Bool) × Index a b
+index a =
+    let cases : (a.token.kind ≡ 23) ⊎ ¬ (a.token.kind ≡ 23) = grind in
+    elim cases [
+      | inr miss ↦ (false, (λ _. refl, λ bad. absurd (miss bad)))
+      | inl left ↦
+          let t = doc.ahead a a.token.end in
+          let k = t.0.kind in
+          let candidate = ModifierKind k ⊎ ContextName a k in
+          let choice : candidate ⊎ ¬ candidate = grind only (left) in
+          elim choice [
+            | inr other ↦
+                let d = flag ((k ≡ 24) ⊎ (k ≡ 26)) (grind only (left)) in
+                (d.0, (λ bad. absurd (bad left),
+                    λ _. (t.0, t.1, t.2, (λ _. d.1, λ bad. absurd (other bad)))))
+            | inl hit ↦
+                let u = doc.ahead a t.0.end in
+                let d = index-tail a k u.0 in
+                (d.0, (λ bad. absurd (bad left),
+                    λ _. (t.0, t.1, t.2, (λ bad. absurd (bad hit), λ _. (u.0, u.1, u.2, d.1)))))
+          ]
+    ]
+
+pub accessor : (default : ℕ) (a : Parser) → State a →
+    (k : ℕ) × (p : Parser) × Accessor default a p k × Done cap a p (Ok tt) × (k ≡ default → p ≡ a)
+accessor default a cur =
+    let word = (a.token.kind ≡ 139) ⊎ (a.token.kind ≡ 153) in
+    let cases : word ⊎ ¬ word = grind only (cur.0.1) in
+    elim cases [
+      | inr other ↦ (default, a, (λ _. refl, λ bad. absurd (other bad), λ _. refl, λ bad. absurd (bad refl)),
+          frame.unchanged cap a cur, λ _. refl)
+      | inl hit ↦
+          let t = nth a 1 in
+          let property = LiteralProperty t.0 ⊎ (t.0 ≡ 23) in
+          let choice : property ⊎ ¬ property = grind only (hit) in
+          elim choice [
+            | inr miss ↦ (default, a, (λ _. refl, λ _. (t.0, t.1, (λ bad. absurd (miss bad), λ _. refl)),
+                λ _. refl, λ bad. absurd (bad refl)), frame.unchanged cap a cur, λ _. refl)
+            | inl key ↦
+                let k = cond (eqb a.token.kind 139) 178 (cond (eqb a.token.kind 153) 179 default) in
+                let change : (k ≡ default) ⊎ ¬ (k ≡ default) = grind only (hit) in
+                elim change [
+                  | inl same ↦ (k, a, (λ _. same, λ _. (t.0, t.1, (λ _. refl, λ _. same)),
+                      λ _. refl, λ bad. absurd (bad same)), frame.unchanged cap a cur, λ _. refl)
+                  | inr fresh ↦
+                      let p = skip a in
+                      (k, p.0, (λ bad. absurd (bad hit), λ _. (t.0, t.1, (λ _. refl, λ bad. absurd (bad key))),
+                          λ bad. absurd (fresh bad), λ _. p.1), frame.skip cap a p.0 cur p.1, λ bad. absurd (fresh bad))
+                ]
+          ]
+    ]

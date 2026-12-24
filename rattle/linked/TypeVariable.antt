@@ -1,0 +1,103 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Init.Prelude use Option as Maybe
+from ml.Proofs.Parser.TotalB use parse_type_param-eq_def
+from ml.Proofs.Parser.TypeParamTotal use type_var-eq_def
+from ml.SeedbedPython.FunsPart023 use parse_type_param, parse_type_param_bound as bound, parse_type_param-default as fallback
+from ml.SeedbedPython.FunsPart024 use type_var, type_var-tuple, param_spec
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.LambdaExpr use parts
+from Rattle.seedbed_python.specs.NamedExpr use Expr
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.StarredParameter use Pair, Act, Post, Kind, Default, Call, optional, resume, save, valid, tuple, spec
+from Rattle.seedbed_python.specs.Steps use attempt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count
+from RattleGenerated.Prelude use List, Option, Ok, inl, inr
+from std.Path use refl, subst, sym, ◌≡◌
+
+abbrev Bound : Domain
+Bound xs old i d = (n : ℕ) → n + 1 ≡ d → Has old.tokens i rt.token-TokenKind.Colon → Expr xs old (i + 1) n
+
+abbrev Need : Domain
+Need xs old i d = Has old.tokens i rt.Name → Bound xs old (i + 1) d ×
+    ((mid : Parser) (v : Option Hit) → Exact bound xs old mid (i + 1) d (Ok v) →
+        Default Expr xs mid (parts (i + 1) v).1 d)
+
+abbrev kind : Maybe Word → Kind
+kind x = (λ span y. model.TypeParam-type_var-con span x y,
+    λ span y. rt.tree-TypeParam.TypeVar span (project.optional project.tree-NodeId x) y, λ _ _. refl)
+
+abbrev after : Bytes → Count → Count → Count → Act
+after src p q b s x = attempt match_code match_code (resume (save (kind x.0) p p q) x.1) (fallback src s x.1 b)
+
+abbrev raw : Rule
+raw src s p b = read s p model.TokenKind-name-con (λ q.
+    attempt match_code match_code (resume (after src p q b) q) (bound src s q b))
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) where
+  abbrev Save : Option rt.tree-NodeId → Post
+  Save x mid y = (span : rt.text-TextRange) × Range mid i (i + 1) span ×
+      Finish mid new (rt.tree-NodeKind.TypeParam (rt.tree-TypeParam.TypeVar span x y.0)) i y.1 r
+
+  abbrev Tail : Post
+  Tail mid x = Default Expr xs mid x.1 d → Call fallback xs mid new x.1 d r (Save x.0)
+
+  abbrev Ready : Post
+  Ready mid x = Default Expr xs mid x.1 d × Tail mid x
+
+  abbrev Branch : Type 0
+  Branch = Need xs old i d → Cases old new i rt.Name r (Call bound xs old new (i + 1) d r Tail)
+
+  pub variable : Branch → Claim word_code project.tree-NodeId raw Need xs old new i d r
+  variable h ready src s p b bytes same pos budget =
+      let P = Has old.tokens i rt.Name × Call bound xs old new (i + 1) d r Tail in
+      let info : Cases old new i rt.Name r P = elim (h ready) [
+        | inl found ↦ inl (found.0, found)
+        | inr missed ↦ inr missed
+      ] in
+      scan old new i rt.Name r P info s p model.TokenKind-name-con
+          (λ q. attempt match_code match_code (resume (after src p q b) q) (bound src s q b)) same pos refl
+          (λ fact q next.
+            let a = fact.1 in
+            let call : Call bound xs old new (i + 1) d r Ready = (a.0, a.1, a.2, elim a.3 [
+              | inl bad ↦ inl bad
+              | inr ok ↦
+                  let end = (ready fact.0).1 a.0 ok.0 (subst (Exact bound xs old a.0 (i + 1) d) ok.1 a.2) in
+                  inr (ok.0, ok.1, (ok.2.0, ok.2.1, (subst (λ (z : Pair). Default Expr xs a.0 z.1 d) (sym ok.2.1) end, ok.2.2)))
+            ]) in
+            optional bound (after src p q b) Ready xs old new (i + 1) d r call (λ mid t x at u.
+              optional fallback (save (kind x.0) p p q) (Save (project.optional project.tree-NodeId x.0))
+                  xs mid new _ d r (u.1 u.0) (valid (kind x.0) new i i (i + 1) r p p q pos pos next)
+                  src t x.1 b bytes at refl budget) src s q b bytes same next budget)
+
+abbrev pub Variable : Evidence
+Variable = Claim word_code project.tree-NodeId type_var Need
+
+pub variable_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Branch xs old new i d r → Variable xs old new i d r
+variable_model = prove word_code project.tree-NodeId type_var (raw, Need, Branch, variable)
+    (λ j src s p b. type_var-eq_def src s p b j)
+
+abbrev pub plan : Plan word_code project.tree-NodeId
+plan = depth word_code project.tree-NodeId
+    (alt word_code project.tree-NodeId type_var Need
+    (alt word_code project.tree-NodeId type_var-tuple tuple.1
+    (leaf word_code project.tree-NodeId param_spec spec.1)))
+
+abbrev pub Parameter : Evidence
+Parameter = Claim word_code project.tree-NodeId parse_type_param plan.1
+
+pub parameter_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    plan.2 xs old new i d r → Parameter xs old new i d r
+parameter_model = prove word_code project.tree-NodeId parse_type_param plan (λ j src s p b. parse_type_param-eq_def src s p b j)

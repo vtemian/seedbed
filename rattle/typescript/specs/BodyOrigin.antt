@@ -1,0 +1,82 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, false, Ok, [], inl, inr, refl, ◌⊎◌, ◌≡◌
+mod BodyOrigin (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, last
+from Rattle.seedbed_typescript.specs.Goals use Goal, expression, required, statement
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.ChoiceRules cap use Branch, Call
+from Rattle.seedbed_typescript.specs.StatementRules cap use labeled, standalone-declare, bare, body, restricted-body
+from Rattle.seedbed_typescript.specs.NestedCursor cap use Live
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Lead
+from Rattle.seedbed_typescript.specs.OutcomeReplay use room
+from Rattle.seedbed_typescript.specs.Fields use closed, kind
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point
+from Rattle.seedbed_typescript.specs.FileFields use Origin
+
+abbrev pub Simple : ℕ → Type 0
+Simple k = (k ≡ 245) ⊎ (k ≡ 257)
+
+pub simple : (a b : Parser) → Run (expression a b (Ok tt)) →
+    (last b).kind ≡ 245 ⊎ (last b).kind ≡ 257
+simple a b (node (labeled {x = x} _ _ _ _ end) _) = inr (closed a x b 257 end).1
+simple a b (node (standalone-declare {p = p} _ _ _ end) _) = inl (closed a p b 245 end).1
+simple a b (node (bare {x = x} _ _ _ _ end) _) = inl (closed a x b 245 end).1
+
+branch : (a b : Parser) → (d : Branch false a b (Ok tt)) →
+    ((g : Goal) → Call {file = false} {a = a} {b = b} {r = Ok tt} d g → Run g) →
+    ¬ (Simple (last b).kind) → Live a
+branch _ _ (inl (inl (inl d))) _ _ = absurd (grind only (d.2))
+branch _ _ (inl (inl (inr d))) _ _ = grind only (d.1)
+branch _ _ (inl (inr (inl d))) _ _ = grind only (d.1)
+branch _ _ (inl (inr (inr (inl d)))) _ _ = grind only (d.1)
+branch _ _ (inl (inr (inr (inr d)))) _ _ = grind only (d.0.1)
+branch a b (inr _) child other = absurd (other (simple a b (child (expression a b (Ok tt)) refl)))
+
+live : (a b : Parser) → Run (statement false a b (Ok tt)) → ¬ (Simple (last b).kind) → Live a
+live a b (node d needs) =
+    let free = room {cap = cap} {file = false} {a = a} {b = b} {r = Ok tt} tt d.0 in
+    branch (enter a) (enter b) (d.2 free) (λ g h. needs g (free, h))
+
+pub derive : (a b : Parser) (k : ℕ) (kids : View) →
+    Run (required a b (Ok tt)) → (Live a → Valid (point a)) → Grows [] a.nodes → Builds a b k kids →
+    ¬ (Simple k) → Origin a.source.now a.end k a.token.start b.end kids
+derive a b k kids (node (restricted-body _ _ _ _) child) _ _ built other =
+    let result = simple (enter a) (enter b) (child (expression (enter a) (enter b) (Ok tt)) refl) in
+    absurd (other (grind only (kind a b k kids built, result)))
+derive a b k kids (node (body _ _) child) cur rows built other =
+    let d = child (statement false a b (Ok tt)) refl in
+    let token = live a b d (rw (kind a b k kids built) other) in
+    (cap, false, a, b, refl, refl, refl, refl, d, (cur token, rows), built)
+
+ordinary : (file : Bool) (a b : Parser) → (d : Branch file a b (Ok tt)) →
+    ((g : Goal) → Call {file = file} {a = a} {b = b} {r = Ok tt} d g → Run g) →
+    Lead a.token.kind (last b).kind → Simple (last b).kind → Run (expression a b (Ok tt))
+ordinary _ _ _ (inl (inl (inl d))) _ _ _ = absurd (grind only (d.2))
+ordinary _ _ _ (inl (inl (inr d))) _ lead k = absurd (grind only (lead, k, d.1))
+ordinary _ _ _ (inl (inr (inl d))) _ _ k = absurd (grind only ((d.3 refl).1, k))
+ordinary _ _ _ (inl (inr (inr (inl d)))) _ _ k = absurd (grind only ((d.2 refl).1, k))
+ordinary _ a b (inl (inr (inr (inr d)))) _ _ k = absurd (grind only ((closed a d.1.1 b 244 d.1.4).1, k))
+ordinary _ a b (inr _) child _ _ = child (expression a b (Ok tt)) refl
+
+pub dispatch : (file : Bool) (a b : Parser) → Run (statement file a b (Ok tt)) →
+    Simple (last b).kind → Run (expression (enter a) (enter b) (Ok tt))
+dispatch file a b (node d needs) =
+    let free = room {cap = cap} {file = file} {a = a} {b = b} {r = Ok tt} tt d.0 in
+    ordinary file (enter a) (enter b) (d.2 free) (λ g h. needs g (free, h)) (d.0.4 refl).0.2
+
+abbrev pub Evaluated : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
+Evaluated s i k start stop kids =
+    (a b : Parser) × a.source.now ≡ s × a.end ≡ i × a.token.start ≡ start × b.end ≡ stop ×
+    Run (expression a b (Ok tt)) × (Live a → Valid (point a)) × Grows [] a.nodes × Builds a b k kids
+
+pub evaluated : (a b : Parser) (k : ℕ) (kids : View) →
+    Run (required a b (Ok tt)) → (Live a → Valid (point a)) → Grows [] a.nodes → Builds a b k kids →
+    Simple k → Evaluated a.source.now a.end k a.token.start b.end kids
+evaluated a b _ _ (node (restricted-body _ _ _ _) child) cur rows built _ =
+    (enter a, enter b, refl, refl, refl, refl, child (expression (enter a) (enter b) (Ok tt)) refl, cur, rows, built)
+evaluated a b k kids (node (body _ _) child) cur rows built h =
+    let d = child (statement false a b (Ok tt)) refl in
+    (enter a, enter b, refl, refl, refl, refl, dispatch false a b d (rw (kind a b k kids built) h), cur, rows, built)

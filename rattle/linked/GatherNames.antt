@@ -1,0 +1,109 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-deref, Vec-val, Vec-property
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.SliceDef use Slice-from_val
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con
+from ml.SeedbedPython.FunsPart001 use gathered_names
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow
+from Rattle.seedbed_python.specs.Arena use vector
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.ListActions use Model-push_identifiers
+from Rattle.seedbed_python.specs.Lists use Push, tree_code
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.RepeatName use Repeat
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Singletons use Ranges
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, branch
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use pick
+from RattleGenerated.Prelude use List, Result, Option, Some, None, Ok
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Seq : Type 0
+Seq = rt.parser-statement-NameSequence
+
+abbrev pub Out : Type 0
+Out = Result (Option rt.parser-statement-GatheredNames) rt.error-ParseError
+
+abbrev pub names : Coded (Maybe model.GatheredNames)
+names = Option-coded ⦃cα = model.GatheredNames-coded⦄
+
+abbrev pub view : Maybe model.GatheredNames → Option rt.parser-statement-GatheredNames
+view = project.optional project.parser-statement-GatheredNames
+
+abbrev finish : Count → model.IdentifierList → model.Parser → Run names
+finish e list s = returned ⦃cα = state_code (code names)⦄
+    (success (Option-some-con (record { list = list; end = e })), s)
+
+abbrev Done : Out → ℕ → rt.tree-IdentifierList → Type 0
+Done r e list = r ≡ Ok (Some (record { list = list; end = e }))
+
+abbrev Stored : Parser → Parser → Seq → Out → Type 0
+Stored old new q r = (tree : rt.tree-Tree) × (v : Result rt.tree-IdentifierList rt.error-ParseError) ×
+    (items : List rt.text-TextRange) × (items ≡ q.items) × Model-push_identifiers old.arena tree items v ×
+    (new ≡ record old { arena = tree }) × Passed (Done r q.end) r new new v
+
+abbrev Found : Parser → Parser → ℕ → Out → Type 0
+Found old new i r = (first : rt.text-TextRange) × (items : List rt.text-TextRange) × (q : Seq) ×
+    Range old i (i + 1) first × Ranges first items ×
+    Repeat old (record { items = items; end = i + 1 }) q × Stored old new q r
+
+abbrev pub Gather : Parser → Parser → ℕ → Out → Type 0
+Gather old new i r = (s : model.Parser) (p : Count) → old ≡ project.parser-Parser s → i ≡ count p →
+    Agrees names view (gathered_names s p) r new
+
+pub deref : (v : Vec model.TextRange) → vector model.TextRange-coded project.text-TextRange v ≡
+    slice model.TextRange-coded project.text-TextRange (Vec-deref ⦃cT = model.TextRange-coded⦄ v)
+deref v = sym (ap (project.many project.text-TextRange)
+    (Slice-from_val model.TextRange model.TextRange-coded (Vec-val ⦃cα = model.TextRange-coded⦄ v)
+        (Vec-property model.TextRange model.TextRange-coded v)))
+
+pub gather_model : (old new : Parser) (i : ℕ) (r : Out) →
+    (Has old.tokens i rt.Name → Found old new i r) × (¬ Has old.tokens i rt.Name → (r ≡ Ok None) × (new ≡ old)) →
+    Gather old new i r
+unfolding Range Push
+gather_model old new i r h s p st pos =
+    let c = state_code (code names) in
+    let spans = Vec-coded ⦃cα = model.TextRange-coded⦄ in
+    pick c s p model.TokenKind-name-con _ _ (update (result view project.error-ParseError)) (r, new)
+        (λ found.
+          let a = h.0 (grind only (st, pos, found)) in
+          let e = consume s p model.TokenKind-name-con found in
+          let end = (λ j. pos j + 1) ∙ e.2 in
+          let first = a.3 s p e.0 st pos end in
+          let single = a.4 first.0 first.2 in
+          let seed : model.NameSequence = record { items = single.0; end = e.0 } in
+          let loop = a.5 s seed st (λ j. record { items = single.2 j; end = end j }) in
+          let b = a.6 in
+          let q = loop.0 in
+          let push = b.4 s.arena (Vec-deref ⦃cT = model.TextRange-coded⦄ q.items) (λ j. (st j).arena)
+              (b.3 ∙ (λ j. (loop.2 j).items) ∙ deref q.items) in
+          let saved = record s { arena = push.0.1 } in
+          let ids = model.IdentifierList-coded in
+          let z = branch ids names (finish q.end) project.tree-IdentifierList view new new r (Done r a.2.end)
+              push.0.0 saved (b.5 ∙ (λ j. record (st j) { arena = (push.2 j).1 }))
+              (subst (Passed (Done r a.2.end) r new new) (λ j. (push.2 j).0) b.6)
+              (λ list t same ok.
+                ((success (Option-some-con (record { list = list; end = q.end })), t), refl, λ j.
+                  ((ok ∙ (λ k. Ok (Some (record { list = project.tree-IdentifierList list; end = (loop.2 k).end })))) j,
+                   same j))) in
+          (z.0, follow index_code c _ e.0 _ _ e.1
+              (follow model.TextRange-coded c _ first.0 _ _ first.1
+                (follow spans c _ single.0 _ _ single.1
+                  (follow model.NameSequence-coded c _ q _ _ loop.1
+                    (follow (tree_code ids) c _ push.0 _ _ push.1 z.1)))), z.2))
+        (λ absent.
+          let miss = h.1 (grind only (st, pos, absent)) in
+          ((success Option-none-con, s), refl, λ j. (miss.0 j, (miss.1 ∙ st) j)))

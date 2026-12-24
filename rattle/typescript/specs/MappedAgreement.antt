@@ -1,0 +1,128 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod MappedAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need, typed, annotation
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.Types use MappedModifier
+from Rattle.seedbed_typescript.specs.TypeAgreement cap use child
+from Rattle.seedbed_typescript.specs.TupleRules cap use MappedParameter, MappedParameterCalls, constraint
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use MappedKey, MappedKeyCalls, Mapped, MappedCalls, mapped-members
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.Transitions true use semi
+from Rattle.seedbed_typescript.specs.TypeMembers cap use Members, MembersCalls, close-members
+from Rattle.seedbed_typescript.specs.TypeBodyFields cap use prefix
+from Rattle.seedbed_typescript.specs.SignatureAgreement cap use elements
+use Rattle.seedbed_typescript.specs.InitialFields cap as initial
+use Rattle.seedbed_typescript.specs.TypeDeclarationGrowth true as growth
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Optional, Many, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+
+abbrev Checked : Calls → Type 0
+Checked calls = (g : Goal) → Need calls g → Run g
+
+abbrev pub Parameter : Parser → Parser → Type 0
+Parameter a b = (id bound : View) × One schema.Identifier id × One ts.TypeNode bound ×
+    Builds a b 169 (join id bound)
+
+pub parameter : {a b : Parser} → (d : MappedParameter a b (Ok tt)) →
+    Checked (MappedParameterCalls d) → Parameter a b
+parameter {a} {b} (constraint {p} {q} {x} id token entry end) sub =
+    let name = add nil 80 a.token.start a.token.end nil in
+    let ty = child q x entry (sub (typed true q x (Ok tt)) refl) in
+    let rows = merge a p x {x = name} {y = ty.0} (leaf 80 a p id.1) (after p q x token.1 ty.2) in
+    (name, ty.0, row refl, ty.1, finish a x b 169 rows end)
+
+modifier : (k : ℕ) (P : ℕ → Type 0) → P k → P 40 → P 41 →
+    (a b : Parser) → MappedModifier k a b (Ok tt) → (v : View) × Optional P v × Output a b v
+modifier k P plain plus minus a b d =
+    let sign = (a.token.kind ≡ 40) ⊎ (a.token.kind ≡ 41) in
+    let cases : sign ⊎ ¬ sign = grind in
+    elim cases [
+      | inl h ↦
+          let t = d.0 h in
+          let kind : P a.token.kind = elim h [ | inl l ↦ rw l plus | inr r ↦ rw r minus ] in
+          (add nil a.token.kind a.token.start a.token.end nil, inr (row kind),
+              before a t.0 b (leaf a.token.kind a t.0 t.1) t.2.1)
+      | inr h ↦
+          let take = (d.1 h).0 in
+          let test : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+          elim test [
+            | inl hit ↦ (add nil k a.token.start a.token.end nil, inr (row plain), leaf k a b (take.0 hit))
+            | inr miss ↦ (nil, inl refl, grind only (take.1 miss, vacant a.nodes))
+          ]
+    ]
+
+abbrev Key : Parser → Parser → Type 0
+Key a y = (mods param name : View) × Optional schema.MappedReadonly mods ×
+    One schema.TypeParameterDeclaration param × Optional ts.TypeNode name × Output a y (join mods (join param name))
+
+key : (a y : Parser) → (d : MappedKey a y) → Checked (MappedKeyCalls {a = a} {y = y} d) → Key a y
+key a y d sub =
+    let w = d.1 in
+    let m = modifier 148 schema.MappedReadonly (grind) (grind) (grind) w.0 w.1 w.4 in
+    let lead = after a w.0 w.1 w.3.1 m.2 in
+    let p = parameter w.6 (λ g n. sub g (inl n)) in
+    let arg = add nil 169 w.2.token.start d.0.end (join p.0 p.1) in
+    let param : Output w.1 d.0 arg = after w.1 w.2 d.0 w.5.1 p.4 in
+    let cases : (d.0.token.kind ≡ 130) ⊎ ¬ (d.0.token.kind ≡ 130) = grind in
+    let name : (v : View) × Optional ts.TypeNode v × Output d.0 y v = elim cases [
+      | inl h ↦
+          let r = d.2 h in
+          let t = child r.0 y r.2 (sub (typed true r.0 y (Ok tt)) (inr (h, refl))) in
+          (t.0, inr t.1, after d.0 r.0 y r.1 t.2)
+      | inr h ↦ (nil, inl refl, grind only (d.3 h, vacant d.0.nodes))
+    ] in
+    (m.0, arg, name.0, m.1, row refl, name.1, merge a w.1 y lead (merge w.1 d.0 y param name.2))
+
+members : {q x : Parser} → (d : Members q x (Ok tt)) → Checked (MembersCalls d) →
+    Ready q → (rows : View) × Many ts.TypeElement rows × Output q x rows
+members {q} {x} (close-members {p} pre _ stop) next cur =
+    let v = prefix pre next cur in
+    (v.0, elements v.1, before q p x v.2 stop.1)
+
+value : {z p : Parser} → Run (annotation true false z p (Ok tt)) → Ready z →
+    (ty : View) × Optional ts.TypeNode ty × Output z p ty
+value {p = p} sub cur =
+    let d = initial.annotation-field sub refl cur in
+    (d.0, elim d.1 [
+      | inl empty ↦ inl empty.2
+      | inr h ↦ inr (h.1, p.end, (h.4.0, h.4.1, (kinds.type-node cap h.4.0).1 (inl (inl h.4.2)), h.4.3))
+    ], d.2)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (v : View) × Layout 201 v × Builds a b 201 v
+
+pub derive : {m : Mark} {a b : Parser} → (d : Mapped m a b (Ok tt)) → Checked (MappedCalls d) →
+    m ≡ mark a → Meaning a b
+derive {a = a} {b} (mapped-members {z} {p} {q} {x} d _ sep rest end) next start cur =
+    let y = d.0 in
+    let r = d.1 in
+    let k = key a y d.2 (λ g n. next g (inl (inl n))) in
+    let lead = growth.key cap a y d.2 (λ g n. run (next g (inl (inl n)))) in
+    let before-mod = pass y r (advance a y cur lead) d.3.1 in
+    let opt = modifier 58 schema.MappedQuestion (grind) (grind) (grind) r z d.4 in
+    let ready = advance r z before-mod (growth.modifier 58 r z d.4) in
+    let body = next (annotation true false z p (Ok tt)) (inl (inr refl)) in
+    let ty = value body ready in
+    let trailing = advance p q (advance z p ready (run body)) (semi p q sep) in
+    let xs = members rest (λ g n. next g (inr n)) trailing in
+    let out : Output p x xs.0 = elim sep [
+      | inl h ↦ after p q x h.1 xs.2
+      | inr h ↦ grind only (h.2, xs.2)
+    ] in
+    let tail = join opt.0 (join ty.0 xs.0) in
+    let suffix : Output y x tail = after y r x d.3.1 (merge r z x opt.2 (merge z p x ty.2 out)) in
+    let kids = join k.0 (join k.1 (join k.2 tail)) in
+    let rows : Output a x kids = grind only (merge a y x k.6 suffix,
+        assoc k.0 (join k.1 k.2) tail, assoc k.1 k.2 tail) in
+    (kids, schema.mapped-type xs.1 k.5 opt.1 k.3 ty.1 k.4, finish a x b 201 rows (grind only (start, end)))

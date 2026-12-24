@@ -1,0 +1,172 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, Bool-coded, true
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.WithItemTotal use with_item_target-eq_def, parse_with_item-eq_def
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish, seedbed_python-parser-at as at
+from ml.SeedbedPython.FunsPart022 use parse-expression, parse_with_item
+from ml.SeedbedPython.FunsPart023 use parse-star-target
+from ml.SeedbedPython.FunsPart024 use with_item_target
+from ml.SeedbedPython.Types use TokenKind-comma-con as comma, TokenKind-rpar-con as close, TokenKind-colon-con as colon
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update, step, step_code, Match, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule, Hit, Act, Post, Good, resume, Call, apply_call
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Conditions use either, branch
+from Rattle.seedbed_python.specs.Edges use prefix
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use Test, probe, done
+from Rattle.seedbed_python.specs.NamedExpr use Expr
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use followed, capture as start
+from Rattle.seedbed_python.specs.StarredTarget use roll
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TokenChoice use choose, decide, tested
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, ◌⊎◌
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+abbrev Closes : Parser → ℕ → Type 0
+Closes s i = Has s.tokens i rt.Comma ⊎ Has s.tokens i rt.Rpar ⊎ Has s.tokens i rt.Colon
+
+abbrev Boundary : Parser → NativeStep → Post
+Boundary new r mid z = (Closes mid z.end → (r ≡ Ok (Some z)) × (new ≡ mid)) ×
+    (¬ Closes mid z.end → Miss mid new r)
+
+abbrev decide_end : Match → model.Parser → Count → Bool → Run match_code
+decide_end v s p b =
+    let c = state_code step_code in
+    let rest = choose Bool-coded s p close (done true) (at s p colon) in
+    decide c (branch true rest b) (returned ⦃cα = c⦄ (success v, s)) (miss s)
+
+abbrev check : Match → Act
+check v s z = bind ⦃cα = Bool-coded⦄ ⦃cβ = state_code step_code⦄ (at s z.end comma) (decide_end v s z.end)
+
+abbrev alone : Act
+alone s z = check (some z) s z
+
+abbrev retained : Match → model.Parser → Run match_code
+retained v s = elim v as (λ _. Run match_code) [
+  | none ↦ miss s
+  | some z ↦ check v s z
+]
+
+original : (v : Match) (s : model.Parser) → resume alone v s ≡ retained v s
+original none s = refl
+original (some z) s = refl
+
+boundary : (new : Parser) (r : NativeStep) → Good alone (Boundary new r) new r
+boundary new r mid s z same a =
+    let b = subst (λ u. Boundary new r u (project.parser-Hit project.tree-NodeId z)) same a in
+    let c = state_code step_code in
+    let p = z.end in
+    let first = probe s p comma in
+    let rest = choose Bool-coded s p close (done true) (at s p colon) in
+    let P = Closes (project.parser-Parser s) (count p) in
+    let test = subst (λ op. Test op P) (advance Bool-coded Bool-coded (at s p comma) first.0
+        (branch true rest) first.1) (either first (either (probe s p close) (probe s p colon))) in
+    let q = tested c (branch true rest first.0) (returned ⦃cα = c⦄ (success (some z), s)) (miss s)
+        (update step) (r, new) P test
+        (λ found. let h = b.0 found in ((success (some z), s), refl, λ j. (h.0 j, h.1 j)))
+        (λ missing. absent s new r (b.1 missing)) in
+    (q.0, advance Bool-coded c (at s p comma) first.0 (decide_end (some z) s p) first.1 ∙ q.1, q.2)
+
+abbrev filtered : Rule
+filtered src s p d = attempt match_code match_code retained (parse-star-target src s p d)
+
+abbrev Targets : Domain
+Targets xs old i d = (n : ℕ) × roll n xs old i d
+
+abbrev Suffix : Evidence
+Suffix xs old new i d r = Targets xs old i d → Call parse-star-target xs old new i d r (Boundary new r)
+
+pub filter_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Suffix xs old new i d r → Claim word_code project.tree-NodeId filtered Targets xs old new i d r
+filter_model xs old new i d r h ready src s p b bytes same pos budget =
+    let a = apply_call parse-star-target alone (Boundary new r) xs old new i d r (h ready) (boundary new r)
+        src s p b bytes same pos budget in
+    subst (λ g. Agrees match_code hit (attempt match_code match_code g (parse-star-target src s p b)) r new)
+        (λ u x t. original x t u) a
+
+abbrev target : Node
+target = prefix model.TokenKind-kw_as-con (filtered, Targets, Suffix, filter_model)
+
+abbrev pub Target : Evidence
+Target = Claim word_code project.tree-NodeId with_item_target target.1
+
+pub target_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    target.2 xs old new i d r → Target xs old new i d r
+target_model = prove word_code project.tree-NodeId with_item_target target
+    (λ j src s p b. with_item_target-eq_def src s p b j)
+
+mod _ (p : Count) (x : Word) where
+  abbrev save : Count → Match → model.Parser → Run match_code
+  save q v s = elim v [
+    | none ↦ finish s (model.NodeKind-WithItem-con record { context_expr = x; optional_vars = none }) p q
+    | some z ↦ finish s (model.NodeKind-WithItem-con record { context_expr = x; optional_vars = some z.value }) p z.end
+  ]
+
+  abbrev tail : Rule
+  tail src s q b = attempt match_code match_code (save q) (with_item_target src s q b)
+
+  abbrev kind : Option rt.tree-NodeId → rt.tree-NodeKind
+  kind y = rt.tree-NodeKind.WithItem record { context_expr = project.tree-NodeId x; optional_vars = y }
+
+  abbrev After : Parser → Parser → ℕ → NativeStep → Option Hit → Type 0
+  After mid new i r None = Finish mid new (kind None) (count p) i r
+  After mid new i r (Some z) = Finish mid new (kind (Some z.value)) (count p) z.end r
+
+  store : (mid new : Parser) (q : Count) (r : NativeStep) (v : Match) (s : model.Parser) →
+      mid ≡ project.parser-Parser s → After mid new (count q) r (hit v) → Agrees match_code hit (save q v s) r new
+  unfolding Finish
+  store mid new q r none s same a =
+      a s (model.NodeKind-WithItem-con record { context_expr = x; optional_vars = none }) p q same refl refl refl
+  store mid new q r (some z) s same a =
+      a s (model.NodeKind-WithItem-con record { context_expr = x; optional_vars = some z.value }) p z.end same refl refl refl
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = (mid : Parser) × (v : NativeStep) × Target xs old mid i d v ×
+      Outcome mid new r (After mid new i r) v
+
+  pub item_tail : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId tail target.1 xs old new i d r
+  item_tail xs old new i d r h ready src s q b bytes same pos budget =
+      let prior = h.2 ready src s q b bytes same pos budget in
+      let post = After h.0 new (count q) r in
+      let cases : Outcome h.0 new r post h.1 =
+          subst (λ j. Outcome h.0 new r (After h.0 new j r) h.1) pos h.3 in
+      chain match_code match_code (save q) hit hit h.0 new r post (with_item_target src s q b)
+          h.1 prior (passed h.0 new r post h.1 cases) (store h.0 new q r)
+
+  abbrev ending : Node
+  ending = (tail, target.1, Calls, item_tail)
+
+abbrev plan : Node
+plan =
+    let f = project.tree-NodeId in
+    let a = word_code in
+    depth a f (start a f (λ p. followed a f a f (leaf a f parse-expression Expr) (ending p)))
+
+abbrev pub Input : Domain
+Input = plan.1
+
+abbrev pub Item : Evidence
+Item = Claim word_code project.tree-NodeId parse_with_item Input
+
+pub with_item_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    plan.2 xs old new i d r → Item xs old new i d r
+with_item_model = prove word_code project.tree-NodeId parse_with_item plan
+    (λ j src s p b. parse_with_item-eq_def src s p b j)

@@ -1,0 +1,121 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌<◌, ◌≤◌
+mod ExpressionBudget (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use seq, operand-in, chain, condition, unary-in, jsx-element,
+    arrow, arrow-signature, arrow-probe, probe, template
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use binary
+from Rattle.seedbed_typescript.specs.Replay use Clear, Ordinary
+from Rattle.seedbed_typescript.specs.RuleBudget use Result, Stable, stable, rank-bound
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.StatementInduction cap use total, other
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs
+from Rattle.seedbed_typescript.specs.ExpressionDriver cap use methods, modes
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use within, BelowAt
+from Rattle.seedbed_typescript.specs.TypeDriver cap use entries
+from Rattle.seedbed_typescript.specs.GroupDriver cap use test
+from Rattle.seedbed_typescript.specs.JsxElementDriver cap use elements
+from Rattle.seedbed_typescript.specs.UnaryDriver cap use unaries
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.ArrowRules cap use ResultOfProbe
+from Rattle.seedbed_typescript.specs.ModifierDriver cap use erase
+from Rattle.seedbed_typescript.specs.AtomStart use Tag
+use Rattle.seedbed_typescript.specs.ArrowBodyDriver cap as arrows
+use Rattle.seedbed_typescript.specs.ArrowProbeDriver cap as predict
+use Rattle.seedbed_typescript.specs.ProbeDriver cap as arguments
+use Rattle.seedbed_typescript.specs.TemplateDriver cap as templates
+
+pub inputs : (n : ℕ) → Inputs n
+inputs n =
+    let children = total n in
+    let d = other n children in
+    (children.0, methods n (children.0, entries n d.1, d.2) d.0)
+
+pub operands : (n : ℕ) (allow : Bool) → BelowAt allow n
+operands n allow =
+    let children = total n in
+    let d = other n children in
+    modes n (children.0, entries n d.1, d.2) allow
+
+pub assignment : (allow : Bool) (a : Parser) → Ready cap 6 a → Result cap (operand-in allow) a
+assignment allow a cur =
+    let n = rank-bound cap a in
+    let d = operands n allow a cur (grind only (cur.1)) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub sequence : (a : Parser) → Ready cap 6 a → Result cap (seq true) a
+sequence a cur =
+    let n = rank-bound cap a in
+    let d = within n a cur (grind only (cur.1)) (other n (total n)).0 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub grouped : (a : Parser) → Ready cap 6 a → Result cap condition a
+grouped a cur =
+    let n = cost cap 3 a in
+    let d = test a cur (other n (total n)).0 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub left : (ctor heritage deco : Bool) (a : Parser) → Ready cap 3 a → Result cap (chain ctor heritage deco) a
+left ctor heritage deco a cur =
+    let n = rank-bound cap a in
+    let d = (other n (total n)).2 ctor heritage deco a cur (grind only (cur.1)) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub unary : (outer : Bool) (a : Parser) → Ready cap 4 a → Result cap (unary-in outer) a
+unary outer a cur =
+    let n = rank-bound cap a in
+    let children = other n (total n) in
+    let types = entries n children.1 in
+    let d = unaries n (types, children.2, elements n children.0 types) outer a cur (grind only (cur.1)) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+ordinary : (min : ℕ) (a b : Parser) (r : Step) → Clear r → Ordinary (binary min a b r)
+ordinary _ _ _ (Ok _) _ = tt
+ordinary _ _ _ (Err _) ok = ok
+
+pub precedence : (min : ℕ) (a : Parser) → Ready cap 5 a → Result cap (binary min) a
+precedence min a cur =
+    let d = (inputs (rank-bound cap a)).1.1.1 min a cur (grind only (cur.1)) in
+    (d.0, d.1, stable d.2 (ordinary min a d.0 d.1 d.3.2))
+
+pub jsx : (a : Parser) → Ready cap 2 a → Result cap jsx-element a
+jsx a cur =
+    let n = rank-bound cap a in
+    let pre = (inputs n).1.0 in
+    let d = elements n pre.0 pre.1 a cur (grind only (cur.1)) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub literal : (tagged : Bool) (a : Parser) → Tag a → Ready cap 0 a → Result cap (template tagged) a
+literal tagged a head cur =
+    let d = templates.total tagged a cur head (inputs (cost cap 3 a)).1.0.0 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+settled : (r : Continue) → Clear (erase r) → Clear r
+settled (Ok _) _ = tt
+settled (Err _) h = h
+
+pub type-probe : (heritage : Bool) (a : Parser) → Ready cap 0 a →
+    (b : Parser) × (r : Continue) × Stable cap (probe heritage a b r)
+type-probe heritage a cur =
+    let d = arguments.total heritage a cur (inputs (cost cap 3 a)).1.0.1 in
+    (d.0, d.1, stable d.2 (settled d.1 d.3.2))
+
+pub signature : (async : Bool) (a : Parser) → Ready cap 1 a → Result cap (arrow-signature async) a
+signature async a cur =
+    let d = predict.signature async a cur (inputs (cost cap 5 a)).1 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+clear : (r : ResultOfProbe) → Clear (erase r) → Clear r
+clear (Ok _) _ = tt
+clear (Err _) h = h
+
+pub look : (a : Parser) → Ready cap 1 a → (b : Parser) × (r : ResultOfProbe) × Stable cap (arrow-probe a b r)
+look a cur =
+    let d = predict.total a cur (inputs (cost cap 6 a)).1 in
+    (d.0, d.1, stable d.2 (clear d.1 d.3.2))
+
+pub arrow-body : (m : Mark) (async allow : Bool) (a : Parser) → Ready cap 6 a → Result cap (arrow m async allow) a
+arrow-body m async allow a cur =
+    let pre = inputs (cost cap 2 a) in
+    let d = arrows.total m async allow a cur pre.0 (operands (cost cap 2 a) allow) in
+    (d.0, d.1, stable d.2 d.3.2)

@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ℕ, Bool, Result, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod SuperProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue
+from Rattle.seedbed_typescript.specs.AtomStart use Super, SuperAngle, super-error-at
+from Rattle.seedbed_typescript.specs.Goals use probe
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+from Rattle.seedbed_typescript.specs.Movement use emit
+from Rattle.seedbed_typescript.specs.Replay use Clear
+
+pub ordinary : (p : Parser) (r : Result Bool Diagnostic) → ¬ ((super-error-at p r).code ≡ 2321) → Clear r
+ordinary _ (Ok _) _ = tt
+ordinary _ (Err _) clear = grind only (clear)
+
+abbrev Tail : Bool → Clause
+Tail ctor mode p b r =
+    (b ≡ p × ¬ (SuperAngle ctor p) ×
+        ((Super ctor p.token.kind × r ≡ Ok tt) ⊎ (¬ (Super ctor p.token.kind) × r ≡ Err (issue p.token 1034)))) ⊎
+    (SuperAngle ctor p × (x : Result Bool Diagnostic) ×
+        Evidence mode (probe false p b x) × r ≡ Err (super-error-at p x))
+
+tail : (ctor : Bool) → Agrees (Tail ctor)
+tail _ _ _ _ _ _ (inl l) (inl u) = grind only (l.0, l.2, u.0, u.2)
+tail _ _ _ _ _ _ (inl l) (inr u) = absurd (l.1 u.0)
+tail _ _ _ _ _ _ (inr l) (inl u) = absurd (u.1 l.0)
+tail _ _ _ c _ _ (inr l) (inr u) =
+    let same = l.2 c u.1 u.2 in
+    (same.0, grind only (same.1, l.3, u.3))
+
+abbrev pub Base : Bool → Clause
+Base ctor mode a b r = (p : Parser) × Emit 108 a p × Tail ctor mode p b r
+
+pub base : (ctor : Bool) → Agrees (Base ctor)
+base ctor a b c r s l u =
+    tail ctor l.0 b c r s l.2 (rw (emit {a = a} {k = 108} l.1 u.1) u.2)

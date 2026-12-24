@@ -1,0 +1,44 @@
+from RattleGenerated.Prelude use inl, inr, ℕ, refl
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal, empty, one, both, provided, unless
+from Rattle.seedbed_typescript.specs.Replay use Keep, Ordinary, Transport, Covers
+
+pub data Carries (old new : Calls) : Type 0 where
+    holds : Transport (Need old) (Need new) → Carries old new
+
+pub read : {old new : Calls} → Carries old new → Transport (Need old) (Need new)
+read (holds d) = d
+
+previous : {old new : Calls} → Carries old new → Keep (Need old) (Need new)
+previous d = (read d).0
+
+pub none : Carries empty empty
+none = holds ((λ _ h. elim h [ ]), λ _ h. elim h [ ])
+
+pub same : {child : Goal} → Ordinary child → Carries (one child) (one child)
+same ordinary = holds ((λ _ eq. (eq, rw eq ordinary)), λ _ eq. (eq, refl))
+
+combine : {a b c d : Calls} → Carries a c → Carries b d → Keep (Need (both a b)) (Need (both c d))
+combine left _ g (inl l) = let x = previous left g l in (inl x.0, x.1)
+combine _ right g (inr r) = let y = previous right g r in (inr y.0, y.1)
+
+back : {a b c d : Calls} → (l : Carries a c) → (r : Carries b d) →
+    Covers {old = Need (both a b)} {new = Need (both c d)} (combine l r)
+unfolding combine previous
+back l _ g (inl p) = let x = (read l).1 g p in (inl x.0, rw x.1 refl)
+back _ r g (inr p) = let y = (read r).1 g p in (inr y.0, rw y.1 refl)
+
+pub join : {a b c d : Calls} → Carries a c → Carries b d → Carries (both a b) (both c d)
+join left right = holds (combine left right, back left right)
+
+pub guard : {p : Type 0} {x y : p → Calls} →
+    ((h : p) → Carries (x h) (y h)) → Carries (provided p x) (provided p y)
+unfolding previous
+guard f = holds
+    ((λ g h. let x = previous (f h.0) g h.1 in ((h.0, x.0), x.1)),
+     λ g p. let x = (read (f p.0)).1 g p.1 in ((p.0, x.0), rw x.1 refl))
+
+pub except : {k n : ℕ} {a b : Calls} → Carries a b → Carries (unless k n a) (unless k n b)
+unfolding previous
+except d = holds
+    ((λ g h. let x = previous d g h.1 in ((h.0, x.0), x.1)),
+     λ g p. let x = (read d).1 g p.1 in ((p.0, x.0), rw x.1 refl))

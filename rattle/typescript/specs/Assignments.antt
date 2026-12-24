@@ -1,0 +1,6 @@
+pub from Rattle.seedbed_typescript.specs.AssignmentRules 256 use Yields, Yield, More, Ordinary, Infix, Head, Test, Operator
+pub from Rattle.seedbed_typescript.specs.AssignmentRules 256 use Invalid, Finish, context, Forbidden, End, Derive, depth
+pub from Rattle.seedbed_typescript.specs.AssignmentRules 256 use bare-yield, yielded, probe-error, lambda, infix-error, plain
+pub from Rattle.seedbed_typescript.specs.AssignmentRules 256 use invalid, assign, true-error, missing-colon, conditional
+pub from Rattle.seedbed_typescript.specs.AssignmentRules 256 use forbidden, block, expression
+pub from Rattle.seedbed_typescript.specs.AssignmentForms use Form, assignment, assignment-in, arrow

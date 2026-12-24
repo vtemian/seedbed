@@ -1,0 +1,67 @@
+from Prim.Native.Nat use ℕ, zero, suc
+from ml.Base.Data use true
+from ml.Proofs.Parser.StarTargetTotal use parse-star_targets_list-seq-eq_def
+from ml.Proofs.Parser.TargetTotal use parse_del_targets-eq_def
+from ml.SeedbedPython.FunsPart024 use parse_del_targets, parse-star_targets_list-seq
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.CommaLists use plan
+use Rattle.seedbed_python.specs.CommaLoop as loop
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Claim, prove
+from Rattle.seedbed_python.specs.ImportNames use Out
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.TargetFinal use inputs, starred
+from Rattle.seedbed_python.specs.TargetMemo use Star, Delete
+from RattleGenerated.Prelude use List, Result
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev pub deleting : ℕ → loop.Spec
+deleting n = loop.using loop.deleting (inputs n).1
+
+abbrev pub target : ℕ → loop.Spec
+target n = loop.using loop.target (starred n)
+
+abbrev Item : loop.Spec → Evidence
+Item g = Claim word_code project.tree-NodeId g.0 g.1
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) where
+  pub del_target_item : Item loop.deleting xs old new i d r → Delete xs old new i d r →
+      (n : ℕ) → Item (deleting n) xs old new i d r
+  del_target_item h more zero = h
+  del_target_item h more (suc n) = more n
+
+  pub star_target_item : Item loop.target xs old new i d r → Star xs old new i d r →
+      (n : ℕ) → Item (target n) xs old new i d r
+  star_target_item h more zero = h
+  star_target_item h more (suc n) = more (suc n)
+
+mod _ (g : ℕ → loop.Spec) (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+  abbrev pub Track : Parser → Seq → Type 0
+  Track mid q = (n : ℕ) → loop.Track (g n) xs old d seed mid q
+
+  abbrev pub Repeat : Parser → Result Seq rt.error-ParseError → Type 0
+  Repeat new out = (n : ℕ) → loop.Repeat (g n) xs old d seed new out
+
+abbrev pub del_targets : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+del_targets xs old new i d r = (n : ℕ) → Claim vector values parse_del_targets (plan (deleting n) true).1 xs old new i d r
+
+pub del_targets_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    ((n : ℕ) → (plan (deleting n) true).2 xs old new i d r) → del_targets xs old new i d r
+del_targets_model xs old new i d r h n = prove vector values parse_del_targets (plan (deleting n) true)
+    (λ j src s p b. parse_del_targets-eq_def src s p b j) xs old new i d r (h n)
+
+abbrev pub star_targets_list_seq : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+star_targets_list_seq xs old new i d r = (n : ℕ) →
+    Claim vector values parse-star_targets_list-seq (plan (target n) true).1 xs old new i d r
+
+pub star_targets_list_seq_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    ((n : ℕ) → (plan (target n) true).2 xs old new i d r) → star_targets_list_seq xs old new i d r
+star_targets_list_seq_model xs old new i d r h n = prove vector values parse-star_targets_list-seq (plan (target n) true)
+    (λ j src s p b. parse-star_targets_list-seq-eq_def src s p b j) xs old new i d r (h n)

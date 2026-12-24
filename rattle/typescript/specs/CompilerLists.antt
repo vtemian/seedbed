@@ -1,0 +1,82 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, ◌≡◌, ◌⊎◌
+
+abbrev pub StopSourceElements : ℕ → Type 0
+StopSourceElements k = (k ≡ 1)
+
+abbrev pub StopBlockStatements : ℕ → Type 0
+StopBlockStatements k = (k ≡ 1) ⊎ (k ≡ 20)
+
+abbrev pub StopSwitchClauses : ℕ → Type 0
+StopSwitchClauses k = (k ≡ 1) ⊎ (k ≡ 20)
+
+abbrev pub StartSwitchClauses : ℕ → Type 0
+StartSwitchClauses k = (k ≡ 84) ⊎ (k ≡ 90)
+
+abbrev pub StopSwitchClauseStatements : ℕ → Type 0
+StopSwitchClauseStatements k = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (k ≡ 84) ⊎ (k ≡ 90)
+
+abbrev pub StopTypeMembers : ℕ → Type 0
+StopTypeMembers k = (k ≡ 1) ⊎ (k ≡ 20)
+
+abbrev pub StopClassMembers : ℕ → Type 0
+StopClassMembers k = (k ≡ 1) ⊎ (k ≡ 20)
+
+abbrev pub StopEnumMembers : ℕ → Type 0
+StopEnumMembers k = (k ≡ 1) ⊎ (k ≡ 20)
+
+abbrev pub StopHeritageClauseElement : ℕ → Type 0
+StopHeritageClauseElement k = (k ≡ 1) ⊎ (k ≡ 19) ⊎ (k ≡ 96) ⊎ (k ≡ 119)
+
+abbrev pub StopVariableDeclarations : ℕ → Bool → Type 0
+StopVariableDeclarations k line = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (k ≡ 27) ⊎ (k ≡ 39) ⊎ (k ≡ 103) ⊎ (k ≡ 165) ⊎ (line ≡ true)
+
+abbrev pub StopObjectBindingElements : ℕ → Type 0
+StopObjectBindingElements k = (k ≡ 1) ⊎ (k ≡ 20)
+
+abbrev pub StopArrayBindingElements : ℕ → Type 0
+StopArrayBindingElements k = (k ≡ 1) ⊎ (k ≡ 24)
+
+abbrev pub StopArgumentExpressions : ℕ → Type 0
+StopArgumentExpressions k = (k ≡ 1) ⊎ (k ≡ 22) ⊎ (k ≡ 27)
+
+abbrev pub StopObjectLiteralMembers : ℕ → Type 0
+StopObjectLiteralMembers k = (k ≡ 1) ⊎ (k ≡ 20)
+
+abbrev pub StopJsxAttributes : ℕ → Type 0
+StopJsxAttributes k = (k ≡ 1) ⊎ (k ≡ 32) ⊎ (k ≡ 44)
+
+abbrev pub StopJsxChildren : ℕ → ℕ → Type 0
+StopJsxChildren k next = (k ≡ 1) ⊎ (k ≡ 30 × next ≡ 44)
+
+abbrev pub StopArrayLiteralMembers : ℕ → Type 0
+StopArrayLiteralMembers k = (k ≡ 1) ⊎ (k ≡ 24)
+
+abbrev pub StopParameters : ℕ → Type 0
+StopParameters k = (k ≡ 1) ⊎ (k ≡ 22) ⊎ (k ≡ 24)
+
+abbrev pub StopJSDocParameters : ℕ → Type 0
+StopJSDocParameters k = (k ≡ 1) ⊎ (k ≡ 22) ⊎ (k ≡ 24)
+
+abbrev pub StopRestProperties : ℕ → Type 0
+StopRestProperties k = (k ≡ 1) ⊎ (k ≡ 22) ⊎ (k ≡ 24)
+
+abbrev pub StopTypeParameters : ℕ → Type 0
+StopTypeParameters k = (k ≡ 1) ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 32) ⊎ (k ≡ 96) ⊎ (k ≡ 119)
+
+abbrev pub StopTypeArguments : ℕ → Type 0
+StopTypeArguments k = (k ≡ 1) ⊎ ¬ (k ≡ 28)
+
+abbrev pub StopTupleElementTypes : ℕ → Type 0
+StopTupleElementTypes k = (k ≡ 1) ⊎ (k ≡ 24)
+
+abbrev pub StopHeritageClauses : ℕ → Type 0
+StopHeritageClauses k = (k ≡ 1) ⊎ (k ≡ 19) ⊎ (k ≡ 20)
+
+abbrev pub StopImportOrExportSpecifiers : ℕ → Type 0
+StopImportOrExportSpecifiers k = (k ≡ 1) ⊎ (k ≡ 20)
+
+abbrev pub StopImportAttributes : ℕ → Type 0
+StopImportAttributes k = (k ≡ 1) ⊎ (k ≡ 20)
+
+abbrev pub StopJSDocComment : ℕ → Type 0
+StopJSDocComment k = (k ≡ 1)

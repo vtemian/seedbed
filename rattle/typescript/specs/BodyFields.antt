@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, List, true, false, Ok, [], inl, inr, refl, ◌⊎◌, ◌≡◌
+mod BodyFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, last
+from Rattle.seedbed_typescript.specs.Goals use seq, statement, required, expression, condition
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point
+from Rattle.seedbed_typescript.specs.NestedCursor cap use Live
+from Rattle.seedbed_typescript.specs.BodyOrigin cap use Simple, derive, Evaluated, evaluated
+from Rattle.seedbed_typescript.specs.FileFields use Origin
+from Rattle.seedbed_typescript.specs.StatementRules cap use body, restricted-body
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use grouped
+from Rattle.seedbed_typescript.specs.ConditionRules cap use tested
+from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.ItemActions use sequence, nested
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use Output, Item, field, kind, after, before
+from Rattle.seedbed_typescript.specs.LoopDispatch use Loop, Meaning, dispatch, resolve, other
+
+abbrev pub Aligned : Parser → Type 0
+Aligned a = Live a → Valid (point a)
+
+abbrev pub Named : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Named s i start stop v = (k : ℕ) × (kids : View) × Statement k ×
+    v ≡ add nil k start stop kids × Meaning s i k start stop kids ×
+    (¬ (Simple k) → Origin s i k start stop kids) ×
+    (Simple k → Evaluated s i k start stop kids)
+
+roles : (a b : Parser) (k : ℕ) (kids : View) →
+    Run (required a b (Ok tt)) → Aligned a → Grows [] a.nodes → Builds a b k kids →
+    Meaning a.source.now a.end k a.token.start b.end kids
+roles a b k kids (node (restricted-body _ _ _ _) child) _ _ built =
+    let absent = other cap (enter a) (enter b) (child (expression (enter a) (enter b) (Ok tt)) refl) in
+    let eq = kind a b k kids built in
+    (λ h. absurd (absent (grind only (eq, h))), λ h. absurd (absent (grind only (eq, h))))
+roles a b k kids (node (body _ _) child) cur rows built =
+    let d = child (statement false a b (Ok tt)) refl in
+    let eq = kind a b k kids built in
+    let proof : Loop k → Meaning a.source.now a.end k a.token.start b.end kids = λ loop.
+        let token = (dispatch cap false a b d (grind only (eq, loop))).0 in
+        resolve cap false a b k kids d (cur (grind only (token)), rows) built in
+    (λ h. (proof (grind only (h))).0 h, λ h. (proof (grind only (h))).1 h)
+
+pub required-body : (a b : Parser) → Run (required a b (Ok tt)) → Aligned a → Grows [] a.nodes →
+    (v : View) × Named a.source.now a.end a.token.start b.end v × Output a b v
+required-body a b d cur rows =
+    let root = nested (project d) in
+    let value = field Statement a b rows (run d).0 root.0 root.1 in
+    let h = value.1 in
+    let built : Builds a b h.0 h.1 = rw (← h.3) value.2 in
+    (value.0, (h.0, h.1, h.2, h.3, roles a b h.0 h.1 d cur rows built,
+        derive a b h.0 h.1 d cur rows built, evaluated a b h.0 h.1 d cur rows built), value.2)
+
+abbrev pub Test : View → Type 0
+Test v = (start stop : ℕ) × Item Expression start stop v
+
+pub test : (a b : Parser) → Run (condition a b (Ok tt)) → Grows [] a.nodes →
+    (v : View) × Test v × Output a b v
+test a b (node (tested {q} left (grouped {x} d right)) calls) rows =
+    let p = record q { no_in = false } in
+    let z = record x { no_in = q.no_in } in
+    let move = run (calls (seq true p x (Ok tt)) refl) in
+    let root = sequence d in
+    let value = field Expression p x (rw left.1.1 rows) move.0 root.0 root.1 in
+    let output : Output q z value.0 = value.2 in
+    (value.0, (p.token.start, x.end, value.1), after a q b left.1 (before q z b output right.1))

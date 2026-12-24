@@ -1,0 +1,98 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, [], inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Emit
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret
+from Rattle.seedbed_typescript.specs.CompilerFields use One, EntityName, Layout, qualified-name
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.Slots use Token, Starts, token, next
+from Rattle.seedbed_typescript.specs.ModifierFields 256 use leaf
+from Rattle.seedbed_typescript.specs.Transitions true use emit
+from Rattle.seedbed_typescript.specs.ForestGrowth use compose
+from Rattle.seedbed_typescript.specs.ModuleBindings use EntityHead, EntityRight, EntityPrefix, Entity,
+    simple, qualified, entity-end, dot-angle
+
+pub head : (strict : Bool) (missing : ℕ) (a b : Parser) → EntityHead strict missing a b (Ok tt) → Emit 80 a b
+head true _ _ _ d = (d.1 (λ h. absurd (grind only ((d.0 h).1))) refl).1
+head false _ _ _ d = (d.2 (λ h. absurd (grind only ((d.0 h).1))) refl).1
+
+pub right : (strict : Bool) (a b : Parser) → EntityRight strict a b (Ok tt) → Emit 80 a b
+right _ _ _ (inl d) = absurd (grind only (d.2))
+right strict a b (inr d) = head strict 1003 a b (d.2 (λ h. absurd (grind only ((d.1 h).1))))
+
+pub data Path (s : List ℕ) (start : ℕ) : ℕ → View → Type 0 where
+    first : {end : ℕ} → Path s start end (add nil 80 start end nil)
+    dot : {j sep i end : ℕ} {v : View} → Path s start j v → Token s j 25 sep → Starts s sep i →
+        Path s start end (add nil 167 start end (add v 80 i end nil))
+
+abbrev Result : Parser → Parser → Type 0
+Result a b = (xs : View) × Path a.source.now a.token.start b.end xs × Output a b xs ×
+    Ready b × a.source.now ≡ b.source.now
+
+prefix : {strict : Bool} {missing : ℕ} {a b : Parser} → EntityPrefix strict missing a b → Ready a → Result a b
+unfolding join
+prefix {strict} {missing} {a} {b} (simple d) cur =
+    let token = head strict missing a b d in
+    (add nil 80 a.token.start b.end nil, first, grind only (token.1, leaf 80 a b token),
+     advance a b cur (emit {a = a} {b = b} {k = 80} token), grind only (token.1))
+prefix {strict} {a = a} {b} (qualified {p} {q} {x} pre d end _) cur =
+    let v = prefix pre cur in
+    let now = pass p q v.3 d.0.1 in
+    let hit = token p 25 (grind) v.3.0 d.0.0 in
+    let name = right strict q x d.2 in
+    let rows = merge a q x (before a p q v.2 d.0.1) (leaf 80 q x name) in
+    let built = finish a x b 167 rows end in
+    let step = advance q x now (emit {a = q} {b = x} {k = 80} name) in
+    let xs = add nil 167 a.token.start b.end (add v.0 80 q.token.start b.end nil) in
+    let out : Output a b xs = grind only (built, name.1, end) in
+    let tree = interpret xs a.nodes in
+    (xs,
+     dot {sep = q.end} v.1 (grind only (hit, v.4, d.0.1.1))
+        (grind only (v.4, d.0.1.1, next q now.0)),
+     out,
+     (grind only (step.0, end), rw out (compose {xs = []} {ys = a.nodes} {zs = encode xs a.nodes} cur.1 (tree.0, (xs, tree.1)))),
+     grind only (v.4, d.0.1.1, name.1, end))
+
+abbrev pub Shape : List ℕ → ℕ → ℕ → View → Type 0
+Shape s start stop v = (end : ℕ) × Path s start end v × (end ≡ stop ⊎ Token s end 25 stop)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (v : View) × Shape a.source.now a.token.start b.end v × Output a b v
+
+pub derive : {strict : Bool} {missing : ℕ} {a b : Parser} → Entity strict missing a b (Ok tt) → Meaning a b
+derive {b = b} (entity-end d _) cur =
+    let v = prefix d cur in (v.0, (b.end, v.1, inl refl), v.2)
+derive {a = a} {b} (dot-angle {p} d t _) cur =
+    let v = prefix d cur in
+    let hit = token p 25 (grind) v.3.0 t.0 in
+    (v.0, (p.end, v.1, inr (grind only (hit, t.1.1, v.4))), before a p b v.2 t.1)
+
+pub data Name : View → Type 0 where
+    identifier : {i j : ℕ} → Name (add nil 80 i j nil)
+    field : {i j x y : ℕ} {v : View} → Name v → Layout 167 (add v 80 x y nil) →
+        Name (add nil 167 i j (add v 80 x y nil))
+
+pub one : {v : View} → Name v → One EntityName v
+one (identifier {i} {j}) = (i, j, (80, nil, inl refl, refl))
+one (field {i} {j} {x} {y} {v} _ _) = (i, j, (167, add v 80 x y nil, inr refl, refl))
+
+abbrev pub Named : Parser → Parser → Type 0
+Named a b = (xs : View) × Name xs × Output a b xs
+
+fields : {strict : Bool} {missing : ℕ} {a b : Parser} → EntityPrefix strict missing a b → Named a b
+unfolding join
+fields {strict} {missing} {a} {b} (simple d) =
+    (add nil 80 a.token.start a.token.end nil, identifier, leaf 80 a b (head strict missing a b d))
+fields {strict} {a = a} {b} (qualified {p} {q} {x} pre d end _) =
+    let v = fields pre in
+    let name = right strict q x d.2 in
+    let rows = merge a q x (before a p q v.2 d.0.1) (leaf 80 q x name) in
+    (add nil 167 a.token.start b.end (add v.0 80 q.token.start q.token.end nil),
+        field v.1 (qualified-name {slot-left = v.0} {slot-right = add nil 80 q.token.start q.token.end nil}
+            (one v.1) (q.token.start, q.token.end, (80, nil, refl, refl))), finish a x b 167 rows end)
+
+pub named : {strict : Bool} {missing : ℕ} {a b : Parser} → Entity strict missing a b (Ok tt) → Named a b
+named (entity-end d _) = fields d
+named {a = a} {b} (dot-angle {p} d t _) =
+    let v = fields d in (v.0, v.1, before a p b v.2 t.1)

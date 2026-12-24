@@ -1,0 +1,77 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, ◌++◌, cond, eqb, Bool, true, false, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add
+from Rattle.seedbed_typescript.specs.AwaitTree use Context, Marked, Own, own, Possible, marked, last-end
+from Rattle.seedbed_typescript.specs.ExternalFile use File, Module, decide
+
+from Rattle.seedbed_typescript.specs.AwaitBoundary use cut, Split, boundary, inert
+
+abbrev pub Entry : Type 0
+Entry = ℕ × Bool
+
+abbrev pub chunk : ℕ → ℕ → Bool → List Entry
+chunk pos start b =
+    cond (eqb pos 0) (start, b) (pos, false) ∷ cond (eqb pos 0) [] [ (start, b) ]
+
+abbrev pub group : Context → ℕ → ℕ → ℕ → ℕ → Bool → List Entry
+group s k i j start b = chunk (cut s.0 s.1 k i j b) start b
+
+pub regular : (s : List ℕ) (k i j start : ℕ) (b : Bool) →
+    group (s, false) k i j start b ≡ [ (start, b) ]
+regular s k i j _ b = grind only (inert s k i j b)
+
+pub crossing : (s : List ℕ) (k i j start pos : ℕ) (b : Bool) → Split s true k i j b pos →
+    group (s, true) k i j start b ≡ [ (pos, false), (start, b) ]
+crossing s k i j _ pos b hit = grind only ((boundary s true k i j b pos).0 hit)
+
+pub data Schedule (s : Context) : View → List Entry → Type 0 where
+    empty : Schedule s nil []
+    snoc : {pre kids : View} {k i j : ℕ} {b : Bool} {older : List Entry} →
+        Schedule s pre older → ((b ≡ true) ↔ Own s k i j kids) →
+        Schedule s (add pre k i j kids) (group s k i j (last-end pre) b ++ older)
+
+pub unique : {s : Context} {v : View} {a b : List Entry} →
+    Schedule s v a → Schedule s v b → a ≡ b
+unique empty empty = refl
+unique (snoc a left) (snoc b right) = grind only (unique a b, left, right)
+
+pub schedule : (s : Context) (v : View) → (entries : List Entry) × Schedule s v entries
+schedule _ nil = ([], empty)
+schedule s (add pre k i j kids) =
+    let older = schedule s pre in
+    elim (own s k i j kids) [
+      | inl hit ↦ (group s k i j (last-end pre) true ++ older.0, snoc {b = true} older.1 (λ _. hit, λ _. refl))
+      | inr miss ↦ (group s k i j (last-end pre) false ++ older.0,
+          snoc {b = false} older.1 (λ bad. absurd (grind only (bad)), λ bad. absurd (miss bad)))
+    ]
+
+abbrev pub Enabled : Context → View → Type 0
+Enabled s v = Module s.0 v × Possible s v
+
+pub enabled : (s : Context) (v : View) → Enabled s v ⊎ ¬ (Enabled s v)
+enabled s v = grind only (decide s.0 v, marked s 308 true v)
+
+pub data Plan (s : Context) (v : View) : List Entry → Type 0 where
+    script : ¬ (Enabled s v) → Plan s v []
+    reparse : {entries : List Entry} → Enabled s v → Schedule s v entries → Plan s v entries
+
+pub same : {s : Context} {v : View} {a b : List Entry} → Plan s v a → Plan s v b → a ≡ b
+same (script _) (script _) = refl
+same (script bad) (reparse yes-file _) = absurd (bad yes-file)
+same (reparse yes-file _) (script bad) = absurd (bad yes-file)
+same (reparse _ x) (reparse _ y) = unique x y
+
+pub choose : (s : Context) (v : View) → (entries : List Entry) × Plan s v entries
+choose s v = elim (enabled s v) [
+  | inl ok ↦ let r = schedule s v in (r.0, reparse ok r.1)
+  | inr bad ↦ ([], script bad)
+]
+
+abbrev pub Answer : Context → List Node → List Entry → Type 0
+Answer s xs entries = (body : View) (start size : ℕ) →
+    Means xs 0 (length xs) (File body start size) → Plan s body entries
+
+pub absent : {s : Context} {v : View} → Plan s v [] → ¬ (Enabled s v)
+unfolding Marked
+absent (script bad) = bad
+absent (reparse _ empty) = λ h. h.1

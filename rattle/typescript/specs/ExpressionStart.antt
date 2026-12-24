@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≡◌
+mod ExpressionStart (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Goals use seq, operand
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.NestedCursor cap use Live
+from Rattle.seedbed_typescript.specs.AssignmentForms use assignment-in
+from Rattle.seedbed_typescript.specs.ArrowChoice cap use Choice, attempt
+from Rattle.seedbed_typescript.specs.ArrowRules cap use commit, provisional
+use Rattle.seedbed_typescript.specs.PrimaryRules cap as atom
+use Rattle.seedbed_typescript.specs.ChainRules cap as chain
+use Rattle.seedbed_typescript.specs.UnaryRules cap as unary
+use Rattle.seedbed_typescript.specs.BinaryRules cap as binary
+use Rattle.seedbed_typescript.specs.AssignmentRules cap as expr
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as sequence
+
+primary : {a b : Parser} → atom.Primary false a b (Ok tt) → Live a
+primary (atom.literal h _) = grind only (h)
+primary (atom.super h _ _) = grind only (h)
+primary (atom.meta h _ _ _ _ _) = grind only (h)
+primary (atom.dynamic h _ _ _) = grind only (h)
+primary (atom.construct h _ _ _ _) = grind only (h.0)
+primary (atom.group h _ _ _) = grind only (h)
+primary (atom.collection h _ _) = grind only (h)
+primary (atom.function h _ _ _) = grind only (h)
+primary (atom.decorated h _ _) = grind only (h)
+primary (atom.class h _ _ _) = grind only (h)
+primary (atom.template h _) = grind only (h)
+primary (atom.regex h _) = grind only (h)
+primary (atom.name h _) = grind only (h.0)
+
+left : {a b : Parser} {full : Bool} → chain.Chain false false false a full b (Ok tt) → Live a
+left (chain.begin d _ _ _ _) = primary d
+left (chain.more d _ _) = left d
+left (chain.done d _ _ _) = left d
+
+base : {a b : Parser} → unary.Derive a b (Ok tt) → Live a
+base (unary.jsx _ h _ _ _) = grind only (h)
+base (unary.bare d _ _) = left d.1.0
+base (unary.postfix d _ _ _ _) = left d.1.0
+base (unary.update _ h _ _) = grind only (h)
+base (unary.prefix (unary.operator d _ _) _ _ _ _ _) = grind only (d.0.7, d.1)
+base (unary.prefix (unary.assertion _ h _ _) _ _ _ _ _) = grind only (h.0)
+
+operators : {full : Bool} {limit : ℕ} {a b : Parser} → binary.Chain full limit a b → Live a
+operators (binary.first d) = base d.0.4
+operators (binary.cast d _ _) = operators d
+operators (binary.pair d _ _ _ _) = operators d
+operators (binary.done d _) = operators d
+
+accepted : {allow : Bool} {a b : Parser} → Choice allow a b (Ok true) → Live a
+accepted (attempt (provisional d _) _) = grind only (d.1.0.1)
+accepted (attempt (commit d _ _) _) = grind only (d.1.0.1)
+
+pub assignment : {allow : Bool} {a b : Parser} → expr.Derive (assignment-in allow) a b (Ok tt) → Live a
+assignment (expr.bare-yield d _ _) = grind only (d.1.0)
+assignment (expr.yielded d _ _ _ _) = grind only (d.1.0)
+assignment (expr.lambda _ d) = accepted d
+assignment (expr.plain d _ _ _) = operators d.1
+assignment (expr.assign d _ _ _ _ _) = operators d.1
+assignment (expr.conditional d _ _ _ _ _) = operators d.0.1
+
+pub live : {full : Bool} {a b : Parser} → Run (seq full a b (Ok tt)) → Live a
+live {a = a} {b} (node (sequence.first _) calls) = assignment (project (calls (operand a b (Ok tt)) refl))
+live {a = a} (node (sequence.pair {b = p} _ _ _ _ _) calls) = live (calls (seq false a p (Ok tt)) (inl refl))
+live {a = a} {b} (node (sequence.done _ _) calls) = live (calls (seq false a b (Ok tt)) refl)

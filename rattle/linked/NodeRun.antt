@@ -1,0 +1,64 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌
+from ml.Base.Iter use Coded
+from ml.Proofs.Parser.KvBase use PairFnT
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.Repeat use Trace, Compare, Exit, begin, keep, stop
+from Rattle.seedbed_python.specs.RepeatStep use Program
+from RattleGenerated.Prelude use Ok, Some, List, length, ◌++◌, ◌∷◌, []
+from std.Path use subst, ◌≡◌
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) (rule : PairFnT A ⦃cT = a⦄) (P : Domain) where
+  abbrev Tail : ℕ → Domain
+  Tail zero xs old i d = Unit {0}
+  Tail (suc n) xs old i d = P xs old i d × ((mid : Parser) (h : rt.parser-Hit X) →
+      Model a f rule xs old mid i d (Ok (Some h)) → i < h.end → Tail n xs mid h.end d)
+
+  abbrev pub Remaining : Domain
+  Remaining xs old i d = (n : ℕ) → Tail n xs old i d
+
+mod _ (k : Program) (P : Domain) where
+  abbrev pub Input : Domain
+  Input = Remaining word_code project.tree-NodeId k.0 P
+
+  pub every : (xs : List ℕ) (d : ℕ) → ((s : Parser) (i : ℕ) → P xs s i d) →
+      (s : Parser) (i : ℕ) → Input xs s i d
+  every xs d cover s i zero = tt
+  every xs d cover s i (suc n) = (cover s i, λ mid h found more. every xs d cover mid h.end n)
+
+  abbrev Item : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+  Item = Claim word_code project.tree-NodeId k.0 P
+
+  mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+    abbrev pub Track : Parser → Seq → Type 0
+    Track mid q = Input xs old seed.end d → Trace k xs old d seed mid q × Input xs mid q.end d
+
+    pub begin_run : Track old seed
+    begin_run ready = (begin k xs old d seed, ready)
+
+    pub keep_run : (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) → Track mid q →
+        Item xs mid new q.end d found → (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
+        q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
+        Track new (record { items = items; end = h.end })
+    keep_run mid q new found track child h items ok more pushed room ready =
+        let a = track ready in
+        let call = child (a.1 1).0 in
+        (keep k xs old d seed mid q new found a.0 call h items ok more pushed room,
+         λ n. (a.1 (suc n)).1 new h (subst (Exact k.0 xs mid new q.end d) ok call) more)
+
+    abbrev pub Repeat : Parser → Answer → Type 0
+    Repeat new out = Input xs old seed.end d → Compare k xs old d seed new out
+
+    pub end_run : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
+        Track mid q → Item xs mid after q.end d found → new ≡ after →
+        ((v : NativeStep) × (found ≡ v) × Exit q v out) → Repeat new out
+    end_run new out mid q after found track child final exit ready =
+        let a = track ready in
+        stop k xs old d seed new out mid q after found a.0 (child (a.1 1).0) final exit

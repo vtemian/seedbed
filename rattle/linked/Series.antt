@@ -1,0 +1,221 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use Seen, choose, pick
+from RattleGenerated.Prelude use List, Result, Ok, Option, Some, None, ◌⊎◌, inl, inr
+from native.List use get_elem?-eq-none
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub capture : {A X : Type 0} (a : Coded A) (f : A → X) → (Count → Plan a f) → Plan a f
+capture a f g =
+    (λ src s p d. (g p).0 src s p d,
+     (λ xs old i d. (p : Count) → i ≡ count p → (g p).1 xs old i d),
+     (λ xs old new i d r. (p : Count) → i ≡ count p → (g p).2 xs old new i d r),
+     λ xs old new i d r h ready src s p b bytes same pos budget.
+        (g p).3 xs old new i d r (h p pos) (ready p pos) src s p b bytes same pos budget)
+
+abbrev Matches : Type 0 → Type 0
+Matches T = Maybe (model.seedbed_python-parser-Hit T)
+
+abbrev pub matches : {T : Type 0} → Coded T → Coded (Matches T)
+matches c = Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = c⦄⦄
+
+abbrev pub view : {T X : Type 0} → (T → X) → Matches T → Option (rt.parser-Hit X)
+view f = project.optional (project.parser-Hit f)
+
+abbrev Step : Type 0 → Type 0
+Step X = Result (Option (rt.parser-Hit X)) rt.error-ParseError
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) where
+  abbrev Rule : Type 0
+  Rule = PairFnT A ⦃cT = a⦄
+
+  abbrev Evidence : Type 1
+  Evidence = List ℕ → Parser → Parser → ℕ → ℕ → Step X → Type 0
+
+  abbrev pub give : Matches A → model.Parser → Run (matches a)
+  give x s =
+      let c = code (matches a) in
+      bind ⦃cα = c⦄ ⦃cβ = state_code c⦄ (returned ⦃cα = c⦄ (success x))
+          (λ v. returned ⦃cα = state_code c⦄ (v, s))
+
+  pub emit : (x : Matches A) (s : model.Parser) (new : Parser) (r : Step X) →
+      r ≡ Ok (view f x) → new ≡ project.parser-Parser s → Agrees (matches a) (view f) (give x s) r new
+  emit x s new r ok same =
+      let c = code (matches a) in
+      let v = Returned (Matches A) model.ParseError in
+      ((success x, s), bind_tc_ok v c (v × model.Parser) (state_code c) (success x)
+          (λ y. returned ⦃cα = state_code c⦄ (y, s)), λ i. (ok i, same i))
+
+  abbrev pub done : A → Plan a f
+  done x = (λ _ s p _. give (some record { value = x; end = p }) s, (λ _ _ _ _. Unit {0}),
+      (λ _ old new i _ r. (r ≡ Ok (Some record { value = f x; end = i })) × (new ≡ old)),
+      λ xs old new i d r h _ src s p b bytes same pos budget.
+          emit (some record { value = x; end = p }) s new r
+              (h.0 ∙ (λ j. Ok (Some record { value = f x; end = pos j }))) (h.1 ∙ same))
+
+  abbrev Miss : Parser → Parser → Step X → Type 0
+  Miss old new r = (r ≡ Ok None) × (new ≡ old)
+
+  mod _ (k : model.TokenKind) (g : Plan a f) where
+    abbrev seen : Parser → ℕ → Type 0
+    seen old i = Has old.tokens i (project.token-TokenKind k)
+
+    abbrev read : Rule
+    read src s p b =
+        let c = state_code (code (matches a)) in
+        choose c s p k (bind ⦃cα = index_code⦄ ⦃cβ = c⦄
+            (UScalar-add {ty = UScalarTy-Usize-con} p one) (λ q. g.0 src s q b)) (give none s)
+
+    abbrev Required : Domain
+    Required xs old i d = seen old i → g.1 xs old (i + 1) d
+
+    abbrev Cases : Evidence
+    Cases xs old new i d r = (seen old i × g.2 xs old new (i + 1) d r) ⊎ ((¬ seen old i) × Miss old new r)
+
+    pub prefix_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step X) →
+        Cases xs old new i d r → Claim a f read Required xs old new i d r
+    prefix_model xs old new i d r h ready src s p b bytes same pos budget =
+        let c = state_code (code (matches a)) in
+        let child = λ (q : Count). g.0 src s q b in
+        let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) child in
+        let at : seen old i ≡ Seen s p k = λ j. seen (same j) (pos j) in
+        pick c s p k yes (give none s) (update (result (view f) project.error-ParseError)) (r, new)
+            (λ t. elim h [
+              | inl ok ↦
+                  let q = consume s p k t in
+                  let z = g.3 xs old new (i + 1) d r ok.1 (ready ok.0) src s q.0 b
+                      bytes same (ap (λ n. n + 1) pos ∙ q.2) budget in
+                  (z.0, follow index_code c _ q.0 child _ q.1 z.1, z.2)
+              | inr absent ↦ absurd (absent.0 (subst (λ X. X) (sym at) t))
+            ])
+            (λ missing. elim h [
+              | inl ok ↦ absurd (missing (subst (λ X. X) at ok.0))
+              | inr absent ↦ emit none s new r absent.1.0 (absent.1.1 ∙ same)
+            ])
+
+    abbrev pub prefix : Plan a f
+    prefix = (read, Required, Cases, prefix_model)
+
+  mod _ (t u : model.TokenKind) (g : Plan a f) where
+    abbrev Both : Parser → ℕ → Type 0
+    Both s i = Has s.tokens i (project.token-TokenKind t) × Has s.tokens (i + 1) (project.token-TokenKind u)
+
+    abbrev read_pair : Rule
+    read_pair src s p d =
+        let c = state_code (code (matches a)) in
+        let child = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two)
+            (λ e. g.0 src s e d) in
+        choose c s p t
+            (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+                (λ q. choose c s q u child (give none s))) (give none s)
+
+    abbrev PairNeed : Domain
+    PairNeed xs old i d = Both old i → g.1 xs old (i + 2) d
+
+    abbrev PairCalls : Evidence
+    PairCalls xs old new i d r = (Both old i → g.2 xs old new (i + 2) d r) × (¬ Both old i → Miss old new r)
+
+    pub pair_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step X) →
+        PairCalls xs old new i d r → Claim a f read_pair PairNeed xs old new i d r
+    pair_model xs old new i d r h ready src s p b bytes same pos budget =
+        let c = state_code (code (matches a)) in
+        let child = λ (e : Count). g.0 src s e b in
+        let body = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two) child in
+        let test = λ (q : Count). choose c s q u body (give none s) in
+        let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) test in
+        let no = λ (bad : ¬ Both old i). let z = h.1 bad in emit none s new r z.0 (z.1 ∙ same) in
+        let output = update (result (view f) project.error-ParseError) in
+        pick c s p t yes (give none s) output (r, new)
+            (λ first.
+              let j = consume s p t first in
+              let z = pick c s j.0 u body (give none s) output (r, new)
+                  (λ second.
+                    let e = offset s p two (grind only (j.2, get_elem?-eq-none, second)) in
+                    let at : Both old i = grind only (same, pos, first, j.2, second) in
+                    let q = g.3 xs old new (i + 2) d r (h.0 at) (ready at)
+                        src s e.0 b bytes same (ap (λ n. n + 2) pos ∙ e.2) budget in
+                    (q.0, follow index_code c _ e.0 child _ e.1 q.1, q.2))
+                  (λ bad. no (λ ok. bad (grind only (ok.1, j.2, same, pos)))) in
+              (z.0, follow index_code c _ j.0 test _ j.1 z.1, z.2))
+            (λ bad. no (λ ok. bad (grind only (ok.0, same, pos))))
+
+    abbrev pub paired : Plan a f
+    paired = (read_pair, PairNeed, PairCalls, pair_model)
+
+  mod _ {B Y : Type 0} (b : Coded B) (v : B → Y) (g : Plan b v) (k : B → Plan a f) where
+    abbrev resume : Bytes → Count → Matches B → model.Parser → Run (matches a)
+    resume src d x s = elim x [
+      | none ↦ give none s
+      | some z ↦ (k z.value).0 src s z.end d
+    ]
+
+    abbrev sequence : Rule
+    sequence src s p d = attempt (matches b) (matches a) (resume src d) (g.0 src s p d)
+
+    abbrev Need : Domain
+    Need xs old i d = g.1 xs old i d × ((mid : Parser) (h : rt.parser-Hit Y) →
+        Model b v g.0 xs old mid i d (Ok (Some h)) → (x : B) → h.value ≡ v x → (k x).1 xs mid h.end d)
+
+    abbrev After : List ℕ → Parser → Parser → ℕ → Step X → Option (rt.parser-Hit Y) → Type 0
+    After xs mid new d r None = Miss mid new r
+    After xs mid new d r (Some z) = (x : B) → z.value ≡ v x → (k x).2 xs mid new z.end d r
+
+    abbrev Calls : Evidence
+    Calls xs old new i d r = (mid : Parser) × (w : Step Y) × g.2 xs old mid i d w ×
+        Outcome mid new r (After xs mid new d r) w
+
+    abbrev Next : List ℕ → Parser → Parser → ℕ → Step X → Option (rt.parser-Hit Y) → Type 0
+    Next xs mid new d r None = Miss mid new r
+    Next xs mid new d r (Some z) = (x : B) → z.value ≡ v x → Model a f (k x).0 xs mid new z.end d r
+
+    next : (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Step X) (src : Bytes) (n : Count) →
+        xs ≡ source src → d ≡ count n → (x : Matches B) (s : model.Parser) → mid ≡ project.parser-Parser s →
+        Next xs mid new d r (view v x) → Agrees (matches a) (view f) (resume src n x s) r new
+    next xs mid new d r src n bytes budget none s same h = emit none s new r h.0 (h.1 ∙ same)
+    next xs mid new d r src n bytes budget (some z) s same h =
+        h z.value refl src s z.end n bytes same refl budget
+
+    pub sequence_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step X) →
+        Calls xs old new i d r → Claim a f sequence Need xs old new i d r
+    sequence_model xs old new i d r c ready src s p n bytes same pos budget =
+        let first = g.3 xs old c.0 i d c.1 c.2 ready.0 in
+        let Q = Next xs c.0 new d r in
+        let paths : Outcome c.0 new r Q c.1 = elim c.3 [
+          | inl bad ↦ inl bad
+          | inr ok ↦ inr (elim ok [
+              | inl missed ↦ inl missed
+              | inr hit ↦ inr (hit.0, hit.1, λ x eq.
+                  let call = subst (Model b v g.0 xs old c.0 i d) hit.1 first in
+                  (k x).3 xs c.0 new hit.0.end d r (hit.2 x eq) (ready.1 c.0 hit.0 call x eq))
+            ])
+        ] in
+        chain (matches b) (matches a) (resume src n) (view v) (view f) c.0 new r Q (g.0 src s p n)
+            c.1 (first src s p n bytes same pos budget) (passed c.0 new r Q c.1 paths)
+            (next xs c.0 new d r src n bytes budget)
+
+    abbrev pub followed : Plan a f
+    followed = (sequence, Need, Calls, sequence_model)

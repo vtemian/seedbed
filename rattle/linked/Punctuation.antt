@@ -1,0 +1,83 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.NatLaws use Nat-ble_native, Nat-beq_native
+from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
+from ml.Init.Prelude use List-nil-con as nil, List-cons-con as cons
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length
+from ml.Proofs.Lexical.LineMoves use starts_number_eq
+from ml.Proofs.Lexical.NumberModel use dec-digit
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use starts_number, starts-name, lex-name, lex-operator
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, Lexer
+from ml.Spec.Lexical.Tokens use Spec-starts_number
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, initial_model, Matches
+from Rattle.seedbed_python.specs.Comments use byte_code, project_bytes as view
+from Rattle.seedbed_python.specs.Computation use advance, complete
+from Rattle.seedbed_python.specs.Dispatch use route, ascii, test, other, identifier, dot, number
+from Rattle.seedbed_python.specs.LexerTry use check
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.Numbers use starts
+from Rattle.seedbed_python.specs.Runs use both, union
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Spelling use Bytes as Text, suffix, tail
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, index_code
+from Rattle.seedbed_python.specs.TokenErrors use code as result_code
+from RattleGenerated.Prelude use List, cond, eqb, leb, length, ◌||◌, ◌&&◌, ◌⊎◌, inl, inr
+from native.List use get_or-drop
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub symbol : ℕ → Bool
+symbol n = cond (eqb n 35 || eqb n 10 || eqb n 13 || leb 128 n ||
+    ascii n || is_ascii_digit n || eqb n 34 || eqb n 39) false true
+
+abbrev pub Punct : List ℕ → ℕ → ℕ → Type 0
+Punct xs i n = (symbol n ≡ true) × ((eqb n 46 && starts xs i) ≡ false)
+
+digit : (n : ℕ) → is_ascii_digit n ≡ dec-digit n
+unfolding Nat-bitwise
+digit n = both (sym (Nat-ble_native 48 n)) (sym (Nat-ble_native n 57))
+
+lead : (w : Text) → starts (view w) 0 ≡ Spec-starts_number w
+lead nil = refl
+lead (cons x nil) = union (digit x) (both (sym (Nat-beq_native x 46)) refl)
+lead (cons x (cons y ys)) = union (digit x) (both (sym (Nat-beq_native x 46)) (digit y))
+
+pub numeric : (xs : List ℕ) (i : ℕ) (src : Bytes) (s : Lexer) → i < length xs →
+    xs ≡ source src → i ≡ count s.pos → starts_number src s.pos ≡ done (starts xs i)
+numeric xs i src s inside same pos =
+    let t = spec_src src in
+    let k = count s.pos in
+    let w = suffix t k in
+    let len = size (λ n. n) t ∙ spec_src-length src in
+    let fit : k < Slice-length ⦃cα = byte_code⦄ src = grind only (inside, len, same, pos) in
+    let a = complete Bool-coded (starts_number src s.pos) (λ b. Eqᵖ Bool b (Spec-starts_number w))
+        (starts_number_eq src s.pos (record { out = to_lt k _ fit })) in
+    let eq : starts xs i ≡ starts (view w) 0 =
+        grind only (same, pos, tail t k, get_or-drop k (source src) 0 0, get_or-drop k (source src) 1 0) in
+    a.1 ∙ ap done (≡ᵖ_elim Bool Bool-coded a.0 (Spec-starts_number w) a.2 ∙ sym (eq ∙ lead w))
+
+pub select : (xs : List ℕ) (i n : ℕ) (src : Bytes) (s : Lexer) (x : Byte) → i < length xs →
+    xs ≡ source src → i ≡ count s.pos → n ≡ byte x → Punct xs i n → route src s x ≡ lex-operator src s
+unfolding Matches
+select xs i n src s x inside same pos value h =
+    let cases : (n ≡ 46) ⊎ (¬ (n ≡ 46)) = grind in
+    elim cases [
+      | inl point ↦
+          let eq : route src s x ≡ dot src s = grind only (value, point) in
+          let take = λ (b : Bool). test b (number src s) (lex-operator src s) in
+          let plain : starts xs i ≡ false = grind only (point, h.1) in
+          eq ∙ advance Bool-coded code _ false take (numeric xs i src s inside same pos ∙ ap done plain)
+      | inr skip ↦
+          let eq : route src s x ≡ other src s x = grind only (value, h.0, skip) in
+          let a = initial_model n false (grind only h.0) (grind only h.0) x value in
+          let read = bind ⦃cα = result_code index_code⦄ ⦃cβ = code⦄ (lex-name src s.pos)
+              (check index_code s (identifier src s)) in
+          let take = λ (b : Bool). test b read (lex-operator src s) in
+          eq ∙ advance Bool-coded code (starts-name x) a.0 take a.1 ∙ ap take (sym a.2)
+    ]

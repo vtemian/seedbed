@@ -1,0 +1,99 @@
+from RattleGenerated.Prelude use ℕ, Ok, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, last
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.ChoiceRules as branches
+use Rattle.seedbed_typescript.specs.VariableRules as variables
+use Rattle.seedbed_typescript.specs.DispatchRules as dispatches
+use Rattle.seedbed_typescript.specs.StatementEntry as stmts
+use Rattle.seedbed_typescript.specs.TypeEntry as types
+use Rattle.seedbed_typescript.specs.Roots as roots
+use Rattle.seedbed_typescript.specs.MemberFields as members
+use Rattle.seedbed_typescript.specs.ObjectFields as objects
+use Rattle.seedbed_typescript.specs.TypeBodyFields as bodies
+
+pub statement : (cap k : ℕ) → ts.Statement k ↔ (stmts.Statement cap k ⊎ (k ≡ 283))
+statement cap k = grind
+
+pub expression : (k : ℕ) →
+    ts.Expression k ↔ (roots.Expression k ⊎ (k ≡ 231) ⊎ (k ≡ 233) ⊎ (k ≡ 283))
+expression k = grind
+
+pub left : (k : ℕ) → ts.Left k ↔ (roots.Left k ⊎ roots.Jsx k ⊎ (k ≡ 283))
+left k = grind
+
+pub unary : (k : ℕ) → ts.Unary k ↔ (roots.Unary k ⊎ (k ≡ 283))
+unary k = grind
+
+pub member : (cap k : ℕ) → ts.ClassElement k ↔ members.Kind cap k
+member cap k = grind
+
+pub property : (cap k : ℕ) → ts.ObjectElement k ↔ objects.Kind cap k
+property cap k = grind
+
+pub signature : (cap k : ℕ) → ts.TypeElement k ↔ bodies.Kind cap k
+signature cap k = grind
+
+abbrev pub ExtraType : ℕ → Type 0
+ExtraType k = (k ≡ 141) ⊎ (k ≡ 203) ⊎ (k ≡ 205) ⊎ (k ≡ 234) ⊎ (k ≡ 317) ⊎ (k ≡ 319)
+
+pub type-node : (cap k : ℕ) → ts.TypeNode k ↔ (types.TupleItem cap k ⊎ ExtraType k)
+type-node cap k = grind
+
+pub explicit : (cap : ℕ) (p : Parser) → ts.Explicit p.token.kind ↔
+    (branches.Fixed cap p.token.kind ⊎ branches.AlwaysDecl cap p.token.kind ⊎
+        branches.ContextualDecl cap p.token.kind ⊎ variables.Head cap p ⊎
+        (p.token.kind ≡ 102) ⊎ (p.token.kind ≡ 85) ⊎ (p.token.kind ≡ 98))
+explicit cap p = grind
+
+pub direct : (cap k root : ℕ) → ts.Direct k root ↔ (branches.Fixed cap k × stmts.Lead cap k root)
+direct cap k root = grind
+
+pub primary : (k root : ℕ) → ts.Primary k root ↔ (ts.PrimaryToken k × roots.LeadAt k root)
+primary k root = grind
+
+abbrev pub PrimaryDispatch : Parser → Parser → Step → Type 0
+PrimaryDispatch a b r =
+    r ≡ Ok tt → ts.PrimaryToken a.token.kind → ts.Primary a.token.kind (last b).kind
+
+pub primary-dispatch : (a b : Parser) (r : Step) →
+    (r ≡ Ok tt → roots.Lead a b) → PrimaryDispatch a b r
+primary-dispatch a b _ form ok tok =
+    (primary a.token.kind (last b).kind).1 (tok, form ok)
+
+pub non-array : (cap k root : ℕ) → ts.NonArray k root ↔ (ts.NonArrayToken k × types.Lead cap k root)
+non-array cap k root = grind
+
+abbrev pub NonArrayDispatch : Parser → Parser → Step → Type 0
+NonArrayDispatch a b r =
+    r ≡ Ok tt → ts.NonArrayToken a.token.kind → ts.NonArray a.token.kind (last b).kind
+
+pub non-array-dispatch : (a b : Parser) (r : Step) →
+    (r ≡ Ok tt → types.Lead 256 a.token.kind (last b).kind) → NonArrayDispatch a b r
+non-array-dispatch a b _ form ok tok =
+    (non-array 256 a.token.kind (last b).kind).1 (tok, form ok)
+
+pub missing : (cap : ℕ) (p : Parser) →
+    dispatches.NoDeclaration cap p ↔ ¬ (ts.DeclarationToken p.token.kind)
+missing cap p = grind
+
+abbrev pub Declares : ℕ → Parser → ℕ → Type 0
+Declares cap p root =
+    let k = p.token.kind in
+    (variables.Head cap p × root ≡ 244) ⊎ (k ≡ 100 × root ≡ 263) ⊎ (k ≡ 86 × root ≡ 264) ⊎
+    (k ≡ 120 × root ≡ 265) ⊎ (k ≡ 156 × root ≡ 266) ⊎ (k ≡ 94 × root ≡ 267) ⊎
+    ((dispatches.ModuleKeyword cap k ⊎ k ≡ 162) × root ≡ 268) ⊎
+    (k ≡ 102 × stmts.Import cap root) ⊎ (k ≡ 95 × stmts.Export cap root)
+
+pub declaration : (cap : ℕ) (p : Parser) (root : ℕ) →
+    ts.Declaration p.token.kind root ↔ Declares cap p root
+declaration cap p root = grind
+
+abbrev pub Dispatch : Parser → Parser → Step → Type 0
+Dispatch a b r =
+    r ≡ Ok tt → branches.Fixed 256 a.token.kind →
+    ts.Explicit a.token.kind × ts.Direct a.token.kind (last b).kind
+
+pub dispatch : (a b : Parser) (r : Step) → (r ≡ Ok tt → stmts.Produces 256 a b) → Dispatch a b r
+dispatch a b r produced ok fixed =
+    ((explicit 256 a).1 (grind only (fixed)), (direct 256 a.token.kind (last b).kind).1 (fixed, (produced ok).2))

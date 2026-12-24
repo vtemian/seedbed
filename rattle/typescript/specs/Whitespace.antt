@@ -1,0 +1,87 @@
+from RattleGenerated.Prelude use List, ℕ, length, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Identifier use Decoded, ascii
+from Rattle.seedbed_typescript.specs.Lexeme use
+    Space, Spaces, Wide, narrow, wide, next-line, ascii-end, unicode-end
+from Rattle.seedbed_typescript.specs.Ascii use End, space
+use Rattle.seedbed_typescript.specs.Ascii as bytes
+use Rattle.seedbed_typescript.specs.Utf8 as utf8
+use Rattle.seedbed_typescript.specs.Maximal as max
+
+abbrev Step : List ℕ → ℕ → ℕ → ℕ → Type 0
+Step s start i j = (c w : ℕ) × i < length s × Decoded s i c w × Wide c ×
+    ¬ (i ≡ start × c ≡ 133) × End space s (i + w) j
+
+abbrev Halt : List ℕ → ℕ → Type 0
+Halt s i = (i < length s → get_or s i 0 < 128) ⊎ ((c w : ℕ) × Decoded s i c w × ¬ (Wide c))
+
+abbrev Path : List ℕ → ℕ → ℕ → ℕ → Type 0
+Path s start = max.Path (Step s start) (Halt s)
+
+advance : {s : List ℕ} {start : ℕ} → (i j k : ℕ) → Step s start i j → Step s start i k → j ≡ k
+advance {s} i j k a b =
+    let same = utf8.unique a.3 b.3 in
+    let tail : End space s (i + a.1) k = grind only (same.1, b.6) in
+    bytes.unique {test = space} a.6 tail
+
+high : {s : List ℕ} {i c w : ℕ} → Decoded s i c w → Wide c → 128 ≤ get_or s i 0
+high {s} {i} d wide-space =
+    let bad : get_or s i 0 < 128 → ⊥ = λ low.
+        let first : Decoded s i (get_or s i 0) 1 = ascii (grind) low in
+        grind only (utf8.unique d first, wide-space, low) in
+    grind only (bad)
+
+stop : {s : List ℕ} {i c w : ℕ} → i < length s → Decoded s i c w → Wide c → Halt s i → ⊥
+stop lt d h (inl small) = grind only (high d h, small lt)
+stop _ d h (inr last) = last.3 (grind only (utf8.unique d last.2, h))
+
+abbrev Ordinary : List ℕ → ℕ → ℕ → Type 0
+Ordinary s start last = (i : ℕ) × End space s start i × Path s start last i
+
+rewind : {s : List ℕ} {start i last : ℕ} → Spaces s start i → Path s start last i → Ordinary s start last
+rewind {i = i} (narrow d) tail = (i, d, tail)
+rewind (wide {c = c} {w} pre lt d h regular run) tail =
+    rewind pre (max.more (c, w, lt, d, h, regular, run) tail)
+
+abbrev First : List ℕ → ℕ → ℕ → Type 0
+First s start last = (w : ℕ) × start < length s × Decoded s start 133 w × last ≡ start + w
+
+abbrev View : List ℕ → ℕ → ℕ → Type 0
+View s start last = First s start last ⊎ Ordinary s start last
+
+view : {s : List ℕ} {start last : ℕ} → Space s start last → View s start last
+view (next-line {w} lt d) = inl (w, lt, d, grind)
+view (ascii-end pre small) = inr (rewind pre (max.done (inl small)))
+view (unicode-end {c = c} {w} pre _ _ d h) = inr (rewind pre (max.done (inr (c, w, d, h))))
+
+initial : {s : List ℕ} {start x y : ℕ} → First s start x → Path s start y start → ⊥
+initial first (max.done h) = stop first.1 first.2 (grind) h
+initial first (max.more d _) = d.5 (grind only (utf8.unique d.3 first.2))
+
+exclusive : {s : List ℕ} {start x y : ℕ} → First s start x → Ordinary s start y → ⊥
+exclusive {s} {start} {y = y} first other =
+    let first-byte = high first.2 (grind) in
+    let same : start ≡ other.0 = grind only (first-byte, other.1.0.0, other.1.0.2 start (grind)) in
+    initial first (rw (← same) at other.2)
+
+pub unique : {s : List ℕ} {start x y : ℕ} → Space s start x → Space s start y → x ≡ y
+unique {s} {start} a b =
+    elim (view a) [
+      | inl first ↦ elim (view b) [
+          | inl other ↦ grind only (first.3, other.3, utf8.unique first.2 other.2)
+          | inr d ↦ absurd (exclusive first d)
+        ]
+      | inr left ↦ elim (view b) [
+          | inl first ↦ absurd (exclusive first left)
+          | inr right ↦
+              let same = bytes.unique {test = space} left.1 right.1 in
+              max.unique {step = Step s start} {halt = Halt s} advance (λ i j h d. stop d.2 d.3 d.4 h)
+                  left.2 (rw same right.2)
+        ]
+    ]
+
+abbrev pub Exact : List ℕ → ℕ → ℕ → Type 0
+Exact s start x = Space s start x × ((y : ℕ) → Space s start y → x ≡ y)
+
+pub exact : {s : List ℕ} {start x : ℕ} → Space s start x → Exact s start x
+exact d = (d, λ _ other. unique d other)

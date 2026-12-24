@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use
+    List, ℕ, [], ◌∷◌, length, refl, ◌++◌, ◌<◌, ◌≤◌, ◌≡◌
+from std.List use append-nil, append_assoc
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Lexeme use Raw, Trail, begin, next
+use Rattle.seedbed_typescript.specs.RawProof as raw
+
+pub data Walk (s : List ℕ) (stop : ℕ) : ℕ → List Token → Type 0 where
+    done : Walk s stop stop []
+    item : {i : ℕ} {t : Token} {rest : List Token} → Raw s i t → i < length s →
+        Walk s stop t.end rest → Walk s stop i (t ∷ rest)
+
+rewind : {s : List ℕ} {stop i : ℕ} {pre rest : List Token} →
+    Trail s pre i → Walk s stop i rest → Walk s stop 0 (pre ++ rest)
+rewind begin tail = tail
+rewind {rest = rest} (next {ts} {t = t} pre d lt) tail =
+    rw (append_assoc ts [ t ] rest) (rewind pre (item d lt tail))
+
+pub forward : {s : List ℕ} {i : ℕ} {ts : List Token} → Trail s ts i → Walk s i 0 ts
+forward {ts = ts} pre = rw (← append-nil ts) (rewind pre done)
+
+room : {s : List ℕ} {stop i : ℕ} {ts : List Token} →
+    Walk s stop i ts → i ≤ stop × (i ≡ stop → ts ≡ [])
+room done = (grind, λ _. refl)
+room (item d lt tail) = grind only ((d.2 lt).0, (room tail).0)
+
+cut : {s : List ℕ} {stop end i : ℕ} {pre ts : List Token} →
+    Walk s stop i pre → Walk s end i ts → stop ≤ end →
+    (rest : List Token) × ts ≡ pre ++ rest × Walk s end stop rest
+cut {ts = ts} done full _ = (ts, refl, full)
+cut (item d lt tail) done le = absurd (grind only (le, (d.2 lt).0, (room tail).0))
+cut (item a _ x) (item {rest = rest} b _ y) le =
+    let same = raw.unique a b in
+    let parts = cut {ts = rest} x (rw same y) le in
+    (parts.0, grind only (same, parts.1), parts.2)
+
+pub split : {s : List ℕ} {i j : ℕ} {pre ts : List Token} →
+    Trail s pre i → Trail s ts j → i ≤ j →
+    (rest : List Token) × ts ≡ pre ++ rest × Walk s j i rest
+split a b le = cut (forward a) (forward b) le
+
+pub unique : {s : List ℕ} {i : ℕ} {xs ys : List Token} → Trail s xs i → Trail s ys i → xs ≡ ys
+unique {xs = xs} a b =
+    let parts = split a b (grind) in
+    grind only (parts.1, (room parts.2).1 refl, append-nil xs)
+
+abbrev pub eof : ℕ → Token
+eof n = record { kind = 1; start = n; end = n; code = 0; offset = 0 }
+
+abbrev pub Tokens : List ℕ → List Token → Type 0
+Tokens s ts = (xs : List Token) × Trail s xs (length s) × ts ≡ xs ++ [ eof (length s) ]
+
+abbrev pub Exact : List ℕ → List Token → Type 0
+Exact s ts = Tokens s ts × ((ys : List Token) → Tokens s ys → ts ≡ ys)
+
+pub exact : {s : List ℕ} {ts : List Token} → Tokens s ts → Exact s ts
+exact a = (a, λ _ b. grind only (unique a.1 b.1, a.2, b.2))

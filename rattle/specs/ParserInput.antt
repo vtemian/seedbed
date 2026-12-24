@@ -1,0 +1,179 @@
+from Prim.Native.Nat use min, suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
+from Rattle.seedbed_python.types use
+    error-ParseError as ParseError, InvalidSyntax, TooLarge, parser-Parser as Parser,
+    text-TextRange as TextRange, token-Token as Token, token-TokenKind as TokenKind,
+    Comment, NonLogicalNewline, ByteOrderMark, EndOfFile, Name, Newline, Indent, Dedent
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, Result, Ok, Err, true, false, cond, length, refl,
+    ℕ, ◌+◌, ◌-◌, ◌≡◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_python.specs.Memo use Initial, Valid, initial_valid
+from native.List use get_elem?, get_elem?-eq-get_or, get_or-append_right, length-append, take
+from std.List use [], ◌∷◌, ◌++◌, append-nil, filter_map, filter_map-append, filter_map-cons-some, filter_map-cons-none
+from std.Path use ap, ◌∙◌
+from std.Logic use ◌↔◌
+
+abbrev pub significant : TokenKind → Bool
+significant Comment = false
+significant NonLogicalNewline = false
+significant ByteOrderMark = false
+significant _ = true
+
+abbrev pub select : Token → Option Token
+select t = cond (significant t.kind) (Some t) None
+
+abbrev pub filtered : List Token → List Token
+filtered xs = filter_map select xs
+
+abbrev pub Has : List Token → ℕ → TokenKind → Type 0
+Has xs i kind = elim (get_elem? xs i) [
+  | Some t ↦ t.kind ≡ kind
+  | None ↦ ⊥
+]
+
+abbrev pub Ends : List Token → Type 0
+Ends xs = Has xs (length xs - 1) EndOfFile
+
+abbrev pub layout : TokenKind → Bool
+layout EndOfFile = true
+layout Newline = true
+layout Indent = true
+layout Dedent = true
+layout _ = false
+
+unfoldable pub loopIdx : List Token → ℕ → ℕ
+loopIdx xs zero = 0
+loopIdx xs (suc zero) = 1
+loopIdx xs (suc (suc i)) = elim (get_elem? xs (suc i)) [
+  | Some t ↦ cond (layout t.kind) (loopIdx xs (suc i)) (suc (suc i))
+  | None ↦ loopIdx xs (suc i)
+]
+
+abbrev pub begin : List Token → ℕ → ℕ
+begin xs pos = elim (get_elem? xs pos) [
+  | Some t ↦ t.range.start
+  | None ↦ 0
+]
+
+abbrev pub stop : List Token → ℕ → ℕ
+stop xs end = elim (get_elem? xs (end - 1)) [
+  | Some t ↦ t.range.end
+  | None ↦ 0
+]
+
+abbrev pub Solid : List Token → ℕ → ℕ → ℕ → Type 0
+Solid xs start end result =
+    let i = loopIdx xs (min end (length xs)) in
+    (i ≡ 0 → result ≡ begin xs start) × (0 < i → result ≡ stop xs i)
+
+abbrev pub EndOffset : List Token → ℕ → ℕ → ℕ → Type 0
+EndOffset xs start end result =
+    let direct = start < end × end ≤ length xs in
+    (direct → result ≡ stop xs end) × (¬ direct → Solid xs start end result)
+
+abbrev pub SamePrefix : List ℕ → ℕ → List ℕ → ℕ → Type 0
+SamePrefix source start word n =
+    (i : ℕ) → i < n → get_elem? source (start + i) ≡ get_elem? word i
+
+abbrev pub SameText : List ℕ → TextRange → List ℕ → Type 0
+SameText source range word =
+    range.start ≤ range.end × range.end ≤ length source ×
+    (range.end - range.start ≡ length word) × SamePrefix source range.start word (length word)
+
+abbrev pub SoftKeyword : List ℕ → List Token → ℕ → List ℕ → Type 0
+SoftKeyword source tokens pos word = elim (get_elem? tokens pos) [
+  | Some t ↦ (t.kind ≡ Name) × SameText source t.range word
+  | None ↦ ⊥
+]
+
+abbrev pub Ready : List Token → Type 0
+Ready xs = length (filtered xs) ≤ 1431655765 × Ends (filtered xs)
+
+abbrev pub Rejected : List Token → ParseError → Type 0
+Rejected xs e =
+    let n = length (filtered xs) in
+    (1431655765 < n → e ≡ TooLarge) ×
+    (n ≤ 1431655765 → ¬ Ends (filtered xs) × (e ≡ InvalidSyntax 0))
+
+abbrev pub Started : List Token → Parser → Type 0
+Started xs state =
+    Ready xs × (state.tokens ≡ filtered xs) × Initial (length state.tokens) state.memo ×
+    (state.arena ≡ record {
+        nodes = []; lists = []; identifiers = []; optional_lists = []; cmp_operators = [];
+        root = record { field-0 = 0 }
+    })
+
+pub started_valid : (xs : List Token) (state : Parser) → Started xs state → Valid state.memo
+started_valid xs state started = initial_valid (length state.tokens) state.memo (grind) started.2
+
+abbrev pub Entry : {A : Type 0} → List Token → Result A ParseError → Type 0
+Entry xs result = elim result [
+  | Ok _ ↦ Ready xs
+  | Err e ↦ ¬ Ready xs → Rejected xs e
+]
+
+abbrev pub Significant : TokenKind → Type 0
+Significant k = ¬ (k ≡ Comment) × ¬ (k ≡ NonLogicalNewline) × ¬ (k ≡ ByteOrderMark)
+
+pub significant_iff : (k : TokenKind) → (significant k ≡ true) ↔ Significant k
+significant_iff Comment = grind
+significant_iff NonLogicalNewline = grind
+significant_iff ByteOrderMark = grind
+significant_iff _ = grind
+
+pub start : filtered [] ≡ []
+unfolding filter_map
+start = refl
+
+pub kept : (xs : List Token) (i : ℕ) (t : Token) → get_elem? xs i ≡ Some t →
+    significant t.kind ≡ true → filtered (take (i + 1) xs) ≡ filtered (take i xs) ++ [ t ]
+kept xs i t found keep =
+    let front = take i xs in
+    ap filtered (take_next xs i found) ∙ filter_map-append select front [ t ] ∙
+      ap (λ rest. filtered front ++ rest)
+        (filter_map-cons-some select t [] {b = t} (ap (λ (b : Bool). cond b (Some t) None) keep) ∙
+          ap (λ rest. t ∷ rest) start)
+
+pub skipped : (xs : List Token) (i : ℕ) (t : Token) → get_elem? xs i ≡ Some t →
+    significant t.kind ≡ false → filtered (take (i + 1) xs) ≡ filtered (take i xs)
+skipped xs i t found skip =
+    let front = take i xs in
+    ap filtered (take_next xs i found) ∙ filter_map-append select front [ t ] ∙
+      ap (λ rest. filtered front ++ rest)
+        (filter_map-cons-none select t [] (ap (λ (b : Bool). cond b (Some t) None) skip) ∙ start) ∙
+      append-nil (filtered front)
+
+abbrev pub eof : ℕ → Token
+eof end = record { kind = EndOfFile; range = record { start = end; end = end } }
+
+abbrev pub Completed : List Token → ℕ → Type 0
+Completed xs end = (prefix : List Token) × (xs ≡ prefix ++ [ eof end ])
+
+pub filtered_eof : (xs : List Token) (end : ℕ) →
+    filtered (xs ++ [ eof end ]) ≡ filtered xs ++ [ eof end ]
+filtered_eof xs end =
+    let t = eof end in
+    filter_map-append select xs [ t ] ∙
+      ap (λ rest. filtered xs ++ rest)
+        (filter_map-cons-some select t [] {b = t} refl ∙ ap (λ rest. t ∷ rest) start)
+
+pub completed_end : (xs : List Token) (end : ℕ) → Completed xs end →
+    get_elem? (filtered xs) (length (filtered xs) - 1) ≡ Some (eof end)
+completed_end xs end done =
+    let t = eof end in
+    let ys = filtered done.0 in
+    let same = ap filtered done.1 ∙ filtered_eof done.0 end in
+    let size = length-append ys [ t ] in
+    let last = get_or-append_right ys [ t ] t (length ys) (grind) in
+    grind only (same, size, last, get_elem?-eq-get_or (ys ++ [ t ]) t)
+
+pub completed_ready : (xs : List Token) (end : ℕ) → Completed xs end →
+    length (filtered xs) ≤ 1431655765 → Ready xs
+completed_ready xs end done room = (room, grind only (completed_end xs end done))
+
+abbrev pub Prepared : List Token → ℕ → Result Parser ParseError → Type 0
+Prepared xs end result = elim result [
+  | Ok state ↦ Valid state.memo ×
+      (get_elem? state.tokens (length state.tokens - 1) ≡ Some (eof end))
+  | Err e ↦ 1431655765 < length (filtered xs) × (e ≡ TooLarge)
+]

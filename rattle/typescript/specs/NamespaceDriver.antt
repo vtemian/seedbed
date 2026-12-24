@@ -1,0 +1,111 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod NamespaceDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, enter, Semicolon, Expect
+from Rattle.seedbed_typescript.specs.NamespaceRules cap use
+    External, ModuleName, ModuleHeading, module-name, dotted, ambient-end
+from Rattle.seedbed_typescript.specs.NamespaceBlock cap use Answer
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, namespace-body
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+from Rattle.seedbed_typescript.specs.MovementDriver use skip, emit
+from Rattle.seedbed_typescript.specs.Cursor use consumes
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed, descend, smaller
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.NamespaceBlock cap as body
+
+abbrev pub Kind : ℕ → Parser → Type 0
+Kind k a = (k ≡ 25) ⊎ (k ≡ 144) ⊎ (k ≡ 145) ⊎ (k ≡ 162 × a.token.kind ≡ 162)
+
+abbrev Name : ℕ → Parser → Parser → Parser → Step → Type 0
+Name k a _ b r = ModuleName k a b r
+
+head : (k : ℕ) (a : Parser) → Kind k a → Ready cap 1 a → token.Answer cap (Name k a) (enter a)
+head k a kind cur =
+    let room = descend {p = a} cur (grind only (cur.1)) in
+    let cases : (k ≡ 25) ⊎ External k a ⊎ (¬ (k ≡ 25) × ¬ (External k a)) = grind only (room) in
+    elim cases [
+      | inl dot ↦
+          let d = token.name cap (enter a) cur.0 in
+          (d.0, d.1, (room, kind, λ _. d.2, λ ext. absurd (grind only (dot, ext.0)), λ h. absurd (h dot)), d.3)
+      | inr (inl ext) ↦
+          let p = emit 11 (enter a) in
+          (p.0, Ok tt, (room, kind, λ h. absurd (grind only (h, ext.0)), λ _. (p.1, refl), λ _ h. absurd (h ext)),
+              (frame.emit cap 11 (enter a) p.0 cur.0 p.1).0)
+      | inr (inr plain) ↦
+          let d = token.context cap (enter a) cur.0 in
+          (d.0, d.1, (room, kind, λ h. absurd (plain.0 h), λ h. absurd (plain.1 h), λ _ _. d.2), d.3)
+    ]
+
+ambient : (m : Mark) (k : ℕ) (a p : Parser) → ModuleHeading k a true p → ¬ (p.token.kind ≡ 19) →
+    Ready cap 1 a → Done cap (enter a) p (Ok tt) → Answer m k a
+ambient m k a p heading plain cur pre =
+    token.bind p Semicolon (token.semi cap p (frame.state (enter a) p cur.0 pre))
+        (λ b e bad done.
+            let out = frame.nested cap a b (Err e) heading.0.0 (frame.compose (enter a) p b pre done) in
+            (b, Err e, node (ambient-end heading plain bad refl) (λ _ h. absurd h), out.0,
+                λ ok. absurd (grind only (ok))))
+        (λ x d done.
+            let before = frame.compose (enter a) p x pre done in
+            let row = frame.append cap m 268 x in
+            let y = close m 268 x in
+            let out = frame.nested cap a y (Ok tt) heading.0.0 (frame.wrap cap 268 (enter a) x m before) in
+            (frame.leave a y (Ok tt), Ok tt, node (ambient-end heading plain d out.1) (λ _ h. absurd h),
+                out.0, λ _. (row.1, grind only (before.0.2, row.2))))
+
+nested : (m : Mark) (k : ℕ) (a p q : Parser) → ModuleHeading k a false p → Expect 25 p q (Ok tt) →
+    Done cap (enter a) q (Ok tt) → Answer (mark q) 25 q → Answer m k a
+nested m k a p q heading dot pre (b, Err e, bad, done, _) =
+    let out = frame.nested cap a b (Err e) heading.0.0 (frame.compose (enter a) q b pre done) in
+    (b, Err e, node (dotted heading dot refl) (λ _ h. rw h bad), out.0, λ ok. absurd (grind only (ok)))
+nested m k a p q heading dot pre (x, Ok _, child, done, _) =
+    let before = frame.compose (enter a) q x pre done in
+    let row = frame.append cap m 268 x in
+    let y = close m 268 x in
+    let out = frame.nested cap a y (Ok tt) heading.0.0 (frame.wrap cap 268 (enter a) x m before) in
+    (frame.leave a y (Ok tt), Ok tt, node (dotted heading dot out.1) (λ _ h. rw h child), out.0,
+        λ _. (row.1, grind only (before.0.2, row.2)))
+
+modules : (n : ℕ) (m : Mark) (k : ℕ) (a : Parser) → Kind k a → Ready cap 1 a →
+    Statements (cost cap 0 a) → length a.source.now < a.end + n → Answer m k a
+modules zero _ _ _ _ cur _ bound = absurd (grind only (bound, cur.0.0.0, cur.0.0.1, cur.0.0.2))
+modules (suc n) m k a kind cur evaluate bound =
+    token.bind (enter a) (Name k a) (head k a kind cur)
+        (λ b e bad done. (b, Err e, node (module-name bad) (λ _ h. absurd h),
+            (frame.nested cap a b (Err e) bad.0 done).0, λ ok. absurd (grind only (ok))))
+        (λ p name pre.
+            let ext = (k ≡ 162) ⊎ External k a in
+            let cases : (ext × ¬ (p.token.kind ≡ 19)) ⊎ (ext × p.token.kind ≡ 19) ⊎
+                (¬ ext × ¬ (p.token.kind ≡ 25)) ⊎ (¬ ext × p.token.kind ≡ 25) = grind only (bound) in
+            elim cases [
+              | inl plain ↦ ambient m k a p (name, (λ _. plain.0, λ _. refl)) plain.1 cur pre
+              | inr (inl braces) ↦ body.total m k a p
+                  (true, (name, (λ _. braces.0, λ _. refl)), λ _. braces.1, λ bad. absurd (grind only (bad)))
+                  cur pre evaluate
+              | inr (inr (inl braces)) ↦ body.total m k a p
+                  (false, (name, (λ h. absurd (grind only (h)), λ h. absurd (braces.0 h))),
+                      λ bad. absurd (grind only (bad)), λ _. braces.1) cur pre evaluate
+              | inr (inr (inr dot)) ↦
+                  let q = skip p in
+                  let now = frame.state (enter a) p cur.0 pre in
+                  let left = frame.compose (enter a) p q.0 pre (frame.skip cap p q.0 now q.1) in
+                  let depth = (left.3 refl).0 in
+                  let moved = consumes p q.0 q.1 now.0 (grind only (dot.1)) in
+                  let strict : a.end < q.0.end = grind only (moved, ((pre.3 refl).1 cur.0.0).2) in
+                  let ready : Ready cap 1 q.0 = progressed a q.0 cur (left.3 refl).1 strict
+                      (grind only (depth)) left.1 (grind only (bound)) in
+                  let lt : cost cap 0 q.0 < cost cap 0 a =
+                      smaller {cap = cap} {parent = 0} {child = 0} a q.0
+                          (grind only (name.0, depth)) (grind only (depth)) (grind) (grind only (depth)) in
+                  nested m k a p q.0 (name, (λ h. absurd (grind only (h)), λ h. absurd (dot.0 h)))
+                      (dot.1, q.1) left (modules n (mark q.0) 25 q.0 (inl refl) ready
+                          (λ b ok lower. evaluate b ok (grind only (lt, lower)))
+                          (grind only (bound, strict, left.0.0)))
+            ])
+
+pub total : (m : Mark) (k : ℕ) (a : Parser) → Kind k a → Ready cap 1 a →
+    Statements (cost cap 0 a) → Answer m k a
+total m k a kind cur evaluate =
+    modules (suc (length a.source.now)) m k a kind cur evaluate (grind only (cur.1))

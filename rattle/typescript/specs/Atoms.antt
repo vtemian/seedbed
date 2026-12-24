@@ -1,0 +1,21 @@
+pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use BaseEnd, Base, base-error, base-chain, HeritageKeyword, BaseComma
+pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use ClauseEnd, Heritage, initial, keyword, next-base, next-clause
+pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use bad-base, base-stalled, bad-follower, clause-stalled, end-clauses
+pub from Rattle.seedbed_typescript.specs.AccessName use Private, Read
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Question, Ready, Dot, IndexStart, Bracket, Bang, Fallback, Finish
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Suffix, optional-new, property, empty, index, non-null
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use continued, Chain, begin, more, failed, rejected, stalled, done
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use Extend, LeftSide
+pub from Rattle.seedbed_typescript.specs.TailRules 256 use TypeList, Later, Continue, Wrap, Member, Tail, probe-error, Reported
+pub from Rattle.seedbed_typescript.specs.TailRules 256 use arguments-error, tagged, new-optional, new-property, new-index, constructor, Index
+pub from Rattle.seedbed_typescript.specs.TailRules 256 use call, missing, dot, instantiate, stop
+pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use Primary, literal, super, super-error, import-target, meta, dynamic
+pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use depth, construct, group, collection, function, decorated, class
+pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use template, regex, reserved, name, invalid
+pub from Rattle.seedbed_typescript.specs.ItemRules 256 use Body, Element, bad-start, object, hole, spread, value, Comma, Prefix
+pub from Rattle.seedbed_typescript.specs.ItemRules 256 use open-list, next-item, Added, Closing, Items, ended, final-item
+pub from Rattle.seedbed_typescript.specs.ItemRules 256 use failed-item, stalled-item
+pub from Rattle.seedbed_typescript.specs.AtomStart use Peek, Leaf, Super, Import, Constructor, Name, Unsupported, End
+pub from Rattle.seedbed_typescript.specs.AtomStart use Delimiters, Tag, RegexMove, Pattern, slash, byte, Regex, outside
+pub from Rattle.seedbed_typescript.specs.AtomStart use unterminated, closed, Slash, JsxStart, ObjectStart, ExpressionStart
+pub from Rattle.seedbed_typescript.specs.AtomStart use ItemStart, Opens, Inside, Allowed, Code, Phase, clauses, bases, complete

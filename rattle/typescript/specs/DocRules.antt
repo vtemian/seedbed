@@ -1,0 +1,147 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod DocRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use length
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.DocAnchor use adjusted
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step, Skip, Expect, issue, Emit, close, Reject
+from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
+from Rattle.seedbed_typescript.specs.Prediction use Argument
+use Rattle.seedbed_typescript.specs.DocScan as scan
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Return, Annotation, ReturnCalls
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unless, doc-value, doc-parameter, annotation
+
+abbrev pub Start : Parser → Bool → Type 0
+Start p answer = (p.token.kind ≡ 28 → answer ≡ false) × (¬ (p.token.kind ≡ 28) → Argument p answer)
+
+abbrev pub DocStart : Parser → Bool → Type 0
+DocStart a valid =
+    let k = a.token.kind in
+    let extra = (k ≡ 60) ⊎ (k ≡ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) in
+    (extra → valid ≡ true) × (¬ extra → Start a valid)
+
+abbrev pub DocRest : Parser → Bool → Parser → Type 0
+DocRest a variadic p =
+    variadic ≡ eqb a.token.kind 26 × (variadic ≡ true → Skip a p) × (variadic ≡ false → p ≡ a)
+
+abbrev pub DocLead : Parser → Bool → Parser → ℕ → Type 0
+DocLead a v p display =
+    let active = record a { doc = true } in
+    DocRest active v p ×
+    (v ≡ true → (t : Token) × (line : Bool) ×
+        scan.Scan a.source.now a.token.end (scan.mode active a.token.end) t line display) ×
+    (v ≡ false → display ≡ a.token.start)
+
+abbrev pub anchored : Mark → ℕ → ℕ → Parser → Parser
+anchored m physical display q = cond (eqb physical display) q
+    (record q { nodes = adjusted q.nodes m.first physical display })
+
+abbrev pub DocOptional : Mark → Parser → Parser → Type 0
+DocOptional m x b =
+    (x.token.kind ≡ 64 → (q : Parser) × Skip x q × b ≡ close m 317 q) ×
+    (¬ (x.token.kind ≡ 64) → b ≡ x)
+
+abbrev pub restore : Parser → Parser → Parser
+restore a q = record q { doc = a.doc }
+
+pub data DocValue (a : Parser) : Parser → Step → Type 0 where
+    missing-value : {variadic : Bool} {display : ℕ} {p q b : Parser} {e : Diagnostic} →
+        DocLead a variadic p display → Return p q (Err e) → b ≡ restore a q → DocValue a b (Err e)
+    parameter-value : {variadic : Bool} {display : ℕ} {p q x b : Parser} → DocLead a variadic p display →
+        Return p q (Ok tt) →
+        (variadic ≡ true → x ≡ close (mark a) 319 (anchored (mark a) p.token.start display (restore a q))) →
+        (variadic ≡ false → x ≡ restore a q) → DocOptional (mark a) x b →
+        DocValue a b (Ok tt)
+
+abbrev pub EndPath : ℕ → Type 0
+EndPath k = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (k ≡ 28)
+
+abbrev pub PathStart : Parser → Parser → Type 0
+PathStart a p = Skip (record a { doc = true }) (record p { doc = true }) × p.doc ≡ a.doc
+
+abbrev pub PathScan : Parser → Parser → Type 0
+PathScan a x =
+    (p : Parser) × (stop : ℕ) × PathStart a p × ¬ (EndPath p.token.kind) ×
+    PathEnd p.source.now p.token.end stop × Skip (record p { token = record p.token { end = stop } }) x
+
+abbrev pub Spaced : Parser → Type 0
+Spaced x = x.end < length x.source.now × Horizontal (get_or x.source.now x.end 0)
+
+pub data DocPath (a : Parser) : Parser → Step → Type 0 where
+    path-empty : {p b : Parser} → a.token.kind ≡ 144 → PathStart a p → EndPath p.token.kind →
+        b ≡ close (mark a) 320 p → DocPath a b (Ok tt)
+    path-space : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 144 → PathScan a b → Spaced b →
+        e ≡ record { code = 1005; offset = b.end } → DocPath a b (Err e)
+    path-ok : {x b : Parser} → a.token.kind ≡ 144 → PathScan a x → ¬ (Spaced x) →
+        b ≡ close (mark a) 320 x → DocPath a b (Ok tt)
+
+abbrev pub Receiver : ℕ → Type 0
+Receiver k = (k ≡ 110) ⊎ (k ≡ 105)
+
+abbrev pub DocHead : Parser → Parser → Type 0
+DocHead a p =
+    DocStart a true × (Receiver a.token.kind → (q : Parser) × Emit 80 a q × Expect 59 q p (Ok tt)) ×
+    (¬ (Receiver a.token.kind) → p ≡ a)
+
+abbrev pub DocChild : Parser → Parser → Step → Type 0
+DocChild p x r =
+    (p.token.kind ≡ 144 → DocPath p x r) × (¬ (p.token.kind ≡ 144) → DocValue p x r)
+
+pub data DocParameter (a : Parser) : Parser → Step → Type 0 where
+    doc-invalid : {b : Parser} {e : Diagnostic} → DocStart a false → Reject 1138 a b e → DocParameter a b (Err e)
+    doc-colon : {q b : Parser} {e : Diagnostic} → DocStart a true → Receiver a.token.kind →
+        Emit 80 a q → Expect 59 q b (Err e) → DocParameter a b (Err e)
+    doc-item : {p x b : Parser} {r : Step} → DocHead a p → DocChild p x r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 170 x | Err _ ↦ x ] → DocParameter a b r
+
+abbrev pub DocEnd : Parser → Type 0
+DocEnd p = (p.token.kind ≡ 22) ⊎ (p.token.kind ≡ 24) ⊎ (p.token.kind ≡ 1)
+
+pub data DocPrefix (a : Parser) : Parser → Type 0 where
+    doc-open : {p q : Parser} → a.token.kind ≡ 100 → Skip a p → Expect 21 p q (Ok tt) → DocPrefix a q
+    doc-more : {p x b : Parser} → DocPrefix a p → ¬ (DocEnd p) → DocParameter p x (Ok tt) →
+        Separator x b → p.token.start < b.token.start → DocPrefix a b
+
+pub data DocList (a : Parser) : Parser → Type 0 where
+    doc-end : {b : Parser} → DocPrefix a b → DocEnd b → DocList a b
+    doc-final : {p b : Parser} → DocPrefix a p → ¬ (DocEnd p) → DocParameter p b (Ok tt) →
+        ¬ (b.token.kind ≡ 28) → DocList a b
+
+pub data DocFunction (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    doc-no-open : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 100 → Skip a p →
+        Expect 21 p b (Err e) → DocFunction m a b (Err e)
+    doc-failed : {p b : Parser} {e : Diagnostic} → DocPrefix a p → ¬ (DocEnd p) →
+        DocParameter p b (Err e) → DocFunction m a b (Err e)
+    doc-stalled : {p x b : Parser} {e : Diagnostic} → DocPrefix a p → ¬ (DocEnd p) →
+        DocParameter p x (Ok tt) → Separator x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+        DocFunction m a b (Err e)
+    doc-no-close : {p b : Parser} {e : Diagnostic} → DocList a p → Expect 22 p b (Err e) → DocFunction m a b (Err e)
+    doc-result : {p q x b : Parser} {r : Step} → DocList a p → Expect 22 p q (Ok tt) →
+        Annotation true q x r → b ≡ elim r [ | Ok _ ↦ close m 318 x | Err _ ↦ x ] → DocFunction m a b r
+
+abbrev pub DocPrefixCalls : {a p : Parser} → DocPrefix a p → Calls
+DocPrefixCalls (doc-open _ _ _) = empty
+DocPrefixCalls (doc-more {p} {x} pre _ _ _ _) =
+    both (DocPrefixCalls pre) (one (doc-parameter p x (Ok tt)))
+
+abbrev pub DocListCalls : {a p : Parser} → DocList a p → Calls
+DocListCalls (doc-end pre _) = DocPrefixCalls pre
+DocListCalls (doc-final {p} {b} pre _ _ _) = both (DocPrefixCalls pre) (one (doc-parameter p b (Ok tt)))
+
+abbrev pub DocFunctionCalls : {m : Mark} {a b : Parser} {r : Step} → DocFunction m a b r → Calls
+DocFunctionCalls (doc-no-open _ _ _) = empty
+DocFunctionCalls (doc-failed {p} {b} {e} pre _ _) = both (DocPrefixCalls pre) (one (doc-parameter p b (Err e)))
+DocFunctionCalls (doc-stalled {p} {x} pre _ _ _ _ _) = both (DocPrefixCalls pre) (one (doc-parameter p x (Ok tt)))
+DocFunctionCalls (doc-no-close items _) = DocListCalls items
+DocFunctionCalls (doc-result {p} {q} {x} {r = r} items _ _ _) =
+    both (DocListCalls items) (one (annotation true true q x r))
+
+abbrev pub DocValueCalls : {a b : Parser} {r : Step} → DocValue a b r → Calls
+DocValueCalls (missing-value _ d _) = ReturnCalls d
+DocValueCalls (parameter-value _ d _ _ _) = ReturnCalls d
+
+abbrev pub DocParameterCalls : {a b : Parser} {r : Step} → DocParameter a b r → Calls
+DocParameterCalls (doc-invalid _ _) = empty
+DocParameterCalls (doc-colon _ _ _ _) = empty
+DocParameterCalls (doc-item {p} {x} {r = r} _ _ _) = unless p.token.kind 144 (one (doc-value p x r))

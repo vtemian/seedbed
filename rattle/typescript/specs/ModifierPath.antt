@@ -1,0 +1,39 @@
+from RattleGenerated.Prelude use Bool, true, false, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Emit
+from Rattle.seedbed_typescript.specs.Prediction use Modifier, ModifiersTo, first, more, Modifiers
+from Rattle.seedbed_typescript.specs.ModifierLook use modifier
+from Rattle.seedbed_typescript.specs.ArgumentProof use bit
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.Maximal as max
+
+abbrev State : Type 0
+State = Parser × Bool
+
+abbrev Step : Bool → State → State → Type 0
+Step emit i j =
+    Modifier i.0 true × ¬ (i.1 ≡ true × i.0.token.kind ≡ 126) ×
+    ((emit ≡ false → Skip i.0 j.0) × (emit ≡ true → Emit i.0.token.kind i.0 j.0)) ×
+    ((j.1 ≡ true) ↔ ((i.1 ≡ true) ⊎ (i.0.token.kind ≡ 126)))
+
+abbrev Stop : State → Type 0
+Stop i = Modifier i.0 false ⊎ (i.1 ≡ true × i.0.token.kind ≡ 126)
+
+same : (emit : Bool) (i j k : State) → Step emit i j → Step emit i k → j ≡ k
+same false i _ _ l u = grind only (move.skip {a = i.0} (l.2.0 refl) (u.2.0 refl), bit l.3 u.3)
+same true i _ _ l u = grind only (move.emit {a = i.0} {k = i.0.token.kind} (l.2.1 refl) (u.2.1 refl), bit l.3 u.3)
+
+finished : (emit : Bool) (i j : State) → Stop i → Step emit i j → ⊥
+finished _ i _ (inl n) h = grind only (modifier {a = i.0} n h.0)
+finished _ _ _ (inr k) h = h.1 k
+
+rewind : {emit : Bool} {a p : Parser} {seen : Bool} {last : State} → ModifiersTo emit a p seen →
+    max.Path (Step emit) Stop last (p, seen) → max.Path (Step emit) Stop last (a, false)
+rewind first tail = tail
+rewind (more pre h n step k) tail = rewind pre (max.more (h, n, step, k) tail)
+
+pub unique : (emit : Bool) {a p q : Parser} → Modifiers emit a p → Modifiers emit a q → p ≡ q
+unique emit l u =
+    let eq = max.unique {step = Step emit} {halt = Stop} (same emit) (finished emit)
+        (rewind l.1 (max.done l.2)) (rewind u.1 (max.done u.2)) in
+    grind only (eq)

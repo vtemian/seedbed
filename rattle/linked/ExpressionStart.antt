@@ -1,0 +1,79 @@
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.NatLaws use le_of_ble, ble_of_le
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+from ml.SeedbedPython.FunsPart001 use cannot_start-expression
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.ExpressionTable use blocked, classify, decision
+from Rattle.seedbed_python.specs.Items use access, vector_item
+from Rattle.seedbed_python.specs.Lookahead use Run, done
+from Rattle.seedbed_python.specs.Setup use len, size_vec
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use Some, None, length, cond, leb, ◌⊎◌, inl, inr
+from native.Decide use dec_le
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub skip : rt.parser-Parser → ℕ → ℕ → Bool
+skip s i d = cond (leb d 32) false (elim (get_elem? s.tokens i) [
+  | None ↦ false
+  | Some t ↦ blocked t.kind
+])
+
+abbrev pub gate : ℕ → ℕ → Run → Run
+gate i j k = ite (Nat-Leᵖ i j) ⦃h = Nat-dec_le i j⦄ (done false) k
+
+pub stop : (i j : ℕ) (k : Run) → i ≤ j → gate i j k ≡ done false
+stop i j k h = ite-eq_left (Nat-Leᵖ i j) (Nat-dec_le i j) (Nat-le_of_ble-eq_true i j (ble_of_le h)).out
+    Run (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) (done false) k
+
+pub enter : (i j : ℕ) (k : Run) → ¬ (i ≤ j) → gate i j k ≡ k
+enter i j k h = ite-eq_right (Nat-Leᵖ i j) (Nat-dec_le i j)
+    (λ p. h (le_of_ble i j (Nat-ble-eq_true_of_le i j (record { out = p }))))
+    Run (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) (done false) k
+
+abbrev test : model.Parser → Count → Run
+test s p = bind ⦃cα = model.Token-coded⦄ ⦃cβ = Bool-coded⦄ (access model.Token-coded s.tokens p) classify
+
+equation : (s : model.Parser) (p d : Count) → cannot_start-expression s p d ≡
+    gate (count d) 32 (gate (count (len s.tokens)) (count p) (test s p))
+equation s p d = refl
+
+pub actual : (s : model.Parser) (p d : Count) → cannot_start-expression s p d ≡
+    done (skip (project.parser-Parser s) (count p) (count d))
+actual s p d =
+    let old = project.parser-Parser s in
+    let i = count p in
+    let n = count (len s.tokens) in
+    let size : length old.tokens ≡ n = size_vec s.tokens in
+    let k = test s p in
+    let op = gate n i k in
+    equation s p d ∙ elim (dec_le (count d) 32) [
+      | yes low ↦ stop (count d) 32 op low ∙ ap done (grind only low)
+      | no high ↦ enter (count d) 32 op high ∙ elim (dec_le n i) [
+          | yes end ↦ stop n i k end ∙ ap done (grind only (get_elem?-eq-none old.tokens {n = i}, size, end))
+          | no inside ↦
+              let item = vector_item model.Token-coded project.token-Token s.tokens p (grind only (size, inside)) in
+              let t = item.0 in
+              enter n i k inside ∙ follow model.Token-coded Bool-coded _ t classify _ item.1
+                  (decision t.kind t.range ∙ ap done (grind only (high, item.2)))
+        ]
+    ]
+
+abbrev pub Checked : rt.parser-Parser → ℕ → ℕ → Bool → Type 0
+Checked old i d b = (b ≡ skip old i d) × ((s : model.Parser) (p depth : Count) →
+    old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth → cannot_start-expression s p depth ≡ done b)
+
+abbrev Cases : rt.parser-Parser → ℕ → ℕ → Bool → Type 0
+Cases old i d b = (b ≡ skip old i d) ⊎ ((t : rt.token-Token) ×
+    (32 < d × get_elem? old.tokens i ≡ Some t) × (b ≡ blocked t.kind))
+
+pub expression_model : (old : rt.parser-Parser) (i d : ℕ) (b : Bool) → Cases old i d b → Checked old i d b
+expression_model old i d b cases =
+    let h : b ≡ skip old i d = elim cases [ inl stop ↦ stop | inr read ↦ grind only (read.1, read.2) ] in
+    (h, λ s p depth state pos budget. actual s p depth ∙ ap done (sym (h ∙ λ j. skip (state j) (pos j) (budget j))))

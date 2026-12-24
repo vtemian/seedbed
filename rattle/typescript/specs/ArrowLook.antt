@@ -1,0 +1,145 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use Name, ModifierKind, ContextName, Nth
+from Rattle.seedbed_typescript.specs.ArrowRules 256 use Following, Ambiguous, Excluded
+from Rattle.seedbed_typescript.specs.TerminalProof use same-line
+from Rattle.seedbed_typescript.specs.Arrows use
+    Angle, Separator, Generic, Compound, Candidate, Prefix, Typed, Definite, Single
+from Rattle.seedbed_typescript.specs.ArgumentProof use bit
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub exclude : (p : Parser) (h t : ℕ) {b : Bool} → p.token.kind ≡ 21 → Nth p 1 h → Nth p 2 t →
+    ((b ≡ true) ↔ ¬ (Ambiguous p h t)) → ((b ≡ true) ↔ Excluded p)
+exclude p h t {b} left first second result =
+    let yes : b ≡ true → Excluded p = λ hit.
+        inr (left, h, t, first, second, grind only (result, hit)) in
+    let no : Excluded p → b ≡ true = λ d. elim d [
+      | inl a ↦ absurd (grind only (a, left))
+      | inr test ↦
+          let one = move.nth {p = p} first test.3 in
+          let two = move.nth {p = p} second test.4 in
+          grind only (result, one, two, test.5)
+    ] in
+    grind only (yes, no)
+
+separator : (p : Parser) (i : ℕ) {x y : Bool} → Separator p i x → Separator p i y → x ≡ y
+separator p _ {y = y} l r =
+    let same = move.nth {p = p} l.1 r.1 in
+    let cases : (l.0 ≡ 96) ⊎ ¬ (l.0 ≡ 96) = grind in
+    elim cases [
+      | inl h ↦
+          let a = l.2 h in
+          let b = r.2 (rw (← same) h) in
+          bit {y = y} a.2 (rw (move.nth {p = p} a.1 b.1) b.2)
+      | inr h ↦ bit {y = y} (l.3 h) (rw same (r.3 (rw (← same) h)))
+    ]
+
+generic : (p : Parser) {x y : Bool} → Generic p x → Generic p y → x ≡ y
+generic p l r =
+    let same = move.nth {p = p} l.1 r.1 in
+    let cases : (l.0 ≡ 87) ⊎ ¬ (l.0 ≡ 87) = grind in
+    elim cases [
+      | inl h ↦ separator p 3 (l.2 h) (r.2 (rw (← same) h))
+      | inr h ↦
+          let name : ContextName p l.0 ⊎ ¬ (ContextName p l.0) = grind in
+          elim name [
+            | inl k ↦ separator p 2 (l.3 h k) (r.3 (rw (← same) h) (rw (← same) k))
+            | inr k ↦ grind only (l.4 h k, r.4 (rw (← same) h) (rw (← same) k))
+          ]
+    ]
+
+typed : (p : Parser) (head tail : ℕ) {x y : Bool} → Typed p head tail x → Typed p head tail y → x ≡ y
+typed p head tail {y = y} l r =
+    let modifier = ModifierKind head × ¬ (head ≡ 134) × ContextName p tail in
+    let name = (head ≡ 110) ⊎ ContextName p head in
+    let cases : modifier ⊎ ¬ modifier = grind in
+    elim cases [
+      | inl h ↦ bit (l.0 h) (r.0 h)
+      | inr h ↦
+          let names : name ⊎ ¬ name = grind in
+          elim names [
+            | inr k ↦ grind only (l.1 h k, r.1 h k)
+            | inl k ↦
+                let question : (tail ≡ 58) ⊎ ¬ (tail ≡ 58) = grind in
+                elim question [
+                  | inr q ↦ bit (l.2 h k q) (r.2 h k q)
+                  | inl q ↦
+                      let a = l.3 h k q in
+                      let b = r.3 h k q in
+                      bit {y = y} a.2 (rw (move.nth {p = p} a.1 b.1) b.2)
+                ]
+          ]
+    ]
+
+pub definite : (p : Parser) {x y : Bool} → Definite p x → Definite p y → x ≡ y
+definite p {y = y} l r =
+    let cases : Angle p ⊎ (p.token.kind ≡ 21) ⊎ (¬ (Angle p) × ¬ (p.token.kind ≡ 21)) = grind in
+    elim cases [
+      | inl h ↦ generic p (l.0 h) (r.0 h)
+      | inr (inr h) ↦ grind only (l.1 h.0 h.1, r.1 h.0 h.1)
+      | inr (inl h) ↦
+          let a = l.2 h in
+          let b = r.2 h in
+          let eq = move.nth {p = p} a.1 b.1 in
+          let rest : (a.0 ≡ 26) ⊎ ¬ (a.0 ≡ 26) = grind in
+          elim rest [
+            | inl k ↦ grind only (a.2 k, b.2 (rw (← eq) k))
+            | inr k ↦
+                let u = a.3 k in
+                let v = b.3 (rw (← eq) k) in
+                let same = move.nth {p = p} u.1 v.1 in
+                let closed : (a.0 ≡ 22) ⊎ ¬ (a.0 ≡ 22) = grind in
+                elim closed [
+                  | inl z ↦ bit {y = y} (u.2 z) (rw same (v.2 (rw (← eq) z)))
+                  | inr z ↦ typed p a.0 u.0 {y = y} (u.3 z) (rw (eq, same) (v.3 (rw (← eq) z)))
+                ]
+          ]
+    ]
+
+pub candidate : (a : Parser) {x y : Bool} → Candidate a x → Candidate a y → x ≡ y
+candidate a {y = y} l r =
+    let k = a.token.kind in
+    let common = Compound k ⊎ (k ≡ 134) in
+    let cases : common ⊎ (¬ common × ¬ (Name k)) ⊎ (¬ common × Name k) = grind in
+    elim cases [
+      | inl h ↦ grind only (l.0 h, r.0 h)
+      | inr (inl h) ↦ grind only (l.1 h.0 h.1, r.1 h.0 h.1)
+      | inr (inr h) ↦
+          let p = l.2 h.0 h.1 in
+          let q = r.2 h.0 h.1 in
+          bit {y = y} p.2 (rw (move.nth {p = a} p.1 q.1) q.2)
+    ]
+
+pub prefix : (a : Parser) {p q : Parser} {x y : Bool} → Prefix a p x → Prefix a q y → p ≡ q × x ≡ y
+prefix a {x = x} {y} l r =
+    let cases : (a.token.kind ≡ 134) ⊎ ¬ (a.token.kind ≡ 134) = grind in
+    let eq : x ≡ y = elim cases [
+      | inr h ↦ grind only (l.2 h, r.2 h)
+      | inl h ↦ bit {y = y} (l.1 h).2 (rw (move.nth {p = a} (l.1 h).1 (r.1 h).1) (r.1 h).2)
+    ] in
+    let used : (x ≡ true) ⊎ (x ≡ false) = grind in
+    (elim used [
+      | inl h ↦ move.emit {a = a} {k = 134} (l.3 h) (r.3 (rw (← eq) h))
+      | inr h ↦ grind only (l.4 h, r.4 (rw (← eq) h))
+    ], eq)
+
+following : (async : Bool) (p : Parser) {i j : ℕ} → Following async p i → Following async p j → i ≡ j
+following true p d e = same-line {a = p} (d.0 refl) (e.0 refl)
+following false p d e = move.nth {p = p} (d.1 refl) (e.1 refl)
+
+pub single : (async : Bool) (p : Parser) {a b : Parser} {x y : Bool} →
+    Single async p a x → Single async p b y → a ≡ b × x ≡ y
+single async p {x = x} {y} l r =
+    let cases : ContextName p p.token.kind ⊎ ¬ (ContextName p p.token.kind) = grind in
+    let eq : x ≡ y = elim cases [
+      | inr h ↦ grind only (l.0 h, r.0 h)
+      | inl h ↦ bit {y = y} (l.1 h).2 (rw (following async p (l.1 h).1 (r.1 h).1) (r.1 h).2)
+    ] in
+    let ok : (x ≡ true) ⊎ (x ≡ false) = grind in
+    (elim ok [
+      | inl h ↦
+          let u = l.2 h in
+          let v = r.2 (rw (← eq) h) in
+          grind only (move.emit {a = p} {k = 80} u.1 v.1, u.2, v.2)
+      | inr h ↦ grind only (l.3 h, r.3 (rw (← eq) h))
+    ], eq)

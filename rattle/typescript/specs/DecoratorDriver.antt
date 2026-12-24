@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, refl, ◌<◌, ◌≤◌, ◌≡◌
+mod DecoratorDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, enter
+from Rattle.seedbed_typescript.specs.Roots use Builds, Left
+from Rattle.seedbed_typescript.specs.ModifierRules cap use At, decorator-operand, operand-error, decorated
+from Rattle.seedbed_typescript.specs.ChainRules cap use LeftSide
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, decoration, chain
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.Cursor use consumes
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed, descend, smaller
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Chain : Bool → Bool → Bool → Parser → Type 0
+Chain ctor heritage deco a = (b : Parser) × (r : Step) × Run (chain ctor heritage deco a b r) ×
+    Done cap a b r × (r ≡ Ok tt → (ctor ≡ false → Builds Left a b) × (heritage ≡ true → Root (mark a) 234 b))
+
+abbrev pub Chains : ℕ → Type 0
+Chains n = (ctor heritage deco : Bool) (a : Parser) → Ready cap 3 a → cost cap 9 a < n → Chain ctor heritage deco a
+
+abbrev pub Side : Bool → Parser → Type 0
+Side deco a = (b : Parser) × (r : Step) × Run (chain false false deco a b r) × Done cap a b r × LeftSide deco a b r
+
+pub left : (deco : Bool) (a : Parser) → Ready cap 3 a → Chains (cost cap 10 a) → Side deco a
+left deco a cur evaluate =
+    let d = evaluate false false deco a cur (grind only (cur.1)) in
+    (d.0, d.1, d.2, d.3, (project d.2, (d.3.0, λ ok. (d.3.3 ok).0), λ ok. (d.4 ok).0 refl))
+
+abbrev pub Answer : Parser → Type 0
+Answer a = (b : Parser) × (r : Step) × Run (decoration a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Root (mark a) 171 b × length a.nodes < length b.nodes)
+
+finish : (a p : Parser) → At a p → Done cap (enter a) p (Ok tt) → Side true (decorator-operand p) → Answer a
+finish a p at-sign pre (b, Err e, bad, done, side) =
+    let whole = frame.compose (enter a) p b pre done in
+    (b, Err e, node (operand-error at-sign side) (λ _ h. rw h bad),
+        (frame.nested cap a b (Err e) at-sign.1 whole).0, λ ok. absurd (grind only (ok)))
+finish a p at-sign pre (x, Ok _, child, done, side) =
+    let y = close (mark a) 171 x in
+    let row = frame.append cap (mark a) 171 x in
+    let left = frame.compose (enter a) p x pre done in
+    let whole = frame.wrap cap 171 (enter a) x (mark a) left in
+    let out = frame.nested cap a y (Ok tt) at-sign.1 whole in
+    let b = frame.leave a y (Ok tt) in
+    (b, Ok tt, node (decorated at-sign side out.1) (λ _ h. rw h child), out.0,
+        λ _. (row.1, grind only (left.0.2, row.2)))
+
+pub total : (a : Parser) → a.token.kind ≡ 60 → Ready cap 1 a → Chains (cost cap 0 a) → Answer a
+total a at-sign cur evaluate =
+    let room = descend {p = a} cur (grind only (at-sign)) in
+    let p = skip (enter a) in
+    let pre = frame.skip cap (enter a) p.0 cur.0 p.1 in
+    let strict = consumes (enter a) p.0 p.1 cur.0.0 (grind only (at-sign)) in
+    let depth = (pre.3 refl).0 in
+    let ready : Ready cap 3 p.0 = progressed a p.0 cur (pre.3 refl).1 strict
+        (grind only (depth)) pre.1 (grind only (room)) in
+    let lt : cost cap 10 p.0 < cost cap 0 a =
+        smaller {cap = cap} {parent = 0} {child = 10} a p.0
+            (grind only (room, depth)) (grind only (depth)) (grind) (grind only (depth)) in
+    let start = decorator-operand p.0 in
+    let current : Ready cap 3 start =
+        ((ready.0.0, (grind only (ready.0.1.0), ready.0.1.1)), ready.1) in
+    finish a p.0 (at-sign, room, p.1) pre
+        (left true start current (λ ctor heritage deco q ok lower. evaluate ctor heritage deco q ok (grind only (lower, lt))))

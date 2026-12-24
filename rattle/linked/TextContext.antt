@@ -1,0 +1,86 @@
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, bind_tc_ok
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some,
+    ite, inst_decidable_eq_bool
+from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-interpolated_string-top as top,
+    outside_field, text_context
+from ml.SeedbedPython.Types use seedbed_python-lexer-interpolated_string-Context as Context,
+    seedbed_python-lexer-interpolated_string-Part as Part, closed-688da6917feb as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Contexts use Native, view, Matches, Top, current
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Trace use Run, Trace, OnReturn, Links, Call, call, pure, chain, exact
+from RattleGenerated.Prelude use Some, None
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev Outside : rt.lexer-interpolated_string-Context → Native → Type 0
+Outside c r = (c.part ≡ rt.lexer-interpolated_string-Part.Field → r ≡ None) ×
+    (¬ (c.part ≡ rt.lexer-interpolated_string-Part.Field) → r ≡ Some c)
+
+abbrev pick : Context → Bool → Run code
+pick c b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+    (returned ⦃cα = code⦄ none) (returned ⦃cα = code⦄ (some c))
+
+by_part : (c : Context) (p : Part) (r : Native) →
+    Outside (project.lexer-interpolated_string-Context (record c { part = p })) r →
+    Returns code view (outside_field (record c { part = p })) r
+by_part c model.Part-text-con r h =
+    let a = record c { part = model.Part-text-con } in
+    (some a, bind_tc_ok Bool Bool-coded (Maybe Context) code false (pick a), h.1 (grind))
+by_part c model.Part-Field-con r h =
+    let a = record c { part = model.Part-Field-con } in
+    (none, bind_tc_ok Bool Bool-coded (Maybe Context) code true (pick a), h.0 refl)
+by_part c model.Part-Spec-con r h =
+    let a = record c { part = model.Part-Spec-con } in
+    (some a, bind_tc_ok Bool Bool-coded (Maybe Context) code false (pick a), h.1 (grind))
+by_part c model.Part-resumed_spec-con r h =
+    let a = record c { part = model.Part-resumed_spec-con } in
+    (some a, bind_tc_ok Bool Bool-coded (Maybe Context) code false (pick a), h.1 (grind))
+
+abbrev resume : Maybe Context → Run code
+resume none = returned ⦃cα = code⦄ none
+resume (some c) = outside_field c
+
+abbrev branch : Native → Trace Native
+branch None P = P None
+branch (Some c) P = Call (Outside c) P
+
+next : (v : Maybe Context) → Links code view (resume v) (branch (view v))
+next none = pure code view none
+next (some c) = call code view (outside_field c) (Outside (project.lexer-interpolated_string-Context c))
+    (λ r h. exact code view (outside_field c) r (by_part c c.part r h))
+
+abbrev choose : rt.lexer-interpolated_string-Context → rt.lexer-interpolated_string-Part → Native
+choose c rt.lexer-interpolated_string-Part.Field = None
+choose c _ = Some c
+
+abbrev select : Native → Native
+select None = None
+select (Some c) = choose c c.part
+
+abbrev pub mode : rt.lexer-Lexer → Native
+mode s = select (current s)
+
+selected : (c : rt.lexer-interpolated_string-Context) (p : rt.lexer-interpolated_string-Part) (v : Native) →
+    c.part ≡ p → Outside c v → v ≡ choose c p
+selected c rt.lexer-interpolated_string-Part.Text v eq h = h.1 (grind only eq)
+selected c rt.lexer-interpolated_string-Part.Field v eq h = h.0 eq
+selected c rt.lexer-interpolated_string-Part.Spec v eq h = h.1 (grind only eq)
+selected c rt.lexer-interpolated_string-Part.ResumedSpec v eq h = h.1 (grind only eq)
+
+observed : (v r : Native) → branch v (λ w. r ≡ w) → r ≡ select v
+observed None r h = h
+observed (Some c) r h = h.2 ∙ selected c c.part h.0 refl h.1
+
+unfoldable pub Text : rt.lexer-Lexer → Native → Type 0
+Text s r = (r ≡ mode s) × ((m : model.Lexer) → s ≡ project.lexer-Lexer m → OnReturn code view (text_context m) r)
+
+pub text_model : (s : rt.lexer-Lexer) (r : Native) → Call (Top s) (λ v. branch v (λ w. r ≡ w)) → Text s r
+unfolding Matches Text
+text_model s r h =
+    (observed h.0 r h.2 ∙ ap select h.1.0, λ m same.
+        let start = call code view (top m) (Top s) (λ v t. exact code view (top m) v (t.1 m same)) in
+        chain code code view view (top m) resume (Call (Top s)) branch start next (λ w. r ≡ w) h)

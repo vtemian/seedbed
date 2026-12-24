@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≤◌
+mod StatementBudget (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use required, statement, block
+from Rattle.seedbed_typescript.specs.DispatchAt cap use
+    Target, rule, braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
+from Rattle.seedbed_typescript.specs.Replay use Clear, Ordinary
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.RuleBudget use Result, stable, rank-bound
+from Rattle.seedbed_typescript.specs.StatementInduction cap use total, other, supply, statement as evaluate
+from Rattle.seedbed_typescript.specs.BodyDriver cap use direct, Allowed
+use Rattle.seedbed_typescript.specs.BlockDriver as blocks
+
+pub item : (file : Bool) (a : Parser) → Ready cap 7 a → Result cap (statement file) a
+item file a cur =
+    let n = cost cap 0 a in
+    let children = total n in
+    let d = evaluate n file a cur (grind only (cur.1)) children (other n children) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub body : (a : Parser) → Ready cap 7 a → Result cap required a
+body a cur =
+    let d = (total (rank-bound cap a)).1 a cur (grind only (cur.1)) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub group : (a : Parser) → Ready cap 0 a → Result cap block a
+group a cur =
+    let children = total (cost cap 1 a) in
+    let d = blocks.total cap a cur (λ p r _ _ lt. children.0 p r lt) in
+    (d.0, d.1, stable d.2 d.3.2)
+
+ordinary : (i : Target) (a b : Parser) (r : Step) → Clear r → Ordinary (rule i a b r)
+ordinary braced _ _ _ h = h
+ordinary flow _ _ _ h = h
+ordinary iteration _ _ _ h = h
+ordinary selection _ _ _ h = h
+ordinary handler _ _ _ h = h
+ordinary jump _ _ _ h = h
+ordinary declared _ _ _ h = h
+ordinary imported _ _ _ h = h
+ordinary introduced _ _ _ h = h
+ordinary evaluated _ _ _ h = h
+
+pub branch : (i : Target) (a : Parser) → Allowed i a → Ready cap 6 a → Result cap (rule i) a
+branch i a start cur =
+    let n = cost cap 13 a in
+    let children = total n in
+    let d = direct a (supply n a (grind only (cur.1)) children (other n children)) i start cur in
+    (d.0, d.1, stable d.2 (ordinary i a d.0 d.1 d.3.2))

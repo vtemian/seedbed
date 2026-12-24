@@ -1,0 +1,135 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌, ◌≤◌
+mod VariableListProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, mark, close, Semicolon
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.JumpRules cap use VariableStatement
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.VariableRules cap use Start, End, Prefix, Intro, Omitted, Variables, finish
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Needs, node, binding-variable, VariableSteps
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Property
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.VariableRules cap as decl
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.CommaProof as comma
+
+intro : {a p q : Parser} → Intro a p → Intro a q → p ≡ q
+intro {a} x y =
+    let cases : (a.token.kind ≡ 135) ⊎ ¬ (a.token.kind ≡ 135) = grind in
+    let eq : x.0 ≡ y.0 = elim cases [
+      | inl h ↦ move.skip {a = a} (x.2 h).0 (y.2 h).0
+      | inr h ↦ grind only (x.3 h, y.3 h)
+    ] in
+    move.skip {a = x.0} x.4 (rw eq y.4)
+
+omitted : {p : Parser} → Omitted p true → Omitted p false → ⊥
+omitted {p} x y =
+    let k : p.token.kind ≡ 165 = grind only (x.0) in
+    let l = x.1 k in
+    let r = y.1 k in
+    let same = doc.agree l.2 r.2 in
+    let name : ContextName p l.0.kind = grind only (l.3) in
+    let u = l.4 name in
+    let v = r.4 (rw (← same.0) name) in
+    let hit = doc.agree {u = v.0} {b = v.1} u.2 (rw same.0 v.2) in
+    grind only (hit, u.3, v.3)
+
+abbrev More : Parser → Type 0
+More p = Start p ⊎ ¬ (End p)
+
+abbrev Stop : Parser → Type 0
+Stop p = ¬ (Start p) × End p
+
+abbrev Final : Parser → Property
+Final a p b r = b ≡ finish a p × r ≡ Ok tt
+
+abbrev Item : Bool → Clause
+Item loop mode p x r =
+    let reserved = 83 ≤ p.token.kind × p.token.kind ≤ 118 in
+    (Start p × Evidence mode (binding-variable (cond loop false true) p x r)) ⊎
+    (¬ (Start p) × x ≡ p × (reserved → r ≡ Err (issue p.token 1389)) ×
+        (¬ reserved → r ≡ Err (issue p.token 1134)))
+
+item : (loop : Bool) → Agrees (Item loop)
+item _ _ _ c _ s (inl x) (inl y) = x.1 c s y.1
+item _ _ _ _ _ _ (inl x) (inr y) = absurd (y.0 x.0)
+item _ _ _ _ _ _ (inr x) (inl y) = absurd (x.0 y.0)
+item _ _ _ _ _ _ (inr x) (inr y) = grind only (x.1, x.2, x.3, y.1, y.2, y.3)
+
+abbrev Rest : Bool → Bool → Parser → Parser → Step → Parser → Type 0
+Rest loop mode a = comma.Tail More Stop (Final a) (Item loop mode)
+
+data Plan (loop mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 135 → Skip a b →
+        ¬ (b.token.kind ≡ 160) → e ≡ issue b.token 1005 → Plan loop mode a b (Err e)
+    empty : {x b : Parser} → Intro a x → Omitted x true → b ≡ close (mark a) 262 x → Plan loop mode a b (Ok tt)
+    begin : {x p b : Parser} {r : Step} → Intro a x → Omitted x false → p ≡ record x { no_in = loop } →
+        Rest loop mode a b r p → Plan loop mode a b r
+
+rewind : (mode : Bool) {loop : Bool} {a p : Parser} {b : Parser} {r : Step} → (d : Prefix loop a p) →
+    ((g : Goal) → Need (VariableSteps d) g → Evidence mode g) → Rest loop mode a b r p → Plan loop mode a b r
+rewind _ (decl.begin d h eq) _ tail = begin d h eq tail
+rewind mode (decl.append pre d sep lt) child tail =
+    rewind mode pre (λ g h. child g (inl h))
+        (comma.next (inl d.0) (inl (d.0, child _ (inr refl))) sep lt tail)
+
+plan : (mode : Bool) {loop : Bool} {a b : Parser} {r : Step} → (d : Variables loop a b r) →
+    ((g : Goal) → Needs (links.variables loop a b r) d g → Evidence mode g) → Plan loop mode a b r
+plan _ (decl.missing-using k step absent eq) _ = missing k step absent eq
+plan _ (decl.empty d h eq) _ = empty d h eq
+plan mode (decl.stopped pre h end eq) child = rewind mode pre child (comma.stop (h, end) (eq, refl))
+plan mode (decl.last pre d sep eq) child =
+    rewind mode pre (λ g h. child g (inl h))
+        (comma.last (inl d.0) (inl (d.0, child _ (inr refl))) sep (eq, refl))
+plan mode (decl.invalid pre h absent reserved other) child =
+    rewind mode pre child (comma.fail (inr absent)
+        (inr (h, refl, λ k. grind only (reserved k), λ k. grind only (other k))))
+plan mode (decl.item-error pre d) child =
+    rewind mode pre (λ g h. child g (inl h)) (comma.fail (inl d.0) (inl (d.0, child _ (inr refl))))
+plan mode (decl.stalled pre d sep le e) child =
+    rewind mode pre (λ g h. child g (inl h))
+        (comma.stuck (inl d.0) (inl (d.0, child _ (inr refl))) sep le e)
+
+using : {a b p : Parser} → a.token.kind ≡ 135 → Skip a b → ¬ (b.token.kind ≡ 160) → Intro a p → ⊥
+using {a} k step absent d = absent (grind only (move.skip {a = a} step (d.2 k).0, (d.2 k).1))
+
+agree : (loop : Bool) → Agrees (Plan loop)
+agree _ a _ _ _ _ (missing _ x _ e) (missing _ y _ d) = grind only (move.skip {a = a} x y, e, d)
+agree _ a _ _ _ _ (missing k step absent _) (empty d _ _) = absurd (using {a = a} k step absent d)
+agree _ a _ _ _ _ (missing k step absent _) (begin d _ _ _) = absurd (using {a = a} k step absent d)
+agree _ a _ _ _ _ (empty d _ _) (missing k step absent _) = absurd (using {a = a} k step absent d)
+agree _ a _ _ _ _ (begin d _ _ _) (missing k step absent _) = absurd (using {a = a} k step absent d)
+agree _ a _ _ _ _ (empty x _ e) (empty y _ d) = grind only (intro {a = a} x y, e, d)
+agree _ a _ _ _ _ (empty {x = p} x l _) (begin y r _ _) = absurd (omitted {p = p} l (rw (intro {a = a} x y) r))
+agree _ a _ _ _ _ (begin x l _ _) (empty {x = p} y r _) = absurd (omitted {p = p} r (rw (intro {a = a} y x) l))
+agree loop a _ c _ s (begin {p = p} x _ l xs) (begin {p = q} y _ r ys) =
+    let same : p ≡ q = grind only (intro {a = a} x y, l, r) in
+    comma.finish (λ _ m e. grind only (m, e)) (λ _ _ _ _ _ u v. grind only (u, v))
+        (item loop) {c = c} {s = s} xs (rw same ys)
+
+pub variables : (loop : Bool) (a b : Parser) (r : Step) → Advance (links.variables loop a b r)
+variables loop a b r d child _ c s (node y other) =
+    agree loop a b c r s (plan true d child) (plan false y other)
+
+abbrev Semi : Parser → Clause
+Semi a _ p b r = (q : Parser) × Semicolon p q r × Finish (mark a) 244 q b r
+
+semi : (a : Parser) → Agrees (Semi a)
+semi a p b c r s x y = body.finish (mark a) 244 {x = x.0} {y = y.0} {b = b} {c = c} {r = r} {s = s}
+    x.2 y.2 (terminal.semi p x.0 y.0 r s x.1 y.1)
+
+statement : (mode : Bool) {a b : Parser} (r : Step) → (d : VariableStatement a b r) →
+    Evidence mode (links.VariableList {a = a} {b = b} r d) → Then (Call (links.variables false)) (Semi a) mode a b r
+statement _ (Err _) (inl _) child = stop child
+statement _ {b = b} (Err _) (inr d) child = next child (b, d.2, refl)
+statement _ (Ok _) d child = next child (d.1, d.3, d.4)
+
+pub variable-statement : (a b : Parser) (r : Step) → Advance (links.variable-statement a b r)
+variable-statement a b r d child _ c s (node y other) =
+    bind {f = Call (links.variables false)} {g = Semi a} (λ _ _ j _ z h run. h j z run) (semi a) a b c r s
+        (statement true r d (child _ refl)) (statement false s y (other _ refl))

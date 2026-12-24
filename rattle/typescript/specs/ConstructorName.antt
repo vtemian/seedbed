@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ℕ, length, inl, inr, ◌+◌, ◌≡◌, ◌⊎◌, ◌≤◌
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.ConstructorText use Spells, decide as spelling
+
+abbrev pub Quoted : Parser → Type 0
+Quoted p = p.token.kind ≡ 11 × p.token.code ≡ 0 × p.token.start + 13 ≤ p.token.end ×
+    p.token.end ≤ length p.source.now
+
+abbrev pub Constructor : Parser → Type 0
+Constructor p = (p.token.kind ≡ 137) ⊎ (Quoted p ×
+    Spells p.source.now (p.token.end - 1) (p.token.start + 1) 0 × Nth p 1 21)
+
+pub decide : (p : Parser) → (k : ℕ) → Nth p 1 k → (Nth p 1 21 → k ≡ 21) →
+    Constructor p ⊎ ¬ (Constructor p)
+decide p k next unique =
+    let cases : (p.token.kind ≡ 137) ⊎ Quoted p ⊎ (¬ (p.token.kind ≡ 137) × ¬ (Quoted p)) = grind in
+    elim cases [
+      | inl keyword ↦ inl (inl keyword)
+      | inr (inr other) ↦ inr (grind only (other))
+      | inr (inl quoted) ↦
+          let d = spelling p.source.now (p.token.end - 1) (p.token.start + 1) (grind only (quoted.3)) in
+          elim d [
+            | inr bad ↦ inr (grind only (bad, quoted.0))
+            | inl exact ↦
+                let test : (k ≡ 21) ⊎ ¬ (k ≡ 21) = grind in
+                elim test [
+                  | inl ok ↦ inl (inr (quoted, exact, rw ok at next))
+                  | inr miss ↦
+                      let no-paren : ¬ (Nth p 1 21) = λ h. miss (unique h) in
+                      inr (grind only (no-paren, quoted.0))
+                ]
+          ]
+    ]

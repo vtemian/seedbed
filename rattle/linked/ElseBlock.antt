@@ -1,0 +1,97 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Base.Iter use Coded
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.Proofs.Parser.LoopTryTotal use parse_else_block-eq_def, parse_finally_block-eq_def
+from ml.SeedbedPython.FunsPart022 use forced
+from ml.SeedbedPython.FunsPart023 use parse-block
+from ml.SeedbedPython.FunsPart024 use parse_else_block, parse_finally_block
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Blocks use Input as Block
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Depth use Native, code as index_result
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.ImportNames use Out
+from Rattle.seedbed_python.specs.Lookahead use Forced
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Series use prefix, matches, view
+from Rattle.seedbed_python.specs.Steps use Passed, resume, branch
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Result, Ok, Err, Option, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) (k : model.TokenKind) (g : Plan a f) where
+  abbrev Step : Type 0
+  Step = Result (Option (rt.parser-Hit X)) rt.error-ParseError
+
+  abbrev check : PairFnT A ⦃cT = a⦄
+  check src s p d = bind ⦃cα = index_result⦄ ⦃cβ = state_code (code (matches a))⦄ (forced s p k)
+      (λ v. resume index_code (matches a) (λ q _. g.0 src s q d) (v, s))
+
+  abbrev Seen : Parser → ℕ → Type 0
+  Seen old i = Has old.tokens i (project.token-TokenKind k)
+
+  abbrev Need : Domain
+  Need xs old i d = Seen old i → g.1 xs old (i + 1) d
+
+  abbrev Call : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+  Call xs old new i d r = (w : Native) × Forced old i (project.token-TokenKind k) w ×
+      (((e : rt.error-ParseError) × (w ≡ Err e) × (r ≡ Err e) × (new ≡ old)) ⊎
+       ((j : ℕ) × (w ≡ Ok j) × Seen old i × (j ≡ i + 1) × g.2 xs old new j d r))
+
+  pub require_token : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) →
+      Call xs old new i d r → Claim a f check Need xs old new i d r
+  unfolding Forced
+  require_token xs old new i d r h ready src s p b bytes same pos budget =
+      let c = matches a in
+      let cont = λ (q : Count) (_ : model.Parser). g.0 src s q b in
+      let child = λ (j : ℕ). Model a f g.0 xs old new j d r in
+      let path : Passed child r new old h.0 = elim h.2 [
+        | inl bad ↦ subst (Passed child r new old) (sym bad.1) (bad.2, bad.3)
+        | inr ok ↦ subst (Passed child r new old) (sym ok.1) (g.3 xs old new ok.0 d r ok.4
+            (subst (λ j. g.1 xs old j d) (sym ok.3) (ready ok.2)))
+      ] in
+      let t = h.1 s p k same pos refl in
+      let z = branch index_code c cont count (view f) old new r child t.0 s same
+          (subst (Passed child r new old) t.2 path) (λ q _ _ hq. hq src s q b bytes same refl budget) in
+      (z.0, advance index_result (state_code (code c)) (forced s p k) t.0
+          (λ v. resume index_code c cont (v, s)) t.1 ∙ z.1, z.2)
+
+  abbrev pub require : Plan a f
+  require = (check, Need, Call, require_token)
+
+abbrev block : model.TokenKind → Domain → Plan vector values
+block k L = depth vector values (prefix vector values k
+    (require vector values model.TokenKind-colon-con (leaf vector values parse-block (Block L))))
+
+abbrev plan : Domain → Plan vector values
+plan = block model.TokenKind-kw_else-con
+
+abbrev pub Input : Domain → Domain
+Input L = (plan L).1
+
+abbrev pub Parse : Domain → List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Parse L = Claim vector values parse_else_block (Input L)
+
+pub else_block_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (plan L).2 xs old new i d r → Parse L xs old new i d r
+else_block_model L = prove vector values parse_else_block (plan L) (λ j src s p b. parse_else_block-eq_def src s p b j)
+
+abbrev pub FinalInput : Domain → Domain
+FinalInput L = (block model.TokenKind-kw_finally-con L).1
+
+abbrev pub Finally : Domain → List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Finally L = Claim vector values parse_finally_block (FinalInput L)
+
+pub finally_block_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (block model.TokenKind-kw_finally-con L).2 xs old new i d r → Finally L xs old new i d r
+finally_block_model L = prove vector values parse_finally_block (block model.TokenKind-kw_finally-con L)
+    (λ j src s p b. parse_finally_block-eq_def src s p b j)

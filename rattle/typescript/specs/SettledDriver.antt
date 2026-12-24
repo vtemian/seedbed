@@ -1,0 +1,118 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, length, Some, None, Ok, Err, inl, inr, refl,
+    ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue
+from Rattle.seedbed_typescript.specs.DepthRoom use budget, Ready, Fresh, Pending, later, diagnostic, pending
+from Rattle.seedbed_typescript.specs.Cursor use initial
+from Rattle.seedbed_typescript.specs.RawDriver use look, safe
+from Rattle.seedbed_typescript.specs.Goals use statement
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run, prefix as advances
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.FileRules use Start, Seed, Selected, Prefix, empty, snoc, File, Parse, Report
+from Rattle.seedbed_typescript.specs.FileProof use Exact
+from Rattle.seedbed_typescript.specs.FileAgreement use exact
+from Rattle.seedbed_typescript.specs.FileBudget use Finite, finite
+from Rattle.seedbed_typescript.specs.FileReplay use parse
+from Rattle.seedbed_typescript.specs.File use Output
+use Rattle.seedbed_typescript.specs.FileDriver as driver
+from Rattle.seedbed_typescript.specs.FileChoice use configure, probe
+
+abbrev pub Statements : ℕ → List ℕ → Type 0
+Statements cap s =
+    (p : Parser) → p.source.now ≡ s → Ready cap 7 p → ¬ (p.token.kind ≡ 1) →
+        (b : Parser) × (r : Step) × Run cap (statement true p b r) × Fresh b × Clear r
+
+ordinary : {cap : ℕ} {s : List ℕ} {p b : Parser} {r : Step} →
+    Statements cap s → p.source.now ≡ s → Ready cap 7 p → ¬ (p.token.kind ≡ 1) →
+    Run cap (statement true p b r) → Fresh b × Clear r
+ordinary {cap} {p} {b} {r} evaluate src ready more d =
+    let ans = evaluate p src ready more in
+    let eq = agreement cap d ans.0 ans.1 ans.2 in
+    rw (eq.0, eq.1) (ans.3, ans.4)
+
+restored : {cap : ℕ} {a b : Parser} → Run cap (statement true a b (Ok tt)) → b.depth ≡ a.depth
+restored (node d _) = (d.0.4 refl).2
+
+prefix : {cap : ℕ} {a p : Parser} →
+    Statements cap a.source.now → Ready cap 7 a → Prefix cap a p → Ready cap 7 p
+prefix _ start empty = start
+prefix {a = a} evaluate start (snoc {a = b} {b = p} pre item _) =
+    let cur = prefix evaluate start pre in
+    let done = ordinary {p = activate b} evaluate (grind only (((advances pre).1 start.0.0).3)) cur item.0 item.1 in
+    later b p cur (run item.1).1 (restored item.1) done.0 (grind)
+
+pub finish : {cap : ℕ} {a b : Parser} {r : Step} →
+    Statements cap a.source.now → Ready cap 7 a → File cap a b r → Pending b.error × Clear r
+finish {b = b} {r = Ok _} evaluate start (p, pre, end) =
+    let cur = prefix evaluate start pre in
+    (rw end.2 (pending p b.token b.line cur.0.1), tt)
+finish {r = Err _} evaluate start (p, pre, (more, inl step)) =
+    let done = ordinary {p = activate p} evaluate (grind only (((advances pre).1 start.0.0).3)) (prefix evaluate start pre) more step in
+    (done.0.1, done.1)
+finish {b = b} {r = Err _} evaluate start (p, pre, (more, inr stuck)) =
+    let done = ordinary {p = activate p} evaluate (grind only (((advances pre).1 start.0.0).3)) (prefix evaluate start pre) more stuck.0.1 in
+    (done.0.1, rw stuck.2 (diagnostic {p = b} {n = 1128} done.0 (grind)))
+
+report : (cap : ℕ) (b : Parser) (r : Step) (out : Output) →
+    Pending b.error → Clear r → Report cap b r out → Clear out
+report _ _ _ (Ok _) _ _ _ = tt
+report _ b (Ok _) (Err e) h _ answer = h e (grind only (answer))
+report _ b (Err _) (Err e) h ok answer = grind only (h e, ok, answer)
+
+abbrev pub Stable : ℕ → List ℕ → Bool → Output → Type 0
+Stable cap s tsx out =
+    Clear out × Exact (Finite Parse) s tsx out ×
+        ((hi : ℕ) → cap ≤ hi → Exact (Parse hi) s tsx out)
+
+pub evaluate-file : {cap : ℕ} {a : Parser} → Statements cap a.source.now → Ready cap 7 a → driver.Statements cap a
+evaluate-file evaluate ready p pre _ _ more =
+    let ans = evaluate (activate p) (grind only (((advances pre).1 ready.0.0).3))
+        (prefix evaluate ready pre) more in (ans.0, ans.1, ans.2)
+
+pub seed : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap →
+    (a : Parser) × Seed cap s tsx a × Ready cap 7 a
+seed cap s tsx room =
+    let token = look s 0 in
+    let a = driver.start s tsx token.0 token.1 in
+    let origin = driver.begin cap s tsx token.0 token.1 token.2 in
+    let ready : Ready cap 7 a =
+        ((initial {cap = cap} {s = s} {tsx = tsx} {p = a} origin,
+            ((safe token.2).1, λ _ bad. absurd (grind only (bad)))), grind only (room)) in
+    (a, origin, ready)
+
+pub preview : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Statements cap s →
+    (a : Parser) × Selected cap s tsx a × Ready cap 7 a
+preview cap s tsx room evaluate =
+    let init = seed cap s tsx room in
+    let a = init.0 in
+    let origin = init.1 in
+    let ready = init.2 in
+    let local : Statements cap a.source.now = rw origin.0 evaluate in
+    let rows = driver.preview cap s tsx a origin (evaluate-file {a = a} local ready)
+        (evaluate-file {a = probe a} local ready) in
+    (configure a rows.0 rows.1, rows.2, ready)
+
+pub answer : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) {state : Type 0} →
+    Statements cap s → Start cap s tsx a state → Ready cap 7 a →
+    (out : Output) × Clear out × (b : Parser) × (r : Step) × File cap a b r × Report cap b r out
+answer cap s tsx a evaluate origin ready =
+    let local : Statements cap a.source.now = rw origin.0 evaluate in
+    let d = driver.file cap s tsx a origin (evaluate-file {a = a} local ready) in
+    let result = driver.report cap d.0 d.1 in
+    let ordinary-file = finish {b = d.0} {r = d.1} local ready d.2 in
+    let clear = report cap d.0 d.1 result.0 ordinary-file.0 ordinary-file.1 result.1 in
+    (result.0, clear, d.0, d.1, d.2, result.1)
+
+pub total : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Statements cap s →
+    (out : Output) × Stable cap s tsx out
+total cap s tsx room evaluate =
+    let init = preview cap s tsx room evaluate in
+    let d = answer cap s tsx init.0 evaluate init.1 init.2 in
+    let derivation : Parse cap s tsx d.0 = (init.0, d.2, d.3, init.1, d.4, d.5) in
+    (d.0, (d.1,
+        finite {spec = Parse} (λ _ _ _ le ok x. parse le ok x) (λ k _. exact k)
+            (cap, (d.1, derivation)),
+        λ hi le. exact hi (parse le d.1 derivation)))

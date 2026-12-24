@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, [], inl, inr, refl, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Skip
+from Rattle.seedbed_typescript.specs.Fields use join, Item, Output
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point, Observed, ordinary
+from Rattle.seedbed_typescript.specs.Slots use Token, Starts, Optional, end-agrees, unique, body, prior, read, token
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.ItemActions use Initializer, initializer, sequence
+from Rattle.seedbed_typescript.specs.Tracking use Transition
+from Rattle.seedbed_typescript.specs.Transitions true use skip
+from Rattle.seedbed_typescript.specs.LoopRules use Prefix, Tested, Increment
+
+abbrev pub Children : View → View → View → View → View
+Children init condition step body = join init (join condition (join step body))
+
+abbrev pub Classic : List ℕ → ℕ → ℕ → ℕ → View → View → View → View → Type 0
+Classic s i start stop init condition step body =
+    (keyword opening first second close entry : ℕ) ×
+    Observed s i start keyword 99 × Token s keyword 21 opening ×
+    Optional Initializer s opening 27 first init × Optional Expression s first 27 second condition ×
+    Optional Expression s second 22 close step × Starts s close entry × Item Statement entry stop body
+
+pub decode : {s : List ℕ} {i start stop : ℕ} {a b c d w x y z : View} →
+    Classic s i start stop a b c d → Classic s i start stop w x y z →
+    Children a b c d ≡ Children w x y z →
+    a ≡ w × b ≡ x × c ≡ y × d ≡ z
+decode {start = start} l r eq =
+    let keyword = end-agrees (start, l.6) (start, r.6) (grind) in
+    let opening = end-agrees l.7 (rw (← keyword) at r.7) (grind) in
+    let lhs = body l.11 l.12 in
+    let rhs = body r.11 r.12 in
+    let ls = prior l.10 lhs in
+    let rs = prior r.10 rhs in
+    let init = unique l.8 (rw (← opening) at r.8) eq (prior l.9 ls) (prior r.9 rs) (grind) (grind) in
+    let condition = unique l.9 (rw (← init.1) at r.9) init.2 ls rs (grind) (grind) in
+    let step = unique l.10 (rw (← condition.1) at r.10) condition.2 lhs rhs (grind) (grind) in
+    (init.0, condition.0, step.0, step.2)
+
+abbrev pub Ready : Parser → Type 0
+Ready a = Valid (point a) × Grows [] a.nodes
+
+pub advance : (a b : Parser) → Ready a → Transition true a b → Ready b
+advance a b cur move = ((move.1 cur.0).0, compose {xs = []} {ys = a.nodes} {zs = b.nodes} cur.1 move.0)
+
+pub pass : (a b : Parser) → Ready a → Skip a b → Ready b
+pass a b cur d = advance a b cur (skip a b d)
+
+pub begin : {cap : ℕ} {a p : Parser} {awaited : Bool} →
+    (pre : Prefix cap a awaited p) → Ready a → a.token.kind ≡ 99 → awaited ≡ false →
+    Transition true pre.0 pre.1 → p.token.kind ≡ 27 →
+    (v : View) × (keyword opening : ℕ) × Observed a.source.now a.end a.token.start keyword 99 ×
+        Token a.source.now keyword 21 opening × Optional Initializer a.source.now opening 27 p.token.end v × Output a p v
+begin {a = a} {p} pre cur kind plain move hit =
+    let h = pre.2 in
+    let absent : ¬ (h.0.token.kind ≡ 135) = λ e. absurd (grind only (plain, h.4.1 e)) in
+    let same = h.3.1 absent in
+    let left : Skip a h.1 = rw same h.2 in
+    let paren = pass a h.1 cur left in
+    let first = pass h.1 pre.0 paren h.5.1 in
+    let test = initializer {a = pre.0} {b = pre.1} pre.3 in
+    let init = read Initializer pre.0 pre.1 27 (grind) first.0 first.1 move (grind only (pre.4, hit))
+        (λ k. grind only (test.0 k)) test.1 in
+    (init.0, a.token.end, h.1.token.end, rw (← kind) (ordinary cur.0 (grind only (kind))),
+        rw left.1 at (token h.1 21 (grind) paren.0 h.5.0),
+        grind only (left.1, h.5.1.1, pre.4, init.1), grind only (left.1, h.5.1.1, pre.4, init.2))
+
+pub middle : {cap : ℕ} {p q : Parser} {awaited : Bool} →
+    (d : Tested cap awaited p q) → Ready d.0 → Transition true d.0 q → q.token.kind ≡ 27 →
+    (v : View) × Optional Expression d.0.source.now d.0.end 27 q.token.end v × Output d.0 q v
+middle {q = q} d cur move hit =
+    let opening : ¬ (d.0.token.kind ≡ 22) = λ h. absurd (grind only ((d.3.0 (inr h)).0, hit, h)) in
+    read Expression d.0 q 27 (grind) cur.0 cur.1 move hit (λ h. grind only ((d.3.0 (inl h)).0))
+        (λ h. sequence (d.3.1 (grind only (h, opening))))
+
+pub final : {cap : ℕ} {x b : Parser} →
+    Increment cap x b (Ok tt) → Ready x → Transition true x b → b.token.kind ≡ 22 →
+    (v : View) × Optional Expression x.source.now x.end 22 b.token.end v × Output x b v
+final {x = x} {b} d cur move hit =
+    read Expression x b 22 (grind) cur.0 cur.1 move hit (λ h. grind only ((d.0 h).0))
+        (λ h. sequence (d.1 h))

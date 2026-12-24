@@ -1,0 +1,162 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.SeedbedPython.FunsPart001 use any-joined, any-joined-loop, shape_of, concatenate_strings,
+    concatenate_constants, flatten_parts, closed-4008483fc0ee as first, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use any-joined-loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CollectParts use Flat
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.FloatMark use inside, outside
+from Rattle.seedbed_python.specs.Items use item, increment, slice, slice_size
+use Rattle.seedbed_python.specs.ItemJoin as join
+from Rattle.seedbed_python.specs.JoinConstants use Join
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.NodeShape use Classify
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Agrees, Passed
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringStart use Constant
+from Rattle.seedbed_python.specs.TemplatePart use Out
+from Rattle.seedbed_python.specs.TokenChoice use resolve
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Some, length, cond, ◌⊎◌, inl, inr
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Shape : Type 0
+Shape = rt.parser-action-Shape
+
+abbrev joined : Shape → Bool
+joined (rt.parser-action-Shape.Joined _) = true
+joined _ = false
+
+abbrev Op : Type 0
+Op = Run Bool-coded
+
+abbrev select : Op → model.Shape → Op
+select k x = elim x [
+  | model.Shape-Constant-con _ _ ↦ k
+  | model.Shape-joined-con _ ↦ done true
+  | model.Shape-other-con ↦ k
+]
+
+branch : (k : Op) (x : model.Shape) → select k x ≡ cond (joined (project.parser-action-Shape x)) (done true) k
+branch k (model.Shape-Constant-con _ _) = refl
+branch k (model.Shape-joined-con _) = refl
+branch k model.Shape-other-con = refl
+
+mod _ (s : model.Parser) (v : Slice Word) (j : Count) where
+  abbrev next : Op
+  next = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} j one) (any-joined-loop s v)
+
+  abbrev read : Word → Op
+  read x = bind ⦃cα = model.Shape-coded⦄ ⦃cβ = Bool-coded⦄ (shape_of s x) (select next)
+
+  abbrev inspect : Op
+  inspect = bind ⦃cα = word_code⦄ ⦃cβ = Bool-coded⦄ (Slice-index_usize ⦃cα = word_code⦄ v j) read
+
+abbrev Seen : Parser → Nodes → ℕ → Bool → Type 0
+Seen old xs i b = (i < length xs) × (id : rt.tree-NodeId) × (get_elem? xs i ≡ Some id) ×
+    (k : Shape) × Classify old id k × (joined k ≡ b)
+
+step : (old : Parser) (xs : Nodes) (i : ℕ) (b : Bool) (s : model.Parser) (v : Slice Word) (j : Count) →
+    old ≡ project.parser-Parser s → xs ≡ slice word_code project.tree-NodeId v → i ≡ count j → Seen old xs i b →
+    any-joined-loop s v j ≡ cond b (done true) (next s v j)
+step old xs i b s v j same parts pos h =
+    let f = project.tree-NodeId in
+    let size = count (Slice-len ⦃cα = word_code⦄ v) in
+    let n = ap length parts ∙ slice_size word_code f v in
+    let x = item word_code f v j (grind only (parts, pos, h.0)) in
+    let k = h.4.0 s x.0 same (grind only (h.2, parts, pos, x.2)) in
+    any-joined-loop-eq_def s v j ∙ inside (count j) size (inspect s v j) (grind only (pos, n, h.0)) ∙
+        advance word_code Bool-coded _ x.0 (read s v j) x.1 ∙
+        advance model.Shape-coded Bool-coded _ k.0 (select (next s v j)) k.1 ∙ branch (next s v j) k.0 ∙
+        ap (λ z. cond z (done true) (next s v j)) (ap joined (sym k.2) ∙ h.5)
+
+abbrev pub Track : Parser → Nodes → ℕ → Type 0
+Track old xs i = (s : model.Parser) (v : Slice Word) → old ≡ project.parser-Parser s →
+    xs ≡ slice word_code project.tree-NodeId v →
+    (j : Count) × (i ≡ count j) × (any-joined s v ≡ any-joined-loop s v j)
+
+pub initial : (old : Parser) (xs : Nodes) → Track old xs 0
+initial old xs s v same parts = (first, refl, refl)
+
+pub skip : (old : Parser) (xs : Nodes) (i after : ℕ) → Track old xs i →
+    Seen old xs i false → after ≡ i + 1 → Track old xs after
+skip old xs i after h seen moved s v same parts =
+    let a = h s v same parts in
+    let add = increment word_code project.tree-NodeId v a.0 (grind only (seen.0, parts, a.1)) in
+    (add.0, moved ∙ (λ u. a.1 u + 1) ∙ add.2,
+        a.2 ∙ step old xs i false s v a.0 same parts a.1 seen ∙
+            advance index_code Bool-coded _ add.0 (any-joined-loop s v) add.1)
+
+abbrev pub NoJoined : Parser → Nodes → Type 0
+NoJoined old xs = (i : ℕ) → ¬ Seen old xs i true
+
+abbrev pub Constants : Parser → Nodes → Type 0
+Constants old xs = (i : ℕ) (id : rt.tree-NodeId) → get_elem? xs i ≡ Some id → Constant old id
+
+pub clear : (old : Parser) (xs : Nodes) → Constants old xs → NoJoined old xs
+clear old xs all i seen =
+    let id = seen.1 in
+    let a = all i id seen.2 in
+    let n : rt.tree-Node = record {
+        kind = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant a.0 a.1); range = a.0.range } in
+    let eq = seen.4.1.1 n (grind only (a.2, get_elem?-eq-none old.arena.nodes {n = id.field-0})) a.2 in
+    grind only (eq, seen.5)
+
+abbrev pub Scan : Parser → Nodes → Bool → Type 0
+Scan old xs b = ((s : model.Parser) (v : Slice Word) → old ≡ project.parser-Parser s →
+    xs ≡ slice word_code project.tree-NodeId v → any-joined s v ≡ done b) × (NoJoined old xs → b ≡ false)
+
+pub joined_scan_model : (old : Parser) (xs : Nodes) (b : Bool) (i : ℕ) → Track old xs i →
+    (Seen old xs i true × (b ≡ true)) ⊎ ((¬ i < length xs) × (b ≡ false)) → Scan old xs b
+joined_scan_model old xs b i h (inl a) =
+    (λ s v same parts.
+        let z = h s v same parts in
+        z.2 ∙ step old xs i true s v z.0 same parts z.1 a.0 ∙ ap done (sym a.1),
+     λ clear. absurd (clear i a.0))
+joined_scan_model old xs b i h (inr a) =
+    (λ s v same parts.
+        let z = h s v same parts in
+        let n = ap length parts ∙ slice_size word_code project.tree-NodeId v in
+        z.2 ∙ any-joined-loop-eq_def s v z.0 ∙ outside (count z.0) (count (Slice-len ⦃cα = word_code⦄ v))
+            (inspect s v z.0) (grind only (a.0, n, z.1)) ∙ ap done (sym a.1),
+     λ _. a.1)
+
+abbrev pub Concat : List ℕ → Parser → Parser → Nodes → ℕ → ℕ → NativeStep → Type 0
+Concat bytes old new xs i j r = (src : Bytes) (s : model.Parser) (v : Slice Word) (p e : Count) →
+    bytes ≡ source src → old ≡ project.parser-Parser s → xs ≡ slice word_code project.tree-NodeId v →
+    i ≡ count p → j ≡ count e → Agrees match_code hit (concatenate_strings src s v p e) r new
+
+pub concat_model : (bytes : List ℕ) (old new : Parser) (xs : Nodes) (i j : ℕ) (r : NativeStep) →
+    (b : Bool) → Scan old xs b → ((b ≡ false) × Join old new xs i j r) ⊎
+    ((b ≡ true) × (mid : Parser) × (out : Out) × Flat bytes old xs mid out ×
+        Passed (join.After join.joined i j mid new r) r new mid out) → Concat bytes old new xs i j r
+unfolding Add Finish
+concat_model bytes old new xs i j r b scan (inl plain) src s v p e raw same parts pos end =
+    let eq = scan.0 s v same parts ∙ ap done plain.0 in
+    let z = plain.1 s v p e same parts pos end in
+    (z.0, resolve (state_code step_code) (any-joined s v) _ (concatenate_constants s v p e)
+        {P = false ≡ true} (false, eq, grind) false (grind) ∙ z.1, z.2)
+concat_model bytes old new xs i j r b scan (inr mixed) src s v p e raw same parts pos end =
+    let eq = scan.0 s v same parts ∙ ap done mixed.0 in
+    let z = join.compare join.joined i j p e pos end mixed.1 new r (flatten_parts src s v) mixed.2
+        (mixed.3 src raw s v same parts) mixed.4 in
+    (z.0, resolve (state_code step_code) (any-joined s v) _ (concatenate_constants s v p e)
+        {P = true ≡ true} (true, eq, grind) true (grind) ∙ z.1, z.2)

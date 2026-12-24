@@ -1,0 +1,34 @@
+from RattleGenerated.Prelude use Bool, ℕ, true, false, Ok, Err, inl, inr, refl
+mod UnaryGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, close, Step
+from Rattle.seedbed_typescript.specs.Goals use unary-in, chain, typed, jsx-element
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose
+from Rattle.seedbed_typescript.specs.UnaryRules use Head, UnaryHeadCalls, operator, assertion, required, jsx, bare, postfix, update, prefix
+
+head : {cap : ℕ} {a u : Parser} {k : ℕ} → (d : Head cap a k u) →
+    All (UnaryHeadCalls cap d) → Grows a u
+head {a = a} {u} (operator _ _ token) _ = skip (enter a) u token
+head {a = a} {u} (assertion {q} {x} _ l _ r) next =
+    let body = next (typed true q x (Ok tt)) refl in
+    compose (compose (skip (enter a) q l.1) body) (skip x u r.1)
+
+pub unary : {cap : ℕ} {outer : Bool} {a b : Parser} {r : Step} → GoalStep cap (unary-in outer a b r)
+unary {r = Err _} _ _ = tt
+unary {a = a} {b} {r = Ok _} (jsx _ _ _ _ _) next = next (jsx-element a b (Ok tt)) refl
+unary {a = a} {b} {r = Ok _} (bare _ _ _) next = next (chain false false false a b (Ok tt)) refl
+unary {a = a} {r = Ok _} (postfix {x = x} {y} _ _ token end _) next =
+    let pre = next (chain false false false a x (Ok tt)) refl in
+    root {a = a} {b = y} {k = 226} (compose pre (skip x y token)) end
+unary {a = a} {r = Ok _} (update {u = u} {x} {k = k} d _ _ end) next =
+    let lead = head d (λ g n. next g (inl n)) in
+    let body = next (chain false false false u x (Ok tt)) (inr refl) in
+    rw end (root {a = a} {b = x} {c = close (mark a) k x} {k = k} (compose lead body) refl)
+unary {cap} {a = a} {r = Ok _} (prefix {u = u} {x} {k = k} d _ _ _ _ end) next =
+    let lead = head d (λ g n. next g (inl n)) in
+    let body : Grows u x = elim (required cap u) [
+      | inl h ↦ next (jsx-element u x (Ok tt)) (inr (inl (h, refl)))
+      | inr h ↦ next (unary-in false u x (Ok tt)) (inr (inr (h, refl)))
+    ] in
+    rw end (root {a = a} {b = x} {c = close (mark a) k x} {k = k} (compose lead body) refl)

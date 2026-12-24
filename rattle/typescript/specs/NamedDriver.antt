@@ -1,0 +1,214 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod NamedDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, last, close
+from Rattle.seedbed_typescript.specs.Roots use Builds
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Primitive, Base, Lead
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Asserts
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use ReferenceWord
+from Rattle.seedbed_typescript.specs.NamedProof cap use Word, Named
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, emit
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.ReturnDriver cap use same-line, assertion
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.ReferenceDriver cap as refs
+use Rattle.seedbed_typescript.specs.DocFunctionDriver cap as doc
+
+abbrev pub Shape : Parser → Parser → Type 0
+Shape a b = Builds Base a b × Lead a.token.kind (last b).kind
+
+pub built : (a b : Parser) (k : ℕ) → Root (mark a) k b → length a.nodes < length b.nodes →
+    Base k → Lead a.token.kind k → Shape a b
+built a b k root growth base lead = ((growth, root.0, rw root.1 base), rw root.1 lead)
+
+abbrev pub Names : Parser → Parser → Step → Type 0
+Names a b r = Asserts (mark a) a b r × Named (mark a) false a b r
+
+abbrev pub Rule : Parser → Parser → Step → Type 0
+Rule a b r = Names a b r × (r ≡ Ok tt → Shape a b)
+
+pub absent : (a b : Parser) (r : Step) → ¬ (Word a.token.kind ⊎ (a.token.kind ≡ 1)) → Names a b r
+absent a b r other =
+    (λ h. absurd (grind only (other, h)),
+     ((λ h. absurd (grind only (other, h)), λ h. absurd (grind only (other, h)),
+       λ h. absurd (grind only (other, h)), λ h. absurd (grind only (other, h)),
+       λ h. absurd (grind only (other, h)), λ h. absurd (grind only (other, h))),
+      λ _ j. elim j [
+        | inl h ↦ absurd (grind only (other, h.0))
+        | inr (inl h) ↦ absurd (grind only (other, h.0))
+        | inr (inr (inl h)) ↦ absurd (grind only (other, h.0))
+        | inr (inr (inr h)) ↦ absurd (grind only (other, h.0))
+      ]))
+
+abbrev Open : Parser → Type 0
+Open a = Ready cap 0 a × Inputs (cost cap 9 a)
+
+abbrev Reference : Parser → Parser → Step → Type 0
+Reference a = refs.Rule (mark a) a
+
+reference : (a : Parser) → Open a → Answer cap Reference a
+reference a cur = refs.total (mark a) a cur.0 (narrow (cost cap 9 a) (cost cap 3 a) (grind only (cur.0.1)) cur.1)
+
+shape : (a b : Parser) → Word a.token.kind → ¬ (a.token.kind ≡ 116) → refs.Form (mark a) a b → Shape a b
+shape a b word named d = ((d.1, d.0, inr (inl d.2)), grind only (word, named, d.2, d.3, d.4, d.5))
+
+primitive : (a : Parser) → Open a → Word a.token.kind → Primitive a.token.kind × ¬ (a.token.kind ≡ 116) →
+    Answer cap Rule a
+primitive a cur word hit =
+    let n = nth a 1 in
+    let cases : (n.0 ≡ 25) ⊎ ¬ (n.0 ≡ 25) = grind only (hit.1) in
+    elim cases [
+      | inl dot ↦
+          let d = reference a cur in
+          (d.0, d.1, ((λ h. absurd (grind only (hit, h)),
+              ((λ h. absurd (h.1 hit.0), λ h. absurd (hit.1 h),
+                λ _ _. (n.0, n.1, λ _. d.2.0.0, λ bad. absurd (bad dot)),
+                λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h))),
+               λ g j. elim j [
+                 | inl h ↦ absurd (grind only (hit, h.0))
+                 | inr (inl h) ↦ absurd (h.0.1 hit.0)
+                 | inr (inr (inl h)) ↦ d.2.0.1 g h.1.1
+                 | inr (inr (inr h)) ↦ absurd (grind only (hit, h.0))
+               ])), λ ok. shape a d.0 word (grind only (hit)) (d.2.1 ok)), d.3)
+      | inr other ↦
+          let x = emit a.token.kind a in
+          let d = frame.emit cap a.token.kind a x.0 cur.0.0 x.1 in
+          (x.0, Ok tt, ((λ h. absurd (grind only (hit, h)),
+              ((λ h. absurd (h.1 hit.0), λ h. absurd (hit.1 h),
+                λ _ _. (n.0, n.1, λ bad. absurd (other bad), λ _. (x.1, refl)),
+                λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h))),
+               λ _ j. elim j [
+                 | inl h ↦ absurd (grind only (hit, h.0))
+                 | inr (inl h) ↦ absurd (h.0.1 hit.0)
+                 | inr (inr (inl h)) ↦ absurd (other h.1.0)
+                 | inr (inr (inr h)) ↦ absurd (grind only (hit, h.0))
+               ])), λ _. built a x.0 a.token.kind d.1 d.2 (inl hit.0) (grind only (hit))), d.0)
+    ]
+
+asserts : (a : Parser) → Open a → Word a.token.kind → a.token.kind ≡ 131 → Answer cap Rule a
+asserts a cur word hit =
+    let n = same-line a in
+    let cases : (80 ≤ n.0) ⊎ (n.0 < 80) = grind only (hit) in
+    elim cases [
+      | inl name ↦
+          let d = assertion (mark a) a hit cur.0 (λ mode p r lt. cur.1.1.0.1 mode p r (grind only (lt))) in
+          (d.0, d.1, ((λ _. (n.0, n.1, λ _. d.2.0, λ h. absurd (grind only (name, h))),
+              ((λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h)),
+                λ h. absurd (grind only (hit, h)), λ _. (n.0, n.1, λ _. d.2.0, λ h. absurd (grind only (name, h))),
+                λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h))),
+               λ g j. elim j [
+                 | inl h ↦ absurd (grind only (hit, h.0))
+                 | inr (inl h) ↦ absurd (grind only (hit, h.0))
+                 | inr (inr (inl h)) ↦ absurd (grind only (hit, h.0))
+                 | inr (inr (inr h)) ↦ elim h.1 [
+                     | inl yes-name ↦ d.2.1 g yes-name.1
+                     | inr small ↦ absurd (grind only (small.0, name))
+                   ]
+               ])), λ ok. built a d.0 183 (d.2.2 ok).0 (d.2.2 ok).1 (grind only (hit)) (grind only (hit))), d.3)
+      | inr small ↦
+          let d = reference a cur in
+          (d.0, d.1, ((λ _. (n.0, n.1, λ h. absurd (grind only (small, h)), λ _ ok.
+              (d.2.1 ok).4 (grind only (hit)) (grind only (hit))),
+              ((λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h)),
+                λ h. absurd (grind only (hit, h)), λ _. (n.0, n.1, λ h. absurd (grind only (small, h)), λ _. d.2.0.0),
+                λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h))),
+               λ g j. elim j [
+                 | inl h ↦ absurd (grind only (hit, h.0))
+                 | inr (inl h) ↦ absurd (grind only (hit, h.0))
+                 | inr (inr (inl h)) ↦ absurd (grind only (hit, h.0))
+                 | inr (inr (inr h)) ↦ elim h.1 [
+                     | inl name ↦ absurd (grind only (name.0, small))
+                     | inr ref ↦ d.2.0.1 g ref.1
+                   ]
+               ])), λ ok. shape a d.0 word (grind only (hit)) (d.2.1 ok)), d.3)
+    ]
+
+function : (a : Parser) → Open a → a.token.kind ≡ 100 → Answer cap Rule a
+function a cur hit =
+    let n = nth a 1 in
+    let cases : (n.0 ≡ 21) ⊎ ¬ (n.0 ≡ 21) = grind only (hit) in
+    elim cases [
+      | inl left ↦
+          let d = doc.total (mark a) a hit cur.0 (λ mode p r lt. cur.1.1.0.1 mode p r (grind only (lt))) in
+          (d.0, d.1, ((λ h. absurd (grind only (hit, h)),
+              ((λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h)),
+                λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h)),
+                λ _. (n.0, n.1, λ _. d.2.0, λ bad. absurd (bad left)), λ h. absurd (grind only (hit, h))),
+               λ g j. elim j [
+                 | inl h ↦ d.2.1 g h.1.1
+                 | inr (inl h) ↦ absurd (grind only (hit, h.0))
+                 | inr (inr (inl h)) ↦ absurd (grind only (hit, h.0))
+                 | inr (inr (inr h)) ↦ absurd (grind only (hit, h.0))
+               ])), λ ok. built a d.0 318 (d.2.2 ok).0 (d.2.2 ok).1 (grind only (hit)) (grind only (hit))), d.3)
+      | inr plain ↦
+          let q = emit 80 a in
+          let step = (frame.emit cap 80 a q.0 cur.0.0 q.1).0 in
+          let b = close (mark a) 184 q.0 in
+          let row = frame.append cap (mark a) 184 q.0 in
+          (b, Ok tt, ((λ h. absurd (grind only (hit, h)),
+              ((λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h)),
+                λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h)),
+                λ _. (n.0, n.1, λ bad. absurd (plain bad), λ _. (q.0, q.1, refl, refl)), λ h. absurd (grind only (hit, h))),
+               λ _ j. elim j [
+                 | inl h ↦ absurd (plain h.1.0)
+                 | inr (inl h) ↦ absurd (grind only (hit, h.0))
+                 | inr (inr (inl h)) ↦ absurd (grind only (hit, h.0))
+                 | inr (inr (inr h)) ↦ absurd (grind only (hit, h.0))
+               ])), λ _. built a b 184 row.1 (grind only (row.2, step.0.2)) (grind only (hit)) (grind only (hit))),
+              frame.wrap cap 184 a q.0 (mark a) step)
+    ]
+
+pub total : (a : Parser) → Ready cap 0 a → Inputs (cost cap 9 a) → Word a.token.kind ⊎ (a.token.kind ≡ 1) →
+    Answer cap Rule a
+total a ready inputs start =
+    let cur : Open a = (ready, inputs) in
+    elim start [
+      | inr hit ↦
+          (a, Err record { code = 1110; offset = a.end }, ((λ h. absurd (grind only (hit, h)),
+              ((λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h)),
+                λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h)),
+                λ h. absurd (grind only (hit, h)), λ _. (refl, refl)),
+               λ _ j. elim j [
+                 | inl h ↦ absurd (grind only (hit, h.0))
+                 | inr (inl h) ↦ absurd (grind only (hit, h.0))
+                 | inr (inr (inl h)) ↦ absurd (grind only (hit, h.0))
+                 | inr (inr (inr h)) ↦ absurd (grind only (hit, h.0))
+               ])), λ ok. absurd (grind only (ok))),
+              (frame.same cap a, ready.0.1, grind only (hit), λ ok. absurd (grind only (ok))))
+      | inl word ↦
+          let k = a.token.kind in
+          let cases : ReferenceWord k ⊎ (k ≡ 116) ⊎ (Primitive k × ¬ (k ≡ 116)) ⊎ (k ≡ 131) ⊎ (k ≡ 100) =
+              grind only (word) in
+          elim cases [
+            | inl hit ↦
+                let d = reference a cur in
+                (d.0, d.1, ((λ h. absurd (grind only (hit, h)),
+                    ((λ _. d.2.0.0, λ h. absurd (grind only (hit, h)),
+                      λ h. absurd (hit.1 h), λ h. absurd (grind only (hit, h)),
+                      λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h))),
+                     λ g j. elim j [
+                       | inl h ↦ absurd (grind only (hit, h.0))
+                       | inr (inl h) ↦ d.2.0.1 g h.1
+                       | inr (inr (inl h)) ↦ absurd (hit.1 h.0.0)
+                       | inr (inr (inr h)) ↦ absurd (grind only (hit, h.0))
+                     ])), λ ok. shape a d.0 word (grind only (hit)) (d.2.1 ok)), d.3)
+            | inr (inl hit) ↦
+                let x = emit 116 a in
+                let d = frame.emit cap 116 a x.0 ready.0 x.1 in
+                (x.0, Ok tt, ((λ h. absurd (grind only (hit, h)),
+                    ((λ h. absurd (grind only (hit, h)), λ _. (x.1, refl),
+                      λ _ h. absurd (h hit), λ h. absurd (grind only (hit, h)),
+                      λ h. absurd (grind only (hit, h)), λ h. absurd (grind only (hit, h))),
+                     λ _ j. elim j [
+                       | inl h ↦ absurd (grind only (hit, h.0))
+                       | inr (inl h) ↦ absurd (grind only (hit, h.0))
+                       | inr (inr (inl h)) ↦ absurd (h.0.1 hit)
+                       | inr (inr (inr h)) ↦ absurd (grind only (hit, h.0))
+                     ])), λ _. built a x.0 116 d.1 d.2 (grind only (hit)) (grind only (hit))), d.0)
+            | inr (inr (inl hit)) ↦ primitive a cur word hit
+            | inr (inr (inr (inl hit))) ↦ asserts a cur word hit
+            | inr (inr (inr (inr hit))) ↦ function a cur hit
+          ]
+    ]

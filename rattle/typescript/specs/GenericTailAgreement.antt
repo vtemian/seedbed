@@ -1,0 +1,92 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, [], inl, inr, refl, ◌⊎◌, ◌≡◌
+mod GenericTailAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, last
+from Rattle.seedbed_typescript.specs.Goals use typed
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, after, left
+from Rattle.seedbed_typescript.specs.TreeAction use action
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interval, prefix, exact, vacant
+from Rattle.seedbed_typescript.specs.CopyView use exact as copy
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Optional
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TypeEntry cap use EntryMode, enter
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use TypeAfter, AfterCalls, TypeBound, BoundCalls,
+    ExpressionConstraint, ExpressionConstraintCalls, with-value, resume, GenericTail, GenericTailCalls, default-type, fallback
+from native.List use take-length
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+use Rattle.seedbed_typescript.specs.ConstraintAgreement cap as constraint
+use Rattle.seedbed_typescript.specs.BinaryAgreement cap as binary
+
+pub child : (mode : Bool) (a b : Parser) → EntryMode mode a b (Ok tt) → Run (typed mode a b (Ok tt)) →
+    (v : View) × One ts.TypeNode v × Output a b v
+child mode a b (enter d end) sub =
+    let parsed = (d.2 refl).0 in
+    let tree = action a b (run sub).0 (rw end parsed.3) (rw end parsed.2) in
+    (add nil (last b).kind a.token.start b.end tree.0,
+        row ((kinds.type-node cap (last b).kind).1 (inl (inl (rw end parsed.4)))), tree.1)
+
+abbrev TypeSlot : Parser → Parser → Type 0
+TypeSlot a b = (v : View) × Optional ts.TypeNode v × Output a b v
+
+default : (mode : Bool) (a b : Parser) → (d : TypeAfter mode 64 a b (Ok tt)) →
+    Children (AfterCalls {mode = mode} {a = a} d) → TypeSlot a b
+default mode a b d next =
+    let cases : (a.token.kind ≡ 64) ⊎ ¬ (a.token.kind ≡ 64) = grind in
+    elim cases [
+      | inl h ↦
+          let p = (d.1 h).0 in
+          let t = child mode p b (d.1 h).2 (next (typed mode p b (Ok tt)) (h, refl)) in
+          (t.0, inr t.1, after a p b (d.1 h).1 t.2)
+      | inr h ↦ (nil, inl refl, grind only ((d.0 h).0, vacant a.nodes))
+    ]
+
+bound : (mode : Bool) (a b : Parser) → (d : TypeBound mode a b (Ok tt)) →
+    Children (BoundCalls {mode = mode} {a = a} d) → TypeSlot a b
+bound mode a b d next =
+    let cases : (a.token.kind ≡ 96) ⊎ ¬ (a.token.kind ≡ 96) = grind in
+    elim cases [
+      | inl h ↦
+          let p = (d.1 h).0 in
+          let t = child mode p b (d.1 h).3 (next (typed mode p b (Ok tt)) (h, refl)) in
+          (t.0, inr t.1, after a p b (d.1 h).1 t.2)
+      | inr h ↦ (nil, inl refl, grind only ((d.0 h).0, vacant a.nodes))
+    ]
+
+abbrev pub Fallback : Parser → Parser → Type 0
+Fallback a b = (ty expr : View) × (end : ℕ) × Optional ts.TypeNode ty × One ts.Expression expr ×
+    binary.Shape a.token.start end expr × Output a b (join ty expr)
+
+pub expression : {mode : Bool} {a b : Parser} → (d : ExpressionConstraint mode a b (Ok tt)) →
+    Children (ExpressionConstraintCalls d) → Fallback a b
+expression {mode} {a} {b} (with-value {x} {p} value tail added _ _ _) next =
+    let d = constraint.derive value (λ g n. next g (inl n)) in
+    let ty = default mode (resume a x) p tail (λ g n. next g (inr n)) in
+    let moved = copy added d.0 ((exact d.0 x.nodes).0 d.3) in
+    let eq : b.nodes ≡ encode d.0 p.nodes =
+        grind only (interval moved.2 (grind), prefix moved.1.0, take-length b.nodes) in
+    (ty.0, d.0, x.end, ty.1, d.1, d.2, merge a p b {x = ty.0} {y = d.0} ty.2 eq)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (bound ty expr : View) × Optional ts.TypeNode bound × Optional ts.TypeNode ty ×
+    Optional ts.Expression expr × (expr ≡ nil ⊎ bound ≡ nil) × Output a b (join bound (join ty expr))
+
+pub derive : {mode : Bool} {a b : Parser} → (d : GenericTail mode a b (Ok tt)) →
+    Children (GenericTailCalls d) → Meaning a b
+unfolding join
+derive {mode} {a} {b} (default-type {q} d tail) next =
+    let l = bound mode a q d (λ g n. next g (inl n)) in
+    let r = default mode q b tail (λ g n. next g (inr n)) in
+    (l.0, r.0, nil, l.1, r.1, inl refl, inl refl, merge a q b l.2 r.2)
+derive {a = a} {b} (fallback {q} token _ d) next =
+    let r = expression d next in
+    (nil, r.0, r.1, inl refl, r.3, inr r.4, inr refl, rw (left (join r.0 r.1)) (after a q b token.1 r.6))
+
+pub success : {mode : Bool} {a b : Parser} {r : Step} → (d : GenericTail mode a b r) →
+    Children (GenericTailCalls d) → r ≡ Ok tt → Meaning a b
+success {r = Err _} _ _ ok = absurd (grind only (ok))
+success {r = Ok _} d next _ = derive d next

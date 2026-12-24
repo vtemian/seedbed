@@ -1,0 +1,178 @@
+from RattleGenerated.Prelude use Bool, List, ℕ, length, true, false, cond, eqb, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Quoted use Valid, Fixed, Braced, Short, Escape
+from Rattle.seedbed_typescript.specs.Quoted use
+    delimiter, literal, Substitution, Break, Interior, Move, Prefix, begin, advance, Shape, Notice, Scan,
+    outside, closed, splice, line-end, dangling, exhausted
+use Rattle.seedbed_typescript.specs.Escapes as escapes
+
+before : {s : List ℕ} {a j k cap : ℕ} →
+    Fixed s a j → (j < cap → ¬ (Valid (get_or s j 0))) → Fixed s a k → k ≤ cap → k ≤ j
+before {j = j} x stop y bound = grind only (y.1 j x.0, stop, bound)
+
+short-unique : {s : List ℕ} {i end c at d p e q : ℕ} →
+    Short s i end c at d p → Short s i end c at e q → d ≡ e × p ≡ q
+short-unique a b =
+    let left = before a.1 (λ lt. (a.4 lt).0) b.1 b.2 in
+    let right = before b.1 (λ lt. (b.4 lt).0) a.1 a.2 in
+    grind only (left, right, a.2, a.3, a.4, b.3, b.4)
+
+braced-unique : {s : List ℕ} {i c at d p e q : ℕ} →
+    Braced s i c at d p → Braced s i c at e q → d ≡ e × p ≡ q
+braced-unique a b =
+    let left = before (escapes.fixed a.2) a.5 (escapes.fixed b.2) b.4 in
+    let right = before (escapes.fixed b.2) b.5 (escapes.fixed a.2) a.4 in
+    let eq : a.0 ≡ b.0 = grind only (left, right) in
+    let same = escapes.hex-unique a.2 b.2 eq in
+    grind only (eq, same, a.3, a.6, a.7, a.8, b.6, b.7, b.8)
+
+pub escape-unique : {s : List ℕ} {i c at d p e q : ℕ} →
+    Escape s i c at d p → Escape s i c at e q → d ≡ e × p ≡ q
+escape-unique {s} {i} {d = d} {p} {e} {q} a b =
+    let u = get_or s (i + 1) 0 in
+    let brace = u ≡ 117 × get_or s (i + 2) 0 ≡ 123 in
+    let fixed = (u ≡ 120) ⊎ (u ≡ 117) in
+    let long : brace → d ≡ e × p ≡ q = λ h. braced-unique (a.2 h) (b.2 h) in
+    let short : ¬ brace → fixed → d ≡ e × p ≡ q = λ h f. short-unique (a.3 h f) (b.3 h f) in
+    grind only (a.0, a.1, a.4, b.0, b.1, b.4, long, short)
+
+pub escape-clean : {s : List ℕ} {i c at d p : ℕ} →
+    Escape s i c at d p → d ≡ 0 → c ≡ 0 × p ≡ at
+escape-clean {s} {i} {c} {at} {p = p} a clean =
+    let u = get_or s (i + 1) 0 in
+    let brace = u ≡ 117 × get_or s (i + 2) 0 ≡ 123 in
+    let fixed = (u ≡ 120) ⊎ (u ≡ 117) in
+    let long : brace → c ≡ 0 × p ≡ at = λ h.
+        let x = a.2 h in grind only (clean, x.3, x.6, x.7, x.8) in
+    let short : ¬ brace → fixed → c ≡ 0 × p ≡ at = λ h f.
+        let x = a.3 h f in grind only (clean, x.2, x.3, x.4) in
+    grind only (a.0, a.1, a.4, clean, long, short)
+
+abbrev pub Issue : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Issue s i c at d p = Escape s i c at d p ×
+    ((e q : ℕ) → Escape s i c at e q → d ≡ e × p ≡ q) × (d ≡ 0 → c ≡ 0 × p ≡ at)
+
+pub issue : {s : List ℕ} {i c at d p : ℕ} → Escape s i c at d p → Issue s i c at d p
+issue x = (x, λ _ _ y. escape-unique x y, escape-clean x)
+
+abbrev Halt : List ℕ → ℕ → ℕ → ℕ → ℕ → Token → Type 0
+Halt s start i c at t =
+    (i < length s × get_or s i 0 ≡ delimiter s start × Shape t start (i + 1) (literal s start) ×
+        t.code ≡ c × t.offset ≡ at) ⊎
+    (i < length s × Substitution s start i × Shape t start (i + 2) (cond (eqb (get_or s start 0) 125) 17 16) ×
+        t.code ≡ c × t.offset ≡ at) ⊎
+    (i < length s × ¬ (get_or s i 0 ≡ delimiter s start) × Break s start i × Shape t start i 11 ×
+        Notice c at 1002 i t.code t.offset) ⊎
+    (Interior s start i × get_or s i 0 ≡ 92 × i + 1 ≡ length s × Shape t start (length s) (literal s start) ×
+        Notice c at 1126 (length s) t.code t.offset) ⊎
+    (i ≡ length s × Shape t start i (literal s start) ×
+        Notice c at (cond (eqb (delimiter s start) 96) 1160 1002) i t.code t.offset)
+
+data Path (s : List ℕ) (start : ℕ) (m : Bool) (t : Token) : ℕ → ℕ → ℕ → Type 0 where
+    done : {i c at : ℕ} → Halt s start i c at t → Path s start m t i c at
+    more : {i c at j d p : ℕ} → Interior s start i → Move s m i c at j d p →
+        Path s start m t j d p → Path s start m t i c at
+
+abbrev View : List ℕ → ℕ → Bool → Token → Type 0
+View s start m t =
+    (length s ≤ start × Shape t start start 0 × t.code ≡ 0 × t.offset ≡ 0) ⊎
+    (start < length s × Path s start m t (start + 1) 0 0)
+
+rewind : {s : List ℕ} {start : ℕ} {m : Bool} {t : Token} {i c at : ℕ} →
+    Prefix s start m i c at → Path s start m t i c at → View s start m t
+rewind (begin lt) tail = inr (lt, tail)
+rewind (advance pre h step) tail = rewind pre (more h step tail)
+
+view : {s : List ℕ} {start : ℕ} {m : Bool} {t : Token} → Scan s start m t → View s start m t
+view (outside le a b c) = inl (le, a, b, c)
+view (closed pre lt x a b c) = rewind pre (done (inl (lt, x, a, b, c)))
+view (splice pre lt x a b c) = rewind pre (done (inr (inl (lt, x, a, b, c))))
+view (line-end pre lt x h a b) = rewind pre (done (inr (inr (inl (lt, x, h, a, b)))))
+view (dangling pre h x eq a b) = rewind pre (done (inr (inr (inr (inl (h, x, eq, a, b))))))
+view (exhausted pre eq a b) = rewind pre (done (inr (inr (inr (inr (eq, a, b))))))
+
+abbrev Compat : Bool → Bool → ℕ → ℕ → ℕ → ℕ → Type 0
+Compat m n c p d q = m ≡ n → c ≡ d × p ≡ q
+
+abbrev pub Agree : Bool → Bool → Token → Token → Type 0
+Agree m n t u = t.start ≡ u.start × t.end ≡ u.end × t.kind ≡ u.kind × (m ≡ n → t ≡ u)
+
+step : {s : List ℕ} {m n : Bool} {i c p j x y d q k u v : ℕ} →
+    Move s m i c p j x y → Move s n i d q k u v → Compat m n c p d q → j ≡ k × Compat m n x y u v
+step {s} {m} {n} {i} {c} {p} {x = x} {y} {u = u} {v} a b same =
+    let escape : m ≡ n → get_or s i 0 ≡ 92 → m ≡ false → x ≡ u × y ≡ v = λ eq slash tag.
+        let tail : Escape s i c p u v = grind only (same eq, (b.1 slash).4 (grind only (eq, tag))) in
+        escape-unique ((a.1 slash).4 tag) tail in
+    (grind only (a, b), λ eq. grind only (a, b, same eq, escape eq, eq))
+
+disjoint : {s : List ℕ} {start i c p d q j x y : ℕ} {m : Bool} {t : Token} →
+    Halt s start i c p t → Interior s start i → Move s m i d q j x y → ⊥
+disjoint end h a = grind only (end, h, a.1)
+
+paired : {s : List ℕ} {start : ℕ} {m n : Bool} {t u : Token} {i c p d q : ℕ} →
+    Path s start m t i c p → Path s start n u i d q → Compat m n c p d q → Agree m n t u
+paired (done a) (done b) same = grind only (a, b, same)
+paired (done end) (more h a _) _ = absurd (disjoint end h a)
+paired (more h a _) (done end) _ = absurd (disjoint end h a)
+paired (more _ a x) (more {d = e} {p = r} _ b y) same =
+    let h = step a b same in paired {d = e} {q = r} x (rw h.0 y) h.1
+
+match-view : {s : List ℕ} {start : ℕ} {m n : Bool} {t u : Token} →
+    View s start m t → View s start n u → Agree m n t u
+match-view (inl a) (inl b) = grind only (a, b)
+match-view (inl a) (inr b) = absurd (grind only (a.0, b.0))
+match-view (inr a) (inl b) = absurd (grind only (a.0, b.0))
+match-view (inr a) (inr b) = paired a.1 b.1 (λ _. (refl, refl))
+
+pub compare-scans : {s : List ℕ} {start : ℕ} {m n : Bool} {t u : Token} →
+    Scan s start m t → Scan s start n u → Agree m n t u
+compare-scans a b = match-view (view a) (view b)
+
+pub unique : {s : List ℕ} {start : ℕ} {m : Bool} {t u : Token} →
+    Scan s start m t → Scan s start m u → t ≡ u
+unique a b = (compare-scans a b).3 refl
+
+abbrev pub Exact : List ℕ → ℕ → Bool → Token → Type 0
+Exact s start m t = Scan s start m t × ((n : Bool) (u : Token) → Scan s start n u → Agree m n t u)
+
+pub exact : {s : List ℕ} {start : ℕ} {m : Bool} {t : Token} → Scan s start m t → Exact s start m t
+exact d = (d, λ _ _ other. compare-scans d other)
+
+move-clean : {s : List ℕ} {i c at j d p : ℕ} →
+    Move s false i c at j d p → d ≡ 0 → c ≡ 0 × Move s true i c at j d p
+move-clean {s} {i} step clean =
+    let cases : (get_or s i 0 ≡ 92) ⊎ ¬ (get_or s i 0 ≡ 92) = grind in
+    elim cases [
+      | inl slash ↦ grind only (step, slash, clean, escape-clean ((step.1 slash).4 refl) clean)
+      | inr plain ↦ grind only (step, plain, clean)
+    ]
+
+retag : {s : List ℕ} {start i c at : ℕ} →
+    Prefix s start false i c at → c ≡ 0 → Prefix s start true i c at
+retag (begin lt) _ = begin lt
+retag (advance pre h step) clean =
+    let ok = move-clean step clean in advance (retag pre ok.0) h ok.1
+
+pub clean-tag : {s : List ℕ} {start : ℕ} {t : Token} →
+    Scan s start false t → t.code ≡ 0 → Scan s start true t
+clean-tag (outside le a b c) _ = outside le a b c
+clean-tag (closed pre lt x a b c) clean = closed (retag pre (grind only (b, clean))) lt x a b c
+clean-tag (splice pre lt x a b c) clean = splice (retag pre (grind only (b, clean))) lt x a b c
+clean-tag (line-end _ _ _ _ _ notice) clean = absurd (grind only (notice, clean))
+clean-tag (dangling _ _ _ _ _ notice) clean = absurd (grind only (notice, clean))
+clean-tag (exhausted _ _ _ notice) clean = absurd (grind only (notice, clean))
+
+forward : {s : List ℕ} {m : Bool} {start i c at : ℕ} → Prefix s start m i c at → start < i
+forward (begin _) = grind
+forward (advance pre _ step) = grind only (forward pre, step)
+
+pub bounds : {s : List ℕ} {start : ℕ} {m : Bool} {t : Token} →
+    Scan s start m t → t.start ≡ start × start ≤ t.end × (start ≤ length s → t.end ≤ length s)
+bounds (outside _ shape _ _) = grind only (shape)
+bounds (closed pre lt _ shape _ _) = grind only (forward pre, lt, shape)
+bounds (splice pre lt pair shape _ _) = grind only (forward pre, lt, pair.2, shape, with_elements)
+bounds (line-end pre lt _ _ shape _) = grind only (forward pre, lt, shape)
+bounds (dangling pre _ _ eq shape _) = grind only (forward pre, eq, shape)
+bounds (exhausted pre eq shape _) = grind only (forward pre, eq, shape)

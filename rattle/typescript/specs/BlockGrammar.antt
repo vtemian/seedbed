@@ -1,0 +1,146 @@
+from Rattle.seedbed_typescript.types use parser-Node as Node
+use Rattle.seedbed_typescript.specs.ForestGrowth as growth
+use Rattle.seedbed_typescript.specs.Forest as forest
+use Rattle.seedbed_typescript.specs.Tree as tree
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Prim.Native.Nat use zero, suc
+from native.List use get_or, get_elem?, get_or-append, get_elem?-eq-get_or
+from std.Option use some
+from RattleGenerated.Prelude use List, ℕ, [], ◌∷◌, length, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+
+abbrev pub Byte : List ℕ → ℕ → ℕ → Type 0
+Byte s i b = i < length s × get_or s i 0 ≡ b
+
+abbrev pub node : ℕ → ℕ → ℕ → List Node → Node
+node k i j xs = record { kind = k; first = length xs; start = i; end = j }
+
+pub data Forest (s : List ℕ) : ℕ → ℕ → List Node → ℕ → List Node → Type 0 where
+    empty : {f i : ℕ} {xs : List Node} → Forest s f i xs i xs
+    semi : {f i j : ℕ} {xs ys : List Node} →
+        Byte s i 59 → Forest s (suc f) (i + 1) (xs ++ [ node 243 i (i + 1) xs ]) j ys →
+        Forest s (suc f) i xs j ys
+    brace : {f i k j : ℕ} {xs zs ys : List Node} →
+        Byte s i 123 → Forest s f (i + 1) xs k zs → Byte s k 125 →
+        Forest s (suc f) (k + 1) (zs ++ [ node 242 i (k + 1) xs ]) j ys →
+        Forest s (suc f) i xs j ys
+
+abbrev pub File : List ℕ → ℕ → List Node → Type 0
+File s f ys = Forest s f 0 [] (length s) ys
+
+abbrev pub finish-at : ℕ → ℕ → List Node → List Node
+finish-at start size ys = (ys ++ [ node 1 size size ys ]) ++ [ node 308 start size [] ]
+
+abbrev pub finish : ℕ → List Node → List Node
+finish = finish-at 0
+
+pub more : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    Forest s f i xs j ys → Forest s (suc f) i xs j ys
+more empty = empty
+more (semi b tail) = semi b (more tail)
+more (brace l inside r tail) = brace l (more inside) r (more tail)
+
+pub extend : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    (extra : ℕ) → Forest s f i xs j ys → Forest s (f + extra) i xs j ys
+extend {f} zero d =
+    let same : f + 0 ≡ f = grind in rw same d
+extend {f} (suc extra) d =
+    let same : f + suc extra ≡ suc (f + extra) = grind in rw same (more (extend extra d))
+
+pub example : File [ 59, 123, 59, 123, 125, 125 ] 2
+    [ record { kind = 243; first = 0; start = 0; end = 1 },
+      record { kind = 243; first = 1; start = 2; end = 3 },
+      record { kind = 242; first = 2; start = 3; end = 5 },
+      record { kind = 242; first = 1; start = 1; end = 6 } ]
+example =
+    semi (grind) (brace (grind) (semi (grind) (brace (grind) empty (grind) empty)) (grind) empty)
+
+abbrev pub Simple : ℕ → List Node → Type 0
+Simple size xs = (i : ℕ) (n : Node) → i < length xs → get_elem? xs i ≡ some n →
+    tree.Span size i n × ¬ (n.kind ≡ 227)
+
+earlier : (xs : List Node) (x : Node) {i : ℕ} {n : Node} →
+    i < length xs → get_elem? (xs ++ [ x ]) i ≡ some n → get_elem? xs i ≡ some n
+earlier xs x {i} {n} lt found =
+    let bound : i < length (xs ++ [ x ]) = grind only (lt, with_elements) in
+    grind only (found, get_or-append xs [ x ] n i lt,
+        get_elem?-eq-get_or xs n lt, get_elem?-eq-get_or (xs ++ [ x ]) n bound)
+
+pub push : {size : ℕ} {xs : List Node} {x : Node} →
+    Simple size xs → tree.Span size (length xs) x → ¬ (x.kind ≡ 227) → Simple size (xs ++ [ x ])
+push {xs} {x} good span kind i n lt lookup =
+    let cases : (i < length xs) ⊎ (length xs ≤ i) = grind in
+    elim cases [
+      | inl before ↦ good i n before (earlier xs x before lookup)
+      | inr last ↦ grind only (last, lt, lookup, span, kind, with_elements)
+    ]
+
+pub grows : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    Forest s f i xs j ys → growth.Grows xs ys
+grows empty = growth.identity
+grows (semi {i = i} {xs = xs} _ tail) =
+    growth.compose (growth.wrap {n = node 243 i (i + 1) xs} growth.identity (grind)) (grows tail)
+grows (brace {i = i} {k} {xs = xs} _ inside _ tail) =
+    growth.compose (growth.wrap {n = node 242 i (k + 1) xs} (grows inside) (grind)) (grows tail)
+
+pub completed : {ys : List Node} → (start size : ℕ) → growth.Grows [] ys →
+    forest.Layout (finish-at start size ys) (length (finish-at start size ys))
+completed {ys} start size body =
+    let eof = growth.wrap {xs = ys} {n = node 1 size size ys} growth.identity (grind) in
+    let root = growth.wrap {xs = []} {n = node 308 start size []} (growth.compose {xs = []} {ys = ys} body eof) (grind) in
+    forest.layout root.1
+
+shape : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    Forest s f i xs j ys → Simple (length s) xs →
+    i ≤ j × length xs ≤ length ys × Simple (length s) ys
+shape empty good = (grind, grind, good)
+shape (semi byte tail) good =
+    let end = shape tail (push good (grind only (byte.0)) (grind)) in
+    (grind only (end.0), grind only (end.1, with_elements), end.2)
+shape (brace _ inside r tail) good =
+    let mid = shape inside good in
+    let end = shape tail (push mid.2 (grind only (mid.0, mid.1, r.0)) (grind)) in
+    (grind only (mid.0, end.0), grind only (mid.1, end.1, with_elements), end.2)
+
+pub valid-at : {size start : ℕ} {ys : List Node} →
+    start ≤ size → Simple size ys → growth.Grows [] ys → tree.File (finish-at start size ys) size
+valid-at {size} {start} {ys} lt body grows =
+    let layout = completed start size grows in
+    let eof = push {x = node 1 size size ys} body (grind) (grind) in
+    let root = push {x = node 308 start size []} eof (grind only (lt, with_elements)) (grind) in
+    (grind with_elements, λ i n lt lookup.
+        let safe = root i n lt lookup in (safe.0, λ bad. absurd (safe.1 bad), (layout i n lt lookup).1),
+        λ x y last previous.
+          let found = earlier (ys ++ [ node 1 size size ys ]) (node 308 start size [])
+              (grind with_elements) previous in
+          grind only (last, found, with_elements))
+
+pub valid : {s : List ℕ} {f : ℕ} {ys : List Node} →
+    File s f ys → tree.File (finish (length s) ys) (length s)
+valid d = valid-at (grind) (shape d (λ i n lt _. absurd (grind only (lt, with_elements)))).2 (grows d)
+
+abbrev pub Stop : List ℕ → ℕ → Type 0
+Stop s i = (i ≡ length s) ⊎ Byte s i 125
+
+pub unique : {s : List ℕ} {f g i j k : ℕ} {xs ys zs : List Node} →
+    Forest s f i xs j ys → Stop s j → Forest s g i xs k zs → Stop s k → j ≡ k × ys ≡ zs
+unique empty _ empty _ = (grind, grind)
+unique empty end (semi b _) _ = absurd (grind only (end, b))
+unique empty end (brace b _ _ _) _ = absurd (grind only (end, b))
+unique (semi b _) _ empty end = absurd (grind only (end, b))
+unique (semi _ tail) l (semi _ rest) r = unique tail l rest r
+unique (semi a _) _ (brace b _ _ _) _ = absurd (grind only (a, b))
+unique (brace b _ _ _) _ empty end = absurd (grind only (end, b))
+unique (brace a _ _ _) _ (semi b _) _ = absurd (grind only (a, b))
+unique {s} {g} {i} {k} {xs} {zs} (brace {k = mid} {zs = body} _ left a tail) l (brace _ right b rest) r =
+    let same = unique left (inr a) right (inr b) in
+    let next : Forest s g (mid + 1) (body ++ [ node 242 i (mid + 1) xs ]) k zs =
+        grind only (same, rest) in
+    unique tail l next r
+
+abbrev pub Stable : List ℕ → ℕ → List Node → Type 0
+Stable s f ys =
+    File s f ys × ((extra : ℕ) → File s (f + extra) ys) ×
+    ((g : ℕ) (zs : List Node) → File s g zs → zs ≡ ys)
+
+pub stable : {s : List ℕ} {f : ℕ} {ys : List Node} → File s f ys → Stable s f ys
+stable d = (d, λ extra. extend extra d, λ g zs other. (unique other (inl (grind)) d (inl (grind))).1)

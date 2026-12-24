@@ -1,0 +1,162 @@
+from RattleGenerated.Prelude use ℕ, Bool, Option, None, Some, length, true, false, Ok, Err, inl, inr, refl, ◌+◌, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use zero, suc
+mod ProbeDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Reset
+from Rattle.seedbed_typescript.specs.Restart use angle-at, keep
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.ModifierDriver cap use erase
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.Prediction use Instantiation, OperandStart
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Angle, Decision, absent, attempt, recovered,
+    Trail, TrailCalls, opening, missing, Missing, Settled
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, probe, type-arguments, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, reset
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, State, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use split, bind
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.TypeArgumentDriver cap use ListRule, total as arguments
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+use Rattle.seedbed_typescript.specs.TypeArgumentRestart as restart
+
+abbrev Ordinary : Parser → ℕ → Type 0
+Ordinary p level =
+    let k = p.token.kind in
+    let adjacent = p.token.start ≡ p.end × ((k ≡ 35) ⊎ (k ≡ 37) ⊎ (k ≡ 39) ⊎ (k ≡ 64)) in
+    let ambiguous = (k ≡ 30) ⊎ (k ≡ 32) ⊎ (k ≡ 40) ⊎ (k ≡ 41) in
+    ¬ adjacent × ¬ ambiguous × ((p.line ≡ true) ⊎ (0 < level) ⊎ ¬ (OperandStart k))
+
+ordinary : (p : Parser) (level : ℕ) → (b : Bool) × ((b ≡ true) ↔ Ordinary p level)
+ordinary p level =
+    let cases : OperandStart p.token.kind ⊎ ¬ (OperandStart p.token.kind) = grind in
+    elim cases [
+      | inl hit ↦ flag (Ordinary p level) (grind only (hit))
+      | inr miss ↦ flag (Ordinary p level) (grind only (miss))
+    ]
+
+follows : (p : Parser) → (b : Bool) × Instantiation p b
+follows p =
+    let check = p.token.kind ≡ 102 × p.line ≡ false in
+    let cases : check ⊎ ¬ check = grind in
+    elim cases [
+      | inl imp ↦
+          let t = nth p 1 in
+          let d = flag (¬ ((t.0 ≡ 21) ⊎ (t.0 ≡ 25) ⊎ (t.0 ≡ 30))) (grind only (imp)) in
+          (d.0, (λ _. (t.0, t.1, d.1), λ bad. absurd (bad imp)))
+      | inr other ↦
+          let d = ordinary p (precedence p.token.kind) in
+          (d.0, (λ bad. absurd (other bad), λ _. d.1))
+    ]
+
+decide : (heritage : Bool) (x : Parser) → (b : Bool) × Decision heritage x (Ok tt) b
+decide true _ = (true, (λ _. refl, λ bad. absurd (grind only (bad))))
+decide false x =
+    let d = follows x in
+    (d.0, (λ bad. absurd (grind only (bad)), λ _. d.1))
+
+abbrev pub Result : Bool → Parser → Type 0
+Result h a = (p : Parser) × (r : Continue) × Run (probe h a p r) ×
+    Done cap a p (erase r) × (r ≡ Ok false → p ≡ a)
+
+abbrev Open : Parser → Parser → Option Diagnostic → Type 0
+Open a q first = (d : Trail a q first) × ((g : Goal) → Need (TrailCalls d) g → Run g) ×
+    Done cap a q (Ok tt) × Ready cap 0 q
+
+reopened : (a r : Parser) (i : ℕ) → State a → Reset a i r → r.token.kind ≡ 28 →
+    a.end ≤ i × i ≤ length a.source.now → Done cap a (angle-at r) (Ok tt)
+reopened a r i cur step comma range =
+    let d = frame.reset cap a r i cur.1 step range in
+    let mid = frame.state a r cur d in
+    let turn : Done cap r (angle-at r) (Ok tt) =
+        ((refl, refl, grind, (λ _. refl, grind, grind), λ _ _ _. refl, refl, refl, refl), d.1, tt,
+            λ _. (refl, cursor.reopen r mid.0 comma)) in
+    frame.compose a r (angle-at r) d turn
+
+undone : (h : Bool) (a q x : Parser) (first : Option Diagnostic) (r : Step) → Angle a → Ready cap 0 a →
+    Open a q first → Run (type-arguments q x r) → Settled a q x r → Decision h x r false → Result h a
+undone h a q x first r angle cur pre run end test =
+    (a, Ok false, node (attempt angle pre.0 (project run) end test
+        (λ eq. absurd (grind only (eq))) (λ _. refl))
+        (λ g j. elim j [ | inl l ↦ pre.1 g l | inr eq ↦ rw eq run ]),
+        frame.unchanged cap a cur.0, λ _. refl)
+
+ended : (h : Bool) (a q x : Parser) (first : Option Diagnostic) → Angle a → Open a q first →
+    Run (type-arguments q x (Ok tt)) → Done cap q x (Ok tt) → Decision h x (Ok tt) true → Result h a
+ended h a q x None angle pre run step test =
+    (x, Ok true, node (attempt angle pre.0 (project run) tt test
+        (λ _. (refl, refl)) (λ eq. absurd (grind only (eq))))
+        (λ g j. elim j [ | inl l ↦ pre.1 g l | inr eq ↦ rw eq run ]),
+        frame.compose a q x pre.2 step, λ eq. absurd (grind only (eq)))
+ended h a q x (Some e) angle pre run step test =
+    let full = frame.compose a q x pre.2 step in
+    (x, Err e, node (recovered angle pre.0 (project run) test)
+        (λ g j. elim j [ | inl l ↦ pre.1 g l | inr eq ↦ rw eq run ]),
+        (full.0, full.1, grind only (restart.code pre.0), λ eq. absurd (grind only (eq))),
+        λ eq. absurd (grind only (eq)))
+
+abbrev Next : Bool → Parser → Parser → Type 0
+Next h a q = Result h a ⊎
+    ((p : Parser) × (first : Option Diagnostic) × Open a p first × q.token.start < p.token.start)
+
+failed : (h : Bool) (a q x : Parser) (first : Option Diagnostic) (e : Diagnostic) → Angle a → Ready cap 0 a →
+    Open a q first → Run (type-arguments q x (Err e)) → Done cap q x (Err e) → Next h a q
+failed h a q x first e angle cur pre run step =
+    let cases : Missing q x e ⊎ ¬ (Missing q x e) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦ inl (undone h a q x first (Err e) angle cur pre run (inl miss) (step.2, refl))
+      | inl gap ↦
+          let r = reset a e.offset in
+          let moved = (pre.2.3 refl).1 cur.0.0 in
+          let range : a.end ≤ e.offset × e.offset ≤ length a.source.now =
+              grind only (gap.2, gap.3, moved.0.0, moved.2, moved.3, step.0.0) in
+          let kind : (r.0.token.kind ≡ 28) ⊎ ¬ (r.0.token.kind ≡ 28) = grind only (cur.1) in
+          elim kind [
+            | inr shut ↦ inl (undone h a q x first (Err e) angle cur pre run (inr (r.0, r.1, shut)) (step.2, refl))
+            | inl comma ↦
+                let done = reopened a r.0 e.offset cur.0 r.1 comma range in
+                let d : Trail a (angle-at r.0) (Some (keep first e)) =
+                    missing pre.0 (project run) gap (r.0, r.1, comma, refl) in
+                let after = (frame.state a (angle-at r.0) cur.0 done).0 in
+                inr (angle-at r.0, Some (keep first e), (d,
+                    λ g j. elim j [ | inl l ↦ pre.1 g l | inr eq ↦ rw eq run ], done,
+                    frame.after a (angle-at r.0) cur done (grind)),
+                    grind only (gap.2, after.0, r.1.1))
+          ]
+    ]
+
+search : (n : ℕ) (h : Bool) (a q : Parser) (first : Option Diagnostic) → Angle a → Ready cap 0 a →
+    Entries (cost cap 3 a) → Open a q first → length a.source.now < q.token.start + n → Result h a
+search zero _ _ _ _ _ _ _ pre bound =
+    absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2, pre.2.0.0))
+search (suc n) h a q first angle cur entries pre bound =
+    let d = arguments q pre.3 (λ mode p r lt. entries mode p r (grind only (lt, (pre.2.3 refl).0))) in
+    bind q ListRule d
+        (λ x e run step.
+            elim (failed h a q x first e angle cur pre run step) [
+              | inl result ↦ result
+              | inr next ↦ search n h a next.0 next.1 angle cur entries next.2 (grind only (bound, next.3))
+            ])
+        (λ x run step.
+            let test = decide h x in
+            let result : (test.0 ≡ true) ⊎ (test.0 ≡ false) = grind only (bound) in
+            elim result [
+              | inl hit ↦ ended h a q x first angle pre run step (rw hit at test.1)
+              | inr miss ↦ undone h a q x first (Ok tt) angle cur pre run tt (rw miss at test.1)
+            ])
+
+pub total : (h : Bool) (a : Parser) → Ready cap 0 a → Entries (cost cap 3 a) → Result h a
+total h a cur entries =
+    let cases : Angle a ⊎ ¬ (Angle a) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦ (a, Ok false, node (absent miss refl) (λ _ eq. absurd eq),
+          frame.unchanged cap a cur.0, λ _. refl)
+      | inl angle ↦
+          let q = split cap a cur.0 in
+          let ready : Ready cap 0 q.0 = frame.after a q.0 cur q.2 (grind only (angle)) in
+          search (suc (length a.source.now)) h a q.0 None angle cur entries
+              (opening q.1, λ _ j. absurd j, q.2, ready) (grind only (angle))
+    ]

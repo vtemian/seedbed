@@ -1,0 +1,68 @@
+from Prim.Native.Nat use ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-val
+from ml.Aeneas.Std.Scalar.Core use Usize-max
+from ml.Aeneas.Std.SliceDef use Slice, Slice-val
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-add
+from ml.Base.NatLaws use ble_of_le, Nat-add_native
+from ml.Init.Prelude use List as LeanList, List-coded, List-length, List-nil-con as nil, List-cons-con as cons,
+    List-append, Nat-le_of_ble-eq_true
+from ml.Proofs.Parser.ListRepeat use seq_extend_content
+from ml.SeedbedPython.FunsPart001 use seq_extend, seq-insert_in_front, singleton_seq
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use word_code, size, max64
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.Singletons use Nodes as Single
+from native.List use length, length-append
+from std.List use ◌∷◌, ◌++◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub code : Coded (Vec Word)
+code = Vec-coded ⦃cα = word_code⦄
+
+abbrev ids : LeanList Word → Nodes
+ids = project.many project.tree-NodeId
+
+join : (xs ys : LeanList Word) → ids xs ++ ids ys ≡ ids (List-append ⦃cα = word_code⦄ xs ys)
+join nil ys = refl
+join (cons x xs) ys = ap (λ rest. project.tree-NodeId x ∷ rest) (join xs ys)
+
+abbrev pub Extend : Nodes → Nodes → Nodes → Type 0
+Extend xs ys out = (out ≡ xs ++ ys) × ((v : Vec Word) (w : Slice Word) → xs ≡ values v →
+    ys ≡ slice word_code project.tree-NodeId w → Returns code values (seq_extend v w) out)
+
+pub seq_extend_model : (xs ys out : Nodes) → out ≡ xs ++ ys → length out < 18446744073709551616 → Extend xs ys out
+seq_extend_model xs ys out eq small =
+    (eq, λ v w a b.
+        let x = Vec-val ⦃cα = word_code⦄ v in
+        let y = Slice-val ⦃cα = word_code⦄ w in
+        let n = List-length x in
+        let m = List-length y in
+        let merged = List-append ⦃cα = word_code⦄ x y in
+        let room : Nat-add n m ≤ Usize-max = grind only (small, max64, eq, length-append xs ys, a, b,
+            size project.tree-NodeId x, size project.tree-NodeId y, Nat-add_native n m) in
+        let h = seq_extend_content v w (Nat-le_of_ble-eq_true (Nat-add n m) Usize-max (ble_of_le room)) in
+        let q = complete code (seq_extend v w)
+            (λ t. Eqᵖ (LeanList Word) (Vec-val ⦃cα = word_code⦄ t) merged) h in
+        let value = ≡ᵖ_elim (LeanList Word) (List-coded ⦃cα = word_code⦄)
+            (Vec-val ⦃cα = word_code⦄ q.0) merged q.2 in
+        (q.0, q.1, eq ∙ (λ i. a i ++ b i) ∙ join x y ∙ ap ids (sym value)))
+
+abbrev pub Front : rt.tree-NodeId → Nodes → Nodes → Type 0
+Front first rest out = (out ≡ first ∷ rest) × ((x : Word) (v : Slice Word) → first ≡ project.tree-NodeId x →
+    rest ≡ slice word_code project.tree-NodeId v → Returns code values (seq-insert_in_front x v) out)
+
+pub seq_insert_model : (first : rt.tree-NodeId) (rest out head : Nodes) →
+    Single first head → Extend head rest out → Front first rest out
+seq_insert_model first rest out head single more =
+    (more.0 ∙ ap (λ xs. xs ++ rest) single.0, λ x v a b.
+        let h = single.1 x a in
+        let q = more.1 h.0 v h.2 b in
+        (q.0, follow code code (singleton_seq x) h.0 (λ u. seq_extend u v) q.0 h.1 q.1, q.2))

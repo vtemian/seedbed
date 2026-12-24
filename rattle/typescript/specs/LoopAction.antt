@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ℕ, ⊤, true, Ok, Err, inl, inr, refl, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, last, Step
+from Rattle.seedbed_typescript.specs.Goals use iteration, required
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.StatementRules use for-body
+from Rattle.seedbed_typescript.specs.LoopRules use classic, in-loop, of-loop
+from Rattle.seedbed_typescript.specs.LoopGrowth true use initial, prefix, test, increment
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use agree, closed, field, merge, before, finish
+from Rattle.seedbed_typescript.specs.Slots use next
+from Rattle.seedbed_typescript.specs.LoopSlots use Children, Classic, decode, Ready, advance, pass, begin, middle, final
+from Rattle.seedbed_typescript.specs.ItemActions use nested
+from Rattle.seedbed_typescript.specs.Statements use Statement
+use Rattle.seedbed_typescript.specs.EachAction as each
+
+abbrev pub Fields : Parser → Parser → View → View → View → View → Type 0
+Fields a b init condition step body =
+    Classic a.source.now a.end a.token.start b.end init condition step body ×
+    Builds a b 249 (Children init condition step body)
+
+pub unique : (a b : Parser) {i j k l w x y z : View} →
+    Fields a b i j k l → Fields a b w x y z → i ≡ w × j ≡ x × k ≡ y × l ≡ z
+unique a b {i} {j} {k} {l} {w} {x} {y} {z} left right =
+    let same = agree a b {x = add nil 249 a.token.start b.end (Children i j k l)}
+        {y = add nil 249 a.token.start b.end (Children w x y z)} left.1 right.1 in
+    decode left.0 right.0 (grind only (same))
+
+pub parse : (cap : ℕ) (a b : Parser) →
+    Run cap (iteration (mark a) a b (Ok tt)) → Ready a → a.token.kind ≡ 99 → (last b).kind ≡ 249 →
+    (init condition step body : View) × Fields a b init condition step body
+parse _ a b (node (for-body {k = k} {z = z} (of-loop _ _ _ eq) _ _ end) _) _ _ kind =
+    absurd (grind only ((closed a z b k end).1, eq, kind))
+parse _ a b (node (for-body {k = k} {z = z} (in-loop _ _ _ _ eq) _ _ end) _) _ _ kind =
+    absurd (grind only ((closed a z b k end).1, eq, kind))
+parse cap a b (node (for-body {k = k} {x = h} {y} {z}
+    (classic {awaited} {p} {q} {x} pre d sep inc eq) right stmt end) child) cur token _ =
+    let first = initial cap pre.0 pre.1 pre.3 (λ g n. run (child g (inl (inl n)))) in
+    let lead = prefix cap a awaited p pre (λ g n. run (child g (inl (inl n)))) in
+    let check = test cap awaited p q d (λ g n. run (child g (inl (inr (inl n))))) in
+    let step = increment cap x h inc (λ g n. run (child g (inl (inr (inr n))))) in
+    let tail = run (child (required y z (Ok tt)) (inr refl)) in
+    let tested = pass p d.0 (advance a p cur lead) d.2.1 in
+    let updated = pass q x (advance d.0 q tested check) sep.1 in
+    let last = record h { no_in = a.no_in } in
+    let start = pass last y (advance x h updated step) right.1 in
+    let init = begin {cap = cap} {a = a} {p = p} {awaited = awaited} pre cur token d.1.0 first d.2.0 in
+    let condition = middle {cap = cap} {p = p} {q = q} {awaited = awaited} d tested check sep.0 in
+    let update = final {cap = cap} {x = x} {b = h} inc updated step right.0 in
+    let statement = nested stmt in
+    let value = field Statement y z start.1 tail.0 statement.0 statement.1 in
+    let third = merge x y z (before x last y update.2 right.1) value.2 in
+    let second = merge d.0 x z (before d.0 q x condition.2 sep.1) third in
+    let all = merge a d.0 z (before a p d.0 init.6 d.2.1) second in
+    let s = (lead.1 cur.0).3 in
+    let t = (check.1 tested.0).3 in
+    let u = (step.1 updated.0).3 in
+    (init.0, condition.0, update.0, value.0,
+        ((init.1, init.2, p.token.end, q.token.end, h.token.end, y.token.start, init.3, init.4, init.5,
+            grind only (s, d.2.1.1, condition.1),
+            grind only (s, t, d.2.1.1, sep.1.1, update.1),
+            grind only (s, t, u, d.2.1.1, sep.1.1, right.1.1, next y start.0),
+            grind only (end, value.1)),
+        finish a z b 249 all (rw (← eq) end)))
+
+abbrev pub Exact : Parser → Parser → Type 0
+Exact a b =
+    (i j k l : View) × Fields a b i j k l ×
+    ((w x y z : View) → Fields a b w x y z → i ≡ w × j ≡ x × k ≡ y × l ≡ z)
+
+abbrev pub Result : Mark → Parser → Parser → Step → Type 0
+Result m a b (Ok _) = m ≡ mark a → Ready a → a.token.kind ≡ 99 →
+    ((last b).kind ≡ 249 → Exact a b) × (each.FormKind (last b).kind → each.Exact a b)
+Result _ _ _ (Err _) = ⊤
+
+pub result : {m : Mark} {a b : Parser} → Run 256 (iteration m a b (Ok tt)) → Result m a b (Ok tt)
+result {a = a} {b} d eq cur token =
+    let actual : Run 256 (iteration (mark a) a b (Ok tt)) = rw (← eq) d in
+    (λ kind.
+        let fields = parse 256 a b actual cur token kind in
+        (fields.0, fields.1, fields.2, fields.3, fields.4, λ _ _ _ _ other. unique a b fields.4 other),
+     λ kind. each.exact-fields a b (each.parse 256 a b actual cur token kind))

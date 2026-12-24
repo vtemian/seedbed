@@ -1,0 +1,87 @@
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Base.Iter use Coded
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use code, flow
+from Rattle.seedbed_python.specs.Results use Returns, result
+from RattleGenerated.Prelude use Result, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Run : {A : Type 0} → Coded A → Type 0
+Run {A} a = Computation (Returned A model.ParseError × model.Parser) ⦃cα = state_code (code a)⦄
+
+abbrev pub Agrees : {A X : Type 0} (a : Coded A) → (A → X) → Run a →
+    Result X rt.error-ParseError → rt.parser-Parser → Type 0
+Agrees a f op r new = Returns (state_code (code a)) (update (result f project.error-ParseError)) op (r, new)
+
+pub with_value : {A X B Y : Type 0} (a : Coded A) (f : A → X) (b : Coded B) (g : B → Y)
+    (op : Computation A ⦃cα = a⦄) (k : A → Run b) (v : X) (r : Result Y rt.error-ParseError) (new : rt.parser-Parser) →
+    Returns a f op v → ((x : A) → v ≡ f x → Agrees b g (k x) r new) →
+    Agrees b g (bind ⦃cα = a⦄ ⦃cβ = state_code (code b)⦄ op k) r new
+with_value a f b g op k v r new h next =
+    let tail = next h.0 h.2 in
+    (tail.0, follow a (state_code (code b)) op h.0 k tail.0 h.1 tail.1, tail.2)
+
+abbrev pub Passed : {X Y : Type 0} → (X → Type 0) → Result Y rt.error-ParseError →
+    rt.parser-Parser → rt.parser-Parser → Result X rt.error-ParseError → Type 0
+Passed P out new mid (Ok x) = P x
+Passed P out new mid (Err err) = (out ≡ Err err) × (new ≡ mid)
+
+mod _ {A B : Type 0} (mid new : rt.parser-Parser) (r : Result B rt.error-ParseError)
+    (P : Option A → Type 0) where
+  abbrev pub Outcome : Result (Option A) rt.error-ParseError → Type 0
+  Outcome v = ((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+      ((v ≡ Ok None) × P None) ⊎ ((h : A) × (v ≡ Ok (Some h)) × P (Some h))
+
+  pub passed : (v : Result (Option A) rt.error-ParseError) → Outcome v → Passed P r new mid v
+  passed v (inl a) = subst (Passed P r new mid) (sym a.1) (a.2, a.3)
+  passed v (inr (inl a)) = subst (Passed P r new mid) (sym a.0) a.1
+  passed v (inr (inr a)) = subst (Passed P r new mid) (sym a.1) a.2
+
+mod _ {A B : Type 0} (a : Coded A) (b : Coded B) (k : A → model.Parser → Run b) where
+  abbrev pub resume : (Returned A model.ParseError × model.Parser) → Run b
+  resume pair =
+      bind ⦃cα = flow a⦄ ⦃cβ = state_code (code b)⦄
+          (Result-branch ⦃cT = a⦄ ⦃cE = model.ParseError-coded⦄ pair.0)
+          (λ cf. elim cf [
+            | ControlFlow-continue-con x ↦ k x pair.1
+            | ControlFlow-break-con error ↦ bind ⦃cα = code b⦄ ⦃cβ = state_code (code b)⦄
+                  (Result-from_residual B ⦃cT = b⦄ ⦃cF = model.ParseError-coded⦄ model.closed-8cfc50d0bc15 error)
+                  (λ r. returned ⦃cα = state_code (code b)⦄ (r, pair.1))
+          ])
+
+  abbrev pub attempt : Run a → Run b
+  attempt op = bind ⦃cα = state_code (code a)⦄ ⦃cβ = state_code (code b)⦄ op resume
+
+  mod _ {X Y : Type 0} (f : A → X) (g : B → Y) (mid new : rt.parser-Parser)
+      (out : Result Y rt.error-ParseError) (P : X → Type 0) where
+    abbrev Next : Type 0
+    Next = (x : A) (s : model.Parser) → mid ≡ project.parser-Parser s → P (f x) → Agrees b g (k x s) out new
+
+    pub branch : (r : Returned A model.ParseError) (s : model.Parser) → mid ≡ project.parser-Parser s →
+        Passed P out new mid (result f project.error-ParseError r) → Next → Agrees b g (resume (r, s)) out new
+    branch (success x) s same h next =
+        let q = next x s same h in
+        (q.0, follow (flow a) (state_code (code b)) _ (ControlFlow-continue-con x) _ q.0 refl q.1, q.2)
+    branch (failure err) s same h next =
+        let c = state_code (code b) in
+        ((failure err, s), follow (flow a) c _ (ControlFlow-break-con (failure err)) _ _ refl
+            (advance (code b) c _ (failure err) _
+              (bind_tc_ok model.ParseError model.ParseError-coded (Returned B model.ParseError) (code b) err
+                (λ v. returned ⦃cα = code b⦄ (failure v)))),
+          λ i. (h.0 i, (h.1 ∙ same) i))
+
+    pub chain : (op : Run a) (r : Result X rt.error-ParseError) →
+        Agrees a f op r mid → Passed P out new mid r → Next → Agrees b g (attempt op) out new
+    chain op r q h next =
+        let proof = subst (Passed P out new mid) (λ i. (q.2 i).0) h in
+        let z = branch q.0.0 q.0.1 (λ i. (q.2 i).1) proof next in
+        (z.0, advance (state_code (code a)) (state_code (code b)) op q.0 resume q.1 ∙ z.1, z.2)

@@ -1,0 +1,141 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod TypeMembers (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Take, Reject, MemberEnd, close, mark, issue
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
+from Rattle.seedbed_typescript.specs.StatementForms use block
+from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, local-params, local-result, SignatureHeader
+from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
+from Rattle.seedbed_typescript.specs.ParameterLists cap use Parameters, Index, IndexSignatureCalls
+from Rattle.seedbed_typescript.specs.PropertyRules cap use Initializer, PropertyName
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+use Rattle.seedbed_typescript.specs.Prediction as predict
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, type-parameters, parameters, property-name,
+    initialize, annotation, block as body
+
+abbrev pub AccessorKind : ℕ → Type 0
+AccessorKind k = (k ≡ 178) ⊎ (k ≡ 179)
+
+abbrev pub Params : Parser → Parser → Type 0
+Params a p = (q : Parser) × Generics a q (Ok tt) × Parameters false (local-params false a q) p (Ok tt)
+
+abbrev pub Annotated : ℕ → Parser → Parser → Parser → Step → Type 0
+Annotated k a p x r = Params a p × ¬ (¬ (AccessorKind k) × p.token.kind ≡ 39) ×
+    Annotation true (local-result a p) x r
+
+pub data TypeSignature (m : Mark) (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    signature-generic : {b : Parser} {e : Diagnostic} → Generics a b (Err e) → TypeSignature m k a b (Err e)
+    signature-parameter : {q b : Parser} {e : Diagnostic} → Generics a q (Ok tt) →
+        Parameters false (local-params false a q) b (Err e) → TypeSignature m k a b (Err e)
+    signature-arrow : {p b : Parser} {e : Diagnostic} → Params a p → ¬ (AccessorKind k) →
+        p.token.kind ≡ 39 → Reject 1005 (local-result a p) b e → TypeSignature m k a b (Err e)
+    signature-return : {p b : Parser} {e : Diagnostic} → Annotated k a p b (Err e) → TypeSignature m k a b (Err e)
+    signature-body : {p x y b : Parser} {r : Step} → Annotated k a p x (Ok tt) →
+        AccessorKind k × x.token.kind ≡ 19 → Derive block (context false false x) y r →
+        b ≡ elim r [ | Ok _ ↦ close m k (restore a y) | Err _ ↦ y ] → TypeSignature m k a b r
+    signature-end : {p x b : Parser} {r : Step} → Annotated k a p x (Ok tt) →
+        ¬ (AccessorKind k × x.token.kind ≡ 19) → MemberEnd m k x b r → TypeSignature m k a b r
+
+abbrev pub SignatureStart : ℕ → Type 0
+SignatureStart k = (k ≡ 21) ⊎ (k ≡ 30)
+
+abbrev pub MemberHead : Parser → Parser → Type 0
+MemberHead a p =
+    predict.TypeStart a true × ¬ (SignatureStart a.token.kind) ×
+    (a.token.kind ≡ 105 → (n : ℕ) × Nth a 1 n × ¬ (SignatureStart n)) × predict.Modifiers true a p
+
+abbrev pub MemberName : Parser → Parser → ℕ → Type 0
+MemberName a q k = (p : Parser) × MemberHead a p × predict.Index p false × Accessor 174 p q k
+
+abbrev pub MemberKey : Parser → Parser → Parser → Parser → Type 0
+MemberKey a q x y = MemberName a q 174 × PropertyName q x (Ok tt) × Take 58 x y
+
+abbrev pub PropertyKey : Parser → Parser → Parser → Parser → Type 0
+PropertyKey a q x y = MemberKey a q x y × ¬ (SignatureStart y.token.kind)
+
+pub data TypeMember (a : Parser) : Parser → Step → Type 0 where
+    bad-start : {b : Parser} {e : Diagnostic} → predict.TypeStart a false → Reject 1131 a b e → TypeMember a b (Err e)
+    call-signature : {b : Parser} {r : Step} → predict.TypeStart a true → SignatureStart a.token.kind →
+        TypeSignature (mark a) 180 a b r → TypeMember a b r
+    construct-signature : {n : ℕ} {p b : Parser} {r : Step} → predict.TypeStart a true → a.token.kind ≡ 105 →
+        Nth a 1 n → SignatureStart n → Skip a p → TypeSignature (mark a) 181 p b r → TypeMember a b r
+    index-signature : {p b : Parser} {r : Step} → MemberHead a p → predict.Index p true →
+        Index (mark a) p b r → TypeMember a b r
+    bad-key : {q b : Parser} {k : ℕ} {e : Diagnostic} → MemberName a q k →
+        PropertyName q b (Err e) → TypeMember a b (Err e)
+    accessor-signature : {q x b : Parser} {k : ℕ} {r : Step} → MemberName a q k → AccessorKind k →
+        PropertyName q x (Ok tt) → TypeSignature (mark a) k x b r → TypeMember a b r
+    method-signature : {q x y b : Parser} {r : Step} → MemberKey a q x y → SignatureStart y.token.kind →
+        TypeSignature (mark a) 174 y b r → TypeMember a b r
+    bad-annotation : {q x y b : Parser} {e : Diagnostic} → PropertyKey a q x y →
+        Annotation false y b (Err e) → TypeMember a b (Err e)
+    bad-initializer : {q x y z b : Parser} {e : Diagnostic} → PropertyKey a q x y →
+        Annotation false y z (Ok tt) → Initializer z b (Err e) → TypeMember a b (Err e)
+    property-signature : {q x y z t b : Parser} {r : Step} → PropertyKey a q x y →
+        Annotation false y z (Ok tt) → Initializer z t (Ok tt) → MemberEnd (mark a) 172 t b r → TypeMember a b r
+
+abbrev pub EndMembers : Parser → Type 0
+EndMembers p = (p.token.kind ≡ 20) ⊎ (p.token.kind ≡ 1)
+
+pub data MemberPrefix (a : Parser) : Parser → Type 0 where
+    no-members : MemberPrefix a a
+    next-member : {p b : Parser} → MemberPrefix a p → ¬ (EndMembers p) →
+        TypeMember p b (Ok tt) → p.token.start < b.token.start → MemberPrefix a b
+
+pub data Members (a : Parser) : Parser → Step → Type 0 where
+    rejected-member : {p b : Parser} {e : Diagnostic} → MemberPrefix a p → ¬ (EndMembers p) →
+        TypeMember p b (Err e) → Members a b (Err e)
+    stalled-member : {p b : Parser} {e : Diagnostic} → MemberPrefix a p → ¬ (EndMembers p) →
+        TypeMember p b (Ok tt) → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Members a b (Err e)
+    close-members : {p b : Parser} {r : Step} → MemberPrefix a p → EndMembers p →
+        Expect 20 p b r → Members a b r
+
+pub data TypeBody (a : Parser) : Parser → Step → Type 0 where
+    missing-open : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → TypeBody a b (Err e)
+    opened : {p b : Parser} {r : Step} → Expect 19 a p (Ok tt) → Members p b r → TypeBody a b r
+
+abbrev pub SignatureCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → TypeSignature m k a b r → Calls
+SignatureCalls {a} (signature-generic {b} {e} _) = one (type-parameters true a b (Err e))
+SignatureCalls {a} (signature-parameter {q} {b} {e} _ _) =
+    both (one (type-parameters true a q (Ok tt))) (one (parameters false true (local-params false a q) b (Err e)))
+SignatureCalls {a} (signature-arrow {p} h _ _ _) =
+    both (one (type-parameters true a h.0 (Ok tt))) (one (parameters false true (local-params false a h.0) p (Ok tt)))
+SignatureCalls {a} (signature-return {p} {b} {e} h) =
+    SignatureHeader a h.0.0 (local-params false a h.0.0) p (local-result a p) b (Err e)
+SignatureCalls {a} (signature-body {p} {x} {y} {r} h _ _ _) =
+    both (SignatureHeader a h.0.0 (local-params false a h.0.0) p (local-result a p) x (Ok tt))
+        (one (body (context false false x) y r))
+SignatureCalls {a} (signature-end {p} {x} h _ _) =
+    SignatureHeader a h.0.0 (local-params false a h.0.0) p (local-result a p) x (Ok tt)
+
+abbrev pub TypeMemberCalls : {a b : Parser} {r : Step} → TypeMember a b r → Calls
+TypeMemberCalls (bad-start _ _) = empty
+TypeMemberCalls (call-signature _ _ sig) = SignatureCalls sig
+TypeMemberCalls (construct-signature _ _ _ _ _ sig) = SignatureCalls sig
+TypeMemberCalls (index-signature _ _ d) = IndexSignatureCalls d
+TypeMemberCalls (bad-key {q} {b} {e} _ _) = one (property-name q b (Err e))
+TypeMemberCalls (accessor-signature {q} {x} _ _ _ sig) =
+    both (one (property-name q x (Ok tt))) (SignatureCalls sig)
+TypeMemberCalls (method-signature {q} {x} _ _ sig) =
+    both (one (property-name q x (Ok tt))) (SignatureCalls sig)
+TypeMemberCalls (bad-annotation {q} {x} {y} {b} {e} _ _) =
+    both (one (property-name q x (Ok tt))) (one (annotation true false y b (Err e)))
+TypeMemberCalls (bad-initializer {q} {x} {y} {z} {b} {e} _ _ _) =
+    both (one (property-name q x (Ok tt))) (both (one (annotation true false y z (Ok tt))) (one (initialize z b (Err e))))
+TypeMemberCalls (property-signature {q} {x} {y} {z} {t} _ _ _ _) =
+    both (one (property-name q x (Ok tt))) (both (one (annotation true false y z (Ok tt))) (one (initialize z t (Ok tt))))
+
+abbrev pub MemberPrefixCalls : {a b : Parser} → MemberPrefix a b → Calls
+MemberPrefixCalls no-members = empty
+MemberPrefixCalls (next-member pre _ member _) = both (MemberPrefixCalls pre) (TypeMemberCalls member)
+
+abbrev pub MembersCalls : {a b : Parser} {r : Step} → Members a b r → Calls
+MembersCalls (rejected-member pre _ member) = both (MemberPrefixCalls pre) (TypeMemberCalls member)
+MembersCalls (stalled-member pre _ member _ _) = both (MemberPrefixCalls pre) (TypeMemberCalls member)
+MembersCalls (close-members pre _ _) = MemberPrefixCalls pre
+
+abbrev pub TypeBodyCalls : {a b : Parser} {r : Step} → TypeBody a b r → Calls
+TypeBodyCalls (missing-open _) = empty
+TypeBodyCalls (opened _ members) = MembersCalls members

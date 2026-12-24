@@ -1,0 +1,75 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use Bool, true, false, List, length, ℕ, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Tree use Appended, Copied
+from native.List use ext_get_or, get_or, get_elem?, get_elem?-eq-get_or
+from std.Option use some
+
+abbrev empty-node : Node
+empty-node = record { kind = 0; start = 0; end = 0; first = 0 }
+
+copied : {before src x y : List Node} {i : ℕ} → Copied before src x i → Copied before src y i → x ≡ y
+copied {before} {x = x} {y} {i} l r =
+    ext_get_or empty-node x y (grind only (l.1, r.1)) λ j lt.
+        let cases : (j < length before) ⊎ (length before ≤ j) = grind in
+        elim cases [
+          | inl h ↦ grind only (l.2.1 j empty-node h, r.2.1 j empty-node h)
+          | inr h ↦
+              let index = j - length before in
+              let room : index < i = grind only (l.1, h, lt) in
+              grind only (h, (l.3 index empty-node room).1, (r.3 index empty-node room).1)
+        ]
+
+abbrev Bad : List Node → ℕ → Node → Type 0
+Bad src j n = j < length src × get_elem? src j ≡ some n × j < n.first
+
+limit : {before src x : List Node} {i j : ℕ} {n : Node} → Copied before src x i → Bad src j n → i ≤ j
+limit {src = src} {j = j} {n} copy bad =
+    let same : get_or src j n ≡ n = grind only (get_elem?-eq-get_or src n bad.0, bad.1) in
+    grind only (same, bad.2, copy.3 j n)
+
+abbrev pub Agreement : List Node → List Node → List Node → Bool → Type 0
+Agreement before src x a = (y : List Node) (b : Bool) → Appended before src y b → x ≡ y × a ≡ b
+
+pub agrees : {before src x : List Node} {a : Bool} → Appended before src x a → Agreement before src x a
+agrees {a = true} x _ true y = (copied (x.0 refl) (y.0 refl), refl)
+agrees {a = true} x _ false y =
+    let r = y.1 refl in
+    absurd (grind only (limit (x.0 refl) (r.3, r.4, r.5), r.3))
+agrees {a = false} x _ true y =
+    let l = x.1 refl in
+    absurd (grind only (limit (y.0 refl) (l.3, l.4, l.5), l.3))
+agrees {a = false} x _ false y =
+    let l = x.1 refl in
+    let r = y.1 refl in
+    let eq : l.0 ≡ r.0 = grind only (limit l.2 (r.3, r.4, r.5), limit r.2 (l.3, l.4, l.5)) in
+    (copied l.2 (rw eq r.2), refl)
+
+abbrev pub Backward : List Node → Type 0
+Backward nodes = (j : ℕ) (d : Node) → j < length nodes → (get_or nodes j d).first ≤ j
+
+preserve : {before src after : List Node} {i : ℕ} →
+    Copied before src after i → Backward before → Backward after
+preserve {before} {i = i} copied valid j d lt =
+    let cases : (j < length before) ⊎ (length before ≤ j) = grind in
+    elim cases [
+      | inl h ↦ grind only (valid j d h, copied.2.1 j d h)
+      | inr h ↦
+          let index = j - length before in
+          let room : index < i = grind only (copied.1, h, lt) in
+          grind only (h, copied.3 index d room)
+    ]
+
+abbrev pub Result : List Node → List Node → List Node → Bool → Type 0
+Result before src after ok =
+    Agreement before src after ok × (ok ≡ true → Backward src) ×
+    (Backward src → ok ≡ true) × (Backward before → Backward after)
+
+pub result : {before src after : List Node} {ok : Bool} →
+    Appended before src after ok → Result before src after ok
+result {ok = true} x = (agrees x, (λ _ j d lt. ((x.0 refl).3 j d lt).0), (λ _. refl), preserve (x.0 refl))
+result {src = src} {ok = false} x =
+    let l = x.1 refl in
+    let invalid : Backward src → ⊥ = λ valid.
+        grind only (get_elem?-eq-get_or src l.1 l.3, l.4, l.5, valid l.0 l.1 l.3) in
+    (agrees x, (λ h. absurd (grind only (h))), (λ h. absurd (invalid h)), preserve l.2)

@@ -1,0 +1,100 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ChainRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Reject, issue, mark, close
+from Rattle.seedbed_typescript.specs.AccessName use Read
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+use Rattle.seedbed_typescript.specs.Prediction as predict
+from Rattle.seedbed_typescript.specs.Roots use Builds, Lead, Left, Primary as PrimaryKind
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Group
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body, GroupCalls
+from Rattle.seedbed_typescript.specs.PrimaryRules cap use Primary, PrimaryCalls
+from Rattle.seedbed_typescript.specs.TailRules cap use Tail, TailCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, empty as nil
+
+abbrev pub Question : Bool → Parser → Bool → Parser → Type 0
+Question ctor p opt q =
+    ¬ (ctor ≡ true × p.token.kind ≡ 29) ×
+    ((opt ≡ true) ↔ (p.token.kind ≡ 29)) × Take 29 p q
+
+abbrev pub Ready : Bool → Parser → Bool → Parser → Type 0
+Ready ctor p opt q = Question ctor p opt q
+
+abbrev pub Dot : Bool → Parser → Type 0
+Dot opt q = (opt ≡ false × q.token.kind ≡ 25) ⊎ (opt ≡ true × (predict.Name q.token.kind ⊎ (q.token.kind ≡ 81)))
+
+abbrev pub IndexStart : Bool → Bool → Parser → Type 0
+IndexStart deco opt q = ((opt ≡ true) ⊎ (deco ≡ false)) × q.token.kind ≡ 23
+
+abbrev pub Bracket : Bool → Bool → Parser → Parser → Type 0
+Bracket deco opt q x = ¬ (Dot opt q) × IndexStart deco opt q × Skip q x
+
+abbrev pub Bang : Bool → Parser → Type 0
+Bang opt q = opt ≡ false × q.line ≡ false × q.token.kind ≡ 54
+
+abbrev pub Fallback : Bool → Bool → Parser → Bool → Parser → Type 0
+Fallback ctor deco p opt q =
+    Ready ctor p opt q × ¬ (Dot opt q) × ¬ (IndexStart deco opt q) × ¬ (Bang opt q)
+
+abbrev pub Finish : Mark → ℕ → Parser → Parser → Step → Type 0
+Finish m k x b r = elim r [ | Ok _ ↦ b ≡ close m k x | Err _ ↦ b ≡ x ]
+
+pub data Suffix (m : Mark) (ctor heritage deco : Bool) (p : Parser) : Parser → Step → Type 0 where
+    optional-new : {b : Parser} {e : Diagnostic} → ctor ≡ true → p.token.kind ≡ 29 →
+        Reject 1209 p b e → Suffix m ctor heritage deco p b (Err e)
+    property : {opt : Bool} {q x y b : Parser} {r : Step} → Ready ctor p opt q →
+        Dot opt q → (opt ≡ false → Skip q x) → (opt ≡ true → x ≡ q) →
+        Read m.first opt x y r → Finish m 212 y b r → Suffix m ctor heritage deco p b r
+    empty : {opt : Bool} {q x b : Parser} {e : Diagnostic} → Ready ctor p opt q →
+        Bracket deco opt q x → x.token.kind ≡ 24 → Reject 1011 x b e → Suffix m ctor heritage deco p b (Err e)
+    index : {opt : Bool} {q x y b : Parser} {r : Step} → Ready ctor p opt q →
+        Bracket deco opt q x → ¬ (x.token.kind ≡ 24) → Group 24 x y r →
+        Finish m 213 y b r → Suffix m ctor heritage deco p b r
+    non-null : {q x b : Parser} → Ready ctor p false q → Bang false q → Skip q x →
+        b ≡ close m 236 x → Suffix m ctor heritage deco p b (Ok tt)
+    continued : {opt : Bool} {q b : Parser} {r : Step} → Fallback ctor deco p opt q →
+        Tail m ctor heritage opt deco q b (elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) →
+        Suffix m ctor heritage deco p b r
+
+pub data Chain (ctor heritage deco : Bool) (a : Parser) : Bool → Parser → Step → Type 0 where
+    begin : {b : Parser} → Primary ctor a b (Ok tt) → Frame a b → Builds PrimaryKind a b → Lead a b →
+        b.depth ≡ a.depth → Chain ctor heritage deco a false b (Ok tt)
+    more : {p b : Parser} → Chain ctor heritage deco a false p (Ok tt) →
+        Suffix (mark a) ctor heritage deco p b (Ok tt) → p.token.start < b.token.start →
+        Chain ctor heritage deco a false b (Ok tt)
+    failed : {b : Parser} {e : Diagnostic} → Primary ctor a b (Err e) → Frame a b →
+        Chain ctor heritage deco a true b (Err e)
+    rejected : {p b : Parser} {e : Diagnostic} → Chain ctor heritage deco a false p (Ok tt) →
+        Suffix (mark a) ctor heritage deco p b (Err e) → Chain ctor heritage deco a true b (Err e)
+    stalled : {p b : Parser} {e : Diagnostic} → Chain ctor heritage deco a false p (Ok tt) →
+        Suffix (mark a) ctor heritage deco p b (Ok tt) → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Chain ctor heritage deco a true b (Err e)
+    done : {p q x b : Parser} {opt : Bool} → Chain ctor heritage deco a false p (Ok tt) →
+        Fallback ctor deco p opt q → Tail (mark a) ctor heritage opt deco q x (Ok false) →
+        b ≡ cond heritage (close (mark a) 234 x) x → Chain ctor heritage deco a true b (Ok tt)
+
+abbrev pub Extend : Bool → Bool → Bool → Parser → ℕ → Parser → Type 0
+Extend ctor heritage deco a before b =
+    (p : Parser) × Chain ctor heritage deco a false p (Ok tt) × p.token.start ≡ before ×
+    Suffix (mark a) ctor heritage deco p b (Ok tt)
+
+abbrev pub LeftSide : Bool → Parser → Parser → Step → Type 0
+LeftSide deco p x r = Chain false false deco p true x r × Body p x r × (r ≡ Ok tt → Builds Left p x)
+
+abbrev pub SuffixCalls : {m : Mark} {ctor heritage deco : Bool} {p b : Parser} {r : Step} →
+    Suffix m ctor heritage deco p b r → Calls
+SuffixCalls (optional-new _ _ _) = nil
+SuffixCalls (property _ _ _ _ _ _) = nil
+SuffixCalls (empty _ _ _ _) = nil
+SuffixCalls (index _ _ _ body _) = GroupCalls body
+SuffixCalls (non-null _ _ _ _) = nil
+SuffixCalls (continued _ tail) = TailCalls tail
+
+abbrev pub ChainCalls : {ctor heritage deco : Bool} {a : Parser} {done : Bool} {b : Parser} {r : Step} →
+    Chain ctor heritage deco a done b r → Calls
+ChainCalls {deco} (begin atom _ _ _ _) = PrimaryCalls deco atom
+ChainCalls (more pre suffix _) = both (ChainCalls pre) (SuffixCalls suffix)
+ChainCalls {deco} (failed atom _) = PrimaryCalls deco atom
+ChainCalls (rejected pre suffix) = both (ChainCalls pre) (SuffixCalls suffix)
+ChainCalls (stalled pre suffix _ _) = both (ChainCalls pre) (SuffixCalls suffix)
+ChainCalls (done pre _ tail _) = both (ChainCalls pre) (TailCalls tail)

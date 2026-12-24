@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod AnnotationGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, finish
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use annotation, typed
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, Across, identity, compose
+use Rattle.seedbed_typescript.specs.AnnotationRules as ann
+
+pub result : {cap : ℕ} {a b : Parser} → (d : ann.Return cap a b (Ok tt)) →
+    All (ann.ReturnCalls cap d) → Grows a b
+result {a = a} {b} (ann.ordinary _ _) next = next (typed true a b (Ok tt)) refl
+result {a = a} (ann.predicate {q} {x} {y} _ id token _ end) next =
+    let lead = compose (emit {a = a} {b = q} {k = 80} id) (skip q x token.1) in
+    root {a = a} {b = y} {k = 183} (compose lead (next (typed true x y (Ok tt)) refl)) end
+
+pub annotate : {cap : ℕ} {mode returned : Bool} {a b : Parser} {r : Step} →
+    GoalStep cap (annotation mode returned a b r)
+annotate {r = Err _} _ _ = tt
+annotate {mode = mode} {returned} {a} {b} {r = Ok _} d next =
+    let cases : (a.token.kind ≡ 59) ⊎ ¬ (a.token.kind ≡ 59) = grind in
+    elim cases [
+      | inr h ↦ rw (d.0 h).0 identity
+      | inl h ↦
+        let t = d.1 h in
+        let modes : (returned ≡ true) ⊎ (returned ≡ false) = grind in
+        let body : Grows t.0 b = elim modes [
+          | inl k ↦ result (t.2 k) (λ g n. next g (h, inl (k, n)))
+          | inr k ↦ next (typed mode t.0 b (Ok tt)) (h, inr (k, refl))
+        ] in compose (skip a t.0 t.1) body
+    ]
+
+subject : (cap : ℕ) (a p : Parser) → ann.Asserted cap a p → Grows a p
+subject _ a p d = compose (emit {a = a} {b = d.0} {k = 131} d.1)
+    (emit {a = d.0} {b = p} {k = cond (eqb d.0.token.kind 110) 198 80} d.3)
+
+pub assertion : {cap : ℕ} {m : Mark} {a b : Parser} → (d : ann.Assertion cap m a b (Ok tt)) →
+    All (ann.AssertionCalls cap d) → Across m a b
+assertion {cap} {m} {a} {b} (ann.bare {p} d _ end) _ = λ xs start pre.
+    finish m 183 p b start (compose pre (subject cap a p d)) end
+assertion {cap} {m} {a} {b} (ann.asserted {p} {x} {y} d token _ end) next = λ xs start pre.
+    let lead = compose (compose pre (subject cap a p d)) (skip p x token.1) in
+    finish m 183 y b start (compose lead (next (typed true x y (Ok tt)) refl)) end
+
+pub alias : (cap : ℕ) (a b : Parser) → (d : ann.AliasType cap a b (Ok tt)) →
+    All (ann.AliasTypeCalls cap a b (Ok tt) d) → Grows a b
+alias _ a b d next =
+    let cases : (a.token.kind ≡ 141) ⊎ ¬ (a.token.kind ≡ 141) = grind in
+    elim cases [
+      | inr h ↦ next (typed true a b (Ok tt)) (inl (h, refl))
+      | inl h ↦
+        let t = d.0 h in
+        let dots : (t.0 ≡ 25) ⊎ ¬ (t.0 ≡ 25) = grind in
+        elim dots [
+          | inl k ↦ next (typed true a b (Ok tt)) (inr (h, (k, refl)))
+          | inr k ↦ emit {a = a} {b = b} {k = 141} (t.2 k).0
+        ]
+    ]

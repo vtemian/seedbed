@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, class
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same
+from Rattle.seedbed_typescript.specs.GenericReplay use generics
+from Rattle.seedbed_typescript.specs.HeritageReplay use heritage
+from Rattle.seedbed_typescript.specs.MemberReplay use member
+from Rattle.seedbed_typescript.specs.ClassRules use Prefix, open-class, another, Class, class-error, parameters-error,
+    bases-error, open-error, member-error, stalled, end-class, ClassPrefixCalls, ClassCalls
+
+prefix : {lo hi : ℕ} {exported : Bool} {a b : Parser} → lo ≤ hi → (d : Prefix lo exported a b) →
+    (u : Prefix hi exported a b) × Carries (ClassPrefixCalls lo d) (ClassPrefixCalls hi u)
+prefix h (open-class d intro) =
+    let moved = heritage h tt d.1 in
+    (open-class ((d.0.0, d.0.1, generics h tt d.0.2), moved.0) intro, join (same tt) moved.1)
+prefix h (another pre more d advance) =
+    let moved = prefix h pre in
+    (another moved.0 more (member h tt d).0 advance, join moved.1 (same tt))
+
+pub declaration : {lo hi : ℕ} {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Class lo m expr exported a b r) →
+    (u : Class hi m expr exported a b r) × Carries (ClassCalls lo d) (ClassCalls hi u)
+declaration _ _ (class-error err) = (class-error err, none)
+declaration h clear (parameters-error start err) = (parameters-error start (generics h clear err), same clear)
+declaration h clear (bases-error d) =
+    let moved = heritage h clear d.1 in
+    (bases-error ((d.0.0, d.0.1, generics h tt d.0.2), moved.0), join (same tt) moved.1)
+declaration h _ (open-error d err) =
+    let moved = heritage h tt d.1 in
+    (open-error ((d.0.0, d.0.1, generics h tt d.0.2), moved.0) err, join (same tt) moved.1)
+declaration h clear (member-error pre more err) =
+    let moved = prefix h pre in
+    (member-error moved.0 more (member h clear err).0, join moved.1 (same clear))
+declaration h _ (stalled pre more d stuck err) =
+    let moved = prefix h pre in (stalled moved.0 more (member h tt d).0 stuck err, join moved.1 (same tt))
+declaration h _ (end-class pre stop right end) =
+    let moved = prefix h pre in (end-class moved.0 stop right end, moved.1)
+
+pub lift : {lo hi : ℕ} {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (class m expr exported a b r)
+        (λ (d : Class lo m expr exported a b r). Need (ClassCalls lo d))
+        (λ (d : Class hi m expr exported a b r). Need (ClassCalls hi d))
+lift h d clear = let x = declaration h clear d in (x.0, read x.1)

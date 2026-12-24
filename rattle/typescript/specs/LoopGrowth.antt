@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod LoopGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use skip, take, finish
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use seq, variables, operand, iteration, required, unless, one
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose, identity
+from Rattle.seedbed_typescript.specs.StatementRules use for-body
+from Rattle.seedbed_typescript.specs.LoopRules use Initial, InitialCalls, Prefix, LoopPrefixCalls, Tested, TestedCalls,
+    Increment, Header, HeaderCalls, of-loop, in-loop, classic
+
+pub initial : (cap : ℕ) (p x : Parser) → (d : Initial cap p x (Ok tt)) →
+    All (InitialCalls cap p x (Ok tt) d) → Grows p x
+initial _ p x (inl _) next = next (variables true (record p { no_in = true }) x (Ok tt)) refl
+initial _ p x (inr d) next =
+    let cases : (p.token.kind ≡ 27) ⊎ ¬ (p.token.kind ≡ 27) = grind in
+    elim cases [
+      | inl h ↦ rw (d.1 h).0 identity
+      | inr h ↦ next (seq true (record p { no_in = true }) x (Ok tt)) (h, refl)
+    ]
+
+pub prefix : (cap : ℕ) (a : Parser) (awaited : Bool) (p : Parser) → (d : Prefix cap a awaited p) →
+    All (LoopPrefixCalls cap {a = a} {awaited = awaited} {p = p} d) → Grows a p
+prefix cap a _ p d next =
+    let h = d.2 in
+    let token = compose (skip a h.0 h.2) (take 135 h.0 h.1 h.3) in
+    let lead = compose token (skip h.1 d.0 h.5.1) in
+    rw d.4 (compose lead (initial cap d.0 d.1 d.3 next))
+
+pub test : (cap : ℕ) (awaited : Bool) (p q : Parser) → (d : Tested cap awaited p q) →
+    All (TestedCalls cap {awaited = awaited} {p = p} {q = q} d) → Grows d.0 q
+test _ _ _ q d next =
+    let k = d.0.token.kind in
+    let absent = (k ≡ 27) ⊎ (k ≡ 22) in
+    let cases : absent ⊎ ¬ absent = grind in
+    elim cases [
+      | inl h ↦ rw (d.3.0 h).0 identity
+      | inr h ↦ next (seq true d.0 q (Ok tt)) (λ e. h (inl e), (λ e. h (inr e), refl))
+    ]
+
+pub increment : (cap : ℕ) (x b : Parser) → Increment cap x b (Ok tt) →
+    All (unless x.token.kind 22 (one (seq true x b (Ok tt)))) → Grows x b
+increment _ x b d next =
+    let cases : (x.token.kind ≡ 22) ⊎ ¬ (x.token.kind ≡ 22) = grind in
+    elim cases [
+      | inl h ↦ rw (d.0 h).0 identity
+      | inr h ↦ next (seq true x b (Ok tt)) (h, refl)
+    ]
+
+pub header : {cap : ℕ} {a b : Parser} {k : ℕ} → (d : Header cap a b k) →
+    All (HeaderCalls cap d) → Grows a b
+header {cap} {a} {b} (of-loop {awaited} {p} {x} pre token _ _) next =
+    let lead = prefix cap a awaited p pre (λ g h. next g (inl h)) in
+    compose (compose lead (skip p x token.1)) (next (operand x b (Ok tt)) (inr refl))
+header {cap} {a} {b} (in-loop {awaited} {p} {x} pre _ token _ _) next =
+    let lead = prefix cap a awaited p pre (λ g h. next g (inl h)) in
+    compose (compose lead (skip p x token.1)) (next (seq true x b (Ok tt)) (inr refl))
+header {cap} {a} {b} (classic {awaited} {p} {q} {x} pre d token inc _) next =
+    let lead = prefix cap a awaited p pre (λ g h. next g (inl h)) in
+    let check = test cap awaited p q d (λ g h. next g (inr (inl h))) in
+    let step = increment cap x b inc (λ g h. next g (inr (inr h))) in
+    let left = compose lead (skip p d.0 d.2.1) in
+    compose (compose left check) (compose (skip q x token.1) step)
+
+pub loop : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → GoalStep cap (iteration m a b r)
+loop {r = Err _} _ _ = tt
+loop {m = m} {a} {b} {r = Ok _} (for-body {k = k} {x = x} {y} {z} d token _ end) next = λ xs start pre.
+    let lead = header d (λ g h. next g (inl h)) in
+    let right = skip (record x { no_in = a.no_in }) y token.1 in
+    let body = next (required y z (Ok tt)) (inr refl) in
+    finish m k z b start (compose (compose pre lead) (compose right body)) end

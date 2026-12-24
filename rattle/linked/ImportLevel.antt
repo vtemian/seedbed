@@ -1,0 +1,81 @@
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.CoreConvertNum use try_from
+from ml.Init.Prelude use Option as Maybe, Option-some-con as some, Unit-unit
+from ml.Proofs.Parser.ImportFromDefs use from_finish
+from ml.SeedbedPython.FunsPart001 use level_of, seedbed_python-parser-action-finish as finish
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Finish, follow
+from Rattle.seedbed_python.specs.Arena use word_code, Conversion, conversion, cast, fits, over, limit, max32
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Results use Word, word, result, Returns
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, branch
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use Run as Computation
+from RattleGenerated.Prelude use Result, Ok, Err, Option, Some
+from native.Decide use dec_le
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Level : Type 0
+Level = Result ℕ rt.error-ParseError
+
+abbrev convert : Conversion → Computation (code word_code)
+convert x = elim x [
+  | success y ↦ returned ⦃cα = code word_code⦄ (success y)
+  | failure _ ↦ returned ⦃cα = code word_code⦄ (failure model.ParseError-too_large-con)
+]
+
+abbrev pub Read : ℕ → Level → Type 0
+Read i r = (n : Count) → i ≡ count n →
+    Returns (code word_code) (result word project.error-ParseError) (level_of n) r
+
+pub level_model : (i : ℕ) (r : Level) →
+    (i ≤ 4294967295 → r ≡ Ok i) × (4294967295 < i → r ≡ Err rt.error-ParseError.TooLarge) → Read i r
+level_model i r h n eq =
+    let c = code word_code in
+    elim (dec_le (count n) limit) [
+      | yes small ↦
+          let a = fits n small in
+          (success (cast n), follow conversion c (try_from n) (success (cast n)) convert _ a.0 refl,
+              grind only (eq, small, max32, a.1, h.0))
+      | no large ↦
+          let a = over n (grind only large) in
+          (failure model.ParseError-too_large-con, follow conversion c (try_from n) (failure Unit-unit) convert _ a refl,
+              h.1 (grind only (eq, large, max32)))
+    ]
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Module : Type 0
+Module = Option rt.text-TextRange
+
+abbrev node : Module → rt.tree-NodeList → ℕ → rt.tree-NodeKind
+node name names level = rt.tree-NodeKind.Stmt (rt.tree-Stmt.ImportFrom name names (Some level))
+
+abbrev pub End : Parser → Parser → Module → rt.tree-NodeList → ℕ → ℕ → ℕ → NativeStep → Type 0
+End old new name names n i j r = (v : Level) × Read n v ×
+    Passed (λ level. Finish old new (node name names level) i j r) r new old v
+
+abbrev make : Maybe model.TextRange → model.NodeList → Count → Count → Word → model.Parser → Run match_code
+make m ids p e level s = finish s (model.NodeKind-Stmt-con (model.Stmt-import_from-con m ids (some level))) p e
+
+pub complete : (old new : Parser) (name : Module) (names : rt.tree-NodeList) (n i j : ℕ) (r : NativeStep) →
+    End old new name names n i j r → (m : Maybe model.TextRange) (s : model.Parser) (ids : model.NodeList)
+    (dots p e : Count) → name ≡ project.optional project.text-TextRange m → old ≡ project.parser-Parser s →
+    names ≡ project.tree-NodeList ids → n ≡ count dots → i ≡ count p → j ≡ count e →
+    Agrees match_code hit (from_finish m s ids dots p e) r new
+unfolding Finish
+complete old new name names n i j r h m s ids dots p e span same list size pos end =
+    let a = h.1 dots size in
+    let P = λ (level : ℕ). Finish old new (node name names level) i j r in
+    let b = branch word_code match_code (make m ids p e) word hit old new r P a.0 s same
+        (subst (Passed P r new old) a.2 h.2)
+        (λ level t st done.
+          done t (model.NodeKind-Stmt-con (model.Stmt-import_from-con m ids (some level))) p e st
+              (λ k. node (span k) (list k) (word level)) pos end) in
+    (b.0, follow (code word_code) (state_code step_code) (level_of dots) a.0 _ b.0 a.1 b.1, b.2)

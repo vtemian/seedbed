@@ -1,0 +1,152 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option-none-con, Option-some-con
+from ml.Proofs.Parser.ImportTargets use parse_import_from_targets_eq, targets_star_fn
+from ml.Proofs.Parser.ImportTotal use targets_parenthesised-eq_def, targets_plain-eq_def
+from ml.Proofs.Parser.KvBase use or_else_g
+from ml.SeedbedPython.FunsPart001 use optional
+from ml.SeedbedPython.FunsPart024 use targets_plain, targets_parenthesised, parse_import_from_as_names, parse_import_from_targets
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Choices use Model, Choice, choose as alternative
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.ImportNames use Names, Nodes, Out, view, give, returned_list
+from Rattle.seedbed_python.specs.ImportStar use Star
+from Rattle.seedbed_python.specs.ImportStatement use Outcome, passed
+from Rattle.seedbed_python.specs.KeywordRules use with_depth
+from Rattle.seedbed_python.specs.ListToken use Miss, Cases, read, scan
+from Rattle.seedbed_python.specs.Lookahead use Optional
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from RattleGenerated.Prelude use List, Ok, Err, Option, Some, None
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Hit : Type 0
+Hit = rt.parser-Hit (List rt.tree-NodeId)
+
+abbrev Post : Type 1
+Post = Parser → Parser → Out → Hit → Type 0
+
+abbrev After : Post → Parser → Parser → Out → Option Hit → Type 0
+After P mid new r None = Miss mid new r
+After P mid new r (Some h) = P mid new r h
+
+abbrev Call : Post → List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Call P xs old new i d r = (mid : Parser) × (v : Out) × Names xs old mid i d v ×
+    Outcome mid new r (After P mid new r) v
+
+abbrev plain : Nodes → model.Parser → Run lists
+plain v s = elim v as (λ _. Run lists) [
+  | Option-none-con ↦ give Option-none-con s
+  | Option-some-con h ↦ choose (state_code (code lists)) s h.end model.TokenKind-comma-con
+      (give Option-none-con s) (returned ⦃cα = state_code (code lists)⦄ (success v, s))
+]
+
+abbrev Check : Post
+Check mid new r h = (new ≡ mid) × (Has mid.tokens h.end rt.Comma → r ≡ Ok None) ×
+    (¬ Has mid.tokens h.end rt.Comma → r ≡ Ok (Some h))
+
+check : (mid new : Parser) (r : Out) (v : Nodes) (s : model.Parser) → mid ≡ project.parser-Parser s →
+    After Check mid new r (view v) → Agrees lists view (plain v s) r new
+check mid new r Option-none-con s same a = returned_list Option-none-con s new r a.0 (a.1 ∙ same)
+check mid new r (Option-some-con h) s same a =
+    let c = state_code (code lists) in
+    let v : Nodes = Option-some-con h in
+    let eq = a.0 ∙ same in
+    pick c s h.end model.TokenKind-comma-con (give Option-none-con s) (returned ⦃cα = c⦄ (success v, s))
+        (update (result view project.error-ParseError)) (r, new)
+        (λ comma. returned_list Option-none-con s new r (a.1 (grind only (same, comma))) eq)
+        (λ stop. let ok = a.2 (λ comma. stop (grind only (same, comma))) in
+          ((success v, s), refl, λ k. (ok k, eq k)))
+
+abbrev pub Plain : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Plain = Model (Vec-coded ⦃cα = word_code⦄) values targets_plain
+
+pub targets_plain_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    Call Check xs old new i d r → Plain xs old new i d r
+targets_plain_model xs old new i d r h src s p depth bytes same pos budget =
+    let rest = After Check h.0 new r in
+    let a = chain lists lists plain view view h.0 new r rest (parse_import_from_as_names src s p depth)
+        h.1 (h.2 src s p depth bytes same pos budget) (passed h.0 new r rest h.1 h.3) (check h.0 new r) in
+    (a.0, targets_plain-eq_def src s p depth ∙ a.1, a.2)
+
+abbrev grouped : Nodes → model.Parser → Run lists
+grouped v s = elim v [
+  | Option-none-con ↦ give Option-none-con s
+  | Option-some-con h ↦ bind ⦃cα = index_code⦄ ⦃cβ = state_code (code lists)⦄
+      (optional s h.end model.TokenKind-comma-con) (λ q. read s q model.TokenKind-rpar-con
+        (λ e. give (Option-some-con (record { value = h.value; end = e })) s))
+]
+
+abbrev Close : Post
+Close mid new r h = (j : ℕ) × Optional mid h.end rt.Comma j × Cases mid new j rt.Rpar r
+    ((r ≡ Ok (Some (record { value = h.value; end = j + 1 }))) × (new ≡ mid))
+
+close : (mid new : Parser) (r : Out) (v : Nodes) (s : model.Parser) → mid ≡ project.parser-Parser s →
+    After Close mid new r (view v) → Agrees lists view (grouped v s) r new
+unfolding Optional
+close mid new r Option-none-con s same a = returned_list Option-none-con s new r a.0 (a.1 ∙ same)
+close mid new r (Option-some-con h) s same a =
+    let j = a.1 s h.end model.TokenKind-comma-con same refl refl in
+    let names = values h.value in
+    let result = (r ≡ Ok (Some (record { value = names; end = a.0 + 1 }))) × (new ≡ mid) in
+    let b = scan mid new a.0 rt.Rpar r result a.2 s j.0 model.TokenKind-rpar-con
+        (λ e. give (Option-some-con (record { value = h.value; end = e })) s) same j.2 refl
+        (λ pair e end. returned_list (Option-some-con (record { value = h.value; end = e })) s new r
+            (pair.0 ∙ (λ k. Ok (Some (record { value = names; end = end k })))) (pair.1 ∙ same)) in
+    (b.0, follow index_code (state_code (code lists)) _ j.0 _ b.0 j.1 b.1, b.2)
+
+abbrev pub Grouped : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Grouped = Model (Vec-coded ⦃cα = word_code⦄) values targets_parenthesised
+
+pub targets_grouped_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    Cases old new i rt.Lpar r (Call Close xs old new (i + 1) d r) → Grouped xs old new i d r
+targets_grouped_model xs old new i d r h src s p depth bytes same pos budget =
+    let a = scan old new i rt.Lpar r (Call Close xs old new (i + 1) d r) h s p model.TokenKind-lpar-con
+        (λ j. attempt lists lists grouped (parse_import_from_as_names src s j depth)) same pos refl
+        (λ call j first.
+          let rest = After Close call.0 new r in
+          chain lists lists grouped view view call.0 new r rest (parse_import_from_as_names src s j depth)
+              call.1 (call.2 src s j depth bytes same first budget) (passed call.0 new r rest call.1 call.3)
+              (close call.0 new r)) in
+    (a.0, targets_parenthesised-eq_def src s p depth ∙ a.1, a.2)
+
+abbrev Fallback : List ℕ → Parser → ℕ → ℕ → Out → Parser → Type 0
+Fallback xs new i d r mid = Choice (Vec-coded ⦃cα = word_code⦄) values targets_plain xs mid new i d r
+    (λ last. Star last new i r)
+
+abbrev pub Targets : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Targets = Model (Vec-coded ⦃cα = word_code⦄) values parse_import_from_targets
+
+pub import_targets_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → (n : ℕ) × (n + 1 ≡ d) × Choice (Vec-coded ⦃cα = word_code⦄) values targets_parenthesised
+        xs old new i n r (Fallback xs new i n r)) → Targets xs old new i d r
+import_targets_model xs old new i d r h src s p depth bytes same pos budget =
+    let c = Vec-coded ⦃cα = word_code⦄ in
+    let g = or_else_g ⦃cT = c⦄ targets_plain targets_star_fn in
+    let f = or_else_g ⦃cT = c⦄ targets_parenthesised g in
+    let a = with_depth lists view s p depth (f src s p) r new
+        (λ z. let e = h.0 (budget ∙ z) in
+              (e.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (same u).tokens (pos u)))), e.1 ∙ same))
+        (λ n left.
+          let y = h.1 (grind only (left, budget)) in
+          let eq : y.0 ≡ count n = grind only (y.1, left, budget) in
+          alternative c values targets_parenthesised g xs old new i y.0 r (Fallback xs new i y.0 r) y.2
+              (λ mid next. alternative c values targets_plain targets_star_fn xs mid new i y.0 r
+                  (λ last. Star last new i r) next (λ last star b t q k text st at size. star t q st at))
+              src s p n bytes same pos eq) in
+    (a.0, (λ u. parse_import_from_targets_eq u src s p depth) ∙ a.1, a.2)

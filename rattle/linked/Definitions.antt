@@ -1,0 +1,162 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.DefinitionTotal use parse_class_def-eq_def, parse_class_def_raw-eq_def,
+    parse_function_def-eq_def, parse_function_def_raw-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-decorators
+from ml.SeedbedPython.FunsPart023 use class_with_decorators, parse_class_def, parse_class_def_raw,
+    parse_function_def, parse_function_def_raw
+from ml.SeedbedPython.FunsPart024 use function_with_decorators
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep, match_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.ClassHeader use Input as Classes
+use Rattle.seedbed_python.specs.Decorators as decor
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, deref, hit
+from Rattle.seedbed_python.specs.FunctionHeader use Input as Functions
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, depth, prove
+use Rattle.seedbed_python.specs.ImportNames as items
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, chain, attempt
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, [], inl, inr
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Header : Type 0
+Header = Bytes → model.Parser → Count → Count → Slice Word → Run match_code
+
+abbrev Hit : Type 0
+Hit = rt.parser-Hit Nodes
+
+abbrev pub borrow : Vec Word → Slice Word
+borrow = Vec-deref ⦃cT = word_code⦄
+
+pub borrowed : (x : Vec Word) → values x ≡ slice word_code project.tree-NodeId (borrow x)
+borrowed = deref
+
+abbrev pub empty_slice : Slice Word
+empty_slice = borrow empty
+
+pub blank : [] ≡ slice word_code project.tree-NodeId empty_slice
+blank = empty_eq ∙ deref empty
+
+mod _ (f : Header) (P : Domain) where
+  abbrev pub enter : Vec Word → Node
+  enter xs = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId
+      (λ src s p d. f src s p d (borrow xs)) P)
+
+  mod _ (raw : Rule) where
+    abbrev resume : Bytes → Count → Count → items.Nodes → model.Parser → Run match_code
+    resume src p d x s = elim x [
+      | none ↦ raw src s p d
+      | some z ↦ (enter z.value).0 src s z.end d
+    ]
+
+    abbrev read : Rule
+    read src s p d = attempt lists match_code (resume src p d) (parse-decorators src s p d)
+
+    abbrev Need : Domain
+    Need xs old i d = decor.Input xs old i d ×
+        ((mid : Parser) → Model vector values parse-decorators xs old mid i d (Ok None) →
+            (enter empty).1 xs mid i d) ×
+        ((mid : Parser) (h : Hit) → Model vector values parse-decorators xs old mid i d (Ok (Some h)) →
+            (enter empty).1 xs mid h.end d)
+
+    mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) where
+      abbrev End : Parser → Option Hit → Type 0
+      End mid None = Claim word_code project.tree-NodeId raw (enter empty).1 xs mid new i d r
+      End mid (Some h) = (x : Vec Word) → h.value ≡ values x → (enter x).2 xs mid new h.end d r
+
+      abbrev Calls : Type 0
+      Calls = (mid : Parser) × (w : items.Out) × decor.Parse xs old mid i d w × Outcome mid new r (End mid) w
+
+      abbrev Post : Parser → Option Hit → Type 0
+      Post mid x = End mid x × Model vector values parse-decorators xs old mid i d (Ok x)
+
+      next : Need xs old i d → (mid : Parser) (src : Bytes) (p b : Count) →
+          xs ≡ source src → i ≡ count p → d ≡ count b → (x : items.Nodes) (s : model.Parser) →
+          mid ≡ project.parser-Parser s → Post mid (items.view x) → Agrees match_code hit (resume src p b x s) r new
+      next ready mid src p b bytes pos budget none s same h =
+          h.0 (ready.1 mid h.1) src s p b bytes same pos budget
+      next ready mid src p b bytes pos budget (some z) s same h =
+          (enter z.value).3 xs mid new (count z.end) d r (h.0 z.value refl) (ready.2 mid _ h.1)
+              src s z.end b bytes same refl budget
+
+      pub read_model : Calls → Claim word_code project.tree-NodeId read Need xs old new i d r
+      read_model h ready src s p b bytes same pos budget =
+          let a = h.2 ready.0 in
+          let Q = Post h.0 in
+          let ways : Outcome h.0 new r Q h.1 = elim h.3 [
+            | inl bad ↦ inl bad
+            | inr ok ↦ inr (elim ok [
+                | inl miss ↦ inl (miss.0, (miss.1, subst (Model vector values parse-decorators xs old h.0 i d) miss.0 a))
+                | inr z ↦ inr (z.0, z.1, (z.2, subst (Model vector values parse-decorators xs old h.0 i d) z.1 a))
+              ])
+          ] in
+          chain lists match_code (resume src p b) items.view hit h.0 new r Q (parse-decorators src s p b)
+              h.1 (a src s p b bytes same pos budget) (passed h.0 new r Q h.1 ways)
+              (next ready h.0 src p b bytes pos budget)
+
+    abbrev pub decorated : Node
+    decorated = depth word_code project.tree-NodeId (read, Need, Calls, read_model)
+
+mod _ (L : Domain) where
+  abbrev plain : Node
+  plain = enter class_with_decorators (Classes L) empty
+
+  abbrev pub RawClass : Evidence
+  RawClass = Claim word_code project.tree-NodeId parse_class_def_raw plain.1
+
+  pub class_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plain.2 xs old new i d r → RawClass xs old new i d r
+  class_raw_model = prove word_code project.tree-NodeId parse_class_def_raw plain
+      (λ j src s p b. parse_class_def_raw-eq_def src s p b j)
+
+  abbrev plan : Node
+  plan = decorated class_with_decorators (Classes L) parse_class_def_raw
+
+  abbrev pub ClassInput : Domain
+  ClassInput = plan.1
+
+  abbrev pub Class : Evidence
+  Class = Claim word_code project.tree-NodeId parse_class_def ClassInput
+
+  pub class_def_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Class xs old new i d r
+  class_def_model = prove word_code project.tree-NodeId parse_class_def plan (λ j src s p b. parse_class_def-eq_def src s p b j)
+
+  abbrev raw_function : Node
+  raw_function = enter function_with_decorators (Functions L) empty
+
+  abbrev pub RawFunction : Evidence
+  RawFunction = Claim word_code project.tree-NodeId parse_function_def_raw raw_function.1
+
+  pub function_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      raw_function.2 xs old new i d r → RawFunction xs old new i d r
+  function_raw_model = prove word_code project.tree-NodeId parse_function_def_raw raw_function
+      (λ j src s p b. parse_function_def_raw-eq_def src s p b j)
+
+  abbrev function_plan : Node
+  function_plan = decorated function_with_decorators (Functions L) parse_function_def_raw
+
+  abbrev pub FunctionInput : Domain
+  FunctionInput = function_plan.1
+
+  abbrev pub Function : Evidence
+  Function = Claim word_code project.tree-NodeId parse_function_def FunctionInput
+
+  pub function_def_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      function_plan.2 xs old new i d r → Function xs old new i d r
+  function_def_model = prove word_code project.tree-NodeId parse_function_def function_plan (λ j src s p b. parse_function_def-eq_def src s p b j)

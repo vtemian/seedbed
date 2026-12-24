@@ -1,0 +1,108 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded
+from ml.Proofs.Parser.KvBase use PairFnT, or_else_g
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Choices use Model, Choice, choose
+from Rattle.seedbed_python.specs.KeywordRules use enter, with_depth
+from Rattle.seedbed_python.specs.ParserInput use begin
+from RattleGenerated.Prelude use Result, Option, List, Ok, Err, None, Some, ◌⊎◌, inl, inr
+from std.Path use subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Domain : Type 1
+Domain = List ℕ → Parser → ℕ → ℕ → Type 0
+
+mod _ {A X : Type 0} (c : Coded A) (view : A → X) where
+  abbrev Rule : Type 0
+  Rule = PairFnT A ⦃cT = c⦄
+
+  abbrev Hit : Type 0
+  Hit = rt.parser-Hit X
+
+  abbrev Step : Type 0
+  Step = Result (Option Hit) rt.error-ParseError
+
+  abbrev Evidence : Type 1
+  Evidence = List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+
+  abbrev pub Claim : Rule → Domain → Evidence
+  Claim f P xs old new i d r = P xs old i d → Model c view f xs old new i d r
+
+  abbrev pub Plan : Type 1
+  Plan = (f : Rule) × (P : Domain) × (E : Evidence) ×
+      ((xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) → E xs old new i d r → Claim f P xs old new i d r)
+
+  abbrev pub leaf : Rule → Domain → Plan
+  leaf f P = (f, P, Claim f P, λ xs old new i d r h. h)
+
+  abbrev Next : Rule → Domain → Plan → Domain
+  Next f P g xs old i d = P xs old i d ×
+      ((mid : Parser) → Model c view f xs old mid i d (Ok None) → g.1 xs mid i d)
+
+  abbrev Attempt : Rule → Domain → Plan → Evidence
+  Attempt f P g xs old new i d r =
+      (mid : Parser) × (v : Step) × Claim f P xs old mid i d v ×
+      (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+       ((z : Hit) × (v ≡ Ok (Some z)) × (r ≡ Ok (Some z)) × (new ≡ mid)) ⊎
+       ((v ≡ Ok None) × g.2 xs mid new i d r))
+
+  pub retry : (f : Rule) (P : Domain) (g : Plan) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) →
+      Attempt f P g xs old new i d r → Claim (or_else_g ⦃cT = c⦄ f g.0) (Next f P g) xs old new i d r
+  retry f P g xs old new i d r h allowed =
+      let first = h.2 allowed.0 in
+      let tail = λ (mid : Parser). Model c view g.0 xs mid new i d r in
+      let a : Choice c view f xs old new i d r tail =
+          (h.0, h.1, first, elim h.3 [
+            | inl failure ↦ inl failure
+            | inr ok ↦ inr (elim ok [
+                | inl success ↦ inl success
+                | inr miss ↦
+                    let eq = subst (Model c view f xs old h.0 i d) miss.0 first in
+                    inr (miss.0, g.3 xs h.0 new i d r miss.1 (allowed.1 h.0 eq))
+              ])
+          ]) in
+      choose c view f g.0 xs old new i d r tail a (λ mid b. b)
+
+  abbrev pub alt : Rule → Domain → Plan → Plan
+  alt f P g = (or_else_g ⦃cT = c⦄ f g.0, Next f P g, Attempt f P g, retry f P g)
+
+  abbrev matches : Coded (Maybe (model.seedbed_python-parser-Hit A))
+  matches = Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = c⦄⦄
+
+  abbrev down : Rule → Rule
+  down f src s p d = enter matches s p d (f src s p)
+
+  abbrev Deeper : Domain → Domain
+  Deeper P xs old i d = (n : ℕ) → n + 1 ≡ d → P xs old i n
+
+  abbrev Descent : Plan → Evidence
+  Descent g xs old new i d r =
+      (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+      (0 < d → (n : ℕ) × (n + 1 ≡ d) × g.2 xs old new i n r)
+
+  pub descend : (g : Plan) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) →
+      Descent g xs old new i d r → Claim (down g.0) (Deeper g.1) xs old new i d r
+  descend g xs old new i d r h ready src s p b bytes same pos budget =
+      with_depth matches (project.optional (project.parser-Hit view)) s p b (g.0 src s p) r new
+          (λ z. let a = h.0 (budget ∙ z) in
+              (a.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (same u).tokens (pos u)))), a.1 ∙ same))
+          (λ n left.
+              let a = h.1 (grind only (left, budget)) in
+              g.3 xs old new i a.0 r a.2 (ready a.0 a.1) src s p n bytes same pos (grind only (left, budget, a.1)))
+
+  abbrev pub depth : Plan → Plan
+  depth g = (down g.0, Deeper g.1, Descent g, descend g)
+
+  pub prove : (f : Rule) (g : Plan) → f ≡ g.0 →
+      (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) → g.2 xs old new i d r → Claim f g.1 xs old new i d r
+  prove f g eq xs old new i d r h =
+      subst (λ op. Claim op g.1 xs old new i d r) (sym eq) (g.3 xs old new i d r h)
+
+abbrev pub Node : Type 1
+Node = Plan word_code project.tree-NodeId

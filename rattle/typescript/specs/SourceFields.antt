@@ -1,0 +1,187 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod SourceFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, seq, operand
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish, skip
+from Rattle.seedbed_typescript.specs.Slots use Token, Starts, token, next
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.SourceRules cap use Prefix, first, append, AttributeSteps, AttributeKey,
+    ModuleSpecifier, ModuleSource, SourceExpression, SourceCalls, standalone, attributed, closing, Options, OptionsCalls, options-close
+use Rattle.seedbed_typescript.specs.AssignmentFields cap as operands
+use Rattle.seedbed_typescript.specs.SequenceFields cap as expressions
+use Rattle.seedbed_typescript.specs.SourceGrowth true as growth
+from Rattle.seedbed_typescript.specs.TreeEncoding use interval, prefix as start-rows
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout, ImportAttributes, ImportAttribute, import-attribute, import-attributes
+from Rattle.seedbed_typescript.specs.Fields use agree
+from Rattle.seedbed_typescript.specs.SourceRules cap use OptionsHead
+from native.List use take-length
+use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as roots
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+
+abbrev Key : ℕ → Type 0
+Key k = (k ≡ 11) ⊎ (k ≡ 80)
+
+key : (p q : Parser) → AttributeKey p q →
+    (k : ℕ) × Key k × Output p q (add nil k p.token.start p.token.end nil)
+key p q d = elim d.2 [
+  | inl h ↦ (11, inl refl, before p d.0 q (leaf 11 p d.0 h.1) d.3.1)
+  | inr h ↦ (80, inr refl, before p d.0 q (leaf 80 p d.0 h.1) d.3.1)
+]
+
+abbrev Separator : List ℕ → ℕ → Bool → ℕ → Type 0
+Separator s i more end = (more ≡ true × Token s i 28 end) ⊎ (more ≡ false × end ≡ i)
+
+pub data Attributes (s : List ℕ) (i : ℕ) : Bool → ℕ → View → Type 0 where
+    empty : {j : ℕ} → Token s i 19 j → Attributes s i true j nil
+    snoc : {k j start name arg stop end : ℕ} {more : Bool} {v w : View} →
+        Attributes s i true j v → Starts s j start → Key k →
+        operands.Shape s arg stop w → Separator s stop more end →
+        Layout 302 (join (add nil k start name nil) w) →
+        Attributes s i more end (add v 302 start stop (join (add nil k start name nil) w))
+
+many : {s : List ℕ} {i j : ℕ} {more : Bool} {v : View} →
+    Attributes s i more j v → Many ImportAttribute v
+many (empty _) = schema.empty
+many (snoc pre _ _ _ _ _) = schema.append (many pre) refl
+
+abbrev Rows : Parser → Bool → Parser → Type 0
+Rows a more b = (xs : View) × Attributes a.source.now a.end more b.end xs × Output a b xs ×
+    Ready b × a.source.now ≡ b.source.now
+
+prefix : {a : Parser} {more : Bool} {b : Parser} → (d : Prefix a more b) →
+    ((g : Goal) → Need (AttributeSteps d) g → Run g) → Ready a → Rows a more b
+unfolding join
+prefix {a} {b = b} (first t) _ cur =
+    (nil, empty (grind only (t.1.1, token a 19 (grind) cur.0 t.0)), skip a b t.1,
+     pass a b cur t.1, grind only (t.1.1))
+prefix {a} {more} {b} (append {p} {q} {x} pre d lt) calls cur =
+    let v = prefix pre (λ g n. calls g (inl n)) cur in
+    let name = key p q d.0 in
+    let move = growth.key cap p q d.0 in
+    let ready = advance p q v.3 move in
+    let child = calls (operand q x (Ok tt)) (inr refl) in
+    let w = operands.derive child ready in
+    let item = close (mark p) 302 x in
+    let row = finish p x item 302 (merge p q x name.2 w.2) refl in
+    let out = merge a p item v.2 row in
+    let source : a.source.now ≡ q.source.now = grind only (v.4, (move.1 v.3.0).3) in
+    let same : a.source.now ≡ x.source.now = grind only (source, ((run child).1 ready.0).3) in
+    let now = advance q x ready (run child) in
+    let last : Separator a.source.now x.end more b.end × b.nodes ≡ item.nodes = elim d.2 [
+      | inl h ↦ (inl (h.1, grind only (same, h.2.1, token x 28 (grind) now.0 h.0)), grind only (h.2.1))
+      | inr h ↦ (inr (h.1, grind only (h.2)), grind only (h.2))
+    ] in
+    let all = growth.prefix (append pre d lt) (λ g n. run (calls g n)) in
+    let rows = add v.0 302 p.token.start x.end (join (add nil name.0 p.token.start p.token.end nil) w.0) in
+    let layout = import-attribute {slot-name = add nil name.0 p.token.start p.token.end nil} {slot-value = w.0}
+        (p.token.start, p.token.end, (name.0, nil, name.1, refl))
+        (q.token.start, x.end, roots.assignment w.1) in
+    (rows, snoc {arg = q.token.start} v.1 (rw v.4 (next p v.3.0)) name.1 (rw source w.1) last.0 layout,
+     rw last.1 out,
+     advance a b cur all, (all.1 cur.0).3)
+
+abbrev pub Specifier : List ℕ → ℕ → ℕ → View → Type 0
+Specifier s start stop v = (v ≡ add nil 11 start stop nil) ⊎ expressions.Shape s start stop v
+
+pub one : {s : List ℕ} {i j : ℕ} {v : View} → Specifier s i j v → One ts.Expression v
+one {i = i} {j} (inl h) = (i, j, (11, nil, grind, h))
+one (inr d) = roots.expression d
+
+pub specifier : (a b : Parser) → ModuleSpecifier a b (Ok tt) →
+    ((g : Goal) → Need (SourceExpression a b (Ok tt)) g → Run g) → Ready a →
+    (v : View) × Specifier a.source.now a.token.start b.end v × Output a b v
+specifier a b d calls cur =
+    let cases : (a.token.kind ≡ 11) ⊎ ¬ (a.token.kind ≡ 11) = grind in
+    elim cases [
+      | inl h ↦ (add nil 11 a.token.start a.token.end nil, inl (grind only ((d.0 h).0.1)), leaf 11 a b (d.0 h).0)
+      | inr h ↦
+          let v = expressions.derive (calls (seq true a b (Ok tt)) (h, refl)) cur in
+          (v.0, inr v.1, v.2)
+    ]
+
+pub data Shape (s : List ℕ) (start : ℕ) : ℕ → View → Type 0 where
+    simple : {end : ℕ} {v : View} → Specifier s start end v → Shape s start end v
+    options : {stop first i last end : ℕ} {v rows : View} {more : Bool} →
+        Specifier s start stop v → Starts s stop first → Attributes s i more last rows → Token s last 20 end →
+        Layout 301 rows →
+        Shape s start end (add v 301 first end rows)
+
+pub derive : {a b : Parser} → (d : ModuleSource a b (Ok tt)) →
+    ((g : Goal) → Need (SourceCalls d) g → Run g) → Ready a →
+    (v : View) × Shape a.source.now a.token.start b.end v × Output a b v
+unfolding join
+derive {a} {b} (standalone d _) calls cur =
+    let v = specifier a b d calls cur in
+    (v.0, simple v.1, v.2)
+derive {a} {b} (attributed {p} {x} d _ eq t (closing {p = y} {q} {more = more} pre _ right end)) calls cur =
+    let v = specifier a p d (λ g n. calls g (inl n)) cur in
+    let move = growth.specifier cap a p d (λ g n. run (calls g (inl n))) in
+    let now = advance a p cur move in
+    let w = prefix pre (λ g n. calls g (inr n)) (pass p x now t) in
+    let rows = after p x q t (before x y q w.2 right.1) in
+    let built = finish p q b 301 rows (grind only (eq, end)) in
+    let same = (move.1 cur.0).3 in
+    let hit = token y 20 (grind) w.3.0 right.0 in
+    (add v.0 301 p.token.start b.end w.0,
+        options {stop = p.end} {i = x.end} {last = y.end} {more = more} v.1 (grind only (same, next p now.0))
+            (grind only (same, t.1, w.1)) (grind only (same, t.1, w.4, hit, right.1.1, end))
+            (import-attributes (many w.1)),
+        merge a p b v.2 built)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (v : View) × Shape a.source.now a.token.start b.end v × Output a b v
+
+pub success : {a b : Parser} {r : Step} → (d : ModuleSource a b r) →
+    ((g : Goal) → Need (SourceCalls d) g → Run g) → r ≡ Ok tt → Meaning a b
+success {r = Ok _} d sub _ = derive d sub
+success {r = Err _} _ _ ok = absurd (grind only (ok))
+
+inside : (a x : Parser) → OptionsHead a x → Ready a → Ready x × a.source.now ≡ x.source.now
+inside a x d cur =
+    let next = pass a d.1.0 cur d.1.1.1 in
+    let rest : Ready d.0 × d.0.source.now ≡ d.1.0.source.now = elim d.1.2 [
+      | inl h ↦ (pass d.1.0 d.0 next h.1, grind only (h.1.1))
+      | inr h ↦ (pass d.1.0 d.0 next h.1.1, grind only (h.1.1.1))
+    ] in
+    (pass d.0 x rest.0 d.2.1, grind only (d.1.1.1.1, rest.1, d.2.1.1))
+
+abbrev pub Contents : List ℕ → View → Type 0
+Contents s v = (start stop i j : ℕ) × (more : Bool) × (kids : View) ×
+    Starts s i start × Attributes s i more j kids × Token s j 20 stop × Layout 301 kids ×
+    v ≡ add nil 301 start stop kids
+
+abbrev pub OptionsMeaning : Parser → Parser → Type 0
+OptionsMeaning a b = (v : View) × One ImportAttributes v × Output a b v × (Ready a → Contents a.source.now v)
+
+pub import-options : {a b : Parser} {r : Step} → (d : Options a b r) →
+    ((g : Goal) → Need (OptionsCalls d) g → Run g) → r ≡ Ok tt → OptionsMeaning a b
+import-options {r = Err _} _ _ ok = absurd (grind only (ok))
+import-options {a} {b} {r = Ok _} (options-close {x} {y} {z} head
+        (closing {p} {q} {more = more} pre _ right end) comma tail) calls _ =
+    let rows = growth.prefix pre (λ g n. run (calls g n)) in
+    let kids = rows.0.1.0 in
+    let built : Output x p kids =
+        grind only (interval rows.0.1.1 (grind), start-rows rows.0.0, take-length p.nodes) in
+    let out = finish x q y 301 (before x p q built right.1) end in
+    let key : head.0.nodes ≡ head.1.0.nodes = elim head.1.2 [
+      | inl h ↦ grind only (h.1.1)
+      | inr h ↦ grind only (h.1.1.1)
+    ] in
+    let nodes : z.nodes ≡ y.nodes = elim comma [
+      | inl h ↦ grind only (h.2.1)
+      | inr h ↦ grind only (h.2)
+    ] in
+    (add nil 301 x.token.start y.end kids, (x.token.start, y.end, (301, kids, refl, refl)),
+        grind only (head.1.1.1.1, key, head.2.1.1, out, nodes, tail.1.1),
+        λ cur. let first = inside a x head cur in
+        let d = prefix pre calls first.0 in
+        let same = agree x p {x = d.0} {y = kids} d.2 built in
+        let hit = token p 20 (grind) d.3.0 right.0 in
+        (x.token.start, y.end, x.end, p.end, more, d.0, rw first.1 (next x first.0.0), rw first.1 d.1,
+            grind only (hit, right.1.1, end, first.1, d.4), import-attributes (many d.1), grind only (same)))

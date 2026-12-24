@@ -1,0 +1,132 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option as Maybe
+from ml.Proofs.Parser.AssignmentTotal use parse_return_stmt-eq_def
+from ml.Proofs.Parser.TotalA use yield_value-eq_def, expression-statement-eq_def
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart022 use parse-star-expressions
+from ml.SeedbedPython.FunsPart023 use expression-statement
+from ml.SeedbedPython.FunsPart024 use yield_value, parse_return_stmt
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Match, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BuildNode use statement, direct
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, depth
+from Rattle.seedbed_python.specs.LambdaExpr use Fields, fields, code, parts, split, pair
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
+from Rattle.seedbed_python.specs.StarList use Enabled
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Option, Ok, Err, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Kind : Type 0
+Kind = (k : Maybe Word → model.NodeKind) × (make : Option rt.tree-NodeId → rt.tree-NodeKind) ×
+    ((x : Maybe Word) → make (project.optional project.tree-NodeId x) ≡ project.tree-NodeKind (k x))
+
+abbrev yielding : Kind
+yielding = (λ x. model.NodeKind-Expr-con (model.Expr-yield-con x),
+    λ x. rt.tree-NodeKind.Expr (rt.tree-Expr.Yield x), λ x. refl)
+
+abbrev returning : Kind
+returning = (λ x. model.NodeKind-Stmt-con (model.Stmt-return-con x),
+    λ x. rt.tree-NodeKind.Stmt (rt.tree-Stmt.Return x), λ x. refl)
+
+mod _ (k : Kind) where
+  abbrev write : Count → model.Parser → Fields → Run match_code
+  write p s a = finish s (k.0 a.0) p a.1
+
+  abbrev pub resume : Count → Count → Match → model.Parser → Run match_code
+  resume p q v s = bind ⦃cα = code⦄ ⦃cβ = state_code step_code⦄ (split q v) (write p s)
+
+  abbrev pub Done : Parser → Parser → ℕ → ℕ → NativeStep → Option Hit → Type 0
+  Done mid new i j r v = (a : Option rt.tree-NodeId × ℕ) × (a ≡ parts j v) ×
+      Finish mid new (k.1 a.0) i a.1 r
+
+  pub complete : (mid new : Parser) (i j : ℕ) (r : NativeStep) (p q : Count) →
+      i ≡ count p → j ≡ count q → (v : Match) (s : model.Parser) →
+      mid ≡ project.parser-Parser s → Done mid new i j r (hit v) → Agrees match_code hit (resume p q v s) r new
+  unfolding Finish
+  complete mid new i j r p q pos start v s same h =
+      with_value code fields match_code hit (split q v) (write p s) (parts j (hit v)) r new
+          (pair j q start v) (λ a eq.
+              let path = h.1 ∙ eq in
+              h.2 s (k.0 a.0) p a.1 same ((λ u. k.1 (path u).0) ∙ k.2 a.0) pos (λ u. (path u).1))
+
+  mod _ (t : model.TokenKind) (f : Rule) (P : Domain) where
+    abbrev raw : Rule
+    raw src s p b = read s p t (λ q. attempt match_code match_code (resume p q) (f src s q b))
+
+    abbrev Need : Domain
+    Need xs old i d = Has old.tokens i (project.token-TokenKind t) → P xs old (i + 1) d
+
+    abbrev Call : Evidence
+    Call xs old new i d r = (mid : Parser) × (v : NativeStep) × Exact f xs old mid (i + 1) d v ×
+        (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+            ((m : Option Hit) × (v ≡ Ok m) × Done mid new i (i + 1) r m))
+
+    abbrev Branch : Evidence
+    Branch xs old new i d r = Need xs old i d →
+        Cases old new i (project.token-TokenKind t) r (Call xs old new i d r)
+
+    pub run : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        Branch xs old new i d r → Claim word_code project.tree-NodeId raw Need xs old new i d r
+    run xs old new i d r h ready src s p b bytes same pos budget =
+        scan old new i (project.token-TokenKind t) r (Call xs old new i d r) (h ready) s p t
+            (λ q. attempt match_code match_code (resume p q) (f src s q b)) same pos refl (λ a q start.
+              let tail = Done a.0 new i (i + 1) r in
+              let pass = Passed tail r new a.0 in
+              let ok : pass a.1 = elim a.3 [
+                | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+                | inr found ↦ subst pass (sym found.1) found.2
+              ] in
+              chain match_code match_code (resume p q) hit hit a.0 new r tail (f src s q b) a.1
+                  (a.2 src s q b bytes same start budget) ok (complete a.0 new i (i + 1) r p q pos start))
+
+    abbrev pub prefix : Plan word_code project.tree-NodeId
+    prefix = (raw, Need, Branch, run)
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+abbrev pub value : ℕ → Node
+value n = prefix yielding model.TokenKind-kw_yield-con parse-star-expressions (Enabled n)
+
+abbrev pub back : ℕ → Node
+back n = depth word_code project.tree-NodeId
+    (prefix returning model.TokenKind-kw_return-con parse-star-expressions (Enabled n))
+
+abbrev plain : ℕ → Node
+plain n = direct parse-star-expressions (Enabled n) statement
+
+abbrev pub Yield : Evidence
+Yield = Indexed yield_value value
+
+pub yield_value_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths yield_value value xs old new i d r → Yield xs old new i d r
+yield_value_model = via yield_value value (λ n j src s p b. yield_value-eq_def src s p b j)
+
+abbrev pub Return : Evidence
+Return = Indexed parse_return_stmt back
+
+pub return_stmt_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths parse_return_stmt back xs old new i d r → Return xs old new i d r
+return_stmt_model = via parse_return_stmt back (λ n j src s p b. parse_return_stmt-eq_def src s p b j)
+
+abbrev pub Plain : Evidence
+Plain = Indexed expression-statement plain
+
+pub expression_stmt_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths expression-statement plain xs old new i d r → Plain xs old new i d r
+expression_stmt_model = via expression-statement plain (λ n j src s p b. expression-statement-eq_def src s p b j)

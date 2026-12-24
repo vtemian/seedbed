@@ -1,0 +1,116 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod CallableDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, Expect, issue, mark, close, enter
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor
+from Rattle.seedbed_typescript.specs.CallableRules cap use Callable, CallableCalls, CallableHead, CallableHeadCalls,
+    CallableGenerics, CallableGenericCalls, CallableParameters, CallableParamCalls, missing-new, callable-generics,
+    callable-parameters, missing-arrow, callable-return, callable-type
+from Rattle.seedbed_typescript.specs.CallablePrediction cap use Test
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind, take, expect, fail
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.MethodDriver cap use Inputs, narrow
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.ReturnDriver cap as returns
+use Rattle.seedbed_typescript.specs.ParameterListDriver cap as params
+use Rattle.seedbed_typescript.specs.GenericDriver cap as generic
+
+abbrev pub Result : Bool → Bool → Parser → Type 0
+Result mode ctor a = (b : Parser) × (r : Step) × (d : Callable mode (enter a) b r) ×
+    ((g : Goal) → Need (CallableCalls d) g → Run g) × Done cap a b r ×
+    (r ≡ Ok tt → Root (mark a) (cond ctor 186 185) b × length a.nodes < length b.nodes)
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = a.depth < cap × Done cap (enter a) p (Ok tt) × Ready cap 2 p × Inputs (cost cap 13 p)
+
+initial : (a : Parser) → Ready cap 3 a → Inputs (cost cap 13 (enter a)) → Open a (enter a)
+initial a cur inputs =
+    (descend {p = a} cur (grind only (cur.1)), frame.unchanged cap (enter a) cur.0,
+        (cur.0, grind only (cur.1)), inputs)
+
+after : (a p b : Parser) → Open a p → Done cap p b (Ok tt) → Open a b
+after a p b pre step =
+    (pre.0, frame.compose (enter a) p b pre.1 step, frame.after p b pre.2 step (grind only (pre.2.1)),
+     narrow (cost cap 13 p) (cost cap 13 b) (grind only ((step.3 refl).0)) pre.3)
+
+bad : {mode ctor : Bool} (a p b : Parser) (e : Diagnostic) → Open a p →
+    (d : Callable mode (enter a) b (Err e)) → ((g : Goal) → Need (CallableCalls d) g → Run g) →
+    Done cap p b (Err e) → Result mode ctor a
+bad a p b e pre d calls tail =
+    let full = frame.compose (enter a) p b pre.1 tail in
+    (b, Err e, d, calls, (frame.nested cap a b (Err e) pre.0 full).0, λ ok. absurd (grind only (ok)))
+
+result : (mode ctor : Bool) (a x : Parser) → Open a x →
+    (head : CallableParameters mode ctor (enter a) x) →
+    ((g : Goal) → Need (CallableParamCalls head) g → Run g) → Result mode ctor a
+result mode ctor a x pre head calls =
+    let cases : (x.token.kind ≡ 39) ⊎ ¬ (x.token.kind ≡ 39) = grind only (pre.0) in
+    elim cases [
+      | inr miss ↦
+          bad {mode = mode} {ctor = ctor} a x x (issue x.token 1005) pre (missing-arrow head (miss, (refl, refl))) calls
+              (fail cap 1005 x pre.2.0 (grind only (miss)))
+      | inl arrow ↦
+          let y = advance x (pre.2.0, grind only (pre.2.1)) (grind only (arrow)) in
+          let mid = after a x y.0 pre y.2 in
+          let d = returns.total y.0 (y.3.0, grind only (y.3.1))
+              (λ flag p r lt. mid.3.0.1 flag p r (grind only (lt))) in
+          bind y.0 returns.Returned d
+              (λ b e err tail.
+                  bad {mode = mode} {ctor = ctor} a y.0 b e mid (callable-return head (arrow, y.1) err.0)
+                      (λ g j. elim j [ | inl l ↦ calls g l | inr r ↦ err.1 g r ]) tail)
+              (λ z value step.
+                  let full = frame.compose (enter a) y.0 z mid.1 step in
+                  let k = cond ctor 186 185 in
+                  let end = close (mark a) k z in
+                  let row = frame.append cap (mark a) k z in
+                  let out = frame.nested cap a end (Ok tt) pre.0 (frame.wrap cap k (enter a) z (mark a) full) in
+                  (frame.leave a end (Ok tt), Ok tt, callable-type head (arrow, y.1) value.0 (full.3 refl).0
+                      (grind only (pre.0)), λ g j. elim j [ | inl l ↦ calls g l | inr r ↦ value.1 g r ],
+                      out.0, λ _. (row.1, grind only (full.0.2, row.2))))
+    ]
+
+parameters : (mode ctor : Bool) (a q : Parser) → Open a q →
+    (head : CallableGenerics mode ctor (enter a) q) →
+    ((g : Goal) → Need (CallableGenericCalls head) g → Run g) → Result mode ctor a
+parameters mode ctor a q pre head calls =
+    let lower = narrow (cost cap 13 q) (cost cap 4 q) (grind only (pre.0)) pre.3 in
+    let d = params.total false mode q (pre.2.0, grind only (pre.2.1)) lower.0 in
+    bind q (params.ListRule false mode) d
+        (λ b e err tail. bad {mode = mode} {ctor = ctor} a q b e pre (callable-parameters head (project err))
+            (λ g j. elim j [ | inl l ↦ calls g l | inr r ↦ rw r err ]) tail)
+        (λ x run step.
+            result mode ctor a x (after a q x pre step) (q, head, project run)
+                (λ g j. elim j [ | inl l ↦ calls g l | inr r ↦ rw r run ]))
+
+generics : (mode ctor : Bool) (a p : Parser) → Open a p →
+    (head : CallableHead ctor (enter a) p) →
+    ((g : Goal) → Need (CallableHeadCalls head) g → Run g) → Result mode ctor a
+generics mode ctor a p pre head calls =
+    let lower = narrow (cost cap 13 p) (cost cap 4 p) (grind only (pre.0)) pre.3 in
+    let d = generic.total mode p (pre.2.0, grind only (pre.2.1)) (lower.0.1, lower.1) in
+    bind p (generic.ListRule mode) d
+        (λ b e err tail. bad {mode = mode} {ctor = ctor} a p b e pre (callable-generics head (project err.0))
+            (λ g j. elim j [ | inl l ↦ calls g l | inr r ↦ rw r err.0 ]) tail)
+        (λ q run step.
+            parameters mode ctor a q (after a p q pre step) (p, head, project run.0)
+                (λ g j. elim j [ | inl l ↦ calls g l | inr r ↦ rw r run.0 ]))
+
+pub constructor : (mode : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 13 (enter a)) →
+    Constructor (enter a) true → Result mode true a
+constructor mode a cur inputs ctor =
+    let pre = initial a cur inputs in
+    let z = take cap 128 (enter a) cur.0 in
+    let mid = after a (enter a) z.0 pre z.2 in
+    bind z.0 (Expect 105) (expect cap 105 z.0 mid.2.0)
+        (λ b e err tail. bad {mode = mode} {ctor = true} a z.0 b e mid (missing-new ctor z.1 err) (λ _ j. absurd j) tail)
+        (λ p hit step.
+            generics mode true a p (after a z.0 p mid step) (inl (refl, ctor, z.0, z.1, hit)) (λ _ j. absurd j))
+
+pub function : (mode : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 13 (enter a)) →
+    Constructor (enter a) false → Test (enter a) true → Result mode false a
+function mode a cur inputs other test =
+    generics mode false a (enter a) (initial a cur inputs) (inr (refl, other, test.0, refl)) test.1

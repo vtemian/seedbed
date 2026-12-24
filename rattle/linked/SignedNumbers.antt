@@ -1,0 +1,204 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option-none-con, Option-some-con
+from ml.Proofs.Parser.KvBase use or_else_g
+from ml.SeedbedPython.FunsPart001 use add_number, negate, negated_number, parse_signed_number, parse_real_number,
+    parse_signed_real_number, signed_number_alone, closed-07836c1086ad as one
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, Match, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, down, Hit, Found, Act, Post, Good, Outcome,
+    resume, on_hit, Call, wrap, apply_call
+from Rattle.seedbed_python.specs.Choices use Choice, choose as alternative
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordRules use gate, miss
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.NumberNodes use Add, Ready
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, attempt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Err, Ok, Some
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev unary : Hit → rt.tree-NodeKind
+unary z = rt.tree-NodeKind.Expr (rt.tree-Expr.UnaryOp rt.tree-UnaryOperator.USub z.value)
+
+abbrev pub Negate : Parser → Parser → ℕ → Hit → NativeStep → Type 0
+Negate old new i z r = (s : model.Parser) (p : Count) (x : Found) → old ≡ project.parser-Parser s →
+    i ≡ count p → z ≡ project.parser-Hit project.tree-NodeId x → Agrees match_code hit (negate s p x) r new
+
+pub negate_model : (old new : Parser) (i : ℕ) (z : Hit) (r : NativeStep) →
+    Finish old new (unary z) i z.end r → Negate old new i z r
+unfolding Finish
+negate_model old new i z r h s p x same pos eq =
+    h s (model.NodeKind-Expr-con (model.Expr-unary_op-con model.UnaryOperator-u_sub-con x.value))
+        p x.end same (λ u. unary (eq u)) pos (λ u. (eq u).end)
+
+abbrev negate_at : Count → Act
+negate_at p s z = negate s p z
+
+abbrev Negative : Parser → ℕ → NativeStep → Post
+Negative new i r mid z = Negate mid new i z r
+
+good : (p : Count) (new : Parser) (i : ℕ) (r : NativeStep) → i ≡ count p →
+    Good (negate_at p) (Negative new i r) new r
+good p new i r pos mid s z same a = a s p z same pos refl
+
+abbrev marker : Parser → ℕ → Type 0
+marker old i = Has old.tokens i rt.token-TokenKind.Minus × Has old.tokens (i + 1) rt.token-TokenKind.Number
+
+abbrev Facts : List ℕ → Parser → Parser → ℕ → NativeStep → Type 0
+Facts xs old new i r =
+    (marker old i → (mid : Parser) × (v : NativeStep) × Ready xs old mid (i + 1) v ×
+        Outcome (Negative new i r) mid new r v) × (¬ marker old i → Miss old new r)
+
+abbrev pub Negated : List ℕ → Parser → Parser → ℕ → NativeStep → Type 0
+Negated xs old new i r = (src : Bytes) (s : model.Parser) (p : Count) → xs ≡ source src →
+    old ≡ project.parser-Parser s → i ≡ count p → Agrees match_code hit (negated_number src s p) r new
+
+pub negated_model : (xs : List ℕ) (old new : Parser) (i : ℕ) (r : NativeStep) →
+    Facts xs old new i r → Negated xs old new i r
+unfolding Add
+negated_model xs old new i r h src s p bytes same pos =
+    let b = subst (λ P. P) (λ u. Facts xs (same u) new (pos u) r) h in
+    let c = state_code step_code in
+    let k = model.TokenKind-minus-con in
+    let act = negate_at p in
+    let op = λ (e : Count). attempt match_code match_code (resume act) (add_number src s e) in
+    let test = λ (e : Count). choose c s e model.TokenKind-number-con (op e) (miss s) in
+    let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) test in
+    pick c s p k yes (miss s) (update step) (r, new)
+        (λ minus.
+          let j = consume s p k minus in
+          let z = pick c s j.0 model.TokenKind-number-con (op j.0) (miss s) (update step) (r, new)
+              (λ number.
+                let a = b.0 (minus, grind only (j.2, number)) in
+                let add = a.2.1 a.2.0 src s j.0 bytes refl j.2 in
+                on_hit act (Negative new (count p) r) a.0 new r a.1 (add_number src s j.0)
+                    add a.3 (good p new (count p) r refl))
+              (λ no. absent s new r (b.1 (λ ok. no (grind only (ok.1, j.2))))) in
+          (z.0, follow index_code c _ j.0 test z.0 j.1 z.1, z.2))
+        (λ no. absent s new r (b.1 (λ ok. no ok.0)))
+
+abbrev SignedFacts : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+SignedFacts xs old new i d r =
+    (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → (Has old.tokens i rt.token-TokenKind.Number → Ready xs old new i r) ×
+        (¬ Has old.tokens i rt.token-TokenKind.Number → Negated xs old new i r))
+
+abbrev pub Signed : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Signed = Exact parse_signed_number
+
+pub signed_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    SignedFacts xs old new i d r → Signed xs old new i d r
+unfolding Add
+signed_model xs old new i d r h src s p depth bytes same pos budget =
+    let a = subst (λ P. P) (λ u. SignedFacts xs (same u) new (pos u) (budget u) r) h in
+    let c = state_code step_code in
+    let k = model.TokenKind-number-con in
+    let yes = add_number src s p in
+    let no = negated_number src s p in
+    gate s p depth (choose c s p k yes no) r new a.0 (λ more.
+        let b = a.1 more in
+        pick c s p k yes no (update step) (r, new)
+            (λ number. let q = b.0 number in q.1 q.0 src s p bytes refl refl)
+            (λ other. b.1 other src s p bytes refl refl))
+
+abbrev negated_real : Rule
+negated_real src s p d = read s p model.TokenKind-minus-con (λ e. wrap parse_real_number (negate_at p) src s e d)
+
+abbrev Fallback : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Fallback xs old new i d r = Cases old new i rt.token-TokenKind.Minus r
+    (Call parse_real_number xs old new (i + 1) d r (Negative new i r))
+
+fallback : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Fallback xs old new i d r → Exact negated_real xs old new i d r
+fallback xs old new i d r h src s p depth bytes same pos budget =
+    let P = Negative new i r in
+    let f = wrap parse_real_number (negate_at p) in
+    scan old new i rt.token-TokenKind.Minus r (Call parse_real_number xs old new (i + 1) d r P)
+        h s p model.TokenKind-minus-con (λ e. f src s e depth) same pos refl
+        (λ call j next. apply_call parse_real_number (negate_at p) P xs old new (i + 1) d r
+            call (good p new i r pos) src s j depth bytes same next budget)
+
+abbrev Either : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Either xs old new i d r = Choice word_code project.tree-NodeId parse_real_number xs old new i d r
+    (λ mid. Fallback xs mid new i d r)
+
+abbrev pub SignedReal : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+SignedReal = Exact parse_signed_real_number
+
+pub signed_real_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Either xs old new i n r) → SignedReal xs old new i d r
+signed_real_model xs old new i d r h =
+    down (or_else_g ⦃cT = word_code⦄ parse_real_number negated_real) xs old new i d r
+        (λ n. Either xs old new i n r) h (λ n choice.
+            alternative word_code project.tree-NodeId parse_real_number negated_real xs old new i n r
+                (λ mid. Fallback xs mid new i n r) choice (λ mid. fallback xs mid new i n r))
+
+abbrev keep : Act
+keep s z = returned ⦃cα = state_code step_code⦄ (success (Option-some-con z), s)
+
+abbrev guarded : Match → Act
+guarded found s z = choose (state_code step_code) s z.end model.TokenKind-plus-con (miss s)
+    (choose (state_code step_code) s z.end model.TokenKind-minus-con (miss s)
+        (returned ⦃cα = state_code step_code⦄ (success found, s)))
+
+abbrev alone : Act
+alone s z = guarded (Option-some-con z) s z
+
+abbrev Boundary : Parser → NativeStep → Post
+Boundary new r mid z =
+    (Has mid.tokens z.end rt.token-TokenKind.Plus → Miss mid new r) ×
+    (Has mid.tokens z.end rt.token-TokenKind.Minus → Miss mid new r) ×
+    (¬ Has mid.tokens z.end rt.token-TokenKind.Plus → ¬ Has mid.tokens z.end rt.token-TokenKind.Minus →
+        (r ≡ Ok (Some z)) × (new ≡ mid))
+
+boundary : (new : Parser) (r : NativeStep) → Good alone (Boundary new r) new r
+boundary new r mid s z same a =
+    let b = subst (λ u. Boundary new r u (project.parser-Hit project.tree-NodeId z)) same a in
+    let c = state_code step_code in
+    let minus = model.TokenKind-minus-con in
+    let rest = choose c s z.end minus (miss s) (keep s z) in
+    pick c s z.end model.TokenKind-plus-con (miss s) rest (update step) (r, new)
+        (λ plus. absent s new r (b.0 plus))
+        (λ no_plus. pick c s z.end minus (miss s) (keep s z) (update step) (r, new)
+            (λ sign. absent s new r (b.1 sign))
+            (λ no_minus.
+              let h = b.2 no_plus no_minus in
+              ((success (Option-some-con z), s), refl, λ u. (h.0 u, h.1 u))))
+
+abbrev pub Alone : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Alone = Exact signed_number_alone
+
+abbrev retained : Match → model.Parser → Run match_code
+retained found s = elim found as (λ _. Run match_code) [
+  | Option-none-con ↦ miss s
+  | Option-some-con z ↦ guarded found s z
+]
+
+original : (x : Match) (s : model.Parser) → resume alone x s ≡ retained x s
+original Option-none-con s = refl
+original (Option-some-con z) s = refl
+
+pub alone_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Call parse_signed_number xs old new i d r (Boundary new r) → Alone xs old new i d r
+alone_model xs old new i d r h src s p depth bytes same pos budget =
+    let a = apply_call parse_signed_number alone (Boundary new r) xs old new i d r h (boundary new r)
+        src s p depth bytes same pos budget in
+    subst (λ k. Agrees match_code hit
+        (attempt match_code match_code k (parse_signed_number src s p depth)) r new)
+        (λ u x t. original x t u) a

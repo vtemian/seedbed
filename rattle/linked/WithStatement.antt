@@ -1,0 +1,93 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Init.Prelude use Option-none-con as none
+from ml.Proofs.Parser.LoopTryTotal use parse_with_stmt-eq_def
+from ml.SeedbedPython.FunsPart023 use with_clauses
+from ml.SeedbedPython.FunsPart024 use parse_with_stmt
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Goal, Plan, Solid, Store
+from Rattle.seedbed_python.specs.Actions use NativeStep, FinishSolid
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.CompoundActions use vector, code, selected
+from Rattle.seedbed_python.specs.FlavorProbe use Kind
+from Rattle.seedbed_python.specs.ForLoop use flavored
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Series use capture, followed
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from Rattle.seedbed_python.specs.WithChoice use Input as Clauses
+from Rattle.seedbed_python.specs.WithRetry use clause_code, clause
+from RattleGenerated.Prelude use List, None
+from std.Path use refl, subst, ◌≡◌
+
+abbrev Parts : Type 0
+Parts = rt.parser-compound-WithClauses
+
+abbrev select : Kind → rt.tree-NodeList → rt.tree-NodeList → rt.tree-Stmt
+select rt.parser-compound-Flavor.Plain xs ys = rt.tree-Stmt.With xs ys None
+select rt.parser-compound-Flavor.Async xs ys = rt.tree-Stmt.AsyncWith xs ys None
+
+abbrev kind : model.Flavor → model.NodeList → model.NodeList → Run code
+kind f xs ys = elim f [
+  | model.Flavor-plain-con ↦ returned ⦃cα = code⦄ (model.Stmt-with-con xs ys none)
+  | model.Flavor-async-con ↦ returned ⦃cα = code⦄ (model.Stmt-async_with-con xs ys none)
+]
+
+pub kind_eq : (f : model.Flavor) (xs ys : model.NodeList) → Returns code project.tree-Stmt (kind f xs ys)
+    (select (project.parser-compound-Flavor f) (project.tree-NodeList xs) (project.tree-NodeList ys))
+kind_eq model.Flavor-plain-con xs ys = (model.Stmt-with-con xs ys none, refl, refl)
+kind_eq model.Flavor-async-con xs ys = (model.Stmt-async_with-con xs ys none, refl, refl)
+
+abbrev finish : Kind → ℕ → ℕ → rt.tree-NodeList → rt.tree-NodeList → Goal
+finish f i j xs ys = Solid (rt.tree-NodeKind.Stmt (select f xs ys)) i j
+
+abbrev Calls : ℕ → Kind → Parts → ℕ → Goal
+Calls i f h j = Store h.items (λ xs. Store h.body (finish f i j xs))
+
+mod _ (p : Count) (f : model.Flavor) (z : model.WithClauses) where
+  abbrev flag : Kind
+  flag = project.parser-compound-Flavor f
+
+  abbrev make : (e : Count) → Plan (Calls (count p) flag (clause z) (count e))
+  make e =
+      let k = finish flag (count p) (count e) in
+      vector z.items (λ xs. Store (clause z).body (k xs)) (λ xs.
+          vector z.body (k (project.tree-NodeList xs)) (λ ys.
+              selected (kind f xs ys) (select flag (project.tree-NodeList xs) (project.tree-NodeList ys))
+                  p e (kind_eq f xs ys)))
+
+  abbrev Save : Evidence
+  Save xs old new i d r = (start : ℕ) × (mode : Kind) × (h : Parts) ×
+      (start ≡ count p) × (mode ≡ flag) × (h ≡ clause z) × Calls start mode h i old new r
+
+  abbrev build : Node
+  build = ((λ _ s e _. (make e).0 s), (λ _ _ _ _. Unit {0}), Save,
+      λ xs old new i d r h ready src s e b bytes same pos budget.
+          (make e).1 s old new r same
+              (subst (λ P. P) (λ t. Calls (h.3 t) (h.4 t) (h.5 t) (pos t) old new r) h.6))
+
+abbrev plan : Domain → Node
+plan L =
+    let a = word_code in
+    let f = project.tree-NodeId in
+    let header = leaf clause_code clause with_clauses (Clauses L) in
+    depth a f (capture a f (λ p. flavored model.TokenKind-kw_with-con (λ mode.
+        followed a f clause_code clause header (build p mode))))
+
+abbrev pub Input : Domain → Domain
+Input L = (plan L).1
+
+abbrev pub Parse : Domain → Evidence
+Parse L = Claim word_code project.tree-NodeId parse_with_stmt (Input L)
+
+pub with_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ)
+    (r : NativeStep) → (plan L).2 xs old new i d r → Parse L xs old new i d r
+unfolding Add FinishSolid
+with_model L = prove word_code project.tree-NodeId parse_with_stmt (plan L)
+    (λ j src s p b. parse_with_stmt-eq_def src s p b j)

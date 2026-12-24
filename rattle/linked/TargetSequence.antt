@@ -1,0 +1,112 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use true
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.StarTargetTotal use star_targets_several-eq_def, star_targets_one_comma-eq_def,
+    parse-star_targets_tuple-seq-eq_def
+from ml.SeedbedPython.FunsPart001 use singleton_seq, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use star_targets_several, star_targets_one_comma, parse-star_targets_tuple-seq
+from ml.SeedbedPython.Types use TokenKind-comma-con as comma
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, NativeStep, update
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Hit, Found
+from Rattle.seedbed_python.specs.CommaLists use raw, tuple_sequence
+from Rattle.seedbed_python.specs.TargetLoop use target
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Claim, prove
+from Rattle.seedbed_python.specs.ImportNames use Out, view, give, returned_list
+from Rattle.seedbed_python.specs.ListToken use Miss, Cases
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Singletons use Nodes
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
+from Rattle.seedbed_python.specs.Storage use count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev many : ℕ → Plan vector values
+many n = raw (target n) true true
+
+abbrev pub Several : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Several xs old new i d r = (n : ℕ) → Claim vector values star_targets_several (many n).1 xs old new i d r
+
+pub several_targets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    ((n : ℕ) → (many n).2 xs old new i d r) → Several xs old new i d r
+several_targets xs old new i d r h n = prove vector values star_targets_several (many n)
+    (λ j src s p d. star_targets_several-eq_def src s p d j) xs old new i d r (h n)
+
+abbrev singleton : model.Parser → Found → Run lists
+singleton s h =
+    let c = state_code (code lists) in
+    bind ⦃cα = vector⦄ ⦃cβ = c⦄ (singleton_seq h.value)
+        (λ v. bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} h.end one)
+            (λ p. give (some record { value = v; end = p }) s))
+
+abbrev resume : Match → model.Parser → Run lists
+resume v s = elim v [
+  | none ↦ give none s
+  | some h ↦ choose (state_code (code lists)) s h.end comma (singleton s h) (give none s)
+]
+
+abbrev After : Parser → Parser → Out → Option Hit → Type 0
+After mid new r None = Miss mid new r
+After mid new r (Some z) = Cases mid new z.end rt.Comma r
+    ((xs : List rt.tree-NodeId) × Nodes z.value xs × (r ≡ Ok (Some record { value = xs; end = z.end + 1 })) × (new ≡ mid))
+
+next : (mid new : Parser) (r : Out) (v : Match) (s : model.Parser) → mid ≡ project.parser-Parser s →
+    After mid new r (hit v) → Agrees lists view (resume v s) r new
+next mid new r none s same a = returned_list none s new r a.0 (a.1 ∙ same)
+next mid new r (some h) s same a =
+    let c = state_code (code lists) in
+    let at : Has mid.tokens (count h.end) rt.Comma ≡ Has (project.parser-Parser s).tokens (count h.end) rt.Comma =
+        λ j. Has (same j).tokens (count h.end) rt.Comma in
+    pick c s h.end comma (singleton s h) (give none s) (update (result view project.error-ParseError)) (r, new)
+        (λ seen. elim a [
+          | inl ok ↦
+              let b = ok.1 in
+              let end = consume s h.end comma seen in
+              with_value vector values lists view _ _ b.0 r new (b.1.1 h.value refl) (λ v items.
+                with_value index_code count lists view _ _ (count h.end + 1) r new end (λ p pos.
+                  returned_list (some record { value = v; end = p }) s new r
+                      (b.2 ∙ (λ j. Ok (Some record { value = items j; end = pos j }))) (b.3 ∙ same)))
+          | inr absent ↦ absurd (absent.0 (subst (λ X. X) (sym at) seen))
+        ])
+        (λ failed. elim a [
+          | inl ok ↦ absurd (failed (subst (λ X. X) at ok.0))
+          | inr absent ↦ returned_list none s new r absent.1.0 (absent.1.1 ∙ same)
+        ])
+
+abbrev pub Single : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Single xs old new i d r = (n : ℕ) → Claim vector values star_targets_one_comma (target n).1 xs old new i d r
+
+pub single_target_comma : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    ((n : ℕ) → (mid : Parser) × (v : NativeStep) ×
+        Claim word_code project.tree-NodeId (target n).0 (target n).1 xs old mid i d v ×
+        Outcome mid new r (After mid new r) v) → Single xs old new i d r
+single_target_comma xs old new i d r h n ready src s p b bytes same pos budget =
+    let a = h n in
+    let run = chain match_code lists resume hit view a.0 new r (After a.0 new r) ((target n).0 src s p b) a.1
+        (a.2 ready src s p b bytes same pos budget) (passed a.0 new r (After a.0 new r) a.1 a.3) (next a.0 new r) in
+    (run.0, star_targets_one_comma-eq_def src s p b ∙ run.1, run.2)
+
+abbrev pub sequence : ℕ → Plan vector values
+sequence n = tuple_sequence (target n)
+
+abbrev pub Tuple : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Tuple xs old new i d r = (n : ℕ) → Claim vector values parse-star_targets_tuple-seq (sequence n).1 xs old new i d r
+
+pub tuple_targets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    ((n : ℕ) → (sequence n).2 xs old new i d r) → Tuple xs old new i d r
+tuple_targets xs old new i d r h n = prove vector values parse-star_targets_tuple-seq (sequence n)
+    (λ j src s p b. parse-star_targets_tuple-seq-eq_def src s p b j) xs old new i d r (h n)

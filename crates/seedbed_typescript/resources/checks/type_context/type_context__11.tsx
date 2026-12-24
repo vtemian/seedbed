@@ -1,0 +1,1 @@
+type R = infer U;

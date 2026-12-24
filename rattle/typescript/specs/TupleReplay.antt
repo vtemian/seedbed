@@ -1,0 +1,62 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard, except
+from Rattle.seedbed_typescript.specs.EntryReplay use entry
+from Rattle.seedbed_typescript.types use parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.TupleRules use MappedParameter, bad-name, missing-in, constraint,
+    TupleValue, rest, element-error, element, TupleMember, bad-start, unnamed, bad-label, bad-colon, named,
+    TuplePrefix, tuple-open, tuple-more, Tuple, tuple-error, tuple-stalled, tuple-end, tuple-final,
+    MappedParameterCalls, TupleValueCalls, TupleMemberCalls, TuplePrefixCalls, TupleCalls
+
+pub mapped : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : MappedParameter lo a b r) →
+    (u : MappedParameter hi a b r) × Carries (MappedParameterCalls lo d) (MappedParameterCalls hi u)
+mapped _ _ (bad-name err) = (bad-name err, none)
+mapped _ _ (missing-in name err) = (missing-in name err, none)
+mapped h clear (constraint {x = x} name keyword d end) =
+    (constraint {x = x} name keyword (entry h clear d) end, same clear)
+
+pub value : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : TupleValue lo a b r) →
+    (u : TupleValue hi a b r) × Carries (TupleValueCalls lo d) (TupleValueCalls hi u)
+value h clear (rest {x = x} k skip d end) = (rest {x = x} k skip (entry h clear d) end, same clear)
+value h clear (element-error k d) = (element-error k (entry h clear d), same clear)
+value h _ (element {x} k d end) = (element {x = x} k (entry h tt d) end, same tt)
+
+pub member : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : TupleMember lo a b r) →
+    (u : TupleMember hi a b r) × Carries (TupleMemberCalls lo d) (TupleMemberCalls hi u)
+member _ _ (bad-start test err) = (bad-start test err, none)
+member h clear (unnamed start test d) =
+    let moved = value h clear d in (unnamed start test moved.0, moved.1)
+member _ _ (bad-label head err) = (bad-label head err, none)
+member _ _ (bad-colon head label optional err) = (bad-colon head label optional err, none)
+member h clear (named {y = y} head d end) =
+    let moved = value h clear d in (named {y = y} head moved.0 end, moved.1)
+
+before : {lo hi : ℕ} {a b : Parser} → lo ≤ hi → (d : TuplePrefix lo a b) →
+    (u : TuplePrefix hi a b) × Carries (TuplePrefixCalls lo d) (TuplePrefixCalls hi u)
+before _ (tuple-open start skip) = (tuple-open start skip, none)
+before h (tuple-more pre more d sep advance) =
+    let moved = before h pre in
+    let x = member h tt d in
+    (tuple-more moved.0 more x.0 sep advance, join moved.1 x.1)
+
+pub tuple : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Tuple lo m a b r) →
+    (u : Tuple hi m a b r) × Carries (TupleCalls lo d) (TupleCalls hi u)
+tuple h clear (tuple-error pre more d) =
+    let moved = before h pre in
+    let x = member h clear d in
+    (tuple-error moved.0 more x.0, join moved.1 x.1)
+tuple h _ (tuple-stalled pre more d sep stuck e) =
+    let moved = before h pre in
+    let x = member h tt d in
+    (tuple-stalled moved.0 more x.0 sep stuck e, join moved.1 x.1)
+tuple h _ (tuple-end pre test end) = let moved = before h pre in (tuple-end moved.0 test end, moved.1)
+tuple h _ (tuple-final pre more d last end) =
+    let moved = before h pre in
+    let x = member h tt d in
+    (tuple-final moved.0 more x.0 last end, join moved.1 x.1)

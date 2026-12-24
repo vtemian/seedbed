@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.RuleBudget use bound
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+from Rattle.seedbed_typescript.specs.Induction use agreement as unique-run
+from Rattle.seedbed_typescript.specs.SeriesResult use evaluate
+from Rattle.seedbed_typescript.specs.TypeProof use basic
+from Rattle.seedbed_typescript.specs.OperandProduction use Execution, Meaning, forward, reverse
+use Rattle.seedbed_typescript.specs.TypeOperandAgreement as fields
+use Rattle.seedbed_typescript.specs.TypeOperandProof as proof
+use Rattle.seedbed_typescript.specs.OperandReplay as replay
+
+abbrev pub Spec : Bool → Parser → Rule
+Spec mode a cap = Meaning cap mode a
+
+unique : (mode : Bool) (a : Parser) → Determined (Spec mode a)
+unique mode a cap b r d c s u =
+    let l = reverse cap d in
+    let v = reverse cap u in
+    proof.agree cap mode (basic cap) a b c r s (l.0, λ g n. unique-run cap (l.1 g n)) v
+
+move : (mode : Bool) (a : Parser) → Replay (Spec mode a)
+move mode a cap hi b r d clear le =
+    let pre = reverse cap d in
+    let moved = replay.operand le clear pre.0 in
+    let back = (read moved.1).0 in
+    forward hi (moved.0, λ g n. run le (pre.1 g (back g n).0) (back g n).1)
+
+pub answer : (mode : Bool) (a : Parser) (cap : ℕ) → Ready cap 2 a → Answer (Spec mode a) cap
+answer mode a cap cur =
+    let n = cost cap 11 a in
+    let d = evaluate cap n mode a cur (grind only (cur.1)) in
+    (d.0, d.1, forward cap (d.2.0, d.2.1), d.3.2)
+
+abbrev pub Result : ℕ → Bool → Parser → Parser → Step → Type 0
+Result cap mode a b r = Verified (Spec mode a) cap b r (Ready cap 2 a) ×
+    (r ≡ Ok tt → fields.Meaning cap a b)
+
+pub result : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Execution cap mode a b r → Result cap mode a b r
+result {cap} {mode} {a} d =
+    (actual (Spec mode a) (unique mode a) (move mode a) (forward cap d) (answer mode a cap),
+     λ ok. let v = rw ok at d in fields.derive cap v.0 v.1)
+
+pub total : (mode : Bool) (a : Parser) → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec mode a) (bound a) b r
+total mode a cur =
+    let d = answer mode a (bound a) (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec mode a) (unique mode a) (move mode a) d.2 d.3)

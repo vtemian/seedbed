@@ -1,0 +1,162 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Base.Data use true
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.TotalA use tuple-items-eq_def
+from ml.Proofs.Parser.TotalB use parse-open_sequence_pattern-eq_def
+from ml.SeedbedPython.FunsPart001 use singleton_seq, seq-insert_in_front
+from ml.SeedbedPython.FunsPart022 use parse-star-named-expressions, parse-open_sequence_pattern
+from ml.SeedbedPython.FunsPart024 use parse_maybe_sequence_pattern, tuple-items
+from ml.SeedbedPython.Types use TokenKind-comma-con as comma
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
+from Rattle.seedbed_python.specs.CommaLists use plan, named
+from Rattle.seedbed_python.specs.CommaLoop use Spec, maybe_at
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Extend use Front, code as vector
+from Rattle.seedbed_python.specs.FileTail use values, hit, deref
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, prove
+from Rattle.seedbed_python.specs.ImportNames use Nodes, Out, view, give, returned_list
+from Rattle.seedbed_python.specs.ListToken use Miss, Cases, read, scan
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Singletons use Nodes as Single
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, inl, inr
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Ids : Type 0
+Ids = List rt.tree-NodeId
+
+abbrev prepend : Word → Count → Nodes → model.Parser → Run lists
+prepend x p v s = elim v [
+  | none ↦ bind ⦃cα = vector⦄ ⦃cβ = state_code (code lists)⦄ (singleton_seq x)
+      (λ a. give (some record { value = a; end = p }) s)
+  | some h ↦ bind ⦃cα = vector⦄ ⦃cβ = state_code (code lists)⦄
+      (seq-insert_in_front x (Vec-deref ⦃cT = word_code⦄ h.value))
+      (λ a. give (some record { value = a; end = h.end }) s)
+]
+
+abbrev Insert : rt.tree-NodeId → ℕ → Out → Option (rt.parser-Hit Ids) → Type 0
+Insert x i r None = (a : Ids) × Single x a × (r ≡ Ok (Some record { value = a; end = i }))
+Insert x i r (Some h) = (a : Ids) × Front x h.value a × (r ≡ Ok (Some record { value = a; end = h.end }))
+
+pub put : (x : Word) (p : Count) (new : Parser) (r : Out) (v : Nodes) (s : model.Parser) →
+    new ≡ project.parser-Parser s → Insert (project.tree-NodeId x) (count p) r (view v) →
+    Agrees lists view (prepend x p v s) r new
+put x p new r none s same a =
+    with_value vector values lists view _ _ a.0 r new (a.1.1 x refl) (λ v eq.
+        returned_list (some record { value = v; end = p }) s new r
+            (a.2 ∙ (λ j. Ok (Some record { value = eq j; end = count p }))) same)
+put x p new r (some h) s same a =
+    with_value vector values lists view _ _ a.0 r new (a.1.1 x _ refl (deref h.value)) (λ v eq.
+        returned_list (some record { value = v; end = h.end }) s new r
+            (a.2 ∙ (λ j. Ok (Some record { value = eq j; end = count h.end }))) same)
+
+abbrev ListRule : Type 0
+ListRule = Bytes → model.Parser → Count → Count → Run lists
+
+mod _ (g : Spec) (tail : ListRule) where
+  abbrev resume : Bytes → Count → Match → model.Parser → Run lists
+  resume src d v s = elim v [
+    | none ↦ give none s
+    | some h ↦ read s h.end comma (λ p. attempt lists lists (prepend h.value p) (tail src s p d))
+  ]
+
+  abbrev body : ListRule
+  body src s p d = attempt match_code lists (resume src d) (g.0 src s p d)
+
+  abbrev Rest : Domain
+  Rest xs mid j d = Has mid.tokens j rt.Comma → (plan g true).1 xs mid (j + 1) d
+
+  abbrev Need : Domain
+  Need xs old i d = g.1 xs old i d × ((mid : Parser) (h : Hit) →
+      Exact g.0 xs old mid i d (Ok (Some h)) → Rest xs mid h.end d)
+
+  mod _ (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) where
+    abbrev Call : Hit → Type 0
+    Call h = (v : Out) × Claim vector values tail (plan g true).1 xs mid new (h.end + 1) d v ×
+        Outcome new new r (Insert h.value (h.end + 1) r) v
+
+    abbrev After : Option Hit → Type 0
+    After None = Miss mid new r
+    After (Some h) = Cases mid new h.end rt.Comma r (Call h)
+
+    abbrev Next : Option Hit → Type 0
+    Next None = After None
+    Next (Some h) = After (Some h) × Rest xs mid h.end d
+
+    pub next : (src : Bytes) (b : Count) → xs ≡ source src → d ≡ count b → (v : Match) (s : model.Parser) →
+        mid ≡ project.parser-Parser s → Next (hit v) → Agrees lists view (resume src b v s) r new
+    next src b bytes budget none s same a = returned_list none s new r a.0 (a.1 ∙ same)
+    next src b bytes budget (some h) s same a =
+        let j = count h.end in
+        let z : Hit = record { value = project.tree-NodeId h.value; end = j } in
+        let proof : Cases mid new j rt.Comma r (Has mid.tokens j rt.Comma × Call z) = elim a.0 [
+          | inl yes_hit ↦ inl (yes_hit.0, yes_hit)
+          | inr absent ↦ inr absent
+        ] in
+        scan mid new j rt.Comma r (Has mid.tokens j rt.Comma × Call z) proof s h.end comma
+            (λ p. attempt lists lists (prepend h.value p) (tail src s p b)) same refl refl (λ pair p pos.
+              let c = pair.1 in
+              let P = Insert z.value (count p) r in
+              let ok = subst (λ i. Outcome new new r (Insert z.value i r) c.0) pos c.2 in
+              chain lists lists (prepend h.value p) view view new new r P (tail src s p b) c.0
+                  (c.1 (a.1 pair.0) src s p b bytes same pos budget)
+                  (passed new new r P c.0 ok) (put h.value p new r))
+
+  abbrev Called : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  Called xs old new i d r = (mid : Parser) × (v : NativeStep) ×
+      Claim word_code project.tree-NodeId g.0 g.1 xs old mid i d v × Outcome mid new r (After xs mid new d r) v
+
+  pub run : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) → Called xs old new i d r →
+      Claim vector values body Need xs old new i d r
+  run xs old new i d r h ready src s p b bytes same pos budget =
+      let fst = h.2 ready.0 in
+      let Q = Next xs h.0 new d r in
+      let more : Outcome h.0 new r Q h.1 = elim h.3 [
+        | inl bad ↦ inl bad
+        | inr rest ↦ inr (elim rest [
+            | inl missed ↦ inl missed
+            | inr found ↦ inr (found.0, found.1, (found.2,
+                ready.1 h.0 found.0 (subst (Exact g.0 xs old h.0 i d) found.1 fst)))
+          ])
+      ] in
+      chain match_code lists (resume src b) hit view h.0 new r Q (g.0 src s p b) h.1
+          (fst src s p b bytes same pos budget) (passed h.0 new r Q h.1 more) (next xs h.0 new d r src b bytes budget)
+
+  abbrev pub front : Plan vector values
+  front = (body, Need, Called, run)
+
+abbrev pub tuple : Plan vector values
+tuple = front named parse-star-named-expressions
+
+abbrev pub pattern_at : Domain → Plan vector values
+pattern_at C = depth vector values (front (maybe_at C) parse_maybe_sequence_pattern)
+
+abbrev pub Items : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Items = Claim vector values tuple-items tuple.1
+
+pub tuple_front : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    tuple.2 xs old new i d r → Items xs old new i d r
+tuple_front = prove vector values tuple-items tuple (λ j src s p d. tuple-items-eq_def src s p d j)
+
+mod _ (C : Domain) where
+  abbrev pub Open : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  Open = Claim vector values parse-open_sequence_pattern (pattern_at C).1
+
+  pub pattern_front : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      (pattern_at C).2 xs old new i d r → Open xs old new i d r
+  pattern_front = prove vector values parse-open_sequence_pattern (pattern_at C)
+      (λ j src s p d. parse-open_sequence_pattern-eq_def src s p d j)

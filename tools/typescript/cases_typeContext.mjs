@@ -1,0 +1,16 @@
+export const typeContextCases = [
+  ['type_context.mapped_member', 7061, 'type M = { [K in T]: U; extra: V; last: W };', 'extra',
+    'type M = { [K in T]: U } & { extra: V; last: W };'],
+  ['type_context.mapped_member', 7061, 'type M = { [K in T]?: U; run(): void };', 'run(): void',
+    'type M = { [K in T]?: U };'],
+  ['type_context.mapped_property', 7061, 'interface I { [K in T]: U }', '[K in T]',
+    'interface I { [K: string]: U }'],
+  ['type_context.mapped_property', 7061, 'type M = { first: V; [K in T]: U };', 'first',
+    'type M = { first: V } & { [K in T]: U };'],
+  ['type_context.mapped_property', 7061, 'class C { run() {} [K in T]: U; }', 'run',
+    'class C { run() {} ["key"]: U; }'],
+  ['type_context.infer', 1338, 'type R = infer U;', 'infer U',
+    'type R<T> = T extends infer U ? U : never;'],
+  ['type_context.infer', 1338, 'type R<T> = T extends string ? infer U : never;', 'infer U',
+    'type R<T> = T extends [infer U] ? U : never;'],
+]

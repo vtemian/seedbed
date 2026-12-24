@@ -1,0 +1,73 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite
+from ml.SeedbedPython.FunsPart001 use stop_growth
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Projection use parser-Parser as state, parser-Memoized as rule
+from Rattle.seedbed_python.specs.Conditions use unless, absent
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done, probe, settle
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from std.Logic use ◌↔◌, ◌⊎◌, ◌≢◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev guard : Count → Count → Run → Run
+guard p e op = ite (Eqᵖ Count e p) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con e p⦄ (done false) op
+
+guarded : (p e : Count) {op : Run} {P : Type 0} → Test op P → Test (guard p e op) ((count e ≢ count p) × P)
+guarded p e {op} t =
+    let q = Eqᵖ Count e p in
+    let d = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con e p in
+    let c = Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄ in
+    let compare : (count e ≡ count p) ⊎ (count e ≢ count p) = grind in
+    elim compare [
+      | inl same ↦
+          let eq = UScalar-eq_of_val_eq UScalarTy-Usize-con e p same in
+          (false, ite-eq_left q d (≡ᵖ_intro Count e p eq) Run c (done false) op, grind only same)
+      | inr different ↦
+          let eq = ite-eq_right q d (λ h. different (ap count (≡ᵖ_elim Count index_code e p h)))
+              Run c (done false) op in
+          (t.0, eq ∙ t.1, (λ yes. (different, t.2.0 yes), λ h. t.2.1 h.1))
+    ]
+
+abbrev Clear : rt.parser-Parser → ℕ → Type 0
+Clear s j = (¬ Has s.tokens j rt.Dot) × ((¬ Has s.tokens j rt.Lpar) × (¬ Has s.tokens j rt.Lsqb))
+
+abbrev pub Halt : rt.parser-Parser → rt.parser-Memoized → ℕ → ℕ → Type 0
+Halt s w i j = (j ≢ i) × ((w ≡ rt.Primary) × Clear s j)
+
+test : (s : model.Parser) (w : model.Memoized) (p e : Count) →
+    Test (stop_growth s w p e) (Halt (state s) (rule w) (count p) (count e))
+test s model.Memoized-primary-con p e =
+    let a = unless (probe s e model.TokenKind-dot-con)
+        (unless (probe s e model.TokenKind-lpar-con) (absent (probe s e model.TokenKind-lsqb-con))) in
+    guarded p e (a.0, a.1, (λ yes. (refl, a.2.0 yes), λ h. a.2.1 h.1))
+test s model.Memoized-expression-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-disjunction-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-bitwise_or-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-strings-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-simple_stmt-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-star_expression-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-star_target-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-target_with_star_atom-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-t_primary-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-del_target-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-dotted_name-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-closed_pattern-con p e = guarded p e (false, refl, grind)
+test s model.Memoized-attr-con p e = guarded p e (false, refl, grind)
+
+abbrev pub Stop : rt.parser-Parser → rt.parser-Memoized → ℕ → ℕ → Bool → Type 0
+Stop old name i j b = ((s : model.Parser) (w : model.Memoized) (p e : Count) →
+    old ≡ state s → name ≡ rule w → i ≡ count p → j ≡ count e →
+    Returns Bool-coded (λ a. a) (stop_growth s w p e) b) × ((b ≡ true) ↔ Halt old name i j)
+
+pub stop_model : (old : rt.parser-Parser) (name : rt.parser-Memoized) (i j : ℕ) (b : Bool) →
+    ((b ≡ true) ↔ Halt old name i j) → Stop old name i j b
+stop_model old name i j b h = ((λ s w p e st tag pos end.
+    settle (test s w p e) b (coe 0 1 (k. (b ≡ true) ↔ Halt (st k) (tag k) (pos k) (end k)) h)), h)

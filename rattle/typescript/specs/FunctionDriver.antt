@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod FunctionDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Expect, issue
+from Rattle.seedbed_typescript.specs.Prediction use Bindable
+from Rattle.seedbed_typescript.specs.MethodRules cap use
+    FunctionStart, FunctionName, NameError, missing-keyword, invalid-name, function as routine
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, function
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Function, Functions
+from Rattle.seedbed_typescript.specs.MethodDriver cap use Inputs, narrow
+use Rattle.seedbed_typescript.specs.MethodDriver cap as methods
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+pub invalid : (p : Parser) → State p → ¬ (Bindable p.token.kind) →
+    (e : Diagnostic) × NameError p p e × Done cap p p (Err e)
+invalid p cur miss =
+    let k = p.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    let cases : reserved ⊎ (k ≡ 81) ⊎ (¬ reserved × ¬ (k ≡ 81)) = grind only (miss) in
+    elim cases [
+      | inl word ↦
+          (issue p.token 1359, (miss, λ _. (refl, refl), λ h. absurd (grind only (word, h)),
+              λ bad _. absurd (bad word)), token.fail cap 1359 p cur (grind only (word)))
+      | inr (inl priv) ↦
+          (issue p.token 18016, (miss, λ h. absurd (grind only (priv, h)), λ _. (refl, refl),
+              λ _ bad. absurd (bad priv)), token.fail cap 18016 p cur (grind only (priv)))
+      | inr (inr other) ↦
+          (issue p.token 1003, (miss, λ word. absurd (other.0 word), λ priv. absurd (other.1 priv),
+              λ _ _. (refl, refl)), token.fail cap 1003 p cur (grind only (miss)))
+    ]
+
+finish : (m : Mark) (expr async def exp gen : Bool) (a p q : Parser) → FunctionStart a gen p →
+    FunctionName expr def p q → Done cap a q (Ok tt) → Ready cap 1 a →
+    Statements (cost cap 6 a) → Inputs (cost cap 6 a) → Function m expr async def exp a
+finish m expr async def exp gen a p q start name pre cur statements inputs =
+    let ready : Ready cap 1 q = frame.after a q cur pre (grind only (cur.1)) in
+    let below = narrow (cost cap 6 a) (cost cap 5 q) (grind only ((pre.3 refl).0)) inputs in
+    let d = methods.total m (cond expr 219 263) async gen false exp q ready
+        (λ x r lt. statements x r (grind only (lt, (pre.3 refl).0))) below in
+    (d.0, d.1, node (routine start name (project d.2)) (λ _ h. rw h d.2),
+        frame.compose a q d.0 pre d.3, λ ok. ((d.4 ok).0, grind only (pre.0.2, (d.4 ok).1)))
+
+pub total : (m : Mark) (expr async def exp : Bool) (a : Parser) → Ready cap 1 a →
+    Statements (cost cap 6 a) → Inputs (cost cap 6 a) → Function m expr async def exp a
+total m expr async def exp a cur statements inputs =
+    token.bind a (Expect 100) (token.expect cap 100 a cur.0)
+        (λ b e bad done. (b, Err e, node (missing-keyword bad) (λ _ h. absurd h), done,
+            λ ok. absurd (grind only (ok))))
+        (λ q keyword d.
+            let gen = eqb q.token.kind 42 in
+            let star = token.take cap 42 q (frame.state a q cur.0 d) in
+            let p = star.0 in
+            let pre = frame.compose a q p d star.2 in
+            let now = frame.state a p cur.0 pre in
+            let start : FunctionStart a gen p = (q, keyword, star.1, refl) in
+            let cases : Bindable p.token.kind ⊎ ¬ (Bindable p.token.kind) = grind only (cur.1) in
+            elim cases [
+              | inl named ↦
+                  let leaf = emit 80 p in
+                  let mid = (frame.emit cap 80 p leaf.0 now leaf.1).0 in
+                  finish m expr async def exp gen a p leaf.0 start
+                      (λ _. leaf.1, λ bad. absurd (bad named)) (frame.compose a p leaf.0 pre mid) cur statements inputs
+              | inr miss ↦
+                  let allowed : ((expr ≡ true) ⊎ (def ≡ true)) ⊎ (expr ≡ false × def ≡ false) =
+                      grind only (miss) in
+                  elim allowed [
+                    | inl anon ↦ finish m expr async def exp gen a p p start
+                        (λ bad. absurd (miss bad), λ _. (anon, refl)) pre cur statements inputs
+                    | inr required ↦
+                        let bad = invalid p now miss in
+                        (p, Err bad.0, node (invalid-name start required.0 required.1 bad.1) (λ _ h. absurd h),
+                            frame.compose a p p pre bad.2, λ ok. absurd (grind only (ok)))
+                  ]
+            ])
+
+pub functions : (n : ℕ) → Statements n → Inputs n → Functions n
+functions n statements inputs m expr async def exp a ready lt =
+    total m expr async def exp a ready
+        (λ p r lower. statements p r (grind only (lt, lower)))
+        (narrow n (cost cap 6 a) (grind only (lt)) inputs)

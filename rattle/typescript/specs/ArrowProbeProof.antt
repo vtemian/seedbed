@@ -1,0 +1,132 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, None, Some, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ArrowProbeProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue
+from Rattle.seedbed_typescript.specs.ArrowRules cap use
+    Excluded, Compound, Candidate, Prefix, Definite, Single, Attempt, Probe, ResultOfProbe
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, arrow-signature
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ArrowRules cap as arrows
+use Rattle.seedbed_typescript.specs.ArrowLook as look
+use Rattle.seedbed_typescript.specs.Movement as move
+
+data Decision (a : Parser) (async sure : Bool) (x : Parser) : Bool → Parser → ResultOfProbe → Type 0 where
+    decline : {ok : Bool} → sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (arrows.Brace a x)) →
+        Decision a async sure x ok a (Ok None)
+    missing : {e : Diagnostic} → ¬ (x.token.kind ≡ 39) → arrows.Required a x sure →
+        e ≡ issue x.token 1005 → Decision a async sure x true x (Err e)
+    pending : arrows.Tentative a x sure → Decision a async sure x true x (Ok (Some (arrows.deferred x async)))
+    accept : {b : Parser} → x.token.kind ≡ 39 → Emit 39 x b → Decision a async sure x true b (Ok (Some (arrows.head a x async sure)))
+
+decide : {a x b c : Parser} {async sure ok : Bool} {r s : ResultOfProbe} →
+    Decision a async sure x ok b r → Decision a async sure x ok c s → b ≡ c × r ≡ s
+decide (decline _ _) (decline _ _) = (refl, refl)
+decide (decline f n) (missing _ h _) = absurd (grind only (f, n refl, h))
+decide (decline _ n) (accept k _) = absurd ((n refl).0 k)
+decide (missing _ h _) (decline f n) = absurd (grind only (f, n refl, h))
+decide (accept k _) (decline _ n) = absurd ((n refl).0 k)
+decide (missing _ _ l) (missing _ _ u) = grind only (l, u)
+decide (missing n _ _) (accept k _) = absurd (n k)
+decide (accept k _) (missing n _ _) = absurd (n k)
+decide (pending _) (pending _) = (refl, refl)
+decide (pending h) (decline _ n) = absurd ((n refl).1 h.1)
+decide (decline _ n) (pending h) = absurd ((n refl).1 h.1)
+decide (pending h) (missing _ k _) = absurd (grind only (h.0, h.2, k))
+decide (missing _ k _) (pending h) = absurd (grind only (h.0, h.2, k))
+decide (pending h) (accept k _) = absurd (grind only (h.1.0, k))
+decide (accept k _) (pending h) = absurd (grind only (h.1.0, k))
+decide {x = x} (accept _ l) (accept _ u) = (move.emit {a = x} {k = 39} l u, refl)
+
+data End (a : Parser) (async sure : Bool) (x : Parser) : Step → Parser → ResultOfProbe → Type 0 where
+    error : {e : Diagnostic} → (sure ≡ true) ⊎ (e.code ≡ 2321) → End a async sure x (Err e) x (Err e)
+    done : {t : Step} {ok : Bool} {b : Parser} {r : ResultOfProbe} →
+        ((ok ≡ true) ↔ (t ≡ Ok tt)) → ((e : Diagnostic) → t ≡ Err e → sure ≡ false × ¬ (e.code ≡ 2321)) →
+        Decision a async sure x ok b r → End a async sure x t b r
+
+finish : {a x b c : Parser} {async sure : Bool} {t : Step} {r s : ResultOfProbe} →
+    End a async sure x t b r → End a async sure x t c s → b ≡ c × r ≡ s
+finish (error _) (error _) = (refl, refl)
+finish (error {e} h) (done _ n _) = absurd (grind only (h, n e refl))
+finish (done _ n _) (error {e} h) = absurd (grind only (h, n e refl))
+finish {c = c} {s = s} (done l _ x) (done u _ y) = decide {c = c} {s = s} x (rw (bit l u) y)
+
+abbrev Try : Bool → Parser → Parser → Bool → Bool → Parser → ResultOfProbe → Type 0
+Try mode a p async sure b r =
+    (Compound p.token.kind → (x : Parser) × (t : Step) × Evidence mode (arrow-signature async p x t) × End a async sure x t b r) ×
+    (¬ (Compound p.token.kind) → (x : Parser) × (ok : Bool) × Single async p x ok × Decision a async sure x ok b r)
+
+attempt : {a p b c : Parser} {async sure : Bool} {r s : ResultOfProbe} →
+    Try true a p async sure b r → Try false a p async sure c s → b ≡ c × r ≡ s
+attempt {p = p} {c = c} {async = async} {s = s} l u =
+    let cases : Compound p.token.kind ⊎ ¬ (Compound p.token.kind) = grind in
+    elim cases [
+      | inl h ↦
+          let x = l.0 h in
+          let y = u.0 h in
+          let eq = x.2 y.0 y.1 y.2 in
+          finish {c = c} {s = s} x.3 (rw (eq.0, eq.1) y.3)
+      | inr h ↦
+          let x = l.1 h in
+          let y = u.1 h in
+          let eq = look.single async p x.2 y.2 in
+          decide {c = c} {s = s} x.3 (rw (eq.0, eq.1) y.3)
+    ]
+
+abbrev Plan : Bool → Parser → Parser → ResultOfProbe → Type 0
+Plan mode a b r =
+    (Candidate a false × b ≡ a × r ≡ Ok None) ⊎
+    (p : Parser) × (async : Bool) × Prefix a p async ×
+    ((async ≡ true × p.line ≡ true × b ≡ a × r ≡ Ok None) ⊎
+    ((async ≡ true → p.line ≡ false) × (sure : Bool) × Definite p sure ×
+        ((Excluded p × sure ≡ false × b ≡ a × r ≡ Ok None) ⊎
+        ((Excluded p → sure ≡ true) × Try mode a p async sure b r))))
+
+agree : {a b c : Parser} {r s : ResultOfProbe} → Plan true a b r → Plan false a c s → b ≡ c × r ≡ s
+agree (inl x) (inl y) = grind only (x, y)
+agree {a} (inl x) (inr y) = absurd (grind only (look.candidate a x.0 y.2.0))
+agree {a} (inr x) (inl y) = absurd (grind only (look.candidate a x.2.0 y.0))
+agree (inr (_, _, _, inl x)) (inr (_, _, _, inl y)) = grind only (x, y)
+agree {a} (inr (_, _, l, inl x)) (inr (_, _, u, inr y)) = absurd (grind only (look.prefix a l u, x, y.0))
+agree {a} (inr (_, _, l, inr x)) (inr (_, _, u, inl y)) = absurd (grind only (look.prefix a l u, x.0, y))
+agree (inr (_, _, _, inr (_, _, _, inl x))) (inr (_, _, _, inr (_, _, _, inl y))) = grind only (x, y)
+agree {a} (inr (p, _, l, inr (_, _, d, inl x))) (inr (_, _, u, inr (_, t, f, inr y))) =
+    let eq = look.prefix a l u in
+    absurd (grind only (look.definite p {y = t} d (rw eq.0 f), eq, x, y.0))
+agree {a} (inr (p, _, l, inr (_, _, d, inr x))) (inr (_, _, u, inr (_, t, f, inl y))) =
+    let eq = look.prefix a l u in
+    absurd (grind only (look.definite p {y = t} d (rw eq.0 f), eq, x.0, y))
+agree {a} {c = c} {s = s} (inr (p, _, l, inr (_, _, d, inr x))) (inr (_, _, u, inr (_, t, f, inr y))) =
+    let eq = look.prefix a l u in
+    let same = look.definite p {y = t} d (rw eq.0 f) in
+    attempt {p = p} {c = c} {s = s} x.1 (rw (eq.0, eq.1, same) y.1)
+
+complete : (mode : Bool) {a x b : Parser} {async sure ok : Bool} {r : ResultOfProbe} →
+    (d : Attempt a x async sure ok) →
+    ((h : Compound d.0.token.kind) → Evidence mode (arrow-signature async d.0 x (d.4 h).0)) →
+    Decision a async sure x ok b r → Plan mode a b r
+complete _ {x = x} {async = async} {sure} {ok} d child end =
+    inr (d.0, async, d.1, inr (d.2, sure, d.3.0, inr (d.3.1,
+        (λ h. (x, (d.4 h).0, child h, done (d.4 h).2 (d.4 h).3 end), λ h. (x, ok, d.5 h, end)))))
+
+plan : (mode : Bool) {a b : Parser} {r : ResultOfProbe} → (d : Probe a b r) →
+    ((g : Goal) → Needs (links.arrow-probe a b r) d g → Evidence mode g) → Plan mode a b r
+plan _ (arrows.absent d) _ = inl (d, refl, refl)
+plan _ (arrows.newline {p} d h) _ = inr (p, true, d, inl (refl, h, refl, refl))
+plan _ (arrows.excluded {p} {async} d h f k) _ = inr (p, async, d, inr (h, false, f, inl (k, refl, refl, refl)))
+plan _ (arrows.rejected {p} {b} {async} {e} d h f _) child =
+    inr (p, async, d, inr (h, true, f, inr (λ _. refl,
+        (λ _. (b, Err e, child _ refl, error (inl refl)), λ n. absurd (grind only (n, f.1))))))
+plan _ (arrows.exhausted {p} {b} {async} {e} d h f n k _ code) child =
+    inr (p, async, d, inr (h, false, f, inr (λ blocked. absurd (n blocked),
+        (λ _. (b, Err e, child _ refl, error (inr code)), λ no. absurd (no k)))))
+plan mode (arrows.rollback d h n) child = complete mode d (λ k. child _ (k, refl)) (decline h n)
+plan mode (arrows.missing d n h e) child = complete mode d (λ k. child _ (k, refl)) (missing n h e)
+plan mode (arrows.provisional d h) child = complete mode d (λ k. child _ (k, refl)) (pending h)
+plan mode (arrows.commit d h step) child = complete mode d (λ k. child _ (k, refl)) (accept h step)
+
+pub arrow-probe : (a b : Parser) (r : ResultOfProbe) → Advance (links.arrow-probe a b r)
+arrow-probe a _ _ d child _ _ _ (node y other) =
+    agree {a = a} (plan true d child) (plan false y other)

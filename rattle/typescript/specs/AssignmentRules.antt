@@ -1,0 +1,133 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod AssignmentRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Skip, Take, Emit, mark, last, close, enter, Reject
+from Rattle.seedbed_typescript.specs.Prediction use Operand
+from Rattle.seedbed_typescript.specs.CompilerOperators use Assign
+pub from Rattle.seedbed_typescript.specs.YieldAgreement use More
+from Rattle.seedbed_typescript.specs.CompilerKinds use Left
+from Rattle.seedbed_typescript.specs.ArrowChoice cap use Choice, Required
+from Rattle.seedbed_typescript.specs.BinaryRules cap use Chain, Failure
+from Rattle.seedbed_typescript.specs.AssignmentForms use Form, assignment, assignment-in, arrow
+use Rattle.seedbed_typescript.specs.StatementRules cap as forms
+use Rattle.seedbed_typescript.specs.StatementForms as form
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, one, both, empty, operand, operand-in, rejected-infix,
+    precedence, block as block-call
+
+abbrev pub Yields : Parser → Bool → Type 0
+Yields a answer =
+    let k = a.token.kind in
+    (¬ (k ≡ 127) → answer ≡ false) ×
+    (k ≡ 127 → a.generator ≡ true → answer ≡ true) ×
+    (k ≡ 127 → a.generator ≡ false → Operand (enter a) answer)
+
+abbrev pub Yield : Parser → Parser → Type 0
+Yield a p = a.depth < cap × Yields a true × Skip (enter a) p
+
+abbrev pub Ordinary : Parser → Type 0
+Ordinary a = a.depth < cap × Yields a false
+
+abbrev pub Infix : Bool → Parser → Type 0
+Infix allow a = Ordinary a × Choice allow (enter a) (enter a) (Ok false)
+
+abbrev pub Head : Bool → Parser → Parser → Type 0
+Head allow a p = Infix allow a × Chain true 1 (enter a) p
+
+abbrev pub Test : Bool → Parser → Parser → Parser → Type 0
+Test allow a p q = Head allow a p × p.token.kind ≡ 58 × Emit 58 p q
+
+abbrev pub Operator : Parser → Type 0
+Operator p = Assign p.token.kind
+
+abbrev pub Target : Parser → Type 0
+Target p = Left (last p).kind
+
+abbrev pub Invalid : Parser → Type 0
+Invalid p = ¬ (Target p)
+
+abbrev pub Finish : Parser → ℕ → Parser → Parser → Step → Type 0
+Finish a k x b r = elim r [ | Ok _ ↦ enter b ≡ close (mark a) k x | Err _ ↦ b ≡ x ]
+
+abbrev pub context : Bool → Parser → Parser
+context async p = record p { in_async = async; generator = false }
+
+abbrev pub Forbidden : Parser → Type 0
+Forbidden p =
+    let k = p.token.kind in
+    (k ≡ 87) ⊎ (k ≡ 115) ⊎ (k ≡ 107) ⊎ (k ≡ 101)
+
+abbrev pub End : Mark → Parser → Parser → Parser → Step → Type 0
+End m a x b r = elim r [
+    | Ok _ ↦ b ≡ close m 220 record x { in_async = a.in_async; generator = a.generator; no_in = a.no_in }
+    | Err _ ↦ b ≡ x
+  ]
+
+pub data Derive : Form → Parser → Parser → Step → Type 0 where
+    depth : {a b : Parser} {e : Diagnostic} {allow : Bool} → cap ≤ a.depth → Exhausted a b e → Derive (assignment-in allow) a b (Err e)
+    bare-yield : {a p b : Parser} {allow : Bool} → Yield a p → ¬ (More p) → enter b ≡ close (mark a) 230 p →
+        Derive (assignment-in allow) a b (Ok tt)
+    yielded : {a p q x b : Parser} {r : Step} {allow : Bool} → Yield a p → More p → Take 42 p q →
+        Derive assignment q x r → Finish a 230 x b r → Derive (assignment-in allow) a b r
+    probe-error : {a b : Parser} {e : Diagnostic} {allow : Bool} → Ordinary a →
+        Choice allow (enter a) b (Err e) → Derive (assignment-in allow) a b (Err e)
+    lambda : {a b : Parser} {allow : Bool} → Ordinary a → Choice allow (enter a) (enter b) (Ok true) →
+        Derive (assignment-in allow) a b (Ok tt)
+    infix-error : {a b : Parser} {e : Diagnostic} {allow : Bool} → Infix allow a → Failure 1 (enter a) b e → Derive (assignment-in allow) a b (Err e)
+    plain : {a p b : Parser} {allow : Bool} → Head allow a p → ¬ (p.token.kind ≡ 58) → ¬ (Operator p) →
+        enter b ≡ p → Derive (assignment-in allow) a b (Ok tt)
+    invalid : {a p b : Parser} {e : Diagnostic} {allow : Bool} → Head allow a p → Operator p → Invalid p →
+        Reject 1005 p b e → Derive (assignment-in allow) a b (Err e)
+    assign : {a p q x b : Parser} {r : Step} {allow : Bool} → Head allow a p → Operator p → Target p →
+        Emit p.token.kind p q → Derive (assignment-in allow) q x r → Finish a 227 x b r → Derive (assignment-in allow) a b r
+    true-error : {a p q b : Parser} {e : Diagnostic} {allow : Bool} → Test allow a p q →
+        Derive (assignment-in false) (record q { no_in = false }) b (Err e) → Derive (assignment-in allow) a b (Err e)
+    missing-colon : {a p q x b : Parser} {e : Diagnostic} {allow : Bool} → Test allow a p q →
+        Derive (assignment-in false) (record q { no_in = false }) x (Ok tt) → ¬ (x.token.kind ≡ 59) →
+        Reject 1005 record x { no_in = q.no_in } b e → Derive (assignment-in allow) a b (Err e)
+    conditional : {a p q x y z b : Parser} {r : Step} {allow : Bool} → Test allow a p q →
+        Derive (assignment-in false) (record q { no_in = false }) x (Ok tt) → x.token.kind ≡ 59 →
+        Emit 59 (record x { no_in = q.no_in }) y → Derive (assignment-in allow) y z r → Finish a 228 z b r →
+        Derive (assignment-in allow) a b r
+
+    forbidden : {a b : Parser} {m : Mark} {async : Bool} {e : Diagnostic} {allow : Bool} → Forbidden a →
+        Reject 1005 (context async a) b e → Derive (arrow m async allow) a b (Err e)
+    block : {a x b : Parser} {m : Mark} {async : Bool} {r : Step} {allow : Bool} → a.token.kind ≡ 19 →
+        forms.Derive form.block (record (context async a) { no_in = false }) x r → End m a x b r →
+        Derive (arrow m async allow) a b r
+    expression : {a x b : Parser} {m : Mark} {async : Bool} {r : Step} {allow : Bool} → ¬ (Forbidden a) →
+        ¬ (a.token.kind ≡ 19) → Derive (assignment-in allow) (context async a) x r → End m a x b r →
+        Derive (arrow m async allow) a b r
+
+abbrev pub Body : {allow : Bool} {m : Mark} {async : Bool} {a b : Parser} {r : Step} →
+    Derive (arrow m async allow) a b r → Goal → Type 0
+Body (forbidden _ _) _ = ⊥
+Body (block {a} {x} {async} {r} _ _ _) g =
+    g ≡ block-call (record (context async a) { no_in = false }) x r
+Body {allow} (expression {a} {x} {async} {r} _ _ _ _) g =
+    g ≡ operand-in allow (context async a) x r
+
+abbrev pub Declined : {allow : Bool} {a : Parser} → Choice allow a a (Ok false) → Calls → Calls
+Declined d calls = both (Required d) calls
+
+abbrev pub Assignment : {allow : Bool} {a b : Parser} {r : Step} →
+    Derive (assignment-in allow) a b r → Calls
+Assignment (depth _ _) = empty
+Assignment (bare-yield _ _ _) = empty
+Assignment (yielded {q} {x} {r} _ _ _ _ _) = one (operand q x r)
+Assignment (probe-error _ d) = Required d
+Assignment (lambda _ d) = Required d
+Assignment (infix-error {a} {b} {e} d _) =
+    Declined d.1 (one (rejected-infix 1 (enter a) b e))
+Assignment (plain {a} {p} d _ _ _) =
+    Declined d.0.1 (one (precedence 1 (enter a) p))
+Assignment (invalid {a} {p} d _ _ _) =
+    Declined d.0.1 (one (precedence 1 (enter a) p))
+Assignment {allow} (assign {a} {p} {q} {x} {r} d _ _ _ _ _) =
+    Declined d.0.1 (both (one (precedence 1 (enter a) p)) (one (operand-in allow q x r)))
+Assignment (true-error {a} {p} {q} {b} {e} d _) =
+    Declined d.0.0.1 (both (one (precedence 1 (enter a) p)) (one (operand-in false (record q { no_in = false }) b (Err e))))
+Assignment (missing-colon {a} {p} {q} {x} d _ _ _) =
+    Declined d.0.0.1 (both (one (precedence 1 (enter a) p)) (one (operand-in false (record q { no_in = false }) x (Ok tt))))
+Assignment {allow} (conditional {a} {p} {q} {x} {y} {z} {r} d _ _ _ _ _) =
+    Declined d.0.0.1 (both (one (precedence 1 (enter a) p))
+            (both (one (operand-in false (record q { no_in = false }) x (Ok tt))) (one (operand-in allow y z r))))

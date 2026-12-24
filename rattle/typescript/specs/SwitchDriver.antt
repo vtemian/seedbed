@@ -1,0 +1,210 @@
+from RattleGenerated.Prelude use ℕ, true, false, length, Ok, Err, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod SwitchDriver (cap : ℕ) where
+use Rattle.seedbed_typescript.specs.CompilerLists as ts
+use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Expect, mark, close, Step, Skip, issue
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced
+from Rattle.seedbed_typescript.specs.StatementRules cap use
+    discriminant-error, case-open-error, case-open, case-invalid, clause-error, clause-start, invalid-in-clause,
+    statement-error, clause-advance, statement-stalled, case-advance, clause-stalled, case-close
+from Rattle.seedbed_typescript.specs.ConditionRules cap use More, Clause, InClause, CaseError
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, condition, cases, clause, Need, LabelCalls
+from Rattle.seedbed_typescript.specs.DispatchAt cap use selection
+from Rattle.seedbed_typescript.specs.Routes cap use Body
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements, complete, rejected
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.GroupDriver cap use group, Test, test
+from Rattle.seedbed_typescript.specs.BlockDriver use project, derive
+from Rattle.seedbed_typescript.specs.SimpleStatement use Answer
+from Rattle.seedbed_typescript.specs.PredictionDriver use misplaced
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed, diagnostic
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.Cursor use consumes
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+abbrev pub Inputs : Parser → Type 0
+Inputs a = Below (cost cap 4 a) × Statements (cost cap 4 a)
+
+abbrev Open : Mark → Parser → Parser → Type 0
+Open g a p = Run (cases g a p) × Done cap a p (Ok tt) × Ready cap 7 p
+
+abbrev Inside : Mark → Mark → ℕ → Parser → Parser → Type 0
+Inside g c k a p = Run (clause g c k a p) × Done cap a p (Ok tt) × Ready cap 7 p
+
+abbrev Next : Mark → ℕ → Parser → Type 0
+Next g start a = Body selection a ⊎ ((q : Parser) × Open g a q × start < q.token.start)
+
+abbrev StepResult : Mark → Mark → ℕ → Parser → Parser → Type 0
+StepResult g c k a p = Body selection a ⊎ ((q : Parser) × Inside g c k a q × p.token.start < q.token.start)
+
+item : (g c : Mark) (k : ℕ) (a p : Parser) → Inside g c k a p → InClause p → Misplaced p false →
+    Answer cap false p → StepResult g c k a p
+item g c k a p pre inside good (b, Err e, bad, d) =
+    inl (rejected selection a b e (frame.compose a p b pre.1 d)
+        (node (statement-error (project pre.0) inside good (derive bad))
+            (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq bad ])))
+item g c k a p pre inside good (q, Ok _, child, d) =
+    let left = frame.compose a p q pre.1 d in
+    let compare : (p.token.start < q.token.start) ⊎ (q.token.start ≤ p.token.start) = grind only (inside) in
+    elim compare [
+      | inl lt ↦
+          let run : Run (clause g c k a q) =
+              node (clause-advance (project pre.0) inside good (derive child) lt)
+                  (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq child ]) in
+          inr (q, (run, left, frame.after p q pre.2 d (grind only (lt))), lt)
+      | inr stuck ↦
+          let e = issue q.token 1128 in
+          let bad : Done cap a q (Err e) =
+              (left.0, left.1, diagnostic {p = q} {n = 1128} left.1 (grind only (stuck)),
+                  λ ok. absurd (grind only (ok))) in
+          inl (rejected selection a q e bad
+              (node (statement-stalled (project pre.0) inside good (derive child) stuck refl)
+                  (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq child ])))
+    ]
+
+exit : (g c : Mark) (k : ℕ) (a p : Parser) → Inside g c k a p → ¬ (InClause p) → Next g c.start a
+exit g c k a p pre stop =
+    let b = close c k p in
+    let left = frame.wrap cap k a p c pre.1 in
+    let compare : (c.start < b.token.start) ⊎ (b.token.start ≤ c.start) = grind only (stop) in
+    elim compare [
+      | inl lt ↦
+          let run : Run (cases g a b) = node (case-advance (project pre.0) stop refl lt) (λ _ eq. rw eq pre.0) in
+          inr (b, (run, left, pre.2), lt)
+      | inr stuck ↦
+          let e = issue b.token 1128 in
+          let bad : Done cap a b (Err e) =
+              (left.0, left.1, diagnostic {p = b} {n = 1128} left.1 (grind only (stuck)),
+                  λ ok. absurd (grind only (ok))) in
+          inl (rejected selection a b e bad (node (clause-stalled (project pre.0) stop refl stuck refl)
+              (λ _ eq. rw eq pre.0)))
+    ]
+
+items : (n : ℕ) (g c : Mark) (k : ℕ) (a p : Parser) → Inside g c k a p → Inputs a →
+    length p.source.now < p.token.start + n → Next g c.start a
+items zero _ _ _ _ _ pre _ bound = absurd (grind only (bound, pre.2.0.0.1, pre.2.0.0.2))
+items (suc n) g c k a p pre evaluate bound =
+    let stop = ts.StopSwitchClauseStatements p.token.kind in
+    let split : stop ⊎ ¬ stop = grind only (bound) in
+    elim split [
+      | inl end ↦ exit g c k a p pre (λ h. (lists.statements p).0 h end)
+      | inr more ↦
+          let inside = (lists.statements p).1 more in
+          let d = misplaced cap p in
+          let test : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (bound) in
+          elim test [
+            | inl bad ↦
+                let code = CaseError p.token.kind in
+                let failed = token.fail cap code p pre.2.0 (grind only (bound)) in
+                inl (rejected selection a p (issue p.token code) (frame.compose a p p pre.1 failed)
+                    (node (invalid-in-clause (project pre.0) inside (rw bad at d.1) refl) (λ _ eq. rw eq pre.0)))
+            | inr good ↦
+                let child = evaluate.1 p pre.2 (grind only ((pre.1.3 refl).0)) in
+                elim (item g c k a p pre inside (rw good at d.1) child) [
+                  | inl result ↦ inl result
+                  | inr next ↦ items n g c k a next.0 next.1 evaluate
+                      (grind only (bound, next.2, pre.1.0.0, next.1.1.0.0))
+                ]
+          ]
+    ]
+
+abbrev Label : Parser → Type 0
+Label p = (b : Parser) × (r : Step) × (k : ℕ) × (d : Clause p b k r) ×
+    ((g : Goal) → Need (LabelCalls {a = p} {b = b} {k = k} {r = r} d) g → Run g) × Done cap p b r
+
+label : (p : Parser) → (p.token.kind ≡ 84) ⊎ (p.token.kind ≡ 90) →
+    Ready cap 7 p → Below (cost cap 4 p) → Label p
+label p kw cur evaluate =
+    let q = skip p in
+    let d = frame.skip cap p q.0 cur.0 q.1 in
+    let ready : Ready cap 6 q.0 = frame.after p q.0 cur d (grind only (kw)) in
+    elim kw [
+      | inl test ↦
+          let res = group 59 q.0 ready (λ x r lower. evaluate x r (grind only (lower, (d.3 refl).0))) in
+          (res.0, res.1, 297, (q.0, q.1, inl (test, refl, res.2)), res.3, frame.compose p q.0 res.0 d res.4)
+      | inr fallback ↦
+          let res = token.expect cap 59 q.0 ready.0 in
+          (res.0, res.1, 298, (q.0, q.1, inr (fallback, refl, res.2)), λ _ h. absurd h,
+              frame.compose p q.0 res.0 d res.3)
+    ]
+
+read : (g : Mark) (a p : Parser) → Open g a p → Inputs a → Label p → Next g p.token.start a
+read g a p pre _ (b, Err e, k, bad, children, d) =
+    inl (rejected selection a b e (frame.compose a p b pre.1 d)
+        (node (clause-error {k = k} (project pre.0) bad)
+            (λ goal h. elim h [ | inl eq ↦ rw eq pre.0 | inr dep ↦ children goal dep ])))
+read g a p pre evaluate (q, Ok _, k, hit, children, d) =
+    let run : Run (clause g (mark p) k a q) =
+        node (clause-start (project pre.0) refl hit)
+            (λ goal h. elim h [ | inl eq ↦ rw eq pre.0 | inr dep ↦ children goal dep ]) in
+    let left = frame.compose a p q pre.1 d in
+    items (suc (length q.source.now)) g (mark p) k a q
+        (run, left, frame.after p q pre.2 d (grind only (pre.2.1))) evaluate (grind only (pre.2.1))
+
+finish : (g : Mark) (a p : Parser) → Open g a p → ¬ (More p) →
+    token.Answer cap (Expect 20) p → Body selection a
+finish g a p pre stop (b, Err e, bad, d) =
+    rejected selection a b e (frame.compose a p b pre.1 d)
+        (node (case-close {x = b} (project pre.0) stop bad refl) (λ _ eq. rw eq pre.0))
+finish g a p pre stop (x, Ok _, hit, d) =
+    let left = frame.wrap cap 270 a x g (frame.compose a p x pre.1 d) in
+    complete selection a 256 (close g 270 x) (Ok tt) refl left
+        (node (case-close {x = x} (project pre.0) stop hit refl) (λ _ eq. rw eq pre.0))
+
+loop : (n : ℕ) (g : Mark) (a p : Parser) → Open g a p → Inputs a →
+    length p.source.now < p.token.start + n → Body selection a
+loop zero _ _ _ pre _ bound = absurd (grind only (bound, pre.2.0.0.1, pre.2.0.0.2))
+loop (suc n) g a p pre evaluate bound =
+    let k = p.token.kind in
+    let split : ts.StopSwitchClauses k ⊎ ¬ (ts.StopSwitchClauseStatements k) ⊎ ts.StartSwitchClauses k =
+        grind only (bound) in
+    elim split [
+      | inl stop ↦ finish g a p pre (λ h. (lists.clauses p).0 h stop) (token.expect cap 20 p pre.2.0)
+      | inr (inl missing) ↦
+          let bad = (lists.statements p).1 missing in
+          let failed = token.fail cap 1130 p pre.2.0 (grind only (bound)) in
+          rejected selection a p (issue p.token 1130) (frame.compose a p p pre.1 failed)
+              (node (case-invalid (project pre.0) bad refl) (λ _ eq. rw eq pre.0))
+      | inr (inr kw) ↦
+          let d = label p ((lists.label k).0 kw) pre.2 (λ x r lower. evaluate.0 x r (grind only (lower, (pre.1.3 refl).0))) in
+          elim (read g a p pre evaluate d) [
+            | inl result ↦ result
+            | inr next ↦ loop n g a next.0 next.1 evaluate
+                (grind only (bound, next.2, pre.1.0.0, next.1.1.0.0))
+          ]
+    ]
+
+open-cases : (a q x : Parser) → Inputs a → Skip a q → Run (condition q x (Ok tt)) →
+    Ready cap 6 x → Done cap a x (Ok tt) → token.Answer cap (Expect 19) x → Body selection a
+open-cases a q x _ moved checked _ left (b, Err e, bad, d) =
+    rejected selection a b e (frame.compose a x b left d)
+        (node (case-open-error {x = x} (q, moved, project checked) bad) (λ _ eq. rw eq checked))
+open-cases a q x evaluate moved checked cur left (p, Ok _, hit, d) =
+    let strict = consumes x p hit.1 cur.0.0 (grind only (hit.0)) in
+    let ready : Ready cap 7 p = progressed x p cur (d.3 refl).1 strict
+        (grind only ((d.3 refl).0)) d.1 (grind only (strict)) in
+    let run : Run (cases (mark x) a p) =
+        node (case-open {x = x} (q, moved, project checked) refl hit) (λ _ eq. rw eq checked) in
+    loop (suc (length p.source.now)) (mark x) a p (run, frame.compose a x p left d, ready)
+        evaluate (grind only (strict))
+
+begin : (a q : Parser) → Inputs a → Ready cap 6 a → Skip a q → Done cap a q (Ok tt) → Test q → Body selection a
+begin a q _ _ moved pre (b, Err e, bad, d, _) =
+    rejected selection a b e (frame.compose a q b pre d)
+        (node (discriminant-error moved (project bad)) (λ _ eq. rw eq bad))
+begin a q evaluate cur moved pre (x, Ok _, checked, d, _) =
+    let left = frame.compose a q x pre d in
+    let ready : Ready cap 6 x = frame.after a x cur left (grind only (cur.1)) in
+    open-cases a q x evaluate moved checked ready left (token.expect cap 19 x ready.0)
+
+pub total : (a : Parser) → Ready cap 6 a → Inputs a → Body selection a
+total a cur evaluate =
+    let q = skip a in
+    let d = frame.skip cap a q.0 cur.0 q.1 in
+    let ready : Ready cap 6 q.0 = frame.after a q.0 cur d (grind only (cur.1)) in
+    begin a q.0 evaluate cur q.1 d
+        (test q.0 ready (λ x r lower. evaluate.0 x r (grind only ((d.3 refl).0, lower))))

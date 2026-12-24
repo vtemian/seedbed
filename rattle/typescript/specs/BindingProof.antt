@@ -1,0 +1,134 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod BindingProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.BindingRules cap use Binding, ElementStart, Spread, Rename, Destination, hole
+from Rattle.seedbed_typescript.specs.Goals use BindingPart, target, element, selected, items
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, property-name, initialize
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.BindingRules cap as sigs
+use Rattle.seedbed_typescript.specs.PatternProof cap as pat
+use Rattle.seedbed_typescript.specs.CommaProof as comma
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+abbrev Target : Clause
+Target = Call (links.destructure target)
+
+abbrev Renamed : Clause
+Renamed = Then (Token 59) Target
+
+abbrev After : Parser → Clause
+After p mode q b r = (¬ (Rename p q) × b ≡ q × r ≡ Ok tt) ⊎ (Rename p q × Renamed mode q b r)
+
+after : (p : Parser) → Agrees (After p)
+after _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+after _ _ _ _ _ _ (inl x) (inr y) = absurd (x.0 y.0)
+after _ _ _ _ _ _ (inr x) (inl y) = absurd (y.0 x.0)
+after _ a b c r s (inr x) (inr y) =
+    bind {f = Token 59} {g = Target} (token 59) (λ _ _ j _ z h d. h j z d) a b c r s x.1 y.1
+
+abbrev Key : Bool → Clause
+Key true = Target
+Key false = λ mode p. Then (Call property-name) (After p) mode p
+
+key : (array : Bool) → Agrees (Key array)
+key true _ _ c _ s x y = x c s y
+key false a b c r s x y = bind {f = Call property-name} {g = After a} (λ _ _ j _ z h d. h j z d) (after a) a b c r s x y
+
+abbrev Select : Bool → Clause
+Select array mode a b r = (p : Parser) × Spread array a p × Key array mode p b r
+
+select : (array : Bool) → Agrees (Select array)
+select array a b c r s x y =
+    let same = terminal.take {k = 26} {a = a} {b = x.0} {c = y.0} x.1.2 y.1.2 in
+    key array x.0 b c r s x.2 (rw same y.2)
+
+nested : (array mode : Bool) {a x b : Parser} {r : Step} → (d : Destination array a x) →
+    ((h : array ≡ false) → let k = d.1 h in Evidence mode (property-name k.0 k.1 (Ok tt))) →
+    Target mode x b r → Select array mode a b r
+nested true _ {x = x} d _ child = (x, d.0 refl, child)
+nested false _ d name child =
+    let k = d.1 refl in
+    (k.0, k.2.0, next (name refl) (inr (k.3, next k.4 child)))
+
+chosen : (array mode : Bool) {a b : Parser} →
+    Evidence mode (links.destructure (selected array) a b (Ok tt)) → Select array mode a b (Ok tt)
+chosen true true (pat.direct {p} d child) = (p, d, child)
+chosen false true (pat.renamed {p} d name rename colon child) = (p, d, next name (inr (rename, next colon child)))
+chosen false true (pat.short {p} d name keep) = (p, d, next name (inl (keep, refl, refl)))
+chosen array false (node (sigs.nested d _) child) =
+    nested array false d (λ h. child _ (inl (h, refl))) (child _ (inr refl))
+chosen _ false (node (sigs.shorthand {p = p} eq d keep) child) =
+    rw eq (p, d.0, next (child _ refl) (inl (keep, refl, refl)))
+
+abbrev Initialize : Parser → Clause
+Initialize a mode x b r = (y : Parser) × Evidence mode (initialize x y r) × Finish (mark a) 209 y b r
+
+init : (a : Parser) → Agrees (Initialize a)
+init a _ b c r s x y =
+    body.finish (mark a) 209 {x = x.0} {y = y.0} {b = b} {c = c} {r = r} {s = s} x.2 y.2 (x.1 y.0 s y.1)
+
+abbrev Plan : Bool → Clause
+Plan array mode a b r =
+    (¬ (ElementStart array a.token.kind) × b ≡ a × r ≡ Err (issue a.token (cond array 1181 1180))) ⊎
+    (array ≡ true × a.token.kind ≡ 28 × b ≡ hole a × r ≡ Ok tt) ⊎
+    Then (Select array) (Initialize a) mode a b r
+
+abbrev Started : Bool → Parser → Type 0
+Started array a = ElementStart array a.token.kind × ¬ (array ≡ true × a.token.kind ≡ 28)
+
+start : {array mode : Bool} {a b : Parser} {r : Step} →
+    Then (Select array) (Initialize a) mode a b r → Started array a
+start (stop d) = (d.1.0, d.1.1)
+start (next d _) = (d.1.0, d.1.1)
+
+agree : (array : Bool) → Agrees (Plan array)
+agree _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+agree _ _ _ _ _ _ (inl x) (inr (inl y)) = absurd (grind only (x.0, y.0, y.1))
+agree _ _ _ _ _ _ (inr (inl x)) (inl y) = absurd (grind only (x.0, x.1, y.0))
+agree _ _ _ _ _ _ (inr (inl x)) (inr (inl y)) = grind only (x, y)
+agree _ _ _ _ _ _ (inl x) (inr (inr y)) = absurd (x.0 (start y).0)
+agree _ _ _ _ _ _ (inr (inr x)) (inl y) = absurd (y.0 (start x).0)
+agree _ _ _ _ _ _ (inr (inl x)) (inr (inr y)) = absurd ((start y).1 (x.0, x.1))
+agree _ _ _ _ _ _ (inr (inr x)) (inr (inl y)) = absurd ((start x).1 (y.0, y.1))
+agree array a b c r s (inr (inr x)) (inr (inr y)) =
+    bind {f = Select array} {g = Initialize a} (select array) (init a) a b c r s x y
+
+plan : (mode : Bool) {array : Bool} {a b : Parser} {r : Step} → (d : Binding (element array) a b r) →
+    ((g : Goal) → Needs (links.destructure (element array) a b r) d g → Evidence mode g) → Plan array mode a b r
+plan _ (sigs.invalid-element h e) _ = inl (h, e.0, grind only (e.1))
+plan _ (sigs.omitted arr k eq) _ = inr (inl (arr, k, eq, refl))
+plan _ (sigs.key-error {p = p} eq d _) child = rw eq (inr (inr (stop (p, d, stop (child _ refl)))))
+plan _ (sigs.colon-error {p = p} eq d rename err) child =
+    rw eq (inr (inr (stop (p, d.0, next (child _ refl) (inr (rename, stop err))))))
+plan mode {array} (sigs.nested-error d _) child =
+    inr (inr (stop (nested array mode d (λ h. child _ (inl (h, refl))) (child _ (inr refl)))))
+plan mode {array} (sigs.initializer-error {b = b} _ _) child =
+    inr (inr (next (chosen array mode (child _ (inl refl))) (b, child _ (inr refl), refl)))
+plan mode {array} (sigs.initialized {y = y} _ _ eq) child =
+    inr (inr (next (chosen array mode (child _ (inl refl))) (y, child _ (inr refl), eq)))
+
+pub destructure : (part : BindingPart) (a b : Parser) (r : Step) → Advance (links.destructure part a b r)
+destructure items _ _ _ (sigs.opened h lt step eq) _ _ = λ _ _ tail. pat.begin h lt step eq tail
+destructure items _ _ _ (sigs.another _ h _ sep lt) child _ = λ b r tail.
+    child _ (inl refl) b r (comma.next h (child _ (inr refl)) sep lt tail)
+destructure target _ _ _ (sigs.simple h d) _ _ = pat.determined (pat.simple h d)
+destructure target _ _ _ (sigs.depth-error h ge d) _ _ = pat.determined (pat.full h ge d)
+destructure target _ _ _ (sigs.stopped _ h end) child _ = pat.determined (child _ refl _ _ (comma.stop h end))
+destructure target _ _ _ (sigs.last-item _ h _ sep end) child _ =
+    pat.determined (child _ (inl refl) _ _ (comma.last h (child _ (inr refl)) sep end))
+destructure target _ _ _ (sigs.stalled-item _ h _ sep le e) child _ =
+    pat.determined (child _ (inl refl) _ _ (comma.stuck h (child _ (inr refl)) sep le e))
+destructure target _ _ _ (sigs.item-error _ h _) child _ =
+    pat.determined (child _ (inl refl) _ _ (comma.fail h (child _ (inr refl))))
+destructure (selected true) _ _ _ (sigs.nested d _) child _ = pat.direct (d.0 refl) (child _ (inr refl))
+destructure (selected false) _ _ _ (sigs.nested d _) child _ =
+    let k = d.1 refl in
+    pat.renamed k.2.0 (child _ (inl (refl, refl))) k.3 k.4 (child _ (inr refl))
+destructure (selected _) _ _ _ (sigs.shorthand eq d keep) child _ = rw eq (pat.short d.0 (child _ refl) keep)
+destructure (element array) a b r d child _ = λ c s run.
+    elim run [ | node y other ↦ agree array a b c r s (plan true d child) (plan false y other) ]

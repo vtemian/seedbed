@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌&&◌, ◌≡◌, ◌⊎◌
+mod ChainGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.AccessName use success
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, take, finish
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, Skip
+from Rattle.seedbed_typescript.specs.Goals use chain, type-arguments, probe, template
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Growth, All, Grows, Across, identity, compose
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use group
+from Rattle.seedbed_typescript.specs.PrimaryGrowth enabled use primary, ident, items
+use Rattle.seedbed_typescript.specs.TailRules as t
+use Rattle.seedbed_typescript.specs.ChainRules as s
+
+choice : (k h applied : Bool) (a b : Parser) →
+    Growth (cond k (type-arguments a b (Ok tt)) (probe h a b (Ok applied))) → Grows a b
+choice true _ _ _ _ d = d
+choice false _ _ _ _ d = d
+
+angles : (cap : ℕ) (h applied : Bool) (a p : Parser) → Growth (t.TypeCall cap h applied a p) → Grows a p
+angles _ h applied a p = choice (h && eqb a.token.kind 30) h applied a p
+
+tail : {cap : ℕ} {m : Mark} {ctor h opt deco : Bool} {a b : Parser} {more : Bool} →
+    (d : t.Tail cap m ctor h opt deco a b (Ok more)) → All (t.TailCalls cap d) → Across m a b
+tail {cap} {m} {h = h} {a = a} {b} (t.tagged {p} {args = v} _ _ d) next = λ xs start pre.
+    let args = angles cap h v a p (next (t.TypeCall cap h v a p) (inl refl)) in
+    let body = next (template true p d.1 (Ok tt)) (inr refl) in
+    finish m 216 d.1 b start (compose (compose pre args) body) d.3
+tail {cap} {m} {h = h} {a = a} {b} (t.new-index {p} _ _ _ _ end) next = λ xs start pre.
+    let args = angles cap h true a p (next (t.TypeCall cap h true a p) refl) in
+    finish m 234 p b start (compose pre args) end
+tail {cap} {h = h} {a = a} {b} (t.constructor {p} {args = v} _ _ _ _ _ _ absent d) next = λ xs start pre.
+    let args = angles cap h v a p (next (t.TypeCall cap h v a p) (inl refl)) in
+    let cases : (p.token.kind ≡ 21) ⊎ ¬ (p.token.kind ≡ 21) = grind in
+    elim cases [
+      | inl k ↦ compose (compose pre args) (items (d k).1 (λ g n. next g (inr (k, n))))
+      | inr k ↦ rw (absent k).0 (compose pre args)
+    ]
+tail {cap} {m} {h = h} {a = a} {b} (t.call {p} {args = v} _ _ _ d) next = λ xs start pre.
+    let args = angles cap h v a p (next (t.TypeCall cap h v a p) (inl refl)) in
+    let body = items d.2 (λ g n. next g (inr n)) in
+    finish m 214 d.1 b start (compose (compose pre args) body) d.3
+tail {cap} {m} {h = h} {a = a} {b} (t.instantiate {p} _ _ _ _ _ _ end) next = λ xs start pre.
+    let args = angles cap h true a p (next (t.TypeCall cap h true a p) refl) in
+    finish m 234 p b start (compose pre args) end
+tail {cap} {h = h} {a = a} {b} (t.stop {args = v} _ _ _ _ _) next = λ xs start pre.
+    compose pre (angles cap h v a b (next (t.TypeCall cap h v a b) refl))
+
+dot : (opt : Bool) (q x : Parser) → (opt ≡ false → Skip q x) → (opt ≡ true → x ≡ q) → Grows q x
+dot false q x d _ = skip q x (d refl)
+dot true _ _ _ d = rw (d refl) identity
+
+suffix : {cap : ℕ} {m : Mark} {ctor h deco : Bool} {p b : Parser} →
+    (d : s.Suffix cap m ctor h deco p b (Ok tt)) → All (s.SuffixCalls cap d) → Across m p b
+suffix {m = m} {p = p} {b} (s.property {opt} {q} {x} {y} d _ l r id end) _ = λ xs start pre.
+    let lead = compose pre (take 29 p q d.2) in
+    finish m 212 y b start (compose lead (compose (dot opt q x l r) (ident x y (success {lo = m.first} {opt = opt} {a = x} {b = y} id)))) end
+suffix {m = m} {p = p} {b} (s.index {q = q} {x} {y} d l _ body end) next = λ xs start pre.
+    let lead = compose pre (take 29 p q d.2) in
+    finish m 213 y b start (compose lead (compose (skip q x l.2) (group body next))) end
+suffix {m = m} {p = p} {b} (s.non-null {q} {x} d _ l end) _ = λ xs start pre.
+    finish m 236 x b start (compose (compose pre (take 29 p q d.2)) (skip q x l)) end
+suffix {p = p} (s.continued {q = q} d u) next = λ xs start pre.
+    tail u next xs start (compose pre (take 29 p q d.0.2))
+
+heritage : (h : Bool) (a x b : Parser) → Grows a x → b ≡ cond h (close (mark a) 234 x) x → Grows a b
+heritage false _ _ _ pre eq = rw eq pre
+heritage true a x b pre eq = root {a = a} {b = x} {k = 234} pre eq
+
+steps : {cap : ℕ} {ctor h deco : Bool} {a : Parser} {full : Bool} {b : Parser} →
+    (d : s.Chain cap ctor h deco a full b (Ok tt)) → All (s.ChainCalls cap d) → Grows a b
+steps {deco = deco} (s.begin d _ _ _ _) next = primary deco d next
+steps {a = a} (s.more pre d _) next = suffix d (λ g n. next g (inr n)) (track a) refl (steps pre (λ g n. next g (inl n)))
+steps {h = h} {a = a} {b = b} (s.done {p} {q} {x} pre test d eq) next =
+    let lead = compose (steps pre (λ g n. next g (inl n))) (take 29 p q test.0.2) in
+    heritage h a x b (tail d (λ g n. next g (inr n)) (track a) refl lead) eq
+
+pub member : {cap : ℕ} {ctor h deco : Bool} {a b : Parser} {r : Step} → GoalStep cap (chain ctor h deco a b r)
+member {r = Err _} _ _ = tt
+member {r = Ok _} d next = steps d next

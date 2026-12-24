@@ -1,0 +1,228 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Result-err-con as failure, Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use Usize-max, UScalarTy-Usize-con, U8-of_nat
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add, Usize-add_spec
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use Bool, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-add
+from ml.Base.NatLaws use Nat-add_native, ble_of_le
+from ml.Init.Prelude use Option as Maybe, Option-none-con, Option-some-con, Nat-le_of_ble-eq_true, Unit-unit
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two, closed-fea9af04348d as brace
+from ml.SeedbedPython.FunsPart023 use operator, lex-operator, lex_colon, lex_exclamation, byte_at, seedbed_python-lexer-emit as emit,
+    lex-operator-proof_1, lex-operator-proof_2, seedbed_python-lexer-open as opening, lex_closing_bracket, lex_closing_brace
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, Lexer, Lexer-coded, TokenKind, LexError-unexpected_byte-con,
+    TokenKind-lpar-con as lpar, TokenKind-rpar-con as rpar, TokenKind-lsqb-con as lsqb,
+    TokenKind-rsqb-con as rsqb, TokenKind-lbrace-con as lbrace
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.OperatorTail as tail
+use Rattle.seedbed_python.specs.Exclamation as bang
+use Rattle.seedbed_python.specs.Colon as colon
+use Rattle.seedbed_python.specs.Brackets as stack
+from Rattle.seedbed_python.specs.FieldClose use Bracket, Brace
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.ByteCases use Equal, ext
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, ByteAt, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.Dispatch use Op, write
+from Rattle.seedbed_python.specs.Emission use Emit
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.SymbolTable use Operator
+from Rattle.seedbed_python.specs.TextCheck use Native
+from Rattle.seedbed_python.specs.TokenWrite use written, room, Stable
+from Rattle.seedbed_python.specs.Trace use OnReturn, exact, unique, split
+from RattleGenerated.Prelude use List, Ok, Err, Some, None, cond, eqb, ◌||◌, length, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev reserved : ℕ → Bool
+reserved n = eqb n 40 || eqb n 91 || eqb n 123 || eqb n 41 || eqb n 93 || eqb n 125 || eqb n 58 || eqb n 33
+
+abbrev pub Gate : ℕ → ℕ → Type 0
+Gate n levels = ((n ≡ 58) ⊎ (n ≡ 125)) → levels ≡ 0
+
+abbrev sum : Count → Count → (Count → Op) → Op
+sum i j k = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} i j) k
+
+pub plus : (i j : Count) → count i + count j ≤ 18446744073709551615 →
+    Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} i j) (count i + count j)
+plus i j small =
+    let n = Nat-add (count i) (count j) in
+    let eq : n ≡ count i + count j = grind only (Nat-add_native (count i) (count j)) in
+    let bound : n ≤ Usize-max = grind only (small, max64, eq) in
+    let p = complete index_code (UScalar-add {ty = UScalarTy-Usize-con} i j)
+        (λ v. Eqᵖ ℕ (count v) n) (Usize-add_spec i j (Nat-le_of_ble-eq_true n Usize-max (ble_of_le bound))) in
+    (p.0, p.1, sym eq ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count p.0) n p.2))
+
+abbrev Result : Type 0
+Result = Maybe (TokenKind × Count)
+
+abbrev output : Lexer → Result → Op
+output s o = elim o [
+  | Option-none-con ↦ returned ⦃cα = code⦄ (failure (LexError-unexpected_byte-con s.pos), s)
+  | Option-some-con x ↦ sum s.pos x.1 (λ j. write (emit s x.0 j))
+]
+
+abbrev inspect : Lexer → Byte → Byte → Byte → Op
+inspect s a b c = bind ⦃cα = tail.code⦄ ⦃cβ = code⦄ (operator a b c) (output s)
+
+abbrev read : Bytes → Count → (Byte → Op) → Op
+read src i k = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (byte_at src i) k
+
+abbrev third : Bytes → Lexer → Byte → Byte → Op
+third src s a b = sum s.pos two (λ j. read src j (inspect s a b))
+
+abbrev ordinary : Bytes → Lexer → Byte → Op
+ordinary src s a = sum s.pos one (λ j. read src j (third src s a))
+
+abbrev par : Byte
+par = U8-of_nat 41 lex-operator-proof_1
+
+abbrev square : Byte
+square = U8-of_nat 93 lex-operator-proof_2
+
+abbrev scan : Bytes → Lexer → Byte → Op
+scan src s a =
+    let n = byte a in
+    cond (eqb n 40) (opening s lpar par)
+    (cond (eqb n 91) (opening s lsqb square)
+    (cond (eqb n 123) (opening s lbrace brace)
+    (cond (eqb n 41) (lex_closing_bracket s rpar par)
+    (cond (eqb n 93) (lex_closing_bracket s rsqb square)
+    (cond (eqb n 125) (lex_closing_brace s)
+    (cond (eqb n 58) (write (lex_colon src s))
+    (cond (eqb n 33) (lex_exclamation src s) (ordinary src s a))))))))
+
+abbrev pub Selection : Bytes → Lexer → Type 0
+Selection src s = lex-operator src s ≡ bind ⦃cα = byte_code⦄ ⦃cβ = code⦄
+    (Slice-index_usize ⦃cα = byte_code⦄ src s.pos) (scan src s)
+
+pub select : (src : Bytes) (s : Lexer) (k : Byte → Op) →
+    lex-operator src s ≡ bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src s.pos) k →
+    Equal k (scan src s) → Selection src s
+select src s k eq cases =
+    eq ∙ ap (bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src s.pos)) (ext k (scan src s) cases)
+
+abbrev After : State → State → Native → tail.Answer → Type 0
+After old new r None = (new ≡ old) × (r ≡ Err (rt.error-LexError.UnexpectedByte old.pos))
+After old new r (Some x) = (x.1 ≤ 3) × Emit old new x.0 (old.pos + x.1) × (r ≡ Ok tt)
+
+finish : (old new : State) (r : Native) (s : Lexer) (o : Result) → old ≡ project.lexer-Lexer s →
+    old.pos + 3 ≤ 18446744073709551615 → After old new r (tail.view o) → OnReturn code view (output s o) (r, new)
+unfolding Emit
+finish old new r s Option-none-con state _ h z path =
+    (λ j. ((h.1 ∙ (λ t. Err (rt.error-LexError.UnexpectedByte (state t).pos))) j, (h.0 ∙ state) j)) ∙
+        ap view (unique code (failure (LexError-unexpected_byte-con s.pos), s) z path)
+finish old new r s (Option-some-con x) state small h z path =
+    let pos = ap (λ (a : State). a.pos) state in
+    let a = plus s.pos x.1 (grind only (pos, small, h.0)) in
+    let op = emit s x.0 a.0 in
+    let eq = advance index_code code _ a.0 (λ j. write (emit s x.0 j)) a.1 in
+    written op s old new r state h.2 (room s x.0 a.0)
+        (λ ok. exact Lexer-coded project.lexer-Lexer op new
+          (h.1 ok s x.0 a.0 state refl (grind only (pos, a.2)))) z (sym eq ∙ path)
+
+abbrev Effect : State → State → Native → tail.Answer → Type 0
+Effect old new r v = (w : tail.Answer) × (v ≡ w) × After old new r w × Stable old new
+
+abbrev Evidence : List ℕ → State → State → Native → ℕ → Type 0
+Evidence xs old new r a = (b : ℕ) × (c : ℕ) × ByteAt xs (old.pos + 1) b × ByteAt xs (old.pos + 2) c ×
+    (v : tail.Answer) × Operator a b c v × Effect old new r v
+
+abbrev pub Checked : List ℕ → State → State → Native → Type 0
+Checked xs old new r = ((n : ℕ) → get_elem? xs old.pos ≡ Some n → Gate n old.context_levels → Stable old new) ×
+    ((src : Bytes) (s : Lexer) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+        OnReturn code view (lex-operator src s) (r, new))
+
+abbrev Push : State → State → Native → ℕ → Type 0
+Push old new r n = ((n ≡ 40) × stack.Open old new rt.Lpar 41 r) ⊎
+    (((n ≡ 91) × stack.Open old new rt.Lsqb 93 r) ⊎ ((n ≡ 123) × stack.Open old new rt.Lbrace 125 r))
+
+abbrev Pop : State → State → Native → ℕ → Type 0
+Pop old new r n = ((n ≡ 41) × Bracket old new rt.Rpar 41 r) ⊎
+    (((n ≡ 93) × Bracket old new rt.Rsqb 93 r) ⊎ ((n ≡ 125) × Brace old new r))
+
+abbrev Cases : List ℕ → State → State → Native → ℕ → Type 0
+Cases xs old new r n = (Push old new r n ⊎ Pop old new r n) ⊎
+    (((n ≡ 58) × colon.Checked xs old new × (r ≡ Ok tt)) ⊎
+    (((n ≡ 33) × bang.Checked xs old new r) ⊎ ((reserved n ≡ false) × Evidence xs old new r n)))
+
+abbrev Branch : List ℕ → State → State → Native → ℕ → Type 0
+Branch xs old new r n = (Gate n old.context_levels → Stable old new) × ((src : Bytes) (s : Lexer) (x : Byte) →
+    xs ≡ source src → old ≡ project.lexer-Lexer s → n ≡ byte x → OnReturn code view (scan src s x) (r, new))
+
+delim : (xs : List ℕ) (old new : State) (r : Native) (n : ℕ) (f : Lexer → TokenKind → Byte → Op)
+    (k : TokenKind) (b : Byte) → old.pos + 3 ≤ 18446744073709551615 →
+    stack.Checked f old new (project.token-TokenKind k) (byte b) r →
+    ((src : Bytes) (s : Lexer) (x : Byte) → n ≡ byte x → scan src s x ≡ f s k b) → Branch xs old new r n
+delim xs old new r n f k b small h eq =
+    (λ _. h.0, λ src s x same state first z path.
+        h.1 (grind only small) s k b state refl refl z (sym (eq src s x first) ∙ path))
+
+branch : (xs : List ℕ) (old new : State) (r : Native) (n : ℕ) →
+    old.pos < length xs → old.pos + 3 ≤ 18446744073709551615 → Cases xs old new r n → Branch xs old new r n
+unfolding ByteAt
+branch xs old new r n inside small (inl (inl (inl hit))) =
+    delim xs old new r n opening lpar par small hit.1 (λ src s x eq. grind only (hit.0, eq))
+branch xs old new r n inside small (inl (inl (inr (inl hit)))) =
+    delim xs old new r n opening lsqb square small hit.1 (λ src s x eq. grind only (hit.0, eq))
+branch xs old new r n inside small (inl (inl (inr (inr hit)))) =
+    delim xs old new r n opening lbrace brace small hit.1 (λ src s x eq. grind only (hit.0, eq))
+branch xs old new r n inside small (inl (inr (inl hit))) =
+    delim xs old new r n lex_closing_bracket rpar par small hit.1 (λ src s x eq. grind only (hit.0, eq))
+branch xs old new r n inside small (inl (inr (inr (inl hit)))) =
+    delim xs old new r n lex_closing_bracket rsqb square small hit.1 (λ src s x eq. grind only (hit.0, eq))
+branch xs old new r n inside small (inl (inr (inr (inr hit)))) =
+    (λ gate. hit.1.0 (gate (inr hit.0)), λ src s x same state first z path.
+      let eq : scan src s x ≡ lex_closing_brace s = grind only (hit.0, first) in
+      hit.1.1 (grind only small) s state z (sym eq ∙ path))
+branch xs old new r n inside small (inr (inl hit)) =
+    (λ gate. hit.1.0 (gate (inl hit.0)), λ src s x same state first z path.
+      let eq : scan src s x ≡ write (lex_colon src s) = grind only (hit.0, first) in
+      let a = split Lexer-coded code (lex_colon src s) (λ t. returned ⦃cα = code⦄ (success Unit-unit, t))
+          z (sym eq ∙ path) in
+      let out = hit.1.1 inside src s same state a.0 a.1 in
+      (λ i. (hit.2 i, out i)) ∙ ap view (unique code (success Unit-unit, a.0) z a.2))
+branch xs old new r n inside small (inr (inr (inl hit))) =
+    (λ _. hit.1.0, λ src s x same state first z path.
+      let eq : scan src s x ≡ lex_exclamation src s = grind only (hit.0, first) in
+      hit.1.1 inside src s same state z (sym eq ∙ path))
+branch xs old new r n inside small (inr (inr (inr rest))) =
+    let h = rest.1 in
+    (λ _. h.6.3, λ src s x same state first z path.
+      let pos = ap (λ (a : State). a.pos) state in
+      let start : scan src s x ≡ ordinary src s x = grind only (rest.0, first) in
+      let j = plus s.pos one (grind only (small, pos)) in
+      let b = h.2 src j.0 same (grind only (pos, j.2)) in
+      let k = plus s.pos two (grind only (small, pos)) in
+      let c = h.3 src k.0 same (grind only (pos, k.2)) in
+      let o = h.5 x b.0 c.0 first b.2 c.2 in
+      let eq = start ∙ advance index_code code _ j.0 (λ q. read src q (third src s x)) j.1 ∙
+          advance byte_code code _ b.0 (third src s x) b.1 ∙
+          advance index_code code _ k.0 (λ q. read src q (inspect s x b.0)) k.1 ∙
+          advance byte_code code _ c.0 (inspect s x b.0) c.1 ∙ advance tail.code code _ o.0 (output s) o.1 in
+      finish old new r s o.0 state small (subst (After old new r) (sym h.6.1 ∙ o.2) h.6.2) z (sym eq ∙ path))
+
+pub operator_scan : (xs : List ℕ) (old new : State) (r : Native) (n : ℕ) →
+    old.pos < length xs → get_elem? xs old.pos ≡ Some n → old.pos + 3 ≤ 18446744073709551615 →
+    ((src : Bytes) (s : Lexer) → Selection src s) × Cases xs old new r n → Checked xs old new r
+operator_scan xs old new r n inside found small facts =
+    let h = branch xs old new r n inside small facts.1 in
+    (λ i at gate. h.0 (subst (λ j. Gate j old.context_levels) (grind only (at, found)) gate),
+     λ src s same state z path.
+      let pos = ap (λ (a : State). a.pos) state in
+      let bytes = same ∙ raw src in
+      let a = item byte_code byte src s.pos (grind only (inside, pos, ap length bytes)) in
+      let first : n ≡ byte a.0 = grind only (found, bytes, pos, a.2) in
+      let eq = facts.0 src s ∙ advance byte_code code _ a.0 (scan src s) a.1 in
+      h.1 src s a.0 same state first z (sym eq ∙ path))

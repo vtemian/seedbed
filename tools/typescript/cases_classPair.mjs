@@ -1,0 +1,17 @@
+export const classPairCases = [
+  ['class_member_check.prototype', 2699, 'class C { static prototype: number; }', 'prototype',
+    'class C { prototype: number; }'],
+  ['class_member_check.prototype', 2699, 'const C = class { static ["proto\\x74ype"] = 1; };',
+    '["proto\\x74ype"]', 'const C = class { static ["name"] = 1; };'],
+  ['class_member_check.prototype', 2699, 'class C { static "prototype"() {} }', '"prototype"',
+    'declare class C { static "prototype": number; }'],
+  ['class_member_check.accessor_abstract', 2676,
+    'abstract class C { abstract get x(): number; set x(v: number) {} }', [[32, 33], [49, 50]],
+    'abstract class C { abstract get x(): number; abstract set x(v: number); }'],
+  ['class_member_check.accessor_visibility', 2808,
+    'class C { static set x(v) {} protected static get x() { return 1; } }', [[21, 22], [50, 51]],
+    'class C { protected static set x(v) {} static get x() { return 1; } }'],
+  ['class_member_check.accessor_visibility', 2808,
+    'class C { private get x() { return 1; } protected set x(v) {} }', [[22, 23], [54, 55]],
+    'class C { protected get x() { return 1; } private set x(v) {} }'],
+]

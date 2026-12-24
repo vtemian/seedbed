@@ -1,0 +1,61 @@
+from Prim.Native.Nat use suc, zero
+from Rattle.seedbed_python.specs.Lines use
+    Blank, BlankPrefix, GapByte, ReadsBlanks, between_tokens, skip_blank, starts_gap
+from Rattle.seedbed_python.types use error-LexError as LexError
+from RattleGenerated.Prelude use
+    Err, List, Ok, Result, false, inl, inr, length, refl, true, ℕ, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or
+
+mod _ (s : List ℕ) where
+  pub gap_byte_mono : (lo hi start stop j : ℕ) → start ≤ lo → hi ≤ stop →
+      GapByte s lo hi j → GapByte s start stop j
+  gap_byte_mono lo hi start stop j left right (inl space) = inl space
+  gap_byte_mono lo hi start stop j left right (inr (k, end, lower, a, b, upper, join)) =
+      inr (k, end, grind only (left, lower), a, b, grind only (upper, right), join)
+
+  pub blank_trans : (start mid stop : ℕ) → start ≤ mid → mid ≤ stop →
+      Blank s start mid → Blank s mid stop → Blank s start stop
+  blank_trans start mid stop lower upper first last j a b =
+      let part : (j < mid) ⊎ (mid ≤ j) = grind in
+      elim part [
+        | inl lt ↦ gap_byte_mono start mid start stop j grind upper (first j a lt)
+        | inr ge ↦ gap_byte_mono mid stop start stop j lower grind (last j ge b)
+      ]
+
+  pub blank_step : (i j : ℕ) → starts_gap (get_or s i 0) ≡ true → skip_blank s i ≡ Ok j → Blank s i j
+  blank_step i j gap ok pos lower upper =
+      let cases : (get_or s i 0 ≡ 92) ⊎ ¬ (get_or s i 0 ≡ 92) = grind in
+      elim cases [
+        | inl slash ↦ inr (i, j, grind, lower, upper, grind, grind only (slash, ok))
+        | inr other ↦ inl (grind only (gap, ok, lower, upper, other))
+      ]
+
+mod _ (s : List ℕ) (start i : ℕ) (prefix : BlankPrefix s start i) where
+  pub blanks_stop : starts_gap (get_or s i 0) ≡ false → ReadsBlanks s start (Ok i)
+  unfolding between_tokens
+  blanks_stop stop = prefix.2 (Ok i) done
+    where
+      done : ReadsBlanks s i (Ok i)
+      done zero _ = refl
+      done (suc fuel) _ = grind only stop
+
+  mod _ (inside : i < length s) (gap : starts_gap (get_or s i 0) ≡ true) where
+    pub blanks_error : (e : LexError) → skip_blank s i ≡ Err e → ReadsBlanks s start (Err e)
+    unfolding between_tokens
+    blanks_error e err = prefix.2 (Err e) done
+      where
+        done : ReadsBlanks s i (Err e)
+        done zero enough = absurd (grind only (inside, enough))
+        done (suc fuel) _ = grind only (gap, err)
+
+    pub blanks_next : (j : ℕ) → i < j → j ≤ length s → skip_blank s i ≡ Ok j → BlankPrefix s start j
+    unfolding between_tokens
+    blanks_next j progress fits ok =
+        (grind only (prefix.0, progress), λ _. fits, λ r rest. prefix.2 r (done r rest),
+          blank_trans s start i j prefix.0 (grind only progress) prefix.3 (blank_step s i j gap ok))
+      where
+        done : (r : Result ℕ LexError) → ReadsBlanks s j r → ReadsBlanks s i r
+        done r rest zero enough = absurd (grind only (inside, enough))
+        done r rest (suc fuel) enough =
+            let next = rest fuel (grind only (progress, enough)) in
+            grind only (gap, ok, next)

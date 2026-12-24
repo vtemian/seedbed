@@ -1,0 +1,156 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Base.Data use true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart023 use lex-text, closes, opens_field, closes_spec, lex-string-end, open-field, close-field,
+    scan-text, middle_kind, seedbed_python-lexer-emit as emit
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, Lexer, Lexer-coded, Interpolation,
+    Interpolation-format-con as format, Interpolation-Template-con as template, TokenKind, TokenKind-coded,
+    TokenKind-fstring_middle-con as fs, TokenKind-tstring_middle-con as ts, LexError, LexError-unexpected_byte-con as unexpected,
+    seedbed_python-lexer-interpolated_string-Context as Context
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Blanks as blanks
+use Rattle.seedbed_python.specs.Lookahead as probe
+from Rattle.seedbed_python.specs.Brackets use bad, failed
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dispatch use Op, write
+from Rattle.seedbed_python.specs.Emission use Emit
+from Rattle.seedbed_python.specs.FieldChange use Enter, Leave
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.LexerTry use check, proceed, reject
+from Rattle.seedbed_python.specs.NumberTry use c
+from Rattle.seedbed_python.specs.Projection use lexer-Lexer as state, lexer-interpolated_string-Interpolation as mode,
+    token-TokenKind as tag, lexer-interpolated_string-Context as context
+from Rattle.seedbed_python.specs.QuoteEnd use End
+from Rattle.seedbed_python.specs.QuoteStart use State, Mode
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TextCheck use Native
+from Rattle.seedbed_python.specs.TextScan use Scan
+from Rattle.seedbed_python.specs.TextStops use Item, Closing, Opening, Ending, closing, opening, ending
+from Rattle.seedbed_python.specs.TokenChoice use decide, resolve
+from Rattle.seedbed_python.specs.TokenWrite use written, room
+from Rattle.seedbed_python.specs.Trace use OnReturn, exact
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, Ok, Err, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev kind : Mode → rt.token-TokenKind
+kind rt.lexer-interpolated_string-Interpolation.Format = rt.FstringMiddle
+kind rt.lexer-interpolated_string-Interpolation.Template = rt.TstringMiddle
+
+token : (m : Interpolation) → Returns TokenKind-coded tag (middle_kind m) (kind (mode m))
+token format = (fs, refl, refl)
+token template = (ts, refl, refl)
+
+abbrev send : Lexer → Count → TokenKind → Op
+send s j k = write (emit s k j)
+
+abbrev save : Lexer → Context → Count → Op
+save s x j = bind ⦃cα = TokenKind-coded⦄ ⦃cβ = code⦄ (middle_kind x.interpolation) (send s j)
+
+abbrev finish : Lexer → Context → Count → Op
+finish s x j = ite (Nat-Leᵖ (count j) (count s.pos)) ⦃h = Nat-dec_le (count j) (count s.pos)⦄
+    (bad s (unexpected s.pos)) (save s x j)
+
+abbrev read : Bytes → Lexer → Context → Op
+read src s x = bind ⦃cα = c⦄ ⦃cβ = code⦄ (scan-text src s.pos x) (check index_code s (finish s x))
+
+abbrev After : State → State → Item → Native → blanks.Native → Type 0
+After old new a r (Err e) = (new ≡ old) × (r ≡ Err e)
+After old new a r (Ok j) =
+    ((j ≤ old.pos) × (new ≡ old) × (r ≡ Err (rt.UnexpectedByte old.pos))) ⊎
+    ((old.pos < j) × Emit old new (kind a.interpolation) j × (r ≡ Ok tt))
+
+resume : (s : Lexer) (x : Context) (old new : State) (a : Item) (r : Native) (v : Returned Count LexError) →
+    old ≡ state s → a ≡ context x → After old new a r (blanks.view v) →
+    OnReturn code view (check index_code s (finish s x) v) (r, new)
+unfolding Emit
+resume s x old new a r (failure e) st key h =
+    exact code view _ (r, new) ((failure e, s), reject index_code s (finish s x) e, λ i. (h.1 i, (h.0 ∙ st) i))
+resume s x old new a r (success j) st key h = λ z path.
+    let i = count s.pos in
+    let n = count j in
+    let u = Nat-Leᵖ n i in
+    let v = Nat-dec_le n i in
+    let op = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    let stop = bad s (unexpected s.pos) in
+    let eq = proceed index_code s (finish s x) j in
+    elim h [
+    | inl short ↦
+        let hit = eq ∙ ite-eq_left u v ((le n i).2.1 (grind only (st, short.0))) Op op stop (save s x j) in
+        failed s (unexpected s.pos) new r (short.1 ∙ st) (grind only (short.2, st)) z (sym hit ∙ path)
+    | inr ok ↦
+        let k = token x.interpolation in
+        let good = eq ∙ ite-eq_right u v (λ w. absurd (grind only (st, ok.0, (le n i).2.0 w))) Op op stop (save s x j) ∙
+            advance TokenKind-coded code _ k.0 (send s j) k.1 in
+        written (emit s k.0 j) s old new r st ok.2 (room s k.0 j)
+            (λ can. exact Lexer-coded state _ new (ok.1 can s k.0 j st (grind only (key, k.2)) refl))
+            z (sym good ∙ path)
+    ]
+
+mod _ (op : probe.Run) (hit miss : Op) {P : Type 0} (t : probe.Test op P) where
+  take : P → decide code op hit miss ≡ hit
+  take h = resolve code op hit miss t true (λ _. h, λ _. refl)
+
+  pass : ¬ P → decide code op hit miss ≡ miss
+  pass h = resolve code op hit miss t false (grind only h)
+
+abbrev Body : List ℕ → State → State → Item → Native → Type 0
+Body xs old new a r = (v : blanks.Native) × Scan xs old.pos a v ×
+    (w : blanks.Native) × (v ≡ w) × After old new a r w
+
+abbrev Cases : List ℕ → State → State → Item → Native → Type 0
+Cases xs old new a r =
+    (Closing xs old.pos a × End old new a r) ⊎ ((¬ Closing xs old.pos a) ×
+    ((Opening xs old.pos a × Enter old new a r) ⊎ ((¬ Opening xs old.pos a) ×
+    ((Ending xs old.pos a × Leave old new a r) ⊎ ((¬ Ending xs old.pos a) × Body xs old new a r)))))
+
+abbrev pub Lex : List ℕ → State → State → Item → Native → Type 0
+Lex xs old new a r = old.pos + 3 ≤ 18446744073709551615 → (src : Bytes) (s : Lexer) (x : Context) →
+    xs ≡ source src → old ≡ state s → a ≡ context x → OnReturn code view (lex-text src s x) (r, new)
+
+pub lex_text_model : (xs : List ℕ) (old new : State) (a : Item) (r : Native) →
+    Cases xs old new a r → Lex xs old new a r
+lex_text_model xs old new a r h small src s x same st key z path =
+    let pos = ap (λ (s : State). s.pos) st in
+    let room : old.pos + 2 ≤ 18446744073709551615 = grind only small in
+    let stop = closes src s.pos x in
+    let begin = opens_field src s.pos x in
+    let end = closes_spec src s.pos x in
+    let tail = read src s x in
+    let last = decide code end (close-field s x) tail in
+    let next = decide code begin (open-field s x) last in
+    let t = closing src s.pos x xs old.pos same pos room in
+    elim h [
+    | inl close ↦
+        let hit = take stop (lex-string-end s x) next t (grind only (close.0, key)) in
+        close.1 small s x st key z (sym hit ∙ path)
+    | inr more ↦
+        let first = pass stop (lex-string-end s x) next t (grind only (more.0, key)) in
+        let u = opening src s.pos x xs old.pos same pos room in
+        elim more.1 [
+        | inl enter ↦
+            let hit = first ∙ take begin (open-field s x) last u (grind only (enter.0, key)) in
+            enter.1 (grind only small) s x st key z (sym hit ∙ path)
+        | inr skip ↦
+            let second = first ∙ pass begin (open-field s x) last u (grind only (skip.0, key)) in
+            let v = ending src s.pos x xs old.pos same pos room in
+            elim skip.1 [
+            | inl leave ↦
+                let hit = second ∙ take end (close-field s x) tail v (grind only (leave.0, key)) in
+                leave.1 (grind only small) s x st key z (sym hit ∙ path)
+            | inr scan ↦
+                let k = scan.1 in
+                let j = k.1 src s.pos x same pos key in
+                let hit = second ∙ pass end (close-field s x) tail v (grind only (scan.0, key)) ∙
+                    advance c code _ j.0 (check index_code s (finish s x)) j.1 in
+                resume s x old new a r j.0 st key (subst (After old new a r) (sym k.3 ∙ j.2) k.4) z (sym hit ∙ path)
+            ]
+        ]
+    ]

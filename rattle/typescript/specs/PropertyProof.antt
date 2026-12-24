@@ -1,0 +1,153 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, eqb, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod PropertyProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Expect, mark, close
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.ObjectRules cap use Property, Key, Signature, Exit
+from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, node, property-name, method, operand, modifiers, PropertyCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ObjectRules cap as methods
+use Rattle.seedbed_typescript.specs.MemberLook as look
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev Closed : Parser → ℕ → Parser → Parser → Step → Type 0
+Closed a k x = λ b r. Exit a (elim r [ | Ok _ ↦ close (mark a) k x | Err _ ↦ x ]) b r
+
+abbrev Init : Clause
+Init mode p x r =
+    (p.token.kind ≡ 64 → (q : Parser) × Take 64 p q × Evidence mode (operand (record q { no_in = false }) x r)) ×
+    (¬ (p.token.kind ≡ 64) → x ≡ p × r ≡ Ok tt)
+
+init : Agrees Init
+init p _ c _ s l u =
+    let cases : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind in
+    elim cases [
+      | inr h ↦ grind only (l.1 h, u.1 h)
+      | inl h ↦ (l.0 h).2 c s (rw (terminal.take {k = 64} {a = p} (l.0 h).1 (u.0 h).1) (u.0 h).2)
+    ]
+
+abbrev Method : Parser → ℕ → Bool → Bool → Clause
+Method a k async gen mode p b r =
+    (x : Parser) × Evidence mode (method (mark a) k async gen true false p x r) × Exit a x b r
+
+invoke : (a : Parser) (k : ℕ) (async gen : Bool) → Agrees (Method a k async gen)
+invoke _ _ _ _ _ _ _ _ s l u = grind only (l.1 u.0 s u.1, l.2, u.2)
+
+data Field (a : Parser) (short mode : Bool) (p : Parser) : Parser → Step → Type 0 where
+    shorthand : {x b : Parser} {r : Step} → short ≡ true → ¬ (p.token.kind ≡ 59) →
+        Init mode p x r → Closed a 305 x b r → Field a short mode p b r
+    missing : {b : Parser} {e : Diagnostic} → short ≡ false → Expect 59 p b (Err e) → Field a short mode p b (Err e)
+    value : {q x b : Parser} {r : Step} → Expect 59 p q (Ok tt) → Evidence mode (operand (record q { no_in = false }) x r) →
+        Closed a 304 x b r → Field a short mode p b r
+
+field : (a : Parser) (short : Bool) → Agrees (Field a short)
+field _ _ p _ _ r s (shorthand {x} _ _ l h) (shorthand {x = y} _ _ u k) = grind only (init p x y r s l u, h, k)
+field _ _ _ _ _ _ _ (shorthand l _ _ _) (missing u _) = absurd (grind only (l, u))
+field _ _ _ _ _ _ _ (missing u _) (shorthand l _ _ _) = absurd (grind only (l, u))
+field _ _ _ _ _ _ _ (shorthand _ n _ _) (value h _ _) = absurd (n h.0)
+field _ _ _ _ _ _ _ (value h _ _) (shorthand _ n _ _) = absurd (n h.0)
+field _ _ p b c r s (missing _ x) (missing _ y) = terminal.expect 59 p b c r s x y
+field _ _ _ _ _ _ _ (missing _ n) (value h _ _) = absurd (n.0 h.0)
+field _ _ _ _ _ _ _ (value h _ _) (missing _ n) = absurd (n.0 h.0)
+field _ _ p _ _ _ s (value l f h) (value {x = y} u d k) =
+    grind only (f y s (rw (move.skip {a = p} l.1 u.1) d), h, k)
+
+abbrev Choice : Parser → Bool → Bool → Bool → Clause
+Choice a async gen short mode p b r =
+    (Signature gen p × Method a 175 async gen mode p b r) ⊎
+    (¬ (Signature gen p) × Field a short mode p b r)
+
+choice : (a : Parser) (async gen short : Bool) → Agrees (Choice a async gen short)
+choice a f g _ p b c r s (inl x) (inl y) = invoke a 175 f g p b c r s x.1 y.1
+choice _ _ _ _ _ _ _ _ _ (inl x) (inr y) = absurd (y.0 x.0)
+choice _ _ _ _ _ _ _ _ _ (inr x) (inl y) = absurd (x.0 y.0)
+choice a _ _ short p b c r s (inr x) (inr y) = field a short p b c r s x.1 y.1
+
+abbrev Marks : Parser → Bool → Bool → Parser → Clause
+Marks a async gen p mode q b r = (short : Bool) × (y x : Parser) × ((short ≡ true) ↔ ContextName p p.token.kind) ×
+    Take 58 q y × Take 54 y x × Choice a async gen short mode x b r
+
+marks : (a : Parser) (async gen : Bool) (p : Parser) → Agrees (Marks a async gen p)
+marks a async gen _ q b c r s l u =
+    let eq = terminal.take {k = 58} {a = q} l.4 u.4 in
+    let same = terminal.take {k = 54} {a = l.1} {c = u.2} l.5 (rw eq u.5) in
+    choice a async gen l.0 l.2 b c r s l.6 (rw (bit l.3 u.3, same) u.6)
+
+abbrev Name : Parser → Bool → Clause
+Name a async mode p b r = (q : Parser) × (k : ℕ) × Accessor 175 p q k ×
+    ((¬ (k ≡ 175) × Then (Call property-name) (Method a k false false) mode q b r) ⊎
+     (k ≡ 175 × (gen : Bool) × (x : Parser) × Take 42 q x × gen ≡ eqb q.token.kind 42 ×
+        Then (Call property-name) (Marks a async gen x) mode x b r))
+
+name : (a : Parser) (async : Bool) → Agrees (Name a async)
+name a _ p b c r s (q, k, l, inl x) (_, _, u, inl y) =
+    let eq = look.accessor 175 p l u in
+    bind {f = Call property-name} {g = Method a k false false} (λ _ _ j _ z h d. h j z d)
+        (invoke a k false false) q b c r s x.1 (rw (eq.0, eq.1) y.1)
+name _ _ p _ _ _ _ (_, _, l, inl x) (_, _, u, inr y) = absurd (grind only (look.accessor 175 p l u, x.0, y.0))
+name _ _ p _ _ _ _ (_, _, l, inr x) (_, _, u, inl y) = absurd (grind only (look.accessor 175 p l u, x.0, y.0))
+name a async p b c r s (q, _, l, inr x) (_, _, u, inr y) =
+    let same = (look.accessor 175 p l u).0 in
+    let eq : x.1 ≡ y.1 = grind only (same, x.4, y.4) in
+    bind {f = Call property-name} {g = Marks a async x.1 x.2} (λ _ _ j _ z h d. h j z d)
+        (marks a async x.1 x.2) x.2 b c r s x.5 (rw (eq, terminal.take {k = 42} {a = q} {c = y.2} x.3 (rw same y.3)) y.5)
+
+data Plan (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    spread : {p x b : Parser} {r : Step} → a.token.kind ≡ 26 → Skip a p → Evidence mode (operand p x r) →
+        (elim r [ | Ok _ ↦ b ≡ close (mark a) 306 x | Err _ ↦ b ≡ x ]) → Plan mode a b r
+    failed : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 26) →
+        Evidence mode (modifiers false a b (Err e)) → Plan mode a b (Err e)
+    regular : {p b : Parser} {async : Bool} {r : Step} → ¬ (a.token.kind ≡ 26) →
+        Evidence mode (modifiers false a p (Ok async)) → Name a async mode p b r → Plan mode a b r
+
+agree : Agrees Plan
+agree a _ _ _ s (spread _ l f h) (spread {x = y} _ u d k) =
+    grind only (f y s (rw (move.skip {a = a} l u) d), h, k)
+agree _ _ _ _ _ (spread h _ _ _) (failed n _) = absurd (n h)
+agree _ _ _ _ _ (spread h _ _ _) (regular n _ _) = absurd (n h)
+agree _ _ _ _ _ (failed n _) (spread h _ _ _) = absurd (n h)
+agree _ _ _ _ _ (regular n _ _) (spread h _ _ _) = absurd (n h)
+agree _ _ c _ _ (failed _ l) (failed {e = e} _ u) = grind only (l c (Err e) u)
+agree _ _ _ _ _ (failed _ l) (regular {p} {async = f} _ u _) = absurd (grind only (l p (Ok f) u))
+agree _ _ c _ _ (regular _ l _) (failed {e = e} _ u) = absurd (grind only (l c (Err e) u))
+agree a b c r s (regular {p} {async = f} _ l x) (regular {p = q} {async = g} _ u y) =
+    let eq = l q (Ok g) u in
+    let same : f ≡ g = grind only (eq.1) in name a f p b c r s x (rw (eq.0, same) y)
+
+key : (mode : Bool) {a p b : Parser} {async gen short : Bool} {r : Step} → (d : Key a async gen short p) →
+    Evidence mode (modifiers false a d.3.1.1 (Ok async)) → Evidence mode (property-name d.0 d.1 (Ok tt)) →
+    Choice a async gen short mode p b r → Plan mode a b r
+key _ {p = p} {gen = gen} {short} d first second rest =
+    regular d.3.1.0 first (d.3.0, 175, d.3.1.3, inr (refl, gen, d.0, d.3.2, d.3.3,
+        next second (short, d.2, p, d.4, d.6, d.7, rest)))
+
+plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Property a b r) →
+    ((g : Goal) → Need (PropertyCalls d) g → Evidence mode g) → Plan mode a b r
+plan _ (methods.spread h step _ eq) child = spread h step (child _ refl) eq
+plan _ (methods.modifier-error h _) child = failed h (child _ refl)
+plan _ (methods.accessor-error {p} {k = k} d n _) child =
+    regular d.0 (child _ (inl refl)) (p, k, d.3, inl (n, stop (child _ (inr refl))))
+plan _ (methods.accessor {p} {x = x} {k = k} d n _ _ eq) child =
+    regular d.0 (child _ (inl refl))
+        (p, k, d.3, inl (n, next (child _ (inr (inl refl))) (x, child _ (inr (inr refl)), eq)))
+plan _ (methods.name-error {p} {gen = gen} d _) child =
+    regular d.1.0 (child _ (inl refl)) (d.0, 175, d.1.3, inr (refl, gen, p, d.2, d.3, stop (child _ (inr refl))))
+plan mode (methods.method {x = x} d h _ eq) child =
+    key mode d (child _ (inl (inl refl))) (child _ (inl (inr refl))) (inl (h, (x, child _ (inr refl), eq)))
+plan mode (methods.shorthand {x = x} d h t n eq) child =
+    key mode d.1 (child _ (inl (inl refl))) (child _ (inl (inr refl))) (inr (d.2,
+        shorthand {x = x} refl h ((λ k. ((t k).0, (t k).1, child _ (inr (k, refl)))), n) eq))
+plan mode (methods.missing-colon d h) child =
+    key mode d.1 (child _ (inl refl)) (child _ (inr refl)) (inr (d.2, missing refl h))
+plan mode (methods.value d h _ eq) child =
+    key mode d.1 (child _ (inl (inl refl))) (child _ (inl (inr refl))) (inr (d.2, value h (child _ (inr refl)) eq))
+
+pub property : (a b : Parser) (r : Step) → Advance (links.property a b r)
+property a b r d child _ c s (node y other) =
+    agree a b c r s (plan true d child) (plan false y other)

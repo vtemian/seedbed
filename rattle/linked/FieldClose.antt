@@ -1,0 +1,86 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use closed-fea9af04348d as brace
+from ml.SeedbedPython.FunsPart023 use lex_closing_bracket, lex_closing_brace, field_context, close, close-field
+from ml.SeedbedPython.Types use closed-688da6917feb as opt, closed-ea8581e486c2 as code, Lexer, TokenKind,
+    seedbed_python-lexer-interpolated_string-Context as Context, TokenKind-rbrace-con as right,
+    LexError-unmatched_bracket-con as mismatch
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Contexts as top
+from Rattle.seedbed_python.specs.Brackets use Checked, Close, bad, failed
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dispatch use Op
+from Rattle.seedbed_python.specs.FieldChange use Leave
+from Rattle.seedbed_python.specs.FieldContext use Field
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.Projection use lexer-Lexer as state, token-TokenKind as tag
+from Rattle.seedbed_python.specs.TextCheck use Native
+from Rattle.seedbed_python.specs.TokenWrite use Stable
+from Rattle.seedbed_python.specs.Trace use OnReturn
+from RattleGenerated.Prelude use None, Some, Err
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev Kind : Type 0
+Kind = rt.token-TokenKind
+
+abbrev pub Bracket : State → State → Kind → ℕ → Native → Type 0
+Bracket = Checked lex_closing_bracket
+
+abbrev pub Brace : State → State → Native → Type 0
+Brace old new r = (old.context_levels ≡ 0 → Stable old new) ×
+    (old.pos < 18446744073709551615 → (s : Lexer) → old ≡ state s →
+        OnReturn code view (lex_closing_brace s) (r, new))
+
+abbrev Cases : State → State → Kind → ℕ → Native → top.Native → Type 0
+Cases old new t n r None = Close old new t n r
+Cases old new t n r (Some _) = (new ≡ old) × (r ≡ Err (rt.UnmatchedBracket old.pos))
+
+frame : (old new : State) (t : Kind) (n : ℕ) (r : Native) (v : top.Native) →
+    Cases old new t n r v → Stable old new
+frame old new t n r None h = h.0
+frame old new t n r (Some _) h = grind only h.0
+
+abbrev bracket : Lexer → TokenKind → Byte → Maybe Context → Op
+bracket s k y v = elim v [ none ↦ close s k y | some _ ↦ bad s (mismatch s.pos) ]
+
+run : (old new : State) (t : Kind) (n : ℕ) (r : Native) (s : Lexer) (k : TokenKind) (y : Byte) (v : Maybe Context) →
+    old.pos < 18446744073709551615 → old ≡ state s → t ≡ tag k → n ≡ byte y →
+    Cases old new t n r (top.view v) → OnReturn code view (bracket s k y v) (r, new)
+run old new t n r s k y none small st key end h = h.1 small s k y st key end
+run old new t n r s k y (some x) small st key end h =
+    failed s (mismatch s.pos) new r (h.0 ∙ st) (grind only (st, h.1))
+
+pub bracket_model : (old new : State) (t : Kind) (n : ℕ) (r : Native) (v : top.Native) → Field old v →
+    (w : top.Native) × (v ≡ w) × Cases old new t n r w → Bracket old new t n r
+bracket_model old new t n r v f h =
+    (frame old new t n r h.0 h.2, λ small s k y st key end z path.
+      let a = f.1 s st in
+      let eq = advance opt code (field_context s) a.0 (bracket s k y) a.1 in
+      run old new t n r s k y a.0 small st key end
+          (subst (Cases old new t n r) (sym h.1 ∙ a.2) h.2) z (sym eq ∙ path))
+
+abbrev Choice : State → State → Native → top.Native → Type 0
+Choice old new r None = Close old new rt.Rbrace 125 r
+Choice old new r (Some c) = Leave old new c r
+
+abbrev choose : Lexer → Maybe Context → Op
+choose s v = elim v [ none ↦ close s right brace | some x ↦ close-field s x ]
+
+finish : (old new : State) (r : Native) (s : Lexer) (v : Maybe Context) →
+    old.pos < 18446744073709551615 → old ≡ state s → Choice old new r (top.view v) →
+    OnReturn code view (choose s v) (r, new)
+finish old new r s none small st h = h.1 small s right brace st refl refl
+finish old new r s (some x) small st h = h small s x st refl
+
+pub brace_model : (old new : State) (r : Native) (v : top.Native) → Field old v →
+    (w : top.Native) × (v ≡ w) × Choice old new r w → Brace old new r
+brace_model old new r v f h =
+    (λ empty. (subst (Choice old new r) (sym h.1 ∙ f.0 (grind only empty)) h.2).0,
+     λ small s st z path.
+      let a = f.1 s st in
+      let eq = advance opt code (field_context s) a.0 (choose s) a.1 in
+      finish old new r s a.0 small st (subst (Choice old new r) (sym h.1 ∙ a.2) h.2) z (sym eq ∙ path))

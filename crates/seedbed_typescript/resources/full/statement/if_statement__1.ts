@@ -1,0 +1,1 @@
+ /*🍐*/ namespace N { if (p) ; else if (q) {} }

@@ -1,0 +1,22 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, frame-extend
+from Rattle.seedbed_typescript.specs.Prediction use BoundAt, FunctionAt, angle, direct,
+    binding, named, FunctionTestCalls
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, same, none
+
+pub bound : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi → BoundAt lo a b r → BoundAt hi a b r
+bound {a = a} {b = b} h d = (frame-extend {a = a} {b = b} h d.0, d.1)
+
+unfoldable pub probe : {lo hi : ℕ} {a : Parser} {answer : Bool} →
+    lo ≤ hi → (d : FunctionAt lo a answer) →
+    (u : FunctionAt hi a answer) × Carries (FunctionTestCalls d) (FunctionTestCalls u)
+probe _ (angle h k) = (angle h k, none)
+probe _ (direct {q} h k) = (direct {q = q} h k, none)
+probe _ (named {p} h k d) = (named {p = p} h k d, none)
+probe h (binding {p} {x} {r = Ok _} head pattern d after) =
+    (binding {p = p} {x = x} {r = Ok tt} head pattern
+        (bound {a = p} {b = x} {r = Ok tt} h d) after, same tt)
+probe h (binding {p} {x} {r = Err e} head pattern d after) =
+    (binding {p = p} {x = x} {r = Err e} head pattern
+        (bound {a = p} {b = x} {r = Err e} h d) after, same after.0)

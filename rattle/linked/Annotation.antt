@@ -1,0 +1,70 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option-none-con
+from ml.Proofs.Parser.AssignmentTotal use annotation-value-eq_def, parenthesized_single-target-eq_def
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use annotation-value, parenthesized_single-target, parse_annotated_rhs
+from ml.SeedbedPython.Types use TokenKind-equal-con as equal
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, match_code, NativeStep
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.OptionalMatch use Output, pair, project_pair, Cases, take, resume, value
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.SingleTarget use grouped
+from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
+from Rattle.seedbed_python.specs.SliceInput use Exact
+from Rattle.seedbed_python.specs.Steps use Passed, chain, attempt
+from Rattle.seedbed_python.specs.Storage use Count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use pick
+from Rattle.seedbed_python.specs.YieldExpr use annotated, Annotated
+from RattleGenerated.Prelude use List, Ok, None, ◌⊎◌, inl, inr
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev pub Group : Evidence
+Group = Indexed parenthesized_single-target grouped
+
+pub assignment_group : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths parenthesized_single-target grouped xs old new i d r → Group xs old new i d r
+assignment_group = via parenthesized_single-target grouped (λ n j src s p b. parenthesized_single-target-eq_def src s p b j)
+
+abbrev pub Need : ℕ → Domain
+Need n xs old i d = Has old.tokens i rt.Equal → (annotated n).1 xs old (i + 1) d
+
+abbrev pub Value : List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
+Value xs old new i d r = (n : ℕ) → Need n xs old i d → Exact annotation-value xs old new i d r
+
+pub annotation_value : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) →
+    ((Has old.tokens i rt.Equal × (v : NativeStep) × Annotated xs old new (i + 1) d v ×
+        Passed (Cases r (None, i) take) r new new v) ⊎
+     ((¬ Has old.tokens i rt.Equal) × (r ≡ Ok (None, i)) × (new ≡ old))) → Value xs old new i d r
+annotation_value xs old new i d r h n ready src s p b bytes same pos budget =
+    let c = state_code (code pair) in
+    let read = λ (j : Count). attempt match_code pair (resume p) (parse_annotated_rhs src s j b) in
+    let start = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) read in
+    let end = returned ⦃cα = c⦄ (success (Option-none-con, p), s) in
+    let v = pick c s p equal start end (update (result project_pair project.error-ParseError)) (r, new)
+        (λ seen. elim h [
+          | inl a ↦
+              let j = consume s p equal seen in
+              let rhs = a.2 n (ready a.0) src s j.0 b bytes same (ap (λ i. i + 1) pos ∙ j.2) budget in
+              let z = chain match_code pair (resume p) hit project_pair new new r (Cases r (None, i) take)
+                  (parse_annotated_rhs src s j.0 b) a.1 rhs a.3 (value i p r new pos) in
+              (z.0, follow index_code c _ j.0 read _ j.1 z.1, z.2)
+          | inr a ↦ absurd (a.0 (grind only (same, pos, seen)))
+        ])
+        (λ away. elim h [
+          | inl a ↦ absurd (away (grind only (same, pos, a.0)))
+          | inr a ↦ ((success (Option-none-con, p), s), refl,
+              λ u. ((a.1 ∙ (λ t. Ok (None, pos t))) u, (a.2 ∙ same) u))
+        ]) in
+    (v.0, annotation-value-eq_def src s p b ∙ v.1, v.2)

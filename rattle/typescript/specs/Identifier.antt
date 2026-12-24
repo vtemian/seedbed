@@ -1,0 +1,172 @@
+from Rattle.core.specs.Sequences.Slice use between
+from Rattle.seedbed_typescript.specs.Keywords use Classify
+from RattleGenerated.Prelude use Bool, true, false, ◌||◌, [], ◌∷◌, ◌++◌, cond, eqb, ◌↔◌, List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
+from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
+from Rattle.seedbed_typescript.specs.Ascii use start_char, part, End
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Quoted use HexRun, Hex, Valid
+from native.List use get_elem?, get_or
+from Prim.Native.Nat use ◌*◌, ◌-◌
+from std.Option use some
+
+abbrev pub Sorted : List (ℕ × ℕ) → Type 0
+Sorted ranges =
+    (i j : ℕ) (u v : ℕ × ℕ) →
+    get_elem? ranges i ≡ some u → get_elem? ranges j ≡ some v → i ≤ j →
+    u.0 ≤ v.0 × u.1 ≤ v.1
+
+abbrev pub InTable : List (ℕ × ℕ) → ℕ → Type 0
+InTable ranges c =
+    (i : ℕ) × (u : ℕ × ℕ) × get_elem? ranges i ≡ some u × u.0 ≤ c × c ≤ u.1
+
+abbrev pub Search : List (ℕ × ℕ) → ℕ → ℕ → ℕ → Type 0
+Search ranges c lo hi =
+    lo ≤ hi × hi ≤ length ranges ×
+    (Sorted ranges → (i : ℕ) (u : ℕ × ℕ) → get_elem? ranges i ≡ some u →
+        u.0 ≤ c → c ≤ u.1 → lo ≤ i × i < hi)
+
+abbrev pub Allowed : ℕ → Bool → Bool → Type 0
+Allowed c first answer =
+    (c < 128 → answer ≡ cond first (start_char c) (part c)) ×
+    (128 ≤ c → ((answer ≡ true) ↔ InTable (cond first unicode-START unicode-PART) c))
+
+abbrev pub Lead : ℕ → ℕ → ℕ → ℕ → Type 0
+Lead b w min value =
+    (194 ≤ b × b ≤ 223 × w ≡ 2 × min ≡ 128 × b ≡ value + 192) ⊎
+    (224 ≤ b × b ≤ 239 × w ≡ 3 × min ≡ 2048 × b ≡ value + 224) ⊎
+    (240 ≤ b × b ≤ 244 × w ≡ 4 × min ≡ 65536 × b ≡ value + 240)
+
+abbrev pub Continuation : ℕ → Type 0
+Continuation b = 128 ≤ b × b ≤ 191
+
+pub data Decoding (s : List ℕ) (i w min : ℕ) : ℕ → ℕ → Type 0 where
+    first : {value : ℕ} → Lead (get_or s i 0) w min value → i + w ≤ length s → Decoding s i w min 1 value
+    next : {j v u : ℕ} → Decoding s i w min j v → j < w →
+        Continuation (get_or s (i + j) 0) → u + 128 ≡ v * 64 + get_or s (i + j) 0 →
+        Decoding s i w min (j + 1) u
+
+abbrev pub Scalar : ℕ → ℕ → Type 0
+Scalar min c = min ≤ c × c ≤ 1114111 × ¬ (55296 ≤ c × c ≤ 57343)
+
+pub data Decoded (s : List ℕ) (i : ℕ) : ℕ → ℕ → Type 0 where
+    ascii : {b : ℕ} → b ≡ get_or s i 0 → b < 128 → Decoded s i b 1
+    invalid : 128 ≤ get_or s i 0 → ¬ (194 ≤ get_or s i 0 × get_or s i 0 ≤ 244) →
+        Decoded s i 65533 1
+    short : {w min v : ℕ} → Lead (get_or s i 0) w min v → length s < i + w → Decoded s i 65533 1
+    broken : {w min j v : ℕ} → Decoding s i w min j v → j < w →
+        ¬ (Continuation (get_or s (i + j) 0)) → Decoded s i 65533 1
+    overlong-or-invalid : {w min v : ℕ} → Decoding s i w min w v → ¬ (Scalar min v) → Decoded s i 65533 1
+    scalar : {w min v : ℕ} → Decoding s i w min w v → Scalar min v → Decoded s i v w
+
+pub data SuffixPrefix (s : List ℕ) (start : ℕ) (jsx : Bool) : ℕ → Type 0 where
+    begin : SuffixPrefix s start jsx start
+    extend : {i c w : ℕ} → SuffixPrefix s start jsx i → i < length s → Decoded s i c w →
+        (jsx ≡ true × c ≡ 45) ⊎ Allowed c false true → SuffixPrefix s start jsx (i + w)
+
+abbrev pub Suffix : List ℕ → ℕ → Bool → ℕ → Type 0
+Suffix s start jsx stop =
+    SuffixPrefix s start jsx stop ×
+    (stop < length s → (c : ℕ) × (w : ℕ) × Decoded s stop c w ×
+        ¬ (jsx ≡ true × c ≡ 45) × Allowed c false false)
+
+abbrev pub EscapeDigits : List ℕ → ℕ → Bool → ℕ → ℕ → Type 0
+EscapeDigits s i braces j v =
+    get_or s (i + 1) 0 ≡ 117 × braces ≡ eqb (get_or s (i + 2) 0) 123 ×
+    cond braces (i + 3) (i + 2) ≤ j × j ≤ length s × (braces ≡ false → j ≤ i + 6) ×
+    v ≤ 1114111 × HexRun s (cond braces (i + 3) (i + 2)) j v
+
+abbrev pub MoreDigits : ℕ → Bool → ℕ → Type 0
+MoreDigits i braces j = (braces ≡ true) ⊎ (j < i + 6)
+
+abbrev pub EscapeEnd : List ℕ → ℕ → Bool → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+EscapeEnd s i braces j v c w code =
+    let invalid = c ≡ 0 × w ≡ 0 × code ≡ 0 in
+    (braces ≡ false →
+        (j < i + 6 → invalid) × (j ≡ i + 6 → c ≡ v × w ≡ 6 × code ≡ 0)) ×
+    (braces ≡ true →
+        (j ≡ i + 3 → invalid) ×
+        (i + 3 < j → c ≡ v ×
+          (j ≡ length s → i + w ≡ j × code ≡ 1126) ×
+          (j < length s →
+            (get_or s j 0 ≡ 125 → i + w ≡ j + 1 × code ≡ 0) ×
+            (¬ (get_or s j 0 ≡ 125) → i + w ≡ j × code ≡ 1199))))
+
+pub data Escape (s : List ℕ) (i : ℕ) : ℕ → ℕ → ℕ → Type 0 where
+    other : ¬ (get_or s (i + 1) 0 ≡ 117) → Escape s i 0 0 0
+    overflow : {braces : Bool} {j v d : ℕ} → EscapeDigits s i braces j v → MoreDigits i braces j →
+        j < length s → Hex (get_or s j 0) d → d < 16 → 1114111 < v * 16 + d → Escape s i 0 0 0
+    digits : {braces : Bool} {j v c w code : ℕ} → EscapeDigits s i braces j v →
+        (j < length s → MoreDigits i braces j → ¬ (Valid (get_or s j 0))) →
+        EscapeEnd s i braces j v c w code → Escape s i c w code
+
+abbrev pub Piece : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Piece s i c w issue =
+    (get_or s i 0 ≡ 92 × Escape s i c w issue) ⊎
+    (¬ (get_or s i 0 ≡ 92) × Decoded s i c w × issue ≡ 0)
+
+abbrev pub Earliest : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Earliest code offset issue stop kept pos =
+    (code ≡ 0 × ¬ (issue ≡ 0) → kept ≡ issue × pos ≡ stop) ×
+    (¬ (code ≡ 0 × ¬ (issue ≡ 0)) → kept ≡ code × pos ≡ offset)
+
+pub data NamePrefix (s : List ℕ) (origin : ℕ) : ℕ → ℕ → ℕ → Bool → Type 0 where
+    empty-name : NamePrefix s origin origin 0 0 false
+    letter : {i code offset c w issue stop kept pos : ℕ} {seen flag : Bool} →
+        NamePrefix s origin i code offset seen → i < length s →
+        Piece s i c w issue → 0 < w → i + w ≤ length s → Allowed c (eqb i origin) true →
+        Earliest code offset issue (i + w) kept pos → End part s (i + w) stop →
+        flag ≡ (seen || eqb (get_or s i 0) 92) → NamePrefix s origin stop kept pos flag
+
+abbrev pub NameStop : List ℕ → ℕ → ℕ → Type 0
+NameStop s origin i =
+    i < length s →
+        (origin < i × get_or s i 0 < 128 × ¬ (get_or s i 0 ≡ 92) × part (get_or s i 0) ≡ false) ⊎
+        ((c w issue : ℕ) × Piece s i c w issue × ((w ≡ 0) ⊎ Allowed c (eqb i origin) false))
+
+abbrev pub NameRun : List ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+NameRun s origin stop code pos flag =
+    origin ≤ stop × stop ≤ length s × NamePrefix s origin stop code pos flag × NameStop s origin stop
+
+abbrev pub LiteralRun : List ℕ → ℕ → ℕ → Type 0
+LiteralRun s run i =
+    run ≤ i × ((j : ℕ) → run ≤ j → j < i → ¬ (get_or s j 0 ≡ 92))
+
+abbrev pub retained : List ℕ → ℕ → ℕ → ℕ → ℕ
+retained s start run i =
+    cond (eqb start run) run (cond (eqb (get_or s (i + 2) 0) 123) i run)
+
+pub data WordPrefix (s : List ℕ) (start stop : ℕ) : ℕ → List ℕ → Type 0 where
+    initial : WordPrefix s start stop start []
+    commit : {run i c w issue : ℕ} {bytes : List ℕ} →
+        WordPrefix s start stop run bytes → LiteralRun s run i →
+        get_or s i 0 ≡ 92 → Escape s i c w issue → 0 < w → i + w ≤ stop →
+        c ≤ 255 → length bytes + (i - retained s start run i) < 12 →
+        WordPrefix s start stop (i + w) ((bytes ++ between s (retained s start run i) i) ++ (c ∷ []))
+
+abbrev pub Pending : List ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → Type 0
+Pending s start stop run i bytes =
+    WordPrefix s start stop run bytes × LiteralRun s run i
+
+pub data Word (s : List ℕ) (start stop : ℕ) : ℕ → Type 0 where
+    blocked : {run i c w issue : ℕ} {bytes : List ℕ} →
+        Pending s start stop run i bytes → i < stop → get_or s i 0 ≡ 92 → Escape s i c w issue →
+        (w ≡ 0) ⊎ (stop < i + w) ⊎ (255 < c) ⊎ (12 ≤ length bytes + (i - retained s start run i)) →
+        Word s start stop 80
+    long : {run : ℕ} {bytes : List ℕ} → Pending s start stop run stop bytes →
+        12 < length bytes + (stop - run) → Word s start stop 80
+    cooked : {run k : ℕ} {bytes : List ℕ} → Pending s start stop run stop bytes →
+        length bytes + (stop - run) ≤ 12 → Classify (bytes ++ between s run stop) k → Word s start stop k
+
+abbrev pub Name : List ℕ → ℕ → Token → Type 0
+Name s start t =
+    let private = eqb (get_or s start 0) 35 in
+    let origin = cond private (start + 1) start in
+    t.start ≡ start ×
+    (((c w : ℕ) × NameRun s origin origin 0 0 false × Decoded s start c w ×
+        t.kind ≡ cond private 81 0 × t.end ≡ start + w × t.code ≡ 1127 × t.offset ≡ start) ⊎
+     ((flag : Bool) × origin < t.end × NameRun s origin t.end t.code t.offset flag ×
+        (private ≡ true → t.kind ≡ 81) ×
+        (private ≡ false → (¬ (t.code ≡ 0) → t.kind ≡ 80) ×
+            (80 ≤ t.kind × t.kind ≤ 166) ×
+            (t.code ≡ 0 → flag ≡ false → Classify (between s start t.end) t.kind) ×
+            (t.code ≡ 0 → flag ≡ true → Word s start t.end t.kind))))

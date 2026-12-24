@@ -1,0 +1,190 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Data use Bool, ℕ_coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-add, Nat-beq
+from ml.Base.NatLaws use Nat-beq_native, ble_of_le
+from ml.Init.Control.Except use Except-bind
+from ml.Init.Data.List.BasicAux use List-get_d
+from ml.Init.Prelude use List as LeanList, List-length, Bool-or, Except-ok-con as ok,
+    ite, inst_decidable_eq_bool, Nat-le_of_ble-eq_true
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length
+from ml.Proofs.Lexical.LineBlanks use whitespace-eq
+from ml.Proofs.Lexical.LineIndent use Proofs-Lexical-Lines-lead_step' as unfold_step, scan_step_eq,
+    lead_res, lead_past, scan-indentation-eq
+from ml.Proofs.Lexical.LineMap use lead_of
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as zero
+from ml.SeedbedPython.FunsPart023 use scan-indentation, scan_step
+from ml.SeedbedPython.Types use closed-d19d6e79c153 as Output, seedbed_python-lexer-indentation-Scan as Scan,
+    seedbed_python-lexer-indentation-Scan-coded as scan_code
+from ml.Spec.Lexical.LineStructure use closed-27fa6ad8b734 as Status, Spec-Leading as Leading,
+    Spec-leading-whitespace as run, Spec-Column-zero, Spec-whitespace
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use source, read
+from Rattle.seedbed_python.specs.Comments use project_bytes, either, byte_code
+from Rattle.seedbed_python.specs.Computation use complete, at_return
+from Rattle.seedbed_python.specs.LeadStep use Step, Cursor, Native, at, view, observe, agree, status_code
+from Rattle.seedbed_python.specs.LexerStart use column
+from Rattle.seedbed_python.specs.Lines use starts_gap, whitespace
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Spelling use sum
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count
+from Rattle.seedbed_python.specs.TokenErrors use code
+from RattleGenerated.Prelude use List, Ok, Err, length, eqb, ◌||◌, inl, inr, ◌⊎◌
+from native.Decide use dec_le
+from native.List use get_or
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub gap : List ℕ → ℕ → Bool
+gap xs i = starts_gap (get_or xs i 0)
+
+gap_eq : (s : LeanList ℕ) (i : ℕ) →
+    let b = List-get_d ⦃cα = ℕ_coded⦄ s i 0 in
+    gap (project_bytes s) i ≡ Bool-or (Spec-whitespace b) (Nat-beq b 92)
+gap_eq s i =
+    let x = get_or (project_bytes s) i 0 in
+    let w = either (eqb x 32 || eqb x 9) (eqb x 12) ∙
+        ap (λ b. Bool-or b (eqb x 12)) (either (eqb x 32) (eqb x 9)) ∙
+        sym (λ j. Bool-or (Bool-or (Nat-beq_native x 32 j) (Nat-beq_native x 9 j)) (Nat-beq_native x 12 j)) ∙
+        sym (whitespace-eq x) in
+    either (whitespace x) (eqb x 92) ∙ (λ j. Bool-or (w j) (sym (Nat-beq_native x 92) j)) ∙
+        ap (λ b. Bool-or (Spec-whitespace b) (Nat-beq b 92)) (read s i)
+
+abbrev branch : Bool → Status → Status → Status
+branch b x y = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ x y
+
+unroll : (s : LeanList ℕ) (f : ℕ) (l : Leading) (b : Bool) → l.stop < List-length s →
+    List-length s ≤ l.stop + f → gap (project_bytes s) l.stop ≡ b →
+    run s f l ≡ branch b (Except-bind (at s l) (run s (f - 1))) (ok l)
+unroll s f l b lt room test =
+    let n = f - 1 in
+    let fuel : f ≡ Nat-add n 1 = grind only (lt, room, sum n 1) in
+    let h = to_lt l.stop (List-length s) lt in
+    ap (λ m. run s m l) fuel ∙ unfold_step s n l (record { out = h }) ∙
+        ap (λ x. branch x (Except-bind (at s l) (run s n)) (ok l)) (sym (gap_eq s l.stop) ∙ test)
+
+abbrev initial : Bytes → Count → Status
+initial src p = run (spec_src src) (List-length (spec_src src))
+    (record { stop = count p; line = count p; column = Spec-Column-zero; cont_line_col = 0 })
+
+abbrev Witness : Bytes → Count → Cursor → Type 0
+Witness src p v = (m : Scan) × (f : ℕ) × (v ≡ project.lexer-indentation-Scan m) ×
+    List-length (spec_src src) ≤ v.end + f × (initial src p ≡ run (spec_src src) f (lead_of m))
+
+abbrev pub start : ℕ → Cursor
+start i = record { end = i; line = i; column = project.lexer-indentation-Column column; joined = 0 }
+
+unfoldable pub Track : List ℕ → ℕ → Cursor → Type 0
+Track xs i v = (gap xs i ≡ false → v ≡ start i) ×
+    ((src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Witness src p v)
+
+pub enter_scan : (xs : List ℕ) (i : ℕ) (v : Cursor) → v ≡ start i → Track xs i v
+unfolding Track
+enter_scan xs i v eq = ((λ _. eq), λ src p same pos.
+    (record { end = p; line = p; column = column; joined = zero }, List-length (spec_src src),
+        eq ∙ ap start pos, grind, refl))
+
+abbrev Active : List ℕ → Cursor → Type 0
+Active xs v = v.end < length xs × (gap xs v.end ≡ true)
+
+abbrev Next : Bytes → Count → Cursor → Native → Type 0
+Next src p v r = (z : Output) × (f : ℕ) × (r ≡ view z) ×
+    List-length (spec_src src) ≤ v.end + 1 + f ×
+    (initial src p ≡ Except-bind (lead_res z) (run (spec_src src) f))
+
+advance : (xs : List ℕ) (i : ℕ) (v : Cursor) (r : Native) → Track xs i v → Step xs v r → Active xs v →
+    (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Next src p v r
+unfolding Track Step
+advance xs i v r track action active src p same pos =
+    let t = track.1 src p same pos in
+    let m = t.0 in
+    let s = spec_src src in
+    let n = count m.end in
+    let eq = ap (λ (w : Cursor). w.end) t.2 in
+    let len = ap length same ∙ size (λ (x : ℕ). x) s in
+    let lt : n < List-length s = grind only (eq, len, active.0) in
+    let test = sym (λ j. gap (same j) (eq j)) ∙ active.1 in
+    let loop = unroll s t.1 (lead_of m) true lt (grind only (t.3, eq)) test in
+    let a = action src m same t.2 in
+    let h = to_lt n (Slice-length ⦃cα = byte_code⦄ src) (grind only (lt, spec_src-length src)) in
+    let w = at_return (code scan_code) (scan_step src m) a.0 (λ z. Eqᵖ Status (lead_res z) (at s (lead_of m)))
+        a.1 (scan_step_eq src m (record { out = h })) in
+    let out = ≡ᵖ_elim Status status_code (lead_res a.0) (at s (lead_of m)) w in
+    (a.0, t.1 - 1, a.2, grind only t.3, t.4 ∙ loop ∙
+        ap (λ z. Except-bind z (run s (t.1 - 1))) (sym out))
+
+retain : (src : Bytes) (p : Count) (next : Cursor) (z : Output) (f : ℕ) → Ok next ≡ view z →
+    List-length (spec_src src) ≤ next.end + f →
+    initial src p ≡ Except-bind (lead_res z) (run (spec_src src) f) → Witness src p next
+retain src p next (success m) f eq room path = (m, f, grind only eq, room, path)
+retain src p next (failure _) f eq room path = absurd (grind only eq)
+
+pub keep_scan : (xs : List ℕ) (i : ℕ) (v next : Cursor) (r : Native) →
+    Track xs i v → Step xs v r → Active xs v × (r ≡ Ok next) × v.end < next.end → Track xs i next
+unfolding Track
+keep_scan xs i v next r track action h =
+    ((λ stop. absurd (grind only (stop, track.0 stop, h.0.1))), λ src p same pos.
+        let a = advance xs i v r track action h.0 src p same pos in
+        retain src p next a.0 a.1 (sym h.1 ∙ a.2) (grind only (a.3, h.2)) a.4)
+
+unfoldable pub Exact : List ℕ → ℕ → Native → Type 0
+Exact xs i r = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
+    Returns (code scan_code) view (scan-indentation src p) r
+
+reject : (s : LeanList ℕ) (f : ℕ) (z : Output) (e : rt.error-LexError) → Err e ≡ view z →
+    Err e ≡ observe (Except-bind (lead_res z) (run s f))
+reject s f (success _) e eq = absurd (grind only eq)
+reject s f (failure x) e eq = eq ∙ sym (agree (failure x))
+
+enough : (src : Bytes) (p : Count) (v : Cursor) → Witness src p v →
+    (length (source src) ≤ v.end ⊎ (gap (source src) v.end ≡ false)) → Ok v ≡ observe (initial src p)
+enough src p v t stop =
+    let s = spec_src src in
+    let l = lead_of t.0 in
+    let eq = ap (λ (w : Cursor). w.end) t.2 in
+    let len = size (λ (x : ℕ). x) s in
+    let path : run s t.1 l ≡ ok l = elim (dec_le (List-length s) l.stop) [
+      | yes le ↦ lead_past s t.1 l (Nat-le_of_ble-eq_true (List-length s) l.stop (ble_of_le le))
+      | no bad ↦
+          let lt : l.stop < List-length s = grind only bad in
+          unroll s t.1 l false lt (grind only (t.3, eq)) (grind only (stop, len, lt, eq))
+    ] in
+    ap Ok t.2 ∙ sym (ap observe (t.4 ∙ path))
+
+abbrev Cases : List ℕ → Cursor → Native → Type 0
+Cases xs v r = ((r ≡ Ok v) × (length xs ≤ v.end ⊎ (gap xs v.end ≡ false))) ⊎
+    ((e : rt.error-LexError) × (r ≡ Err e) × Active xs v × Step xs v r)
+
+compare : (xs : List ℕ) (i : ℕ) (r : Native) (v : Cursor) →
+    Track xs i v → Cases xs v r → Exact xs i r
+unfolding Track Exact
+compare xs i r v track h src p same pos =
+    let goal = initial src p in
+    let eq : r ≡ observe goal = elim h [
+      | inl a ↦ a.0 ∙ enough src p v (track.1 src p same pos) (grind only (same, a.1))
+      | inr a ↦
+          let b = advance xs i v r track a.3 a.2 src p same pos in
+          a.1 ∙ reject (spec_src src) b.1 b.0 a.0 (sym a.1 ∙ b.2) ∙ sym (ap observe b.4)
+    ] in
+    let a = complete (code scan_code) (scan-indentation src p) (λ v. Eqᵖ Status (lead_res v) goal)
+        (scan-indentation-eq src p) in
+    let out = ≡ᵖ_elim Status status_code (lead_res a.0) goal a.2 in
+    (a.0, a.1, eq ∙ sym (ap observe out) ∙ agree a.0)
+
+abbrev pub Checked : List ℕ → ℕ → Native → Type 0
+Checked xs i r = Exact xs i r × (gap xs i ≡ false → r ≡ Ok (start i))
+
+pub leading_model : (xs : List ℕ) (i : ℕ) (r : Native) (v : Cursor) →
+    Track xs i v → Cases xs v r → Checked xs i r
+unfolding Track
+leading_model xs i r v track h =
+    (compare xs i r v track h, λ stop. elim h [
+      | inl done ↦ done.0 ∙ ap Ok (track.0 stop)
+      | inr bad ↦ absurd (grind only (stop, track.0 stop, bad.2.1))
+    ])

@@ -1,0 +1,199 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.FstringFieldBody use parse-fstring_replacement_field-eq
+from ml.Proofs.Parser.TstringFieldBody use parse-tstring_replacement_field-eq
+from ml.Proofs.Parser.TstringFmtFieldBody use parse-tstring-format_spec_replacement_field-eq
+from ml.SeedbedPython.FunsPart001 use build-field, build-interpolation, interpolation-text, seedbed_python-parser-at as at,
+    optional as skip, parse-fstring-conversion
+from ml.SeedbedPython.FunsPart023 use parse-fstring_full_format_spec
+from ml.SeedbedPython.FunsPart024 use parse_annotated_rhs, parse-tstring_full_format_spec,
+    parse-fstring_replacement_field as field, parse-tstring_replacement_field as interpolation,
+    parse-tstring-format_spec_replacement_field as nested
+from ml.SeedbedPython.Types use TokenKind-lbrace-con as left, TokenKind-rbrace-con as right, TokenKind-equal-con as equal
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+use Rattle.seedbed_python.specs.BuildField as build
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.FullFormat use plan as format
+from Rattle.seedbed_python.specs.Guarded use Node, Claim, Domain, leaf, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use At, Optional
+from Rattle.seedbed_python.specs.NameActions use Conversion
+from Rattle.seedbed_python.specs.NodeText use Interpolation as Text
+from Rattle.seedbed_python.specs.Opening use Condition
+from Rattle.seedbed_python.specs.OptionalChild use optional
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.StringPieces use f_format, t_format
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, followed, prefix
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose
+from Rattle.seedbed_python.specs.YieldExpr use annotated
+from RattleGenerated.Prelude use List, Option, Some, None
+from std.Path use refl, subst, ◌≡◌
+
+abbrev view : Maybe Word → Option rt.tree-NodeId
+view = project.optional project.tree-NodeId
+
+abbrev option : Node → (Maybe Word → Node) → Node
+option g k = optional word_code project.tree-NodeId (Option-coded ⦃cα = word_code⦄) view none None refl some Some
+    (λ _. refl) word_code project.tree-NodeId g k
+
+abbrev pub rhs : Domain
+rhs xs old i d = (level : ℕ) × (annotated level).1 xs old i d
+
+abbrev conversion : Node
+conversion = (parse-fstring-conversion, (λ _ _ _ _. Unit {0}), (λ _ old new i d r. Conversion old new i d r),
+    λ xs old new i d r h ready src s p b bytes. h src s p b)
+
+mod _ (p e : Count) (v : model.Field) where
+  abbrev make : Bool → Bytes → model.Parser → Count → Run match_code
+  make false src s q = build-field src s p q v
+  make true src s q = bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = state_code step_code⦄ (interpolation-text s p e)
+      (λ span. build-interpolation src s (record { field = v; text = span; open' = p; close = q }))
+
+  mod _ (xs : List ℕ) (old new : Parser) (j : ℕ) (r : NativeStep) where
+    abbrev Save : Bool → Type 0
+    Save false = build.Formatted xs old new (count p) j (project.parser-string-Field v) r
+    Save true = (span : rt.text-TextRange) × Text old (count p) (count e) span ×
+        build.Interpolation xs old new
+            (record { field = project.parser-string-Field v; text = span; «open» = count p; close = j }) r
+
+    pub saved : (t : Bool) → Save t → (src : Bytes) (s : model.Parser) (q : Count) → xs ≡ source src →
+        old ≡ project.parser-Parser s → j ≡ count q → Agrees match_code hit (make t src s q) r new
+    saved false h src s q bytes same close = h src s p q v bytes same refl close refl
+    saved true h src s q bytes same close =
+        with_value model.TextRange-coded project.text-TextRange match_code hit (interpolation-text s p e)
+            (λ span. build-interpolation src s (record { field = v; text = span; open' = p; close = q }))
+            h.0 r new (h.1 s p e same refl refl) (λ span range.
+              h.2 src s (record { field = v; text = span; open' = p; close = q }) bytes same
+                  (λ u. record { field = project.parser-string-Field v; text = range u; «open» = count p; close = close u }))
+
+  abbrev close : Bool → Node
+  close t = ((λ src s q _. choose (state_code step_code) s q right (make t src s q) (miss s)),
+      (λ _ _ _ _. Unit {0}), (λ xs old new j _ r. Cases old new j rt.Rbrace r (Save xs old new j r t)),
+      λ xs old new j d r h ready src s q b bytes same pos budget.
+        select old new j rt.Rbrace r _ h s q right _ same pos refl
+            (λ z seen. saved xs old new j r t z src s q bytes same pos))
+
+mod _ (k : Bool → Node) where
+  abbrev detect : Rule
+  detect src s p d = bind ⦃cα = Bool-coded⦄ ⦃cβ = state_code step_code⦄ (at s p equal)
+      (λ debug. bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (skip s p equal) (λ q. (k debug).0 src s q d))
+
+  abbrev Need : Domain
+  Need xs old i d = (b : Bool) (j : ℕ) → At old i rt.Equal b → Optional old i rt.Equal j → (k b).1 xs old j d
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = (b : Bool) × (j : ℕ) × At old i rt.Equal b × Optional old i rt.Equal j ×
+      (k b).2 xs old new j d r
+
+  pub detected : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId detect Need xs old new i d r
+  unfolding At Optional
+  detected xs old new i d r h ready src s p n bytes same pos budget =
+      let child = (k h.0).3 xs old new h.1 d r h.4 (ready h.0 h.1 h.2 h.3) in
+      with_value Bool-coded (λ x. x) match_code hit (at s p equal)
+          (λ debug. bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (skip s p equal)
+              (λ q. (k debug).0 src s q n)) h.0 r new (h.2 s p equal same pos refl) (λ b eq.
+        with_value index_code count match_code hit (skip s p equal) (λ q. (k b).0 src s q n) h.1 r new
+            (h.3 s p equal same pos refl) (λ q index.
+              subst (λ flag. Agrees match_code hit ((k flag).0 src s q n) r new) eq
+                  (child src s q n bytes same index budget)))
+
+  abbrev marker : Node
+  marker = (detect, Need, Calls, detected)
+
+abbrev pub plan : Bool → Node → Node
+plan t spec =
+    let f = project.tree-NodeId in
+    let value = leaf word_code f parse_annotated_rhs rhs in
+    depth word_code f (capture word_code f (λ p. prefix word_code f left
+        (followed word_code f word_code f value (λ x. capture word_code f (λ e.
+          marker (λ b. option conversion (λ c. option spec (λ z.
+            close p e (record { value = x; debug = b; conversion = c; format = z }) t))))))))
+
+abbrev pub f : Domain → Node
+f P = plan false (leaf word_code project.tree-NodeId parse-fstring_full_format_spec (format f_format P).1)
+
+abbrev spec : Domain → Node
+spec P = leaf word_code project.tree-NodeId parse-tstring_full_format_spec (format t_format P).1
+
+abbrev pub t : Domain → Node
+t P = plan true (spec P)
+
+abbrev pub inner : Domain → Node
+inner P = plan false (spec P)
+
+abbrev pub Formatted : Domain → Evidence
+Formatted P = Claim word_code project.tree-NodeId field (f P).1
+
+abbrev pub Interpolation : Domain → Evidence
+Interpolation P = Claim word_code project.tree-NodeId interpolation (t P).1
+
+abbrev pub Nested : Domain → Evidence
+Nested P = Claim word_code project.tree-NodeId nested (inner P).1
+
+mod _ (g : Node) (E : Evidence) where
+  abbrev Compare : Type 0
+  Compare = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) → g.2 xs old new i d r → E xs old new i d r
+
+pub replacement_model : (P : Domain) → Compare (f P) (Formatted P)
+replacement_model P = prove word_code project.tree-NodeId field (f P) parse-fstring_replacement_field-eq
+
+pub interpolation_field_model : (P : Domain) → Compare (t P) (Interpolation P)
+interpolation_field_model P = prove word_code project.tree-NodeId interpolation (t P) parse-tstring_replacement_field-eq
+
+pub nested_format_model : (P : Domain) → Compare (inner P) (Nested P)
+nested_format_model P = prove word_code project.tree-NodeId nested (inner P) parse-tstring-format_spec_replacement_field-eq
+
+abbrev step : Domain → Domain
+step P xs old i d = (b : ℕ) → b + 1 ≡ d → P xs old i b
+
+abbrev layer : Rule → (Domain → Node) → ℕ → Domain
+layer rule g zero = Condition rule left
+layer rule g (suc n) = (g (step (layer rule g n))).1
+
+abbrev pub formatted : ℕ → Domain
+formatted n = step (layer field f n)
+
+abbrev pub format_t : ℕ → Domain
+format_t n = step (layer nested inner n)
+
+abbrev outer : ℕ → Domain
+outer zero = Condition interpolation left
+outer (suc n) = (t (format_t n)).1
+
+abbrev pub middle_t : ℕ → Domain
+middle_t n = step (outer n)
+
+mod _ (rule : Rule) (D : ℕ → Domain) where
+  abbrev Choice : Type 0
+  Choice = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Claim word_code project.tree-NodeId rule (D zero) xs old new i d r →
+      ((n : ℕ) → Claim word_code project.tree-NodeId rule (D (suc n)) xs old new i d r) →
+      (n : ℕ) → Claim word_code project.tree-NodeId rule (D n) xs old new i d r
+
+  choose_layer : Choice
+  choose_layer xs old new i d r low high zero = low
+  choose_layer xs old new i d r low high (suc n) = high n
+
+pub choose_f : Choice field (layer field f)
+choose_f = choose_layer field (layer field f)
+
+pub choose_t : Choice interpolation outer
+choose_t = choose_layer interpolation outer
+
+pub choose_inner : Choice nested (layer nested inner)
+choose_inner = choose_layer nested (layer nested inner)

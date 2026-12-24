@@ -1,0 +1,177 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Base.Nat use Nat-add, Nat-beq
+from ml.Base.NatLaws use Nat-ble_native, Nat-beq_native
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Data.List.BasicAux use List-get_d
+from ml.Init.Prelude use List-length, Bool-not, Option as Maybe, Option-map, Option-some-con as some,
+    Option-none-con as none, Option-coded, inst_decidable_eq_bool, ite
+from ml.Proofs.Lexical.DeclarationCheck use check_declaration_eq
+from ml.Proofs.Lexical.DeclarationLists use normal_utf_8_accepts, utf8_alias_accepts
+from ml.Proofs.Lexical.DeclarationName use declared, declared-get_d, low_u, low_t, low_f, dash_eq, eight_eq, low_8
+from ml.Proofs.Lexical.LineMap use name_pair, spec_check
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart024 use check_declaration
+from ml.Spec.Lexical.Basic use Spec-LexError-coded, Spec-LexError-unsupported_encoding-con as unsupported
+from ml.Spec.Lexical.Encoding use Spec-text-start, Spec-declaration_at, Spec-utf_8_declared, Spec-encodings
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.ByteTests use source, read
+from Rattle.seedbed_python.specs.Comments use project_bytes as view
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Declaration use Accepted, Normal, Alias, Marked, Selected, Checked, Encoding
+from Rattle.seedbed_python.specs.First use Found, lift
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Runs use both, union
+from Rattle.seedbed_python.specs.Second use selected
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Spelling use Bytes, sum
+from Rattle.seedbed_python.specs.Stopped use Bytes as Slice
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TextCheck use Native, observe, agree, view as check_view
+from Rattle.seedbed_python.specs.TextStatus use Status
+from Rattle.seedbed_python.specs.Utf8Bytes use mark, prefix
+from RattleGenerated.Prelude use List, cond, Some, None, Ok, Err, eqb, ◌||◌, ◌&&◌
+from native.Bool use leb
+from native.List use get_or
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev start : Bool → ℕ
+start b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ 3 0
+
+offset : (b : Bool) → cond b 3 0 ≡ start b
+offset true = refl
+offset false = refl
+
+pub beginning : (s : Bytes) (b : Bool) → Marked (view s) b → cond b 3 0 ≡ Spec-text-start s
+beginning s b h =
+    let same : b ≡ mark (view s) = grind only h in
+    offset b ∙ ap start (same ∙ prefix s)
+
+marked : (b : Bool) → b ≡ Bool-not (Nat-beq (cond b 3 0) 0)
+marked true = refl
+marked false = refl
+
+abbrev get : Bytes → ℕ → ℕ
+get w k = List-get_d ⦃cα = ℕ_coded⦄ w k 0
+
+at : (s : Bytes) (i k : ℕ) → k < List-length (declared s i) → get (declared s i) k ≡ get_or (view s) (i + k) 0
+at s i k lt =
+    declared-get_d s i k (record { out = to_lt k (List-length (declared s i)) lt }) ∙
+    sym (read s (Nat-add i k)) ∙ ap (λ p. get_or (view s) p 0) (sum i k)
+
+abbrev one : ℕ → ℕ → ℕ → Bool
+one x a b = eqb x a || eqb x b
+
+abbrev letters : Bytes → Bool → Bool
+letters w test = ((test && one (get w 0) 117 85) && one (get w 1) 116 84) && one (get w 2) 102 70
+
+abbrev normal : Bytes → Bool
+normal w = ((letters w (leb 5 (List-length w)) && one (get w 3) 45 95) && eqb (get w 4) 56) &&
+    (eqb (List-length w) 5 || one (get w 5) 45 95)
+
+abbrev alias : Bytes → Bool
+alias w = letters w (eqb (List-length w) 4) && eqb (get w 3) 56
+
+long : (s : Bytes) (i : ℕ) → (normal (declared s i) ≡ true) ↔ Normal (view s) i (name_pair s i).1
+long s i = grind only (sum i (List-length (declared s i)), at s i 0, at s i 1, at s i 2, at s i 3, at s i 4, at s i 5)
+
+short : (s : Bytes) (i : ℕ) → (alias (declared s i) ≡ true) ↔ Alias (view s) i (name_pair s i).1
+short s i = grind only (sum i (List-length (declared s i)), at s i 0, at s i 1, at s i 2, at s i 3)
+
+abbrev spelling : Bytes → ℕ → Bool
+spelling s i = normal (declared s i) || (eqb (Spec-text-start s) 0 && alias (declared s i))
+
+pattern : (s : Bytes) (i : ℕ) → spelling s i ≡ Spec-utf_8_declared s i
+pattern s i =
+    let w = declared s i in
+    let n = List-length w in
+    let u = union (sym (Nat-beq_native (get w 0) 117)) (sym (Nat-beq_native (get w 0) 85)) ∙ sym (low_u (get w 0)) in
+    let t = union (sym (Nat-beq_native (get w 1) 116)) (sym (Nat-beq_native (get w 1) 84)) ∙ sym (low_t (get w 1)) in
+    let f = union (sym (Nat-beq_native (get w 2) 102)) (sym (Nat-beq_native (get w 2) 70)) ∙ sym (low_f (get w 2)) in
+    let dash = union (sym (Nat-beq_native (get w 3) 45)) (sym (Nat-beq_native (get w 3) 95)) ∙ sym (dash_eq (get w 3)) in
+    let last = union (sym (Nat-beq_native (get w 5) 45)) (sym (Nat-beq_native (get w 5) 95)) ∙ sym (dash_eq (get w 5)) in
+    let utf = both (both (both (sym (Nat-ble_native 5 n)) u) t) f in
+    let eight = sym (Nat-beq_native (get w 4) 56) ∙ sym (eight_eq (get w 4)) in
+    let a = both (both (both utf dash) eight) (union (sym (Nat-beq_native n 5)) last) ∙ sym (normal_utf_8_accepts w) in
+    let first = both (both (both (sym (Nat-beq_native n 4)) u) t) f in
+    let b = both first (sym (Nat-beq_native (get w 3) 56) ∙ sym (low_8 (get w 3))) ∙ sym (utf8_alias_accepts w) in
+    union a (both (sym (Nat-beq_native (Spec-text-start s) 0)) b)
+
+accepted : (s : Bytes) (b : Bool) (i : ℕ) → cond b 3 0 ≡ Spec-text-start s →
+    Accepted (view s) i (name_pair s i).1 b ↔ (Spec-utf_8_declared s i ≡ true)
+accepted s b i eq =
+    let h : Accepted (view s) i (name_pair s i).1 b ↔ (spelling s i ≡ true) =
+        grind only (eq, long s i, short s i) in
+    subst (λ v. Accepted (view s) i (name_pair s i).1 b ↔ (v ≡ true)) (pattern s i) h
+
+abbrev decision : Bytes → Maybe ℕ → Status
+decision s x = elim x [
+  | none ↦ none
+  | some i ↦
+      let b = Spec-utf_8_declared s i in
+      ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ none (some (unsupported i))
+]
+
+abbrev Verdict : List ℕ → Bool → Found → Native → Type 0
+Verdict xs b v r = elim v [
+  | None ↦ r ≡ Ok tt
+  | Some p ↦ elim r [
+      | Ok _ ↦ Accepted xs p.0 p.1 b
+      | Err e ↦ ¬ Accepted xs p.0 p.1 b × (e ≡ rt.UnsupportedEncoding p.0)
+    ]
+]
+
+name : (s : Bytes) (b : Bool) (i : ℕ) (r : Native) → cond b 3 0 ≡ Spec-text-start s →
+    Verdict (view s) b (Some (name_pair s i)) r → r ≡ observe (decision s (some i))
+name s b i (Ok tt) eq h =
+    let v = Spec-utf_8_declared s i in
+    let ok = ≡ᵖ_intro Bool v true ((accepted s b i eq).0 h) in
+    sym (ap observe (ite-eq_left (Eqᵖ Bool v true) (inst_decidable_eq_bool v true) ok
+        Status (Option-coded ⦃cα = Spec-LexError-coded⦄) none (some (unsupported i))))
+name s b i (Err e) eq h =
+    let v = Spec-utf_8_declared s i in
+    let bad = ite-eq_right (Eqᵖ Bool v true) (inst_decidable_eq_bool v true)
+        (λ ok. h.0 ((accepted s b i eq).1 (≡ᵖ_elim Bool Bool-coded v true ok)))
+        Status (Option-coded ⦃cα = Spec-LexError-coded⦄) none (some (unsupported i)) in
+    ap Err h.1 ∙ sym (ap observe bad)
+
+result : (s : Bytes) (b : Bool) (x : Maybe ℕ) (v : Found) (r : Native) → cond b 3 0 ≡ Spec-text-start s →
+    Option-map (name_pair s) x ≡ lift v → Verdict (view s) b v r → r ≡ observe (decision s x)
+result s b none None r eq same h = h
+result s b none (Some _) r eq same h = absurd (grind only same)
+result s b (some i) None r eq same h = absurd (grind only same)
+result s b (some i) (Some p) r eq same h =
+    let pair : p ≡ name_pair s i = grind only same in
+    name s b i r eq (subst (λ z. Verdict (view s) b (Some z) r) pair h)
+
+pub verified : (s : Bytes) (r : Native) → Encoding (view s) r → r ≡ observe (Spec-encodings s)
+verified s r h =
+    let b = h.0 in
+    let eq = beginning s b h.1 in
+    let check = subst (λ j. Checked (view s) j b r) eq h.2 in
+    let same = selected s check.0 check.1 in
+    result s b (Spec-declaration_at s) check.0 r eq same check.2
+
+unfoldable pub Check : List ℕ → ℕ → Bool → Native → Type 0
+Check xs i b r = Marked xs b → i ≡ cond b 3 0 → (src : Slice) (a : Count) → xs ≡ source src → i ≡ count a →
+    Returns model.closed-1c7c9a184e81 check_view (check_declaration src a b) r
+
+pub declaration_model : (xs : List ℕ) (i : ℕ) (b : Bool) (r : Native) (v : Found) →
+    Selected xs i v → Verdict xs b v r → Check xs i b r
+unfolding Check
+declaration_model xs i b r v picked verdict bom pos src a same where_at =
+    let check : Checked xs i b r = (v, picked, verdict) in
+    let s = spec_src src in
+    let m = subst (λ ys. Marked ys b) same bom in
+    let start_eq = beginning s b m in
+    let hs = sym where_at ∙ pos ∙ start_eq in
+    let hm = marked b ∙ ap (λ n. Bool-not (Nat-beq n 0)) start_eq in
+    let choice = subst (λ j. Checked (view s) j b r) pos (subst (λ ys. Checked ys i b r) same check) in
+    let status = Spec-encodings s in
+    let z = complete model.closed-1c7c9a184e81 (check_declaration src a b)
+        (λ x. Eqᵖ Status (spec_check x) status) (check_declaration_eq src a b hs hm) in
+    let eq = ≡ᵖ_elim Status (Option-coded ⦃cα = Spec-LexError-coded⦄) (spec_check z.0) status z.2 in
+    (z.0, z.1, verified s r (b, m, choice) ∙ ap observe (sym eq) ∙ agree z.0)

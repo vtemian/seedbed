@@ -1,0 +1,124 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.SliceDef use Slice-coded
+from ml.Base.Data use Bool, true
+from ml.SeedbedPython.FunsPart001 use parse-pattern_capture_target, parse_double_star-pattern, at_soft-keyword,
+    followed_by_pattern-stop, store_name, closed-07836c1086ad as one
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use Native, word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Conditions use either
+from Rattle.seedbed_python.specs.Constants use done, matched_at, matched_model
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordRules use gate, miss, with_depth
+from Rattle.seedbed_python.specs.Lookahead use consume, probe, Test as Probe
+from Rattle.seedbed_python.specs.NameActions use Store
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.SoftWords use Soft
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested, choose, pick
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent, word, spelling
+from RattleGenerated.Prelude use Err, List, length, [], ◌∷◌, ◌⊎◌
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Stop : Parser → ℕ → Type 0
+Stop old i = Has old.tokens i rt.Dot ⊎ Has old.tokens i rt.Lpar ⊎ Has old.tokens i rt.Equal
+
+pub pattern_stop : (s : model.Parser) (p : Count) →
+    Probe (followed_by_pattern-stop s p) (Stop (project.parser-Parser s) (count p))
+pattern_stop s p =
+    let at = probe s p in
+    either (at model.TokenKind-dot-con) (either (at model.TokenKind-lpar-con) (at model.TokenKind-equal-con))
+
+abbrev Test : Parser → ℕ → Bool → Type 0
+Test old i b = (¬ (b ≡ true)) × Has old.tokens i rt.Name × ¬ Stop old (i + 1)
+
+abbrev Build : Parser → Parser → ℕ → NativeStep → Type 0
+Build old new i r = (id : Native) × (i < length old.tokens) × Store old new i id × Passed (done r (i + 1)) r new new id
+
+abbrev Calls : List ℕ → Parser → Parser → ℕ → NativeStep → Type 0
+Calls xs old new i r = (b : Bool) × Soft xs old i (95 ∷ []) b ×
+    (Test old i b → Build old new i r) × (¬ Test old i b → Miss old new r)
+
+abbrev Facts : Parser → Parser → ℕ → ℕ → NativeStep → Type 0 → Type 0
+Facts old new i d r P = (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+    (0 < d → P)
+
+abbrev store : model.Parser → Count → Count → Run match_code
+store s p e = attempt word_code match_code (matched_at e) (store_name s p)
+
+abbrev check : model.Parser → Count → Count → Run match_code
+check s p e = decide (state_code step_code) (followed_by_pattern-stop s e) (miss s) (store s p e)
+
+abbrev pub Target : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Target xs old new i d r = (src : Bytes) (s : model.Parser) (p depth : Count) → xs ≡ source src →
+    old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth →
+    Agrees match_code hit (parse-pattern_capture_target src s p depth) r new
+
+pub capture_target : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Facts old new i d r (Calls xs old new i r) → Target xs old new i d r
+unfolding Store
+capture_target xs old new i d r h src s p depth bytes same pos budget =
+    let path = subst (λ P. P) (λ u. Facts (same u) new (pos u) (budget u) r (Calls (bytes u) (same u) new (pos u) r)) h in
+    let c = state_code step_code in
+    let contents = Slice-coded ⦃cα = byte_code⦄ in
+    let k = model.TokenKind-name-con in
+    let name = read s p k (check s p) in
+    let body = λ (w : Bytes). decide c (at_soft-keyword src s p w) (miss s) name in
+    gate s p depth (bind ⦃cα = contents⦄ ⦃cβ = c⦄ (returned ⦃cα = contents⦄ word) body) r new path.0
+        (λ more.
+          let calls = path.1 more in
+          let t = calls.1 src s p word refl refl refl spelling in
+          let q = tested c (at_soft-keyword src s p word) (miss s) name (update step) (r, new)
+              (calls.0 ≡ true) (t.0, t.1, ((λ e. t.2 ∙ e), λ e. sym t.2 ∙ e))
+              (λ soft. absent s new r (calls.3 (λ ok. ok.0 soft)))
+              (λ plain.
+                let next = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) (check s p) in
+                pick c s p k next (miss s) (update step) (r, new)
+                  (λ seen.
+                    let j = consume s p k seen in
+                    let z = tested c (followed_by_pattern-stop s j.0) (miss s) (store s p j.0) (update step) (r, new)
+                        (Stop (project.parser-Parser s) (count j.0)) (pattern_stop s j.0)
+                        (λ yes. absent s new r (calls.3 (λ ok. ok.2 (grind only (yes, j.2)))))
+                        (λ no.
+                          let build = calls.2 (plain, seen, grind only (no, j.2)) in
+                          let add = build.2 build.1 s p refl refl in
+                          chain word_code match_code (matched_at j.0) project.tree-NodeId hit new new r (done r (count p + 1))
+                              (store_name s p) build.0 add build.3 (matched_model j.0 _ r new j.2)) in
+                    (z.0, follow index_code c _ j.0 (check s p) z.0 j.1 z.1, z.2))
+                  (λ no. absent s new r (calls.3 (λ ok. no ok.1)))) in
+          (q.0, follow contents c _ word body q.0 refl q.1, q.2))
+
+abbrev pub Double : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Double xs old new i d r = (src : Bytes) (s : model.Parser) (p depth : Count) → xs ≡ source src →
+    old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth →
+    Agrees match_code hit (parse_double_star-pattern src s p depth) r new
+
+abbrev Child : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Child xs old new i d r = (n : ℕ) × (n + 1 ≡ d) × Target xs old new (i + 1) n r
+
+pub double_star : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Facts old new i d r (Cases old new i rt.DoubleStar r (Child xs old new i d r)) →
+    Double xs old new i d r
+double_star xs old new i d r h src s p depth bytes same pos budget =
+    let k = model.TokenKind-double_star-con in
+    let child = λ (n e : Count). parse-pattern_capture_target src s e n in
+    with_depth match_code hit s p depth (λ n. read s p k (child n)) r new
+        (λ z. let a = h.0 (budget ∙ z) in
+              (a.0 ∙ (λ u. Err (rt.error-ParseError.TooDeep (begin (same u).tokens (pos u)))), a.1 ∙ same))
+        (λ n left.
+          scan old new i rt.DoubleStar r (Child xs old new i d r) (h.1 (grind only (left, budget)))
+              s p k (child n) same pos refl
+              (λ target e end. target.2 src s e n bytes same end (grind only (left, budget, target.1))))

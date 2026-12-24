@@ -1,0 +1,112 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod TupleRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use length, ◌+◌
+from native.List use set, get_or
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.specs.Grammar use mark, last, Step, Skip, Expect, issue, close, Reject, Take, IdentifierName
+from Rattle.seedbed_typescript.specs.Prediction use Nth, Argument
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, typed
+
+pub data MappedParameter (a : Parser) : Parser → Step → Type 0 where
+    bad-name : {b : Parser} {e : Diagnostic} → IdentifierName a b (Err e) → MappedParameter a b (Err e)
+    missing-in : {p b : Parser} {e : Diagnostic} → IdentifierName a p (Ok tt) →
+        Expect 103 p b (Err e) → MappedParameter a b (Err e)
+    constraint : {p q x b : Parser} {r : Step} → IdentifierName a p (Ok tt) → Expect 103 p q (Ok tt) →
+        Entry q x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 169 x | Err _ ↦ x ] → MappedParameter a b r
+
+abbrev pub child : Parser → Node
+child x = get_or x.nodes (length x.nodes - 2) record { kind = 0; start = 0; end = 0; first = 0 }
+
+abbrev pub OptionalRoot : Parser → Parser → Type 0
+OptionalRoot a x = length a.nodes + 1 < length x.nodes × (last x).start ≡ (child x).start × (last x).kind ≡ 315
+
+abbrev pub OptionalItem : Parser → Parser → Parser → Type 0
+OptionalItem a x b =
+    (OptionalRoot a x → b ≡ record x {
+        nodes = set x.nodes (length x.nodes - 1) (record (last x) { kind = 191 })
+    }) × (¬ (OptionalRoot a x) → b ≡ x)
+
+pub data TupleValue (a : Parser) : Parser → Step → Type 0 where
+    rest : {p x b : Parser} {r : Step} → a.token.kind ≡ 26 → Skip a p → Entry p x r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 192 x | Err _ ↦ x ] → TupleValue a b r
+    element-error : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 26) →
+        Entry a b (Err e) → TupleValue a b (Err e)
+    element : {x b : Parser} → ¬ (a.token.kind ≡ 26) → Entry a x (Ok tt) →
+        OptionalItem a x b → TupleValue a b (Ok tt)
+
+abbrev pub TupleLabel : Parser → Bool → Type 0
+TupleLabel a answer =
+    let i = cond (eqb a.token.kind 26) 1 0 in
+    (k : ℕ) × Nth a i k × (k < 80 → answer ≡ false) ×
+    (80 ≤ k → (n : ℕ) × Nth a (i + 1) n ×
+        (¬ (n ≡ 58) → ((answer ≡ true) ↔ (n ≡ 59))) ×
+        (n ≡ 58 → (u : ℕ) × Nth a (i + 2) u × ((answer ≡ true) ↔ (u ≡ 59))))
+
+abbrev pub Named : Parser → Parser → Type 0
+Named a p = Argument a true × TupleLabel a true × Take 26 a p
+
+abbrev pub TupleHeading : Parser → Parser → Type 0
+TupleHeading a x = (p q y : Parser) × Named a p × IdentifierName p q (Ok tt) × Take 58 q y × Expect 59 y x (Ok tt)
+
+pub data TupleMember (a : Parser) : Parser → Step → Type 0 where
+    bad-start : {b : Parser} {e : Diagnostic} → Argument a false → Reject 1110 a b e → TupleMember a b (Err e)
+    unnamed : {b : Parser} {r : Step} → Argument a true → TupleLabel a false →
+        TupleValue a b r → TupleMember a b r
+    bad-label : {p b : Parser} {e : Diagnostic} → Named a p → IdentifierName p b (Err e) → TupleMember a b (Err e)
+    bad-colon : {p q y b : Parser} {e : Diagnostic} → Named a p → IdentifierName p q (Ok tt) →
+        Take 58 q y → Expect 59 y b (Err e) → TupleMember a b (Err e)
+    named : {x y b : Parser} {r : Step} → TupleHeading a x → TupleValue x y r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 203 y | Err _ ↦ y ] → TupleMember a b r
+
+abbrev pub TupleEnd : Parser → Type 0
+TupleEnd p = (p.token.kind ≡ 24) ⊎ (p.token.kind ≡ 1)
+
+pub data TuplePrefix (a : Parser) : Parser → Type 0 where
+    tuple-open : {p : Parser} → a.token.kind ≡ 23 → Skip a p → TuplePrefix a p
+    tuple-more : {p x b : Parser} → TuplePrefix a p → ¬ (TupleEnd p) → TupleMember p x (Ok tt) →
+        Separator x b → p.token.start < b.token.start → TuplePrefix a b
+
+abbrev pub TupleClose : Mark → Parser → Parser → Step → Type 0
+TupleClose m p b r = (q : Parser) × Expect 24 p q r ×
+    b ≡ elim r [ | Ok _ ↦ close m 190 q | Err _ ↦ q ]
+
+pub data Tuple (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    tuple-error : {p b : Parser} {e : Diagnostic} → TuplePrefix a p → ¬ (TupleEnd p) →
+        TupleMember p b (Err e) → Tuple m a b (Err e)
+    tuple-stalled : {p x b : Parser} {e : Diagnostic} → TuplePrefix a p → ¬ (TupleEnd p) →
+        TupleMember p x (Ok tt) → Separator x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+        Tuple m a b (Err e)
+    tuple-end : {p b : Parser} {r : Step} → TuplePrefix a p → TupleEnd p →
+        TupleClose m p b r → Tuple m a b r
+    tuple-final : {p x b : Parser} {r : Step} → TuplePrefix a p → ¬ (TupleEnd p) → TupleMember p x (Ok tt) →
+        ¬ (x.token.kind ≡ 28) → TupleClose m x b r → Tuple m a b r
+
+abbrev pub MappedParameterCalls : {a b : Parser} {r : Step} → MappedParameter a b r → Calls
+MappedParameterCalls (bad-name _) = empty
+MappedParameterCalls (missing-in _ _) = empty
+MappedParameterCalls (constraint {q = q} {x} {r = r} _ _ _ _) = one (typed true q x r)
+
+abbrev pub TupleValueCalls : {a b : Parser} {r : Step} → TupleValue a b r → Calls
+TupleValueCalls (rest {p} {x} {b} {r} _ _ _ _) = one (typed true p x r)
+TupleValueCalls {a} (element-error {b} {e} _ _) = one (typed true a b (Err e))
+TupleValueCalls {a} (element {x} _ _ _) = one (typed true a x (Ok tt))
+
+abbrev pub TupleMemberCalls : {a b : Parser} {r : Step} → TupleMember a b r → Calls
+TupleMemberCalls (bad-start _ _) = empty
+TupleMemberCalls (unnamed _ _ value) = TupleValueCalls value
+TupleMemberCalls (bad-label _ _) = empty
+TupleMemberCalls (bad-colon _ _ _ _) = empty
+TupleMemberCalls (named _ value _) = TupleValueCalls value
+
+abbrev pub TuplePrefixCalls : {a b : Parser} → TuplePrefix a b → Calls
+TuplePrefixCalls (tuple-open _ _) = empty
+TuplePrefixCalls (tuple-more pre _ item _ _) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
+
+abbrev pub TupleCalls : {m : Mark} {a b : Parser} {r : Step} → Tuple m a b r → Calls
+TupleCalls (tuple-error pre _ item) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
+TupleCalls (tuple-stalled pre _ item _ _ _) = both (TuplePrefixCalls pre) (TupleMemberCalls item)
+TupleCalls (tuple-end pre _ _) = TuplePrefixCalls pre
+TupleCalls (tuple-final pre _ item _ _) = both (TuplePrefixCalls pre) (TupleMemberCalls item)

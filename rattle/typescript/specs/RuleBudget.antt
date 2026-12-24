@@ -1,0 +1,30 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌+◌, ◌≤◌
+from Prim.Native.Nat use suc
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.ObligationsAt use Contract
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.Replay use Ordinary, Clear
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.DepthRoom use budget, State, Ready, cost
+
+abbrev pub bound : Parser → ℕ
+bound p = p.depth + budget p.source.now
+
+pub enough : (p : Parser) → State p → Ready (bound p) 7 p
+enough p cur = (cur, grind only (cur.0.2))
+
+abbrev pub Stable : ℕ → Goal → Type 0
+Stable cap g = Ordinary g × ((hi : ℕ) → cap ≤ hi → Run hi g × Contract hi g true)
+
+pub stable : {cap : ℕ} {g : Goal} → Run cap g → Ordinary g → Stable cap g
+stable d clear = (clear, λ hi le.
+    let moved = run {hi = hi} le d clear in (moved, agreement hi moved))
+
+abbrev pub Result : ℕ → (Parser → Parser → Step → Goal) → Parser → Type 0
+Result cap rule p = (b : Parser) × (r : Step) × Stable cap (rule p b r)
+
+abbrev pub rank-bound : ℕ → Parser → ℕ
+rank-bound cap p = suc (cost cap 13 p)

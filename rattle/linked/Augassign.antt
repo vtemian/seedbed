@@ -1,0 +1,79 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use List, List-nil-con as nil, List-cons-con as cons, Option-none-con, Option-some-con
+from ml.Proofs.Parser.AugassignStep use aug_fn, aug_fn-eq_def, aug_table, parse-augassign-eq
+from ml.SeedbedPython.FunsPart001 use parse-augassign, matched, closed-07836c1086ad as one
+from ml.SeedbedPython.Types use closed-774f6e9a475c as Row, closed-7fce70e8514e as Step,
+    closed-bfc6878349c0 as step_code, closed-b7b0e7b953f2 as Pair, closed-021349753258 as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow, update
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use pick
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use Ok, None, Some, Option, Result, ◌⊎◌, inl, inr
+from std.Path use ap, subst, ◌∙◌, ◌≡◌
+
+abbrev Native : Type 0
+Native = Result (Option (rt.parser-Hit rt.tree-Operator)) rt.error-ParseError
+
+abbrev view : Step → Native
+view = result (project.optional (project.parser-Hit project.tree-Operator)) project.error-ParseError
+
+abbrev done : model.Parser → Step → Run code
+done s r = returned ⦃cα = code⦄ (r, s)
+
+abbrev take : model.Parser → model.Operator → Count → Run code
+take s op j = bind ⦃cα = step_code⦄ ⦃cβ = code⦄ (matched ⦃cT = model.Operator-coded⦄ op j) (done s)
+
+abbrev accept : model.Parser → Count → model.Operator → Run code
+accept s p op = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) (take s op)
+
+abbrev Facts : List Row → rt.parser-Parser → ℕ → Native → Type 0
+Facts nil old i r = r ≡ Ok None
+Facts (cons row rows) old i r =
+    let found = Has old.tokens i (project.token-TokenKind row.0) in
+    (found × (r ≡ Ok (Some record { value = project.tree-Operator row.1; end = i + 1 }))) ⊎
+    ((¬ found) × Facts rows old i r)
+
+table : (rows : List Row) (src : Bytes) (s : model.Parser) (p d : Count) (r : Native) →
+    Facts rows (project.parser-Parser s) (count p) r →
+    Returns code (update view) (aug_fn rows src s p d) (r, project.parser-Parser s)
+table nil src s p d r h =
+    ((success Option-none-con, s),
+        ap (λ f. f src s p d) (aug_fn-eq_def nil) ∙ bind_tc_ok Step step_code Pair code (success Option-none-con) (done s),
+        λ j. (h j, project.parser-Parser s))
+table (cons row rows) src s p d r h =
+    let a = pick code s p row.0 (accept s p row.1) (aug_fn rows src s p d) (update view) (r, project.parser-Parser s)
+        (λ seen. elim h [
+          | inl hit ↦
+              let j = consume s p row.0 seen in
+              let v : Step = success (Option-some-con record { value = row.1; end = j.0 }) in
+              let out = hit.1 ∙ (λ i. Ok (Some record { value = project.tree-Operator row.1; end = j.2 i })) in
+              ((v, s), follow index_code code _ j.0 (take s row.1) _ j.1 (bind_tc_ok Step step_code Pair code v (done s)),
+                  λ i. (out i, project.parser-Parser s))
+          | inr skip ↦ absurd (skip.0 seen)
+        ])
+        (λ absent. elim h [
+          | inl hit ↦ absurd (absent hit.0)
+          | inr skip ↦ table rows src s p d r skip.1
+        ]) in
+    (a.0, ap (λ f. f src s p d) (aug_fn-eq_def (cons row rows)) ∙ a.1, a.2)
+
+abbrev pub Exact : rt.parser-Parser → rt.parser-Parser → ℕ → Native → Type 0
+Exact old new i r = (src : Bytes) (s : model.Parser) (p d : Count) → old ≡ project.parser-Parser s → i ≡ count p →
+    Returns code (update view) (parse-augassign src s p d) (r, new)
+
+pub augassign_model : (old new : rt.parser-Parser) (i : ℕ) (r : Native) →
+    ((new ≡ old) × Facts aug_table old i r) → Exact old new i r
+augassign_model old new i r h src s p d same pos =
+    let a = table aug_table src s p d r (subst (λ P. P) (λ j. Facts aug_table (same j) (pos j) r) h.1) in
+    (a.0, ap (λ f. f src s p d) parse-augassign-eq ∙ a.1, ap (λ t. (r, t)) (h.0 ∙ same) ∙ a.2)

@@ -1,0 +1,1 @@
+ /*🍐*/ export {x, x as default, type T, type X as Y,};

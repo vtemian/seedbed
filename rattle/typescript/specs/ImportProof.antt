@@ -1,0 +1,126 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, eqb, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ImportProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark
+from Rattle.seedbed_typescript.specs.Prediction use Nth, ImportPhase, ContextName
+from Rattle.seedbed_typescript.specs.ModuleRules cap use Import
+from Rattle.seedbed_typescript.specs.ModuleBindings use ImportHead, HasClause, OrdinaryImport, ClauseFollower
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, ImportCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, stop, next, bind, Token, token
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ModuleBindings as forms
+use Rattle.seedbed_typescript.specs.ModuleRules cap as moduleRules
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.ImportClauseProof as clauses
+use Rattle.seedbed_typescript.specs.AliasProof cap as aliases
+use Rattle.seedbed_typescript.specs.SourceProof cap as source
+
+abbrev Test : (ℕ → Type 0) → (ℕ → Type 0) → Parser → Bool → Type 0
+Test direct after p answer =
+    (n : ℕ) × Nth p 1 n ×
+    (n ≡ 161 → (t : ℕ) × Nth p 2 t × ((answer ≡ true) ↔ after t)) ×
+    (¬ (n ≡ 161) → ((answer ≡ true) ↔ direct n))
+
+test : (direct after : ℕ → Type 0) (p : Parser) {x y : Bool} →
+    Test direct after p x → Test direct after p y → x ≡ y
+test _ _ p {y = y} l u =
+    let eq = move.nth {p = p} l.1 u.1 in
+    let cases : (l.0 ≡ 161) ⊎ ¬ (l.0 ≡ 161) = grind in
+    elim cases [
+      | inr n ↦ bit {y = y} (l.3 n) (rw eq (u.3 (rw (← eq) n)))
+      | inl h ↦
+          let a = l.2 h in
+          let b = u.2 (rw (← eq) h) in
+          bit {y = y} a.2 (rw (move.nth {p = p} a.1 b.1) b.2)
+    ]
+
+phase : (p : Parser) {x y : Bool} → ImportPhase p x → ImportPhase p y → x ≡ y
+phase p l u =
+    let cases : (p.token.kind ≡ 166) ⊎ (p.token.kind ≡ 156) ⊎
+        (¬ (p.token.kind ≡ 166) × ¬ (p.token.kind ≡ 156)) = grind in
+    elim cases [
+      | inl h ↦ test (λ n. ¬ (n ≡ 28) × ¬ (n ≡ 64)) (λ t. ¬ (t ≡ 11)) p (l.1 h) (u.1 h)
+      | inr (inl h) ↦ test (λ n. ContextName p n ⊎ (n ≡ 19) ⊎ (n ≡ 42))
+          (λ t. (t ≡ 161) ⊎ (t ≡ 64)) p (l.2 h) (u.2 h)
+      | inr (inr n) ↦ grind only (l.0 n.0 n.1, u.0 n.0 n.1)
+    ]
+
+abbrev Start : Parser → Bool → Bool → Parser → Type 0
+Start p def deferred x =
+    (flag : Bool) × ImportPhase p flag × (flag ≡ true → Skip p x) × (flag ≡ false → x ≡ p) ×
+    deferred ≡ cond flag (eqb p.token.kind 166) false × ((def ≡ true) ↔ ContextName x x.token.kind)
+
+start : (p : Parser) {d f e g : Bool} {x y : Parser} → Start p d e x → Start p f g y → d ≡ f × e ≡ g × x ≡ y
+start p {f = f} {x = x} {y} l u =
+    let eq = phase p l.1 u.1 in
+    let cases : (l.0 ≡ true) ⊎ (l.0 ≡ false) = grind in
+    let same : x ≡ y = elim cases [
+      | inl h ↦ move.skip {a = p} (l.2 h) (u.2 (rw (← eq) h))
+      | inr h ↦ grind only (l.3 h, u.3 (rw (← eq) h))
+    ] in
+    (bit {y = f} l.5 (rw same u.5), grind only (l.4, u.4, eq), same)
+
+abbrev Optional : Mark → Bool → Clause
+Optional m def _ x b r =
+    (HasClause def x → forms.Clause m def x b r) × (¬ (HasClause def x) → b ≡ x × r ≡ Ok tt)
+
+optional : (m : Mark) (def : Bool) → Agrees (Optional m def)
+optional m def x b c r s l u =
+    let cases : HasClause def x ⊎ ¬ (HasClause def x) = grind in
+    elim cases [
+      | inl h ↦ clauses.unique m def x b c r s (l.0 h) (u.0 h)
+      | inr n ↦ grind only (l.1 n, u.1 n)
+    ]
+
+abbrev Ordinary : Mark → Mark → Bool → Clause
+Ordinary m start def = Then (Optional start def) (Then source.Plan (aliases.Semi m 273))
+
+ordinary : (m start : Mark) (def : Bool) → Agrees (Ordinary m start def)
+ordinary m start def = bind {f = Optional start def} {g = Then source.Plan (aliases.Semi m 273)}
+    (optional start def) (bind {f = source.Plan} {g = aliases.Semi m 273} source.agree (aliases.semi m 273))
+
+abbrev Route : Mark → Mark → Bool → Bool → Clause
+Route m start d e mode x b r =
+    (d ≡ true × e ≡ false × (n : ℕ) × Nth x 1 n × ¬ (ClauseFollower n) × aliases.Plan m mode x b r) ⊎
+    (OrdinaryImport d e x × Ordinary m start d mode x b r)
+
+route : (m start : Mark) (d e : Bool) → Agrees (Route m start d e)
+route m _ _ _ x b c r s (inl l) (inl u) = aliases.agree m x b c r s l.5 u.5
+route _ _ _ _ x _ _ _ _ (inl l) (inr u) =
+    let h = u.0 l.0 l.1 in absurd (l.4 (rw (move.nth {p = x} l.3 h.1) h.2))
+route _ _ _ _ x _ _ _ _ (inr l) (inl u) =
+    let h = l.0 u.0 u.1 in absurd (u.4 (rw (move.nth {p = x} u.3 h.1) h.2))
+route m start d _ x b c r s (inr l) (inr u) = ordinary m start d x b c r s l.1 u.1
+
+abbrev Body : Mark → Clause
+Body m mode p b r = (d e : Bool) × (x : Parser) × Start p d e x × Route m (mark p) d e mode x b r
+
+body : (m : Mark) → Agrees (Body m)
+body m p b c r s l u =
+    let eq = start p l.3 u.3 in
+    route m (mark p) l.0 l.1 l.2 b c r s l.4 (rw eq.0 (rw eq.1 (rw eq.2 u.4)))
+
+abbrev Plan : Mark → Clause
+Plan m = Then (Token 102) (Body m)
+
+head : (mode : Bool) {m : Mark} {a p b : Parser} {r : Step} → ImportHead a p →
+    Then source.Plan (aliases.Semi m 273) mode p b r → Plan m mode a b r
+head _ (x, _, d, e, h, k, some, none) tail =
+    next h.1 (d, e, x, (h.3, h.4, h.5, h.6, h.7, h.8), inr (k, next ((λ t. rw (← h.2) (some t)), (λ n. (none n, refl))) tail))
+
+plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Import m a b r) →
+    ((g : Goal) → Need (ImportCalls d) g → Evidence mode g) → Plan m mode a b r
+plan _ (moduleRules.missing-import e) _ = stop e
+plan mode (moduleRules.alias {x = x} {n = n} h k f d) sub =
+    next h.1 (true, false, x, (h.3, h.4, h.5, h.6, h.7, h.8), inl (refl, refl, n, k, f, aliases.plan mode d sub))
+plan _ (moduleRules.bad-clause {x = x} {def = def} {deferred} h k t d) _ =
+    next h.1 (def, deferred, x, (h.3, h.4, h.5, h.6, h.7, h.8), inr (k, stop ((λ _. rw (← h.2) d), (λ n. absurd (n t)))))
+plan mode (moduleRules.bad-module h d) sub = head mode h (stop (source.plan mode d sub))
+plan mode (moduleRules.imported {y = y} h d s eq) sub = head mode h (next (source.plan mode d sub) (y, s, eq))
+
+pub import-statement : (m : Mark) (a b : Parser) (r : Step) → Advance (links.import-statement m a b r)
+import-statement m a b r d children _ c s (node y other) =
+    bind {f = Token 102} {g = Body m} (token 102) (body m) a b c r s
+        (plan true d children) (plan false y other)

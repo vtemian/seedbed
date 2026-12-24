@@ -1,0 +1,304 @@
+#![dialect(Rust)]
+
+use crate::ascii::{byte_at, is_start, newline, scan_space};
+use crate::kind::*;
+use crate::literal::{number, quoted};
+use crate::name::{decode, name};
+use crate::punctuation::punctuation;
+
+ghost { from native.List use get_or };
+ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
+ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
+ghost { use Rattle.seedbed_typescript.specs.RawProof as raw };
+ghost { use Rattle.seedbed_typescript.specs.Rebuild as spans };
+ghost { use Rattle.seedbed_typescript.specs.TokenProof as tokens };
+ghost { use Rattle.seedbed_typescript.specs.TokenDomain as domain };
+ghost { use Rattle.seedbed_typescript.specs.RawDriver as reference };
+ghost { use Rattle.seedbed_typescript.specs.SelectDriver as selection };
+ghost { use Rattle.seedbed_typescript.specs.Whitespace as ws };
+ghost { use Rattle.seedbed_typescript.specs.Comments as comments };
+ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
+
+#[derive(Clone, Copy)]
+pub struct Token {
+    pub kind: usize,
+    pub start: usize,
+    pub end: usize,
+    pub code: usize,
+    pub offset: usize,
+}
+
+impl Token {
+    #[total]
+    pub(crate) fn new(kind: usize, start: usize, end: usize) -> Self
+        ensures {
+            result.kind ≡ kind × result.start ≡ start × result.end ≡ end ×
+            result.code ≡ 0 × result.offset ≡ 0
+        }
+    {
+        Self::bad(kind, start, end, 0, 0)
+    }
+
+    #[total]
+    pub(crate) fn bad(kind: usize, start: usize, end: usize, code: usize, offset: usize) -> Self
+        ensures {
+            result.kind ≡ kind × result.start ≡ start × result.end ≡ end ×
+            result.code ≡ code × result.offset ≡ offset
+        }
+    {
+        Self { kind, start, end, code, offset }
+    }
+}
+
+#[total]
+pub(crate) fn line(s: &[u8], i: usize) -> usize
+    ensures { i ≤ length s.now → i + result ≤ length s.now }
+    ensures width { result ≡ stream.line s.now i }
+{
+    if byte_at(s, i) == 0xe2 && byte_at(s, i + 1) == 0x80 && matches!(byte_at(s, i + 2), 168 | 169) {
+        return 3;
+    }
+    newline(s, i)
+}
+
+#[total]
+pub(crate) fn wide_space(c: u32) -> bool
+    ensures { (result ≡ true) ↔ lexeme.Wide c }
+{
+    matches!(c, 133 | 160 | 5760 | 8192..=8203 | 8239 | 8287 | 12288 | 65279)
+}
+
+#[total]
+fn space(s: &[u8], start: usize) -> usize
+    requires { start ≤ length s.now }
+    ensures { start ≤ result × result ≤ length s.now }
+    ensures trace { ws.Exact s.now start result }
+    ensures first {
+        let b = get_or s.now start 0 in
+        (start < length s.now → ascii.space b ≡ true → start < result) ×
+        (start < result → (ascii.space b ≡ true) ⊎ (128 ≤ b))
+    }
+{
+    let mut i = scan_space(s, start);
+    while i < s.len() && s[i] >= 128 {
+        let (c, width) = decode(s, i);
+        if c == 133 && i == start {
+            return i + width;
+        }
+        if !wide_space(c) {
+            return i;
+        }
+        i = scan_space(s, i + width);
+    }
+    i
+}
+
+#[total]
+fn comment(s: &[u8], start: usize, kind: usize) -> Token
+    requires { start + 2 ≤ length s.now }
+    ensures body { comments.Exact s.now start kind result }
+    ensures { result.kind ≡ kind × result.start ≡ start × start < result.end × result.end ≤ length s.now }
+{
+    let mut i = start + 2;
+    while i < s.len() {
+        if kind == MULTI_LINE_COMMENT_TRIVIA {
+            if s[i] == b'*' && byte_at(s, i + 1) == b'/' {
+                return Token::new(kind, start, i + 2);
+            }
+        } else if line(s, i) > 0 {
+            return Token::new(kind, start, i);
+        }
+        i += 1;
+    }
+    if kind == MULTI_LINE_COMMENT_TRIVIA {
+        return Token::bad(kind, start, i, 1010, i);
+    }
+    Token::new(kind, start, i)
+}
+
+#[total]
+pub(crate) fn marker(s: &[u8], start: usize) -> bool
+    ensures { (result ≡ true) ↔ stream.Marker s.now start }
+{
+    if start >= s.len() || s.len() - start <= 7 {
+        return false;
+    }
+    let c = s[start];
+    if !matches!(c, b'<' | b'>' | b'=' | b'|') || (c != b'=' && s[start + 7] != b' ') {
+        return false;
+    }
+    if start > 0 && !matches!(s[start - 1], 10 | 13)
+        && (start < 3 || line(s, start - 3) != 3)
+    {
+        return false;
+    }
+    let mut i = start + 1;
+    while i < start + 7 {
+        if s[i] != c {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+fn conflict(s: &[u8], start: usize) -> Token
+    requires { start < length s.now }
+    ensures span { lexeme.Conflict s.now start result.end }
+    ensures {
+        result.kind ≡ 7 × result.start ≡ start × start < result.end × result.end ≤ length s.now ×
+        result.code ≡ 1185 × result.offset ≡ start
+    }
+{
+    let c = s[start];
+    let mut i = start + 1;
+    while i < s.len() {
+        if matches!(c, b'<' | b'>') {
+            if line(s, i) > 0 {
+                break;
+            }
+        } else if s[i] != c && matches!(s[i], b'=' | b'>') && marker(s, i) {
+            break;
+        }
+        i += 1;
+    }
+    Token::bad(CONFLICT_MARKER_TRIVIA, start, i, 1185, start)
+}
+
+#[total]
+pub(crate) fn scan(s: &[u8], i: usize) -> Token
+    ensures {
+        result.start ≡ i × (i < length s.now →
+          i < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1))
+    }
+    ensures spelling { raw.Exact s.now i result }
+    ensures eof { length s.now ≤ i → result.end ≡ i × result.kind ≡ 1 }
+{
+    if i >= s.len() {
+        return Token::new(END_OF_FILE, i, i);
+    }
+    let b = s[i];
+    let next = byte_at(s, i + 1);
+    if b.is_ascii_digit() || (b == b'.' && next.is_ascii_digit()) {
+        return number(s, i);
+    }
+    if b == b'#' && next == b'!' {
+        if i == 0 {
+            return comment(s, i, SHEBANG_TRIVIA);
+        }
+        return Token::bad(UNKNOWN, i, i + 1, 18026, i);
+    }
+    if matches!(b, b'\'' | b'"' | b'`') {
+        return quoted(s, i, false);
+    }
+    if b == b'/' && next == b'/' {
+        return comment(s, i, SINGLE_LINE_COMMENT_TRIVIA);
+    }
+    if b == b'/' && next == b'*' {
+        return comment(s, i, MULTI_LINE_COMMENT_TRIVIA);
+    }
+    if b <= 32 || b >= 128 {
+        let width = line(s, i);
+        if width > 0 {
+            return Token::new(NEW_LINE_TRIVIA, i, i + width);
+        }
+        let end = space(s, i);
+        if end > i {
+            return Token::new(WHITESPACE_TRIVIA, i, end);
+        }
+    }
+    if is_start(b) || b >= 128 || b == b'\\' || b == b'#' {
+        if b == 0xef && next == 0xbf && byte_at(s, i + 2) == 0xbd {
+            return Token::bad(NON_TEXT_FILE_MARKER_TRIVIA, i, s.len(), 1490, 0);
+        }
+        return name(s, i);
+    }
+    if matches!(b, b'<' | b'>' | b'=' | b'|') && next == b && marker(s, i) {
+        return conflict(s, i);
+    }
+    let (kind, width) = punctuation(s, i);
+    if kind == UNKNOWN {
+        return Token::bad(kind, i, i + 1, 1127, i);
+    }
+    Token::new(kind, i, i + width)
+}
+
+#[total]
+pub fn tokenize(source: &[u8]) -> Vec<Token>
+    ensures trace { tokens.Exact source.now result }
+    ensures kinds { domain.All result }
+    ensures first { selection.First source.now result }
+    ensures computed { result ≡ (reference.tokenize source.now).0 }
+    ensures rebuild { spans.source source.now result ≡ source.now }
+    ensures { stream.Stream result (length source.now) }
+{
+    let mut tokens = Vec::new();
+    let mut i = 0;
+    while i < source.len() {
+        let token = scan(source, i);
+        tokens.push(token);
+        i = token.end;
+    }
+    tokens.push(Token::new(END_OF_FILE, i, i));
+    tokens
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{scan, tokenize};
+    use crate::kind::*;
+
+    #[test]
+    fn trivia_and_errors() {
+        let tokens = tokenize(b"//\r\n/*x*/\t/*");
+        assert_eq!(tokens.len(), 6);
+        assert_eq!(tokens[0].kind, SINGLE_LINE_COMMENT_TRIVIA);
+        assert_eq!(tokens[1].end, 4);
+        assert_eq!(tokens[2].kind, MULTI_LINE_COMMENT_TRIVIA);
+        assert_eq!(tokens[4].code, 1010);
+        assert_eq!(tokens[4].offset, 12);
+        assert_eq!(tokens[5].kind, END_OF_FILE);
+    }
+
+    #[test]
+    fn non_text_marker_requires_all_three_bytes() {
+        let tokens = tokenize(b"a;\xef\xbf\xbdx");
+        assert_eq!(tokens.len(), 4);
+        assert_eq!(tokens[2].kind, NON_TEXT_FILE_MARKER_TRIVIA);
+        assert_eq!(tokens[2].start, 2);
+        assert_eq!(tokens[2].end, 6);
+        assert_eq!(tokens[2].code, 1490);
+        assert_eq!(tokens[2].offset, 0);
+        assert_eq!(tokens[3].kind, END_OF_FILE);
+        assert_eq!(tokens[3].start, 6);
+        assert_eq!(scan(b"\xef\xbf", 0).code, 1127);
+        assert_eq!(scan(b"\xff", 0).code, 1127);
+    }
+
+    #[test]
+    fn unicode_trivia_partitions_input() {
+        let input = b"\xc2\x85 \xc2\x85\xe2\x80\xa8\xe2\x80\xa9";
+        let tokens = tokenize(input);
+        assert_eq!(tokens.len(), 5);
+        assert_eq!(tokens[0].end, 2);
+        assert_eq!(tokens[1].end, 5);
+        assert_eq!(tokens[2].kind, NEW_LINE_TRIVIA);
+        assert_eq!(tokens[3].kind, NEW_LINE_TRIVIA);
+        assert_eq!(tokens[4].start, input.len());
+    }
+
+    #[test]
+    fn every_byte_advances() {
+        let mut b = 0u8;
+        loop {
+            let token = scan(&[b], 0);
+            assert_eq!(token.start, 0);
+            assert_eq!(token.end, 1);
+            if b == 255 {
+                break;
+            }
+            b += 1;
+        }
+    }
+}

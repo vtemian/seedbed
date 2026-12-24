@@ -1,0 +1,105 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, Ident
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
+from Rattle.seedbed_typescript.specs.ModifierFields 256 use leaf
+from Rattle.seedbed_typescript.specs.EntityFields use head
+from Rattle.seedbed_typescript.specs.ModuleBindings use Bindings, listed, namespace,
+    Bound, Clause, from-keyword, HasClause, ImportHead
+use Rattle.seedbed_typescript.specs.SpecifierFields as names
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Layout
+from Rattle.seedbed_typescript.specs.Fields use left
+
+pub data Names : View → Type 0 where
+    star : {i j x : ℕ} → Layout 275 (add nil 80 x j nil) → Names (add nil 275 i j (add nil 80 x j nil))
+    imports : {i j : ℕ} {v : View} → names.Series true v → Layout 276 v → Names (add nil 276 i j v)
+
+bindings : {v : View} → Names v → One schema.NamedImportBindings v
+bindings (star {i} {j} {x} _) = (i, j, (275, add nil 80 x j nil, grind, refl))
+bindings (imports {i} {j} {v} _ _) = (i, j, (276, v, grind, refl))
+
+abbrev pub Group : Parser → Parser → Type 0
+Group a b = (v : View) × Names v × Output a b v
+
+pub group : {a b : Parser} {r : Step} → Bindings a b r → r ≡ Ok tt → Group a b
+group {r = Err _} _ ok = absurd (grind only (ok))
+group {a} {b} {r = Ok _} (listed _ d) _ =
+    let v = names.derive d in
+    (add nil 276 a.token.start b.end v.0, imports v.1 v.3, v.2)
+group {a} {b} {r = Ok _} (namespace {p} {q} {x} t u d end) _ =
+    let op = head true 1003 q x d in
+    let out = after a p x t.1 (after p q x u.1 (leaf 80 q x op)) in
+    let v = finish a x b 275 out end in
+    (add nil 275 a.token.start b.end (add nil 80 q.token.start b.end nil),
+        star (schema.namespace-import (q.token.start, b.end, (80, nil, refl, refl))), grind only (op.1, end, v))
+
+abbrev pub Id : View → Type 0
+Id v = (i j k : ℕ) × ((k ≡ 80) ⊎ (k ≡ 81)) × v ≡ add nil k i j nil
+
+pub ident : (a b : Parser) → Ident a b (Ok tt) → (v : View) × Id v × Output a b v ×
+    (¬ (a.token.kind ≡ 81) → One schema.Identifier v)
+ident a b d =
+    let k = cond (eqb a.token.kind 81) 81 80 in
+    (add nil k a.token.start a.token.end nil, (a.token.start, a.token.end, k, grind, refl), leaf k a b d.1,
+        λ h. (a.token.start, a.token.end, (k, nil, grind only (h), refl)))
+
+pub data Children : Bool → View → Type 0 where
+    single : {v : View} → Id v → Children true v
+    named : {w : View} → Names w → Children false w
+    both : {v w : View} → Id v → Names w → Children true (join v w)
+
+abbrev Local : Bool → Parser → Type 0
+Local def a = def ≡ true → ¬ (a.token.kind ≡ 81)
+
+bound : (def : Bool) (a b : Parser) → Bound def a b →
+    (v : View) × Children def v × Output a b v × (Local def a → Layout 274 v)
+unfolding join
+bound def a b (inl d) =
+    let v = ident a b d.1 in
+    (v.0, rw d.0 (single v.1), v.2,
+        λ h. schema.import-clause {slot-name = v.0} {slot-namedBindings = nil} (inr (v.3 (h d.0))) (inl refl))
+bound false a b (inr d) =
+    let v = group d.2 refl in
+    (v.0, named v.1, grind only (d.1.0 refl, v.2),
+        λ _. rw (← left v.0) (schema.import-clause {slot-name = nil} {slot-namedBindings = v.0}
+            (inl refl) (inr (bindings v.1))))
+bound true a b (inr d) =
+    let start = d.1.1 refl in
+    let v = ident a start.0 start.1 in
+    let w = group d.2 refl in
+    (join v.0 w.0, both v.1 w.1, merge a d.0 b (before a start.0 d.0 v.2 start.2.1) w.2,
+        λ h. schema.import-clause (inr (v.3 (h refl))) (inr (bindings w.1)))
+
+abbrev pub Meaning : Mark → Bool → Parser → Parser → Type 0
+Meaning m def a b = (p : Parser) → m ≡ mark p → a.nodes ≡ p.nodes →
+    (end : ℕ) × (v : View) × Children def v × Output p b (add nil 274 p.token.start end v) ×
+        (Local def a → Layout 274 v)
+
+pub derive : {m : Mark} {def : Bool} {a b : Parser} {r : Step} → Clause m def a b r → r ≡ Ok tt → Meaning m def a b
+derive {r = Err _} _ ok _ _ _ = absurd (grind only (ok))
+derive {m} {def} {a} {b} {r = Ok _} (from-keyword {x} d t) _ p eq same =
+    let v = bound def a x d in
+    let rows : Output p x v.0 = grind only (same, v.2) in
+    let out = finish p x (close m 274 x) 274 rows (grind only (eq)) in
+    (x.end, v.0, v.1, before p (close m 274 x) b out t.1, v.3)
+
+abbrev pub Optional : View → Type 0
+Optional v = v ≡ nil ⊎ ((def : Bool) × (i j : ℕ) × (kids : View) × Children def kids ×
+    v ≡ add nil 274 i j kids × Layout 274 kids)
+
+pub read : (a b : Parser) → ImportHead a b → (v : View) × Optional v × Output a b v
+read a b d =
+    let t = d.4 in
+    let phase = names.phase t.3 t.0 d.0 t.5 t.6 in
+    let cases : HasClause d.2 d.0 ⊎ ¬ (HasClause d.2 d.0) = grind in
+    elim cases [
+      | inl h ↦
+          let v = derive (d.6 h) refl t.0 t.2 phase in
+          (add nil 274 t.0.token.start v.0 v.1, inr (d.2, t.0.token.start, v.0, v.1, v.2, refl,
+              v.4 (λ yes. grind only (t.8.0 yes))),
+           after a t.0 b t.1.1 v.3)
+      | inr h ↦ (nil, inl refl, grind only (t.1.1.1, phase, d.7 h, vacant a.nodes))
+    ]

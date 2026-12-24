@@ -1,0 +1,145 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌, ◌/◌, ◌%◌
+from ml.Base.Data use Bool, true, false, ℕ_coded
+from ml.Base.Nat use Nat-add
+from ml.Base.NatLaws use Nat-add_native, Nat-ble_native
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Data.List.Basic use List-drop
+from ml.Init.Data.List.Sublist use List-prefix_iff_eq-append
+from ml.Init.Data.Nat.Div.Basic use Nat-mod_core-eq-mod
+from ml.Init.Prelude use List as LeanList, List-cons-con as cons, List-nil-con as nil, List-coded, List-length,
+    List-append, Option as Maybe, Option-none-con, Option-some-con, Nat-Ltᵖ, Nat-dec_lt, ite, Bool-not, Bool-and
+from ml.Proofs.Lexical.SourceCharacter use Spec-decode-eq-some, Spec-decode-eq-none
+from ml.Spec.Lexical.SourceCharacter use Spec-decode, Spec-utf8, Spec-scalar_value
+from Rattle.core.specs.Text.Utf8 use IsScalar, IsFirst, encode
+from Rattle.core.specs.Lemmas.Text.Utf8 use encode_ascii
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use conjunction
+from Rattle.seedbed_python.specs.Comments use project_bytes as view
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Utf8 use Decodes, decode_first, first_decode
+from RattleGenerated.Prelude use List, [], ◌∷◌, ◌++◌, cond, Option, Some, None, length, drop, ◌&&◌
+from native.Bool use leb, ltb
+from native.Decide use dec_le
+from native.List use get_or, get_or-drop
+from native.Nat use add_comm
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Bytes : Type 0
+Bytes = LeanList ℕ
+
+abbrev pub suffix : Bytes → ℕ → Bytes
+suffix xs n = List-drop ⦃cα = ℕ_coded⦄ n xs
+
+abbrev pub append : Bytes → Bytes → Bytes
+append xs ys = List-append ⦃cα = ℕ_coded⦄ xs ys
+
+pub tail : (xs : Bytes) (n : ℕ) → view (suffix xs n) ≡ drop n (view xs)
+tail xs zero = refl
+tail nil (suc n) = refl
+tail (cons _ xs) (suc n) = tail xs n
+
+pub glue : (xs ys : Bytes) → view (append xs ys) ≡ view xs ++ view ys
+glue nil ys = refl
+glue (cons x xs) ys = ap (λ rest. x ∷ rest) (glue xs ys)
+
+abbrev pub embed : List ℕ → Bytes
+embed [] = nil
+embed (x ∷ xs) = cons x (embed xs)
+
+pub restore : (xs : Bytes) → embed (view xs) ≡ xs
+restore nil = refl
+restore (cons x xs) = ap (cons x) (restore xs)
+
+pub inject : (xs ys : Bytes) → view xs ≡ view ys → xs ≡ ys
+inject xs ys eq = sym (restore xs) ∙ ap embed eq ∙ restore ys
+
+invert : (b : Bool) → cond b false true ≡ Bool-not b
+invert true = refl
+invert false = refl
+
+abbrev valid : ℕ → Bool
+valid c = leb c 1114111 && cond (leb 55296 c && leb c 57343) false true
+
+test : (c : ℕ) → valid c ≡ Spec-scalar_value c
+test c =
+    let mid = conjunction (leb 55296 c) (leb c 57343) ∙
+        sym (λ i. Bool-and (Nat-ble_native 55296 c i) (Nat-ble_native c 57343 i)) in
+    let out = invert (leb 55296 c && leb c 57343) ∙ ap Bool-not mid in
+    conjunction (leb c 1114111) (cond (leb 55296 c && leb c 57343) false true) ∙
+        λ i. Bool-and (sym (Nat-ble_native c 1114111) i) (out i)
+
+pub scalar : (c : ℕ) → (Spec-scalar_value c ≡ true) ↔ IsScalar c
+scalar c = (λ h. grind only (test c ∙ h), λ h. sym (test c) ∙ (grind only h))
+
+pub sum : (x y : ℕ) → Nat-add x y ≡ x + y
+sum x y = Nat-add_native x y ∙ add_comm y x
+
+abbrev select : ℕ → ℕ → Bytes → Bytes → Bytes
+select c n a b = ite (Nat-Ltᵖ c n) ⦃h = Nat-dec_lt c n⦄ a b
+
+branch : (c n : ℕ) {a b : Bytes} {xs ys : List ℕ} → view a ≡ xs → view b ≡ ys →
+    view (select c n a b) ≡ cond (ltb c n) xs ys
+branch c n {a} {b} {xs} {ys} left right =
+    let code = List-coded ⦃cα = ℕ_coded⦄ in
+    elim (dec_le (suc c) n) [
+      | yes h ↦ ap view (ite-eq_left (Nat-Ltᵖ c n) (Nat-dec_lt c n) (to_lt c n h) Bytes code a b)
+          ∙ left ∙ (grind only h)
+      | no bad ↦ ap view (ite-eq_right (Nat-Ltᵖ c n) (Nat-dec_lt c n) (λ p. bad (from_lt c n p)) Bytes code a b)
+          ∙ right ∙ (grind only bad)
+    ]
+
+pub spelling : (c : ℕ) → view (Spec-utf8 c) ≡ encode c
+spelling c =
+    let bits = λ (n : ℕ). ap (Nat-add 128) (sym (Nat-mod_core-eq-mod n 64)) ∙ sum 128 (n % 64) in
+    let a = bits c in
+    let b = bits (c / 64) in
+    let d = bits (c / 4096) in
+    branch c 128 refl (branch c 2048 (λ i. [ sum 192 (c / 64) i, a i ])
+        (branch c 65536 (λ i. [ sum 224 (c / 4096) i, b i, a i ])
+            (λ i. [ sum 240 (c / 262144) i, d i, b i, a i ])))
+
+pub width : (c : ℕ) → length (encode c) ≡ List-length (Spec-utf8 c)
+width c = ap length (sym (spelling c)) ∙ size (λ n. n) (Spec-utf8 c)
+
+abbrev pub Code : Type 0
+Code = Option (ℕ × ℕ)
+
+abbrev pub lift : Code → Maybe (ℕ × ℕ)
+lift None = Option-none-con
+lift (Some pair) = Option-some-con pair
+
+pub prefix : (xs : Bytes) (c : ℕ) →
+    view (append (Spec-utf8 c) (suffix xs (List-length (Spec-utf8 c)))) ≡
+      encode c ++ drop (length (encode c)) (view xs)
+prefix xs c = glue (Spec-utf8 c) (suffix xs (List-length (Spec-utf8 c))) ∙
+    (λ i. spelling c i ++ tail xs (List-length (Spec-utf8 c)) i) ∙
+    ap (λ n. encode c ++ drop n (view xs)) (sym (width c))
+
+large : (s : List ℕ) (i c : ℕ) (rest : List ℕ) → 128 ≤ get_or s i 0 → IsFirst (drop i s) c rest → 128 ≤ c
+large s i c rest high first = elim (dec_le 128 c) [
+  | yes h ↦ h
+  | no bad ↦
+      let small : c < 128 = grind only bad in
+      let eq = first.1 ∙ ap (λ xs. xs ++ rest) (encode_ascii small) in
+      let byte = ap (λ xs. get_or xs 0 0) eq in
+      absurd (grind only (byte, high, get_or-drop i s 0 0, small))
+]
+
+pub decoded : (xs : Bytes) (i : ℕ) (v : Code) → 128 ≤ get_or (view xs) i 0 → Decodes (view xs) i v →
+    Spec-decode (suffix xs i) ≡ lift v
+decoded xs i (Some (c, n)) high hit =
+    let w = suffix xs i in
+    let first = decode_first (view xs) i c hit.0 in
+    let eq = tail xs i ∙ first.1 ∙ ap (λ a. encode c ++ drop (length (encode c)) a) (sym (tail xs i)) in
+    let p = inject (append (Spec-utf8 c) (suffix w (List-length (Spec-utf8 c)))) w (prefix w c ∙ sym eq) in
+    (Spec-decode-eq-some w c n).1 ((scalar c).1 first.0,
+        ((List-prefix_iff_eq-append ℕ ℕ_coded (Spec-utf8 c) w).1 p, hit.1 ∙ width c))
+decoded xs i None high miss =
+    let w = suffix xs i in
+    (Spec-decode-eq-none w).1 (λ c valid_c p.
+        let eq = (List-prefix_iff_eq-append ℕ ℕ_coded (Spec-utf8 c) w).0 p in
+        let first = sym (tail xs i) ∙ sym (ap view eq) ∙ prefix w c in
+        let rest = drop (length (encode c)) (view w) in
+        let h : IsFirst (drop i (view xs)) c rest = ((scalar c).0 valid_c, first) in
+        miss c (first_decode (view xs) i c rest (large (view xs) i c rest high h) h))

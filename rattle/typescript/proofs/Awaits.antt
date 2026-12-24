@@ -1,0 +1,187 @@
+from RattleGenerated.Prelude use ThisTarget, false, [], ◌∷◌
+from std.List use append_assoc
+mod Awaits {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+from Rattle.core.specs.Lemmas.Auto use with_elements
+use Rattle.seedbed_typescript.specs.AwaitRole as role
+use Rattle.seedbed_typescript.specs.FileAction as file
+use Rattle.seedbed_typescript.specs.FileDriver as driver
+use Rattle.seedbed_typescript.specs.AwaitCursor as cursor
+use Rattle.seedbed_typescript.specs.AwaitScan as marks
+use Rattle.seedbed_typescript.specs.ScheduleScan as entries
+use Rattle.seedbed_typescript.specs.AwaitBoundary as boundary
+
+use Rattle.seedbed_typescript.specs.DeclarationFile as ambient
+
+pub parser-parse_declaration_file-returns-clause-exact :
+    needs.parser-parse_declaration_file-returns-clause-exact-goal
+parser-parse_declaration_file-returns-clause-exact known =
+    ambient.exact {cap = 256} {tsx = false} (grind with_elements)
+
+pub parser-parse_declaration_file-returns-clause-stable :
+    needs.parser-parse_declaration_file-returns-clause-stable-goal
+parser-parse_declaration_file-returns-clause-stable known =
+    ambient.stable {tsx = false} (grind with_elements)
+
+pub parser-parse_declaration_file-returns-clause-settled :
+    needs.parser-parse_declaration_file-returns-clause-settled-goal
+parser-parse_declaration_file-returns-clause-settled known =
+    ambient.raw {tsx = false} (parser-parse_declaration_file-returns-clause-stable known)
+
+pub check-parse_declaration_file_checked-returns-clause-exact :
+    needs.check-parse_declaration_file_checked-returns-clause-exact-goal
+check-parse_declaration_file_checked-returns-clause-exact known =
+    ambient.checked-exact {cap = 256} {tsx = false} (grind with_elements)
+
+pub check-parse_declaration_file_checked-returns-clause-stable :
+    needs.check-parse_declaration_file_checked-returns-clause-stable-goal
+check-parse_declaration_file_checked-returns-clause-stable known =
+    ambient.checked-stable {tsx = false} (grind with_elements)
+
+pub check-parse_declaration_file_checked-returns-clause-settled :
+    needs.check-parse_declaration_file_checked-returns-clause-settled-goal
+check-parse_declaration_file_checked-returns-clause-settled known =
+    ambient.after-check {tsx = false} (check-parse_declaration_file_checked-returns-clause-stable known)
+
+pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact :
+    needs.check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact-goal
+check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact known =
+    ambient.checked-exact {cap = 256} {tsx = false} (grind with_elements)
+
+pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable :
+    needs.check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable-goal
+check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable known =
+    ambient.checked-stable {tsx = false} (grind with_elements)
+
+pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-settled :
+    needs.check-parse_declaration_file_checked-returns-in_err-nodes-clause-settled-goal
+check-parse_declaration_file_checked-returns-in_err-nodes-clause-settled known =
+    ambient.after-check {tsx = false} (check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable known)
+
+pub parser-preview-returns-clause-choice :
+    needs.parser-preview-returns-clause-choice-goal
+parser-preview-returns-clause-choice known =
+    file.choose {cap = 256} {tsx = known.args.tsx} {b = known.pass-p.result.0} {r = known.pass-p.result.1}
+        known.pass-p.ensures.run (λ ok. grind with_elements) (λ bad. grind with_elements)
+
+pub parser-probe-returns-clause-choice :
+    needs.parser-probe-returns-clause-choice-goal
+parser-probe-returns-clause-choice known =
+    file.response {cap = 256} {s = known.args.source.now} {tsx = known.args.tsx}
+        {q = known.pass-p.result.0} {u = known.pass-p.result.1}
+        known.pass-p.ensures.run (λ ok clean. grind with_elements) (λ bad. grind with_elements) (grind)
+
+pub parser-reparse-returns-clause-run :
+    needs.parser-reparse-returns-clause-run-goal
+parser-reparse-returns-clause-run known =
+    driver.scheduled {cap = 256} {s = known.args.source.now} {tsx = known.args.tsx}
+        {p = known.if-is_empty.value.0} {t = known.if-is_empty.value.1}
+        {entries = known.args.entries.now} {flag = known.args.exhausted}
+        known.requires.1 (grind with_elements)
+
+pub parser-awaits-name_role-returns-in_170-clause-role :
+    needs.parser-awaits-name_role-returns-in_170-clause-role-goal
+parser-awaits-name_role-returns-in_170-clause-role known =
+    let separator = role.equals known.significant.ensures.trace in
+    grind
+
+pub parser-awaits-marked_child-returns-then-child_role-clause-children :
+    needs.parser-awaits-marked_child-returns-then-child_role-clause-children-goal
+parser-awaits-marked_child-returns-then-child_role-clause-children known =
+    let row = known.requires.3 _ _ _ known.element-nodes.is known.element-flags.is in
+    marks.found known.loop-pos.invariant known.loop-pos-test.is (grind) known.element-nodes.is
+        row known.previous-prev.ensures.sibling (grind)
+
+pub parser-awaits-marked_child-loop-pos-preserved :
+    needs.parser-awaits-marked_child-loop-pos-preserved-goal
+parser-awaits-marked_child-loop-pos-preserved known =
+    let row = known.requires.3 _ _ _ known.element-nodes.is known.element-flags.is in
+    marks.skip known.loop-pos.invariant known.loop-pos-test.is (grind) known.element-nodes.is
+        (grind) known.if-first-lo.is row known.previous-prev.ensures.sibling (grind)
+
+pub parser-awaits-marked_child-returns-clause-children :
+    needs.parser-awaits-marked_child-returns-clause-children-goal
+parser-awaits-marked_child-returns-clause-children known =
+    marks.end known.loop-pos.invariant known.loop-pos-test.is
+
+pub parser-awaits-await_flags-loop-i-preserved :
+    needs.parser-awaits-await_flags-loop-i-preserved-goal
+parser-awaits-await_flags-loop-i-preserved known =
+    let flags = marks.push known.loop-i.invariant.2 known.loop-i.invariant.1
+        known.element-nodes.is known.node_flag-b.ensures.own in
+    (grind, grind with_elements, rw known.push.ensures.value flags)
+
+pub parser-awaits-boundary_token-returns-clause-token :
+    needs.parser-awaits-boundary_token-returns-clause-token-goal
+parser-awaits-boundary_token-returns-clause-token known =
+    boundary.scanned known.significant.ensures.trace
+
+pub parser-awaits-append_entry-returns-clause-appended :
+    needs.parser-awaits-append_entry-returns-clause-appended-goal
+parser-awaits-append_entry-returns-clause-appended known =
+    let a = known.args in
+    let eq = append_assoc a.out.old [ (a.pos, false) ] [ (a.start, a.marked) ] in
+    grind only (known.if-pos-ne0.branch, known.push-2.ensures.value, eq)
+
+pub parser-awaits-schedule-loop-pos-init :
+    needs.parser-awaits-schedule-loop-pos-init-goal
+parser-awaits-schedule-loop-pos-init known =
+    rw known.new-out.ensures.value (entries.begin _ _ _)
+
+pub parser-awaits-schedule-returns-then-first-pos-clause-starts :
+    needs.parser-awaits-schedule-returns-then-first-pos-clause-starts-goal
+parser-awaits-schedule-returns-then-first-pos-clause-starts known =
+    entries.reject known.loop-pos.invariant (grind) known.element-nodes.is known.if-first-pos.is
+
+pub parser-awaits-schedule-loop-pos-preserved :
+    needs.parser-awaits-schedule-loop-pos-preserved-goal
+parser-awaits-schedule-loop-pos-preserved known =
+    let row = known.requires.2 _ _ _ known.element-nodes.is known.element-flags.is in
+    rw (known.append_entry.ensures.appended, known.split_statement-cut.ensures.original)
+        (entries.step known.loop-pos.invariant (grind) known.element-nodes.is
+        known.if-first-pos.is row known.previous-start.ensures.sibling)
+
+pub parser-awaits-schedule-returns-clause-starts :
+    needs.parser-awaits-schedule-returns-clause-starts-goal
+parser-awaits-schedule-returns-clause-starts known =
+    entries.end known.loop-pos.invariant known.loop-pos-test.is
+
+pub parser-awaits-plan-returns-then-len-lt2-clause-plan :
+    needs.parser-awaits-plan-returns-then-len-lt2-clause-plan-goal
+parser-awaits-plan-returns-then-len-lt2-clause-plan known =
+    rw known.new.ensures.value (entries.short (grind))
+
+pub parser-awaits-plan-returns-then-not-is_external-clause-plan :
+    needs.parser-awaits-plan-returns-then-not-is_external-clause-plan-goal
+parser-awaits-plan-returns-then-not-is_external-clause-plan known =
+    rw known.new-then-not-is_external.ensures.value
+        (entries.local-file known.is_external.ensures.module known.if-not-is_external.is)
+
+pub parser-awaits-plan-returns-then-not-marked_child-clause-plan :
+    needs.parser-awaits-plan-returns-then-not-marked_child-clause-plan-goal
+parser-awaits-plan-returns-then-not-marked_child-clause-plan known =
+    rw known.new-then-not-marked_child.ensures.value
+        (entries.unmarked (grind) known.if-not-marked_child.is)
+
+pub parser-awaits-plan-returns-clause-plan :
+    needs.parser-awaits-plan-returns-clause-plan-goal
+parser-awaits-plan-returns-clause-plan known =
+    entries.select known.is_external.ensures.module known.if-not-is_external.is
+        (grind) known.if-not-marked_child.is (grind)
+
+pub parser-awaits-next_plain-returns-then-not-entries-clause-boundary :
+    needs.parser-awaits-next_plain-returns-then-not-entries-clause-boundary-goal
+parser-awaits-next_plain-returns-then-not-entries-clause-boundary known =
+    let step = cursor.step known.requires known.loop-pos.invariant (grind) known.element-entries.is in
+    grind
+
+pub parser-awaits-next_plain-loop-pos-preserved :
+    needs.parser-awaits-next_plain-loop-pos-preserved-goal
+parser-awaits-next_plain-loop-pos-preserved known =
+    let step = cursor.step known.requires known.loop-pos.invariant (grind) known.element-entries.is in
+    grind
+
+pub parser-awaits-next_plain-returns-clause-boundary :
+    needs.parser-awaits-next_plain-returns-clause-boundary-goal
+parser-awaits-next_plain-returns-clause-boundary known =
+    let done = cursor.zero-left known.loop-pos.invariant known.loop-pos-test.is in grind

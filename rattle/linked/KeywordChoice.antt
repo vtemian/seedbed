@@ -1,0 +1,111 @@
+from Prim.Native.Nat use ℕ
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.CachedArgument use trailing_keywords-eq_def
+from ml.Proofs.Parser.TotalB use starred_then_double_starred-eq_def, parse-kwargs-eq_def
+from ml.SeedbedPython.FunsPart023 use double_starred-after, parse-kwargs
+from ml.SeedbedPython.FunsPart024 use starred_then_double_starred, trailing_keywords
+from ml.SeedbedPython.Types use KeywordGather as Gather, KeywordGather-coded as seq,
+    KeywordItem-or_starred-con as single, KeywordItem-or_double_starred-con as double
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Projection use parser-argument-KeywordGather as entries, parser-Parser as parser
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.ByteTests use source
+use Rattle.seedbed_python.specs.CallInput as call
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.KeywordGather use gather, just, strip, Input as Group, Output, lists, Arguments
+from Rattle.seedbed_python.specs.KeywordTail use Check, Hit
+from Rattle.seedbed_python.specs.Series use matches, view, prefix
+from Rattle.seedbed_python.specs.SlashArguments use both
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, inl, inr
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Found : Type 0
+Found = model.seedbed_python-parser-Hit Gather
+
+abbrev resume : Bytes → Count → Count → Maybe Found → model.Parser → Run (matches both)
+resume src p b x t = elim x [
+  | none ↦ just double src t p b
+  | some z ↦ double_starred-after src t b z
+]
+
+mod _ (f : ℕ) where
+  abbrev Request : List ℕ → Parser → ℕ → ℕ → Option Hit → Type 0
+  Request = call.Request (roll f)
+
+  abbrev Need : Domain
+  Need xs old i d = Group single f xs old i d × ((mid : Parser) (v : Option Hit) →
+      Model seq entries (gather single) xs old mid i d (Ok v) → Request xs mid i d v)
+
+  abbrev Child : List ℕ → Parser → Parser → ℕ → ℕ → Arguments → Option Hit → Type 0
+  Child xs mid new i d r None = Claim both lists (just double) (strip double f).1 xs mid new i d r
+  Child xs mid new i d r (Some z) = Check f xs mid new d z r
+
+  abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → Arguments → Type 0
+  Calls xs old new i d r = (mid : Parser) × (w : Output) ×
+      Claim seq entries (gather single) (Group single f) xs old mid i d w ×
+      Outcome mid new r (Child xs mid new i d r) w
+
+  abbrev Next : List ℕ → Parser → Parser → ℕ → ℕ → Arguments → Option Hit → Type 0
+  Next xs mid new i d r v = Request xs mid i d v × Child xs mid new i d r v
+
+  next : (xs : List ℕ) (mid new : Parser) (i d : ℕ) (r : Arguments) (src : Bytes) (p b : Count) →
+      xs ≡ source src → i ≡ count p → d ≡ count b → (x : Maybe Found) (t : model.Parser) →
+      mid ≡ parser t → Next xs mid new i d r (view entries x) →
+      Agrees (matches both) (view lists) (resume src p b x t) r new
+  next xs mid new i d r src p b bytes pos budget none t same h = h.1 h.0 src t p b bytes same pos budget
+  next xs mid new i d r src p b bytes pos budget (some z) t same h = h.1 h.0 src t b z bytes same budget refl
+
+  pub choice_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Arguments) →
+      Calls xs old new i d r → Claim both lists starred_then_double_starred Need xs old new i d r
+  choice_model xs old new i d r h ready src s p b bytes same pos budget =
+      let op = gather single in
+      let first = h.2 ready.0 in
+      let Q = Next xs h.0 new i d r in
+      let facts : Outcome h.0 new r Q h.1 = elim h.3 [
+        | inl bad ↦ inl bad
+        | inr ok ↦ inr (elim ok [
+            | inl miss ↦ inl (miss.0, (ready.1 h.0 None (subst (Model seq entries op xs old h.0 i d) miss.0 first), miss.1))
+            | inr hit ↦ inr (hit.0, hit.1, (ready.1 h.0 (Some hit.0)
+                (subst (Model seq entries op xs old h.0 i d) hit.1 first), hit.2))
+          ])
+      ] in
+      let a = chain (matches seq) (matches both) (resume src p b) (view entries) (view lists)
+          h.0 new r Q (op src s p b) h.1 (first src s p b bytes same pos budget)
+          (passed h.0 new r Q h.1 facts) (next xs h.0 new i d r src p b bytes pos budget) in
+      (a.0, starred_then_double_starred-eq_def src s p b ∙ a.1, a.2)
+
+  abbrev plan : Plan both lists
+  plan = depth both lists (leaf both lists starred_then_double_starred Need)
+
+  abbrev pub Input : Domain
+  Input = plan.1
+
+  abbrev pub trailing : Plan both lists
+  trailing = prefix both lists model.TokenKind-comma-con (leaf both lists parse-kwargs Input)
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Arguments) where
+  abbrev pub Choice : Type 0
+  Choice = (f : ℕ) → Claim both lists starred_then_double_starred (Need f) xs old new i d r
+
+  pub keyword_groups_model : ((f : ℕ) → Calls f xs old new i d r) → Choice
+  keyword_groups_model h f = choice_model f xs old new i d r (h f)
+
+  abbrev pub Parse : Type 0
+  Parse = (f : ℕ) → Claim both lists parse-kwargs (Input f) xs old new i d r
+
+  pub kwargs_model : ((f : ℕ) → (plan f).2 xs old new i d r) → Parse
+  kwargs_model h f = prove both lists parse-kwargs (plan f) (λ j src s p b. parse-kwargs-eq_def src s p b j)
+      xs old new i d r (h f)
+
+  abbrev pub Trailing : Type 0
+  Trailing = (f : ℕ) → Claim both lists trailing_keywords (trailing f).1 xs old new i d r
+
+  pub trailing_keywords_model : ((f : ℕ) → (trailing f).2 xs old new i d r) → Trailing
+  trailing_keywords_model h f = prove both lists trailing_keywords (trailing f)
+      (λ j src s p b. trailing_keywords-eq_def src s p b j) xs old new i d r (h f)

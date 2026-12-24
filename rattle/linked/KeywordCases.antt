@@ -1,0 +1,111 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.TotalA use keyword-statements-eq_def
+from ml.SeedbedPython.FunsPart024 use keyword-statements
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Exact
+from Rattle.seedbed_python.specs.DeleteStmt use Delete, deletePlan
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, alt, leaf, prove
+from Rattle.seedbed_python.specs.Guards use holds-statement-starts_keyword_statement as starts
+from Rattle.seedbed_python.specs.KeywordStatement use Supported, Selected, child, dispatch, apply, route
+from Rattle.seedbed_python.specs.OptionalNode use Return, back
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.StatementSuffix use Raise, Assert, retry, checked
+from Rattle.seedbed_python.specs.Wildcard use Miss
+from Rattle.seedbed_python.specs.YieldExpr use Statement, line
+from RattleGenerated.Prelude use List
+from std.Path use subst, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Which : Type 0
+Which = rt.parser-statement-KeywordStatement
+
+abbrev Need : model.KeywordStatement → Domain
+Need model.KeywordStatement-return-con xs old i d = (n : ℕ) × (back n).1 xs old i d
+Need model.KeywordStatement-raise-con xs old i d = retry.1 xs old i d
+Need model.KeywordStatement-del-con xs old i d = deletePlan.1 xs old i d
+Need model.KeywordStatement-yield-con xs old i d = (n : ℕ) × (line n).1 xs old i d
+Need model.KeywordStatement-assert-con xs old i d = checked.1 xs old i d
+Need w xs old i d = Supported w
+
+abbrev Branch : Which → Evidence
+Branch rt.parser-statement-KeywordStatement.Return = Return
+Branch rt.parser-statement-KeywordStatement.Raise = Raise
+Branch rt.parser-statement-KeywordStatement.Del = Delete
+Branch rt.parser-statement-KeywordStatement.Yield = Statement
+Branch rt.parser-statement-KeywordStatement.Assert = Assert
+Branch k = Selected k
+
+chosen : (w : model.KeywordStatement) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Need w xs old i d → Branch (project.parser-statement-KeywordStatement w) xs old new i d r →
+    Exact (child w) xs old new i d r
+chosen model.KeywordStatement-return-con xs old new i d r ready h = h ready.0 ready.1
+chosen model.KeywordStatement-import-con xs old new i d r ready h =
+    apply model.KeywordStatement-import-con xs old new i d r ready h
+chosen model.KeywordStatement-raise-con xs old new i d r ready h = h ready
+chosen model.KeywordStatement-pass-con xs old new i d r ready h =
+    apply model.KeywordStatement-pass-con xs old new i d r ready h
+chosen model.KeywordStatement-del-con xs old new i d r ready h = h ready
+chosen model.KeywordStatement-yield-con xs old new i d r ready h = h ready.0 ready.1
+chosen model.KeywordStatement-assert-con xs old new i d r ready h = h ready
+chosen model.KeywordStatement-break-con xs old new i d r ready h =
+    apply model.KeywordStatement-break-con xs old new i d r ready h
+chosen model.KeywordStatement-continue-con xs old new i d r ready h =
+    apply model.KeywordStatement-continue-con xs old new i d r ready h
+chosen model.KeywordStatement-global-con xs old new i d r ready h =
+    apply model.KeywordStatement-global-con xs old new i d r ready h
+chosen model.KeywordStatement-nonlocal-con xs old new i d r ready h =
+    apply model.KeywordStatement-nonlocal-con xs old new i d r ready h
+
+abbrev Input : model.KeywordStatement → Domain
+Input w xs old i d = starts old i (project.parser-statement-KeywordStatement w) → Need w xs old i d
+
+abbrev pub Case : List ℕ → Parser → Parser → ℕ → ℕ → Which → NativeStep → Type 0
+Case xs old new i d k r = (w : model.KeywordStatement) → k ≡ project.parser-statement-KeywordStatement w →
+    Claim word_code project.tree-NodeId (dispatch w) (Input w) xs old new i d r
+
+abbrev Paths : List ℕ → Parser → Parser → ℕ → ℕ → Which → NativeStep → Type 0
+Paths xs old new i d k r = (¬ starts old i k → Miss old new r) × (starts old i k → Branch k xs old new i d r)
+
+pub keyword_case : (xs : List ℕ) (old new : Parser) (i d : ℕ) (k : Which) (r : NativeStep) →
+    Paths xs old new i d k r → Case xs old new i d k r
+keyword_case xs old new i d k r h w tag ready =
+    let a = subst (λ u. Paths xs old new i d u r) tag h in
+    route w xs old new i d r a.0 (λ seen. chosen w xs old new i d r (ready seen) (a.1 seen))
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+abbrev next : model.KeywordStatement → Node → Node
+next w = alt word_code project.tree-NodeId (dispatch w) (Input w)
+
+abbrev plan : Node
+plan =
+    let last = model.KeywordStatement-nonlocal-con in
+    let final = leaf word_code project.tree-NodeId (dispatch last) (Input last) in
+    let globals = next model.KeywordStatement-global-con final in
+    let continued = next model.KeywordStatement-continue-con globals in
+    let stop = next model.KeywordStatement-break-con continued in
+    let test = next model.KeywordStatement-assert-con stop in
+    let value = next model.KeywordStatement-yield-con test in
+    let del = next model.KeywordStatement-del-con value in
+    let pass = next model.KeywordStatement-pass-con del in
+    let raise = next model.KeywordStatement-raise-con pass in
+    let imports = next model.KeywordStatement-import-con raise in
+    next model.KeywordStatement-return-con imports
+
+abbrev pub Enabled : Domain
+Enabled = plan.1
+
+abbrev pub Keywords : Evidence
+Keywords = Claim word_code project.tree-NodeId keyword-statements Enabled
+
+pub keyword_cases : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    plan.2 xs old new i d r → Keywords xs old new i d r
+keyword_cases = prove word_code project.tree-NodeId keyword-statements plan
+    (λ j src s p d. keyword-statements-eq_def src s p d j)

@@ -1,0 +1,107 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, Nat-Ltᵖ, Nat-dec_lt
+from ml.Proofs.Parser.CachedArgument use parse-arguments-eq_def
+from ml.SeedbedPython.FunsPart001 use optional
+from ml.SeedbedPython.FunsPart022 use parse-arguments
+from ml.SeedbedPython.FunsPart023 use parse-args
+from ml.SeedbedPython.Types use TokenKind-comma-con as comma, TokenKind-rpar-con as rpar
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update
+use Rattle.seedbed_python.specs.CallInput as call
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, leaf, depth
+from Rattle.seedbed_python.specs.KeywordGather use Pair, lists, Arguments
+from Rattle.seedbed_python.specs.Lookahead use Optional
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PositionalArguments use Input as Args
+from Rattle.seedbed_python.specs.Results use result, Returns
+from Rattle.seedbed_python.specs.Series use matches, view, give, emit, followed
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.SlashArguments use both
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, with_value
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from RattleGenerated.Prelude use List, Ok, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev op : Coded (Returned (Maybe (model.seedbed_python-parser-Hit Pair)) model.ParseError × model.Parser)
+op = state_code (code (matches both))
+
+pub read_comma : (old : Parser) (i j : ℕ) → Optional old i rt.Comma j →
+    (s : model.Parser) (p : Count) → old ≡ project.parser-Parser s → i ≡ count p →
+    Returns index_code count (optional s p comma) j
+unfolding Optional
+read_comma old i j h s p same pos = h s p comma same pos refl
+
+abbrev closing : Pair → Plan both lists
+closing x =
+    (λ src s p d. bind ⦃cα = index_code⦄ ⦃cβ = op⦄ (optional s p comma) (λ q.
+        choose op s q rpar (give both lists (some record { value = x; end = q }) s) (give both lists none s)),
+     (λ _ _ _ _. Unit {0}),
+     (λ xs old new i d r. (j : ℕ) × Optional old i rt.Comma j × (new ≡ old) ×
+         (Has old.tokens j rt.Rpar → r ≡ Ok (Some record { value = lists x; end = j })) ×
+         (¬ Has old.tokens j rt.Rpar → r ≡ Ok None)),
+     λ xs old new i d r h _ src s p b bytes same pos budget.
+        with_value index_code count (matches both) (view lists) _ _ h.0 r new (read_comma old i h.0 h.1 s p same pos)
+            (λ q eq. pick op s q rpar (give both lists (some record { value = x; end = q }) s)
+                (give both lists none s) (update (result (view lists) project.error-ParseError)) (r, new)
+                (λ seen. emit both lists (some record { value = x; end = q }) s new r
+                    (h.3 (grind only (same, eq, seen)) ∙ (λ j. Ok (Some record { value = lists x; end = eq j })))
+                    (h.2 ∙ same))
+                (λ away. emit both lists none s new r (h.4 (grind only (same, eq, away))) (h.2 ∙ same))))
+
+abbrev slow : ℕ → Plan both lists
+slow f = depth both lists (followed both lists both lists (leaf both lists parse-args (Args f)) closing)
+
+abbrev Fast : Parser → ℕ → ℕ → Type 0
+Fast old i d = (32 < d) × Has old.tokens i rt.Rpar
+
+abbrev pub Input : ℕ → Domain
+Input f = call.Input (roll f)
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Arguments) where
+  abbrev Calls : ℕ → Type 0
+  Calls f = (Fast old i d × (r ≡ Ok None) × (new ≡ old)) ⊎ (¬ Fast old i d × (slow f).2 xs old new i d r)
+
+  abbrev pub Parse : Type 0
+  Parse = (f : ℕ) → Claim both lists parse-arguments (Input f) xs old new i d r
+
+  pub call_arguments_model : ((f : ℕ) → Calls f) → Parse
+  call_arguments_model evidence f ready src s p b bytes same pos budget =
+      let at : Fast old i d ≡ Fast (project.parser-Parser s) (count p) (count b) =
+          λ j. Fast (same j) (pos j) (budget j) in
+      let no = give both lists none s in
+      let run = (slow f).0 src s p b in
+      let accept : Fast old i d → Agrees (matches both) (view lists) no r new = λ hit. elim (evidence f) [
+        | inl ok ↦ emit both lists none s new r ok.1 (ok.2 ∙ same)
+        | inr bad ↦ absurd (bad.0 hit)
+      ] in
+      let retry : ¬ Fast old i d → Agrees (matches both) (view lists) run r new = λ miss. elim (evidence f) [
+        | inl bad ↦ absurd (miss bad.0)
+        | inr ok ↦ (slow f).3 xs old new i d r ok.1 (ready miss) src s p b bytes same pos budget
+      ] in
+      let test = choose op s p rpar no run in
+      let c = Aeneas-Std-Result-coded ⦃cα = op⦄ in
+      let split : (32 < count b) ⊎ (¬ (32 < count b)) = grind in
+      elim split [
+        | inl high ↦
+            let a = pick op s p rpar no run (update (result (view lists) project.error-ParseError)) (r, new)
+                (λ seen. accept (subst (λ P. P) (sym at) (high, seen)))
+                (λ away. retry (λ h. away (subst (λ P. P) at h).1)) in
+            (a.0, parse-arguments-eq_def src s p b ∙
+                ite-eq_left (Nat-Ltᵖ 32 (count b)) (Nat-dec_lt 32 (count b)) (to_lt _ _ high)
+                    (Run (matches both)) c test run ∙ a.1, a.2)
+        | inr low ↦
+            let a = retry (λ h. low (subst (λ P. P) at h).0) in
+            (a.0, parse-arguments-eq_def src s p b ∙
+                ite-eq_right (Nat-Ltᵖ 32 (count b)) (Nat-dec_lt 32 (count b)) (λ z. low (from_lt _ _ z))
+                    (Run (matches both)) c test run ∙ a.1, a.2)
+      ]

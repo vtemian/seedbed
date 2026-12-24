@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ℕ, ⊤, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod SwitchProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Clause
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Local, Needs, Need, Run, node, seq, LabelCalls, SelectionCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
+from Rattle.seedbed_typescript.specs.Switch cap use
+    Phase, outer, inner, goal, start, at, after, Tail, Prefix, Invoke, fail, stuck, go, test, begin,
+    closed, invalid, matched, otherwise, punct, misplaced, item, leave, agree
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+use Rattle.seedbed_typescript.specs.StatementRules cap as forms
+use Rattle.seedbed_typescript.specs.StatementForms as statementForms
+
+invoke : (mode : Bool) {a b : Parser} {r : Step} → Evidence mode (seq true a b r) → Invoke mode (seq true) a b r
+invoke true h = h
+invoke false h = h
+
+label : (mode : Bool) {g c m : Mark} {k : ℕ} {a x b : Parser} {t r : Step} → c ≡ mark a →
+    (d : Clause a x k t) →
+    ((j : Goal) → Need (LabelCalls {a = a} {b = x} {k = k} {r = t} d) j → Evidence mode j) →
+    Tail mode m (after (at g (inner c k)) t) x b r → Tail mode m (at g outer) a b r
+label mode _ (_, step, inl (h, _, expr.bad-sequence _)) child fail =
+    matched h step (invoke mode (child _ refl)) fail
+label mode eq (_, step, inl (h, key, expr.grouped _ right)) child tail =
+    matched h step (invoke mode (child _ refl)) (punct right (rw (← eq, ← key) tail))
+label _ eq (_, step, inr (h, key, right)) _ tail =
+    otherwise h step (punct right (rw (← eq, ← key) tail))
+
+abbrev Decoded : Goal → Type 0
+Decoded (links.cases g a p) = Prefix false g outer a p
+Decoded (links.clause g c k a p) = Prefix false g (inner c k) a p
+Decoded _ = ⊤
+
+build : (j : Goal) → (d : Local j) → ((i : Goal) → Needs j d i → Run i × Decoded i) → Decoded j
+build (links.cases _ _ _) (forms.case-open d eq h) child = λ _ _ _ tail.
+    test d.1 (child _ refl).0 (begin {t = Ok tt} eq h tail)
+build (links.cases _ _ _) (forms.case-advance _ boundary eq lt) child = λ m b r tail.
+    (child _ refl).1 m b r (leave boundary eq (go lt tail))
+build (links.clause _ _ _ _ _) (forms.clause-start _ eq d) child = λ m b r tail.
+    (child _ (inl refl)).1 m b r (label false eq d (λ j h. (child j (inr h)).0) tail)
+build (links.clause _ _ _ _ _) (forms.clause-advance _ h n _ lt) child = λ m b r tail.
+    (child _ (inl refl)).1 m b r (item h n (child _ (inr refl)).0 (go lt tail))
+build _ _ _ = tt
+
+rewind : {g : Goal} → Run g → Decoded g
+rewind {g} (node d child) = build g d (λ j h. (child j h, rewind (child j h)))
+
+pub cases : (g : Mark) (a p : Parser) → Advance (links.cases g a p)
+cases _ _ _ (forms.case-open d eq h) child _ _ _ _ tail = test d.1 (child _ refl) (begin {t = Ok tt} eq h tail)
+cases _ _ _ (forms.case-advance _ boundary eq lt) child _ m b r tail =
+    child _ refl m b r (leave boundary eq (go lt tail))
+
+pub clause : (g c : Mark) (k : ℕ) (a p : Parser) → Advance (links.clause g c k a p)
+clause _ _ _ _ _ (forms.clause-start _ eq d) child _ m b r tail =
+    child _ (inl refl) m b r (label true eq d (λ j h. child j (inr h)) tail)
+clause _ _ _ _ _ (forms.clause-advance _ h n _ lt) child _ m b r tail =
+    child _ (inl refl) m b r (item h n (child _ (inr refl)) (go lt tail))
+
+condition : (mode : Bool) {a b : Parser} {r : Step} →
+    Evidence mode (links.condition a b r) → Invoke mode links.condition a b r
+condition true h = h
+condition false h = h
+
+statement : (mode : Bool) {a b : Parser} {r : Step} →
+    Evidence mode (links.statement false a b r) → Invoke mode (links.statement false) a b r
+statement true h = h
+statement false h = h
+
+prefix : (mode : Bool) (f : Phase) {g : Mark} {a p : Parser} → Evidence mode (goal g f a p) → Prefix mode g f a p
+prefix true outer d = d
+prefix true (inner _ _) d = d
+prefix false outer d = rewind d
+prefix false (inner _ _) d = rewind d
+
+plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Derive (statementForms.selection m) a b r) →
+    ((j : Goal) → Need (SelectionCalls d) j → Evidence mode j) → Tail mode m start a b r
+plan mode (forms.discriminant-error step _) child = test step (condition mode (child _ refl)) fail
+plan mode {r = r} (forms.case-open-error d h) child = test d.1 (condition mode (child _ refl)) (begin {t = r} refl h fail)
+plan mode {m} {a} {b} {r} (forms.case-invalid {g} _ h e) child =
+    prefix mode outer {g = g} {a = a} {p = b} (child _ refl) m b r (invalid h e)
+plan mode {m} {a} {b} {r} (forms.clause-error {g} {p = p} _ d) child =
+    prefix mode outer {g = g} {a = a} {p = p} (child _ (inl refl)) m b r
+        (label mode {t = r} refl d (λ j h. child j (inr h)) fail)
+plan mode {m} {a} {b} {r} (forms.invalid-in-clause {g} {c} {k = k} _ h n e) child =
+    prefix mode (inner c k) {g = g} {a = a} {p = b} (child _ refl) m b r (misplaced h n e)
+plan mode {m} {a} {b} {r} (forms.statement-error {g} {c} {p = p} {k = k} _ h n _) child =
+    prefix mode (inner c k) {g = g} {a = a} {p = p} (child _ (inl refl)) m b r
+        (item {t = r} h n (statement mode (child _ (inr refl))) fail)
+plan mode {m} {a} {b} {r} (forms.statement-stalled {g} {c} {p = p} {k = k} _ h n _ le e) child =
+    prefix mode (inner c k) {g = g} {a = a} {p = p} (child _ (inl refl)) m b r
+        (item {t = Ok tt} h n (statement mode (child _ (inr refl))) (stuck le e))
+plan mode {m} {a} {b} {r} (forms.clause-stalled {g} {c} {p = p} {k = k} _ h eq le e) child =
+    prefix mode (inner c k) {g = g} {a = a} {p = p} (child _ refl) m b r (leave h eq (stuck le e))
+plan mode {m} {a} {b} {r} (forms.case-close {g} {p = p} _ h right eq) child =
+    prefix mode outer {g = g} {a = a} {p = p} (child _ refl) m b r (closed h right eq)
+
+pub selection : (m : Mark) (a b : Parser) (r : Step) → Advance (links.selection m a b r)
+selection _ _ _ _ d child _ _ _ (node y other) = agree (plan true d child) (plan false y other)

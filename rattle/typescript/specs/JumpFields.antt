@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, [], inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌
+mod JumpFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Goals use seq, jump
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.JumpRules cap use
+    jump as kind, JumpKind, HasOperand, JumpTail, Payload, jumped, allow-in, resume
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.ItemActions use sequence
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.DocScan use Read, mode
+from Rattle.seedbed_typescript.specs.BlockProof use plain
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant, branch
+from Rattle.seedbed_typescript.specs.Fields use Output, field, after, finish, agree
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, pass
+use Rattle.seedbed_typescript.specs.SequenceFields cap as expressions
+from Rattle.seedbed_typescript.specs.SimpleFields cap use ends
+
+abbrev pub JumpNode : ℕ → Type 0
+JumpNode k = (252 ≤ k × k ≤ 254) ⊎ (k ≡ 258) ⊎ (k ≡ 260)
+
+abbrev pub Keyword : ℕ → ℕ → Type 0
+Keyword t k =
+    (t ≡ 83 × k ≡ 253) ⊎ (t ≡ 88 × k ≡ 252) ⊎ (t ≡ 89 × k ≡ 260) ⊎
+    (t ≡ 107 × k ≡ 254) ⊎ (t ≡ 111 × k ≡ 258)
+
+abbrev pub Tail : Token → Bool → Type 0
+Tail t line = line ≡ false × ¬ (t.kind ≡ 27) × ¬ (t.kind ≡ 20) × ¬ (t.kind ≡ 1)
+
+pub data Child (s : List ℕ) (k end : ℕ) (t : Token) (line : Bool) : View → Type 0 where
+    expression : {op stop : ℕ} {kids : View} →
+        ((k ≡ 254 × Tail t line) ⊎ (k ≡ 258 × line ≡ false)) →
+        Expression op → expressions.Shape s t.start stop (add nil op t.start stop kids) →
+        Child s k end t line (add nil op t.start stop kids)
+    label : ((k ≡ 252) ⊎ (k ≡ 253)) → Tail t line → Child s k end t line (add nil 80 t.start t.end nil)
+    missing : k ≡ 258 → line ≡ true → Child s k end t line (add nil 80 end end nil)
+    bare : ((k ≡ 260) ⊎ (252 ≤ k × k ≤ 254 × ¬ (Tail t line))) → Child s k end t line nil
+
+abbrev pub Shape : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Shape s i start k children =
+    (kw end : ℕ) × (t : Token) × (line : Bool) × Observed s i start end kw × Keyword kw k ×
+    ((mode : Bool) × Read s end mode t line) × Child s k end t line children
+
+payload : (k : ℕ) (q u : Parser) → JumpNode k → Payload k q u (Ok tt) →
+    (HasOperand k q → Run (seq true q u (Ok tt))) → Ready q →
+    (v : View) × Child q.source.now k q.end q.token q.line v × Output q u v
+payload k q u node-kind d child cur =
+    let expr = HasOperand k q in
+    let name = ((k ≡ 252) ⊎ (k ≡ 253)) × JumpTail q in
+    let hole = k ≡ 258 × q.line ≡ true in
+    let choices : expr ⊎ name ⊎ hole ⊎ (¬ expr × ¬ name × ¬ hole) = grind in
+    elim choices [
+      | inl h ↦
+          let shape = sequence (d.0 h) in
+          let v = expressions.derive (child h) cur in
+          let value = field Expression q u cur.1 (run (child h)).0 shape.0 shape.1 in
+          let eq = agree q u {x = value.0} {y = v.0} value.2 v.2 in
+          (value.0, rw value.1.3 (expression (grind only (h)) value.1.2 (grind only (eq, value.1.3, v.1))), value.2)
+      | inr (inl h) ↦
+          (add nil 80 q.token.start q.token.end nil, label h.0 h.1,
+              grind only ((d.1 h).1.1, branch 80 q.token.start q.token.end nil q.nodes, vacant q.nodes))
+      | inr (inr (inl h)) ↦
+          (add nil 80 q.end q.end nil, missing h.0 h.1,
+              grind only ((d.2 h).1, branch 80 q.end q.end nil q.nodes, vacant q.nodes))
+      | inr (inr (inr h)) ↦
+          (nil, bare (grind only (node-kind, h)), grind only ((d.3 h.0 h.1 h.2).1, vacant q.nodes))
+    ]
+
+pub derive : (a b : Parser) → JumpKind a.token.kind → Run (jump (mark a) a b (Ok tt)) →
+    Ready a → (v : View) × Shape a.source.now a.end a.token.start (kind a.token.kind) v ×
+        Builds a b (kind a.token.kind) v
+derive a b kw (node (jumped {q} {u} {v} token d semi end) next) cur =
+    let k = kind a.token.kind in
+    let p = allow-in a in
+    let body = payload k q u (grind only (kw)) d (λ h. next (seq true q u (Ok tt)) (h, refl)) (pass p q cur token) in
+    let fields = after p q u token body.2 in
+    let rows : Output a (resume a v) body.0 = rw (ends u v semi) fields in
+    let seen = ordinary cur.0 (grind only (kw)) in
+    let look = plain (grind only (kw)) token.0.1 in
+    let position : q.end ≡ a.token.end = grind only (token.1) in
+    (body.0, (a.token.kind, a.token.end, q.token, q.line, seen, grind only (kw), (mode p p.token.end, look), grind only (position, token.1, body.1)),
+        finish a (resume a v) b k rows end)

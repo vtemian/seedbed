@@ -1,0 +1,145 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use Aeneas-Std-U32-max, U32-max-eq, Usize-max
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Aeneas.Std.WP use WP-Specᵖ
+from ml.Base.Explicit use Allᵖ, Andᵖ, Eqᵖ, Trueᵖ, ∧ᵖ_left, ∧ᵖ_right, ∀ᵖ_elim, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Nat use Nat-add, Nat-mul
+from ml.Base.NatLaws use ble_of_le, le_of_ble, Nat-mul_native, Nat-add_native
+from ml.Base.Prop use El, Ω
+from ml.Init.Prelude use List-length, Nat-Leᵖ, Nat-ble-eq_true_of_le, Nat-le_of_ble-eq_true
+from ml.Proofs.CheckedFile use CheckedAgrees, CheckedAgreesᵖ
+from ml.Proofs.CheckedFileTokenize use tokenize_then_parse_checked_correct
+from ml.Proofs.Lexical.Bridge use spec_result
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.Proofs.Parser.File use FileAgreesᵖ, parse-file_correct
+from ml.Proofs.Parser.Helpers use vec_deref-length
+from ml.Proofs.Spec use WellFormedᵖ
+from ml.Proofs.Tokenize use tokenize-count, seedbed_python-lexer-finish_spec-match_1
+from ml.SeedbedPython.FunsPart024 use tokenize, parse, parse_checked
+use ml.SeedbedPython.Types as model
+from ml.Spec.Lexical.Basic use closed-89300d9eaf8e as Result, closed-745b9e4ce06f as result_code
+from ml.Spec.Lexical.Tokens use Spec-tokens
+from Rattle.seedbed_python.specs.Arena use max64, size
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use at_return, complete
+from Rattle.seedbed_python.specs.Early use Tree, Tokens, code, tree
+from Rattle.seedbed_python.specs.Inputs use values
+from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.TokenErrors use tokens
+from Rattle.seedbed_python.specs.Trace use unique
+from RattleGenerated.Prelude use length
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Vector : Type 0
+Vector = Vec model.Token
+
+abbrev pub slice : Vector → Tokens
+slice = Vec-deref ⦃cT = model.Token-coded⦄
+
+abbrev Lexed : Bytes → model.closed-00febc3eacdf → Ω
+Lexed src r = Eqᵖ Result (spec_result r) (Spec-tokens (spec_src src))
+
+abbrev Yields : model.closed-00febc3eacdf → Vector → Ω
+Yields r v = Eqᵖ model.closed-00febc3eacdf r (success v)
+
+abbrev Check : Bytes → Vector → Ω
+Check src v = WP-Specᵖ ⦃cα = code tree⦄ (parse_checked src (slice v)) (CheckedAgreesᵖ src (slice v))
+
+abbrev After : Bytes → model.closed-00febc3eacdf → Vector → Ω
+After src r v = Allᵖ (El (Yields r v)) (λ _. Check src v)
+
+abbrev Goal : Bytes → model.closed-00febc3eacdf → Ω
+Goal src r = Andᵖ (Lexed src r) (Allᵖ Vector (After src r))
+
+abbrev pub Agrees : Bytes → Vector → Returned Tree model.ParseError → Type 0
+Agrees src v t = (spec_result (success v) ≡ Spec-tokens (spec_src src)) × CheckedAgrees src (slice v) t
+
+abbrev pub Complete : Bytes → Vector → Type 0
+Complete src v = (t : Returned Tree model.ParseError) →
+    parse_checked src (slice v) ≡ returned ⦃cα = code tree⦄ t → Agrees src v t
+
+abbrev pub Checked : Bytes → Vector → Type 0
+Checked src v = (t : Returned Tree model.ParseError) ×
+    (parse_checked src (slice v) ≡ returned ⦃cα = code tree⦄ t) × Agrees src v t
+
+pub checked_result : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
+    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) → Checked src v
+checked_result src v room run =
+    let wide : Aeneas-Std-U32-max < Usize-max = grind only (U32-max-eq, max64) in
+    let h32 = to_lt Aeneas-Std-U32-max Usize-max wide in
+    let n = Slice-length ⦃cα = byte_code⦄ src in
+    let len = size (λ x. x) (spec_src src) ∙ spec_src-length src in
+    let le : Nat-add (Nat-mul 2 n) 4 ≤ Usize-max =
+        grind only (room, len, Nat-mul_native 2 n, Nat-add_native (Nat-mul 2 n) 4) in
+    let bound = Nat-le_of_ble-eq_true (Nat-add (Nat-mul 2 n) 4) Usize-max (ble_of_le le) in
+    let r : model.closed-00febc3eacdf = success v in
+    let h = at_return tokens (tokenize src) r (Goal src) run
+        (tokenize_then_parse_checked_correct src (record { out = h32 }) bound) in
+    let both = Allᵖ Vector (After src r) in
+    let left = ∧ᵖ_left (Lexed src r) both h in
+    let right = ∧ᵖ_right (Lexed src r) both h in
+    let matching = ∀ᵖ_elim Vector (After src r) right v in
+    let wp = ∀ᵖ_elim (El (Yields r v)) (λ _. Check src v) matching (≡ᵖ_intro model.closed-00febc3eacdf r r refl) in
+    let t = complete (code tree) (parse_checked src (slice v)) (CheckedAgreesᵖ src (slice v)) (record { out = wp }) in
+    (t.0, t.1, (≡ᵖ_elim Result result_code (spec_result r) (Spec-tokens (spec_src src)) left, record { out = t.2 }))
+
+pub file : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
+    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) → Complete src v
+file src v room run t checked =
+    let w = checked_result src v room run in
+    subst (Agrees src v) (unique (code tree) w.0 t (sym w.1 ∙ checked)) w.2
+
+abbrev limit : Bytes → ℕ
+limit src = Nat-add (Nat-mul 2 (Slice-length ⦃cα = byte_code⦄ src)) 2
+
+abbrev Counted : Bytes → model.closed-00febc3eacdf → Ω
+Counted src r = seedbed_python-lexer-finish_spec-match_1 (λ _. Ω) r
+    (λ v. Andᵖ (WellFormedᵖ src (values v)) (Nat-Leᵖ (List-length (values v)) (limit src))) (λ _. Trueᵖ)
+
+room_for_tokens : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
+    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) →
+    Nat-add (Slice-length ⦃cα = model.Token-coded⦄ (slice v)) 2 ≤ Usize-max
+room_for_tokens src v room run =
+    let n = Slice-length ⦃cα = byte_code⦄ src in
+    let len = size (λ x. x) (spec_src src) ∙ spec_src-length src in
+    let enough : limit src + 2 ≤ Usize-max = grind only (room, len, Nat-mul_native 2 n,
+        Nat-add_native (Nat-mul 2 n) 2) in
+    let bound : limit src ≤ Usize-max = grind only enough in
+    let a = at_return tokens (tokenize src) (success v) (Counted src) run
+        (tokenize-count src (Nat-le_of_ble-eq_true (limit src) Usize-max (ble_of_le bound))) in
+    let m = List-length (values v) in
+    let b = ∧ᵖ_right (WellFormedᵖ src (values v)) (Nat-Leᵖ m (limit src)) a in
+    let small = le_of_ble m (limit src) (Nat-ble-eq_true_of_le m (limit src) (record { out = b })) in
+    grind only (small, enough, vec_deref-length model.Token model.Token-coded v,
+        Nat-add_native (Slice-length ⦃cα = model.Token-coded⦄ (slice v)) 2)
+
+abbrev pub Syntax : Bytes → Vector → Returned Tree model.ParseError → Type 0
+Syntax src v t = El (FileAgreesᵖ src (slice v) t)
+
+abbrev pub Parsed : Bytes → Vector → Type 0
+Parsed src v = (t : Returned Tree model.ParseError) ×
+    (parse src (slice v) ≡ returned ⦃cα = code tree⦄ t) × Syntax src v t
+
+pub parse_result : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
+    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) → Parsed src v
+parse_result src v room run =
+    let n = Slice-length ⦃cα = model.Token-coded⦄ (slice v) in
+    let wide : Aeneas-Std-U32-max < Usize-max = grind only (U32-max-eq, max64) in
+    let h32 = to_lt Aeneas-Std-U32-max Usize-max wide in
+    let h = Nat-le_of_ble-eq_true (Nat-add n 2) Usize-max (ble_of_le (room_for_tokens src v room run)) in
+    complete (code tree) (parse src (slice v)) (FileAgreesᵖ src (slice v))
+        (parse-file_correct src (slice v) (record { out = h32 }) h)
+
+pub syntax : (src : Bytes) (v : Vector) → 2 * length (source src) + 4 ≤ Usize-max →
+    tokenize src ≡ returned ⦃cα = tokens⦄ (success v) →
+    (t : Returned Tree model.ParseError) → parse src (slice v) ≡ returned ⦃cα = code tree⦄ t → Syntax src v t
+syntax src v room run t parsed =
+    let w = parse_result src v room run in
+    subst (Syntax src v) (unique (code tree) w.0 t (sym w.1 ∙ parsed)) w.2

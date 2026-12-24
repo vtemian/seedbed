@@ -1,0 +1,65 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod TypeArgumentFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use last
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, typed, type-arguments, probe
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax, Entry, enter as entered
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.TreeAction use action, Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before
+use Rattle.seedbed_typescript.specs.TypeArguments cap as args
+use Rattle.seedbed_typescript.specs.TypeArgumentRestart as restart
+
+pub data ListOfTypes : View → Type 0 where
+    empty : ListOfTypes nil
+    snoc : {v kids : View} {k i j : ℕ} → ListOfTypes v → Syntax k → ListOfTypes (add v k i j kids)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (v : View) × ListOfTypes v × Output a b v
+
+pub target : (a b : Parser) → Entry a b (Ok tt) → Grows a.nodes b.nodes →
+    (kids : View) × Syntax (last b).kind × Builds a b (last b).kind kids
+target a b (entered d end) growth =
+    let parsed = (d.2 refl).0 in
+    let tree = action a b growth (rw end parsed.3) (rw end parsed.2) in
+    (tree.0, rw end parsed.4, tree.1)
+
+append : (a p x : Parser) → Meaning a p → Entry p x (Ok tt) → Run (typed true p x (Ok tt)) → Meaning a x
+unfolding join
+append a p x pre d child =
+    let t = target p x d (run child).0 in
+    let row = add nil (last x).kind p.token.start x.end t.0 in
+    (add pre.0 (last x).kind p.token.start x.end t.0, snoc pre.1 t.1, merge a p x {y = row} pre.2 t.2)
+
+prefix : {a b : Parser} → (d : args.Prefix a b) →
+    ((g : Goal) → Need (args.TypeItemCalls d) g → Run g) → Meaning a b
+prefix {a} (args.angle split l) _ = (nil, empty, grind only (split, l.1, vacant a.nodes))
+prefix {a} {b} (args.item {p} {x} pre _ d comma _) next =
+    let left = prefix pre (λ g n. next g (inl n)) in
+    let v = append a p x left d (next (typed true p x (Ok tt)) (inr refl)) in
+    (v.0, v.1, before a x b v.2 comma.1)
+
+pub derive : {a b : Parser} → Run (type-arguments a b (Ok tt)) → Meaning a b
+derive {a} {b} (node (args.stop {p} pre _ r) next) =
+    let v = prefix pre next in (v.0, v.1, before a p b v.2 r.1)
+derive {a} {b} (node (args.final {p} {x} pre _ d _ r) next) =
+    let left = prefix pre (λ g n. next g (inl n)) in
+    let v = append a p x left d (next (typed true p x (Ok tt)) (inr refl)) in
+    (v.0, v.1, before a x b v.2 r.1)
+
+pub undo : {h : Bool} {a b : Parser} → args.Speculate h a b (Ok false) → b ≡ a
+undo (args.absent _ eq) = eq
+undo (args.attempt _ _ _ _ _ _ eq) = eq refl
+
+pub applied : {h bit : Bool} {a b : Parser} → Run (probe h a b (Ok bit)) → Meaning a b
+applied {bit = false} {a} (node d _) = (nil, empty, grind only (undo d, vacant a.nodes))
+applied {bit = true} (node (args.attempt {r = Err _} _ _ _ _ decision _ _) _) =
+    absurd (grind only (decision.1))
+applied {bit = true} (node (args.attempt {q} {x} {r = Ok _} _ pre _ _ _ taken _) next) =
+    let v = derive (next (type-arguments q x (Ok tt)) (inr refl)) in
+    let split = restart.first (rw (taken refl).1 at pre) in
+    (v.0, v.1, grind only (v.2, split, (taken refl).0))

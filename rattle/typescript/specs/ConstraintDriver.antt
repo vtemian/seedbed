@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, [], inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ConstraintDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, close, mark, Emit
+from Rattle.seedbed_typescript.specs.Roots use Builds, Unary, Binary
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use
+    ConstraintValue, ConstraintValueCalls, unary-error, single-value, power-value, power-error
+from Rattle.seedbed_typescript.specs.BinaryRules cap use Begin
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use binary
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, unary-expression, unary-in
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend, nested
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub UnaryAnswerIn : Bool → Parser → Type 0
+UnaryAnswerIn outer a = (b : Parser) × (r : Step) × Run (unary-in outer a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Builds Unary a b)
+
+abbrev pub UnaryAnswer : Parser → Type 0
+UnaryAnswer = UnaryAnswerIn true
+
+abbrev pub UnariesIn : Bool → ℕ → Type 0
+UnariesIn outer n = (a : Parser) → Ready cap 4 a → cost cap 11 a < n → UnaryAnswerIn outer a
+
+abbrev pub Unaries : ℕ → Type 0
+Unaries = UnariesIn true
+
+abbrev pub InfixAnswer : ℕ → Parser → Type 0
+InfixAnswer min a = (b : Parser) × (r : Step) × Run (binary min a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Builds Binary a b)
+
+abbrev pub Binaries : ℕ → Type 0
+Binaries n = (min : ℕ) (a : Parser) → Ready cap 5 a → cost cap 0 a < n → InfixAnswer min a
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = Unaries n × Binaries n
+
+pub narrow : (n m : ℕ) → m ≤ n → Inputs n → Inputs m
+narrow n m le d =
+    (λ a ready lt. d.0 a ready (grind only (lt, le)),
+     λ min a ready lt. d.1 min a ready (grind only (lt, le)))
+
+abbrev pub Value : Parser → Parser → Step → Type 0
+Value a b r = (d : ConstraintValue a b r) × ((g : Goal) → Need (ConstraintValueCalls d) g → Run g)
+
+power : (a p q : Parser) → Begin a p → Run (unary-expression (enter a) p (Ok tt)) →
+    p.token.kind ≡ 43 → Emit 43 p q →
+    Done cap (enter a) q (Ok tt) → InfixAnswer 11 q → Answer cap Value a
+power a p q pre left op leaf before (b, Err e, bad, done, _) =
+    let full = frame.compose (enter a) q b before done in
+    (b, Err e, (power-error pre op leaf (project bad),
+        λ _ h. elim h [ | inl l ↦ rw l left | inr r ↦ rw r bad ]),
+        (frame.nested cap a b (Err e) pre.0 full).0)
+power a p q pre left op leaf before (x, Ok _, child, done, _) =
+    let b = close (mark a) 227 x in
+    let full = frame.wrap cap 227 (enter a) x (mark a) (frame.compose (enter a) q x before done) in
+    (record b { depth = a.depth }, Ok tt, (power-value pre op leaf (project child) refl,
+        λ _ h. elim h [ | inl l ↦ rw l left | inr r ↦ rw r child ]),
+        (frame.nested cap a b (Ok tt) pre.0 full).0)
+
+finish : (a : Parser) → a.depth < cap → Ready cap 5 (enter a) → Binaries (cost cap 0 a) →
+    UnaryAnswer (enter a) → Answer cap Value a
+finish a lt cur binary (b, Err e, bad, done, _) =
+    (b, Err e, (unary-error lt (project bad), λ _ eq. rw eq bad), (frame.nested cap a b (Err e) lt done).0)
+finish a lt cur binary (p, Ok _, left, done, root) =
+    let pre : Begin a p = (lt, (done.3 refl).0, done.0, root refl, project left) in
+    let cases : (p.token.kind ≡ 43) ⊎ ¬ (p.token.kind ≡ 43) = grind only (lt) in
+    elim cases [
+      | inr stop ↦
+          (record p { depth = a.depth }, Ok tt, (single-value pre stop refl, λ _ eq. rw eq left),
+              (frame.nested cap a p (Ok tt) lt done).0)
+      | inl op ↦
+          let q = emit 43 p in
+          let mid = (frame.emit cap 43 p q.0 (frame.state (enter a) p cur.0 done) q.1).0 in
+          let full = frame.compose (enter a) p q.0 done mid in
+          let ready : Ready cap 5 q.0 = frame.after (enter a) q.0 cur full (grind only (lt)) in
+          power a p q.0 pre left op q.1 full (binary 11 q.0 ready (grind only (lt, (full.3 refl).0)))
+    ]
+
+pub total : (a : Parser) → Ready cap 6 a → Inputs (cost cap 0 a) → Answer cap Value a
+total a cur inputs =
+    let lt = descend {p = a} cur (grind only (cur.1)) in
+    let ready : Ready cap 5 (enter a) = nested a cur in
+    finish a lt ready inputs.1
+        (inputs.0 (enter a) (ready.0, grind only (ready.1)) (grind only (lt)))

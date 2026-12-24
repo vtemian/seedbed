@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl
+mod ParameterGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, take
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use parameter, parameters, modifiers, destructure, target, annotation, initialize
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, compose
+from Rattle.seedbed_typescript.specs.ParameterRules use this-parameter, named
+from Rattle.seedbed_typescript.specs.ModifierRules use decorator-input
+use Rattle.seedbed_typescript.specs.ParameterLists as p
+
+pub single : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} → GoalStep cap (parameter mode a b r)
+single {r = Err _} _ _ = tt
+single {cap} {mode} {a} {r = Ok _} (this-parameter {q} {x} {y} d _ token _ end) next =
+    let mods : Grows a q = rw d.0.2 (next (modifiers false (decorator-input cap a) d.0.0 (Ok d.0.1.0)) (inl refl)) in
+    let name = emit {a = q} {b = x} {k = 80} token in
+    let ty = next (annotation mode false x y (Ok tt)) (inr refl) in
+    root {a = a} {b = y} {k = 170} (compose (compose mods name) ty) end
+single {cap} {mode} {a} {r = Ok _} (named {y} {z} {u} d _ _ end) next =
+    let rest = d.2 in
+    let mods : Grows a rest.0 = rw rest.1.2
+        (next (modifiers false (decorator-input cap a) rest.1.0 (Ok rest.1.1.0)) (inl refl)) in
+    let pre = compose mods (take 26 rest.0 d.0 rest.3) in
+    let name = next (destructure target d.0 d.1 (Ok tt)) (inr (inl refl)) in
+    let key = compose name (take 58 d.1 y d.4) in
+    let ty = next (annotation mode false y z (Ok tt)) (inr (inr (inl refl))) in
+    let init = next (initialize z u (Ok tt)) (inr (inr (inr refl))) in
+    root {a = a} {b = u} {k = 170} (compose (compose pre key) (compose ty init)) end
+
+pub prefix : {cap : ℕ} {bracket mode : Bool} {a b : Parser} → (d : p.Prefix cap bracket mode a b) →
+    All (p.ParameterPrefixCalls cap d) → Grows a b
+prefix {a = a} {b} (p.left token) _ = skip a b token.1
+prefix {mode = mode} {b = b} (p.item {p} {x} pre _ sep _) next =
+    let lead = prefix pre (λ g n. next g (inl n)) in
+    let item = next (parameter mode p x (Ok tt)) (inr refl) in
+    compose (compose lead item) (skip x b sep.1)
+
+pub list : {cap : ℕ} {bracket mode : Bool} {a b : Parser} {r : Step} →
+    GoalStep cap (parameters bracket mode a b r)
+list {r = Err _} _ _ = tt
+list {b = b} {r = Ok _} (p.stop {p} pre _ token) next = compose (prefix pre next) (skip p b token.1)
+list {mode = mode} {b = b} {r = Ok _} (p.final {p} {x} pre _ _ token) next =
+    let lead = prefix pre (λ g n. next g (inl n)) in
+    let item = next (parameter mode p x (Ok tt)) (inr refl) in
+    compose (compose lead item) (skip x b token.1)

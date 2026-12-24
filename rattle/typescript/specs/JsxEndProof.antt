@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use Bool, true, false, ℕ, length, Ok, Err, inl, inr, refl, ◌+◌, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod JsxEndProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.JsxTokens use
+    Priority, ArgumentError, Slash, TagName, Mismatch, Equivalent, ClosingName, Finish
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique
+use Rattle.seedbed_typescript.specs.JsxTokens as jsx
+use Rattle.seedbed_typescript.specs.JsxExpressionProof cap as expr
+use Rattle.seedbed_typescript.specs.JsxTagProof as tags
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+pub argument : (loc : ℕ) (p : Parser) (err : Diagnostic) {x y : Diagnostic} →
+    ArgumentError loc p err x → ArgumentError loc p err y → x ≡ y
+argument _ p err l u =
+    let k = p.token.kind in
+    let probe = jsx.Recoverable err.code k in
+    let cases : probe ⊎ ¬ probe = grind in
+    elim cases [
+      | inr n ↦ grind only (l.0 n, u.0 n)
+      | inl h ↦
+          let x = l.1 h in
+          let y = u.1 h in
+          let eq = move.nth {p = p} x.3 y.3 in
+          let mid = move.nth {p = p} x.4 y.4 in
+          let end = move.nth {p = p} x.5 y.5 in
+          let finish-tag = jsx.OpenEnd k x.0 x.1 x.2 in
+          let angle : finish-tag ⊎ ¬ finish-tag = grind in
+          elim angle [
+            | inr n ↦ grind only (x.6 n, y.6 (grind only (n, eq, mid, end)))
+            | inl t ↦
+                let a = x.7 t in
+                let b = y.7 (grind only (t, eq, mid, end)) in
+                grind only (terminal.quote-end a.1 b.1, a.2, b.2)
+          ]
+    ]
+
+abbrev Answer : ℕ → ℕ → Parser → Parser → Step → Step → Type 0
+Answer i j p b (Err err) r = (e : Diagnostic) ×
+    (p.end < err.offset → Mismatch p e) × (err.offset ≤ p.end → e ≡ err) × r ≡ Err e
+Answer i j p b (Ok _) r =
+    let same = Equivalent b i j (length p.nodes) in
+    (same × r ≡ Ok tt) ⊎ (¬ same × (e : Diagnostic) × Mismatch p e × r ≡ Err e)
+
+answer : (i j : ℕ) (p b : Parser) (input r s : Step) →
+    Answer i j p b input r → Answer i j p b input s → r ≡ s
+answer _ _ p _ (Err e) _ _ l u =
+    let cases : (p.end < e.offset) ⊎ (e.offset ≤ p.end) = grind in
+    elim cases [
+      | inl h ↦ grind only (l.1 h, u.1 h, l.3, u.3)
+      | inr h ↦ grind only (l.2 h, u.2 h, l.3, u.3)
+    ]
+answer _ _ _ _ (Ok _) _ _ (inl l) (inl u) = grind only (l.1, u.1)
+answer _ _ _ _ (Ok _) _ _ (inl l) (inr u) = absurd (u.0 l.0)
+answer _ _ _ _ (Ok _) _ _ (inr l) (inl u) = absurd (l.0 u.0)
+answer _ _ _ _ (Ok _) _ _ (inr l) (inr u) = grind only (l.2, l.3, u.2, u.3)
+
+abbrev Name : Bool → ℕ → ℕ → Parser → Parser → Step → Type 0
+Name f i j p b r =
+    (f ≡ true × b ≡ p × ((p.token.kind ≡ 32 × r ≡ Ok tt) ⊎
+        (¬ (p.token.kind ≡ 32) × (e : Diagnostic) × Priority p 17015 e × r ≡ Err e))) ⊎
+    (f ≡ false × (u : Step) × TagName true p b u × Answer i j p b u r)
+
+name : (f : Bool) (i j : ℕ) → Unique (Name f i j)
+name _ _ _ _ _ _ _ _ (inl (_, l, inl x)) (inl (_, u, inl y)) = grind only (l, u, x.1, y.1)
+name _ _ _ _ _ _ _ _ (inl (_, _, inl x)) (inl (_, _, inr y)) = absurd (y.0 x.0)
+name _ _ _ _ _ _ _ _ (inl (_, _, inr x)) (inl (_, _, inl y)) = absurd (x.0 y.0)
+name _ _ _ p _ _ _ _ (inl (_, l, inr x)) (inl (_, u, inr y)) =
+    grind only (l, u, expr.priority p 17015 x.2 y.2, x.3, y.3)
+name _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+name _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+name _ i j p b c r s (inr l) (inr u) =
+    let eq = tags.unique true p b c l.1 u.1 l.2 u.2 in
+    (eq.0, answer i j p b l.1 r s l.3 (rw (eq.0, eq.1) u.3))
+
+plan : {f : Bool} {i j : ℕ} {a b : Parser} {r : Step} →
+    ClosingName f i j a b r → (p : Parser) × Slash a p × Name f i j p b r
+plan (jsx.fragment-end {b} k h x) = (b, h, inl (k, refl, inl (x, refl)))
+plan (jsx.fragment-error {b} {e} k h n d) = (b, h, inl (k, refl, inr (n, e, d, refl)))
+plan (jsx.malformed {p} {err = err} {e} k h d l u) = (p, h, inr (k, Err err, d, (e, l, u, refl)))
+plan (jsx.wrong {p} {e = e} k h d n eq) = (p, h, inr (k, Ok tt, d, inr (n, e, eq, refl)))
+plan (jsx.paired {p} k h d x) = (p, h, inr (k, Ok tt, d, inl (x, refl)))
+
+closing : (f : Bool) (i j : ℕ) → Unique (ClosingName f i j)
+closing f i j a b c r s x y =
+    let l = plan x in
+    let u = plan y in
+    let eq = move.reset {a = a} {i = a.end + 2} l.1.1 u.1.1 in
+    name f i j l.0 b c r s l.2 (rw eq u.2)
+
+pub finish : (a : Parser) (f : Bool) (i j : ℕ) (y : Parser) (input : Step) →
+    (b c : Parser) (r s : Step) → Finish a f i j y input b r → Finish a f i j y input c s → b ≡ c × r ≡ s
+finish _ _ _ _ _ _ _ _ _ _ jsx.child-failed jsx.child-failed = (refl, refl)
+finish _ f i j y _ b c r s (jsx.close-failed l) (jsx.close-failed u) = closing f i j y b c r s l u
+finish _ f i j y _ b _ r _ (jsx.close-failed l) (jsx.closing {z} u _ _) =
+    absurd (grind only (closing f i j y b z r (Ok tt) l u))
+finish _ f i j y _ _ c _ s (jsx.closing {z} l _ _) (jsx.close-failed u) =
+    absurd (grind only (closing f i j y z c (Ok tt) s l u))
+finish _ f i j y _ _ _ r s (jsx.closing {z} {w} l h x) (jsx.closing {z = q} {w = v} u k t) =
+    let eq = (closing f i j y z q (Ok tt) (Ok tt) l u).0 in
+    grind only (terminal.expect 32 z w v r s h (rw eq k), x, t)

@@ -1,0 +1,75 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ConditionRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use length, inl, inr
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, close
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence, Group
+from Rattle.seedbed_typescript.specs.ItemRules cap use GroupCalls
+from Rattle.seedbed_typescript.specs.VariableRules cap use Variable
+from Rattle.seedbed_typescript.specs.StatementEntry cap use misplaced
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, binding-variable
+
+abbrev pub More : Parser → Type 0
+More p = ¬ (p.token.kind ≡ 20) × ¬ (p.token.kind ≡ 1)
+
+pub data Condition (a : Parser) : Parser → Step → Type 0 where
+    left-error : {b : Parser} {e : Diagnostic} → Expect 21 a b (Err e) → Condition a b (Err e)
+    tested : {q b : Parser} {r : Step} → Expect 21 a q (Ok tt) → Group 22 q b r → Condition a b r
+
+abbrev pub Flow : ℕ → Type 0
+Flow k = (k ≡ 101) ⊎ (k ≡ 92) ⊎ (k ≡ 117) ⊎ (k ≡ 118)
+
+abbrev pub Header : Parser → Parser → Parser → Type 0
+Header a q u =
+    Skip a q × (a.token.kind ≡ 92 → u ≡ q) × (¬ (a.token.kind ≡ 92) → Condition q u (Ok tt))
+
+abbrev pub Otherwise : Parser → Parser → Type 0
+Otherwise a x = a.token.kind ≡ 101 × x.token.kind ≡ 93
+
+abbrev pub OptionalSemi : Parser → Parser → Type 0
+OptionalSemi a b = (a.token.kind ≡ 27 → Skip a b) × (¬ (a.token.kind ≡ 27) → b ≡ a)
+
+abbrev pub Finish : Mark → ℕ → Parser → Parser → Step → Type 0
+Finish m k a b r = elim r [ | Ok _ ↦ b ≡ close m k a | Err _ ↦ b ≡ a ]
+
+pub data Catch (a : Parser) : Parser → Step → Type 0 where
+    unbound : {b : Parser} → Expect 85 a b (Ok tt) → ¬ (b.token.kind ≡ 21) → Catch a b (Ok tt)
+    bad-binding : {p q b : Parser} {e : Diagnostic} → Expect 85 a p (Ok tt) → Expect 21 p q (Ok tt) →
+        Variable false q b (Err e) → Catch a b (Err e)
+    bound : {p q x b : Parser} {r : Step} → Expect 85 a p (Ok tt) → Expect 21 p q (Ok tt) →
+        Variable false q x (Ok tt) → Expect 22 x b r → Catch a b r
+
+abbrev pub CaseError : ℕ → ℕ
+CaseError k = misplaced k 1129
+
+abbrev pub InClause : Parser → Type 0
+InClause p = More p × ¬ (p.token.kind ≡ 84) × ¬ (p.token.kind ≡ 90)
+
+abbrev pub Clause : Parser → Parser → ℕ → Step → Type 0
+Clause a b k r =
+    (p : Parser) × Skip a p ×
+    ((a.token.kind ≡ 84 × k ≡ 297 × Group 59 p b r) ⊎
+     (a.token.kind ≡ 90 × k ≡ 298 × Expect 59 p b r))
+
+abbrev pub Discriminant : Parser → Parser → Type 0
+Discriminant a p = (x : Parser) × Skip a x × Condition x p (Ok tt)
+
+abbrev pub Evaluated : Parser → Parser → Type 0
+Evaluated a p =
+    (x : Parser) × Sequence true record a { no_in = false } x (Ok tt) ×
+        0 < length x.nodes × p ≡ record x { no_in = a.no_in }
+
+abbrev pub TestCalls : {a b : Parser} {r : Step} → Condition a b r → Calls
+TestCalls (left-error _) = empty
+TestCalls (tested _ d) = GroupCalls d
+
+abbrev pub CatchCalls : {a b : Parser} {r : Step} → Catch a b r → Calls
+CatchCalls (unbound _ _) = empty
+CatchCalls (bad-binding {p} {q} {b} {e} _ _ _) = one (binding-variable false q b (Err e))
+CatchCalls (bound {p} {q} {x} _ _ _ _) = one (binding-variable false q x (Ok tt))
+
+abbrev pub LabelCalls : {a b : Parser} {k : ℕ} {r : Step} → Clause a b k r → Calls
+LabelCalls d = elim d.2 [
+  | inl matched ↦ GroupCalls matched.2
+  | inr otherwise ↦ empty
+]

@@ -1,0 +1,164 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
+from ml.Aeneas.Std.Array.Array use Array-make, Array-make_val, Array-val
+from ml.Aeneas.Std.Array.ArraySlice use Array-to_slice, Array-val_to_slice
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-lift as lift
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.SliceDef use Slice, Slice-coded
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Prop use El-prop
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some,
+    List-length, List-cons-con as cons, List-nil-con as nil
+from ml.Proofs.Parser.FirstRound use seedbed_python-parser-expression-call-eq_def as invoke_eq
+from ml.Proofs.Parser.PrimaryCallDef use call_rest
+from ml.Proofs.Parser.PrimaryCalls use add_two
+from ml.SeedbedPython.FunsPart001 use cached_argument, closed-07836c1086ad as one,
+    seedbed_python-parser-expression-call-proof_1 as width, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart024 use parse-primary, seedbed_python-parser-expression-call as invoke
+from ml.SeedbedPython.Types use TokenKind-lpar-con as lpar, TokenKind-rpar-con as rpar
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CachedArgument use Argument
+from Rattle.seedbed_python.specs.CallRest use Args, Open, Closing, Calls, GoodRest, run, arguments
+from Rattle.seedbed_python.specs.ChildNode use Hit, Found, Act, Post, Call, apply_call
+from Rattle.seedbed_python.specs.Constants use next_token
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, hit, deref
+from Rattle.seedbed_python.specs.GeneratorCall use Both, both as build, Done
+from Rattle.seedbed_python.specs.Guarded use Claim
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PrimaryTail use Seed, Next, Later, child
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.SingleNode use Cases, select, scan, read
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Option, Some, None, [], ◌∷◌, inl, inr
+from native.List use length
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev literal : Found → Slice Word
+literal h = Array-to_slice ⦃cα = word_code⦄ {n = one}
+    (Array-make ⦃cα = word_code⦄ one (cons h.value nil) (width h))
+
+spelling : (h : Found) → (project.tree-NodeId h.value ∷ []) ≡ slice word_code project.tree-NodeId (literal h)
+spelling h =
+    let xs = cons h.value nil in
+    let a = Array-make ⦃cα = word_code⦄ one xs (width h) in
+    let v = Array-val ⦃cα = word_code⦄ {n = one} a in
+    let eq = ≡ᵖ_elim ℕ ℕ_coded (List-length xs) (count one) (width h) in
+    let proof = El-prop (Eqᵖ ℕ (List-length xs) (count one)) (width h) (≡ᵖ_intro ℕ (List-length xs) (count one) eq) in
+    let cast : v ≡ xs =
+        ap (λ k. Array-val ⦃cα = word_code⦄ {n = one} (Array-make ⦃cα = word_code⦄ one xs k)) proof ∙
+        Array-make_val Word word_code one xs eq in
+    sym (ap (project.many project.tree-NodeId) (Array-val_to_slice Word word_code one a ∙ cast))
+
+abbrev put : Found → Count → Count → model.Parser → Slice Word → Slice Word → Run match_code
+put z p e s a k = add_two a k (λ x y t. bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} e one)
+    (finish t (model.NodeKind-Expr-con (model.Expr-call-con z.value x y)) p)) s
+
+store_two : (z : Found) (p e : Count) (s : model.Parser) (a k : Slice Word) (xs ys : Nodes)
+    (i : ℕ) (mid new : Parser) (r : NativeStep) → i ≡ count p → mid ≡ project.parser-Parser s →
+    xs ≡ slice word_code project.tree-NodeId a → ys ≡ slice word_code project.tree-NodeId k →
+    Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} e one) (count e + 1) →
+    Both xs ys (Done (project.tree-NodeId z.value) i (count e + 1)) mid new r → Agrees match_code hit (put z p e s a k) r new
+unfolding Add Finish build
+store_two z p e s a k xs ys i mid new r pos same args keywords consumed valid =
+    let kind = λ (x y : model.NodeList). model.NodeKind-Expr-con (model.Expr-call-con z.value x y) in
+    let done = Done (project.tree-NodeId z.value) i (count e + 1) in
+    let plan = build xs ys a k args keywords done (λ x y.
+        (λ t. bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+            (UScalar-add {ty = UScalarTy-Usize-con} e one) (finish t (kind x y) p),
+         λ t before after out st result. with_value index_code count match_code hit _ _
+            (count e + 1) out after consumed (λ q end. result t (kind x y) p q st refl pos end))) in
+    plan.1 s mid new r same valid
+
+abbrev closed : ℕ → Parser → NativeStep → Hit → Closing
+closed i new r z mid xs ys j = Cases mid new j rt.Rpar r (Both xs ys (Done z.value i (j + 1)) mid new r)
+
+close : (i : ℕ) (new : Parser) (r : NativeStep) (z : Found) (p : Count) → i ≡ count p →
+    GoodRest (call_rest z p) (closed i new r (project.parser-Hit project.tree-NodeId z)) new r
+close i new r z p pos mid v w e s same h =
+    let a = Vec-deref ⦃cT = word_code⦄ v in
+    let k = Vec-deref ⦃cT = word_code⦄ w in
+    let P = Both (values v) (values w) (Done (project.tree-NodeId z.value) i (count e + 1)) mid new r in
+    select mid new (count e) rt.Rpar r P h s e rpar (put z p e s a k) same refl refl (λ ok seen.
+        store_two z p e s a k (values v) (values w) i mid new r pos same (deref v) (deref w) (consume s e rpar seen) ok)
+
+abbrev Cache : List ℕ → Parser → Parser → ℕ → ℕ → ℕ → NativeStep → Hit → Option Hit → Type 0
+Cache xs mid new i j d r z None = Calls (closed i new r z) xs mid new j d r
+Cache xs mid new i j d r z (Some h) = h.end < length mid.tokens ×
+    Both (h.value ∷ []) [] (Done z.value i (h.end + 1)) mid new r
+
+abbrev after : Bytes → Count → Count → Found → model.Parser → Count → Maybe Found → Run match_code
+after src p b z s q x = elim x [
+  | none ↦ run (call_rest z p) src s q b
+  | some h ↦ bind ⦃cα = Slice-coded ⦃cα = word_code⦄⦄ ⦃cβ = state_code step_code⦄
+      (lift ⦃cα = Slice-coded ⦃cα = word_code⦄⦄ (literal h))
+      (λ a. put z p h.end s a (Vec-deref ⦃cT = word_code⦄ empty))
+]
+
+checked : (n : ℕ) (xs : List ℕ) (mid new : Parser) (i j d : ℕ) (r : NativeStep) (src : Bytes)
+    (p b : Count) (z : Found) (s : model.Parser) (q : Count) → xs ≡ source src → mid ≡ project.parser-Parser s →
+    i ≡ count p → j ≡ count q → d ≡ count b → Args n xs mid j d → (x : Maybe Found) →
+    Cache xs mid new i j d r (project.parser-Hit project.tree-NodeId z) (hit x) →
+    Agrees match_code hit (after src p b z s q x) r new
+checked n xs mid new i j d r src p b z s q bytes same pos start budget ready none =
+    λ h. arguments n (call_rest z p) (closed i new r (project.parser-Hit project.tree-NodeId z)) xs mid new j d r
+        ready h (close i new r z p pos) src s q b bytes same start budget
+checked n xs mid new i j d r src p b z s q bytes same pos start budget ready (some h) = λ ok.
+    let ys = project.tree-NodeId h.value ∷ [] in
+    let k = Vec-deref ⦃cT = word_code⦄ empty in
+    let consumed = next_token s h.end (grind only (same, ok.0)) in
+    with_value (Slice-coded ⦃cα = word_code⦄) (slice word_code project.tree-NodeId) match_code hit
+        (lift ⦃cα = Slice-coded ⦃cα = word_code⦄⦄ (literal h)) (λ a. put z p h.end s a k)
+        ys r new (literal h, refl, spelling h) (λ a items.
+          store_two z p h.end s a k ys [] i mid new r pos same items (empty_eq ∙ deref empty) consumed ok.1)
+
+abbrev tail : Bytes → Count → Count → Act
+tail src p b s z = read s z.end lpar (λ q. bind ⦃cα = match_code⦄ ⦃cβ = state_code step_code⦄
+    (cached_argument s q b) (after src p b z s q))
+
+abbrev Cached : List ℕ → Parser → Parser → ℕ → ℕ → ℕ → NativeStep → Hit → Type 0
+Cached xs mid new i j d r z = (p : ℕ) × (p ≡ j) × (v : Option Hit) × Argument mid p d v ×
+    (w : Option Hit) × (v ≡ w) × Cache xs mid new i p d r z w
+
+abbrev body : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+body xs new i d r mid z = Cases mid new z.end rt.Lpar r (Cached xs mid new i (z.end + 1) d r z)
+
+abbrev pub CallRule : Evidence
+CallRule xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId invoke (Next (Open n)) xs old new i d r
+
+pub invoke_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → Seed xs old i d → Call parse-primary xs old new i d r (Later (Open n) (body xs new i d r) xs d)) →
+    CallRule xs old new i d r
+invoke_model xs old new i d r calls n ready src s p b bytes same pos budget =
+    let Q = body xs new i d r in
+    let first = child (Open n) Q xs old new i d r ready (calls n) in
+    let a = apply_call parse-primary (tail src p b) (λ mid z. Open n xs mid z.end d × Q mid z) xs old new i d r first
+        (λ mid t z eq result.
+          let j = count z.end + 1 in
+          let rest = Cached xs mid new i j d r (project.parser-Hit project.tree-NodeId z) in
+          scan mid new (count z.end) rt.Lpar r (Has mid.tokens (count z.end) rt.Lpar × rest)
+              (elim result.1 [ | inl found ↦ inl (found.0, found) | inr miss ↦ inr miss ]) t z.end lpar
+              (λ q. bind ⦃cα = match_code⦄ ⦃cβ = state_code step_code⦄ (cached_argument t q b) (after src p b z t q))
+              eq refl refl (λ h q start.
+                let v = h.1 in
+                let C = Cache xs mid new i v.0 d r (project.parser-Hit project.tree-NodeId z) in
+                with_value match_code hit match_code hit (cached_argument t q b) (after src p b z t q)
+                    v.2 r new (v.3 t q b eq (v.1 ∙ start) budget) (λ x path.
+                      checked n xs mid new i v.0 d r src p b z t q bytes eq pos (v.1 ∙ start) budget
+                          (subst (λ l. Args n xs mid l d) (sym v.1) (result.0 h.0))
+                          x (subst C (sym v.5 ∙ path) v.6)))) src s p b bytes same pos budget in
+    (a.0, invoke_eq src s p b ∙ a.1, a.2)

@@ -1,0 +1,63 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod SignatureModifierDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Emit
+from Rattle.seedbed_typescript.specs.Prediction use Modifiers, ModifiersTo, Modifier, first, more
+from Rattle.seedbed_typescript.specs.ModifierPrediction use modifier
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.MovementDriver use skip, emit
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Step : Bool → Parser → Parser → Type 0
+Step output p q = (output ≡ false → Skip p q) × (output ≡ true → Emit p.token.kind p q)
+
+advance : (output : Bool) (p : Parser) → State p →
+    (q : Parser) × Step output p q × Done cap p q (Ok tt) × q.end ≡ p.token.end
+advance false p cur =
+    let q = skip p in
+    (q.0, (λ _. q.1, λ eq. absurd (grind only (eq))), frame.skip cap p q.0 cur q.1, grind only (q.1.1))
+advance true p cur =
+    let q = emit p.token.kind p in
+    (q.0, (λ eq. absurd (grind only (eq)), λ _. q.1),
+        (frame.emit cap p.token.kind p q.0 cur q.1).0, grind only (q.1.1))
+
+positive : (p : Parser) → Modifier p true → 1 < p.token.kind
+positive p d =
+    let cases : (1 < p.token.kind) ⊎ (p.token.kind ≤ 1) = grind in
+    elim cases [
+      | inl hit ↦ hit
+      | inr bad ↦ absurd (grind only (d.1 (grind only (bad)) (grind only (bad))))
+    ]
+
+abbrev Result : Bool → Parser → Type 0
+Result output a = (p : Parser) × Modifiers output a p × Done cap a p (Ok tt) ×
+    (output ≡ false → p.nodes ≡ a.nodes)
+
+scan : (n : ℕ) (output : Bool) (a p : Parser) (seen : Bool) → ModifiersTo output a p seen →
+    State p → Done cap a p (Ok tt) → (output ≡ false → p.nodes ≡ a.nodes) →
+    length p.source.now < p.token.start + n → Result output a
+scan zero _ _ _ _ _ cur _ _ bound = absurd (grind only (bound, cur.0.1, cur.0.2))
+scan (suc n) output a p seen prefix cur pre saved bound =
+    let d = modifier p in
+    let repeated = seen ≡ true × p.token.kind ≡ 126 in
+    let cases : (d.0 ≡ false) ⊎ repeated ⊎ (d.0 ≡ true × ¬ repeated) = grind only (bound) in
+    elim cases [
+      | inl stop ↦ (p, (seen, prefix, inl (rw stop at d.1)), pre, saved)
+      | inr (inl twice) ↦ (p, (seen, prefix, inr twice), pre, saved)
+      | inr (inr hit) ↦
+          let yes-mod : Modifier p true = rw hit.0 at d.1 in
+          let q = advance output p cur in
+          let next = flag ((seen ≡ true) ⊎ (p.token.kind ≡ 126)) (grind only (hit)) in
+          let ready = frame.state p q.0 cur q.2 in
+          scan n output a q.0 next.0 (more prefix yes-mod hit.1 q.1 next.1) ready
+              (frame.compose a p q.0 pre q.2) (λ off. grind only ((q.1.0 off).1, saved off))
+              (grind only (bound, q.2.0.0, q.3, cur.0.4 (positive p yes-mod), ready.0.0))
+    ]
+
+pub total : (output : Bool) (a : Parser) → State a → Result output a
+total output a cur =
+    scan (suc (length a.source.now)) output a a false first cur (frame.unchanged cap a cur)
+        (λ _. refl) (grind only (cur.0.1))

@@ -1,0 +1,37 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, false, ◌<◌, ◌≤◌, inl, inr
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use frame-extend, Step
+from Rattle.seedbed_typescript.specs.TypeEntry use type-start, EntryMode, Dispatch, Body, enter
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+from Rattle.seedbed_typescript.specs.PredictionReplay use probe
+
+pub room : {cap : ℕ} {a b : Parser} {r : Step} → Clear r → Dispatch cap a b r → a.depth < cap
+room {cap} {a} ok d =
+    let blocked : ¬ (cap ≤ a.depth) = λ h. refusal ok (d.0 h).1 (grind) in
+    grind only (blocked)
+
+pub dispatch : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Dispatch lo a b r → Dispatch hi a b r
+dispatch {lo} {a = a} {b} larger ok d =
+    let opened = room {cap = lo} {a = a} {b = b} ok d in
+    (λ h. absurd (grind only (larger, opened, h)), λ _. elim (d.1 opened) [
+        | inl ctor ↦ inl ctor
+        | inr (plainHead, inl valid) ↦ inr (plainHead, inl ((probe larger valid.0).0, valid.1))
+        | inr (plainHead, inr (inl plain)) ↦ inr (plainHead, inr (inl ((probe larger plain.0).0, plain.1)))
+        | inr (_, inr (inr bad)) ↦ absurd (refusal ok bad.3 bad.1.5)
+      ])
+
+pub body : {lo hi : ℕ} {conditional : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Body lo conditional a b r → Body hi conditional a b r
+body {lo} {a = a} {b} larger ok d =
+    let f = frame-extend {a = a} {b = b} larger d.1 in
+    (dispatch {a = a} {b = b} larger ok d.0, f,
+        λ eq. let value = d.2 eq in
+            ((f, value.0.1, value.0.2, value.0.3, value.0.4), value.1),
+        λ _. d.3 (room {cap = lo} {a = a} {b = b} ok d.0))
+
+pub entry : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → EntryMode lo mode a b r → EntryMode hi mode a b r
+entry {lo} {mode = mode} {a} larger ok (enter {x} d restore) =
+    enter {x = x} (body {conditional = mode} {a = type-start lo a}
+        {b = x} larger ok d) restore

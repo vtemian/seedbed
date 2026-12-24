@@ -1,0 +1,161 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Prediction use
+    IndexTail, Index, ModifierKind, ContextName, ClassModifier, MemberScan, first-member, skip-modifier,
+    ClassStart, TypeScan, first-type, type-modifier, TypeStart
+from Rattle.seedbed_typescript.specs.Classes use Static
+from Rattle.seedbed_typescript.specs.Methods use Accessor
+from Rattle.seedbed_typescript.specs.ArgumentProof use bit
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.Maximal as max
+use Rattle.seedbed_typescript.specs.Movement as move
+
+tail : (a : Parser) (k : ℕ) (t : Token) {x y : Bool} → IndexTail a k t x → IndexTail a k t y → x ≡ y
+tail _ _ t {y = y} l r =
+    let cases : (t.kind ≡ 58) ⊎ ¬ (t.kind ≡ 58) = grind in
+    elim cases [
+      | inr h ↦ bit (l.0 h) (r.0 h)
+      | inl h ↦
+          let p = l.1 h in
+          let q = r.1 h in
+          bit {y = y} p.3 (rw (doc.agree p.2 q.2).0 q.3)
+    ]
+
+candidate : (a : Parser) (k : ℕ) →
+    (ModifierKind k ⊎ ContextName a k) ⊎ ¬ (ModifierKind k ⊎ ContextName a k)
+candidate a k =
+    let modifier : ModifierKind k ⊎ ¬ (ModifierKind k) = grind in
+    let name : ContextName a k ⊎ ¬ (ContextName a k) = grind in
+    elim modifier [
+      | inl h ↦ inl (inl h)
+      | inr h ↦ elim name [
+          | inl u ↦ inl (inr u)
+          | inr u ↦ inr (λ d. elim d [ | inl p ↦ h p | inr q ↦ u q ])
+        ]
+    ]
+
+pub index : (a : Parser) {x y : Bool} → Index a x → Index a y → x ≡ y
+index a {y = y} l r =
+    let cases : (a.token.kind ≡ 23) ⊎ ¬ (a.token.kind ≡ 23) = grind in
+    elim cases [
+      | inr h ↦ grind only (l.0 h, r.0 h)
+      | inl h ↦
+          let p = l.1 h in
+          let q = r.1 h in
+          let eq = (doc.agree p.2 q.2).0 in
+          elim (candidate a p.0.kind) [
+            | inr k ↦ bit {y = y} (p.3.0 k) (rw eq (q.3.0 (rw (← eq) k)))
+            | inl k ↦
+                let u = p.3.1 k in
+                let v = q.3.1 (rw (← eq) k) in
+                let same = (doc.agree {u = v.0} {b = v.1} u.2 (rw eq v.2)).0 in
+                tail a p.0.kind u.0 {y = y} u.3 (rw (eq, same) v.3)
+          ]
+    ]
+
+pub static : (a : Parser) {x y : Bool} → Static a x → Static a y → x ≡ y
+static a {y = y} l r =
+    let cases : (a.token.kind ≡ 126) ⊎ ¬ (a.token.kind ≡ 126) = grind in
+    elim cases [
+      | inr h ↦ grind only (l.1 h, r.1 h)
+      | inl h ↦ bit {y = y} (l.0 h).2 (rw (move.nth {p = a} (l.0 h).1 (r.0 h).1) (r.0 h).2)
+    ]
+
+pub accessor : (default : ℕ) (a : Parser) {p q : Parser} {x y : ℕ} →
+    Accessor default a p x → Accessor default a q y → p ≡ q × x ≡ y
+accessor default a {x = x} {y} l r =
+    let word = (a.token.kind ≡ 139) ⊎ (a.token.kind ≡ 153) in
+    let cases : word ⊎ ¬ word = grind in
+    let eq : x ≡ y = elim cases [
+      | inr h ↦ grind only (l.0 h, r.0 h)
+      | inl h ↦ grind only (move.nth {p = a} (l.1 h).1 (r.1 h).1, (l.1 h).2, (r.1 h).2)
+    ] in
+    let ordinary : (x ≡ default) ⊎ ¬ (x ≡ default) = grind in
+    (elim ordinary [
+      | inl h ↦ grind only (l.2 h, r.2 (rw (← eq) h))
+      | inr h ↦ move.skip {a = a} (l.3 h) (r.3 (rw (← eq) h))
+    ], eq)
+
+abbrev Cursor : Type 0
+Cursor = Token × Bool × Bool
+
+abbrev Test : Type 1
+Test = ℕ → Type 0
+
+abbrev Step : Test → Parser → Cursor → Cursor → Type 0
+Step test a p q = test p.0.kind × doc.Ahead a p.0.end q.0 q.1 × q.2 ≡ true
+
+abbrev Stop : Test → Cursor → Type 0
+Stop test p = ¬ (test p.0.kind)
+
+abbrev Scan : Test → Parser → Cursor → Cursor → Type 0
+Scan test a = max.Path (Step test a) (Stop test)
+
+same : (test : Test) (a : Parser) {p q i : Cursor} → Scan test a p i → Scan test a q i → p ≡ q
+same test a = max.unique {step = Step test a} {halt = Stop test}
+    (λ _ _ _ l r. grind only (doc.agree l.1 r.1, l.2, r.2)) (λ _ _ h d. h d.0)
+
+abbrev Soft : ℕ → Type 0
+Soft k = ModifierKind k × ¬ (ClassModifier k)
+
+member : {a : Parser} {t : Token} {line seen : Bool} {last : Cursor} →
+    MemberScan a t line seen → Scan Soft a last (t, line, seen) → Scan Soft a last (a.token, a.line, false)
+member first-member rest = rest
+member (skip-modifier d h n step) rest = member d (max.more ((h, n), step, refl) rest)
+
+pub class-start : (a : Parser) {x y : Bool} → ClassStart a x → ClassStart a y → x ≡ y
+class-start a {y = y} l r =
+    let direct = (a.token.kind ≡ 60) ⊎ (a.token.kind ≡ 27) in
+    let cases : direct ⊎ ¬ direct = grind in
+    elim cases [
+      | inl h ↦ grind only (l.0 h, r.0 h)
+      | inr h ↦
+          let p = l.1 h in
+          let q = r.1 h in
+          let eq = same Soft a (member p.3 (max.done p.4.0)) (member q.3 (max.done q.4.0)) in
+          let token : p.0 ≡ q.0 = grind only (eq) in
+          let k = p.0.kind in
+          let forced = ClassModifier k ⊎ (k ≡ 42) in
+          let name = (80 ≤ k) ⊎ (9 ≤ k × k ≤ 11) in
+          let check = 83 ≤ k × k ≤ 166 × ¬ (k ≡ 139) × ¬ (k ≡ 153) in
+          let inspect : (¬ forced × name × check) ⊎ ¬ (¬ forced × name × check) = grind in
+          elim inspect [
+            | inr n ↦ grind only (n, eq, p.4.1, p.4.2, p.4.4, q.4.1, q.4.2, q.4.4)
+            | inl f ↦
+                let u = p.4.3 f.0 f.1 f.2 in
+                let v = q.4.3 (rw (← token) f.0) (rw (← token) f.1) (rw (← token) f.2) in
+                let peek = doc.agree {u = v.0} {b = v.1} u.2 (rw token v.2) in
+                bit {y = y} u.3 (rw (peek.0, peek.1) v.3)
+          ]
+    ]
+
+types : {a : Parser} {t : Token} {line seen : Bool} {last : Cursor} →
+    TypeScan a t line seen → Scan ModifierKind a last (t, line, seen) → Scan ModifierKind a last (a.token, a.line, false)
+types first-type rest = rest
+types (type-modifier d h step) rest = types d (max.more (h, step, refl) rest)
+
+pub type-start : (a : Parser) {x y : Bool} → TypeStart a x → TypeStart a y → x ≡ y
+type-start a {y = y} l r =
+    let k = a.token.kind in
+    let invalid = (k ≡ 59) ⊎ (k ≡ 58) in
+    let direct = (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 139) ⊎ (k ≡ 153) in
+    let cases : invalid ⊎ direct ⊎ (¬ invalid × ¬ direct) = grind in
+    elim cases [
+      | inl h ↦ grind only (l.0 h, r.0 h)
+      | inr (inl h) ↦ grind only (l.1 h, r.1 h)
+      | inr (inr h) ↦
+          let p = l.2 h.0 h.1 in
+          let q = r.2 h.0 h.1 in
+          let eq = same ModifierKind a (types p.3 (max.done p.4.0)) (types q.3 (max.done q.4.0)) in
+          let token : p.0 ≡ q.0 = grind only (eq) in
+          let name = (80 ≤ p.0.kind) ⊎ (9 ≤ p.0.kind × p.0.kind ≤ 11) in
+          let names : name ⊎ ¬ name = grind in
+          elim names [
+            | inr n ↦ grind only (n, eq, p.4.1, p.4.3, q.4.1, q.4.3)
+            | inl f ↦
+                let u = p.4.2 f in
+                let v = q.4.2 (rw (← token) f) in
+                let peek = doc.agree {u = v.0} {b = v.1} u.2 (rw token v.2) in
+                bit {y = y} u.3 (rw (peek.0, peek.1) v.3)
+          ]
+    ]

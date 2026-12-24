@@ -1,0 +1,179 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.FastBinary use loops, loops-eq, operand
+from ml.SeedbedPython.FunsPart001 use next-operator, seedbed_python-parser-action-finish as finish, closed-07836c1086ad as one
+from ml.SeedbedPython.Types use BinaryLevel, closed-7cd31e09d449 as operators
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Step, Match, NativeStep, Finish, follow
+from Rattle.seedbed_python.specs.BinaryOperator use Exact as Inspect
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Found, Post, Outcome, on_hit, resume
+from Rattle.seedbed_python.specs.Constants use next_token
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, attempt, chain, passed, with_value
+use Rattle.seedbed_python.specs.Steps as steps
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Option, Some, None, Ok, length, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev view : Found → Hit
+view = project.parser-Hit project.tree-NodeId
+
+abbrev pub node : Hit → rt.tree-Operator → Hit → rt.tree-NodeKind
+node left op right = rt.tree-NodeKind.Expr (rt.tree-Expr.BinOp left.value op right.value)
+
+abbrev pub Kept : Hit → Parser → Parser → NativeStep → Type 0
+Kept left mid new r = (r ≡ Ok (Some left)) × (new ≡ mid)
+
+mod _ (w : BinaryLevel) (xs : List ℕ) (i d : ℕ) (new : Parser) (r : NativeStep) where
+  abbrev pub Live : Post
+  Live old left = (src : Bytes) (p b : Count) (s : model.Parser) (z : Found) →
+      xs ≡ source src → i ≡ count p → d ≡ count b → old ≡ project.parser-Parser s → left ≡ view z →
+      Agrees match_code hit (loops w src p b s z) r new
+
+  abbrev Right : Hit → rt.tree-Operator → Parser → Option Hit → Type 0
+  Right left op mid None = Kept left mid new r
+  Right left op mid (Some right) = (last : Parser) × (u : NativeStep) ×
+      Finish mid last (node left op right) i right.end u × Outcome Live last new r u
+
+  abbrev pub Cases : Parser → Hit → Option rt.tree-Operator → Type 0
+  Cases old left None = Kept left old new r
+  Cases old left (Some op) = (left.end < length old.tokens) × (mid : Parser) × (v : NativeStep) ×
+      Exact (operand w) xs old mid (left.end + 1) d v × steps.Outcome mid new r (Right left op mid) v
+
+mod _ (w : BinaryLevel) (src : Bytes) (p b : Count) (s : model.Parser) (z : Found) where
+  abbrev keep : model.Parser → Run match_code
+  keep t = returned ⦃cα = state_code step_code⦄ (success (some z), t)
+
+  abbrev hop : Match → model.Parser → Run match_code
+  hop v t = elim v as (λ _. Run match_code) [
+    | none ↦ returned ⦃cα = state_code step_code⦄ (success none, t)
+    | some next ↦ loops w src p b t next
+  ]
+
+  restore : (v : Match) (t : model.Parser) → resume (loops w src p b) v t ≡ hop v t
+  restore none t = bind_tc_ok Step step_code (Step × model.Parser) (state_code step_code)
+      (success none) (λ x. returned ⦃cα = state_code step_code⦄ (x, t))
+  restore (some next) t = refl
+
+  abbrev build : model.Operator → Match → model.Parser → Run match_code
+  build op v t = elim v as (λ _. Run match_code) [
+    | none ↦ keep t
+    | some right ↦ attempt match_code match_code hop
+        (finish t (model.NodeKind-Expr-con (model.Expr-bin_op-con z.value op right.value)) p right.end)
+  ]
+
+  abbrev read : model.Operator → Count → Run match_code
+  read op q = attempt match_code match_code (build op) (operand w src s q b)
+
+  abbrev choose : Maybe model.Operator → Run match_code
+  choose v = elim v as (λ _. Run match_code) [
+    | none ↦ keep s
+    | some op ↦ bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+        (UScalar-add {ty = UScalarTy-Usize-con} z.end one) (read op)
+  ]
+
+  mod _ (new : Parser) (r : NativeStep) where
+    abbrev Next : Post
+    Next = Live w (source src) (count p) (count b) new r
+
+    merge : (op : model.Operator) (mid : Parser) (v : Match) (t : model.Parser) →
+        mid ≡ project.parser-Parser t →
+        Right w (source src) (count p) (count b) new r (view z) (project.tree-Operator op) mid (hit v) →
+        Agrees match_code hit (build op v t) r new
+    unfolding Finish
+    merge op mid none t same h = ((success (some z), t), refl, λ j. (h.0 j, (h.1 ∙ same) j))
+    merge op mid (some right) t same h =
+        let k = model.NodeKind-Expr-con (model.Expr-bin_op-con z.value op right.value) in
+        let a = on_hit (loops w src p b) Next h.0 new r h.1 (finish t k p right.end)
+          (h.2 t k p right.end same refl refl refl) h.3
+          (λ last u next eq live. live src p b u next refl refl refl eq refl) in
+        (a.0, sym (λ j. attempt match_code match_code (λ v u. restore v u j) (finish t k p right.end)) ∙ a.1, a.2)
+
+    dispatch : (v : Maybe model.Operator) →
+        Cases w (source src) (count p) (count b) new r (project.parser-Parser s) (view z)
+            (project.optional project.tree-Operator v) →
+        Agrees match_code hit (choose v) r new
+    dispatch none h = ((success (some z), s), refl, λ j. (h.0 j, h.1 j))
+    dispatch (some op) h =
+        let q = next_token s z.end h.0 in
+        let child = h.3 src s q.0 b refl refl q.2 refl in
+        let P = Right w (source src) (count p) (count b) new r (view z) (project.tree-Operator op) h.1 in
+        let a = chain match_code match_code (build op) hit hit h.1 new r P (operand w src s q.0 b)
+            h.2 child (passed h.1 new r P h.2 h.4) (merge op h.1) in
+        (a.0, follow index_code (state_code step_code) _ q.0 (read op) a.0 q.1 a.1, a.2)
+
+pub iteration : (w : BinaryLevel) (xs : List ℕ) (i d : ℕ) (new : Parser) (r : NativeStep)
+    (old : Parser) (left : Hit) (v : Option rt.tree-Operator) →
+    Inspect old left.end (project.parser-expression-BinaryLevel w) v → Cases w xs i d new r old left v →
+    Live w xs i d new r old left
+iteration w xs i d new r old left v inspect h src p b s z bytes pos budget same eq =
+    let seen = inspect s z.end w same (λ j. (eq j).end) refl in
+    let a = with_value operators (project.optional project.tree-Operator) match_code hit (next-operator s z.end w)
+        (choose w src p b s z) v r new seen
+        (λ op name. dispatch w src p b s z new r op
+          (coe 0 1 (j. Cases w (bytes j) (pos j) (budget j) new r (same j) (eq j) (name j)) h)) in
+    (a.0, loops-eq w src p b s z ∙ a.1, a.2)
+
+mod _ (w : BinaryLevel) (P : Domain) (xs : List ℕ) (i d : ℕ) where
+  abbrev Tail : ℕ → Post
+  Tail zero old left = Unit {0}
+  Tail (suc n) old left = (op : rt.tree-Operator) →
+      Inspect old left.end (project.parser-expression-BinaryLevel w) (Some op) →
+      P xs old (left.end + 1) d ×
+      ((mid last : Parser) (right next : Hit) →
+        Exact (operand w) xs old mid (left.end + 1) d (Ok (Some right)) →
+        Finish mid last (node left op right) i right.end (Ok (Some next)) → Tail n last next)
+
+  abbrev pub Ready : Post
+  Ready old left = (n : ℕ) → Tail n old left
+
+  mod _ (new : Parser) (r : NativeStep) where
+    abbrev pub Continue : Post
+    Continue old left = Ready old left → Live w xs i d new r old left
+
+    abbrev After : Hit → rt.tree-Operator → Parser → Option Hit → Type 0
+    After left op mid None = Kept left mid new r
+    After left op mid (Some right) = (last : Parser) × (u : NativeStep) ×
+        Finish mid last (node left op right) i right.end u × Outcome Continue last new r u
+
+    pub advance_binary : (old : Parser) (left : Hit) (op : rt.tree-Operator) (mid : Parser) (v : NativeStep) →
+        Inspect old left.end (project.parser-expression-BinaryLevel w) (Some op) →
+        left.end < length old.tokens →
+        (P xs old (left.end + 1) d → Exact (operand w) xs old mid (left.end + 1) d v) →
+        steps.Outcome mid new r (After left op mid) v → Continue old left
+    advance_binary old left op mid v seen bound operand_call h ready =
+        let call = operand_call (ready 1 op seen).0 in
+        let post = Live w xs i d new r in
+        let facts : steps.Outcome mid new r (Right w xs i d new r left op mid) v = elim h [
+          | inl failure ↦ inl failure
+          | inr ok ↦ inr (elim ok [
+              | inl missing ↦ inl missing
+              | inr right ↦
+                  let a = right.2 in
+                  let exact = subst (Exact (operand w) xs old mid (left.end + 1) d) right.1 call in
+                  let built : Outcome post a.0 new r a.1 = elim a.3 [
+                    | inl failure ↦ inl failure
+                    | inr allocated ↦ inr (elim allocated [
+                        | inl empty ↦ inl empty
+                        | inr next ↦
+                            let eq = subst (Finish mid a.0 (node left op right.0) i right.0.end) next.1 a.2 in
+                            inr (next.0, next.1, next.2
+                              (λ n. (ready (suc n) op seen).1 mid a.0 right.0 next.0 exact eq))
+                      ])
+                  ] in
+                  inr (right.0, right.1, (a.0, a.1, a.2, built))
+            ])
+        ] in
+        iteration w xs i d new r old left (Some op) seen (bound, mid, v, call, facts)

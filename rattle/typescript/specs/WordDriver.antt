@@ -1,0 +1,72 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, ◌++◌, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use get_or
+from Rattle.core.specs.Sequences.Slice use between
+from Rattle.seedbed_typescript.specs.Identifier use
+    LiteralRun, retained, WordPrefix, initial, commit, Pending, Word, blocked, long, cooked
+from Rattle.seedbed_typescript.specs.Runs use cut
+from Rattle.seedbed_typescript.specs.Spelling use Exact, exact, IsMeta, Meta, meta, text
+use Rattle.seedbed_typescript.specs.EscapeDriver as escape
+use Rattle.seedbed_typescript.specs.Keywords as keywords
+
+pub slash : (s : List ℕ) (run stop : ℕ) → run ≤ stop →
+    (i : ℕ) × LiteralRun s run i × i ≤ stop × (i < stop → get_or s i 0 ≡ 92)
+slash s run stop lo =
+    let r = cut (λ i. get_or s i 0 ≡ 92) run stop (λ _. grind) lo in
+    (r.0, (r.1.0, r.1.2), r.1.1, r.1.3)
+
+abbrev Result : List ℕ → ℕ → ℕ → Type 0
+Result s start stop = (k : ℕ) × Word s start stop k × 80 ≤ k × k ≤ 166
+
+finish : (s : List ℕ) (start stop run : ℕ) (bytes : List ℕ) →
+    Pending s start stop run stop bytes → Result s start stop
+finish s start stop run bytes pre =
+    let size = length bytes + (stop - run) in
+    let cases : (12 < size) ⊎ (size ≤ 12) = grind in
+    elim cases [
+      | inl large ↦ (80, long pre large, grind, grind)
+      | inr small ↦
+          let r = keywords.total (bytes ++ between s run stop) in
+          (r.0, cooked pre small r.1, r.2, r.3)
+    ]
+
+read : (n : ℕ) (s : List ℕ) (start stop run : ℕ) (bytes : List ℕ) →
+    WordPrefix s start stop run bytes → run ≤ stop → stop ≤ length s → stop < run + n → Result s start stop
+read zero _ _ _ _ _ _ lo _ cap = absurd (grind only (lo, cap))
+read (suc n) s start stop run bytes pre lo hi cap =
+    let r = slash s run stop lo in
+    let i = r.0 in
+    let cases : (i ≡ stop) ⊎ (i < stop) = grind only (r.2) in
+    elim cases [
+      | inl end ↦ finish s start stop run bytes (pre, grind only (end, r.1))
+      | inr lt ↦
+          let e = escape.total s i (grind only (lt, hi)) in
+          let from-byte = retained s start run i in
+          let size = length bytes + (i - from-byte) in
+          let fits : ((e.1 ≡ 0) ⊎ (stop < i + e.1) ⊎ (255 < e.0) ⊎ (12 ≤ size)) ⊎
+              (0 < e.1 × i + e.1 ≤ stop × e.0 ≤ 255 × size < 12) = grind in
+          elim fits [
+            | inl bad ↦ (80, blocked (pre, r.1) lt (r.3 lt) e.3.0 bad, grind, grind)
+            | inr good ↦
+                let next = (bytes ++ between s from-byte i) ++ (e.0 ∷ []) in
+                read n s start stop (i + e.1) next
+                    (commit pre r.1 (r.3 lt) e.3.0 good.0 good.1 good.2 good.3)
+                    good.1 hi (grind only (cap, r.1.0, good.0))
+          ]
+    ]
+
+pub total : (s : List ℕ) (start stop : ℕ) → start ≤ stop → stop ≤ length s →
+    (k : ℕ) × Exact s start stop k × 80 ≤ k × k ≤ 166
+total s start stop lo hi =
+    let r = read (suc stop) s start stop start [] initial lo hi (grind) in
+    (r.0, exact r.1, r.2, r.3)
+
+pub is-meta : (s : List ℕ) (start stop : ℕ) → start ≤ stop → stop ≤ length s →
+    Meta s start stop ⊎ ¬ (Meta s start stop)
+is-meta s start stop lo hi =
+    let w = (total s start stop lo hi).1.0 in
+    let cases : IsMeta (text w) ⊎ ¬ (IsMeta (text w)) = grind in
+    elim cases [
+      | inl match-meta ↦ inl ((meta w).0 match-meta)
+      | inr miss ↦ inr (λ h. miss ((meta w).1 h))
+    ]

@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false
+mod TypeBudget (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Goals use typed, constraint-body, annotation, doc-value, doc-parameter,
+    type-parameters, type-arguments, parameters, parameter
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.RuleBudget use Result, stable, rank-bound
+from Rattle.seedbed_typescript.specs.StatementInduction cap use total, other
+from Rattle.seedbed_typescript.specs.ExpressionBudget cap use inputs
+use Rattle.seedbed_typescript.specs.TypeDriver cap as types
+use Rattle.seedbed_typescript.specs.ReturnDriver cap as returns
+use Rattle.seedbed_typescript.specs.DocValueDriver cap as values
+use Rattle.seedbed_typescript.specs.DocFunctionDriver cap as docs
+use Rattle.seedbed_typescript.specs.GenericDriver cap as generic
+use Rattle.seedbed_typescript.specs.TypeArgumentDriver cap as args
+use Rattle.seedbed_typescript.specs.ParameterDriver cap as param
+use Rattle.seedbed_typescript.specs.ParameterListDriver cap as params
+
+pub entry : (mode : Bool) (a : Parser) → Ready cap 3 a → Result cap (typed mode) a
+entry mode a cur =
+    let d = (inputs (rank-bound cap a)).1.0.1 mode a cur (grind only (cur.1)) in
+    (d.0, d.1, stable d.2.0 d.3.2)
+
+pub constraint : (a : Parser) → Ready cap 3 a → Result cap constraint-body a
+constraint a cur =
+    let n = rank-bound cap a in
+    let d = (other n (total n)).1 false a cur (grind only (cur.1)) in
+    let proof : Run (constraint-body a d.0 d.1) = node d.2.0 d.2.1 in
+    (d.0, d.1, stable proof d.3.2)
+
+pub annotate : (mode : Bool) (a : Parser) → Ready cap 0 a → Result cap (annotation mode false) a
+annotate mode a cur =
+    let d = types.annotate mode a cur (inputs (cost cap 2 a)).1.0.1 in
+    (d.0, d.1, stable d.2.0 d.3.2)
+
+pub result : (mode : Bool) (a : Parser) → Ready cap 0 a → Result cap (annotation mode true) a
+result mode a cur =
+    let d = returns.annotate-mode mode a cur (inputs (cost cap 3 a)).1.0.1 in
+    (d.0, d.1, stable d.2.0 d.3.2)
+
+pub value : (a : Parser) → Ready cap 3 a → Result cap doc-value a
+value a cur =
+    let d = values.value a cur (inputs (cost cap 3 a)).1.0.1 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub doc : (a : Parser) → Ready cap 3 a → Result cap doc-parameter a
+doc a cur =
+    let d = docs.parameter a cur (inputs (cost cap 4 a)).1.0.1 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub arguments : (a : Parser) → Ready cap 0 a → Result cap type-arguments a
+arguments a cur =
+    let d = args.total a cur (inputs (cost cap 2 a)).1.0.1 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub generics : (mode : Bool) (a : Parser) → Ready cap 0 a → Result cap (type-parameters mode) a
+generics mode a cur =
+    let pre = (inputs (cost cap 4 a)).1 in
+    let d = generic.total mode a cur (pre.0.1, pre.1) in
+    (d.0, d.1, stable d.2.0 d.3.2)
+
+pub argument : (mode : Bool) (a : Parser) → Ready cap 1 a → Result cap (parameter mode) a
+argument mode a cur =
+    let d = param.total mode a cur (inputs (cost cap 3 a)).1.0 in
+    (d.0, d.1, stable d.2 d.3.2)
+
+pub list : (bracket mode : Bool) (a : Parser) → Ready cap 1 a → Result cap (parameters bracket mode) a
+list bracket mode a cur =
+    let d = params.total bracket mode a cur (inputs (cost cap 4 a)).1.0 in
+    (d.0, d.1, stable d.2 d.3.2)

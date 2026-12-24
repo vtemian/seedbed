@@ -1,0 +1,160 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart022 use parse-star_etc, parse-kwds,
+    seedbed_python-parser-parameter-star_with_name as named, seedbed_python-parser-parameter-star_without_name as bare,
+    seedbed_python-parser-parameter-optional-star_etc as optional,
+    seedbed_python-parser-parameter-repeat-param_with_default as defaults,
+    seedbed_python-parser-parameter-parameters-tail as read
+from ml.SeedbedPython.Types use Annotation, Annotation-plain-con as ordinary, Annotation-star-con as unpacked,
+    NameDefaultPair-coded as item, StarEtc-coded as star,
+    seedbed_python-parser-parameter-StarTail as Stars, seedbed_python-parser-parameter-StarTail-coded as stars,
+    seedbed_python-parser-parameter-ParametersTail-coded as tail,
+    seedbed_python-parser-parameter-PairSequence as Group, seedbed_python-parser-parameter-PairSequence-coded as seq
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ArgumentValues use pairs
+from Rattle.seedbed_python.specs.Projection use parser-StarEtc as value, parser-parameter-StarTail as fields,
+    parser-parameter-ParametersTail as parts, parser-parameter-PairSequence as group
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.DefaultRun use RepeatRequired, RequiredInput
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, depth, alt, prove
+from Rattle.seedbed_python.specs.OptionalMatch use Cases
+from Rattle.seedbed_python.specs.ParameterFollow use KwInput
+from Rattle.seedbed_python.specs.ParameterStar use StarPlan, StepStar, NamedInput, BareInput, Bound, build
+from Rattle.seedbed_python.specs.Series use matches, view, followed
+from Rattle.seedbed_python.specs.Setup use nil
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result, Ok, Err, Option, Some, None, [], ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev try_name : Annotation → StarPlan → StarPlan
+try_name w = alt star value (λ src s p b. named src s p b w) (NamedInput w)
+
+pub empty : [] ≡ pairs (Vec-new model.NameDefaultPair ⦃cα = item⦄)
+empty = nil item project.parser-NameDefaultPair
+
+abbrev choice : StarPlan
+choice =
+    let kw = leaf word_code project.tree-NodeId parse-kwds KwInput in
+    let last = followed star value word_code project.tree-NodeId kw
+        (λ x. build none (Vec-new model.NameDefaultPair ⦃cα = item⦄) (some x)) in
+    depth star value (try_name ordinary (try_name unpacked (alt star value bare BareInput last)))
+
+abbrev pub StarInput : Domain
+StarInput = choice.1
+
+abbrev pub Star : List ℕ → Parser → Parser → ℕ → ℕ → StepStar → Type 0
+Star = Claim star value parse-star_etc StarInput
+
+pub star_etc_rule : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : StepStar) →
+    choice.2 xs old new i d r → Star xs old new i d r
+star_etc_rule = prove star value parse-star_etc choice refl
+
+abbrev Tail : Type 0
+Tail = rt.parser-parameter-StarTail
+
+abbrev Answer : Type 0
+Answer = Result Tail rt.error-ParseError
+
+abbrev blank : ℕ → Tail
+blank i = record { star_etc = None; end = i }
+
+abbrev take : rt.parser-Hit rt.parser-StarEtc → Tail
+take h = record { star_etc = Some h.value; end = h.end }
+
+abbrev Match : Type 0
+Match = Maybe (model.seedbed_python-parser-Hit model.StarEtc)
+
+abbrev resume : Count → Match → model.Parser → Run stars
+resume p x s = elim x [
+  | none ↦ returned ⦃cα = state_code (code stars)⦄ (success record { star_etc = none; end = p }, s)
+  | some h ↦ returned ⦃cα = state_code (code stars)⦄ (success record { star_etc = some h.value; end = h.end }, s)
+]
+
+finish : (i : ℕ) (p : Count) (r : Answer) (new : Parser) → i ≡ count p →
+    (x : Match) (s : model.Parser) → new ≡ project.parser-Parser s → Cases r (blank i) take (view value x) →
+    Agrees stars fields (resume p x s) r new
+finish i p r new pos none s same h =
+    ((success record { star_etc = none; end = p }, s), refl, λ j. ((h.0 refl ∙ (λ t. Ok (blank (pos t)))) j, same j))
+finish i p r new pos (some x) s same h =
+    ((success record { star_etc = some x.value; end = x.end }, s), refl,
+        λ j. (h.1 (project.parser-Hit value x) refl j, same j))
+
+abbrev pub Optional : List ℕ → Parser → Parser → ℕ → ℕ → Answer → Type 0
+Optional = Bound stars fields optional StarInput
+
+pub optional_star_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Answer) (v : StepStar) →
+    Star xs old new i d v → Passed (Cases r (blank i) take) r new new v → Optional xs old new i d r
+optional_star_model xs old new i d r v call h ready src s p b bytes same pos budget =
+    chain (matches star) stars (resume p) (view value) fields new new r (Cases r (blank i) take)
+        (parse-star_etc src s p b) v (call ready src s p b bytes same pos budget) h (finish i p r new pos)
+
+abbrev Seq : Type 0
+Seq = rt.parser-parameter-PairSequence
+
+abbrev Output : Type 0
+Output = Result rt.parser-parameter-ParametersTail rt.error-ParseError
+
+abbrev seed : ℕ → Seq
+seed i = record { items = []; end = i }
+
+abbrev pub Input : Domain
+Input xs old i d = RequiredInput xs old i d × ((mid : Parser) (q : Seq) →
+    RepeatRequired xs old d (seed i) mid (Ok q) → StarInput xs mid q.end d)
+
+abbrev pub Parameters : List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
+Parameters = Bound tail parts read Input
+
+abbrev pack : Group → Stars → model.Parser → Run tail
+pack q t s = returned ⦃cα = state_code (code tail)⦄
+    (success record { names_with_default = q.items; star_etc = t.star_etc; end = t.end }, s)
+
+abbrev next : Bytes → Count → Group → model.Parser → Run tail
+next src d q s = attempt stars tail (pack q) (optional src s q.end d)
+
+abbrev Done : Output → Seq → Tail → Type 0
+Done r q t = r ≡ Ok record { names_with_default = q.items; star_etc = t.star_etc; end = t.end }
+
+abbrev After : List ℕ → Parser → Parser → ℕ → Output → Seq → Type 0
+After xs mid new d r q = (v : Answer) × Optional xs mid new q.end d v × Passed (Done r q) r new new v
+
+inputs : (xs : List ℕ) (old mid new : Parser) (i d : ℕ) (r : Output) → Input xs old i d →
+    (v : Result Seq rt.error-ParseError) → RepeatRequired xs old d (seed i) mid v →
+    Passed (After xs mid new d r) r new mid v →
+    Passed (λ q. After xs mid new d r q × StarInput xs mid q.end d) r new mid v
+inputs xs old mid new i d r ready (Err _) _ h = h
+inputs xs old mid new i d r ready (Ok q) call h = (h, ready.1 mid q call)
+
+abbrev Calls : List ℕ → Parser → Parser → ℕ → Output → Result Seq rt.error-ParseError → Type 0
+Calls xs mid new d r z = ((e : rt.error-ParseError) × (z ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+    ((q : Seq) × (z ≡ Ok q) × After xs mid new d r q)
+
+pub parameters_tail_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output)
+    (mid : Parser) (z : Result Seq rt.error-ParseError) → RepeatRequired xs old d (seed i) mid z →
+    Calls xs mid new d r z → Parameters xs old new i d r
+parameters_tail_model xs old new i d r mid z first h ready src s p n bytes same pos budget =
+    let Q = λ (q : Seq). After xs mid new d r q × StarInput xs mid q.end d in
+    let pass = Passed (After xs mid new d r) r new mid in
+    let path : pass z = elim h [
+      | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+      | inr ok ↦ subst pass (sym ok.1) ok.2
+    ] in
+    let start : Group = record { items = Vec-new model.NameDefaultPair ⦃cα = item⦄; end = p } in
+    chain seq tail (next src n) group parts mid new r Q (defaults src s n start) z
+        (first ready.0 src s n start bytes same budget
+            (λ j. record { items = nil item project.parser-NameDefaultPair j; end = pos j })) (inputs xs old mid new i d r ready z first path)
+        (λ q t st a.
+          let b = a.0 in
+          chain stars tail (pack q) fields parts new new r (Done r (group q)) (optional src t q.end n) b.0
+              (b.1 a.1 src t q.end n bytes st refl budget) b.2 (λ end u last eq.
+                  ((success record { names_with_default = q.items; star_etc = end.star_etc; end = end.end }, u),
+                   refl, λ j. (eq j, last j))))

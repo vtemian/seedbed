@@ -1,0 +1,31 @@
+from RattleGenerated.Prelude use ℕ, List, Bool
+from Rattle.seedbed_typescript.specs.File use Checked, Verdict, Output
+from Rattle.seedbed_typescript.specs.FileProof use Exact, checked-exact
+from Rattle.seedbed_typescript.specs.RawDriver use tokenize
+from Rattle.seedbed_typescript.specs.TokenizedFile use Pipeline, join
+from Rattle.seedbed_typescript.specs.VerdictProof use correct
+use Rattle.seedbed_typescript.specs.FileBudget as limits
+use Rattle.seedbed_typescript.specs.FileResult as computed
+use Rattle.seedbed_typescript.specs.Language as language
+use Rattle.seedbed_typescript.specs.ActionResult as actions
+use Rattle.seedbed_typescript.specs.FileViewProof as view
+use Rattle.seedbed_typescript.specs.FileFailure as failures
+
+abbrev pub Agrees : List ℕ → Bool → Output → Type 0
+Agrees s tsx out =
+    Pipeline s (tokenize s).0 tsx out ×
+    Exact Checked s tsx out ×
+    actions.Checked s tsx out ×
+    view.Agreement s tsx out ×
+    failures.Agreement s tsx out ×
+    limits.AfterCheck s tsx out ×
+    computed.AfterCheck s tsx out ×
+    language.AfterCheck s tsx out
+
+pub verify : {s : List ℕ} {tsx : Bool} {out : Output} → Checked s tsx out → Verdict s tsx out → Agrees s tsx out
+verify {s} d verdict =
+    let tokens = tokenize s in
+    let result = correct d verdict in
+    let stable = limits.after-check d in
+    (join result tokens.0 tokens.1.0, checked-exact d, actions.checked result, view.agrees verdict result,
+        failures.agrees result, stable, computed.after-check stable, language.after-check (computed.after-check stable))

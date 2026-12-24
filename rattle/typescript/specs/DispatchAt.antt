@@ -1,0 +1,216 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+mod DispatchAt (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark
+from Rattle.seedbed_typescript.specs.Derivations cap use Branch, Call, Local, Needs, statement, node
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Rule, Fixed, Linked, OperandConflict, jump-conflict
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced, Restricted
+from Rattle.seedbed_typescript.specs.ChoiceRules cap use Basic, StaticImport, AtDeclaration, Introduced, Ordinary
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ChoiceRules cap as forms
+use Rattle.seedbed_typescript.specs.JumpRules cap as jumpRules
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.PredictionProof as predict
+
+pub exclusive : {a : Parser} → Misplaced a true → Misplaced a false → ⊥
+exclusive {a} x y =
+    let k = a.token.kind in
+    let imported : k ≡ 102 → ⊥ = λ h.
+        let l = x.0 h in
+        let r = y.0 h in
+        grind only (move.nth {p = a} l.1 r.1, l.2, r.2) in
+    let exported : k ≡ 95 → ⊥ = λ h. grind only (predict.declaration (x.1 h) (y.1 h)) in
+    let restricted : Restricted k → ⊥ = λ h.
+        let l = x.2 h in
+        let r = y.2 h in
+        let same = terminal.same-line {a = a} l.1 r.1 in
+        let hi : 80 ≤ l.0 = grind only (l.2) in
+        grind only (predict.declaration (l.3 hi) (r.3 (grind only (same, hi)))) in
+    grind only (x.3 imported exported restricted, y.3 imported exported restricted)
+
+pub data Target : Type 0 where
+    braced : Target
+    flow : Target
+    handler : Target
+    iteration : Target
+    jump : Target
+    selection : Target
+    imported : Target
+    declared : Target
+    introduced : Target
+    evaluated : Target
+
+abbrev pub rule : Target → Rule
+rule braced a = links.block a
+rule flow a = links.control (mark a) a
+rule handler a = links.handler (mark a) a
+rule iteration a = links.iteration (mark a) a
+rule jump a = links.jump (mark a) a
+rule selection a = links.selection (mark a) a
+rule imported a = links.import-statement (mark a) a
+rule declared a = links.declaration a
+rule introduced a = links.variable-statement a
+rule evaluated a = links.expression a
+
+abbrev pub Aligned : {file : Bool} {a b c : Parser} {r s : Step} →
+    Branch file a b r → Branch file a c s → Type 0
+Aligned {file} {a} {b} {c} {r} {s} x y = (b ≡ c × r ≡ s) ⊎
+    ((i : Target) × Call {file = file} x (rule i a b r) × Call {file = file} y (rule i a c s))
+
+basic : {file : Bool} {a b c : Parser} {r s : Step} → (x : Basic file a b r) → (y : Basic file a c s) →
+    Aligned {file = file} {a = a} {b = b} {c = c} {r = r} {s = s} (inl (inl x)) (inl (inl y))
+basic (inl x) (inl y) = inl (grind only (x.1, x.2, y.1, y.2))
+basic {a = a} (inl x) (inr y) = absurd (exclusive {a = a} x.0 y.0)
+basic {a = a} (inr x) (inl y) = absurd (exclusive {a = a} y.0 x.0)
+basic {a = a} (inr x) (inr y) =
+    elim x.1 [
+      | inl k ↦ inr (braced, inl (k, refl), inl (k, refl))
+      | inr (inl k) ↦
+          let l = x.2 k in
+          let r = y.2 k in
+          inl (move.emit {a = a} l.1 r.1, grind only (l.0, r.0))
+      | inr (inr (inl k)) ↦ inr (flow, inr (inl (k, refl)), inr (inl (k, refl)))
+      | inr (inr (inr (inl k))) ↦ inr (iteration, inr (inr (inr (inl (k, refl)))), inr (inr (inr (inl (k, refl)))))
+      | inr (inr (inr (inr (inl k)))) ↦ inr (selection,
+          inr (inr (inr (inr (inr (k, refl))))), inr (inr (inr (inr (inr (k, refl))))))
+      | inr (inr (inr (inr (inr (inl k))))) ↦ inr (handler, inr (inr (inl (k, refl))), inr (inr (inl (k, refl))))
+      | inr (inr (inr (inr (inr (inr k))))) ↦ inr (jump,
+          inr (inr (inr (inr (inl (k, refl))))), inr (inr (inr (inr (inl (k, refl))))))
+    ]
+
+other : {file : Bool} {a b : Parser} {r : Step} → Basic file a b r → Misplaced a false → ¬ (forms.Fixed a.token.kind) → ⊥
+other {a = a} (inl x) ok _ = exclusive {a = a} x.0 ok
+other (inr x) _ nonfixed = nonfixed x.1
+
+const-enum : {a b : Parser} {r : Step} → AtDeclaration a b r → Introduced a → ⊥
+const-enum {a} x y =
+    let k : a.token.kind ≡ 87 = grind only (x.1, y.1) in
+    let next = y.2 k in
+    elim x.1 [
+      | inl always ↦ absurd (grind only (always, k))
+      | inr (inl decl) ↦ absurd (grind only (decl.0, k))
+      | inr (inr enum) ↦ next.2 (move.nth {p = a} next.1 enum.1)
+    ]
+
+dynamic : {a b : Parser} {r : Step} → StaticImport a b r → Ordinary a → ⊥
+dynamic {a} x y =
+    let next = y.3 x.1 in
+    x.2.2 (grind only (move.nth {p = a} x.2.1 next.1, next.2))
+
+ordinary : {a b : Parser} {r : Step} → AtDeclaration a b r → Ordinary a → ⊥
+ordinary {a} x y =
+    elim x.1 [
+      | inl always ↦ y.2 always
+      | inr (inl decl) ↦ grind only (predict.declaration decl.1 (y.5 decl.0))
+      | inr (inr enum) ↦
+          let next = (y.4 (grind only (enum.0))).0 enum.0 in
+          next.2 (move.nth {p = a} next.1 enum.1)
+    ]
+
+variable : {a : Parser} → Introduced a → Ordinary a → ⊥
+variable x y = grind only (predict.variables x.3 (y.4 x.1).1)
+
+pub align : {file : Bool} {a b c : Parser} {r s : Step} →
+    (x : Branch file a b r) → (y : Branch file a c s) → Aligned {file = file} x y
+align {file} {a} (inl (inl x)) (inl (inl y)) =
+    basic {file = file} {a = a} x y
+align {file} {a} (inl (inl x)) (inl (inr (inl y))) =
+    absurd (other {file = file} {a = a} x y.0 (grind only (y.1)))
+align {file} {a} (inl (inl x)) (inl (inr (inr (inl y)))) =
+    absurd (other {file = file} {a = a} x y.0 (grind only (y.1)))
+align {file} {a} (inl (inl x)) (inl (inr (inr (inr y)))) =
+    absurd (other {file = file} {a = a} x y.0.0 (grind only (y.0.1)))
+align {file} {a} (inl (inl x)) (inr y) =
+    absurd (other {file = file} {a = a} x y.0 y.1)
+align {file} {a} (inl (inr (inl x))) (inl (inl y)) =
+    absurd (other {file = file} {a = a} y x.0 (grind only (x.1)))
+align {file} {a} (inl (inr (inl x))) (inl (inr (inl y))) =
+    inr (imported, refl, refl)
+align {file} {a} (inl (inr (inl x))) (inl (inr (inr (inl y)))) =
+    absurd (grind only (x.1, y.1))
+align {file} {a} (inl (inr (inl x))) (inl (inr (inr (inr y)))) =
+    absurd (grind only (x.1, y.0.1))
+align {file} {a} {b} (inl (inr (inl x))) (inr y) =
+    absurd (dynamic {a = a} {b = b} x y)
+align {file} {a} (inl (inr (inr (inl x)))) (inl (inl y)) =
+    absurd (other {file = file} {a = a} y x.0 (grind only (x.1)))
+align {file} {a} (inl (inr (inr (inl x)))) (inl (inr (inl y))) =
+    absurd (grind only (y.1, x.1))
+align {file} {a} (inl (inr (inr (inl x)))) (inl (inr (inr (inl y)))) =
+    inr (declared, refl, refl)
+align {file} {a} {b} (inl (inr (inr (inl x)))) (inl (inr (inr (inr y)))) =
+    absurd (const-enum {a = a} {b = b} x y.0)
+align {file} {a} {b} (inl (inr (inr (inl x)))) (inr y) =
+    absurd (ordinary {a = a} {b = b} x y)
+align {file} {a} (inl (inr (inr (inr x)))) (inl (inl y)) =
+    absurd (other {file = file} {a = a} y x.0.0 (grind only (x.0.1)))
+align {file} {a} (inl (inr (inr (inr x)))) (inl (inr (inl y))) =
+    absurd (grind only (y.1, x.0.1))
+align {file} {a} {c = c} (inl (inr (inr (inr x)))) (inl (inr (inr (inl y)))) =
+    absurd (const-enum {a = a} {b = c} y x.0)
+align {file} {a} (inl (inr (inr (inr x)))) (inl (inr (inr (inr y)))) =
+    inr (introduced, refl, refl)
+align {file} {a} (inl (inr (inr (inr x)))) (inr y) =
+    absurd (variable {a = a} x.0 y)
+align {file} {a} (inr x) (inl (inl y)) =
+    absurd (other {file = file} {a = a} y x.0 x.1)
+align {file} {a} {c = c} (inr x) (inl (inr (inl y))) =
+    absurd (dynamic {a = a} {b = c} y x)
+align {file} {a} {c = c} (inr x) (inl (inr (inr (inl y)))) =
+    absurd (ordinary {a = a} {b = c} y x)
+align {file} {a} (inr x) (inl (inr (inr (inr y)))) =
+    absurd (variable {a = a} y.0 x)
+align {file} {a} (inr x) (inr y) =
+    inr (evaluated, refl, refl)
+
+pub restore : {b c : Parser} {r s : Step} → jumpRules.child b r ≡ jumpRules.child c s × r ≡ s → b ≡ c × r ≡ s
+restore {r = Ok _} {s = Ok _} same = grind only (same)
+restore {r = Ok _} {s = Err _} same = absurd (grind only (same.1))
+restore {r = Err _} {s = Ok _} same = absurd (grind only (same.1))
+restore {r = Err _} {s = Err _} same = same
+
+abbrev pub Children : {file : Bool} {a b : Parser} {r : Step} → Local (statement file a b r) → Type 0
+Children {file} {a} {b} {r} d = (i : Target) →
+    Needs (statement file a b r) d (rule i (enter a) (jumpRules.child b r) r) →
+    Fixed (rule i) (enter a) (jumpRules.child b r) r
+
+pub step : {file : Bool} {a b : Parser} {r : Step} → (d : Local (statement file a b r)) →
+    Children {file = file} {a = a} {b = b} {r = r} d → Fixed (statement file) a b r
+step {file} {a} {b} {r} d next c s (node e children) =
+    let cases : a.depth < cap ⊎ cap ≤ a.depth = grind in
+    elim cases [
+      | inr full ↦ grind only (d.0.0.0 full, e.0.0.0 full)
+      | inl room ↦
+          let same = align {file = file} (d.2 room) (e.2 room) in
+          restore {b = b} {c = c} {r = r} {s = s}
+              (elim same [
+                | inl equal ↦ equal
+                | inr shared ↦ next shared.0 (room, shared.1) (jumpRules.child c s) s
+                    (children _ (room, shared.2))
+              ])
+    ]
+
+abbrev pub Dispute : Parser → Parser → Parser → Step → Step → Type 0
+Dispute p b c r s =
+    let a = enter p in
+    let x = jumpRules.child b r in
+    let y = jumpRules.child c s in
+    (i : Target) × Linked (rule i) a x r × Linked (rule i) a y s × ¬ (x ≡ y × r ≡ s) ×
+    (i ≡ jump → OperandConflict a)
+
+pub dispute : {file : Bool} {a b c : Parser} {r s : Step} → a.depth < cap →
+    Linked (statement file) a b r → Linked (statement file) a c s → ¬ (b ≡ c × r ≡ s) → Dispute a b c r s
+dispute {file} {a} {b} {c} {r} {s} room (node x left) (node y right) diff =
+    let u = jumpRules.child b r in
+    let v = jumpRules.child c s in
+    let different : ¬ (u ≡ v × r ≡ s) = λ eq. diff (restore {b = b} {c = c} {r = r} {s = s} eq) in
+    elim (align {file = file} (x.2 room) (y.2 room)) [
+      | inl eq ↦ absurd (different eq)
+      | inr h ↦
+          let first = left (rule h.0 (enter a) u r) (room, h.1) in
+          let second = right (rule h.0 (enter a) v s) (room, h.2) in
+          (h.0, first, second, different, λ is-jump.
+              jump-conflict {m = mark a} {a = enter a} {b = u} {c = v} {r = r} {s = s}
+                  (rw is-jump at first) (rw is-jump at second) different)
+    ]

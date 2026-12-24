@@ -1,0 +1,1 @@
+const d = <T extends {}>(x: T) => <C<T> value={x}/>

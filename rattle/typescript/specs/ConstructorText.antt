@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, inl, inr, eqb, cond, ◌+◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌, ◌↔◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.ConstructorLetter use Join, Letter, unique, total
+
+abbrev pub letters : List ℕ
+letters = 99 ∷ 111 ∷ 110 ∷ 115 ∷ 116 ∷ 114 ∷ 117 ∷ 99 ∷ 116 ∷ 111 ∷ 114 ∷ []
+
+abbrev pub Accept : ℕ → ℕ → Type 0
+Accept n c = (c ≡ Join) ⊎ (n < 11 × c ≡ get_or letters n 0)
+
+abbrev pub advance : ℕ → ℕ → ℕ
+advance n c = cond (eqb c Join) n (n + 1)
+
+pub data Spells (s : List ℕ) (stop : ℕ) : ℕ → ℕ → Type 0 where
+    finish : {i n : ℕ} → i ≡ stop → n ≡ 11 → Spells s stop i n
+    more : {i n c w : ℕ} → i < stop → Letter s i c w → 0 < w → Accept n c →
+        Spells s stop (i + w) (advance n c) → Spells s stop i n
+
+pub bound : {s : List ℕ} {stop i n : ℕ} → Spells s stop i n → i ≤ stop
+bound (finish h _) = grind only (h)
+bound (more h _ _ _ _) = grind only (h)
+
+pub finished : {s : List ℕ} {stop i n : ℕ} → stop ≤ i → Spells s stop i n → i ≡ stop × n ≡ 11
+finished _ (finish h k) = (h, k)
+finished end (more h _ _ _ _) = absurd (grind only (h, end))
+
+take : {s : List ℕ} {stop i n c w : ℕ} → i < stop → Letter s i c w →
+    Spells s stop i n → Accept n c × Spells s stop (i + w) (advance n c)
+take room _ (finish h _) = absurd (grind only (h, room))
+take _ d (more _ e _ good rest) =
+    let same = unique d e in
+    (grind only (same.0, good), grind only (same.0, same.1, rest))
+
+pub consume : {s : List ℕ} {stop i n c w : ℕ} → i < stop → Letter s i c w → 0 < w →
+    (Spells s stop i n ↔ (Accept n c × Spells s stop (i + w) (advance n c)))
+consume room d progress = (take room d, λ h. more room d progress h.0 h.1)
+
+scan : (fuel : ℕ) (s : List ℕ) (stop i n : ℕ) → stop ≤ length s → stop < i + fuel →
+    Spells s stop i n ⊎ ¬ (Spells s stop i n)
+scan zero _ _ _ _ _ room = inr (λ h. absurd (grind only (room, bound h)))
+scan (suc fuel) s stop i n size room =
+    let test : (i < stop) ⊎ (stop ≤ i) = grind in
+    elim test [
+      | inr end ↦
+          let done : (i ≡ stop × n ≡ 11) ⊎ ¬ (i ≡ stop × n ≡ 11) = grind in
+          elim done [
+            | inl done-pair ↦ inl (finish done-pair.0 done-pair.1)
+            | inr reject ↦ inr (λ h. reject (finished end h))
+          ]
+      | inl lt ↦
+          let d = total s i (grind only (lt, size)) in
+          let step = consume {n = n} lt d.2 d.3 in
+          let check : Accept n d.0 ⊎ ¬ (Accept n d.0) = grind in
+          elim check [
+            | inr bad ↦ inr (λ h. bad (step.0 h).0)
+            | inl ok ↦
+                let rest = scan fuel s stop (i + d.1) (advance n d.0) size (grind only (room, d.3)) in
+                elim rest [
+                  | inl good ↦ inl (step.1 (ok, good))
+                  | inr bad ↦ inr (λ h. bad (step.0 h).1)
+                ]
+          ]
+    ]
+
+pub decide : (s : List ℕ) (stop i : ℕ) → stop ≤ length s →
+    Spells s stop i 0 ⊎ ¬ (Spells s stop i 0)
+decide s stop i size = scan (suc stop) s stop i 0 size (grind)

@@ -1,0 +1,124 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, length, false, ◌↔◌, ◌⊎◌, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, inl, inr
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Tokens use Previous, Significant
+from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Next, Reset, Skip, Emit, advance, emitted, close, mark
+from Rattle.seedbed_typescript.specs.Prediction use Steps, here, next, Nth
+
+previous : {s : List ℕ} {end i j : ℕ} → Previous s end i → Previous s end j → i ≡ j
+previous (inl a) (inl b) = grind only (a, b)
+previous (inl a) (inr b) = absurd (grind only (a, b.0.0))
+previous (inr a) (inl b) = absurd (grind only (a.0.0, b))
+previous {i = i} {j} (inr a) (inr b) =
+    grind only (a.0.1 j, b.0.1 i, a.0.0, b.0.0, a.1, b.1)
+
+pub following : {s : List ℕ} {p t u : Token} {mode l m : Bool} →
+    Following s p mode t l → Following s p mode u m → t ≡ u × l ≡ m
+following (scanned x _) (scanned y _) = doc.agree x y
+following (scanned x absent) (octal y minus code _ _) =
+    absurd (grind only (doc.agree x y, absent, minus, code))
+following (octal x minus code _ _) (scanned y absent) =
+    absurd (grind only (doc.agree x y, absent, minus, code))
+following {s} {u = u} (octal {t = z} x _ _ a first) (octal y _ _ b second) =
+    let same = doc.agree x y in
+    let position : Previous s z.start u.offset = grind only (same.0, b) in
+    grind only (same, previous a position, first, second)
+
+pub reset : {a b c : Parser} {i : ℕ} → Reset a i b → Reset a i c → b ≡ c
+reset x y = grind only (doc.agree x.0 y.0, x.1, y.1)
+
+pub skip : {a b c : Parser} → Skip a b → Skip a c → b ≡ c
+skip x y = grind only (following x.0.1 y.0.1, x.1, y.1)
+
+pub emit : {a b c : Parser} {k : ℕ} → Emit k a b → Emit k a c → b ≡ c
+emit x y = grind only (following x.0.1 y.0.1, x.1, y.1)
+
+steps : {s : List ℕ} {mode : ℕ → Bool} {p : Token} {n m : ℕ} {t u : Token} →
+    Steps s p mode n t → Steps s p mode m u → n ≡ m → t ≡ u
+steps here here _ = refl
+steps here (next _ _) eq = absurd (grind only (eq))
+steps (next _ _) here eq = absurd (grind only (eq))
+steps (next x h) (next {line = l} y k) eq =
+    let same = steps x y (grind only (eq)) in
+    (doc.agree {b = l} h (rw same k)).0
+
+pub nth : {p : Parser} {n k l : ℕ} → Nth p n k → Nth p n l → k ≡ l
+nth x y = grind only (steps x.1 y.1 refl, x.2, y.2)
+
+first-kind : {s : List ℕ} {p t : Token} {mode line : Bool} →
+    Following s p mode t line → (u : Token) × doc.Read s p.end mode u line × u.kind ≡ t.kind
+first-kind {t = t} (scanned x _) = (t, x, refl)
+first-kind (octal {t = u} x _ _ _ eq) = (u, x, grind only (eq))
+
+pub predict : {p b : Parser} {k : ℕ} → Nth p 1 k → Next p b → k ≡ b.token.kind
+predict {p} x y =
+    let step = first-kind y.1 in
+    nth {p = p} x (step.0, next here step.1, step.2)
+
+abbrev pub Prediction : Parser → ℕ → ℕ → Type 0
+Prediction p n k =
+    ((l : ℕ) → Nth p n l → k ≡ l) × (n ≡ 1 → (b : Parser) → Next p b → k ≡ b.token.kind)
+
+pub prediction : {p : Parser} {n k : ℕ} → Nth p n k → Prediction p n k
+prediction {p} x = (λ _ y. nth {p = p} x y, λ eq b d. predict {p = p} {b = b} (rw (← eq) x) d)
+
+abbrev pub Adjust : List ℕ → Token → Token → Token → Type 0
+Adjust s p t u =
+    (¬ (p.kind ≡ 41 × t.code ≡ 1121) → u ≡ t) ×
+    (p.kind ≡ 41 → t.code ≡ 1121 → Previous s t.start u.offset × u ≡ record t { offset = u.offset })
+
+pub Selected : Parser → Parser → Type 0
+Selected a b = (t : Token) × doc.Restart a.source.now a.token.end (doc.mode a a.token.end) t b.line ×
+    Adjust a.source.now a.token t b.token
+
+picked : {a b : Parser} → Next a b → Selected a b
+unfolding Selected
+picked {b = b} (_, scanned d absent) = (b.token, doc.restart d, (λ _. refl, λ k h. absurd (absent (k, h))))
+picked (_, octal {t = t} d k h prev eq) = (t, doc.restart d, (λ n. absurd (n (k, h)), λ _ _. (prev, eq)))
+
+pub selected : {a b : Parser} → Skip a b → Selected a b
+selected d = picked d.0
+
+adjusted : {s : List ℕ} {p t u : Token} {mode line : Bool} →
+    doc.Read s p.end mode t line → Adjust s p t u → Significant (length s) p.end u × Following s p mode u line
+adjusted {p = p} {t} d h =
+    let cases : (p.kind ≡ 41 × t.code ≡ 1121) ⊎ ¬ (p.kind ≡ 41 × t.code ≡ 1121) = grind in
+    elim cases [
+      | inl pair ↦
+          let fix = h.1 pair.0 pair.1 in
+          (grind only ((doc.bounds d.1).0, fix.1), octal d pair.0 pair.1 fix.0 fix.1)
+      | inr absent ↦ rw (h.0 absent) ((doc.bounds d.1).0, scanned d absent)
+    ]
+
+recover : {a b : Parser} → Selected a b → Next a b
+unfolding Selected
+recover {a} (_, scan, change) = adjusted {p = a.token} (doc.inspected.1 scan.0) change
+
+pub restart : {a b : Parser} {i : ℕ} → Reset a i b ↔
+    (doc.Inspected a.source.now i (doc.mode a i) b.token b.line ×
+        b ≡ record a { token = b.token; line = b.line; end = i; doc_token = doc.mode a i })
+restart = (λ d. (doc.inspected.0 d.0, d.1), λ d. (doc.inspected.1 d.0, d.1))
+
+pub skip-exact : {a b : Parser} → Skip a b ↔ (Selected a b × b ≡ advance a b.token b.line)
+skip-exact = (λ d. (selected d, d.1), λ d. (recover d.0, d.1))
+
+pub emit-exact : {a b : Parser} {k : ℕ} →
+    Emit k a b ↔ (Selected a b × b ≡ close (mark a) k (emitted k a b.token b.line))
+emit-exact = (λ d. (picked d.0, d.1), λ d. (recover d.0, d.1))
+
+pub data Distance (s : List ℕ) (first : Token) (mode : ℕ → Bool) : ℕ → Token → Type 0 where
+    zero : Distance s first mode 0 first
+    one : {n : ℕ} {a b : Token} {line : Bool} →
+        Distance s first mode n a → doc.Inspected s a.end (mode a.end) b line → Distance s first mode (n + 1) b
+
+distance : {s : List ℕ} {mode : ℕ → Bool} {p : Token} {n : ℕ} {t : Token} → Steps s p mode n t → Distance s p mode n t
+distance here = zero
+distance (next pre d) = one (distance pre) (doc.inspected.0 d)
+
+follow : {s : List ℕ} {mode : ℕ → Bool} {p : Token} {n : ℕ} {t : Token} → Distance s p mode n t → Steps s p mode n t
+follow zero = here
+follow (one pre d) = next (follow pre) (doc.inspected.1 d)
+
+pub nth-exact : {p : Parser} {n k : ℕ} →
+    Nth p n k ↔ ((t : Token) × Distance p.source.now p.token (doc.mode p) n t × t.kind ≡ k)
+nth-exact = (λ d. (d.0, distance d.1, d.2), λ d. (d.0, follow d.1, d.2))

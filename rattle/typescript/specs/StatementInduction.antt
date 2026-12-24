@@ -1,0 +1,120 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, ◌<◌, ◌≤◌
+from Prim.Native.Nat use zero, suc
+mod StatementInduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter
+from Rattle.seedbed_typescript.specs.DepthRoom use budget, Ready, cost, descend, smaller
+from Rattle.seedbed_typescript.specs.DispatchAt cap use
+    braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
+from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Additional, narrow
+from Rattle.seedbed_typescript.specs.TypeDeclarationDriver cap use types as declarations
+from Rattle.seedbed_typescript.specs.ClassDriver cap use classes
+from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
+from Rattle.seedbed_typescript.specs.ChainDriver cap use chains
+use Rattle.seedbed_typescript.specs.TypeExpressionDriver cap as evaluate-types
+from Rattle.seedbed_typescript.specs.ExpressionDriver cap use expressions, methods
+from Rattle.seedbed_typescript.specs.FunctionDriver cap use functions
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variables
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Expressions, entries
+from Rattle.seedbed_typescript.specs.VariableDriver cap use variables
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements, Bodies, Inputs, require
+from Rattle.seedbed_typescript.specs.BodyDriver cap use bodies
+use Rattle.seedbed_typescript.specs.BodyDriver cap as dispatch
+from Rattle.seedbed_typescript.specs.SimpleStatement use Answer
+from Rattle.seedbed_typescript.specs.StatementDriver use step
+from Rattle.seedbed_typescript.specs.File use Output
+use Rattle.seedbed_typescript.specs.SettledDriver as raw
+use Rattle.seedbed_typescript.specs.CheckDriver as checked
+
+abbrev pub Children : ℕ → Type 0
+Children n = Statements n × Bodies n
+
+abbrev pub Other : ℕ → Type 0
+Other n = Below n × Expressions n × Chains n
+
+additional : (n : ℕ) → Children n → Other n → Additional n
+additional n children other =
+    let types = entries n other.1 in
+    let inputs = methods n (children.0, types, other.2) other.0 in
+    (other.2, functions n children.0 inputs, classes n children.0 inputs, declarations n children.0 inputs)
+
+bindings : {n : ℕ} → Other n → Variables n
+bindings {n} other = variables n other.0 (entries n other.1)
+
+inputs : (n m : ℕ) → m ≤ n → Children n → Other n → Inputs m
+inputs n m le children other =
+    (λ p cur lt. other.0 p cur (grind only (lt, le)),
+     λ p cur lt. children.1 p cur (grind only (lt, le)))
+
+pub supply : (n : ℕ) (p : Parser) → cost cap 13 p ≤ n → Children n → Other n → dispatch.Inputs p
+supply _ _ _ _ _ braced k _ = absurd k
+supply n p le children other flow _ _ = inputs n (cost cap 4 p) (grind only (le)) children other
+supply n p le children other evaluated _ _ = inputs n (cost cap 2 p) (grind only (le)) children other
+supply n p le children other jump _ _ = (inputs n (cost cap 2 p) (grind only (le)) children other).0
+supply n p le children other iteration _ _ =
+    (inputs n (cost cap 5 p) (grind only (le)) children other,
+     λ allow q ready lower. bindings other allow q ready (grind only (le, lower)))
+supply _ p le children other selection _ _ =
+    (λ q ready lower. other.0 q ready (grind only (le, lower)),
+     λ q ready lower. children.0 q ready (grind only (le, lower)))
+supply _ p le children other handler _ _ =
+    (λ q ready lower. children.0 q ready (grind only (le, lower)),
+     λ allow q ready lower. bindings other allow q ready (grind only (le, lower)))
+supply n p le children other declared _ _ =
+    (λ q ready lower. other.0 q ready (grind only (le, lower)),
+     λ allow q ready lower. bindings other allow q ready (grind only (le, lower)),
+     λ q ready lower. children.0 q ready (grind only (le, lower)),
+     narrow n (cost cap 13 p) le (additional n children other))
+supply _ p le _ other imported _ _ = λ q ready lower. other.0 q ready (grind only (le, lower))
+supply _ p le _ other introduced _ _ = λ allow q ready lower. bindings other allow q ready (grind only (le, lower))
+
+pub statement : (n : ℕ) (file : Bool) (a : Parser) → Ready cap 7 a → cost cap 0 a ≤ n →
+    Children n → Other n → Answer cap file a
+statement n file a cur le children other =
+    let room = descend {p = a} cur (grind only (le)) in
+    let less : cost cap 13 (enter a) < cost cap 0 a =
+        smaller {cap = cap} {parent = 0} {child = 13} a (enter a)
+            (grind only (room)) (grind) (grind) (grind) in
+    step cap file a cur
+        (λ p ready _ _ lower. children.0 p ready (grind only (lower, le)))
+        (λ _ _. bodies (enter a) (supply n (enter a) (grind only (less, le)) children other))
+
+pub base : Children 0
+base = (λ _ _ h. absurd (grind only (h)), λ _ _ h. absurd (grind only (h)))
+
+pub extend : (n : ℕ) → Children n → Other n → Children (suc n)
+extend n children other =
+    (λ a ready lt. statement n false a ready (grind only (lt)) children other,
+     λ a ready lt. require a ready
+        (λ p cur smaller-call. children.0 p cur (grind only (smaller-call, lt)))
+        (inputs n (cost cap 1 a) (grind only (lt)) children other))
+
+pub complete : (n : ℕ) → Children n → Expressions n → Other n
+complete n children d =
+    let types = entries n d in
+    let calls = chains n children.0 types in
+    let below = expressions n (children.0, types, calls) in
+    (below, d, calls)
+
+pub other : (n : ℕ) → Children n → Other n
+other n children = complete n children (evaluate-types.types n children.0)
+
+pub total : (n : ℕ) → Children n
+total zero = base
+total (suc n) =
+    let children = total n in
+    extend n children (other n children)
+
+pub file : (s : List ℕ) → raw.Statements cap s
+file s p _ cur _ =
+    let n = cost cap 0 p in
+    let children = total n in
+    let d = statement n true p cur (grind only (cur.1)) children (other n children) in
+    (d.0, d.1, d.2, d.3.1, d.3.2)
+
+pub settled : (s : List ℕ) (tsx : Bool) → budget s ≤ cap →
+    ((out : Output) × raw.Stable cap s tsx out) × ((out : Output) × checked.Stable cap s tsx out)
+settled s tsx room =
+    let items = file s in
+    (raw.total cap s tsx room items, checked.settled cap s tsx room items)

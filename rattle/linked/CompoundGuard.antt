@@ -1,0 +1,130 @@
+from Prim.Native.Nat use ℕ
+from ml.Base.Data use Bool-coded, true, false
+from ml.Proofs.Parser.AltChain use guard_p_fn
+use ml.Proofs.Parser.CompoundAlt as eq
+from ml.SeedbedPython.FunsPart023 use compound_function_def, compound_try, parse_class_def, parse_for_stmt,
+    parse_function_def
+from ml.SeedbedPython.FunsPart024 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
+    parse_if_stmt, parse_try_stmt, parse_while_stmt, parse_with_stmt
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, update, step, NativeStep
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use done, probe, settle
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TokenChoice use choose, rejected, tested
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List
+from std.Bool use true≢false
+from std.Path use ap, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Test : Type 0
+Test = Bytes → model.Parser → Count → Run Bool-coded
+
+abbrev Guard : Type 1
+Guard = (test : Test) × (skip : Parser → ℕ → Type 0) ×
+    ((src : Bytes) (s : model.Parser) (p : Count) → skip (project.parser-Parser s) (count p) → test src s p ≡ done false)
+
+abbrev avoids : model.TokenKind → Parser → ℕ → Type 0
+avoids k old i = ¬ Has old.tokens i (project.token-TokenKind k)
+
+abbrev last : model.TokenKind → Guard
+last k = (eq.guard1 k, avoids k, λ _ s p different.
+    let a = settle (probe s p k) false (λ e. absurd (true≢false (sym e)), λ x. absurd (different x)) in
+    a.1 ∙ ap done (sym a.2))
+
+abbrev first : model.TokenKind → Guard → Guard
+first k rest =
+    ((λ src s p. choose Bool-coded s p k (done true) (rest.0 src s p)),
+      (λ old i. avoids k old i × rest.1 old i),
+      λ src s p h. rejected Bool-coded s p k (done true) (rest.0 src s p) h.0 ∙ rest.2 src s p h.1)
+
+mod _ (g : Guard) (f : Rule) where
+  abbrev Checked : Evidence
+  Checked xs old new i d r = g.1 old i → Exact f xs old new i d r × Miss old new r
+
+  abbrev Proof : Type 0
+  Proof = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (g.1 old i → Miss old new r) → Checked xs old new i d r
+
+  prove : (child : Rule) → f ≡ guard_p_fn g.0 child → Proof
+  prove child equation xs old new i d r h skip =
+      let a = h skip in
+      ((λ src s p depth _ st pos _.
+          let test = g.2 src s p (subst (λ P. P) (λ j. g.1 (st j) (pos j)) skip) in
+          let b = tested (state_code step_code) (g.0 src s p) (child src s p depth) (miss s)
+              (update step) (r, new) ⊥ (false, test, ((λ e. true≢false (sym e)), λ bad. absurd bad))
+              (λ bad. absurd bad) (λ _. absent s new r (a.0, a.1 ∙ st)) in
+          (b.0, (λ j. equation j src s p depth) ∙ b.1, b.2)), a)
+
+abbrev pub start_function_def : Guard
+start_function_def = first model.TokenKind-kw_def-con (first model.TokenKind-at-con (last model.TokenKind-kw_async-con))
+
+abbrev pub check_function_def : Evidence
+check_function_def = Checked start_function_def compound_function_def
+
+pub function_def_guard : Proof start_function_def compound_function_def
+function_def_guard = prove start_function_def compound_function_def parse_function_def eq.compound_function_def_eq
+
+abbrev pub start_if : Guard
+start_if = last model.TokenKind-kw_if-con
+
+abbrev pub check_if : Evidence
+check_if = Checked start_if compound_if
+
+pub if_guard : Proof start_if compound_if
+if_guard = prove start_if compound_if parse_if_stmt eq.compound_if_eq
+
+abbrev pub start_class_def : Guard
+start_class_def = first model.TokenKind-kw_class-con (last model.TokenKind-at-con)
+
+abbrev pub check_class_def : Evidence
+check_class_def = Checked start_class_def compound_class_def
+
+pub class_def_guard : Proof start_class_def compound_class_def
+class_def_guard = prove start_class_def compound_class_def parse_class_def eq.compound_class_def_eq
+
+abbrev pub start_with : Guard
+start_with = first model.TokenKind-kw_with-con (last model.TokenKind-kw_async-con)
+
+abbrev pub check_with : Evidence
+check_with = Checked start_with compound_with
+
+pub with_guard : Proof start_with compound_with
+with_guard = prove start_with compound_with parse_with_stmt eq.compound_with_eq
+
+abbrev pub start_for : Guard
+start_for = first model.TokenKind-kw_for-con (last model.TokenKind-kw_async-con)
+
+abbrev pub check_for : Evidence
+check_for = Checked start_for compound_for
+
+pub for_guard : Proof start_for compound_for
+for_guard = prove start_for compound_for parse_for_stmt eq.compound_for_eq
+
+abbrev pub start_try : Guard
+start_try = last model.TokenKind-kw_try-con
+
+abbrev pub check_try : Evidence
+check_try = Checked start_try compound_try
+
+pub try_guard : Proof start_try compound_try
+try_guard = prove start_try compound_try parse_try_stmt eq.compound_try_eq
+
+abbrev pub start_while : Guard
+start_while = last model.TokenKind-kw_while-con
+
+abbrev pub check_while : Evidence
+check_while = Checked start_while compound_while
+
+pub while_guard : Proof start_while compound_while
+while_guard = prove start_while compound_while parse_while_stmt eq.compound_while_eq

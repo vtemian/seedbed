@@ -1,0 +1,97 @@
+from RattleGenerated.Prelude use List, ℕ, length, [], ◌∷◌, ◌++◌, refl, ◌≡◌, ◌↔◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Tree use Preserves
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, unique
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, preserve, compose, wrap, cut
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Prim.Native.Nat use suc
+from native.List use take, take-suc, take-length, length-take_of_le, get_elem?-eq-get_or, get_or-append,
+    get_or-take, ext_get_or
+
+pub encode : View → List Node → List Node
+encode nil xs = xs
+encode (add pre k start stop children) xs =
+    let ys = encode pre xs in
+    encode children ys ++ [ record { kind = k; first = length ys; start = start; end = stop } ]
+
+pub interval : {xs : List Node} {lo hi : ℕ} {v : View} →
+    Means xs lo hi v → hi ≤ length xs → encode v (take lo xs) ≡ take hi xs
+unfolding encode
+interval empty _ = refl
+interval {xs} (snoc {i = i} {n} found room _ bound left right) _ =
+    let le : n.first ≤ length xs = grind only (room, bound) in
+    let pre = interval left le in
+    let kids = interval right (grind only (room)) in
+    grind only (pre, kids, length-take_of_le n.first xs le, take-suc xs i n room,
+        found, get_elem?-eq-get_or xs n room)
+
+pub prefix : {xs ys : List Node} → Preserves xs ys → take (length xs) ys ≡ xs
+prefix {xs} {ys} keep =
+    let d : Node = record { kind = 0; first = 0; start = 0; end = 0 } in
+    let size = length-take_of_le (length xs) ys keep.0 in
+    let equal = ext_get_or d xs (take (length xs) ys) (grind only (size))
+        (λ i h. grind only (keep.1 i d h, get_or-take (length xs) ys i d h)) in
+    grind only (equal)
+
+pub interpret : (v : View) (xs : List Node) →
+    Preserves xs (encode v xs) × Means (encode v xs) (length xs) (length (encode v xs)) v
+unfolding encode
+interpret nil xs = ((grind, λ _ _ _. refl), empty)
+interpret (add pre k start stop kids) xs =
+    let ys = encode pre xs in
+    let zs = encode kids ys in
+    let n : Node = record { kind = k; first = length ys; start = start; end = stop } in
+    let siblings = interpret pre xs in
+    let children = interpret kids ys in
+    let tail = wrap {n = n} (children.0, (kids, children.1)) refl in
+    let all = compose (siblings.0, (pre, siblings.1)) tail in
+    let keep : Preserves zs (zs ++ [ n ]) = (grind with_elements, λ i x h. get_or-append zs [ n ] x i h) in
+    let size : length (zs ++ [ n ]) ≡ suc (length zs) = grind with_elements in
+    (all.0, rw size (snoc {n = n} (grind with_elements) (grind with_elements) siblings.0.0 children.0.0
+        (preserve tail.0 siblings.1) (preserve keep children.1)))
+
+pub exact : (v : View) (xs : List Node) → xs ≡ encode v [] ↔ Means xs 0 (length xs) v
+exact v xs = (λ eq. rw eq (interpret v []).1,
+    λ d. grind only (interval d (grind), take-length xs))
+
+pub injective : {x y : View} → encode x [] ≡ encode y [] → x ≡ y
+injective {x} {y} same = unique (interpret x []).1 ((exact y (encode x [])).0 same)
+
+pub vacant : (xs : List Node) → encode nil xs ≡ xs
+unfolding encode
+vacant _ = refl
+
+pub append : (pre : View) (k start stop : ℕ) (kids : View) (xs : List Node) →
+    encode (add pre k start stop kids) xs ≡ encode (add nil k start stop kids) (encode pre xs)
+unfolding encode
+append _ _ _ _ _ _ = refl
+
+pub file : (v : View) (start size : ℕ) →
+    encode (add nil 308 start size (add v 1 size size nil)) [] ≡
+        (encode v [] ++ [ record { kind = 1; first = length (encode v []); start = size; end = size } ]) ++
+            [ record { kind = 308; first = 0; start = start; end = size } ]
+unfolding encode
+file _ _ _ = refl
+
+pub branch : (k start stop : ℕ) (kids : View) (xs : List Node) →
+    encode (add nil k start stop kids) xs ≡
+        encode kids xs ++ [ record { kind = k; first = length xs; start = start; end = stop } ]
+unfolding encode
+branch _ _ _ _ _ = refl
+
+pub retained : {xs : List Node} {v : View} → Preserves xs (encode v []) → Grows [] xs
+retained {xs} {v} keep =
+    let d = cut (interpret v []).1 (length xs) (grind) keep.0 in
+    let eq : xs ≡ encode d.0 [] = grind only (interval d.1 keep.0, prefix keep) in
+    let rows = interpret d.0 [] in
+    rw eq (rows.0, (d.0, rows.1))
+
+pub trans : {xs ys zs : List Node} → Preserves xs ys → Preserves ys zs → Preserves xs zs
+trans first second =
+    (grind only (first.0, second.0), λ i d lt.
+        grind only (first.1 i d lt, second.1 i d (grind only (lt, first.0))))
+
+pub before : {xs ys : List Node} {v : View} →
+    Preserves xs ys → Preserves ys (encode v []) → Grows [] xs
+before {v = v} first second =
+    retained {v = v} (trans first second)

@@ -1,0 +1,106 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, inl, inr, refl, eqb, cond,
+    ◌||◌, ◌&&◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Ascii use digit
+from Rattle.seedbed_typescript.specs.Numbers use Digit, Radix, Radices, Prefixed, LeadingZero, Legacy,
+    Octal, Whole, Scan, radixed, octal, leading, ordinary
+from Rattle.seedbed_typescript.specs.Runs use bytes, cut
+from Rattle.seedbed_typescript.specs.NumberProof use Exact, exact
+use Rattle.seedbed_typescript.specs.DigitDriver as digits
+use Rattle.seedbed_typescript.specs.DecimalDriver as decimal
+use Rattle.seedbed_typescript.specs.NumericTail as tail
+
+abbrev Result : List ℕ → ℕ → Type 0
+Result s i =
+    (t : Token) × Radices s i t × Legacy s i t × Exact s i t × ((t.kind ≡ 9) ⊎ (t.kind ≡ 10)) ×
+        t.start ≡ i × i < t.end × t.end ≤ length s × ¬ (t.code ≡ 2321)
+
+abbrev Decimal : List ℕ → ℕ → Type 0
+Decimal s i = (base code : ℕ) → ¬ (Radix s i base code)
+
+abbrev token : ℕ → ℕ → ℕ → ℕ → ℕ → Token
+token start i kind c p = record { kind = kind; start = start; end = i; code = c; offset = p }
+
+prefixed : (s : List ℕ) (i base code : ℕ) → Radix s i base code → Result s i
+prefixed s i base code head =
+    let r = digits.total s (i + 2) base false 0 0 (grind only (head.0)) (grind) in
+    let k = decimal.missing (i + 2) r.0 r.1 r.2 code r.6 (grind only (head.2)) in
+    let bigint = eqb (get_or s r.0 0) 110 in
+    let t = token i (cond bigint (r.0 + 1) r.0) (cond bigint 10 9) k.0 k.1 in
+    let p : Prefixed s i base code t = (r.0, r.1, r.2, r.3,
+        λ eq. grind only (eq, k.2 eq), k.3, refl, refl, refl) in
+    (t, λ _ _ other. grind only (head.2, other.2, p),
+        λ zero. absurd (grind only (head.2, zero.1)), exact (radixed head p),
+        grind, refl, grind only (r.4), grind only (r.5, with_elements), k.4)
+
+legacy : (s : List ℕ) (i : ℕ) → i < length s → Decimal s i → LeadingZero s i → Result s i
+legacy s i lt dec zero =
+    let test = λ (j : ℕ). Digit 8 (get_or s j 0) in
+    let decide : (j : ℕ) → ¬ (test j) ⊎ ¬ (¬ (test j)) = λ j.
+        let d : test j ⊎ ¬ (test j) = grind in
+        elim d [ | inl ok ↦ inr (λ bad. bad ok) | inr bad ↦ inl bad ] in
+    let r = cut (λ j. ¬ (test j)) (i + 1) (length s) decide (grind only (lt)) in
+    let j = r.0 in
+    let pre : Octal s i j = ((grind only (r.1.0), r.1.1,
+        λ k lo hi. grind only (r.1.2 k (grind only (lo)) hi)), r.1.3) in
+    let cases : (digit (get_or s j 0) ≡ false) ⊎ (digit (get_or s j 0) ≡ true) = grind in
+    elim cases [
+      | inl end ↦
+          let t = token i j 9 1121 i in
+          let scan : Scan s i t = octal zero pre end refl refl refl refl in
+          (t, λ b c h. absurd (dec b c h), λ _. (j, pre, refl, refl, refl, λ _. (refl, refl),
+              λ bad. absurd (grind only (bad, end))), exact scan, inl refl, refl, pre.0.0, pre.0.1, grind)
+      | inr non-octal ↦
+          let rest = bytes digit s j in
+          let room : rest.0 ≤ length s = grind only (pre.0.1, rest.1.0.0, rest.1.0.1) in
+          let whole : Whole s i true false rest.0 0 0 =
+              (dec, grind only (zero), grind only (zero), λ _. (j, pre, non-octal, rest.1, refl, refl),
+                  λ bad. absurd (grind only (bad)), λ bad. absurd (grind only (bad))) in
+          let p = decimal.total s i true false rest.0 0 0 whole room (grind) in
+          let t = token i p.2 9 1489 i in
+          let scan : Scan s i t = leading p.5 refl refl refl refl in
+          (t, λ b c h. absurd (dec b c h), λ _. (j, pre, refl, refl, refl,
+              λ bad. absurd (grind only (bad, non-octal)), λ _. (refl, rest.0, rest.1, p.6)),
+              exact scan, inl refl, refl, grind only (pre.0.0, rest.1.0.0, p.6), p.7, grind)
+    ]
+
+regular : (s : List ℕ) (start : ℕ) (dot : Bool) (i c p : ℕ) → Whole s start false dot i c p →
+    start < i → i ≤ length s → ¬ (c ≡ 2321) → Result s start
+regular s start dot i c p whole lo hi safe =
+    let r = decimal.total s start false dot i c p whole hi safe in
+    let big = cond (r.0 || r.1) false (eqb (get_or s r.2 0) 110) in
+    let t = tail.total s start (cond big (r.2 + 1) r.2) (cond big 10 9)
+        (r.1 && cond r.0 false true) r.3 r.4 (grind only (r.7, with_elements)) r.8 in
+    (t.0, λ b k h. absurd (whole.0 b k h), λ bad. absurd (grind only (bad, whole.2)),
+        exact (ordinary r.5 t.1), grind only (t.1.0), t.1.1, grind only (lo, r.6, t.2), t.3, t.4)
+
+plain : (s : List ℕ) (i : ℕ) → i < length s → Decimal s i → Result s i
+plain s i lt dec =
+    let b = get_or s i 0 in
+    let cases : LeadingZero s i ⊎ (¬ (LeadingZero s i) × b ≡ 46) ⊎
+        (¬ (LeadingZero s i) × ¬ (b ≡ 46)) = grind in
+    elim cases [
+      | inl zero ↦ legacy s i lt dec zero
+      | inr (inl dot) ↦
+          regular s i true (i + 1) 0 0 (dec, grind only (dot), grind only (dot),
+              λ bad. absurd (grind only (bad)), λ _ _. (refl, refl, refl), λ _ bad. absurd (grind only (bad)))
+              (grind) (grind only (lt)) (grind)
+      | inr (inr whole) ↦
+          let r = digits.total s (i + 1) 10 (cond (eqb b 48) false true) 0 0 (grind only (lt)) (grind) in
+          regular s i false r.0 r.1 r.2 (dec, grind only (whole), grind only (whole),
+              λ bad. absurd (grind only (bad)), λ _ bad. absurd (grind only (bad)), λ _ _. r.3)
+              (grind only (r.4)) r.5 r.6
+    ]
+
+pub total : (s : List ℕ) (i : ℕ) → i < length s → Result s i
+total s i lt =
+    let cases : Radix s i 16 1125 ⊎ Radix s i 8 1178 ⊎ Radix s i 2 1177 ⊎
+        (¬ (Radix s i 16 1125) × ¬ (Radix s i 8 1178) × ¬ (Radix s i 2 1177)) = grind in
+    elim cases [
+      | inl hex ↦ prefixed s i 16 1125 hex
+      | inr (inl oct) ↦ prefixed s i 8 1178 oct
+      | inr (inr (inl bin)) ↦ prefixed s i 2 1177 bin
+      | inr (inr (inr other)) ↦ plain s i lt (λ _ _ h. grind only (other, h))
+    ]

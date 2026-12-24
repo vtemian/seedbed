@@ -1,0 +1,90 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.SeedbedPython.FunsPart024 use optional-expression, parse-assignment-expression, parse-slice, slice-range,
+    slice_or_starred, single-slice
+from ml.SeedbedPython.Types use Separated-comma_slice_or_starred-con as indices
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Hit, Exact as NodeExact
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.OperandCursor use Rest
+from Rattle.seedbed_python.specs.OptionalMatch use Value, Output, pair, project_pair
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PrimaryRaw use Enabled
+from Rattle.seedbed_python.specs.Steps use Run, Agrees
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Ok, Some, None
+from std.Path use ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Reader : Type 0
+Reader = Bytes → model.Parser → Count → Count → Run pair
+
+abbrev pub Exact : Reader → List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
+Exact f xs old new i d r = (src : Bytes) (s : model.Parser) (p b : Count) →
+    xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → d ≡ count b →
+    Agrees pair project_pair (f src s p b) r new
+
+abbrev pub Need : Domain → Domain
+Need E xs old i d = Has old.tokens i rt.token-TokenKind.Colon → E xs old (i + 1) d
+
+abbrev pub Post : Type 1
+Post = Parser → Value → Type 0
+
+mod _ (f : Reader) (E : Domain) (xs : List ℕ) (old : Parser) (i d : ℕ) where
+  abbrev pub Before : Post → Type 0
+  Before R = E xs old i d × ((mid : Parser) (x : Value) → Exact f xs old mid i d (Ok x) → R mid x)
+
+abbrev pub stride : Domain → List ℕ → ℕ → Post
+stride E xs d mid y = Need E xs mid y.1 d
+
+abbrev pub upper : Domain → List ℕ → ℕ → Post
+upper E xs d mid x = Has mid.tokens x.1 rt.token-TokenKind.Colon →
+    Before optional-expression E xs mid (x.1 + 1) d (stride E xs d)
+
+abbrev pub Required : Domain → Domain
+Required E xs old i d = Before optional-expression E xs old i d (upper E xs d)
+
+abbrev pub open_at : rt.token-TokenKind → Domain → Domain
+open_at k P xs old i d = Has old.tokens i k → P xs old (i + 1) d
+
+abbrev pub descent : Domain → Domain
+descent P xs old i d = (m : ℕ) → m + 1 ≡ d → P xs old i m
+
+abbrev pub choice : Rule → Domain → Domain → Domain
+choice f P Q xs old i d = P xs old i d ×
+    ((mid : Parser) → NodeExact f xs old mid i d (Ok None) → Q xs mid i d)
+
+mod _ (F : Domain) where
+  abbrev assign : Domain
+  assign xs old i d = (Has old.tokens i rt.Name × Has old.tokens (i + 1) rt.token-TokenKind.ColonEqual) →
+      F xs old (i + 2) d
+
+  abbrev pub Element : Domain
+  Element = choice parse-assignment-expression (descent assign) F
+
+  abbrev pub Named : Domain
+  Named = descent Element
+
+  abbrev pub One : Domain
+  One = descent (choice slice-range (Required F) Named)
+
+  abbrev starred : Domain
+  starred xs old i d = Has old.tokens i rt.Star → F xs old (i + 1) d
+
+  abbrev Item : Domain
+  Item = choice parse-slice One (descent starred)
+
+  abbrev tuple : Domain
+  tuple xs old i d = Item xs old i d × ((mid : Parser) (h : Hit) →
+      NodeExact slice_or_starred xs old mid i d (Ok (Some h)) → Rest indices Item xs mid h.end d)
+
+  abbrev pub Slices : Domain
+  Slices = descent (choice single-slice One tuple)
+
+  abbrev pub Later : Domain
+  Later = Enabled (λ xs old i d. Has old.tokens i rt.Lsqb → Slices xs old (i + 1) d)

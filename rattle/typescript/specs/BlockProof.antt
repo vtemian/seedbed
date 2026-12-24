@@ -1,0 +1,268 @@
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Skip, Following, scanned, octal, enter
+from Rattle.seedbed_typescript.specs.BlockGrammar use Byte, node, Forest, empty, semi, brace
+from Rattle.seedbed_typescript.specs.Depth use no-trivia, brace-look
+use Rattle.seedbed_typescript.specs.Lexeme as scan
+use Rattle.seedbed_typescript.specs.Statements as forms
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.File as file
+use Rattle.seedbed_typescript.specs.BlockGrammar as spec
+from Prim.Native.Nat use suc
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, None, Ok, Err, [], ◌∷◌, length, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+
+abbrev TokenSpan : ℕ → ℕ → ℕ → Token → Type 0
+TokenSpan k i j t = t.kind ≡ k × t.start ≡ i × t.end ≡ j × t.code ≡ 0
+
+abbrev Clean : ℕ → ℕ → Token → Type 0
+Clean k i = TokenSpan k i (i + 1)
+
+abbrev pub Match : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Match s i k start stop = (t : Token) (line : Bool) → scan.Look s i t line → TokenSpan k start stop t
+
+visible : {s : List ℕ} {i k : ℕ} {t : Token} {line : Bool} →
+    8 < k → ((u : Token) → scan.Raw s i u → Clean k i u) → scan.Look s i t line → Clean k i t
+visible {t} gt raw (scan.found pre d _) =
+    let eq = no-trivia (λ u h. let kind = (raw u h).0 in grind only (gt, kind)) pre in
+    raw t (rw (← eq.0) d)
+
+semicolon : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Byte s i 59 → scan.Look s i t line → Clean 27 i t
+semicolon h = visible (grind) (λ t raw.
+    let sym = (raw.2 h.0).14 (grind only (h.1)) (grind only (h.1)) (grind only (h.1))
+        (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) in
+    grind only (raw.0, sym, h.1))
+
+right : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Byte s i 125 → scan.Look s i t line → Clean 20 i t
+right h = visible (grind) (λ t raw.
+    let sym = (raw.2 h.0).14 (grind only (h.1)) (grind only (h.1)) (grind only (h.1))
+        (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) in
+    grind only (raw.0, sym, h.1))
+
+pub plain : {s : List ℕ} {t u : Token} {mode line : Bool} →
+    ¬ (t.kind ≡ 41) → Following s t mode u line → doc.Read s t.end mode u line
+plain _ (scanned look _) = look
+plain not-minus (octal _ kind _ _ _) = absurd (not-minus kind)
+
+pub standard : {s : List ℕ} {t u : Token} {mode line : Bool} →
+    ¬ (t.kind ≡ 41) → Following s t mode u line → mode ≡ false → scan.Look s t.end u line
+standard k d off = doc.raw-read.0 (rw off at (plain k d))
+
+abbrev pub Cursor : List ℕ → ℕ → ℕ → List Node → Parser → Type 0
+Cursor s f i xs a =
+    a.source.now ≡ s × a.depth + f ≤ 256 × a.end ≡ i × a.error ≡ None ×
+    a.nodes ≡ xs × scan.Look s i a.token a.line × doc.Script a
+
+advance : {s : List ℕ} {f i k start stop : ℕ} {xs : List Node} {a b : Parser} →
+    Cursor s f i xs a → TokenSpan k start stop a.token → k < 41 → Skip a b → Cursor s f stop xs b
+advance cur token kind step =
+    let look = standard (grind only (kind, token.0)) step.0.1 (grind only (cur.6)) in
+    grind only (cur.0, cur.1, cur.3, cur.4, cur.6, token, kind, step.1, look)
+
+abbrev pub Attempt : Parser → Parser → Step → Type 0
+Attempt a b r =
+    (a.depth < 256 → a.token.kind ≡ 27 → r ≡ Ok tt × Emit 243 a b) ×
+    (a.token.kind ≡ 19 → a.depth < 256 → forms.Derive forms.block (enter a) (forms.child b r) r) ×
+    forms.Jumps a b r
+
+attempt : {a b : Parser} {r : Step} → forms.Derive forms.statement a b r → Attempt a b r
+attempt (forms.dispatch out body _ _ _ _ _) = (out.0.1, body, out.2)
+
+abbrev pub Verified : List ℕ → ℕ → ℕ → List Node → ℕ → List Node → Type 0
+Verified s f i xs j ys =
+    ((a : Parser) → Cursor s f i xs a → forms.More a) ×
+    ((a b : Parser) (r : Step) → Cursor s f i xs a → Attempt a b r →
+        r ≡ Ok tt × a.token.start < b.token.start × Cursor s f j ys b)
+
+verify-semi : {s : List ℕ} {f i : ℕ} {xs : List Node} →
+    Byte s i 59 → Verified s (suc f) i xs (i + 1) (xs ++ [ node 243 i (i + 1) xs ])
+verify-semi byte =
+    (λ a cur. let token = semicolon byte cur.5 in grind only (token.0),
+     λ a b r cur run.
+        let token = semicolon byte cur.5 in
+        let hit = run.0 (grind only (cur.1)) token.0 in
+        let look = standard (grind only (token.0)) hit.1.0.1 (grind only (cur.6)) in
+        (hit.0, grind only (hit.1.0.0.0, token), grind only (cur, token, hit.1.1, look)))
+
+pub data Plan (s : List ℕ) (f : ℕ) : ℕ → List Node → ℕ → List Node → Type 0 where
+    done : {i : ℕ} {xs : List Node} → Plan s f i xs i xs
+    cons : {i k j : ℕ} {xs zs ys : List Node} → Verified s f i xs k zs →
+        Plan s f k zs j ys → Plan s f i xs j ys
+
+abbrev Rest : List ℕ → ℕ → ℕ → List Node → Parser → Type 0
+Rest s f j ys p = (i : ℕ) × (xs : List Node) × Cursor s f i xs p × Plan s f i xs j ys
+
+abbrev Fence : List ℕ → ℕ → ℕ → Type 0
+Fence s j k = (t : Token) (line : Bool) → scan.Look s j t line → t.kind ≡ k
+
+abbrev View : List ℕ → ℕ → ℕ → List Node → ℕ → Parser → Type 0
+View s f j ys k a =
+    (Cursor s f j ys a × a.token.kind ≡ k) ⊎
+    (forms.More a × ((b : Parser) (r : Step) → Attempt a b r →
+        r ≡ Ok tt × a.token.start < b.token.start × Rest s f j ys b))
+
+view-plan : {s : List ℕ} {f i j k : ℕ} {xs ys : List Node} {a : Parser} →
+    Fence s j k → Plan s f i xs j ys → Cursor s f i xs a → View s f j ys k a
+view-plan {a} fence done cur = inl (cur, fence a.token a.line cur.5)
+view-plan {a} _ (cons {k} {zs} head tail) cur =
+    inr (head.0 a cur, λ b r run.
+        let hit = head.1 a b r cur run in (hit.0, hit.1, (k, zs, hit.2, tail)))
+
+view : {s : List ℕ} {f j k : ℕ} {ys : List Node} {a : Parser} →
+    Fence s j k → Rest s f j ys a → View s f j ys k a
+view fence (_, _, cur, plan) = view-plan fence plan cur
+
+consume : {s : List ℕ} {f j k : ℕ} {ys : List Node} {a b : Parser} {r : Step} →
+    View s f j ys k a → ¬ (a.token.kind ≡ k) → Attempt a b r →
+    r ≡ Ok tt × a.token.start < b.token.start × Rest s f j ys b
+consume (inl end) more _ = absurd (more end.1)
+consume {b} {r} (inr step) _ run = step.1 b r run
+
+boundary : {s : List ℕ} {j k l u : ℕ} → Match s j k l u → Fence s j k
+boundary token t line look = (token t line look).0
+
+left-byte : {s : List ℕ} {i : ℕ} → Byte s i 123 → Match s i 19 i (i + 1)
+left-byte byte _ _ look = grind only ((brace-look byte look).0)
+
+right-byte : {s : List ℕ} {i : ℕ} → Byte s i 125 → Match s i 20 i (i + 1)
+right-byte byte _ _ look = right byte look
+
+prefix : {s : List ℕ} {f i j l u : ℕ} {xs ys : List Node} {a p : Parser} →
+    Cursor s f i xs a → Match s i 19 l u → Plan s f u xs j ys → Fence s j 20 →
+    forms.Derive forms.prefix a p (Ok tt) → Rest s f j ys p
+prefix {u} {xs} {a} {p} cur start plan _ (forms.opening opened) =
+    let token = start a.token a.line cur.5 in
+    (u, xs, advance {a = a} {b = p} cur token (grind) opened.1, plan)
+prefix cur start plan stop (forms.append pre more good _) =
+    let rest = prefix cur start plan stop pre in
+    (consume (view stop rest) more.0 (attempt good)).2
+
+width : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} → Forest s f i xs j ys → i ≤ j
+width empty = grind
+width (semi _ tail) = grind only (width tail)
+width (brace _ body _ tail) = grind only (width body, width tail)
+
+end-cursor : {s : List ℕ} {f j : ℕ} {ys : List Node} {p : Parser} →
+    View s f j ys 20 p → p.token.kind ≡ 20 → Cursor s f j ys p
+end-cursor (inl end) _ = end.0
+end-cursor (inr step) k = absurd (step.0.0 k)
+
+block : {s : List ℕ} {f i j l u v w : ℕ} {xs ys : List Node} {a b : Parser} {r : Step} →
+    Cursor s f i xs a → Match s i 19 l u → Plan s f u xs j ys → Match s j 20 v w → l < w →
+    forms.Derive forms.block a b r →
+    r ≡ Ok tt × a.token.start < b.token.start × Cursor s f w (ys ++ [ node 242 l w xs ]) b
+block {a} cur start plan stop lt (forms.closing {b = p} {c} pre k closed eq) =
+    let end = end-cursor {p = p} (view {a = p} (boundary stop) (prefix cur start plan (boundary stop) pre)) k in
+    let token = stop p.token p.line end.5 in
+    let after = advance {k = 20} {a = p} {b = c} end token (grind) closed.1 in
+    let first = (start a.token a.line cur.5).1 in
+    (grind, grind only (first, lt, closed.1.0.0.0, token.2, eq),
+        grind only (cur.4, first, after, eq))
+block {a} cur start _ _ _ (forms.missing-open failed) = absurd (failed.0 (start a.token a.line cur.5).0)
+block cur start plan stop _ (forms.missing-close {b = p} pre k _) =
+    elim (view {a = p} (boundary stop) (prefix cur start plan (boundary stop) pre)) [
+      | inl end ↦ absurd (grind only (end.1, k))
+      | inr step ↦ absurd (step.0.1 k)
+    ]
+block cur start plan stop _ (forms.rejected pre more bad) =
+    let rest = prefix cur start plan (boundary stop) pre in
+    let hit = consume (view (boundary stop) rest) more.0 (attempt bad) in
+    absurd (grind only (hit.0))
+block cur start plan stop _ (forms.stalled pre more good stuck _) =
+    let rest = prefix cur start plan (boundary stop) pre in
+    let hit = consume (view (boundary stop) rest) more.0 (attempt good) in
+    absurd (grind only (hit.1, stuck))
+
+pub verify-block : {s : List ℕ} {f i j l u v w : ℕ} {xs ys : List Node} →
+    Match s i 19 l u → Plan s f u xs j ys → Match s j 20 v w → l < w →
+    Verified s (suc f) i xs w (ys ++ [ node 242 l w xs ])
+verify-block start plan stop lt =
+    (λ a cur. let k = (start a.token a.line cur.5).0 in grind only (k),
+     λ a b r cur run.
+        let k = (start a.token a.line cur.5).0 in
+        let child = run.1 k (grind only (cur.1)) in
+        let hit = block {a = enter a} {b = forms.child b r} (grind only (cur)) start plan stop lt child in
+        grind only (hit))
+
+compile : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} → Forest s f i xs j ys → Plan s f i xs j ys
+compile empty = done
+compile (semi b tail) = cons (verify-semi b) (compile tail)
+compile (brace l body r tail) =
+    cons (verify-block (left-byte l) (compile body) (right-byte r) (grind only (width body))) (compile tail)
+
+pub exact-block : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} {a b : Parser} {r : Step} →
+    Byte s i 123 → Forest s f (i + 1) xs j ys → Byte s j 125 →
+    Cursor s f i xs a → forms.Derive forms.block a b r →
+    r ≡ Ok tt × a.token.start < b.token.start × Cursor s f (j + 1) (ys ++ [ node 242 i (j + 1) xs ]) b
+exact-block l body r cur run =
+    block cur (left-byte l) (compile body) (right-byte r) (grind only (width body)) run
+
+eof : {s : List ℕ} {t : Token} {line : Bool} → scan.Look s (length s) t line →
+    t.kind ≡ 1 × t.start ≡ length s × t.end ≡ length s × t.code ≡ 0
+eof (scan.found _ raw sig) =
+    let token = raw.1 (grind only (sig.0, raw.0)) in
+    grind only (raw.0, token, sig.0, sig.1, sig.3)
+
+end-file : {s : List ℕ} → Match s (length s) 1 (length s) (length s)
+end-file _ _ look = eof look
+
+start : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} {t : Token} {line : Bool} →
+    Forest s f i xs j ys → j ≡ length s → scan.Look s i t line → t.start ≡ i
+start empty last look =
+    let token = eof (rw last at look) in grind only (token.1, last)
+start (semi b _) _ look = (semicolon b look).1
+start (brace b _ _ _) _ look = (brace-look b look).0.1
+
+pub top : {a b : Parser} {r : Step} → links.Run (links.statement true a b r) → Attempt a b r
+top run = ((links.project run).0.0.1, (links.project run).1.0, (links.project run).0.2)
+
+statements : {s : List ℕ} {f j : ℕ} {ys : List Node} {a p : Parser} →
+    Cursor s f 0 [] a → Plan s f 0 [] j ys → Fence s j 1 → file.Prefix a p → Rest s f j ys p
+statements cur plan _ file.empty = (0, [], cur, plan)
+statements cur plan stop (file.snoc {a = p} pre item _) =
+    let rest = statements cur plan stop pre in
+    (consume (view {a = activate p} stop rest) item.0 (top item.1)).2
+
+pub execute : {s : List ℕ} {f j first : ℕ} {ys : List Node} {a b : Parser} {r : Step} →
+    Cursor s f 0 [] a → a.token.start ≡ first → Plan s f 0 [] j ys →
+    Match s j 1 (length s) (length s) → file.File a b r →
+    r ≡ Ok tt × b.error ≡ None × b.nodes ≡ spec.finish-at first (length s) ys
+execute {r = Ok _} cur first plan stop (p, pre, end) =
+    elim (view {a = p} (boundary stop) (statements cur plan (boundary stop) pre)) [
+      | inl final ↦
+          let token = stop p.token p.line final.0.5 in
+          grind only (first, token, cur.4, final.0.3, final.0.4, end.2)
+      | inr step ↦ absurd (step.0.1 end.0)
+    ]
+execute {r = Err _} cur _ plan stop (p, pre, (more, inl bad)) =
+    let rest = statements cur plan (boundary stop) pre in
+    let hit = consume (view {a = activate p} (boundary stop) rest) more (top bad) in
+    absurd (grind only (hit.0))
+execute {r = Err _} cur _ plan stop (p, pre, (more, inr (item, stuck, _))) =
+    let rest = statements cur plan (boundary stop) pre in
+    let hit = consume (view {a = activate p} (boundary stop) rest) more (top item.1) in
+    absurd (grind only (hit.1, stuck))
+
+complete : {s : List ℕ} {f : ℕ} {ys : List Node} {a b : Parser} {r : Step} →
+    Cursor s f 0 [] a → spec.File s f ys → file.File a b r →
+    r ≡ Ok tt × b.error ≡ None × b.nodes ≡ spec.finish (length s) ys
+complete {a} {b} {r} cur d steps =
+    execute {a = a} {b = b} {r = r} cur (start d (grind) cur.5) (compile d) end-file steps
+
+abbrev pub Agrees : List ℕ → file.Output → Type 0
+Agrees s result = (f : ℕ) (ys : List Node) → f ≤ 256 → spec.File s f ys →
+    result ≡ Ok (spec.finish (length s) ys) × spec.Stable s f ys
+
+pub raw : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Parse s tsx result → Agrees s result
+raw (a, b, status, init, steps, report) f ys room d =
+    let hit = complete {a = a} {b = b} {r = status}
+        (init.0, grind only (room, init.5), init.4, init.7, init.6, init.3, (init.11.1, init.11.2)) d steps in
+    (grind only (hit, report), spec.stable d)
+
+pub checked : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Checked s tsx result → Agrees s result
+checked (input, parsed, finish) f ys room d =
+    let eq = raw parsed f ys room d in
+    let proved = rw eq.0 at finish in
+    (proved.0 (spec.valid d), eq.1)

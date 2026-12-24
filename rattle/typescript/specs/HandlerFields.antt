@@ -1,0 +1,104 @@
+from RattleGenerated.Prelude use ℕ, List, true, false, Ok, [], inl, inr, refl, ◌≡◌
+mod HandlerFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, handler, binding-variable, block,
+    ProtectedCalls, CatchCalls, HandledCalls
+from Rattle.seedbed_typescript.specs.StatementForms use protected, handled
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive, protected-body, caught, uncaught, no-finally, finalized
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Catch, unbound, bound
+from Rattle.seedbed_typescript.specs.VariableRules cap use declared
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.TreeEncoding use interpret
+from Rattle.seedbed_typescript.specs.ForestGrowth use compose
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, skip, before, after, finish, merge, field, closed
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+use Rattle.seedbed_typescript.specs.BlockFields cap as blocks
+
+pub data Binding : View → Type 0 where
+    absent : Binding nil
+    variable : {i j : ℕ} {kids : View} → Binding (add nil 261 i j kids)
+
+pub data Block (s : List ℕ) : View → Type 0 where
+    braces : {start stop : ℕ} {kids : View} → blocks.Braces s start stop kids → Block s (add nil 242 start stop kids)
+
+pub data Clause (s : List ℕ) : View → Type 0 where
+    clause : {i j : ℕ} {binding body : View} → Binding binding → Block s body →
+        Clause s (add nil 300 i j (join binding body))
+
+pub data Handled (s : List ℕ) : ℕ → View → Type 0 where
+    alone : {body : View} → Block s body → Handled s 98 body
+    catches : {k : ℕ} {body arm : View} → Block s body → Clause s arm → Handled s k (join body arm)
+
+pub data Shape (s : List ℕ) : View → Type 0 where
+    without-finally : {k : ℕ} {v : View} → Handled s k v → ¬ (k ≡ 98) → Shape s v
+    cleanup : {pre body : View} → Handled s 98 pre → Block s body → Shape s (join pre body)
+
+abbrev Value : Parser → Parser → (View → Type 0) → Type 0
+Value a b role = (v : View) × role v × Output a b v × Ready b × a.source.now ≡ b.source.now
+
+read : (a b : Parser) → Run (block a b (Ok tt)) → Ready a → Value a b (Block a.source.now)
+read a b actual cur =
+    let move = run actual in
+    let d = blocks.derive actual cur.1 in
+    (add nil 242 a.token.start b.end d.0, braces (blocks.delimiters {a = a} {b = b} cur d.1), d.1.4, advance a b cur move, (move.1 cur.0).3)
+
+binding : (a b : Parser) → Run (binding-variable false a b (Ok tt)) → Ready a → Value a b Binding
+binding a b (node (declared {y = y} d ty init end) calls) cur =
+    let actual : Run (binding-variable false a b (Ok tt)) = node (declared d ty init end) calls in
+    let move = run actual in
+    let name = closed a y b 261 end in
+    let rows = field (λ k. k ≡ 261) a b cur.1 move.0 name.0 name.1 in
+    let eq : rows.0 ≡ add nil 261 a.token.start b.end rows.1.1 = grind only (rows.1.2, rows.1.3) in
+    (rows.0, rw eq variable, rows.2, advance a b cur move, (move.1 cur.0).3)
+
+head : (a b : Parser) → (d : Catch a b (Ok tt)) →
+    ((j : Goal) → Need (CatchCalls d) j → Run j) → Ready a → Value a b Binding
+head a b (unbound token _) _ cur =
+    (nil, absent, skip a b token.1, pass a b cur token.1, grind only (token.1.1))
+head a b (bound {p} {q} {x} token l _ r) child cur =
+    let body = binding q x (child (binding-variable false q x (Ok tt)) refl)
+        (pass p q (pass a p cur token.1) l.1) in
+    let left = after p q x l.1 body.2 in
+    (body.0, body.1, after a p b token.1 (before p x b left r.1), pass x b body.3 r.1,
+        grind only (token.1.1, l.1.1, body.4, r.1.1))
+
+guarded : (a b : Parser) → (d : Derive protected a b (Ok tt)) →
+    ((j : Goal) → Need (ProtectedCalls d) j → Run j) → Ready a → Value a b (Block a.source.now)
+guarded a b (protected-body {q = q} token _) child cur =
+    let body = read q b (child (block q b (Ok tt)) refl) (pass a q cur token) in
+    (body.0, grind only (token.1, body.1), after a q b token body.2, body.3, grind only (token.1, body.4))
+
+prefix : (a b : Parser) → (d : Derive handled a b (Ok tt)) →
+    ((j : Goal) → Need (HandledCalls d) j → Run j) → Ready a → Value a b (Handled a.source.now b.token.kind)
+prefix a b (uncaught d token) child cur =
+    let body = guarded a b d child cur in
+    (body.0, rw token (alone body.1), body.2, body.3, body.4)
+prefix a b (caught {q = q} {x} {y} d h _ end) child cur =
+    let pre = guarded a q d (λ j n. child j (inl n)) cur in
+    let name = head q x h (λ j n. child j (inr (inl n))) pre.3 in
+    let body = read x y (child (block x y (Ok tt)) (inr (inr refl))) name.3 in
+    let kids = join name.0 body.0 in
+    let arm = add nil 300 q.token.start b.end kids in
+    let fields : Clause a.source.now arm = clause name.1 (rw (pre.4, name.4) body.1) in
+    let rows = finish q y b 300 (merge q x y name.2 body.2) end in
+    let copy = interpret arm q.nodes in
+    let grow = compose {xs = []} {ys = q.nodes} {zs = b.nodes} pre.3.1
+        (rw rows (copy.0, (arm, copy.1))) in
+    let ready : Ready b = (rw end body.3.0, grow) in
+    (join pre.0 arm, catches pre.1 fields, merge a q b pre.2 rows, ready,
+        grind only (pre.4, name.4, body.4, end))
+
+pub derive : (a b : Parser) → Run (handler (mark a) a b (Ok tt)) → Ready a →
+    (kids : View) × Shape a.source.now kids × Builds a b 259 kids
+derive a b (node (no-finally {q = q} d token end) calls) cur =
+    let pre = prefix a q d calls cur in
+    (pre.0, without-finally pre.1 token, finish a q b 259 pre.2 end)
+derive a b (node (finalized {q = q} {x} {y} d token _ end) calls) cur =
+    let pre = prefix a q d (λ j n. calls j (inl n)) cur in
+    let body = read x y (calls (block x y (Ok tt)) (inr refl)) (pass q x pre.3 token.1) in
+    let same : a.source.now ≡ x.source.now = grind only (pre.4, token.1.1) in
+    (join pre.0 body.0, cleanup (rw (← token.0) pre.1) (rw same body.1),
+        finish a y b 259 (merge a q y pre.2 (after q x y token.1 body.2)) end)

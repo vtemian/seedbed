@@ -1,0 +1,154 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-push
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use true, false
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.AssignmentTotal use repeat_assigned_target-eq_def as start
+from ml.SeedbedPython.FunsPart001 use no_assignment-marker as scan, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart022 use parse-star_targets as item
+from ml.SeedbedPython.FunsPart024 use repeat_assigned_target as repeat,
+    repeat_assigned_target-loop as loop, repeat_assigned_target-loop-eq_def as unroll
+from ml.SeedbedPython.Types use closed-ea0ad2b3bc56 as Run, closed-3033850baee7 as code,
+    TokenKind-equal-con as equal, Sequence, Sequence-coded as seq
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, Match
+from Rattle.seedbed_python.specs.Arena use word_code, append_room, vector_size, max64
+from Rattle.seedbed_python.specs.AssignmentScan use Skip
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Found
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Projection use parser-Sequence as view
+from Rattle.seedbed_python.specs.Steps use Agrees, chain, attempt, Outcome, passed, Passed
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TargetList use Enabled, Targets
+from Rattle.seedbed_python.specs.TokenChoice use choose, chosen, rejected, resolve
+from RattleGenerated.Prelude use List, Result, Option, Some, None, Ok, length, [], ◌∷◌, ◌++◌, ◌⊎◌, inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+abbrev Tail : ℕ → List ℕ → ℕ → ℕ → Parser → ℕ → Type 0
+Tail f xs d zero old i = Unit {0}
+Tail f xs d (suc n) old i = Skip old i d false → Enabled f xs old i d × ((mid : Parser) (h : Hit) →
+    Exact item xs old mid i d (Ok (Some h)) → Has mid.tokens h.end rt.Equal → Tail f xs d n mid (h.end + 1))
+
+abbrev pub Ready : ℕ → List ℕ → ℕ → Parser → ℕ → Type 0
+Ready f xs d old i = (n : ℕ) → Tail f xs d n old i
+
+abbrev pub Live : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+Live xs old d initial new out = (src : Bytes) (s : model.Parser) (b : Count) (q : Sequence) →
+    xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count b → initial ≡ view q →
+    Agrees seq view (repeat src s b q) out new
+
+abbrev Kept : Seq → Parser → Parser → Answer → Type 0
+Kept q mid new out = (out ≡ Ok q) × (new ≡ mid)
+
+abbrev Added : Seq → Hit → Seq → Type 0
+Added q h next = (next.items ≡ q.items ++ [ h.value ]) × (next.end ≡ h.end + 1) ×
+    (length q.items < 18446744073709551615)
+
+abbrev After : List ℕ → ℕ → Seq → Parser → Parser → Answer → Option Hit → Type 0
+After xs d q mid new out None = Kept q mid new out
+After xs d q mid new out (Some h) = ((¬ Has mid.tokens h.end rt.Equal) × Kept q mid new out) ⊎
+    (Has mid.tokens h.end rt.Equal × (next : Seq) × Added q h next × Live xs mid d next new out)
+
+mod _ (src : Bytes) (b : Count) (q : Sequence) where
+  abbrev stop : model.Parser → Run
+  stop s = returned ⦃cα = code⦄ (success q, s)
+
+  abbrev append : model.Parser → Found → Run
+  append s h = bind ⦃cα = vector⦄ ⦃cβ = code⦄ (Vec-push ⦃cα = word_code⦄ q.items h.value)
+      (λ v. bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} h.end one)
+          (λ j. loop src s b record { items = v; end = j }))
+
+  abbrev resume : Match → model.Parser → Run
+  resume x s = elim x [
+    | none ↦ stop s
+    | some h ↦ choose code s h.end equal (append s h) (stop s)
+  ]
+
+  abbrev parse : model.Parser → Run
+  parse s = attempt match_code seq resume (item src s q.end b)
+
+  next : (xs : List ℕ) (mid new : Parser) (out : Answer) → xs ≡ source src →
+      (x : Match) (s : model.Parser) → mid ≡ project.parser-Parser s →
+      After xs (count b) (view q) mid new out (hit x) → Agrees seq view (resume x s) out new
+  next xs mid new out bytes none s same h = ((success q, s), refl, λ j. (h.0 j, (h.1 ∙ same) j))
+  next xs mid new out bytes (some z) s same (inl h) =
+      ((success q, s), rejected code s z.end equal (append s z) (stop s) (grind only (same, h.0)),
+          λ j. (h.1.0 j, (h.1.1 ∙ same) j))
+  next xs mid new out bytes (some z) s same (inr h) =
+      let a = append_room word_code project.tree-NodeId q.items z.value
+          (grind only (h.2.2, max64, vector_size word_code project.tree-NodeId q.items)) in
+      let more = consume s z.end equal (grind only (h.0, same)) in
+      let pair : Sequence = record { items = a.0; end = more.0 } in
+      let tail = h.3 src s b pair bytes same refl
+          (λ j. record { items = (h.2.0 ∙ a.2) j; end = (h.2.1 ∙ more.2) j }) in
+      (tail.0, chosen code s z.end equal (append s z) (stop s) (grind only (h.0, same)) ∙
+          advance vector code _ a.0 _ a.1 ∙ advance index_code code _ more.0 _ more.1 ∙
+          sym (start src s b pair) ∙ tail.1, tail.2)
+
+iteration : (xs : List ℕ) (old : Parser) (d : ℕ) (initial : Seq) (mid : Parser) (v : NativeStep)
+    (new : Parser) (out : Answer) → Skip old initial.end d false → Exact item xs old mid initial.end d v →
+    Passed (After xs d initial mid new out) out new mid v → Live xs old d initial new out
+iteration xs old d initial mid v new out test call pass src s b q bytes st budget seed =
+    let p = coe 0 1 (j. Passed (After xs (budget j) (seed j) mid new out) out new mid v) pass in
+    let a = chain match_code seq (resume src b q) hit view mid new out
+        (After xs (count b) (view q) mid new out) (item src s q.end b) v
+        (call src s q.end b bytes st (λ j. (seed j).end) budget) p (next src b q xs mid new out bytes) in
+    let eq = test s q.end b st (λ j. (seed j).end) budget in
+    (a.0, start src s b q ∙ unroll src s b q ∙
+        resolve code (scan s q.end b) (stop src b q s) (parse src b q s) {P = false ≡ true}
+          (false, eq, grind) false (grind) ∙ a.1, a.2)
+
+abbrev pub Repeat : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+Repeat xs old d q new out = (f : ℕ) → Ready f xs d old q.end → Live xs old d q new out
+
+mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+  abbrev pub Track : Parser → Seq → Type 0
+  Track mid q = (new : Parser) (out : Answer) → Repeat xs mid d q new out → Repeat xs old d seed new out
+
+  pub begin_targets : Track old seed
+  begin_targets new out tail = tail
+
+  pub keep_target : (mid : Parser) (q : Seq) (after : Parser) (v : NativeStep) → Track mid q →
+      Skip mid q.end d false → Targets xs mid after q.end d v → (h : Hit) (next : Seq) → v ≡ Ok (Some h) →
+      Has after.tokens h.end rt.Equal → Added q h next → Track after next
+  keep_target mid q after v track test child h next ok more added new out tail =
+      track new out (λ f ready.
+        let call = child f (ready 1 test).0 in
+        let hit_ok = subst (Exact item xs mid after q.end d) ok call in
+        let rest = λ (n : ℕ). (ready (suc n) test).1 after h hit_ok more in
+        iteration xs mid d q after v new out test call
+          (subst (Passed (After xs d q after new out) out new after) (sym ok)
+            (inr (more, next, added, tail f (subst (Ready f xs d after) (sym added.1) rest)))))
+
+  pub end_targets : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : NativeStep) →
+      Track mid q → Skip mid q.end d false → Targets xs mid after q.end d v →
+      Outcome after new out (After xs d q after new out) v → Repeat xs old d seed new out
+  end_targets new out mid q after v track test child exit = track new out (λ f ready.
+      iteration xs mid d q after v new out test (child f (ready 1 test).0)
+        (passed after new out (After xs d q after new out) v exit))
+
+  pub skip_targets : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) → Track mid q →
+      Skip mid q.end d true → Kept q mid new out → Repeat xs old d seed new out
+  skip_targets new out mid q track test h = track new out (λ f ready src s b pair bytes st budget init.
+      let eq = test s pair.end b st (λ j. (init j).end) budget in
+      ((success pair, s), start src s b pair ∙ unroll src s b pair ∙
+          resolve code (scan s pair.end b) (stop src b pair s) (parse src b pair s) {P = true ≡ true}
+            (true, eq, grind) true (grind), λ j. ((h.0 ∙ ap Ok init) j, (h.1 ∙ st) j)))

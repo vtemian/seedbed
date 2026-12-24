@@ -1,0 +1,17 @@
+export const methodCases = [
+  ['method_check.object_modifiers', 1184, '({public f() {}});', 'public', '({async f() {}});'],
+  ['method_check.optional', 1162, '({f?() {}});', '?', '({f() {}});'],
+  ['method_check.definite', 1255, '({f!() {}});', '!', '({f() {}});'],
+  ['method_check.missing_body', 1005, '({f();})', ';', '({f() {}})'],
+  ['method_check.missing_body', 1005, '({f()});', [4, 5], '({f() {}});'],
+  ['method_check.abstract_body', 1245, 'abstract class C { abstract f() {} }', 'f',
+    'abstract class C { abstract f(): void; }'],
+  ['method_check.generator_name', 1368, 'class C { *constructor() {} }', 'constructor',
+    'class C { constructor() {} }'],
+  ['generator_check.ambient', 1221, 'declare function* f();', '*', 'declare function f();'],
+  ['generator_check.ambient', 1221, 'declare class C { *g(); }', '*', 'declare class C { g(); }'],
+  ['generator_check.missing_body', 1222, 'function* f(); function* f() {}', [8, 9],
+    'function f(); function* f() {}'],
+  ['generator_check.missing_body', 1222, 'class C { *f(); *f() {} }', [10, 11],
+    'class C { f(); *f() {} }'],
+]

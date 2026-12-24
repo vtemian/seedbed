@@ -1,0 +1,93 @@
+from RattleGenerated.Prelude use ℕ, List, [], ◌∷◌, ◌++◌, length, inl, inr, Bool, true, false, cond, eqb, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Ascii use digit, start_char, space
+from Rattle.seedbed_typescript.specs.Tokens use line, Marker
+from Rattle.seedbed_typescript.specs.Lexeme use Raw, Look, found
+from Rattle.seedbed_typescript.specs.SymbolDriver use size
+from Rattle.seedbed_typescript.specs.ScanDriver use safe
+from Rattle.seedbed_typescript.specs.TokenProof use Walk, done, item, Tokens, forward, eof
+from Rattle.seedbed_typescript.specs.Keywords use Classify, hit
+from Rattle.seedbed_typescript.specs.Identifier use Word, cooked, Name
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Following, scanned, octal
+from Rattle.seedbed_typescript.specs.Cursor use Point, Valid
+use Rattle.seedbed_typescript.specs.DocScan as doc
+
+abbrev pub Kind : ℕ → Type 0
+Kind k = k ≤ 166 × ¬ (k ≡ 82)
+
+classify : {xs : List ℕ} → ¬ (Classify xs 82)
+classify (hit spelling) = elim spelling [ ]
+
+word : {s : List ℕ} {i j : ℕ} → ¬ (Word s i j 82)
+word (cooked _ _ d) = classify d
+
+name : {s : List ℕ} {i : ℕ} {t : Token} → Name s i t → ¬ (t.kind ≡ 82)
+name {s} {i} {t} d bad =
+    elim d.1 [
+      | inl invalid ↦ grind only (bad, invalid.4)
+      | inr valid ↦
+          let plain = valid.4 (grind only (valid.3, bad)) in
+          let ok : t.code ≡ 0 = grind only (plain.0, bad) in
+          let cases : (valid.0 ≡ false) ⊎ (valid.0 ≡ true) = grind in
+          elim cases [
+            | inl clean ↦ classify (rw bad at (plain.2 ok clean))
+            | inr escaped ↦ word (rw bad at (plain.3 ok escaped))
+          ]
+    ]
+
+exclude : {s : List ℕ} {i : ℕ} {t : Token} → Raw s i t → ¬ (t.kind ≡ 82)
+exclude {s} {i} {t} d bad =
+    let l = d.2 (grind only (bad, d.1)) in
+    let x = get_or s i 0 in
+    let y = get_or s (i + 1) 0 in
+    let zero : line s i ≡ 0 = grind only (bad, l.3) in
+    let narrow : space x ≡ false = grind only (bad, l.4) in
+    let slash : ¬ (x ≡ 47 × ((y ≡ 47) ⊎ (y ≡ 42))) = λ h.
+        elim h.1 [
+          | inl single ↦ grind only (bad, (l.6 h.0 single).0)
+          | inr block ↦ grind only (bad, (l.7 h.0 block).0)
+        ] in
+    let hash : ¬ (x ≡ 35 × y ≡ 33) = λ h.
+        let start : i ≡ 0 = grind only (bad, l.9 h.0 h.1) in
+        grind only (bad, (l.8 h.0 h.1 start).0) in
+    let number : ¬ ((digit x ≡ true) ⊎ (x ≡ 46 × digit y ≡ true)) = λ h.
+        grind only (bad, (l.10 h).3) in
+    let quote : ¬ ((x ≡ 39) ⊎ (x ≡ 34) ⊎ (x ≡ 96)) = λ h. grind only (bad, (l.11 h).1) in
+    let ident : ¬ ((start_char x ≡ true) ⊎ (x ≡ 92) ⊎ (x ≡ 35) ⊎ (128 ≤ x)) = λ h.
+        let test = (l.12 h hash zero).1 (grind only (bad)) in
+        name (test.1 (grind only (test.0, bad))) bad in
+    let marker : ¬ (Marker s i) = grind only (bad, l.13) in
+    let pair = l.14 number quote slash ident zero narrow marker in
+    grind only (bad, pair.0, (size x y (get_or s (i + 2) 0)).5)
+
+pub raw : {s : List ℕ} {i : ℕ} {t : Token} → Raw s i t → Kind t.kind
+raw d = ((safe d).0, exclude d)
+
+pub data All : List Token → Type 0 where
+    empty : All []
+    cons : {t : Token} {ts : List Token} → Kind t.kind → All ts → All (t ∷ ts)
+
+walk : {s : List ℕ} {end i : ℕ} {ts : List Token} →
+    Walk s end i ts → All (ts ++ [ eof end ])
+walk done = cons (grind) empty
+walk (item d _ rest) = cons (raw d) (walk rest)
+
+pub tokens : {s : List ℕ} {ts : List Token} → Tokens s ts → All ts
+tokens d = rw d.2 (walk (forward d.1))
+
+look : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} → Look s i t line → Kind t.kind
+look (found _ tok _) = raw tok
+
+pub read : {s : List ℕ} {i : ℕ} {t : Token} {mode line : Bool} → doc.Read s i mode t line → Kind t.kind
+read d = look (doc.physical d).3
+
+pub following : {s : List ℕ} {a b : Token} {mode line : Bool} → Following s a mode b line → Kind b.kind
+following (scanned d _) = read d
+following (octal d _ _ _ eq) = grind only (read d, eq)
+
+pub after : {a b : Parser} → Skip a b → Kind b.token.kind
+after d = following d.0.1
+
+pub current : {x : Point} → Valid x → Kind x.4
+current d = grind only (read d.5.2.2, d.5.2.5, d.5.3)

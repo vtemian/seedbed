@@ -1,0 +1,107 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod GenericParameter (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Reject, close, mark
+from Rattle.seedbed_typescript.specs.ListDecision cap use Parameter
+from Rattle.seedbed_typescript.specs.CompilerLists use StopTypeParameters
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.GenericRules cap use TypeParameter, TypeParameterHead
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use GenericTail, GenericTailCalls, bound-error, default-type, fallback
+from Rattle.seedbed_typescript.specs.GenericClause cap use Bound, Default, bound, constraint, default, after
+from Rattle.seedbed_typescript.specs.TypeLookahead use Fallback
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Then, stop, next
+use Rattle.seedbed_typescript.specs.TypeLookahead as test
+use Rattle.seedbed_typescript.specs.GenericFallback cap as expr
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.GenericHead cap as head
+
+pub data Meaning (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    failed : {b : Parser} {e : Diagnostic} → Bound mode a b (Err e) → Meaning mode a b (Err e)
+    normal : {q b : Parser} {r : Step} → Bound mode a q (Ok tt) → Default mode q b r → Meaning mode a b r
+    expression : {q b : Parser} {r : Step} → a.token.kind ≡ ts.genericExtends → Skip a q →
+        Fallback q → expr.Meaning mode q b r → Meaning mode a b r
+
+abbrev pub Parsed : Bool → Parser → Parser → Step → Type 0
+Parsed mode a b r = (d : GenericTail mode a b r) × Children (GenericTailCalls d)
+
+pub forward : {mode : Bool} {a b : Parser} {r : Step} → Parsed mode a b r → Meaning mode a b r
+forward (bound-error d, sub) = failed (bound (d, sub))
+forward (default-type d tail, sub) =
+    normal (bound (d, λ g h. sub g (inl h))) (default (tail, λ g h. sub g (inr h)))
+forward {a = a} (fallback {q} token check d, sub) =
+    expression token.0 token.1
+        (((test.next {cap = cap} {a = a} {b = q} {answer = true} token.1).0 check).0 refl)
+        (expr.forward (d, sub))
+
+pub reverse : {mode : Bool} {a b : Parser} {r : Step} → Meaning mode a b r → Parsed mode a b r
+reverse (failed d) =
+    let entry = constraint d in (bound-error entry.0, entry.1)
+reverse (normal d tail) =
+    let entry = constraint d in
+    let final = after tail in
+    (default-type entry.0 final.0, λ g h. elim h [ | inl l ↦ entry.1 g l | inr r ↦ final.1 g r ])
+reverse {a = a} (expression {q} k step check d) =
+    let test = (test.next {cap = cap} {a = a} {b = q} {answer = true} step).1 (λ _. check, λ _. refl) in
+    let child = expr.reverse d in
+    (fallback (k, step) test child.0, child.1)
+
+pub agreement : {mode : Bool} {a b : Parser} {r : Step} → (Parsed mode a b r ↔ Meaning mode a b r)
+agreement = (forward, reverse)
+
+abbrev Finish : Parser → Clause
+Finish a _ p b r = b ≡ close (mark a) ts.typeParameter p × r ≡ Ok tt
+
+abbrev pub Item : Bool → Parser → Parser → Step → Type 0
+Item mode a = Then (λ _. head.Meaning) (Then (λ _. Meaning mode) (Finish a)) false a
+
+pub data Execution (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    bad-head : {b : Parser} {e : Diagnostic} → TypeParameterHead a b (Err e) → Execution mode a b (Err e)
+    bad-tail : {q b : Parser} {e : Diagnostic} → TypeParameterHead a q (Ok tt) → Parsed mode q b (Err e) →
+        Execution mode a b (Err e)
+    built : {b : Parser} → (d : TypeParameter mode a b) → Children (GenericTailCalls d.4) →
+        Execution mode a b (Ok tt)
+
+pub item : {mode : Bool} {a b : Parser} {r : Step} → head.Active a → Execution mode a b r → Item mode a b r
+item h (bad-head d) = stop (head.forward h d)
+item h (bad-tail d tail) = next (head.forward h d) (stop (forward tail))
+item h (built d sub) = next (head.forward h d.3) (next (forward (d.4, sub)) (d.5, refl))
+
+pub execution : {mode : Bool} {a b : Parser} {r : Step} → head.Active a → Item mode a b r → Execution mode a b r
+execution h (stop d) = bad-head (head.reverse h d)
+execution h (next d (stop tail)) = bad-tail (head.reverse h d) (reverse tail)
+execution {r = Err _} _ (next _ (next _ end)) = absurd (grind only (end.1))
+execution {r = Ok _} h (next {p} d (next {p = q} tail end)) =
+    let rest = reverse tail in
+    built (p, q, h.1, head.reverse h d, rest.0, end.0) rest.1
+
+pub parameter : {mode : Bool} {a b : Parser} {r : Step} →
+    head.Active a → (Execution mode a b r ↔ Item mode a b r)
+parameter h = (item h, execution h)
+
+pub started : {mode : Bool} {a b : Parser} → Item mode a b (Ok tt) → Parameter a
+started (next (head.named mods _ _) _) = head.started mods
+
+pub data Failure (mode : Bool) (a b : Parser) (e : Diagnostic) : Type 0 where
+    missing : ¬ (Parameter a) → StopTypeParameters a.token.kind → Reject ts.expectedError a b e → Failure mode a b e
+    unexpected : ¬ (Parameter a) → ¬ (StopTypeParameters a.token.kind) → Reject ts.typeParameterError a b e →
+        Failure mode a b e
+    rejected : Parameter a → Item mode a b (Err e) → Failure mode a b e
+
+pub failure : {mode : Bool} {a b : Parser} {e : Diagnostic} → Item mode a b (Err e) → Failure mode a b e
+failure (stop (head.terminated n end d)) = missing n end d
+failure (stop (head.invalid n more d)) = unexpected n more d
+failure (stop (head.stalled pre d le eq)) = rejected (head.started pre) (stop (head.stalled pre d le eq))
+failure (stop (head.named pre end id)) = rejected (head.started pre) (stop (head.named pre end id))
+failure (next (head.named pre end id) tail) = rejected (head.started pre) (next (head.named pre end id) tail)
+
+abbrev Action : Parser → Clause
+Action a _ p b r = b ≡ close (mark a) 169 p × r ≡ Ok tt
+
+abbrev pub Contract : Bool → Parser → Parser → Step → Type 0
+Contract mode a = Then (λ _. head.Checked) (Then (λ _. Meaning mode) (Action a)) false a
+
+pub checked : {mode : Bool} {a b : Parser} {r : Step} →
+    head.Active a → Contract mode a b r → Item mode a b r
+checked h (stop d) = stop (d h)
+checked h (next d (stop tail)) = next (d h) (stop tail)
+checked h (next d (next tail end)) = next (d h) (next tail end)

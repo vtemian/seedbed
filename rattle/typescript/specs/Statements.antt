@@ -1,0 +1,29 @@
+pub from Rattle.seedbed_typescript.specs.NamespaceRules 256 use External, ModuleName, ModuleHeading, ModuleBody, ModuleEnd
+pub from Rattle.seedbed_typescript.specs.NamespaceRules 256 use Module, module-depth, module-name, dotted, ambient-end
+pub from Rattle.seedbed_typescript.specs.NamespaceRules 256 use module-open, module-error, module-stalled, module-close
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use Derive, dispatch, specialized, ordinary, opening, append
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use closing, missing-open, missing-close, rejected, stalled
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use restricted-depth, restricted-body, missing-body, body
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use expression-error, labeled, standalone-declare, bad-name, bare
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use header-error, body-error, plain, alternative, while-error
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use condition-error, post-test, try-error, protected-body
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use missing-handler, catch-error, handler-error, caught, uncaught
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use no-finally, finalized, for-error, for-close, for-body
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use discriminant-error, case-open-error, case-open, case-invalid
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use clause-error, clause-start, invalid-in-clause, statement-error
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use clause-advance, statement-stalled, case-advance, clause-stalled
+pub from Rattle.seedbed_typescript.specs.StatementRules 256 use case-close, Nested
+pub from Rattle.seedbed_typescript.specs.ChoiceRules 256 use Fixed, AlwaysDecl, ContextualDecl, Dynamic, Declared, Basic
+pub from Rattle.seedbed_typescript.specs.ChoiceRules 256 use Introduced, StaticImport, AtDeclaration, Specialized, Ordinary
+pub from Rattle.seedbed_typescript.specs.StatementForms use LabelHead, UnterminatedName, nameError, Form, statement, choice
+pub from Rattle.seedbed_typescript.specs.StatementForms use required, expression, prefix, block, flow, protected, handled
+pub from Rattle.seedbed_typescript.specs.StatementForms use handler, iteration, selection, cases, clause
+pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use More, Condition, left-error, tested, Flow, Header, Otherwise
+pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use OptionalSemi, Finish, Catch, unbound, bad-binding, bound
+pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use CaseError, InClause, Clause, Discriminant, Evaluated
+pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use control, Import, Export, Declaration, Statement, Invalid
+pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use ImportFollower, Restricted, Misplaced, misplaced, BodyError
+pub from Rattle.seedbed_typescript.specs.StatementEntry 256 use ListError, Start, Lead, Produces, NonEnum, Variables, Outcome
+pub from Rattle.seedbed_typescript.specs.JumpRules 256 use jump, JumpKind, JumpTail, HasOperand, Payload, Jump, operand-error
+pub from Rattle.seedbed_typescript.specs.JumpRules 256 use separator-error, jumped, child, Jumps, VariableStatement
+pub from Rattle.seedbed_typescript.specs.Grammar use last, Span, Root, enter

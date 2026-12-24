@@ -1,0 +1,135 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, eqb, cond, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TypeDeclarationDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Expect, Semicolon, close, issue
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use TypeHead, TypeName, missing-type-name, alias-line,
+    bad-type-name, bad-type-parameters, alias-equals, alias-value, alias-declaration, interface-bases,
+    interface-declaration
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, type-parameters
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind, expect, semi, context, fail
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+from Rattle.seedbed_typescript.specs.DeclarationDriver cap use TypeStart, Typed, Types
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TypeDriver cap as ty
+use Rattle.seedbed_typescript.specs.MethodDriver cap as method
+use Rattle.seedbed_typescript.specs.GenericDriver cap as generic
+use Rattle.seedbed_typescript.specs.HeritageDriver cap as heritage
+use Rattle.seedbed_typescript.specs.TypeBodyDriver cap as body
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = (head : TypeHead a p) × Run (type-parameters true head.0 p (Ok tt)) ×
+    Done cap a p (Ok tt) × Ready cap 3 p × Inputs (cost cap 12 p)
+
+alias : (m : Mark) (a p : Parser) → a.token.kind ≡ 156 → Open a p → Typed m a
+alias m a p hit pre =
+    bind p (Expect 64) (expect cap 64 p pre.3.0)
+        (λ b e bad tail. (b, Err e, alias-equals hit pre.0 bad, λ _ j. rw j pre.1,
+            frame.compose a p b pre.2 tail, λ ok. absurd (grind only (ok))))
+        (λ q eq step.
+            let prefix = frame.compose a p q pre.2 step in
+            let ready : Ready cap 3 q = frame.after p q pre.3 step (grind only (hit)) in
+            let d = ty.alias q ready (λ mode x r lt. pre.4.1.0.1 mode x r (grind only (lt, (step.3 refl).0))) in
+            bind q ty.Alias d
+                (λ b e bad tail.
+                    (b, Err e, alias-value hit pre.0 eq bad.0,
+                        λ g j. elim j [ | inl l ↦ rw l pre.1 | inr r ↦ bad.1 g r ],
+                        frame.compose a q b prefix tail, λ ok. absurd (grind only (ok))))
+                (λ x value mid.
+                    let full = frame.compose a q x prefix mid in
+                    bind x Semicolon (semi cap x (frame.state q x ready.0 mid))
+                        (λ b e bad tail.
+                            (b, Err e, alias-declaration hit pre.0 eq value.0 bad refl,
+                                λ g j. elim j [ | inl l ↦ rw l pre.1 | inr r ↦ value.1 g r ],
+                                frame.compose a x b full tail, λ ok. absurd (grind only (ok))))
+                        (λ y end tail.
+                            let done = frame.compose a x y full tail in
+                            let row = frame.append cap m 266 y in
+                            let kind : ◌≡◌ {A = ℕ} (cond (eqb a.token.kind 156) 266 265) 266 = grind only (hit) in
+                            (close m 266 y, Ok tt, alias-declaration hit pre.0 eq value.0 end refl,
+                                λ g j. elim j [ | inl l ↦ rw l pre.1 | inr r ↦ value.1 g r ],
+                                frame.wrap cap 266 a y m done, λ _. (rw kind row.1, grind only (done.0.2, row.2))))))
+
+interface : (m : Mark) (a p : Parser) → a.token.kind ≡ 120 → Open a p → Typed m a
+interface m a p hit pre =
+    let lower = narrow (cost cap 12 p) (cost cap 11 p) (grind only (hit)) pre.4 in
+    let d = heritage.total p (pre.3.0, grind only (pre.3.1)) (lower.1.0.2, lower.1.0.1) in
+    bind p heritage.Full d
+        (λ b e bad tail.
+            (b, Err e, interface-bases hit pre.0 bad.0,
+                λ g j. elim j [ | inl l ↦ rw l pre.1 | inr r ↦ bad.1 g r ],
+                frame.compose a p b pre.2 tail, λ ok. absurd (grind only (ok))))
+        (λ q parents step.
+            let prefix = frame.compose a p q pre.2 step in
+            let ready : Ready cap 0 q = frame.after p q pre.3 step (grind only (hit)) in
+            let inputs = narrow (cost cap 12 p) (cost cap 8 q) (grind only ((step.3 refl).0)) pre.4 in
+            bind q body.Body (body.total q ready inputs)
+                (λ b e bad tail.
+                    (b, Err e, interface-declaration hit pre.0 parents.0 bad.0 refl,
+                        λ g j. elim j [
+                          | inl l ↦ rw l pre.1
+                          | inr (inl l) ↦ parents.1 g l
+                          | inr (inr r) ↦ bad.1 g r
+                        ], frame.compose a q b prefix tail, λ ok. absurd (grind only (ok))))
+                (λ x members tail.
+                    let full = frame.compose a q x prefix tail in
+                    let row = frame.append cap m 265 x in
+                    let kind : ◌≡◌ {A = ℕ} (cond (eqb a.token.kind 156) 266 265) 265 = grind only (hit) in
+                    (close m 265 x, Ok tt, interface-declaration hit pre.0 parents.0 members.0 refl,
+                        λ g j. elim j [
+                          | inl l ↦ rw l pre.1
+                          | inr (inl l) ↦ parents.1 g l
+                          | inr (inr r) ↦ members.1 g r
+                        ], frame.wrap cap 265 a x m full, λ _. (rw kind row.1, grind only (full.0.2, row.2)))))
+
+parameters : (m : Mark) (a x : Parser) → TypeStart a → Ready cap 3 a → Inputs (cost cap 12 a) →
+    TypeName a x (Ok tt) → Done cap a x (Ok tt) → Typed m a
+parameters m a x start cur inputs name pre =
+    let ready : Ready cap 0 x = frame.after a x cur pre (grind only (cur.1)) in
+    let lower = narrow (cost cap 12 a) (cost cap 4 x) (grind only ((pre.3 refl).0)) inputs in
+    let d = generic.total true x ready (lower.1.0.1, lower.1.1) in
+    bind x (generic.ListRule true) d
+        (λ b e bad tail.
+            (b, Err e, bad-type-parameters name (generic.summary bad tail), λ _ j. rw j bad.0,
+                frame.compose a x b pre tail, λ ok. absurd (grind only (ok))))
+        (λ p args step.
+            let full = frame.compose a x p pre step in
+            let head : Open a p = ((x, name, generic.summary args step), args.0, full,
+                frame.after a p cur full (grind only (cur.1)),
+                narrow (cost cap 12 a) (cost cap 12 p) (grind only ((full.3 refl).0)) inputs) in
+            elim start [
+              | inl hit ↦ interface m a p hit head
+              | inr hit ↦ alias m a p hit head
+            ])
+
+pub total : (m : Mark) (a : Parser) → TypeStart a → Ready cap 3 a → Inputs (cost cap 12 a) → Typed m a
+total m a start cur inputs =
+    let d = skip a in
+    let p = d.0 in
+    let step = frame.skip cap a p cur.0 d.1 in
+    let ready = frame.state a p cur.0 step in
+    let cases : (p.token.kind ≡ 1) ⊎ (¬ (p.token.kind ≡ 1) × a.token.kind ≡ 156 × p.line ≡ true) ⊎
+        (¬ (p.token.kind ≡ 1) × (a.token.kind ≡ 156 → p.line ≡ false)) = grind only (cur.1) in
+    elim cases [
+      | inl eof ↦
+          (p, Err record { code = 1003; offset = p.end }, missing-type-name d.1 eof refl refl, λ _ j. absurd j,
+              (step.0, step.1, grind, λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+      | inr (inl newline) ↦
+          (p, Err (issue p.token 1142), alias-line newline.1 d.1 newline.0 newline.2 refl, λ _ j. absurd j,
+              frame.compose a p p step (fail cap 1142 p ready (grind only (newline))), λ ok. absurd (grind only (ok)))
+      | inr (inr good) ↦
+          bind p ContextIdentifier (context cap p ready)
+              (λ b e bad tail.
+                  (b, Err e, bad-type-name (p, d.1, good.0, good.1, bad), λ _ j. absurd j,
+                      frame.compose a p b step tail, λ ok. absurd (grind only (ok))))
+              (λ x name tail.
+                  parameters m a x start cur inputs (p, d.1, good.0, good.1, name) (frame.compose a p x step tail))
+    ]
+
+pub types : (n : ℕ) → Statements n → method.Inputs n → Types n
+types n statements inputs m a start cur lt =
+    total m a start cur (narrow n (cost cap 12 a) (grind only (lt)) (statements, inputs))

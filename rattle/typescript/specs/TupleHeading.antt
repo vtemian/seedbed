@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, Bool, List, true, false, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌, ◌+◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Emit, Skip, Take, IdentifierName
+from Rattle.seedbed_typescript.specs.Prediction use Steps, here, next, Nth, Argument
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.TupleDecision use Selected, offset
+from Rattle.seedbed_typescript.specs.Movement use nth
+use Rattle.seedbed_typescript.specs.TypeLookahead as starts
+use Rattle.seedbed_typescript.specs.DocScan as doc
+
+abbrev pub Site : Parser → Type 0
+Site a = State a ⊎ ((q : Parser) × Skip q a)
+
+pub test : {p : Parser} {answer : Bool} → Site p → (Argument p answer ↔ starts.Test p answer)
+test (inl cur) = starts.agreement cur
+test (inr (q, d)) = starts.following {a = q} d
+
+abbrev At : Parser → ℕ → Parser → Type 0
+At a i p = Steps a.source.now a.token (doc.mode a) i p.token ×
+    a.source.now ≡ p.source.now × a.doc ≡ p.doc × a.end ≤ p.end × (1 < p.token.kind → p.end < p.token.end)
+
+start : {a : Parser} → Site a → At a 0 a
+start (inl cur) = (here, refl, refl, grind, grind only (cur.0.0, cur.0.4))
+start (inr (_, d)) = (here, refl, refl, grind, grind only (d.1, d.0.0.0, d.0.0.1, d.0.0.4))
+
+read : {s : List ℕ} {t u : Token} {mode line : Bool} →
+    ¬ (t.kind ≡ 41) → Following s t mode u line → doc.Read s t.end mode u line
+read _ (scanned d _) = d
+read n (octal _ k _ _ _) = absurd (n k)
+
+move : {k i : ℕ} {a p q : Parser} → At a i p → 1 < p.token.kind → ¬ (p.token.kind ≡ 41) →
+    Emit k p q → At a (i + 1) q
+move {a = a} {p} {q} at-p valid plain d =
+    let room = at-p.4 valid in
+    let eq : doc.mode a p.token.end ≡ doc.mode p p.token.end = grind only (at-p.2, at-p.3, room) in
+    let seen = read plain d.0.1 in
+    let scan : doc.Read a.source.now p.token.end (doc.mode a p.token.end) q.token q.line =
+        rw at-p.1 (rw eq seen) in
+    (next at-p.0 scan, grind only (d.1, at-p.1), grind only (d.1, at-p.2),
+        grind only (d.1, room, at-p.3), grind only (d.1, d.0.0.0, d.0.0.1, d.0.0.4))
+
+dots : {a p : Parser} → Site a → Take 26 a p → At a (offset a) p
+dots {a} {p} site d =
+    let cases : (a.token.kind ≡ 26) ⊎ ¬ (a.token.kind ≡ 26) = grind in
+    elim cases [
+      | inl k ↦
+          let i : offset a ≡ 1 = grind only (k) in
+          rw i (move {a = a} {p = a} (start site) (grind only (k)) (grind only (k)) (d.0 k))
+      | inr n ↦
+          let i : offset a ≡ 0 = grind only (n) in
+          rw i (rw (d.1 n) (start site))
+    ]
+
+pub name : {a p : Parser} → Site a → Selected a → Take 26 a p → 80 ≤ p.token.kind
+name {a} {p} site choice d =
+    let eq = nth {p = a} choice.3 (p.token, (dots {a = a} {p = p} site d).0, refl) in
+    grind only (choice.6.0, eq)
+
+pub colon : {a p q y : Parser} → Site a → Selected a → Take 26 a p →
+    IdentifierName p q (Ok tt) → Take 58 q y → y.token.kind ≡ 59
+colon {a} {p} {q} {y} site choice d id opt =
+    let after = move {a = a} {p = p} {q = q} (dots site d) (grind only (id.0)) (grind only (id.0)) id.1 in
+    let eq = nth {p = a} choice.4 (q.token, after.0, refl) in
+    let cases : (q.token.kind ≡ 58) ⊎ ¬ (q.token.kind ≡ 58) = grind in
+    elim cases [
+      | inl k ↦
+          let last = move {a = a} {p = q} {q = y} after (grind only (k)) (grind only (k)) (opt.0 k) in
+          let two : offset a + 1 + 1 ≡ offset a + 2 = grind in
+          grind only (k, eq, choice.6.1, nth {p = a} choice.5 (y.token, rw two at last.0, refl))
+      | inr n ↦ grind only (n, eq, choice.6.1, opt.1 n)
+    ]

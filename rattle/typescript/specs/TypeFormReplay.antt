@@ -1,0 +1,39 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard, except
+from Rattle.seedbed_typescript.specs.EntryReplay use entry
+from Rattle.seedbed_typescript.types use parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.TypeForms use TypeIndex, array-type, bad-index, indexed,
+    Parenthesized, missing-inner, grouped, ThisType, receiver, narrowed, Nullable, empty-question,
+    unknown-type, nullable-type, IndexCalls, ParenCalls, ThisCalls, NullableCalls
+
+pub index : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : TypeIndex lo m a b r) →
+    (u : TypeIndex hi m a b r) × Carries (IndexCalls lo d) (IndexCalls hi u)
+index _ _ (array-type start skip test expect end) = (array-type start skip test expect end, none)
+index h clear (bad-index start skip test d) = (bad-index start skip test (entry h clear d), same clear)
+index h _ (indexed start skip test d expect end) =
+    (indexed start skip test (entry h tt d) expect end, same tt)
+
+pub paren : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Parenthesized lo m a b r) →
+    (u : Parenthesized hi m a b r) × Carries (ParenCalls lo d) (ParenCalls hi u)
+paren h clear (missing-inner skip d) = (missing-inner skip (entry h clear d), same clear)
+paren h _ (grouped skip d expect end) = (grouped skip (entry h tt d) expect end, same tt)
+
+pub this : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : ThisType lo m a b r) →
+    (u : ThisType hi m a b r) × Carries (ThisCalls lo d) (ThisCalls hi u)
+this _ _ (receiver emit test) = (receiver emit test, none)
+this h clear (narrowed {x = x} emit test skip d end) =
+    (narrowed {x = x} emit test skip (entry h clear d) end, same clear)
+
+pub nullable : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Nullable lo m a b r) →
+    (u : Nullable hi m a b r) × Carries (NullableCalls lo d) (NullableCalls hi u)
+nullable _ _ (empty-question short err) = (empty-question short err, none)
+nullable _ _ (unknown-type split test end) = (unknown-type split test end, none)
+nullable h clear (nullable-type {x = x} split test d end) =
+    (nullable-type {x = x} split test (entry h clear d) end, same clear)

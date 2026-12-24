@@ -1,0 +1,567 @@
+use super::*;
+
+ghost { use Rattle.seedbed_typescript.specs.AwaitBoundary as boundary };
+ghost { use Rattle.seedbed_typescript.specs.AwaitSource as flag };
+ghost { use Rattle.seedbed_typescript.specs.AwaitRole as role };
+ghost { use Rattle.seedbed_typescript.specs.AwaitRows as rows };
+ghost { use Rattle.seedbed_typescript.specs.AwaitScan as marks };
+ghost { use Rattle.seedbed_typescript.specs.ScheduleScan as entries };
+ghost { use Rattle.seedbed_typescript.specs.AwaitPlan as replay };
+ghost { use Rattle.seedbed_typescript.specs.AwaitCursor as cursor };
+
+#[total]
+fn await_name(s: &[u8], node: Node) -> bool
+    ensures name { (result ≡ true) ↔ flag.Origin s.now node.kind node.start node.end }
+{
+    if node.kind != IDENTIFIER {
+        return false;
+    }
+    let token = scan(s, node.start);
+    token.kind == AWAIT_KW && token.end == node.end
+}
+
+#[total]
+fn passes(kind: usize) -> bool
+    ensures propagation { (result ≡ true) ↔ flag.Passes kind }
+{
+    !matches!(
+        kind,
+        VOID_KW | ANY_KW | BOOLEAN_KW | NEVER_KW | NUMBER_KW | OBJECT_KW | STRING_KW | SYMBOL_KW
+        | BIG_INT_KW | TYPE_PARAMETER | PROPERTY_SIGNATURE | METHOD_SIGNATURE | CONSTRUCTOR
+        | CALL_SIGNATURE..=IMPORT_TYPE | FUNCTION_EXPRESSION | ARROW_FUNCTION | FUNCTION_DECLARATION
+        | INTERFACE_DECLARATION..=MODULE_DECLARATION | NAMESPACE_EXPORT_DECLARATION..=EXTERNAL_MODULE_REFERENCE
+    )
+}
+
+#[total]
+fn name_role(s: &[u8], parent: usize, last: bool, prev: usize, end: usize) -> bool
+    ensures role { (result ≡ true) ↔ role.Name s.now parent last prev end }
+{
+    match parent {
+        QUALIFIED_NAME | PROPERTY_ACCESS_EXPRESSION => !last,
+        METHOD_DECLARATION | GET_ACCESSOR | SET_ACCESSOR | FUNCTION_DECLARATION
+        | CLASS_EXPRESSION | CLASS_DECLARATION => false,
+        PROPERTY_ASSIGNMENT => last,
+        SHORTHAND_PROPERTY_ASSIGNMENT => last && prev == EQUALS,
+        PARAMETER | PROPERTY_DECLARATION | BINDING_ELEMENT | VARIABLE_DECLARATION => {
+            if !last || prev == 0 {
+                return false;
+            }
+            return significant(s, end).0.kind == EQUALS;
+        }
+        _ => true,
+    }
+}
+
+#[total]
+fn child_role(s: &[u8], parent: usize, kind: usize, last: bool, prev: usize, end: usize) -> bool
+    ensures field { (result ≡ true) ↔ role.Allowed s.now parent kind last prev end }
+{
+    match kind {
+        IDENTIFIER => name_role(s, parent, last, prev, end),
+        BLOCK => !matches!(parent, METHOD_DECLARATION | GET_ACCESSOR | SET_ACCESSOR | FUNCTION_DECLARATION),
+        DECORATOR => !matches!(parent, PROPERTY_ASSIGNMENT | SHORTHAND_PROPERTY_ASSIGNMENT),
+        _ => true,
+    }
+}
+
+#[total]
+fn previous(nodes: &[Node], lo: usize, hi: usize) -> (usize, usize)
+    requires { lo ≤ hi × hi ≤ length nodes.now }
+    ensures sibling { rows.Last nodes.now lo hi result.0 result.1 }
+{
+    if hi == lo {
+        return (0, 0);
+    }
+    let n = nodes[hi - 1];
+    (n.kind, n.end)
+}
+
+#[total]
+fn active(nodes: &[Node], lo: usize, hi: usize, kind: usize) -> bool
+    requires { lo ≤ hi × hi ≤ length nodes.now }
+    ensures enabled { rows.Active nodes.now lo hi kind result }
+{
+    if kind != FUNCTION_DECLARATION && !passes(kind) {
+        return false;
+    }
+    if matches!(kind, METHOD_DECLARATION | GET_ACCESSOR | SET_ACCESSOR | FUNCTION_DECLARATION)
+        && previous(nodes, lo, hi).0 != BLOCK
+    {
+        return false;
+    }
+    if matches!(kind, FUNCTION_DECLARATION | CLASS_DECLARATION) {
+        return !external::marker_child(nodes, DECLARE_KW, false, lo, hi);
+    }
+    true
+}
+
+#[total]
+fn marked_child(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], lo: usize, hi: usize, parent: usize) -> bool
+    requires { lo ≤ hi × hi ≤ length nodes.now × hi ≤ length flags.now × marks.Table (s.now, probe) nodes.now flags.now }
+    ensures children { marks.Answer (s.now, probe) nodes.now lo hi parent result }
+{
+    let mut pos = hi;
+    while pos > lo {
+        let n = nodes[pos - 1];
+        if n.first < lo || n.first >= pos {
+            return false;
+        }
+        let marked = flags[pos - 1];
+        let (prev, end) = previous(nodes, lo, n.first);
+        if marked && n.kind != FUNCTION_DECLARATION && child_role(s, parent, n.kind, pos == hi, prev, end) {
+            return true;
+        }
+        pos = n.first;
+    }
+    false
+}
+
+#[total]
+fn node_flag(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], i: usize, n: Node) -> bool
+    requires { i ≤ length nodes.now × i ≤ length flags.now × marks.Table (s.now, probe) nodes.now flags.now }
+    ensures own { marks.Flag (s.now, probe) nodes.now i n result }
+{
+    if n.first > i || !active(nodes, n.first, i, n.kind) {
+        return false;
+    }
+    await_name(s, n) || (probe && n.kind == AWAIT_EXPRESSION)
+        || marked_child(s, probe, nodes, flags, n.first, i, n.kind)
+}
+
+#[total]
+fn await_flags(s: &[u8], probe: bool, nodes: &[Node], hi: usize) -> Vec<bool>
+    requires { hi ≤ length nodes.now }
+    ensures table { length result ≡ hi × marks.Table (s.now, probe) nodes.now result }
+{
+    let mut flags = Vec::new();
+    let mut i = 0;
+    while i < hi {
+        let b = node_flag(s, probe, nodes, &flags, i, nodes[i]);
+        flags.push(b);
+        i += 1;
+    }
+    flags
+}
+
+#[total]
+fn boundary_token(s: &[u8], pos: usize) -> (Token, bool)
+    ensures token { result ≡ boundary.read s.now pos }
+{
+    significant(s, pos)
+}
+
+#[total]
+fn split_statement(s: &[u8], probe: bool, n: Node, marked: bool) -> usize
+    ensures original { result ≡ boundary.cut s.now probe n.kind n.start n.end marked }
+{
+    if !probe || !marked || n.kind != EXPRESSION_STATEMENT {
+        return 0;
+    }
+    let head = boundary_token(s, n.start).0;
+    if head.kind != AWAIT_KW {
+        return 0;
+    }
+    let (op, line) = boundary_token(s, head.end);
+    if !matches!(op.kind, EXCLAMATION | PLUS_PLUS | MINUS_MINUS | TILDE) {
+        return 0;
+    }
+    let value = boundary_token(s, op.end).0;
+    if !matches!(value.kind, IDENTIFIER | NUMERIC_LITERAL..=STRING_LITERAL | FALSE_KW | TRUE_KW | THIS_KW | NULL_KW) {
+        return 0;
+    }
+    if value.end != n.end {
+        let tail = boundary_token(s, value.end).0;
+        if tail.kind != SEMICOLON || tail.end != n.end {
+            return 0;
+        }
+    }
+    if line || op.kind == TILDE { head.end } else { op.end }
+}
+
+#[total]
+fn append_entry(out: &mut Vec<(usize, bool)>, pos: usize, start: usize, marked: bool)
+    ensures appended { out.new ≡ out.old ++ replay.chunk pos start marked }
+{
+    if pos != 0 {
+        out.push((pos, false));
+    }
+    out.push((start, marked));
+}
+
+#[total]
+fn schedule(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], hi: usize) -> Vec<(usize, bool)>
+    requires { hi ≤ length nodes.now × hi ≤ length flags.now × marks.Table (s.now, probe) nodes.now flags.now }
+    ensures starts { entries.Answer (s.now, probe) nodes.now hi result }
+{
+    let mut out = Vec::new();
+    let mut pos = hi;
+    while pos > 0 {
+        let n = nodes[pos - 1];
+        if n.first >= pos {
+            return out;
+        }
+        let start = previous(nodes, 0, n.first).1;
+        let marked = flags[pos - 1];
+        let cut = split_statement(s, probe, n, marked);
+        append_entry(&mut out, cut, start, marked);
+        pos = n.first;
+    }
+    out
+}
+
+#[total]
+pub(super) fn plan(s: &[u8], probe: bool, nodes: &[Node]) -> Vec<(usize, bool)>
+    ensures plan { replay.Answer (s.now, probe) nodes.now result }
+{
+    if nodes.len() < 2 {
+        return Vec::new();
+    }
+    if !external::is_external(s, nodes) {
+        return Vec::new();
+    }
+    let hi = nodes.len() - 2;
+    let flags = await_flags(s, probe, nodes, hi);
+    if !marked_child(s, probe, nodes, &flags, 0, hi, SOURCE_FILE) {
+        return Vec::new();
+    }
+    schedule(s, probe, nodes, &flags, hi)
+}
+
+#[total]
+fn next_plain(entries: &[(usize, bool)], stop: usize) -> usize
+    requires { stop ≤ length entries.now }
+    ensures boundary { result ≡ cursor.seek entries.now stop }
+{
+    let mut pos = stop;
+    while pos > 0 {
+        if !entries[pos - 1].1 {
+            return pos;
+        }
+        pos -= 1;
+    }
+    0
+}
+
+#[total]
+pub(super) fn mode(entries: &[(usize, bool)], left: usize, reparsing: bool, end: usize) -> (usize, bool)
+    ensures cursor { result ≡ cursor.advance entries.now left reparsing end }
+{
+    if left > entries.len() {
+        return (0, false);
+    }
+    if left == 0 {
+        return (0, reparsing);
+    }
+    let entry = entries[left - 1];
+    if reparsing {
+        if end == entry.0 {
+            return (left - 1, false);
+        }
+        if end < entry.0 {
+            return (left, true);
+        }
+    } else if !entry.1 {
+        return (left - 1, false);
+    }
+    (next_plain(entries, left - 1), true)
+}
+
+#[total]
+pub(super) fn activate(p: &mut Parser)
+    ensures applied { p.new ≡ cursor.activate p.old }
+{
+    let (left, reparsing) = mode(p.schedule, p.left, p.reparsing, p.end);
+    p.left = left;
+    p.reparsing = reparsing;
+    p.in_async = reparsing && !p.schedule.is_empty();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Node, Parser, activate, active, await_flags, await_name, child_role, marked_child, mode, node_flag, pass,
+        passes, plan, preview, previous, schedule, significant, split_statement,
+    };
+
+    #[test]
+    fn activation_changes_only_the_file_mode_and_cursor() {
+        let source = b"await(p); x;";
+        let entries = [(9, false), (0, true)];
+        let (token, line) = significant(source, 0);
+        let mut p = Parser {
+            source, token, end: 0, line, nodes: Vec::new(), depth: 0, tsx: true,
+            error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
+            schedule: &entries, left: 2, reparsing: false,
+            doc: false, doc_token: false,
+        };
+        activate(&mut p);
+        assert!(p.in_async && p.reparsing);
+        assert_eq!(p.left, 1);
+        assert_eq!(p.token.start, 0);
+        p.end = 9;
+        activate(&mut p);
+        assert!(!p.in_async && !p.reparsing);
+        assert_eq!(p.left, 0);
+        assert_eq!(p.end, 9);
+        assert!(p.tsx && p.nodes.is_empty());
+    }
+
+    #[test]
+    fn cursor_consumes_runs_and_extends_across_old_boundaries() {
+        let entries = [(50, false), (40, true), (30, false), (20, true), (10, true), (0, false)];
+        assert_eq!(mode(&entries, 6, false, 0), (5, false));
+        assert_eq!(mode(&entries, 5, false, 10), (3, true));
+        assert_eq!(mode(&entries, 3, true, 21), (3, true));
+        assert_eq!(mode(&entries, 3, true, 30), (2, false));
+        assert_eq!(mode(&entries, 2, false, 40), (1, true));
+        assert_eq!(mode(&entries, 3, true, 44), (1, true));
+        assert_eq!(mode(&entries, 3, true, 55), (1, true));
+        assert_eq!(mode(&entries, 1, true, 50), (0, false));
+        assert_eq!(mode(&entries, 1, true, 52), (0, true));
+        assert_eq!(mode(&entries, 7, false, 0), (0, false));
+        assert_eq!(mode(&[], 0, true, 3), (0, true));
+        assert_eq!(mode(&[], 0, false, 0), (0, false));
+    }
+
+    #[test]
+    fn probe_keeps_the_postfix_statement_boundary() {
+        let s = b"await!x; import await from \"m\";";
+        let (_, status, entries, _) = super::probe(s, false);
+        assert!(status.is_ok());
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0], (8, false));
+        assert_eq!(entries[1], (6, false));
+        assert_eq!(entries[2], (0, true));
+        let Err(error) = super::parse(s, false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1005);
+        assert_eq!(error.offset, 27);
+        assert!(super::parse(b"await!x; await(p); import await from \"m\";", false).is_ok());
+        assert!(super::parse(b"await!(x); import await from \"m\";", false).is_ok());
+    }
+
+    #[test]
+    fn script_boundary() {
+        fn check(s: &[u8], expected: usize) {
+            let n = Node { kind: 245, start: 0, end: s.len(), first: 0 };
+            assert_eq!(split_statement(s, true, n, true), expected);
+            assert_eq!(split_statement(s, false, n, true), 0);
+            assert_eq!(split_statement(s, true, n, false), 0);
+        }
+        check(b"await!x;", 6);
+        check(b"await /*c*/ ! x", 13);
+        check(b"await! /*c*/ x;", 6);
+        check(b"await\n!x;", 5);
+        check(b"await++x;", 7);
+        check(b"await--1;", 7);
+        check(b"await ~true;", 5);
+        check(b"await!await(x);", 0);
+        check(b"await /x/;", 0);
+        check(b"await!(x);", 0);
+        check(b"await![x];", 0);
+        check(b"await!x.y;", 0);
+        check(b"other!x;", 0);
+    }
+
+    #[test]
+    fn failed_script_has_no_statement_schedule() {
+        let (_, status, entries) = preview(b"export {}; let = ;", false);
+        assert!(status.is_err());
+        assert!(entries.is_empty());
+    }
+
+    fn selection(source: &[u8], count: usize) {
+        let (_, status, entries) = preview(source, false);
+        assert!(status.is_ok());
+        assert_eq!(entries.len(), count);
+    }
+
+    #[test]
+    fn compiler_schedule_after_multibyte_trivia() {
+        let source = b"/*\xcf\x80*/export {};\n await(p); y;";
+        let (_, status, entries) = preview(source, false);
+        assert!(status.is_ok());
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0], (27, false));
+        assert_eq!(entries[1], (16, true));
+        assert_eq!(entries[2], (0, false));
+    }
+
+    #[test]
+    fn reparse_requires_both_module_and_file_flag() {
+        assert!(plan(b"", false, &[]).is_empty());
+        selection(b"", 0);
+        selection(b"await(p);", 0);
+        selection(b"await(p); import a = b.c;", 0);
+        selection(b"await(p); import a = require('x');", 2);
+        selection(b"await(p); export {};", 2);
+        selection(b"export {}; obj.await;", 0);
+        selection(b"export {}; function f(@await() x:T) {}", 0);
+        selection(b"export {}; function f(@await() x:T) {} await(p);", 3);
+        selection(b"await(p); function f(){return import.meta;}", 2);
+        selection(b"await(p); function f(){return new.meta;}", 0);
+    }
+
+    #[test]
+    fn only_a_probe_marks_recovered_await_expressions() {
+        let source = b"await /x/; function f(){await(p);} export {};";
+        let (p, status) = pass(source, false, &[], true);
+        assert!(status.is_ok());
+        let hi = p.nodes.len() - 2;
+        let script = await_flags(source, false, &p.nodes, hi);
+        let probe = await_flags(source, true, &p.nodes, hi);
+        let ordinary = schedule(source, false, &p.nodes, &script, hi);
+        let retry = schedule(source, true, &p.nodes, &probe, hi);
+        assert_eq!(ordinary.len(), 3);
+        assert_eq!(retry.len(), 3);
+        assert_eq!(ordinary[2], (0, false));
+        assert_eq!(retry[2], (0, true));
+        assert_eq!(retry[1], (10, false));
+        assert!(!retry[0].1);
+        assert!(plan(source, false, &p.nodes).is_empty());
+        let selected = plan(source, true, &p.nodes);
+        assert_eq!(selected.len(), retry.len());
+        assert_eq!(selected[2], retry[2]);
+        assert_eq!(selected[1], retry[1]);
+        assert_eq!(selected[0], retry[0]);
+    }
+
+    #[test]
+    fn schedules_use_full_starts_in_reverse_statement_order() {
+        let source = b" /* a */ x; /* b */ await(p);\n y;";
+        let (p, status) = pass(source, false, &[], false);
+        assert!(status.is_ok());
+        let nodes = p.nodes;
+        let hi = nodes.len() - 2;
+        let table = await_flags(source, false, &nodes, hi);
+        let entries = schedule(source, false, &nodes, &table, hi);
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0], (29, false));
+        assert_eq!(entries[1], (11, true));
+        assert_eq!(entries[2], (0, false));
+        assert!(schedule(source, false, &nodes, &table, 0).is_empty());
+    }
+
+    fn flags(source: &[u8], own: bool, file: bool) {
+        let (p, status) = pass(source, false, &[], false);
+        assert!(status.is_ok());
+        let nodes = p.nodes;
+        let hi = nodes.len() - 2;
+        let table = await_flags(source, false, &nodes, hi);
+        assert_eq!(table.len(), hi);
+        assert_eq!(table[hi - 1], own);
+        assert_eq!(marked_child(source, false, &nodes, &table, 0, hi, 308), file);
+    }
+
+    #[test]
+    fn statement_and_file_await_flags() {
+        flags(b"function f(@await() x:T) {}", true, false);
+        flags(b"function f(){await(p)}", false, false);
+        flags(b"class C { [await(p)](){} }", true, true);
+        flags(b"class C { f(){await(p)} }", false, false);
+        flags(b"const await = 1;", false, false);
+        flags(b"if(p) await(q);", true, true);
+        flags(b"obj.await;", false, false);
+        flags(b"await: x;", true, true);
+        flags(b"enum T { P=await(p) }", false, false);
+        flags(b"namespace N { await(p); }", false, false);
+        flags(b"function f(@await() x:T) {} await(p); f();", false, true);
+        flags(b"await(p); function f(@await() x:T) {}", true, true);
+    }
+
+    #[test]
+    fn only_eligible_direct_children_contribute() {
+        let mut xs = Vec::new();
+        xs.push(Node { kind: 80, start: 0, end: 5, first: 0 });
+        xs.push(Node { kind: 80, start: 6, end: 11, first: 1 });
+        xs.push(Node { kind: 212, start: 0, end: 11, first: 0 });
+        let both = await_flags(b"await.await", false, &xs, 3);
+        let right = await_flags(b"other.await", false, &xs, 3);
+        assert!(both[0] && both[1] && both[2]);
+        assert!(!right[0] && right[1] && !right[2]);
+        assert!(node_flag(b"await.await", false, &xs, &both, 2, xs[2]));
+        assert!(!node_flag(b"other.await", false, &xs, &right, 2, xs[2]));
+        assert!(!marked_child(b"other.await", false, &xs, &right, 0, 3, 245));
+        assert!(marked_child(b"await.await", false, &xs, &both, 0, 3, 245));
+        assert!(!marked_child(b"await.await", false, &xs, &both, 1, 3, 245));
+        assert!(!node_flag(b"", false, &xs, &[], 0, xs[1]));
+    }
+
+    fn gate(source: &[u8], expected: bool) {
+        let (p, status) = pass(source, false, &[], false);
+        assert!(status.is_ok());
+        let xs = p.nodes;
+        let i = xs.len() - 3;
+        assert_eq!(active(&xs, 0, i, xs[i].kind), expected);
+    }
+
+    #[test]
+    fn only_implemented_nonambient_signatures_can_forward_decorators() {
+        gate(b"function f(x: number) {}", true);
+        gate(b"function f(x: number): void;", false);
+        gate(b"declare function f(x: number): void;", false);
+        gate(b"class C {}", true);
+        gate(b"declare class C {}", false);
+        gate(b"enum E { A }", false);
+        gate(b"namespace N { export class C {} }", false);
+        let mut xs = Vec::new();
+        xs.push(Node { kind: 80, start: 0, end: 1, first: 0 });
+        xs.push(Node { kind: 242, start: 3, end: 5, first: 1 });
+        assert_eq!(previous(&xs, 1, 1), (0, 0));
+        assert_eq!(previous(&xs, 1, 2), (242, 5));
+        for k in [175, 178, 179] {
+            assert!(!active(&xs, 0, 1, k));
+            assert!(active(&xs, 0, 2, k));
+        }
+    }
+
+    #[test]
+    fn only_value_positions_propagate_await_names() {
+        assert!(!child_role(b"", 212, 80, true, 80, 0));
+        assert!(child_role(b"", 212, 80, false, 0, 0));
+        assert!(!child_role(b"", 175, 80, false, 0, 0));
+        assert!(child_role(b"", 175, 168, false, 0, 0));
+        assert!(!child_role(b"", 175, 242, true, 80, 0));
+        assert!(child_role(b"", 176, 242, true, 0, 0));
+        assert!(!child_role(b"", 304, 171, false, 0, 0));
+        assert!(!child_role(b"", 304, 80, false, 0, 0));
+        assert!(child_role(b"", 304, 80, true, 80, 0));
+        assert!(!child_role(b"", 305, 80, true, 0, 0));
+        assert!(child_role(b"", 305, 80, true, 64, 0));
+    }
+
+    #[test]
+    fn binding_initializers_use_the_significant_separator() {
+        for parent in [170, 173, 209, 261] {
+            assert!(child_role(b"x /*=*/ = await", parent, 80, true, 80, 1));
+            assert!(!child_role(b"x /*=*/ : await", parent, 80, true, 80, 1));
+            assert!(!child_role(b"x == await", parent, 80, true, 80, 1));
+            assert!(!child_role(b"x = await", parent, 80, false, 80, 1));
+            assert!(!child_role(b"await", parent, 80, true, 0, 0));
+        }
+    }
+
+    #[test]
+    fn exact_identifier_span_and_kind() {
+        let n = Node { kind: 80, start: 2, end: 7, first: 0 };
+        assert!(await_name(b"( await);", n));
+        assert!(!await_name(b"( awaiter);", n));
+        assert!(!await_name(b"( awaiting);", Node { kind: 80, start: 2, end: 10, first: 0 }));
+        assert!(!await_name(b"await", Node { kind: 135, start: 0, end: 5, first: 0 }));
+        assert!(!await_name(b"await", Node { kind: 80, start: 0, end: 6, first: 0 }));
+        assert!(await_name(b"\\u0061wait", Node { kind: 80, start: 0, end: 10, first: 0 }));
+    }
+
+    #[test]
+    fn declaration_and_function_boundaries() {
+        for kind in [80, 170, 173, 175, 176, 178, 179, 207, 218, 221, 242, 261, 262, 264, 269, 270, 285] {
+            assert!(passes(kind));
+        }
+        for kind in [169, 172, 174, 177, 180, 206, 219, 220, 263, 265, 266, 267, 268, 271, 284] {
+            assert!(!passes(kind));
+        }
+    }
+}

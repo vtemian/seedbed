@@ -1,0 +1,64 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌, ◌+◌
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Code use Special, special_covered, clear
+from Rattle.seedbed_python.specs.Declaration use Initial
+from Rattle.seedbed_python.specs.Lines use BreakAt, newline
+from Rattle.seedbed_python.specs.EndMarker use Clean, discard
+from Rattle.seedbed_python.specs.ParserInput use filtered
+from Rattle.seedbed_python.specs.TextContext use mode
+from Rattle.seedbed_python.specs.TokenLoop use Covered, History
+from Rattle.seedbed_python.specs.Trivia use Effect
+from Rattle.seedbed_python.specs.Utf8Bytes use mark
+from RattleGenerated.Prelude use List, Bool, Ok, None, true, false, cond, length, inl, inr
+from std.List use [], ◌∷◌, filter_map
+from std.Path use refl, sym, subst, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev At : List ℕ → ℕ → Type 0
+At xs i = i < length xs → Special xs i
+
+abbrev pub Lines : List ℕ → Type 0
+Lines xs = At xs (cond (mark xs) 3 0) × ((i : ℕ) → BreakAt xs i → At xs (i + newline xs i))
+
+abbrev pub Stable : List ℕ → State → Type 0
+Stable xs s = Clean s × At xs s.pos
+
+initial : (xs : List ℕ) (s : State) → Lines xs → Initial xs s → Stable xs s
+unfolding filter_map
+initial xs s lines h =
+    let token : rt.token-Token = record { kind = rt.ByteOrderMark; range = record { start = 0; end = 3 } } in
+    let empty : (b : Bool) → filtered (cond b [ token ] []) ≡ [] =
+        λ b. elim b as (λ k. filtered (cond k [ token ] []) ≡ []) [ true ↦ refl | false ↦ refl ] in
+    let pos : s.pos ≡ cond (mark xs) 3 0 = grind only (h.1, h.2) in
+    (grind only (h.2, empty h.0), subst (At xs) (sym pos) lines.0)
+
+advance : (xs : List ℕ) (s t : State) → Lines xs → Clean s → Effect xs (clear s) t (Ok tt) → Stable xs t
+advance xs s t lines clean h = elim h.1 [
+  | inl hash ↦
+      let j = hash.1.0 in
+      let token : rt.token-Token = record { kind = rt.Comment; range = record { start = s.pos; end = j } } in
+      let empty = discard s.tokens token refl clean.5 in
+      let pos : t.pos ≡ j = grind only hash.1.2 in
+      let next : At xs j = λ inside. grind only (hash.1.1.1 inside) in
+      (grind only (hash.1.2, clean, empty), subst (At xs) (sym pos) next)
+  | inr line ↦
+      let j = s.pos + newline xs s.pos in
+      let token : rt.token-Token = record { kind = rt.NonLogicalNewline; range = record { start = s.pos; end = j } } in
+      let empty = discard s.tokens token refl clean.5 in
+      let pos : t.pos ≡ j = grind only line.1 in
+      (grind only (line.1, clean, empty), subst (At xs) (sym pos) (lines.1 s.pos line.0))
+]
+
+pub stable : (n : ℕ) (xs : List ℕ) (s : State) → Lines xs → History n xs s → Stable xs s
+stable zero xs s lines h = initial xs s lines h
+stable (suc n) xs t lines h =
+    let a = stable n xs h.0 lines h.1 in
+    let plain : mode h.0 ≡ None = grind only a.0.1 in
+    advance xs h.0 t lines a.0 (h.5.2 plain h.3 (a.1 h.3))
+
+pub covered : (xs : List ℕ) → Lines xs → Covered xs
+covered xs lines n s history fits inside =
+    let a = stable n xs s lines history in
+    (grind only a.0.1, special_covered xs s (a.1 inside))

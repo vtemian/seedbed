@@ -1,0 +1,146 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Unary {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Unary as rule
+use Rattle.seedbed_typescript.specs.UnaryFields 256 as fields
+use Rattle.seedbed_typescript.specs.Links as links
+from RattleGenerated.Prelude use inl, inr
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-expression-parse_unary-returns-in_err-parse_left-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-parse_left-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-parse_left-clause-derivation known =
+    links.checked-unary (rule.left-error (grind) (grind with_elements)) (grind)
+
+pub parser-expression-parse_unary-returns-then-at-clause-derivation :
+    needs.parser-expression-parse_unary-returns-then-at-clause-derivation-goal
+parser-expression-parse_unary-returns-then-at-clause-derivation known =
+    elim known.after-if-not-line.branch [
+      | inl suffix ↦ links.checked-unary (rule.postfix {x = known.borrow-parse_left.new} {y = suffix.borrow-bump.new}
+          (grind with_elements) (grind) (grind) (grind) (grind)) (grind)
+      | inr plain ↦ links.checked-unary (rule.bare (grind with_elements) (grind) (grind)) (grind)
+    ]
+
+pub parser-expression-parse_unary-returns-clause-derivation :
+    needs.parser-expression-parse_unary-returns-clause-derivation-goal
+parser-expression-parse_unary-returns-clause-derivation known =
+    elim known.after-if-not-line.branch [
+      | inl suffix ↦ links.checked-unary (rule.postfix {x = known.borrow-parse_left.new} {y = suffix.borrow-bump.new}
+          (grind with_elements) (grind) (grind) (grind) (grind)) (grind)
+      | inr plain ↦ links.checked-unary (rule.bare (grind with_elements) (grind) (grind)) (grind)
+    ]
+
+pub parser-expression-parse_unary-returns-in_err-enter-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-enter-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-enter-clause-derivation known =
+    links.checked-unary (rule.depth known.prove.0 known.prove.1 (grind) (grind) (grind)) tt
+
+pub parser-expression-parse_unary-returns-in_err-parse_type-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-parse_type-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-parse_type-clause-derivation known =
+    links.checked-unary (rule.type-error {q = known.borrow-expect.new} (grind) (grind) (grind with_elements)) (grind)
+
+pub parser-expression-parse_unary-returns-in_err-expect-2-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-expect-2-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-expect-2-clause-derivation known =
+    links.checked-unary (rule.greater-error {q = known.borrow-expect.new} {x = known.borrow-parse_type.new}
+        (grind) (grind) (grind with_elements) (grind)) (grind)
+
+pub parser-expression-parse_unary-prove-2 : needs.parser-expression-parse_unary-prove-2-goal
+parser-expression-parse_unary-prove-2 known =
+    elim known.if-kind-eq217.branch [
+      | inl angled ↦ rw angled.if-kind-eq217.is
+          (rule.assertion {q = angled.borrow-expect.new} {x = angled.borrow-parse_type.new}
+              (grind) (grind) (grind with_elements) (grind), grind)
+      | inr op ↦ (rule.operator (grind) (grind) (grind), tt)
+    ]
+
+pub parser-expression-parse_unary-returns-in_err-parse_left-2-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-parse_left-2-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-parse_left-2-clause-derivation known =
+    links.checked-unary (rule.update-error known.prove-2.0 (grind) (grind with_elements)) (known.prove-2.1, grind)
+
+pub parser-expression-parse_unary-returns-then-matches-clause-derivation :
+    needs.parser-expression-parse_unary-returns-then-matches-clause-derivation-goal
+parser-expression-parse_unary-returns-then-matches-clause-derivation known =
+    links.checked-unary (rule.update {x = known.borrow-parse_left-then-matches.new} known.prove-2.0
+        (grind) (grind with_elements) (grind)) (known.prove-2.1, grind)
+
+pub parser-expression-parse_unary-returns-in_err-parse_jsx-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-parse_jsx-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-parse_jsx-clause-derivation known =
+    links.checked-unary (rule.operand-error known.prove-2.0 (grind) (grind) (grind)) (known.prove-2.1, grind)
+
+pub parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation known =
+    links.checked-unary (rule.operand-error known.prove-2.0 (grind) (grind) (grind)) (known.prove-2.1, grind)
+
+pub parser-expression-parse_unary-returns-then-outer-clause-derivation :
+    needs.parser-expression-parse_unary-returns-then-outer-clause-derivation-goal
+parser-expression-parse_unary-returns-then-outer-clause-derivation known =
+    links.checked-unary (rule.exponent known.prove-2.0 (grind) (grind) (grind) (grind)) (known.prove-2.1, grind)
+
+pub parser-expression-parse_unary-returns-2-clause-derivation :
+    needs.parser-expression-parse_unary-returns-2-clause-derivation-goal
+parser-expression-parse_unary-returns-2-clause-derivation known =
+    links.checked-unary (rule.prefix {x = known.after-if-tsx.p} known.prove-2.0
+        (grind) (grind) (grind) (grind) (grind)) (known.prove-2.1, grind)
+
+pub parser-expression-parse_unary-returns-then-next-ne32-clause-derivation :
+    needs.parser-expression-parse_unary-returns-then-next-ne32-clause-derivation-goal
+parser-expression-parse_unary-returns-then-next-ne32-clause-derivation known =
+    links.checked-unary (rule.invalid-tag {n = known.nth-next.result}
+        (grind) (grind) known.nth-next.ensures.trace (grind) (grind)) tt
+
+pub parser-expression-parse_unary-returns-then-tsx-clause-derivation :
+    needs.parser-expression-parse_unary-returns-then-tsx-clause-derivation-goal
+parser-expression-parse_unary-returns-then-tsx-clause-derivation known =
+    links.checked-unary (rule.jsx {n = known.nth-next.result}
+        (grind) (grind) known.nth-next.ensures.trace (grind) (grind with_elements)) (grind)
+
+pub parser-expression-parse_unary-returns-clause-fields :
+    needs.parser-expression-parse_unary-returns-clause-fields-goal
+parser-expression-parse_unary-returns-clause-fields known = λ _.
+    fields.derive (parser-expression-parse_unary-returns-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-then-matches-clause-fields :
+    needs.parser-expression-parse_unary-returns-then-matches-clause-fields-goal
+parser-expression-parse_unary-returns-then-matches-clause-fields known = λ _.
+    fields.derive (parser-expression-parse_unary-returns-then-matches-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-2-clause-fields :
+    needs.parser-expression-parse_unary-returns-2-clause-fields-goal
+parser-expression-parse_unary-returns-2-clause-fields known = λ _.
+    fields.derive (parser-expression-parse_unary-returns-2-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-then-tsx-clause-fields :
+    needs.parser-expression-parse_unary-returns-then-tsx-clause-fields-goal
+parser-expression-parse_unary-returns-then-tsx-clause-fields known = λ ok.
+    fields.derive (rw ok at (parser-expression-parse_unary-returns-then-tsx-clause-derivation known).1)
+
+use Rattle.seedbed_typescript.specs.UnaryAgreement 256 as schema
+
+pub parser-expression-parse_unary-returns-clause-compiler :
+    needs.parser-expression-parse_unary-returns-clause-compiler-goal
+parser-expression-parse_unary-returns-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_unary-returns-clause-fields known ok)
+
+pub parser-expression-parse_unary-returns-then-matches-clause-compiler :
+    needs.parser-expression-parse_unary-returns-then-matches-clause-compiler-goal
+parser-expression-parse_unary-returns-then-matches-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_unary-returns-then-matches-clause-fields known ok)
+
+pub parser-expression-parse_unary-returns-2-clause-compiler :
+    needs.parser-expression-parse_unary-returns-2-clause-compiler-goal
+parser-expression-parse_unary-returns-2-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_unary-returns-2-clause-fields known ok)
+
+pub parser-expression-parse_unary-returns-then-tsx-clause-compiler :
+    needs.parser-expression-parse_unary-returns-then-tsx-clause-compiler-goal
+parser-expression-parse_unary-returns-then-tsx-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_unary-returns-then-tsx-clause-fields known ok)

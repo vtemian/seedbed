@@ -1,0 +1,278 @@
+use crate::error::LexError;
+use crate::lexer::cursor::{byte_at, is_digit, is_name_continue};
+
+ghost { use Rattle.seedbed_python.specs.Numbers as numbers };
+ghost { from native.List use get_or };
+
+#[derive(Clone, Copy)]
+enum Radix {
+    Binary,
+    Octal,
+    Decimal,
+    Hex,
+}
+
+#[total]
+pub(crate) fn starts_number(source: &[u8], start: usize) -> bool
+    requires { start < length source.now }
+    ensures { result ≡ numbers.starts source.now start }
+{
+    let first = source[start];
+    is_digit(first) || (first == b'.' && is_digit(byte_at(source, start + 1)))
+}
+
+#[total]
+pub(crate) fn lex_number(source: &[u8], start: usize) -> Result<usize, LexError>
+    requires { start < length source.now }
+    ensures { numbers.Span source.now start (start + 1) result }
+{
+    let first = source[start];
+    if first == b'.' {
+        return lex_fraction(source, start + 1);
+    }
+    let radix = if first == b'0' {
+        prefix_radix(byte_at(source, start + 1))
+    } else {
+        None
+    };
+    match radix {
+        Some(radix) => lex_prefixed(source, start + 2, radix),
+        None => lex_decimal(source, start),
+    }
+}
+
+#[total]
+fn invalid(offset: usize) -> LexError
+    ensures { result ≡ types.UnexpectedByte offset }
+{
+    LexError::UnexpectedByte { offset }
+}
+
+#[total]
+fn prefix_radix(byte: u8) -> Option<Radix>
+    ensures { result ≡ numbers.base byte }
+{
+    match byte {
+        b'b' | b'B' => Some(Radix::Binary),
+        b'o' | b'O' => Some(Radix::Octal),
+        b'x' | b'X' => Some(Radix::Hex),
+        _ => None,
+    }
+}
+
+#[total]
+fn in_radix(radix: Radix, byte: u8) -> bool
+    ensures { result ≡ numbers.digit radix byte }
+{
+    match radix {
+        Radix::Binary => matches!(byte, b'0'..=b'1'),
+        Radix::Octal => matches!(byte, b'0'..=b'7'),
+        Radix::Decimal => is_digit(byte),
+        Radix::Hex => is_hex_digit(byte),
+    }
+}
+
+#[total]
+fn is_hex_digit(byte: u8) -> bool
+    ensures { result ≡ numbers.hex byte }
+{
+    matches!(byte, b'0'..=b'9' | b'a'..=b'f' | b'A'..=b'F')
+}
+
+#[total]
+fn scan_radix(source: &[u8], start: usize, radix: Radix) -> usize
+    requires { start ≤ length source.now }
+    ensures { numbers.Digits source.now radix start result }
+    ensures stop { result < length source.now → numbers.digit radix (get_or source.now result 0) ≡ false }
+{
+    let mut pos = start;
+    while pos < source.len() && in_radix(radix, source[pos]) {
+        pos += 1;
+    }
+    pos
+}
+
+#[total]
+fn scan_groups(source: &[u8], start: usize, radix: Radix) -> Result<usize, LexError>
+    requires { start ≤ length source.now }
+    ensures { numbers.Span source.now start start result }
+    ensures groups { numbers.Groups source.now radix start result }
+{
+    let mut pos = scan_radix(source, start, radix);
+    while pos < source.len() && source[pos] == b'_' {
+        if !in_radix(radix, byte_at(source, pos + 1)) {
+            return Err(invalid(pos));
+        }
+        pos = scan_radix(source, pos + 1, radix);
+    }
+    Ok(pos)
+}
+
+#[total]
+fn skip_byte(source: &[u8], pos: usize, lower: u8, upper: u8) -> usize
+    ensures { pos ≤ result × result ≤ pos + 1 × (pos ≤ length source.now → result ≤ length source.now) }
+    ensures skipped {
+        (result ≡ pos + 1) ↔ (pos < length source.now ×
+            ((get_or source.now pos 0 ≡ lower) ⊎ (get_or source.now pos 0 ≡ upper)))
+    }
+{
+    if pos < source.len() && (source[pos] == lower || source[pos] == upper) {
+        pos + 1
+    } else {
+        pos
+    }
+}
+
+#[total]
+fn lex_prefixed(source: &[u8], start: usize, radix: Radix) -> Result<usize, LexError>
+    requires { start ≤ length source.now }
+    ensures { numbers.Span source.now start start result }
+{
+    let first = skip_byte(source, start, b'_', b'_');
+    if !in_radix(radix, byte_at(source, first)) {
+        return Err(invalid(first));
+    }
+    let end = scan_groups(source, first, radix)?;
+    if is_digit(byte_at(source, end)) {
+        return Err(invalid(end));
+    }
+    end_of_number(source, end)
+}
+
+#[total]
+fn lex_decimal(source: &[u8], start: usize) -> Result<usize, LexError>
+    requires { start < length source.now }
+    ensures { numbers.Span source.now start (start + 1) result }
+{
+    let end = scan_groups(source, start + 1, Radix::Decimal)?;
+    if !is_float_tail(byte_at(source, end))
+        && source[start] == b'0'
+        && !only_zeros(source, start, end)
+    {
+        return Err(invalid(start));
+    }
+    let after = skip_byte(source, end, b'.', b'.');
+    if after > end {
+        return lex_fraction(source, after);
+    }
+    lex_exponent(source, end)
+}
+
+#[total]
+fn is_float_tail(byte: u8) -> bool
+    ensures { (result ≡ true) ↔ ((byte ≡ 46) ⊎ (byte ≡ 69) ⊎ (byte ≡ 101) ⊎ (byte ≡ 74) ⊎ (byte ≡ 106)) }
+{
+    matches!(byte, b'.' | b'e' | b'E' | b'j' | b'J')
+}
+
+#[total]
+fn only_zeros(source: &[u8], start: usize, end: usize) -> bool
+    requires { end ≤ length source.now }
+    ensures { (result ≡ true) ↔ numbers.Zeros source.now start end }
+{
+    let mut pos = start;
+    while pos < end {
+        if source[pos] != b'0' && source[pos] != b'_' {
+            return false;
+        }
+        pos += 1;
+    }
+    true
+}
+
+#[total]
+fn lex_fraction(source: &[u8], start: usize) -> Result<usize, LexError>
+    requires { start ≤ length source.now }
+    ensures { numbers.Span source.now start start result }
+{
+    let end = if is_digit(byte_at(source, start)) {
+        scan_groups(source, start, Radix::Decimal)?
+    } else {
+        start
+    };
+    lex_exponent(source, end)
+}
+
+#[total]
+fn lex_exponent(source: &[u8], start: usize) -> Result<usize, LexError>
+    requires { start ≤ length source.now }
+    ensures { numbers.Span source.now start start result }
+{
+    let after = skip_byte(source, start, b'e', b'E');
+    if after == start {
+        return lex_imaginary(source, start);
+    }
+    let digits = skip_byte(source, after, b'+', b'-');
+    if is_digit(byte_at(source, digits)) {
+        let end = scan_groups(source, digits, Radix::Decimal)?;
+        return lex_imaginary(source, end);
+    }
+    if digits > after {
+        return Err(invalid(digits));
+    }
+    end_of_number(source, start)
+}
+
+#[total]
+fn lex_imaginary(source: &[u8], start: usize) -> Result<usize, LexError>
+    requires { start ≤ length source.now }
+    ensures { numbers.Span source.now start start result }
+{
+    end_of_number(source, skip_byte(source, start, b'j', b'J'))
+}
+
+#[total]
+fn end_of_number(source: &[u8], end: usize) -> Result<usize, LexError>
+    ensures { (result ≡ Ok end) ⊎ (result ≡ Err (types.UnexpectedByte end)) }
+    ensures accepted {
+        (result ≡ Ok end) ↔ (numbers.Delimiter source.now end ⊎ numbers.Keyword source.now end)
+    }
+{
+    if keyword_follows(source, end) || !is_name_continue(byte_at(source, end)) {
+        Ok(end)
+    } else {
+        Err(invalid(end))
+    }
+}
+
+#[total]
+fn keyword_follows(source: &[u8], pos: usize) -> bool
+    ensures { (result ≡ true) ↔ numbers.Keyword source.now pos }
+{
+    word_at(source, pos, b"and")
+        || word_at(source, pos, b"else")
+        || word_at(source, pos, b"for")
+        || word_at(source, pos, b"not")
+        || word_at(source, pos, b"or")
+        || starts_with(source, pos, b"if")
+        || starts_with(source, pos, b"in")
+        || starts_with(source, pos, b"is")
+}
+
+#[total]
+fn word_at(source: &[u8], pos: usize, word: &[u8]) -> bool
+    ensures { (result ≡ true) ↔ numbers.Word source.now pos word.now }
+{
+    if !starts_with(source, pos, word) {
+        return false;
+    }
+    let next = byte_at(source, pos + word.len());
+    next < 128 && !is_name_continue(next)
+}
+
+#[total]
+fn starts_with(source: &[u8], pos: usize, word: &[u8]) -> bool
+    ensures { (result ≡ true) ↔ numbers.Matches source.now pos word.now }
+{
+    if pos > source.len() || source.len() - pos < word.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < word.len() {
+        if source[pos + index] != word[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}

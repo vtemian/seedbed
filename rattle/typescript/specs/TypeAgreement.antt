@@ -1,0 +1,176 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, eqb, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod TypeAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, last, close
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, typed, constraint-body
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.TypeForms cap use Parenthesized, ParenCalls, grouped, ThisType, ThisCalls,
+    receiver, narrowed, TypeIndex, IndexCalls, indexed, array-type
+from Rattle.seedbed_typescript.specs.OperandRules cap use Infer, InferCalls, infer-finish, InferBound, ConstraintCalls,
+    unbounded, constraint, ambiguous
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.EntityFields use head
+from Rattle.seedbed_typescript.specs.TypeArgumentFields cap use target
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds, action
+from Rattle.seedbed_typescript.specs.Fields use Output, join, left, merge, before, after, finish
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Return, ReturnCalls, Predicate, ordinary, predicate,
+    Assertion, AssertionCalls, Asserted, bare, asserted
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+
+pub child : (a b : Parser) → Entry a b (Ok tt) → Run (typed true a b (Ok tt)) →
+    (v : View) × One ts.TypeNode v × Output a b v
+child a b entry sub =
+    let t = target a b entry (run sub).0 in
+    (add nil (last b).kind a.token.start b.end t.0,
+        row ((kinds.type-node cap (last b).kind).1 (inl (inl t.1))), t.2)
+
+abbrev pub Wrapped : ℕ → Parser → Parser → Type 0
+Wrapped k a b = (v : View) × Layout k v × Builds a b k v
+
+pub group : {m : Mark} {a b : Parser} → (d : Parenthesized m a b (Ok tt)) →
+    ((g : Goal) → Need (ParenCalls d) g → Run g) → m ≡ mark a → Wrapped 197 a b
+group {a = a} {b} (grouped {p} {x} {y} l entry r end) sub start =
+    let t = child p x entry (sub (typed true p x (Ok tt)) refl) in
+    (t.0, schema.parenthesized-type t.1,
+        finish a y b 197 (after a p y l (before p x y t.2 r.1)) (grind only (start, end)))
+
+abbrev pub Receiver : Parser → Parser → Type 0
+Receiver a b =
+    (Layout 198 nil × Builds a b 198 nil) ⊎
+    ((i : ℕ) × (ty : View) × One ts.TypeNode ty ×
+        Layout 183 (join (add nil 198 a.token.start i nil) ty) ×
+        Builds a b 183 (join (add nil 198 a.token.start i nil) ty))
+
+pub self : {m : Mark} {a b : Parser} → (d : ThisType m a b (Ok tt)) →
+    ((g : Goal) → Need (ThisCalls d) g → Run g) → m ≡ mark a → Receiver a b
+unfolding join
+self {a = a} {b} (receiver token _) _ _ =
+    inl (schema.this-type, grind only (token.1, leaf 198 a b token))
+self {a = a} {b} (narrowed {p} {q} {x} token _ skip entry end) sub start =
+    let t = child q x entry (sub (typed true q x (Ok tt)) refl) in
+    let name = add nil 198 a.token.start a.token.end nil in
+    let rows = merge a p x {x = name} {y = t.0} (leaf 198 a p token) (after p q x skip t.2) in
+    let predicate = schema.type-predicate {slot-assertsModifier = nil} {slot-parameterName = name}
+        {slot-type = t.0} (inl refl) (row (grind)) (inr t.1) in
+    inr (a.token.end, t.0, t.1, rw (← left (join name t.0)) predicate,
+        finish a x b 183 rows (grind only (start, end)))
+
+abbrev pub Grouping : Parser → Parser → Type 0
+Grouping a b =
+    (a.token.kind ≡ 21 → Wrapped 197 a b) × (a.token.kind ≡ 110 → Receiver a b)
+
+abbrev pub Suffix : Parser → Parser → View → Type 0
+Suffix a b v =
+    (Layout 189 v × Builds a b 189 v) ⊎
+    ((index : View) × One ts.TypeNode index × Layout 200 (join v index) × Builds a b 200 (join v index))
+
+abbrev pub Index : Mark → Parser → Parser → Type 0
+Index m p b =
+    (a : Parser) → m ≡ mark a → (v : View) → One ts.TypeNode v → Output a p v → Suffix a b v
+
+pub bracket : {m : Mark} {p b : Parser} → (d : TypeIndex m p b (Ok tt)) →
+    ((g : Goal) → Need (IndexCalls d) g → Run g) → Index m p b
+bracket {p = p} {b} (array-type {p = q} {x} _ l _ r end) _ a start v one rows =
+    let out = before a q x (before a p q rows l) r.1 in
+    inl (schema.array-type one, finish a x b 189 out (grind only (start, end)))
+bracket {p = p} {b} (indexed {p = q} {q = y} {x} _ l _ entry r end) sub a start v one rows =
+    let u = child q y entry (sub (typed true q y (Ok tt)) refl) in
+    let out = merge a p x {x = v} {y = u.0} rows (after p q x l (before q y x u.2 r.1)) in
+    inr (u.0, u.1, schema.indexed-access-type u.1 one, finish a x b 200 out (grind only (start, end)))
+
+bound : {mode : Bool} {a b : Parser} → (d : InferBound mode a b (Ok tt)) →
+    ((g : Goal) → Need (ConstraintCalls d) g → Run g) →
+    (v : View) × schema.Optional ts.TypeNode v × Output a b v
+bound {a = a} (unbounded _ same) _ = (nil, inl refl, grind only (same, vacant a.nodes))
+bound {a = a} (ambiguous _ _ _ _ _ same) _ = (nil, inl refl, grind only (same, vacant a.nodes))
+bound {a = a} {b} (constraint {p} _ token child _) sub =
+    let parsed = (child.2 refl).0 in
+    let grew = run (sub (constraint-body p b (Ok tt)) refl) in
+    let tree = action p b grew.0 parsed.3 parsed.2 in
+    let kind = (kinds.type-node cap (last b).kind).1 (inl (inl parsed.4)) in
+    (add nil (last b).kind p.token.start b.end tree.0, inr (row kind), after a p b token tree.1)
+
+abbrev pub Inferred : ℕ → View → Type 0
+Inferred stop v =
+    (i j : ℕ) × (ty : View) × schema.Optional ts.TypeNode ty ×
+    Layout 169 (join (add nil 80 i j nil) ty) × v ≡ add nil 169 i stop (join (add nil 80 i j nil) ty)
+
+abbrev pub Inference : Parser → Parser → Type 0
+Inference a b = (v : View) × Layout 196 v × Inferred b.end v × Builds a b 196 v
+
+pub infer : {mode : Bool} {a b : Parser} → (d : Infer mode a b (Ok tt)) →
+    ((g : Goal) → Need (InferCalls d) g → Run g) → Inference a b
+unfolding join
+infer {a = a} {b} (infer-finish {p} {q} {x} _ keyword name d end) sub =
+    let id = add nil 80 p.token.start p.token.end nil in
+    let ty = bound d sub in
+    let kids = join id ty.0 in
+    let layout : Layout 169 kids = rw (← left kids)
+        (schema.type-parameter {slot-constraint = ty.0} {slot-default = nil} {slot-expression = nil}
+            {slot-modifiers = nil} {slot-name = id} ty.1 (inl refl) (inl refl) schema.empty (row refl)) in
+    let out = merge p q x (leaf 80 p q (head true 1003 p q name)) ty.2 in
+    let y = close (mark p) 169 x in
+    let v = add nil 169 p.token.start y.end kids in
+    let param : Output a y v = after a p y keyword (finish p x y 169 out refl) in
+    (v, schema.infer-type (row refl), (p.token.start, p.token.end, ty.0, ty.1, layout, grind only (end)),
+        finish a y b 196 param end)
+
+abbrev pub Returned : Parser → Parser → Type 0
+Returned a b = (v : View) × One ts.TypeNode v × Output a b v ×
+    (Predicate a false ⊎ (Predicate a true × (kids : View) × Layout 183 kids ×
+        v ≡ add nil 183 a.token.start b.end kids))
+
+pub returned : {a b : Parser} → (d : Return a b (Ok tt)) →
+    ((g : Goal) → Need (ReturnCalls d) g → Run g) → Returned a b
+returned {a} {b} (ordinary test entry) sub =
+    let t = child a b entry (sub (typed true a b (Ok tt)) refl) in
+    (t.0, t.1, t.2, inl test)
+returned {a} {b} (predicate {q} {x} {y} test token is entry end) sub =
+    let t = child x y entry (sub (typed true x y (Ok tt)) refl) in
+    let name = add nil 80 a.token.start a.token.end nil in
+    let kids = join name t.0 in
+    let rows = merge a q y {x = name} {y = t.0} (leaf 80 a q token) (after q x y is.1 t.2) in
+    let shape = schema.type-predicate {slot-assertsModifier = nil} {slot-parameterName = name}
+        {slot-type = t.0} (inl refl) (row (grind)) (inr t.1) in
+    (add nil 183 a.token.start b.end kids, row (grind), finish a y b 183 rows end,
+        inr (test, kids, rw (← left kids) shape, refl))
+
+abbrev pub AssertionType : Parser → Parser → Type 0
+AssertionType a b = (prefix name ty : View) × One schema.AssertsKeyword prefix ×
+    One schema.PredicateName name × schema.Optional ts.TypeNode ty × Layout 183 (join prefix (join name ty)) ×
+    Builds a b 183 (join prefix (join name ty))
+
+subject : (a p : Parser) → Asserted a p → (prefix name : View) × One schema.AssertsKeyword prefix ×
+    One schema.PredicateName name × Output a p (join prefix name)
+subject a p h =
+    let q = h.0 in
+    let k = cond (eqb q.token.kind 110) 198 80 in
+    let prefix = add nil 131 a.token.start a.token.end nil in
+    let name = add nil k q.token.start q.token.end nil in
+    (prefix, name, row refl, row (grind),
+        merge a q p {x = prefix} {y = name} (leaf 131 a q h.1) (leaf k q p h.3))
+
+pub assertion : {m : Mark} {a b : Parser} → (d : Assertion m a b (Ok tt)) →
+    ((g : Goal) → Need (AssertionCalls d) g → Run g) → m ≡ mark a → AssertionType a b
+unfolding join
+assertion {a = a} {b} (bare {p} h _ end) _ start =
+    let name = subject a p h in
+    (name.0, name.1, nil, name.2, name.3, inl refl,
+        schema.type-predicate {slot-type = nil} (inr name.2) name.3 (inl refl),
+        finish a p b 183 name.4 (grind only (end, start)))
+assertion {a = a} {b} (asserted {p} {x} {y} h is entry end) sub start =
+    let name = subject a p h in
+    let t = child x y entry (sub (typed true x y (Ok tt)) refl) in
+    let out = merge a p y name.4 (after p x y is.1 t.2) in
+    let rows : Output a y (join name.0 (join name.1 t.0)) = rw (← assoc name.0 name.1 t.0) out in
+    (name.0, name.1, t.0, name.2, name.3, inr t.1,
+        schema.type-predicate (inr name.2) name.3 (inr t.1),
+        finish a y b 183 rows (grind only (end, start)))

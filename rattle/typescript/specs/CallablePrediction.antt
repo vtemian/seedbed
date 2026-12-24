@@ -1,0 +1,87 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌
+mod CallablePrediction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use Definite, Tail, Head, Pattern, AfterName, FunctionTestCalls,
+    angle, direct, binding, named
+from Rattle.seedbed_typescript.specs.CallableRules cap use FunctionProbe
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.SignatureModifierDriver cap use total as modifiers
+from Rattle.seedbed_typescript.specs.BindingElementDriver cap use Target
+from Rattle.seedbed_typescript.specs.BindingDriver cap use total as destructure
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+pub constructor : (a : Parser) → (b : Bool) × Constructor a b
+constructor a =
+    let cases : (a.token.kind ≡ 128) ⊎ ¬ (a.token.kind ≡ 128) = grind in
+    elim cases [
+      | inl abstract ↦
+          let t = nth a 1 in
+          let d = flag (t.0 ≡ 105) (grind only (abstract)) in
+          (d.0, (λ _. (t.0, t.1, d.1), λ miss. absurd (miss abstract)))
+      | inr other ↦
+          let d = flag (a.token.kind ≡ 105) (grind only (other)) in
+          (d.0, (λ hit. absurd (other hit), λ _. d.1))
+    ]
+
+name : (p : Parser) → (b : Bool) × AfterName p b
+name p =
+    let k = p.token.kind in
+    let word = (k ≡ 80) ⊎ (k ≡ 110) ⊎ (119 ≤ k × k ≤ 166) in
+    let cases : word ⊎ ¬ word = grind in
+    elim cases [
+      | inr miss ↦ (false, (λ _. refl, λ hit. absurd (miss hit)))
+      | inl hit ↦
+          let u = nth p 1 in
+          let v = nth p 2 in
+          let d = flag (Tail u.0 v.0) (grind only (hit)) in
+          (d.0, (λ miss. absurd (miss hit), λ _. (u.0, v.0, u.1, v.1, d.1)))
+    ]
+
+abbrev pub Test : Parser → Bool → Type 0
+Test a b = (d : FunctionProbe a b) × ((g : Goal) → Need (FunctionTestCalls d.0) g → Run g)
+
+probe : (a p : Parser) → Head a p → Ready cap 1 p → Below (cost cap 0 p) → (b : Bool) × Test a b
+probe a p head cur below =
+    let cases : Pattern p ⊎ ¬ (Pattern p) = grind only (cur.1) in
+    elim cases [
+      | inr plain ↦
+          let d = name p in
+          (d.0, ((named head plain d.1, tt), λ _ j. absurd j))
+      | inl pattern ↦
+          bind p Target (destructure p cur below)
+              (λ x e bad tail.
+                  (false, ((binding head pattern (bad.2 pattern) (tail.2, refl), project bad.0), λ _ j. rw j bad.0)))
+              (λ x child _.
+                  let t = nth x 1 in
+                  let d = flag (Tail x.token.kind t.0) (grind only (pattern)) in
+                  (d.0, ((binding head pattern (child.2 pattern) (t.0, t.1, d.1), project child.0),
+                      λ _ j. rw j child.0)))
+    ]
+
+pub total : (a : Parser) → Ready cap 1 a → Below (cost cap 1 a) → (b : Bool) × Test a b
+total a cur below =
+    let cases : (a.token.kind ≡ 21) ⊎ ¬ (a.token.kind ≡ 21) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦
+          let d = flag (a.token.kind ≡ 30) (grind only (miss)) in
+          (d.0, ((angle miss d.1, tt), λ _ j. absurd j))
+      | inl paren ↦
+          let q = advance a (cur.0, grind only (cur.1)) (grind only (paren)) in
+          let next : Definite q.0 ⊎ ¬ (Definite q.0) = grind only (paren) in
+          elim next [
+            | inl hit ↦ (true, ((direct (paren, q.1) hit, tt), λ _ j. absurd j))
+            | inr other ↦
+                let p = modifiers false q.0 q.3.0 in
+                let ready : Ready cap 1 p.0 = frame.after q.0 p.0 q.3 p.2 (grind only (paren)) in
+                probe a p.0 (q.0, (paren, q.1), other, p.1) ready
+                    (λ x r lt. below x r (grind only (lt, (p.2.3 refl).0, (q.2.3 refl).0)))
+          ]
+    ]

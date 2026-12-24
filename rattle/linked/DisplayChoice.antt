@@ -1,0 +1,132 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Proofs.Parser.TotalA use atom_parenthesized-eq_def, atom_bracketed-eq_def, atom_braced-eq_def
+from ml.Proofs.Parser.TotalB use parse_sequence_pattern-eq_def
+from ml.SeedbedPython.FunsPart023 use atom_parenthesized
+from ml.SeedbedPython.FunsPart024 use atom_bracketed, parse-tuple, parse-group, parse-genexp, parse-list, parse-listcomp,
+    atom_braced, parse-dict, parse-set, parse-dictcomp, parse-setcomp,
+    parse_sequence_pattern, bracket_sequence, parenthesized_sequence, parse-atom
+from ml.SeedbedPython.Types use TokenKind-lpar-con as par, TokenKind-lsqb-con as sqb, TokenKind-lbrace-con as brace
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Atom use Paths, parse_given, first, round_given
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
+use Rattle.seedbed_python.specs.Comprehension as comp
+use Rattle.seedbed_python.specs.DictDisplay as dictionary
+from Rattle.seedbed_python.specs.DisplayRules use parse_tuple_plan, parse_list_plan, parse_set_plan, bracket_sequence_plan,
+    parenthesized_sequence_plan
+from Rattle.seedbed_python.specs.EdgeRules use parse_group-plan
+from Rattle.seedbed_python.specs.ExpressionEntry use inputs
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.StringEntry use Active
+from Rattle.seedbed_python.specs.TokenChoice use choose
+from RattleGenerated.Prelude use List, inl, inr
+from std.Path use refl, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+mod _ (k : model.TokenKind) (g : Node) where
+  abbrev test : Rule
+  test src s p d = choose (state_code step_code) s p k (g.0 src s p d) (miss s)
+
+  abbrev Enabled : Domain
+  Enabled xs old i d = Has old.tokens i (project.token-TokenKind k) → g.1 xs old i d
+
+  abbrev Branch : Evidence
+  Branch xs old new i d r = Cases old new i (project.token-TokenKind k) r (g.2 xs old new i d r)
+
+  pub run : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Branch xs old new i d r → Claim word_code project.tree-NodeId test Enabled xs old new i d r
+  run xs old new i d r h ready src s p b bytes same pos budget =
+      let token = project.token-TokenKind k in
+      select old new i token r (Has old.tokens i token × g.2 xs old new i d r)
+          (elim h [ | inl a ↦ inl (a.0, a) | inr a ↦ inr a ]) s p k (g.0 src s p b) same pos refl
+          (λ a _. g.3 xs old new i d r a.1 (ready a.0) src s p b bytes same pos budget)
+
+  abbrev pub guard : Node
+  guard = (test, Enabled, Branch, run)
+
+abbrev fallback : (Domain × Domain → Node) → Domain
+fallback g xs old i d = (n : ℕ) × (g (inputs n)).1 xs old i d
+
+abbrev pub parens : Node
+parens = guard par (alt word_code project.tree-NodeId parse-tuple parse_tuple_plan.1
+    (alt word_code project.tree-NodeId parse-group parse_group-plan.1
+        (leaf word_code project.tree-NodeId parse-genexp (fallback comp.generator))))
+
+abbrev pub brackets : Node
+brackets = guard sqb (alt word_code project.tree-NodeId parse-list parse_list_plan.1
+    (leaf word_code project.tree-NodeId parse-listcomp (fallback comp.list)))
+
+abbrev pub braces : Node
+braces = guard brace (alt word_code project.tree-NodeId parse-dict (fallback (λ P. dictionary.plan P.0))
+    (alt word_code project.tree-NodeId parse-set parse_set_plan.1
+    (alt word_code project.tree-NodeId parse-dictcomp (fallback comp.dict)
+        (leaf word_code project.tree-NodeId parse-setcomp (fallback comp.set)))))
+
+abbrev pub sequence : Domain → Node
+sequence C = depth word_code project.tree-NodeId
+    (alt word_code project.tree-NodeId bracket_sequence (bracket_sequence_plan C).1
+        (leaf word_code project.tree-NodeId parenthesized_sequence (parenthesized_sequence_plan C).1))
+
+abbrev pub Parens : Evidence
+Parens = Claim word_code project.tree-NodeId atom_parenthesized parens.1
+
+abbrev pub Brackets : Evidence
+Brackets = Claim word_code project.tree-NodeId atom_bracketed brackets.1
+
+abbrev pub Braces : Evidence
+Braces = Claim word_code project.tree-NodeId atom_braced braces.1
+
+abbrev pub Sequence : Domain → Evidence
+Sequence C = Claim word_code project.tree-NodeId parse_sequence_pattern (sequence C).1
+
+pub choose_parens : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    parens.2 xs old new i d r → Parens xs old new i d r
+choose_parens = prove word_code project.tree-NodeId atom_parenthesized parens
+    (λ j src s p b. atom_parenthesized-eq_def src s p b j)
+
+pub choose_brackets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    brackets.2 xs old new i d r → Brackets xs old new i d r
+choose_brackets = prove word_code project.tree-NodeId atom_bracketed brackets
+    (λ j src s p b. atom_bracketed-eq_def src s p b j)
+
+pub choose_braces : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    braces.2 xs old new i d r → Braces xs old new i d r
+choose_braces = prove word_code project.tree-NodeId atom_braced braces
+    (λ j src s p b. atom_braced-eq_def src s p b j)
+
+pub choose_sequence : (C : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (sequence C).2 xs old new i d r → Sequence C xs old new i d r
+choose_sequence C = prove word_code project.tree-NodeId parse_sequence_pattern (sequence C)
+    (λ j src s p b. parse_sequence_pattern-eq_def src s p b j)
+
+abbrev pub Allowed : Domain
+Allowed xs old i d = (n : ℕ) → n + 1 ≡ d → Active xs old i n ×
+    ((mid : Parser) → mid.tokens ≡ old.tokens → parens.1 xs mid i n) ×
+    ((mid : Parser) → mid.tokens ≡ old.tokens → brackets.1 xs mid i n) ×
+    ((mid : Parser) → mid.tokens ≡ old.tokens → braces.1 xs mid i n)
+
+abbrev pub Atom : Evidence
+Atom = Claim word_code project.tree-NodeId parse-atom Allowed
+
+pub display_atom : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Allowed xs old i d → Paths xs old new i d r) → Atom xs old new i d r
+display_atom = parse_given Allowed
+
+abbrev pub Round : List ℕ → Parser → Parser → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
+Round xs old new i d name r = name ≡ rt.parser-Memoized.Primary → Allowed xs old i d → Exact first xs old new i d r
+
+pub display_round : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) →
+    (name ≡ rt.parser-Memoized.Primary → Atom xs old new i d r) → Round xs old new i d name r
+display_round = round_given Allowed

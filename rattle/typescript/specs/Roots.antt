@@ -1,0 +1,46 @@
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from RattleGenerated.Prelude use ℕ, length, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Grammar use mark, last, Span
+
+abbrev pub Jsx : ℕ → Type 0
+Jsx k = (285 ≤ k × k ≤ 286) ⊎ (k ≡ 289)
+
+abbrev pub Literal : ℕ → Type 0
+Literal k =
+    (9 ≤ k × k ≤ 11) ⊎ (k ≡ 15) ⊎ (k ≡ 81) ⊎
+    (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 108) ⊎ (k ≡ 110) ⊎ (k ≡ 112)
+
+abbrev pub Primary : ℕ → Type 0
+Primary k =
+    Literal k ⊎ (k ≡ 14) ⊎ (k ≡ 80) ⊎ (k ≡ 102) ⊎
+    (210 ≤ k × k ≤ 211) ⊎ (k ≡ 215) ⊎ (218 ≤ k × k ≤ 219) ⊎
+    (k ≡ 229) ⊎ (k ≡ 232) ⊎ (k ≡ 237)
+
+abbrev pub Left : ℕ → Type 0
+Left k = Primary k ⊎ (212 ≤ k × k ≤ 214) ⊎ (k ≡ 216) ⊎ (k ≡ 234) ⊎ (k ≡ 236)
+
+abbrev pub Unary : ℕ → Type 0
+Unary k = Left k ⊎ Jsx k ⊎ (k ≡ 217) ⊎ (221 ≤ k × k ≤ 226)
+
+abbrev pub Binary : ℕ → Type 0
+Binary k = Unary k ⊎ (k ≡ 227) ⊎ (k ≡ 235) ⊎ (k ≡ 239)
+
+abbrev pub Expression : ℕ → Type 0
+Expression k = Binary k ⊎ (k ≡ 220) ⊎ (k ≡ 228) ⊎ (k ≡ 230)
+
+abbrev pub Builds : (ℕ → Type 0) → Parser → Parser → Type 0
+Builds category a b =
+    length a.nodes < length b.nodes × Span (mark a) b × category (last b).kind
+
+abbrev pub LeadAt : ℕ → ℕ → Type 0
+LeadAt k r =
+    (Literal k → r ≡ k) × (k ≡ 19 → r ≡ 211) × (k ≡ 21 → r ≡ 218) ×
+    (k ≡ 23 → r ≡ 210) × ¬ (k ≡ 30) ×
+    ((k ≡ 44) ⊎ (k ≡ 69) → r ≡ 14) × (k ≡ 16 → r ≡ 229) ×
+    ((k ≡ 60) ⊎ (k ≡ 86) → r ≡ 232) × (k ≡ 100 → r ≡ 219) ×
+    (k ≡ 102 → (r ≡ 102) ⊎ (r ≡ 237)) × (k ≡ 105 → (r ≡ 215) ⊎ (r ≡ 237)) ×
+    (k ≡ 134 → (r ≡ 80) ⊎ (r ≡ 219)) ×
+    ((k ≡ 80) ⊎ (119 ≤ k × k ≤ 166 × ¬ (k ≡ 134)) → r ≡ 80)
+
+abbrev pub Lead : Parser → Parser → Type 0
+Lead a b = LeadAt a.token.kind (last b).kind

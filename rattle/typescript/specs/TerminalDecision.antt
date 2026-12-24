@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, eqb, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Semicolon, issue
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub next : Parser → Parser
+next a = (skip a).0
+
+pub advance : {a b : Parser} → (Skip a b ↔ b ≡ next a)
+advance {a} {b} =
+    (λ h. grind only ((skip a).2 b h), λ eq. rw eq (skip a).1)
+
+abbrev pub Optional : ℕ → Parser → Parser → Bool → Type 0
+Optional k a b answer =
+    (a.token.kind ≡ k → b ≡ next a × answer ≡ true) ×
+    (¬ (a.token.kind ≡ k) → b ≡ a × answer ≡ false)
+
+pub optional : {k : ℕ} {a b : Parser} {answer : Bool} →
+    (answer ≡ eqb a.token.kind k × (answer ≡ false → b ≡ a) × (answer ≡ true → Skip a b)
+        ↔ Optional k a b answer)
+optional {k} {a} {b} {answer = true} = grind only (advance {a = a} {b = b})
+optional {k} {a} {b} {answer = false} = grind only (advance {a = a} {b = b})
+
+pub choose : (k : ℕ) (a : Parser) → (b : Parser) × (answer : Bool) × Optional k a b answer ×
+    ((c : Parser) (other : Bool) → Optional k a c other → b ≡ c × answer ≡ other)
+choose k a =
+    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+    elim cases [
+      | inl matched ↦ (next a, true, grind only (matched), λ _ _ other. grind only (other.0 matched))
+      | inr absent ↦ (a, false, grind only (absent), λ _ _ other. grind only (other.1 absent))
+    ]
+
+abbrev pub Required : Type 0 → Type 0 → Parser → Parser → Step → Type 0
+Required explicit implicit a b r =
+    (explicit → b ≡ next a × r ≡ Ok tt) ×
+    (¬ explicit → implicit → b ≡ a × r ≡ Ok tt) ×
+    (¬ explicit → ¬ implicit → b ≡ a × r ≡ Err (issue a.token ts.expectedError))
+
+abbrev pub Expected : ℕ → Parser → Parser → Step → Type 0
+Expected k a = Required (a.token.kind ≡ k) ⊥ a
+
+abbrev pub Finish : Parser → Parser → Step → Type 0
+Finish a = Required (ts.ExplicitSemicolon a.token.kind) (ts.CanInsert a.token.kind a.line) a
+
+pub expect : {k : ℕ} {a b : Parser} {r : Step} → (Expect k a b r ↔ Expected k a b r)
+expect {a = a} {b} {r = Ok _} = grind only (advance {a = a} {b = b})
+expect {r = Err _} = grind
+
+pub semi : {a b : Parser} {r : Step} → (Semicolon a b r ↔ Finish a b r)
+semi {a} {b} {r = Ok _} = grind only (advance {a = a} {b = b})
+semi {r = Err _} = grind
+
+abbrev pub Exact : (Parser → Step → Type 0) → Parser → Step → Type 0
+Exact f b r = f b r × ((c : Parser) (s : Step) → f c s → b ≡ c × r ≡ s)
+
+total : {take insert : Type 0} (a : Parser) → take ⊎ ¬ take → insert ⊎ ¬ insert →
+    (b : Parser) × (r : Step) × Exact (Required take insert a) b r
+total a (inl matched) _ = (next a, Ok tt, (grind only (matched), λ _ _ d. grind only (d.0 matched)))
+total a (inr absent) (inl implicit) = (a, Ok tt, (grind only (absent, implicit), λ _ _ d. grind only (d.1 absent implicit)))
+total a (inr absent) (inr missing) =
+    (a, Err (issue a.token ts.expectedError), (grind only (absent, missing), λ _ _ d. grind only (d.2 absent missing)))
+
+pub expected : (k : ℕ) (a : Parser) → (b : Parser) × (r : Step) × Exact (Expected k a) b r
+expected k a = total a (grind) (inr (λ h. h))
+
+pub finish : (a : Parser) → (b : Parser) × (r : Step) × Exact (Finish a) b r
+finish a = total a (grind) (grind)

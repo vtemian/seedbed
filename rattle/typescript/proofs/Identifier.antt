@@ -1,0 +1,270 @@
+from RattleGenerated.Prelude use ThisTarget, ◌≡◌, ◌+◌
+mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.ConstructorText as ctor
+use Rattle.seedbed_typescript.specs.Identifier as rule
+use Rattle.seedbed_typescript.specs.NameProof as names
+use Rattle.seedbed_typescript.specs.Utf8 as utf8
+use Rattle.seedbed_typescript.specs.Escapes as escapes
+use Rattle.seedbed_typescript.specs.Spelling as spelling
+from Rattle.seedbed_typescript.specs.Spelling use text
+use Rattle.seedbed_typescript.specs.Quoted as quoted
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
+
+from RattleGenerated.Prelude use Bool, List, true, ◌↔◌, cond, inl, inr, [], ◌∷◌, ◌&&◌
+from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
+from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌
+from native.Bool use leb
+from native.List use get_elem?
+from std.Option use some
+from std.Path use refl
+
+pub name-decode-returns-then-b-le127-clause-decoded :
+    needs.name-decode-returns-then-b-le127-clause-decoded-goal
+name-decode-returns-then-b-le127-clause-decoded known =
+    utf8.exact (rule.ascii (grind) (grind))
+
+pub name-decode-returns-else-b-ge240-clause-decoded :
+    needs.name-decode-returns-else-b-ge240-clause-decoded-goal
+name-decode-returns-else-b-ge240-clause-decoded known =
+    utf8.exact (rule.invalid (grind) (grind))
+
+pub name-decode-returns-then-sub-width-clause-decoded :
+    needs.name-decode-returns-then-sub-width-clause-decoded-goal
+name-decode-returns-then-sub-width-clause-decoded known =
+    utf8.exact (rule.short {w = known.after-if-b-ge0.value-field-0} {min = known.after-if-b-ge0.value-field-2}
+        {v = known.after-if-b-ge0.value-field-1} (grind) (grind))
+
+pub name-decode-loop-j-init :
+    needs.name-decode-loop-j-init-goal
+name-decode-loop-j-init known =
+    (grind, grind, grind, grind, grind, rule.first (grind) (grind))
+
+pub name-decode-returns-then-not-matches-clause-decoded :
+    needs.name-decode-returns-then-not-matches-clause-decoded-goal
+name-decode-returns-then-not-matches-clause-decoded known =
+    utf8.exact (rule.broken known.loop-j.invariant.5 (grind) (grind with_elements))
+
+pub name-decode-loop-j-preserved :
+    needs.name-decode-loop-j-preserved-goal
+name-decode-loop-j-preserved known =
+    let step : known.j.result ≡ known.loop-j.j + 1 = grind in
+    (grind, grind, grind, grind, grind,
+     rw step (rule.next known.loop-j.invariant.5 (grind) (grind with_elements) (grind with_elements)))
+
+pub name-decode-returns-then-matches-clause-decoded :
+    needs.name-decode-returns-then-matches-clause-decoded-goal
+name-decode-returns-then-matches-clause-decoded known =
+    utf8.exact (rule.overlong-or-invalid {w = known.after-if-b-ge0.value-field-0} {min = known.after-if-b-ge0.value-field-2}
+        {v = known.loop-j.value} (grind) (grind))
+
+pub name-decode-returns-clause-decoded :
+    needs.name-decode-returns-clause-decoded-goal
+name-decode-returns-clause-decoded known =
+    utf8.exact (rule.scalar {min = known.after-if-b-ge0.value-field-2} (grind) (grind))
+
+abbrev rising : ℕ × ℕ → List (ℕ × ℕ) → Bool
+rising _ [] = true
+rising x (y ∷ ys) = leb x.0 y.0 && leb x.1 y.1 && rising y ys
+
+above : (x : ℕ × ℕ) (xs : List (ℕ × ℕ)) (j : ℕ) (v : ℕ × ℕ) →
+    rising x xs ≡ true → get_elem? xs j ≡ some v → x.0 ≤ v.0 × x.1 ≤ v.1
+above x [] j v asc lookup = grind
+above x (y ∷ ys) zero v asc lookup = grind
+above x (y ∷ ys) (suc j) v asc lookup =
+    let next = above y ys j v (grind) lookup in grind
+
+sorted : (x : ℕ × ℕ) (xs : List (ℕ × ℕ)) → rising x xs ≡ true → rule.Sorted xs
+sorted x [] asc i j u v left right le = grind
+sorted x (y ∷ ys) asc zero zero u v left right le = grind
+sorted x (y ∷ ys) asc zero (suc j) u v h lookup _ =
+    let next = above y ys j v (grind) lookup in grind
+sorted x (y ∷ ys) asc (suc i) zero u v left right le = grind
+sorted x (y ∷ ys) asc (suc i) (suc j) u v left right le =
+    sorted y ys (grind) i j u v left right (grind)
+
+starts : rule.Sorted unicode-START
+unfolding unicode-START
+starts = sorted (0, 0) unicode-START refl
+
+parts : rule.Sorted unicode-PART
+unfolding unicode-PART
+parts = sorted (0, 0) unicode-PART refl
+
+pub name-allowed-returns-clause-classified :
+    needs.name-allowed-returns-clause-classified-goal
+unfolding unicode-START unicode-PART
+name-allowed-returns-clause-classified known =
+    (grind, λ high. elim known.if-first-2.branch [
+       | inl way ↦ rw way.if-first-2.is (rw way.value-is (way.contains.ensures.value starts))
+       | inr way ↦ rw way.if-first-2.is (rw way.value-is (way.contains-else-first.ensures.value parts))
+    ])
+
+pub parser-context-suffix-loop-i-init :
+    needs.parser-context-suffix-loop-i-init-goal
+parser-context-suffix-loop-i-init known =
+    (grind, grind, rule.begin)
+
+pub parser-context-suffix-loop-i-preserved :
+    needs.parser-context-suffix-loop-i-preserved-goal
+parser-context-suffix-loop-i-preserved known =
+    (grind, grind, rw known.i.is
+        (rule.extend known.loop-i.invariant.2 (grind) known.decode-c.ensures.decoded.0 (grind)))
+
+pub name-escaped-returns-then-byte_at-ne117-clause-trace :
+    needs.name-escaped-returns-then-byte_at-ne117-clause-trace-goal
+name-escaped-returns-then-byte_at-ne117-clause-trace known =
+    escapes.exact (rule.other (grind))
+
+pub name-escaped-loop-j-init :
+    needs.name-escaped-loop-j-init-goal
+name-escaped-loop-j-init known =
+    let start : known.j.result ≡ cond known.braces.result (known.args.i + 3) (known.args.i + 2) = grind in
+    (grind, grind, grind, grind with_elements, grind, grind, rw start quoted.zero)
+
+pub name-escaped-returns-then-c-gt1114111-clause-trace :
+    needs.name-escaped-returns-then-c-gt1114111-clause-trace-goal
+name-escaped-returns-then-c-gt1114111-clause-trace known =
+    escapes.exact (rule.overflow {d = known.digit-digit.result} known.loop-j.invariant
+        (grind) (grind) (grind with_elements) (grind) (grind))
+
+pub name-escaped-loop-j-preserved :
+    needs.name-escaped-loop-j-preserved-goal
+name-escaped-loop-j-preserved known =
+    (grind, grind, grind, grind, grind, grind, rw known.j-2.is
+        (quoted.append {d = known.digit-digit.result} known.loop-j.invariant.6
+            (grind) (grind with_elements) (grind) (grind) (grind)))
+
+pub name-escaped-returns-then-j-add-clause-trace :
+    needs.name-escaped-returns-then-j-add-clause-trace-goal
+name-escaped-returns-then-j-add-clause-trace known =
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
+
+pub name-escaped-returns-then-not-braces-clause-trace :
+    needs.name-escaped-returns-then-not-braces-clause-trace-goal
+name-escaped-returns-then-not-braces-clause-trace known =
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
+
+pub name-escaped-returns-then-j-add-2-clause-trace :
+    needs.name-escaped-returns-then-j-add-2-clause-trace-goal
+name-escaped-returns-then-j-add-2-clause-trace known =
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
+
+pub name-escaped-returns-then-j-len-clause-trace :
+    needs.name-escaped-returns-then-j-len-clause-trace-goal
+name-escaped-returns-then-j-len-clause-trace known =
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
+
+pub name-escaped-returns-then-s-ne125-clause-trace :
+    needs.name-escaped-returns-then-s-ne125-clause-trace-goal
+name-escaped-returns-then-s-ne125-clause-trace known =
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
+
+pub name-escaped-returns-clause-trace :
+    needs.name-escaped-returns-clause-trace-goal
+name-escaped-returns-clause-trace known =
+    escapes.exact (rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements))
+
+pub name-name-loop-i-init :
+    needs.name-name-loop-i-init-goal
+name-name-loop-i-init known =
+    (grind, grind, rule.empty-name, grind)
+
+pub name-name-prove :
+    needs.name-name-prove-goal
+name-name-prove known =
+    rule.letter {i = known.loop-i.i} {code = known.loop-i.code} {offset = known.loop-i.offset}
+        {c = known.if-s-eq92.value-field-0} {w = known.if-s-eq92.value-field-1}
+        {issue = known.if-s-eq92.value-field-2}
+        known.loop-i.invariant.2 (grind) (grind with_elements) (grind) (grind) (grind) (grind) (grind) (grind with_elements)
+
+pub name-name-returns-clause-trace :
+    needs.name-name-returns-clause-trace-goal
+name-name-returns-clause-trace known =
+    names.exact (grind, inr (known.after-loop-i.escape, grind with_elements, grind with_elements,
+        grind with_elements, grind with_elements))
+
+marked : {s : List ℕ} {start stop k : ℕ} {b : Bool} → (w : rule.Word s start stop k) →
+    ((b ≡ true) ↔ spelling.IsMeta (text w)) →
+    spelling.Exact s start stop k × ((b ≡ true) ↔ spelling.Meta s start stop)
+marked w hit = (spelling.exact w, (λ h. (spelling.meta w).0 (hit.0 h), λ h. hit.1 ((spelling.meta w).1 h)))
+
+pub name-word-loop-i-init :
+    needs.name-word-loop-i-init-goal
+name-word-loop-i-init known =
+    (grind, grind, (rw known.new-bytes.ensures.value rule.initial, grind))
+
+pub name-word-returns-then-add-end-clause-spelling :
+    needs.name-word-returns-then-add-end-clause-spelling-goal
+unfolding text
+name-word-returns-then-add-end-clause-spelling known =
+    marked (rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
+        known.escaped-c.ensures.trace.0 (grind)) (grind)
+
+pub name-word-returns-else-try_from-clause-spelling :
+    needs.name-word-returns-else-try_from-clause-spelling-goal
+unfolding text
+name-word-returns-else-try_from-clause-spelling known =
+    marked (rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
+        known.escaped-c.ensures.trace.0 (grind)) (grind)
+
+pub name-word-returns-then-add-ge12-clause-spelling :
+    needs.name-word-returns-then-add-ge12-clause-spelling-goal
+unfolding text
+name-word-returns-then-add-ge12-clause-spelling known =
+    marked (rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
+        known.escaped-c.ensures.trace.0 (grind)) (grind)
+
+pub name-word-loop-i-preserved-2 :
+    needs.name-word-loop-i-preserved-2-goal
+name-word-loop-i-preserved-2 known =
+    let appended = equal_appends known.extend_from_slice.ensures.value in
+    let step = rule.commit known.loop-i.invariant.2.0 known.loop-i.invariant.2.1
+        (grind with_elements) known.escaped-c.ensures.trace.0 (grind) (grind) (grind) (grind with_elements) in
+    (grind, grind with_elements, (grind with_elements, grind))
+
+pub name-word-returns-then-add-gt12-clause-spelling :
+    needs.name-word-returns-then-add-gt12-clause-spelling-goal
+unfolding text
+name-word-returns-then-add-gt12-clause-spelling known =
+    marked (rule.long {run = known.loop-i.run} {bytes = known.loop-i.bytes} (grind) (grind)) (grind)
+
+pub name-word-returns-clause-spelling :
+    needs.name-word-returns-clause-spelling-goal
+unfolding text
+name-word-returns-clause-spelling known =
+    let appended = equal_appends known.extend_from_slice-2.ensures.value in
+    marked (rule.cooked {run = known.loop-i.run} {bytes = known.loop-i.bytes} (grind) (grind) (grind with_elements))
+        (grind with_elements)
+
+pub name-name-returns-then-first-i-clause-trace :
+    needs.name-name-returns-then-first-i-clause-trace-goal
+name-name-returns-then-first-i-clause-trace known =
+    names.exact (grind with_elements)
+
+pub name-constructor_text-returns-then-width-sub-clause-spelling :
+    needs.name-constructor_text-returns-then-width-sub-clause-spelling-goal
+name-constructor_text-returns-then-width-sub-clause-spelling known =
+    let step = ctor.consume {n = known.loop-i.n} known.loop-i-test.is known.constructor_letter-c.ensures.decoded (grind) in
+    (grind, λ h. absurd (grind only (ctor.bound (step.0 (known.loop-i.invariant.2.0 h)).1, known.if-width-sub.is)))
+
+pub name-constructor_text-returns-then-c-from-clause-spelling :
+    needs.name-constructor_text-returns-then-c-from-clause-spelling-goal
+name-constructor_text-returns-then-c-from-clause-spelling known =
+    let step = ctor.consume {n = known.loop-i.n} known.loop-i-test.is known.constructor_letter-c.ensures.decoded (grind) in
+    (grind, λ h.
+        let ok = (step.0 (known.loop-i.invariant.2.0 h)).0 in
+        absurd (grind))
+
+pub name-constructor_text-loop-i-preserved :
+    needs.name-constructor_text-loop-i-preserved-goal
+name-constructor_text-loop-i-preserved known =
+    let step = ctor.consume {n = known.loop-i.n} known.loop-i-test.is known.constructor_letter-c.ensures.decoded (grind) in
+    (grind, grind, grind)
+
+pub name-constructor_text-returns-clause-spelling :
+    needs.name-constructor_text-returns-clause-spelling-goal
+name-constructor_text-returns-clause-spelling known =
+    (λ h. known.loop-i.invariant.2.1 (ctor.finish (grind) (grind)),
+     λ h. grind only ((ctor.finished known.loop-i-test.is (known.loop-i.invariant.2.0 h)).1))

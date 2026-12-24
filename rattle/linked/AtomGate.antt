@@ -1,0 +1,106 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Proofs.Parser.TotalA use atom_parenthesized-eq_def, atom_bracketed-eq_def, atom_braced-eq_def
+from ml.SeedbedPython.FunsPart023 use atom_parenthesized
+from ml.SeedbedPython.FunsPart024 use atom_bracketed, atom_braced, parse-tuple, parse-group,
+    parse-genexp, parse-list, parse-listcomp, parse-dict, parse-set, parse-dictcomp, parse-setcomp
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
+from Rattle.seedbed_python.specs.ColdMemo use Ready
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Ordered use Plan, Evidence, alt, leaf, prove
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.StringStart use Ordinary
+from Rattle.seedbed_python.specs.TokenChoice use Seen, choose, chosen, rejected
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+from std.Path use subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+mod _ (k : model.TokenKind) (left right : Plan) where
+  abbrev branch : Rule
+  branch src s p d = choose (state_code step_code) s p k (left.0 src s p d) (right.0 src s p d)
+
+  abbrev Cases : Evidence
+  Cases xs old new i d r =
+      (Has old.tokens i (project.token-TokenKind k) × left.1 xs old new i d r) ⊎
+      ((¬ Has old.tokens i (project.token-TokenKind k)) × right.1 xs old new i d r)
+
+  pub by_token : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Cases xs old new i d r → Exact branch xs old new i d r
+  by_token xs old new i d r h src s p b bytes same pos budget =
+      let c = state_code step_code in
+      let test : Has old.tokens i (project.token-TokenKind k) ≡ Seen s p k =
+          λ j. Has (same j).tokens (pos j) (project.token-TokenKind k) in
+      let x = left.0 src s p b in
+      let y = right.0 src s p b in
+      elim h [
+        | inl a ↦
+            let t = left.2 xs old new i d r a.1 src s p b bytes same pos budget in
+            (t.0, chosen c s p k x y (subst (λ P. P) test a.0) ∙ t.1, t.2)
+        | inr a ↦
+            let t = right.2 xs old new i d r a.1 src s p b bytes same pos budget in
+            (t.0, rejected c s p k x y (λ seen. a.0 (subst (λ P. P) (sym test) seen)) ∙ t.1, t.2)
+      ]
+
+  abbrev pub token : Plan
+  token = (branch, Cases, by_token)
+
+abbrev pub stop : Plan
+stop = (λ src s p d. miss s, λ xs old new i d r. Miss old new r,
+    λ xs old new i d r h src s p b bytes same pos budget. absent s new r (h.0, h.1 ∙ same))
+
+abbrev pub Start : Parser → ℕ → Type 0
+Start s i = Has s.tokens i rt.token-TokenKind.String ⊎ Has s.tokens i rt.token-TokenKind.FstringStart ⊎
+    Has s.tokens i rt.token-TokenKind.TstringStart
+
+abbrev pub Clear : Parser → ℕ → Type 0
+Clear old i = (¬ Has old.tokens i rt.String) × (¬ Has old.tokens i rt.FstringStart)
+
+abbrev pub Alone : Parser → ℕ → Type 0
+Alone old i = Has old.tokens i rt.String × Clear old (i + 1)
+
+abbrev pub Supported : Parser → ℕ → ℕ → Type 0
+Supported s i d = Start s i → Ready s i d model.Memoized-strings-con ⊎
+    Alone s i ⊎ (Ordinary s i × (¬ Has s.tokens i rt.TstringStart))
+
+mod _ (k : model.TokenKind) (f : Rule) where
+  abbrev Away : Parser → ℕ → Type 0
+  Away s i = ¬ Has s.tokens i (project.token-TokenKind k)
+
+  abbrev pub Skip : Evidence
+  Skip xs old new i d r = Away old i → Exact f xs old new i d r
+
+  pub skip : (g : Plan) → f ≡ (token k g stop).0 →
+      (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (Away old i → Miss old new r) → Skip xs old new i d r
+  skip g eq xs old new i d r h away = prove f (token k g stop) eq xs old new i d r (inr (away, h away))
+
+abbrev pub Parens : Evidence
+Parens = Skip model.TokenKind-lpar-con atom_parenthesized
+
+abbrev pub Brackets : Evidence
+Brackets = Skip model.TokenKind-lsqb-con atom_bracketed
+
+abbrev pub Braces : Evidence
+Braces = Skip model.TokenKind-lbrace-con atom_braced
+
+pub parens_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((¬ Has old.tokens i rt.token-TokenKind.Lpar) → Miss old new r) → Parens xs old new i d r
+parens_model = skip model.TokenKind-lpar-con atom_parenthesized (alt parse-tuple (alt parse-group (leaf parse-genexp)))
+    (λ j src s p b. atom_parenthesized-eq_def src s p b j)
+
+pub brackets_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((¬ Has old.tokens i rt.token-TokenKind.Lsqb) → Miss old new r) → Brackets xs old new i d r
+brackets_model = skip model.TokenKind-lsqb-con atom_bracketed (alt parse-list (leaf parse-listcomp))
+    (λ j src s p b. atom_bracketed-eq_def src s p b j)
+
+pub braces_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((¬ Has old.tokens i rt.token-TokenKind.Lbrace) → Miss old new r) → Braces xs old new i d r
+braces_model = skip model.TokenKind-lbrace-con atom_braced
+    (alt parse-dict (alt parse-set (alt parse-dictcomp (leaf parse-setcomp))))
+    (λ j src s p b. atom_braced-eq_def src s p b j)

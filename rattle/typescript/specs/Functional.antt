@@ -1,0 +1,2 @@
+pub from Rattle.seedbed_typescript.specs.FunctionalAt 256 use Rule, Property, Linked, Fixed, fold, jump-step, JumpAgreement
+pub from Rattle.seedbed_typescript.specs.FunctionalAt 256 use jump-agrees, Conflict, OperandConflict, jump-conflict

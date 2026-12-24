@@ -1,0 +1,100 @@
+from Prim.Native.Nat use zero, suc
+from ml.Aeneas.Std.Scalar.Core use UScalar-val, UScalarTy-Usize-con
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Init.Prelude use List as LeanList, List-cons-con, List-nil-con
+from ml.NativeAscii use NativeAscii-byte_at, Reads, read_byte, read_nil, read_head, read_tail, source_bytes
+from native.List use get_or
+from std.List use List, [], ◌∷◌
+from Prim.Native.Nat use ℕ, ◌≤◌
+from ml.Aeneas.Std.Primitives use Result
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalarTy-U8-con
+from ml.Base.Data use Bool-coded
+from ml.Base.Explicit use ≡ᵖ_intro
+from ml.Base.Nat use Nat-ble
+from ml.Base.NatLaws use Nat-ble_native, Nat-beq_native
+from ml.Init.Prelude use Bool-and, Bool-or
+from ml.NativeAscii use Agrees, alphabetic, digit, line_end, name_continue, name_start, within
+from ml.SeedbedPython.Funs use is_digit, is_line_end, is_name_continue, is_name_start
+from native.Bool use eqb, leb, leb-eq-true_iff
+from std.Bool use Bool, true, false, ◌&&◌, ◌||◌
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Matches : (UScalar UScalarTy-U8-con → Result Bool ⦃cα = Bool-coded⦄) → ℕ → Bool → Type 0
+Matches op n v =
+    (h : Nat-ble n 255 ≡ true) × Agrees op n (≡ᵖ_intro Bool (Nat-ble n 255) true h) v
+
+abbrev pub Digit : ℕ → Bool → Type 0
+Digit = Matches is_digit
+abbrev pub LineEnd : ℕ → Bool → Type 0
+LineEnd = Matches is_line_end
+abbrev pub NameStart : ℕ → Bool → Type 0
+NameStart = Matches is_name_start
+abbrev pub NameContinue : ℕ → Bool → Type 0
+NameContinue = Matches is_name_continue
+
+pub bound : (n : ℕ) → n ≤ 255 → Nat-ble n 255 ≡ true
+bound n h = Nat-ble_native n 255 ∙ (leb-eq-true_iff n 255).1 h
+
+or_same : (x y : Bool) → (x || y) ≡ Bool-or x y
+or_same true y = refl
+or_same false y = refl
+
+pub and_same : (x y : Bool) → (x && y) ≡ Bool-and x y
+and_same true y = refl
+and_same false y = refl
+
+pub or_path : {x y a b : Bool} → x ≡ a → y ≡ b → (x || y) ≡ Bool-or a b
+or_path {x} {y} f g = or_same x y ∙ λ i. Bool-or (f i) (g i)
+
+abbrev between : ℕ → ℕ → ℕ → Bool
+between lo hi n = leb lo n && leb n hi
+
+abbrev letter : ℕ → Bool
+letter n = between 97 122 n || between 65 90 n
+
+pub within_path : (lo hi n : ℕ) → between lo hi n ≡ within lo hi n
+within_path lo hi n = and_same (leb lo n) (leb n hi) ∙
+    sym (λ i. Bool-and (Nat-ble_native lo n i) (Nat-ble_native n hi i))
+
+letter_path : (n : ℕ) → letter n ≡ alphabetic n
+letter_path n = or_path (within_path 97 122 n) (within_path 65 90 n)
+
+pub digit_model : (n : ℕ) (v : Bool) → n ≤ 255 → v ≡ between 48 57 n → Digit n v
+digit_model n v b same =
+    (bound n b, digit n (bound n b) v (same ∙ within_path 48 57 n))
+
+pub line_model : (n : ℕ) (v : Bool) → n ≤ 255 → v ≡ (eqb n 10 || eqb n 13) → LineEnd n v
+line_model n v b same =
+    (bound n b, line_end n (bound n b) v
+      (same ∙ or_path (sym (Nat-beq_native n 10)) (sym (Nat-beq_native n 13))))
+
+pub start_model : (n : ℕ) (v : Bool) → n ≤ 255 → v ≡ (letter n || eqb n 95) → NameStart n v
+start_model n v b same =
+    (bound n b, name_start n (bound n b) v
+      (same ∙ or_path (letter_path n) (sym (Nat-beq_native n 95))))
+
+pub continue_model : (n : ℕ) (v : Bool) → n ≤ 255 →
+    v ≡ ((letter n || between 48 57 n) || eqb n 95) → NameContinue n v
+continue_model n v b same =
+    (bound n b, name_continue n (bound n b) v
+      (same ∙ or_path (or_path (letter_path n) (within_path 48 57 n)) (sym (Nat-beq_native n 95))))
+
+abbrev pub project : LeanList ℕ → List ℕ
+project List-nil-con = []
+project (List-cons-con x xs) = x ∷ project xs
+
+pub project_read : (xs : LeanList ℕ) (i : ℕ) → get_or (project xs) i 0 ≡ read_byte xs i
+project_read List-nil-con i = sym (read_nil i)
+project_read (List-cons-con x xs) zero = sym (read_head x xs)
+project_read (List-cons-con x xs) (suc i) = project_read xs i ∙ sym (read_tail x xs i)
+
+abbrev pub ByteAt : List ℕ → ℕ → ℕ → Type 0
+ByteAt bytes i v =
+    (source : Slice (UScalar UScalarTy-U8-con)) (pos : UScalar UScalarTy-Usize-con) →
+    bytes ≡ project (source_bytes source) → i ≡ UScalar-val {ty = UScalarTy-Usize-con} pos →
+    Reads source pos v
+
+pub byte_model : (bytes : List ℕ) (i v : ℕ) → v ≡ get_or bytes i 0 → ByteAt bytes i v
+byte_model bytes i v same source pos srcEq posEq =
+    NativeAscii-byte_at source pos v
+      (same ∙ (λ j. get_or (srcEq j) (posEq j) 0) ∙ project_read (source_bytes source) (UScalar-val pos))

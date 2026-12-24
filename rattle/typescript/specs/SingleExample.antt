@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, [], None, Ok, Err, length, inl, inr, refl, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, lexer-Token as Token
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.Grammar use Step, pending
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
+from Rattle.seedbed_typescript.specs.Derivations 256 use Run, statement
+from Rattle.seedbed_typescript.specs.BlockGrammar use Simple, finish, valid-at
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.Tree use File as Valid
+from Rattle.seedbed_typescript.specs.TokenProof use Tokens
+from Rattle.seedbed_typescript.specs.Examples use Agrees, verify
+from Rattle.seedbed_typescript.specs.DepthRoom use budget
+from Rattle.seedbed_typescript.specs.StatementGrammar use At
+from Rattle.seedbed_typescript.specs.LookProof use unique
+from Rattle.seedbed_typescript.specs.File use File, Output, Parse, Prefix, empty, snoc
+
+abbrev pub Initial : List ℕ → Token → Parser → Type 0
+Initial s t a =
+    a.source.now ≡ s × a.token ≡ t × a.depth ≡ 0 × a.end ≡ 0 × a.error ≡ None × a.nodes ≡ [] × doc.Script a
+
+abbrev pub End : List ℕ → List Node → Parser → Type 0
+End s ys b =
+    b.token.kind ≡ 1 × b.token.start ≡ length s × b.token.end ≡ length s ×
+    pending b ≡ None × b.nodes ≡ ys
+
+pub simple : {size : ℕ} {ys : List Node} →
+    Simple size ys → Grows [] ys → Valid (finish size ys) size
+simple spans layout = valid-at {start = 0} (grind) spans layout
+
+abbrev pub Case : List ℕ → Token → List Node → Type 0
+Case s t ys =
+    At s 0 t × ¬ (t.kind ≡ 1) × t.start ≡ 0 × Valid (finish (length s) ys) (length s) ×
+    ((a b : Parser) (r : Step) → Initial s t a → Run (statement true a b r) →
+        r ≡ Ok tt × a.token.start < b.token.start × End s ys b)
+
+item : {s : List ℕ} {t : Token} {ys : List Node} {a b : Parser} {r : Step} →
+    Case s t ys → Initial s t a → Run (statement true (activate a) b r) →
+    r ≡ Ok tt × a.token.start < b.token.start × End s ys b
+item {a = a} {b} {r} d start h = d.4 (activate a) b r start h
+
+prefix : {s : List ℕ} {t : Token} {ys : List Node} {a p : Parser} →
+    Case s t ys → Initial s t a → Prefix a p → (p ≡ a) ⊎ End s ys p
+prefix _ _ empty = inl refl
+prefix d start (snoc {a = p} {b} pre call _) =
+    elim (prefix d start pre) [
+      | inl eq ↦ inr (item {a = p} {b = b} d (rw eq start) call.1).2
+      | inr end ↦ absurd (call.0 end.0)
+    ]
+
+execute : {s : List ℕ} {t : Token} {ys : List Node} {a b : Parser} {r : Step} →
+    Case s t ys → Initial s t a → File a b r →
+    r ≡ Ok tt × b.error ≡ None × b.nodes ≡ finish (length s) ys
+execute {r = Ok _} d start (p, pre, end) =
+    elim (prefix d start pre) [
+      | inl eq ↦ absurd (grind only (eq, start.1, d.1, end.0))
+      | inr stop ↦ grind only (stop, start.1, start.5, d.2, end.2)
+    ]
+execute {a = a} {b} {r = Err e} d start (p, pre, (more, bad)) =
+    let same : p ≡ a = elim (prefix d start pre) [
+      | inl h ↦ h
+      | inr end ↦ absurd (more end.0)
+    ] in
+    elim bad [
+      | inl err ↦
+          let hit = item {a = p} {b = b} {r = Err e} d (rw same start) err in
+          absurd (grind only (hit.0))
+      | inr stuck ↦
+          let hit = item {a = p} {b = b} {r = Ok tt} d (rw same start) stuck.0.1 in
+          absurd (grind only (hit.1, stuck.1))
+    ]
+
+pub raw : {s : List ℕ} {t : Token} {ys : List Node} {tsx : Bool} {out : Output} →
+    Case s t ys → Parse s tsx out → out ≡ Ok (finish (length s) ys)
+raw {s} {t} d (a, b, status, init, steps, report) =
+    let start : Initial s t a = (init.0, (unique init.3 d.0.1).0, init.5, init.4, init.7, init.6, (init.11.1, init.11.2)) in
+    let hit = execute {a = a} {b = b} {r = status} d start steps in
+    grind only (hit, report)
+
+pub accept : {s : List ℕ} {ts : List Token} {out : Output} {t : Token} → (ys : List Node) →
+    budget s ≤ 256 → Tokens s ts → Case s t ys → out ≡ Ok (finish (length s) ys) → Agrees s ts out
+accept {s} ys room tokens d eq =
+    rw eq (verify room tokens (λ _ _ h. raw d h)
+        (λ _ _ check.
+            let final = rw (raw d check.1) at check.2 in
+            final.0 d.3))

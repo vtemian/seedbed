@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use ℕ, Ok, inl, inr, refl, ◌≡◌
+mod ConstraintAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, close, mark
+from Rattle.seedbed_typescript.specs.Goals use unary-expression, precedence
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
+from Rattle.seedbed_typescript.specs.CompilerFields use One
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use ConstraintValue, ConstraintValueCalls, single-value, power-value
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as roots
+use Rattle.seedbed_typescript.specs.UnaryFields cap as unary
+use Rattle.seedbed_typescript.specs.UnaryAgreement cap as prefix
+use Rattle.seedbed_typescript.specs.BinaryFields cap as fields
+use Rattle.seedbed_typescript.specs.BinaryAgreement cap as binary
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (v : View) × One ts.Expression v × binary.Shape a.token.start b.end v × Output a b v
+
+value : {i j : ℕ} {v : View} → unary.Shape i j v → One ts.Expression v
+value {i} {j} d = let e = roots.unary d in (i, j, (e.0, e.1, grind only (e.2), e.3))
+
+pub derive : {a b : Parser} → (d : ConstraintValue a b (Ok tt)) → Children (ConstraintValueCalls d) → Meaning a b
+unfolding join
+derive {a} (single-value {p} _ _ end) next =
+    let d = unary.derive (next (unary-expression (enter a) p (Ok tt)) refl) in
+    rw end (d.0, value d.1, binary.atom (prefix.prove d.1), d.2)
+derive {a} (power-value {p} {q} {x} _ _ op _ end) next =
+    let l = unary.derive (next (unary-expression (enter a) p (Ok tt)) (inl refl)) in
+    let r = fields.derive (next (precedence 11 q x) (inr refl)) in
+    let tag = leaf 43 p q op in
+    let lhs = merge a p q {x = l.0} {y = add nil 43 p.token.start p.token.end nil} l.2 tag in
+    let kids = join (add l.0 43 p.token.start p.token.end nil) r.0 in
+    let out = merge a q x {x = add l.0 43 p.token.start p.token.end nil} {y = r.0} lhs r.2 in
+    let layout = binary.pair {left = l.0} {right = r.0} {k = 43} {x = p.token.start} {y = p.token.end}
+        (value l.1) (grind) (q.token.start, x.end, roots.binary r.1.1) in
+    rw end (add nil 227 a.token.start x.end kids, row (grind),
+        binary.binary (binary.atom (prefix.prove l.1)) (binary.prove r.1.1) layout,
+        finish a x (close (mark a) 227 x) 227 {v = kids} out refl)

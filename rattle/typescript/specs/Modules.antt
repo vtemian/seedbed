@@ -1,0 +1,38 @@
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use InferBound, unbounded, failed-bound, constraint, ambiguous, Infer
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use infer-name, infer-constraint, infer-finish, Operator, OrdinaryType
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use Part, atom, index, inference, callable, function-test, Rule
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use Extension, Postfix, atom-type, suffix-type, Extended, OperandParse
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use operator-limit, operator-error, operator-type, inferred
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use base-error, suffix-error, suffix-stalled, suffix-end
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use Optional, ReferenceStart, NamedPart, parameter, options
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use arguments, assertion, doc-function, NamedRule, NamedSyntax
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ImportArgument, ImportSource, ReferenceSource, ReferenceName
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ReferenceBase, HasArguments, ReferenceTail, Reference
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use import-open, import-type, import-options, import-close
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use reference-name, reference-args, reference-end, ReferenceWord
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use NamedBase
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use AliasHead, local-name, loaded, Alias, no-local, no-equals
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use entity-error, no-paren, load-error, close-error, terminate, Import
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use missing-import, alias, bad-clause, bad-module, imported, ExportHead
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use assigned, global-name, local-list, remote-list, Export
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use missing-export, bad-assignment, bad-namespace, bad-global, bad-list
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use bad-reexport, exported
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use EntityHead, AfterDot, EntityRight, Dot, Qualified, EntityPrefix
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use simple, qualified, Entity, head-error, dot-angle, right-error
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use entity-stalled, entity-end, SpecifierStart, SpecifierTarget
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use BadBinding, Specifier, stray-from, bad-source, missing-as
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use missing-name, bad-binding, specifier, SpecifierPrefix, left-brace
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use another, EndSpecifiers, Specifiers, no-brace, bad-specifier
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use no-progress, right-brace, AliasStart, Internal, Require, External
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use Bindings, listed, missing-keyword, namespace, BindingStart, Bound
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use Clause, default-error, bindings-error, from-keyword, ImportStart
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use ClauseFollower, OrdinaryImport, HasClause, ImportHead, TypeOnly
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use StarAs, StarExport, ExportBindings, named-exports, star-eof
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use star-error, missing-from, reexport, awaiting, ExportValue, ExportAs
+pub from Rattle.seedbed_typescript.specs.ModuleBindings use ExportList, Reexport
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use AttributeName, Item, AttributeKey, Delimiter, Attribute, Prefix
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use first, append, AttributeList, opening, name, colon, value, stalled
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use closing, OptionsKey, OptionsHead, Options, options-open
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use options-key, options-colon, options-list, options-close
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use ModuleSpecifier, WithAttributes, ModuleSource, source-error
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use standalone, attributed

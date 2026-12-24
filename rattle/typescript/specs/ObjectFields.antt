@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod ObjectFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close
+from Rattle.seedbed_typescript.specs.Goals use property, method, property-name, operand, modifiers
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Transitions true use skip, take
+from Rattle.seedbed_typescript.specs.GrowthAt true use Grows, identity, compose
+from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
+from Rattle.seedbed_typescript.specs.MethodGrowth true use children
+from Rattle.seedbed_typescript.specs.PropertyGrowth true use key
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use interval, prefix
+from Rattle.seedbed_typescript.specs.Fields use Output, finish
+from native.List use take-length
+use Rattle.seedbed_typescript.specs.ObjectRules cap as obj
+
+abbrev pub Kind : ℕ → Type 0
+Kind k = (k ≡ 175) ⊎ (k ≡ 178) ⊎ (k ≡ 179) ⊎ (k ≡ 304) ⊎ (k ≡ 305) ⊎ (k ≡ 306)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (k : ℕ) × (kids : View) × Kind k × Builds a b k kids
+
+pub access : {k : ℕ} {p q : Parser} → Accessor 175 p q k → ¬ (k ≡ 175) → (k ≡ 178) ⊎ (k ≡ 179)
+access {k} {p} d ne =
+    let word : (p.token.kind ≡ 139) ⊎ (p.token.kind ≡ 153) = grind only (d.0, ne) in
+    grind only (word, (d.1 word).2, ne)
+
+wrap : (a p b : Parser) (k : ℕ) → Kind k → Grows a p →
+    b.nodes ≡ (close (mark a) k p).nodes → b.end ≡ p.end → Meaning a b
+wrap a p b k kind g rows end =
+    let out : Output a p g.0.1.0 = grind only (interval g.0.1.1 (grind), prefix g.0.0, take-length p.nodes) in
+    (k, g.0.1.0, kind, grind only (rows, end, finish a p (close (mark a) k p) k out refl))
+
+routine : (a p x b : Parser) (k : ℕ) (async gen : Bool) → Kind k → Grows a p →
+    Run (method (mark a) k async gen true false p x (Ok tt)) → obj.Exit a x b (Ok tt) → Meaning a b
+routine a p x b k async gen kind pre (node d next) eq =
+    let v = children {cap = cap} d (λ g n. run (next g n)) in
+    wrap a v.0 b k kind (compose pre v.1) (grind only (eq, v.2)) (grind only (eq, v.2))
+
+pub derive : {a b : Parser} → Run (property a b (Ok tt)) → Meaning a b
+derive {a} {b} (node (obj.spread {p} {x} _ token _ eq) next) =
+    let arg = run (next (operand p x (Ok tt)) refl) in
+    wrap a x b 306 (grind) (compose (skip a p token) arg) (grind only (eq)) (grind only (eq))
+derive {a} {b} (node (obj.accessor {p} {q} {x} {async = async} {k} d ne _ _ eq) next) =
+    let mods = run (next (modifiers false a d.1 (Ok async)) (inl refl)) in
+    let name = run (next (property-name p q (Ok tt)) (inr (inl refl))) in
+    let pre = compose (compose mods (skip d.1 p (d.3.3 ne))) name in
+    let which = access {k = k} {p = d.1} {q = p} d.3 ne in
+    routine a q x b k false false (grind only (which)) pre
+        (next (method (mark a) k false false true false q x (Ok tt)) (inr (inr refl))) eq
+derive {a} {b} (node (obj.method {p} {x} {async = async} {gen} {short} d _ _ eq) next) =
+    let pre = key cap a async gen short p d (λ g h. run (next g (inl h))) in
+    routine a p x b 175 async gen (grind) pre (next (method (mark a) 175 async gen true false p x (Ok tt)) (inr refl)) eq
+derive {a} {b} (node (obj.shorthand {p} {x} d _ init same eq) next) =
+    let pre = key cap a d.0 false true p d.1 (λ g h. run (next g (inl h))) in
+    let cases : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind in
+    let body : Grows p x = elim cases [
+      | inl h ↦
+          let v = init h in
+          compose (take 64 p v.0 v.1) (run (next (operand (record v.0 { no_in = false }) x (Ok tt)) (inr (h, refl))))
+      | inr h ↦ rw (same h).0 identity
+    ] in
+    wrap a x b 305 (grind) (compose pre body) (grind only (eq)) (grind only (eq))
+derive {a} {b} (node (obj.value {p} {q} {x} {short = short} d token _ eq) next) =
+    let pre = key cap a d.0 false short p d.1 (λ g h. run (next g (inl h))) in
+    let body = compose (skip p q token.1) (run (next (operand (record q { no_in = false }) x (Ok tt)) (inr refl))) in
+    wrap a x b 304 (grind) (compose pre body) (grind only (eq)) (grind only (eq))

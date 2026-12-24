@@ -1,0 +1,197 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-len, Vec-push
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalarTy-U32-con
+from ml.Aeneas.Std.Scalar.CoreConvertNum use try_from
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub, U32-sub_spec
+from ml.Aeneas.Std.Slice use Slice-index_usize, Slice-len
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use Prod-coded, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, Andᵖ, ≡ᵖ_elim, ∧ᵖ_left
+from ml.Base.Iter use Coded
+from ml.Base.Nat use Nat-sub
+from ml.Base.NatLaws use ble_of_le, Nat-sub_native
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-Ltᵖ, Nat-dec_lt, Nat-le_of_ble-eq_true, Unit-unit, Option-coded
+from ml.SeedbedPython.FunsPart001 use extra-index-match_1, closed-07836c1086ad as one, closed-4008483fc0ee as first
+use ml.SeedbedPython.FunsPart001 as impl
+use ml.SeedbedPython.FunsPart024 as equations
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use limit, max32, fits, over, cast, conversion, word_code,
+    vector, vector_size, append_eq
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Items use slice, slice_size, item, increment
+from Rattle.seedbed_python.specs.Results use Word, word, Returns, result
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Result, Ok, Err, Some
+from native.Decide use dec_le
+from native.List use length, length-append, take, take-length, get_elem?
+from native.Nat use lt_of_not-le
+from std.List use List, [], ◌∷◌, ◌++◌, append_assoc, append-nil
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Answer : {B N : Type 0} → (ℕ → ℕ → N) → List B → List B → List B → Result N rt.error-ParseError → Type 0
+Answer span old xs new r =
+    (length old + length xs ≤ limit → (r ≡ Ok (span (length old) (length xs))) × (new ≡ old ++ xs)) ×
+    (limit < length old + length xs → (r ≡ Err rt.error-ParseError.TooLarge) ×
+        (new ≡ old ++ take (4294967296 - length old) xs))
+
+abbrev Copied : {B : Type 0} → List B → List B → List B → ℕ → Type 0
+Copied old xs ys i = (length ys ≡ length old + i) × (length ys ≤ 4294967296) × (ys ≡ old ++ take i xs)
+
+more : {B : Type 0} (old xs ys zs : List B) (i j : ℕ) (x : B) →
+    Copied old xs ys i → length ys ≤ limit → get_elem? xs i ≡ Some x →
+    ys ++ [ x ] ≡ zs → i + 1 ≡ j → Copied old xs zs j
+more old xs ys zs i j x prev room found pushed inc =
+    let len = sym (ap length pushed) ∙ length-append ys [ x ] in
+    let eq = sym pushed ∙ ap (λ l. l ++ [ x ]) prev.2 ∙ append_assoc old (take i xs) [ x ] ∙
+        ap (λ l. old ++ l) (sym (take_next xs i found) ∙ ap (λ k. take k xs) inc) in
+    (grind only (len, prev.0, inc), grind only (len, room, max32), eq)
+
+difference : (end start : Word) → word start ≤ word end →
+    Returns word_code word (UScalar-sub {ty = UScalarTy-U32-con} end start) (word end - word start)
+difference end start le =
+    let n = word end in
+    let m = word start in
+    let bound = Nat-le_of_ble-eq_true m n (ble_of_le le) in
+    let sub = UScalar-sub {ty = UScalarTy-U32-con} end start in
+    let r = complete word_code sub (λ w. Andᵖ (Eqᵖ ℕ (word w) (Nat-sub n m)) (Nat-Leᵖ m n))
+        (U32-sub_spec end start bound) in
+    let eq = ≡ᵖ_elim ℕ ℕ_coded (word r.0) (Nat-sub n m)
+        (∧ᵖ_left (Eqᵖ ℕ (word r.0) (Nat-sub n m)) (Nat-Leᵖ m n) r.2) in
+    (r.0, r.1, sym (eq ∙ Nat-sub_native n m))
+
+mod _ {A S : Type 0} (a : Coded A) (s : Coded S) where
+  abbrev pub pair_code : Coded (Returned S model.ParseError × Vec A)
+  pair_code = Prod-coded (Returned S model.ParseError) ⦃cα = code s⦄ (Vec A) ⦃cβ = Vec-coded ⦃cα = a⦄⦄
+
+  abbrev Run : Type 0
+  Run = Computation (Returned S model.ParseError × Vec A) ⦃cα = pair_code⦄
+
+  abbrev pub Loop : Type 0
+  Loop = Vec A → Slice A → Word → Count → Run
+
+  abbrev guard : Vec A → (Word → Run) → Run
+  guard v k = bind ⦃cα = conversion⦄ ⦃cβ = pair_code⦄ (try_from (Vec-len ⦃cα = a⦄ v))
+      (λ r. extra-index-match_1 (λ _. Run) r k
+        (λ _. returned ⦃cα = pair_code⦄ (failure model.ParseError-too_large-con, v)))
+
+  abbrev write : Loop → Vec A → Slice A → Word → Count → Run
+  write loop v xs start i = guard v (λ _.
+      bind ⦃cα = a⦄ ⦃cβ = pair_code⦄ (Slice-index_usize ⦃cα = a⦄ xs i) (λ x.
+      bind ⦃cα = Vec-coded ⦃cα = a⦄⦄ ⦃cβ = pair_code⦄ (Vec-push ⦃cα = a⦄ v x) (λ w.
+      bind ⦃cα = index_code⦄ ⦃cβ = pair_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} i one)
+        (loop w xs start))))
+
+  abbrev close : (Word → Word → S) → Vec A → Word → Run
+  close mk v start = guard v (λ end.
+      bind ⦃cα = word_code⦄ ⦃cβ = pair_code⦄ (UScalar-sub {ty = UScalarTy-U32-con} end start)
+        (λ n. returned ⦃cα = pair_code⦄ (success (mk start n), v)))
+
+  abbrev pub Equation : (Word → Word → S) → Loop → Type 0
+  Equation mk loop = (v : Vec A) (xs : Slice A) (start : Word) (i : Count) →
+      let n = count (Slice-len ⦃cα = a⦄ xs) in
+      loop v xs start i ≡ ite (Nat-Ltᵖ (count i) n) ⦃h = Nat-dec_lt (count i) n⦄
+          (write loop v xs start i) (close mk v start)
+
+  mod _ {B N : Type 0} (f : A → B) (view : S → N) (span : ℕ → ℕ → N)
+      (mk : Word → Word → S) (project_span : (p n : Word) → span (word p) (word n) ≡ view (mk p n))
+      (loop : Loop) (unroll : Equation mk loop) (xs : Slice A) (start : Word)
+      (old new : List B) (r : Result N rt.error-ParseError) (base : length old ≡ word start)
+      (answer : Answer span old (slice a f xs) new r) where
+    abbrev inputs : List B
+    inputs = slice a f xs
+
+    abbrev Agrees : Run → Type 0
+    Agrees op = Returns {B = Result N rt.error-ParseError × List B} pair_code
+        (λ z. (result view project.error-ParseError z.0, vector a f z.1)) op (r, new)
+
+    full : (v : Vec A) (i : Count) → Copied old inputs (vector a f v) (count i) →
+        count i ≤ length inputs → limit < count (Vec-len ⦃cα = a⦄ v) → (k : Word → Run) → Agrees (guard v k)
+    full v i prev inside big k =
+        let n = Vec-len ⦃cα = a⦄ v in
+        let len = vector_size a f v in
+        let fail = answer.1 (grind only (len, prev.0, inside, big)) in
+        let at : 4294967296 - length old ≡ count i = grind only (len, prev.0, prev.1, big, max32) in
+        let eq = fail.1 ∙ ap (λ j. old ++ take j inputs) at ∙ sym prev.2 in
+        ((failure model.ParseError-too_large-con, v),
+          advance conversion pair_code (try_from n) (failure Unit-unit) _ (over n big), λ t. (fail.0 t, eq t))
+
+    copy : (fuel : ℕ) (v : Vec A) (i : Count) → count i + fuel ≡ length inputs →
+        Copied old inputs (vector a f v) (count i) → Agrees (loop v xs start i)
+    copy zero v i left prev =
+        let n = Vec-len ⦃cα = a⦄ v in
+        let m = count (Slice-len ⦃cα = a⦄ xs) in
+        let done : count i ≡ length inputs = grind only left in
+        let exit = unroll v xs start i ∙ ite-eq_right (Nat-Ltᵖ (count i) m) (Nat-dec_lt (count i) m)
+            (λ h. absurd (grind only (done, slice_size a f xs, from_lt (count i) m h)))
+            Run (Aeneas-Std-Result-coded ⦃cα = pair_code⦄) _ _ in
+        let final : Agrees (close mk v start) = elim (dec_le (count n) limit) [
+          | no bad ↦ full v i prev (grind only done) (lt_of_not-le bad) _
+          | yes small ↦
+              let c = fits n small in
+              let len = vector_size a f v in
+              let sub = difference (cast n) start (grind only (len, prev.0, base, c.1)) in
+              let ok = answer.0 (grind only (len, prev.0, done, small)) in
+              let diff : length inputs ≡ word sub.0 = grind only (sub.2, done, len, prev.0, base, c.1) in
+              let out = ok.0 ∙ ap Ok ((λ j. span (base j) (diff j)) ∙ project_span start sub.0) in
+              let all = ap (λ j. take j inputs) done ∙ take-length inputs in
+              let eq = ok.1 ∙ ap (λ l. old ++ l) (sym all) ∙ sym prev.2 in
+              ((success (mk start sub.0), v),
+                follow conversion pair_code _ (success (cast n)) _ _ c.0
+                  (advance word_code pair_code _ sub.0 _ sub.1), λ j. (out j, eq j))
+        ] in
+        (final.0, exit ∙ final.1, final.2)
+    copy (suc fuel) v i left prev =
+        let n = Vec-len ⦃cα = a⦄ v in
+        let m = count (Slice-len ⦃cα = a⦄ xs) in
+        let below : count i < length inputs = grind only left in
+        let enter = unroll v xs start i ∙ ite-eq_left (Nat-Ltᵖ (count i) m) (Nat-dec_lt (count i) m)
+            (to_lt (count i) m (grind only (below, slice_size a f xs)))
+            Run (Aeneas-Std-Result-coded ⦃cα = pair_code⦄) _ _ in
+        let step : Agrees (write loop v xs start i) = elim (dec_le (count n) limit) [
+          | no bad ↦ full v i prev (grind only below) (lt_of_not-le bad) _
+          | yes small ↦
+              let x = item a f xs i below in
+              let w = append_eq a f v x.0 small in
+              let j = increment a f xs i below in
+              let next = more old inputs (vector a f v) (vector a f w.0) (count i) (count j.0) (f x.0)
+                  prev (grind only (small, vector_size a f v)) x.2 w.2 j.2 in
+              let rest = copy fuel w.0 j.0 (grind only (left, j.2)) next in
+              (rest.0, follow conversion pair_code _ (success (cast n)) _ _ (fits n small).0
+                (follow a pair_code _ x.0 _ _ x.1
+                  (follow (Vec-coded ⦃cα = a⦄) pair_code _ w.0 _ _ w.1
+                    (follow index_code pair_code _ j.0 _ _ j.1 rest.1))), rest.2)
+        ] in
+        (step.0, enter ∙ step.1, step.2)
+
+    pub run : (v : Vec A) → old ≡ vector a f v → length old ≤ limit → Agrees (loop v xs start first)
+    run v same small =
+        copy (length inputs) v first (grind)
+            (grind only (ap length same), grind only (small, max32, ap length same), sym same ∙ sym (append-nil old))
+
+pub nodes : Equation word_code model.NodeList-coded model.NodeList-mk impl.Tree-push-list-loop
+nodes = equations.Tree-push-list-loop-eq_def
+
+pub identifiers : Equation model.TextRange-coded model.IdentifierList-coded
+    model.IdentifierList-mk impl.Tree-push-identifiers-loop
+identifiers = equations.Tree-push-identifiers-loop-eq_def
+
+pub optional : Equation (Option-coded ⦃cα = word_code⦄) model.OptionalNodeList-coded
+    model.OptionalNodeList-mk impl.Tree-push-optional-list-loop
+optional = equations.Tree-push-optional-list-loop-eq_def
+
+pub comparisons : Equation model.CmpOperator-coded model.CmpOperatorList-coded
+    model.CmpOperatorList-mk impl.Tree-push-cmp-operators-loop
+comparisons = equations.Tree-push-cmp-operators-loop-eq_def

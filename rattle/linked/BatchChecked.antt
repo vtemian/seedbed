@@ -1,0 +1,109 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Init.Prelude use PUnit-coded, Unit-unit
+from ml.SeedbedPython.FunsPart024 use parse, parse_checked
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.BatchLoop use Lines
+from Rattle.seedbed_python.specs.BatchParse use Parse, Formed
+from Rattle.seedbed_python.specs.ByteTests use source as raw
+from Rattle.seedbed_python.specs.CheckEmpty use Passed
+from Rattle.seedbed_python.specs.CheckedEmpty use Simple, trivia
+from Rattle.seedbed_python.specs.Early use Native, Tree, Tokens, tree, code, flow, propagate, residual
+from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.ParserInput use filtered
+from Rattle.seedbed_python.specs.PassNode use Basic
+from Rattle.seedbed_python.specs.Quiet use Quiet, Flat
+use Rattle.seedbed_python.specs.QuietTokens as tokens
+use Rattle.seedbed_python.specs.QuietFuture as future
+use Rattle.seedbed_python.specs.QuietParts as parts
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Stopped use Bytes
+use Rattle.seedbed_python.specs.StreamFile as stream
+from RattleGenerated.Prelude use List, Result, Ok, Err
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev Verdict : Type 0
+Verdict = Result (Unit {0}) rt.error-ParseError
+
+abbrev pub Check : Stream → rt.tree-Tree → Verdict → Type 0
+Check xs a out = Quiet xs → Flat a → (out ≡ Ok tt) × ((src : Bytes) (ts : Tokens) (t : Tree) →
+    xs ≡ view (source ts) → a ≡ project.tree-Tree t → Passed src ts t)
+
+pub plain_check : (xs : Stream) (a : rt.tree-Tree) (out : Verdict) →
+    (Quiet xs → Flat a → out ≡ Ok tt) → Check xs a out
+plain_check xs a out native q f =
+    (native q f, λ src ts t same arena.
+        let u = PUnit-coded {0} in
+        let c = code u in
+        let flat = subst Flat arena f in
+        follow c c _ (success Unit-unit) _ _ (tokens.passed src ts (subst Quiet same q))
+          (follow (flow u) c _ (ControlFlow-continue-con Unit-unit) _ _ refl
+            (follow c c _ (success Unit-unit) _ _ (future.passed src t flat)
+              (follow (flow u) c _ (ControlFlow-continue-con Unit-unit) _ _ refl (parts.passed src t flat)))))
+
+abbrev pub Allowed : Stream → Native → Type 0
+Allowed xs (Ok a) = Quiet xs × Flat a
+Allowed xs (Err _) = Unit {0}
+
+abbrev After : Stream → Native → Native → Type 0
+After xs out r =
+    ((e : rt.error-ParseError) → r ≡ Err e → out ≡ Err e) ×
+    ((a : rt.tree-Tree) → r ≡ Ok a → (v : Verdict) × Check xs a v × (v ≡ Ok tt → out ≡ Ok a))
+
+abbrev Agrees : Stream → Native → Bytes → Tokens → Returned Tree model.ParseError → Type 0
+Agrees xs out src ts v =
+    let r = result project.tree-Tree project.error-ParseError v in
+    Allowed xs r → (out ≡ r) × (parse_checked src ts ≡ returned ⦃cα = code tree⦄ v)
+
+finish : (xs : Stream) (out : Native) (src : Bytes) (ts : Tokens) → xs ≡ view (source ts) →
+    (v : Returned Tree model.ParseError) → parse src ts ≡ returned ⦃cα = code tree⦄ v →
+    After xs out (result project.tree-Tree project.error-ParseError v) → Agrees xs out src ts v
+finish xs out src ts same (failure e) eq h _ =
+    (h.0 (project.error-ParseError e) refl, propagate tree tree (parse src ts) e _ eq (residual e))
+finish xs out src ts same (success t) eq h allowed =
+    let x = h.1 (project.tree-Tree t) refl in
+    let ok = x.1 allowed.0 allowed.1 in
+    let u = PUnit-coded {0} in
+    let c = code tree in
+    (x.2 ok.0,
+        follow c c _ (success t) _ _ eq
+          (follow (flow tree) c _ (ControlFlow-continue-con t) _ _ refl
+            (follow (code u) c _ (success Unit-unit) _ _ (ok.1 src ts t same refl)
+              (follow (flow u) c _ (ControlFlow-continue-con Unit-unit) _ _ refl refl))))
+
+allowed : (xs : Stream) (r : Native) → Formed xs r → Basic (filtered xs) → Simple (filtered xs) → Allowed xs r
+allowed xs (Err _) _ _ _ = tt
+allowed xs (Ok a) formed basic simple = (trivia xs simple, formed basic a refl)
+
+abbrev pub CheckedStream : List ℕ → Stream → Native → Type 0
+CheckedStream bytes xs out = stream.Input bytes xs → (src : Bytes) (ts : Tokens) →
+    bytes ≡ raw src → xs ≡ view (source ts) → (v : Returned Tree model.ParseError) ×
+    (parse src ts ≡ returned ⦃cα = code tree⦄ v) × Agrees xs out src ts v
+
+pub checked_stream : (bytes : List ℕ) (xs : Stream) (out r : Native) →
+    stream.Parse bytes xs r → After xs out r → CheckedStream bytes xs out
+checked_stream bytes xs out r parser call input src ts text same =
+    let p = parser input src ts text same in
+    (p.0, p.1, finish xs out src ts same p.0 p.1 (subst (After xs out) p.2 call))
+
+abbrev pub Checked : List ℕ → Stream → Native → Type 0
+Checked bytes xs out = Lines (filtered xs) 0 → (src : Bytes) (ts : Tokens) →
+    bytes ≡ raw src → xs ≡ view (source ts) → (v : Returned Tree model.ParseError) ×
+    (parse src ts ≡ returned ⦃cα = code tree⦄ v) × Agrees xs out src ts v ×
+    (Basic (filtered xs) → Simple (filtered xs) → Allowed xs (result project.tree-Tree project.error-ParseError v))
+
+pub checked_batches : (bytes : List ℕ) (xs : Stream) (out r : Native) →
+    Parse bytes xs r → After xs out r → Checked bytes xs out
+checked_batches bytes xs out r parser call lines src ts text same =
+    let p = parser lines src ts text same in
+    (p.0, p.1, finish xs out src ts same p.0 p.1 (subst (After xs out) p.2 call),
+        λ basic simple. subst (Allowed xs) p.2 (allowed xs r p.3 basic simple))

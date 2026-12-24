@@ -1,0 +1,18 @@
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use Container, opening, vacant, ellipsis, absent, invalid, populated
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use Value, braces, element, adjacent, text, bad-value, Attribute, spread, bad-key
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use bare, initialized, Prefix, empty, append, Attributes, failed, blocked
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use done, Child, nested, interpolation, content, Forest, start, more
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use Children, eof, close-tag, child-error, text-eof, text-error
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use no-progress, Start, Named, Head, fragment, named, Element, depth
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use angle, bad-tag, bad-types, bad-attributes, self-closing, bad-head
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use paired-element
+pub from Rattle.seedbed_typescript.specs.JsxTokens use Raw, AttributeString, trivia, outside, unterminated, quoted, Opened
+pub from Rattle.seedbed_typescript.specs.JsxTokens use Priority, End, MissingDots, Plain, EscapeIssue, Extended, Identifier
+pub from Rattle.seedbed_typescript.specs.JsxTokens use early, missing, escape, receiver, name, Property, Path, simple, dotted
+pub from Rattle.seedbed_typescript.specs.JsxTokens use TagName, first-error, attribute, namespace, right-error, right-escape
+pub from Rattle.seedbed_typescript.specs.JsxTokens use stalled, tag-end, Stop, list-mark, White, Padding, begin, skip
+pub from Rattle.seedbed_typescript.specs.JsxTokens use TextStart, Boundary, NextIssue, TextRun, initial, extend, TextEnd
+pub from Rattle.seedbed_typescript.specs.JsxTokens use ChildError, Closing, unclosed, TextAt, Bytes, Spelling, Part, Parts
+pub from Rattle.seedbed_typescript.specs.JsxTokens use Equivalent, Slash, Mismatch, ClosingName, fragment-end, fragment-error
+pub from Rattle.seedbed_typescript.specs.JsxTokens use malformed, wrong, paired, ArgumentError, leave, complete, Finish
+pub from Rattle.seedbed_typescript.specs.JsxTokens use child-failed, close-failed, closing

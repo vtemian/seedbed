@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, length, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod JumpDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Semicolon, mark, close
+from Rattle.seedbed_typescript.specs.JumpRules cap use
+    jump, allow-in, resume, JumpTail, HasOperand, Payload, operand-error, separator-error, jumped
+from Rattle.seedbed_typescript.specs.Goals use seq
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DispatchAt cap use jump as target
+from Rattle.seedbed_typescript.specs.Routes cap use Body
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, semi, context
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Expressions : Parser → Type 0
+Expressions a = (q : Parser) → Skip (allow-in a) q → HasOperand (jump a.token.kind) q → Ready cap 6 q →
+    cost cap 1 q < cost cap 2 a →
+    (b : Parser) × (r : Step) × Run (seq true q b r) × Done cap q b r
+
+abbrev Read : ℕ → Parser → Type 0
+Read k q = (b : Parser) × (r : Step) × Payload k q b r × Done cap q b r ×
+    (HasOperand k q → Run (seq true q b r))
+
+read : (a q : Parser) → Skip (allow-in a) q → Ready cap 6 q → Expressions a → Read (jump a.token.kind) q
+read a q moved cur evaluate =
+    let k = jump a.token.kind in
+    let expr = HasOperand k q in
+    let label = ((k ≡ 252) ⊎ (k ≡ 253)) × JumpTail q in
+    let missing = k ≡ 258 × q.line ≡ true in
+    let cases : expr ⊎ label ⊎ missing ⊎ (¬ expr × ¬ label × ¬ missing) = grind in
+    elim cases [
+      | inl value ↦
+          let d = evaluate q moved value cur (grind only (moved.1)) in
+          (d.0, d.1, (λ _. project d.2, grind only (value), grind only (value),
+              λ absent. absurd (absent value)), d.3, λ _. d.2)
+      | inr (inl name) ↦
+          let d = context cap q cur.0 in
+          (d.0, d.1, (grind only (name), λ _. d.2, grind only (name), λ _ absent. absurd (absent name)),
+              d.3, λ bad. absurd (grind only (bad, name)))
+      | inr (inr (inl blank)) ↦
+          let m : Mark = record { start = q.end; first = length q.nodes } in
+          (close m 80 q, Ok tt, (grind only (blank), grind only (blank), λ _. (refl, refl),
+              λ _ _ absent. absurd (absent blank)), frame.wrap cap 80 q q m (frame.unchanged cap q cur.0),
+              λ bad. absurd (grind only (bad, blank)))
+      | inr (inr (inr none)) ↦
+          (q, Ok tt, (λ h. absurd (none.0 h), λ h. absurd (none.1 h), λ h. absurd (none.2 h),
+              λ _ _ _. (refl, refl)), frame.unchanged cap q cur.0, λ h. absurd (none.0 h))
+    ]
+
+finish : (a q u : Parser) → Skip (allow-in a) q → Payload (jump a.token.kind) q u (Ok tt) →
+    Done cap a u (Ok tt) → (HasOperand (jump a.token.kind) q → Run (seq true q u (Ok tt))) →
+    Answer cap Semicolon u → Body target a
+finish a q u moved payload pre child (b, Err e, bad, done) =
+    (b, Err e, node (separator-error moved payload bad) (λ _ h. rw h.1 (child h.0)),
+        frame.compose a u b pre done, λ ok. absurd (grind only (ok)))
+finish a q u moved payload pre child (v, Ok _, sep, done) =
+    let k = jump a.token.kind in
+    let b = close (mark a) k (resume a v) in
+    let d = frame.compose a u v pre done in
+    let result = frame.wrap cap k a v (mark a) d in
+    let row = frame.append cap (mark a) k v in
+    (b, Ok tt, node (jumped moved payload sep refl) (λ _ h. rw h.1 (child h.0)), result,
+        λ _. (row.1.0, row.1.1, grind only (d.0.2, row.2), (result.3 refl).0))
+
+complete : (a q : Parser) → Ready cap 6 a → Skip (allow-in a) q → Read (jump a.token.kind) q → Body target a
+complete a q cur moved (b, Err e, bad, done, child) =
+    (b, Err e, node (operand-error moved bad) (λ _ h. rw h.1 (child h.0)),
+        frame.compose a q b (frame.skip cap (allow-in a) q cur.0 moved) done, λ ok. absurd (grind only (ok)))
+complete a q cur moved (u, Ok _, payload, done, child) =
+    let pre = frame.compose a q u (frame.skip cap (allow-in a) q cur.0 moved) done in
+    let next : Ready cap 6 u = frame.after a u cur pre (grind) in
+    finish a q u moved payload pre child (semi cap u next.0)
+
+pub total : (a : Parser) → Ready cap 6 a → Expressions a → Body target a
+total a cur evaluate =
+    let d = skip (allow-in a) in
+    let next = frame.after {y = 6} a d.0 cur (frame.skip cap (allow-in a) d.0 cur.0 d.1) (grind) in
+    complete a d.0 cur d.1 (read a d.0 d.1 next evaluate)
+
+pub simple : (a : Parser) → Ready cap 6 a → ¬ (a.token.kind ≡ 107) → ¬ (a.token.kind ≡ 111) → Body target a
+simple a cur no-return no-throw =
+    total a cur (λ _ _ h. absurd (grind only (no-return, no-throw, h)))

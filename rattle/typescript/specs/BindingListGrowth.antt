@@ -1,0 +1,107 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod BindingListGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use skip, finish, emit, root
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Module, Skip
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, Across, compose, identity
+from Rattle.seedbed_typescript.specs.PrimaryGrowth enabled use ident
+use Rattle.seedbed_typescript.specs.ModuleBindings as mb
+
+pub head : (strict : Bool) (missing : ℕ) (a b : Parser) → mb.EntityHead strict missing a b (Ok tt) → Grows a b
+head true _ a b d = emit {a = a} {b = b} {k = 80} (d.1 (λ h. absurd (grind only ((d.0 h).1))) refl).1
+head false _ a b d = emit {a = a} {b = b} {k = 80} (d.2 (λ h. absurd (grind only ((d.0 h).1))) refl).1
+
+pub right : (strict : Bool) (a b : Parser) → mb.EntityRight strict a b (Ok tt) → Grows a b
+right _ _ _ (inl d) = absurd (grind only (d.2))
+right strict a b (inr d) = head strict 1003 a b (d.2 (λ h. absurd (grind only ((d.1 h).1))))
+
+path : {strict : Bool} {missing : ℕ} {a b : Parser} → mb.EntityPrefix strict missing a b → Grows a b
+path {strict} {missing} {a} {b} (mb.simple d) = head strict missing a b d
+path {strict} {a = a} (mb.qualified {p} {q} {x} pre d end _) =
+    let lead = compose (path pre) (skip p q d.0.1) in
+    root {a = a} {b = x} {k = 167} (compose lead (right strict q x d.2)) end
+
+pub entity : {strict : Bool} {missing : ℕ} {a b : Parser} → mb.Entity strict missing a b (Ok tt) → Grows a b
+entity {b = b} (mb.dot-angle {p} pre token _) = compose (path pre) (skip p b token.1)
+entity (mb.entity-end pre _) = path pre
+
+pub phase : (flag : Bool) (a b : Parser) → (flag ≡ true → Skip a b) → (flag ≡ false → b ≡ a) → Grows a b
+phase true a b h _ = skip a b (h refl)
+phase false _ _ _ h = rw (h refl) identity
+
+pub mod-name : (a b : Parser) → Module a b (Ok tt) → Grows a b
+mod-name a b d = emit {a = a} {b = b} {k = cond (eqb a.token.kind 11) 11 80} d.1
+
+target : (a p : Parser) → mb.SpecifierTarget a p → Grows a p
+target a p d =
+    let pre = phase d.1.1 a d.0 (λ h. (d.1.3 h).1) d.1.4 in
+    let cases : (d.2 ≡ 130) ⊎ ¬ (d.2 ≡ 130) = grind in
+    elim cases [
+      | inl h ↦ let x = d.4 h in compose pre (compose (mod-name d.0 x.0 x.1) (skip x.0 p x.2.1))
+      | inr h ↦ rw (d.5 h) pre
+    ]
+
+item : {imp : Bool} {a b : Parser} → mb.Specifier imp a b (Ok tt) → Grows a b
+item {imp} {a} (mb.specifier {p} {q} d _ _ m end) =
+    root {a = a} {b = q} {k = cond imp 277 282} (compose (target a p d) (mod-name p q m)) end
+
+prefix : {imp : Bool} {a b : Parser} → mb.SpecifierPrefix imp a b → Grows a b
+prefix {a = a} {b} (mb.left-brace d) = skip a b d.1
+prefix {b = b} (mb.another {x = x} pre _ d token _) = compose (compose (prefix pre) (item d)) (skip x b token.1)
+
+list : {imp : Bool} {a b : Parser} → mb.Specifiers imp a b (Ok tt) → Grows a b
+list {imp} {a} (mb.right-brace {p} {q} d token end) =
+    let pre : Grows a p = elim d [
+      | inl h ↦ prefix h.0
+      | inr h ↦ compose (prefix h.1) (item h.3)
+    ] in
+    root {a = a} {b = q} {k = cond imp 276 280} (compose pre (skip p q token.1)) end
+
+bindings : {a b : Parser} → mb.Bindings a b (Ok tt) → Grows a b
+bindings (mb.listed _ d) = list d
+bindings {a} (mb.namespace {p} {q} {x} star as-token d end) =
+    let pre = compose (skip a p star.1) (skip p q as-token.1) in
+    root {a = a} {b = x} {k = 275} (compose pre (head true 1003 q x d)) end
+
+start : (def : Bool) (a x : Parser) → mb.BindingStart def a x → Grows a x
+start false _ _ d = rw (d.0 refl) identity
+start true a x d = let h = d.1 refl in compose (ident a h.0 h.1) (skip h.0 x h.2.1)
+
+bound : (def : Bool) (a b : Parser) → mb.Bound def a b → Grows a b
+bound _ a b (inl d) = ident a b d.1
+bound def a _ (inr d) = compose (start def a d.0 d.1) (bindings d.2)
+
+clause : {m : Mark} {def : Bool} {a b : Parser} → mb.Clause m def a b (Ok tt) → Across m a b
+clause {m} {def} {a} {b} (mb.from-keyword {x} d token) = λ xs begin pre.
+    let body = compose pre (bound def a x d) in
+    let wrapper = finish m 274 x (close m 274 x) begin body refl in
+    compose wrapper (skip (close m 274 x) b token.1)
+
+pub import-head : (a p : Parser) → mb.ImportHead a p → Grows a p
+import-head a p d =
+    let s = d.4 in
+    let first = skip a s.0 s.1.1 in
+    let rest = phase s.3 s.0 d.0 s.5 s.6 in
+    let cases : mb.HasClause d.2 d.0 ⊎ ¬ (mb.HasClause d.2 d.0) = grind in
+    elim cases [
+      | inl h ↦ compose first (clause (d.6 h) (track s.0) (rw s.2 refl) rest)
+      | inr h ↦ rw (d.7 h) (compose first rest)
+    ]
+
+type-only : (a p : Parser) → mb.TypeOnly a p → Grows a p
+type-only a p d =
+    let cases : (a.token.kind ≡ 156) ⊎ ¬ (a.token.kind ≡ 156) = grind in
+    elim cases [
+      | inl h ↦ skip a p (d.0 h)
+      | inr h ↦ rw (d.1 h) identity
+    ]
+
+pub exports : {a b : Parser} → mb.ExportBindings a b (Ok tt) → Grows a b
+exports {a} (mb.named-exports {p} h _ d) = compose (type-only a p h) (list d)
+exports {a} {b} (mb.reexport (inl d) _) = compose (type-only a d.0 d.1) (skip d.0 b d.2.1)
+exports {a} (mb.reexport (inr d) _) =
+    let h = d.3 in
+    let star = compose (skip d.0 h.1 h.2.1) (skip h.1 d.1 h.3.1) in
+    let name = mod-name d.1 d.2 d.5 in
+    compose (type-only a d.0 h.0) (root {a = d.0} {b = d.2} {k = 281} (compose star name) d.6)

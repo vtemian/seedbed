@@ -1,0 +1,220 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalar-val, UScalar-coded, UScalarTy-U8-con
+from ml.Aeneas.Std.WP use WP-Spec
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-beq, Nat-ble
+from ml.Init.Data.List.BasicAux use List-get_d
+from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
+from ml.Init.Prelude use List as LeanList, List-nil-con, List-cons-con, Bool-and, Bool-or, Char-of_nat
+from ml.Proofs.Lexical.Decode use byte_at_get_d
+from ml.Proofs.Lexical.LineBlanks use starts_gap_eq
+from ml.Proofs.Lexical.LineMoves use is_line-end-eq, starts-name-eq, Proofs-Lexical-Lines-is_quote-eq
+from ml.Proofs.Lexical.NameClass use is_name-start-eq, is_name_continue_eq,
+    continuation_class_eq, seedbed_python-lexer-name-continuation_class as classify
+from ml.Proofs.Lexical.NumberModel use dec-digit, hex_digit, float_tail
+from ml.Proofs.Lexical.NumberScan use seedbed_python-lexer-number-is_digit-eq,
+    seedbed_python-lexer-number-is_hex_digit-eq, is_float_tail-eq, radix_pred, in_radix_eq
+from ml.Proofs.Parser.Bridge use spec_src
+use ml.SeedbedPython.FunsPart023 as impl
+use ml.SeedbedPython.Types as model
+from ml.Spec.Lexical.Basic use Spec-between, Spec-is
+from ml.Spec.Lexical.LineStructure use Spec-whitespace
+from ml.Spec.Lexical.Strings use Spec-line-end
+from Rattle.core.specs.Text.Char use is_ascii_digit, is_ascii_alphabetic, is_ascii_alphanumeric
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Numbers as numbers
+from Rattle.seedbed_python.specs.Names use starts
+from Rattle.seedbed_python.specs.Lines use starts_gap
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Results use Agrees, Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use eqb, inl, inr, List, [], ◌∷◌, Some, ◌&&◌, ◌||◌
+from native.Bool use eqb-eq-true_iff
+from native.List use get_or, get_elem?
+from native.Nat use le-suc_iff
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Byte : Type 0
+Byte = UScalar UScalarTy-U8-con
+
+abbrev pub byte : Byte → ℕ
+byte = UScalar-val {ty = UScalarTy-U8-con}
+
+abbrev pub source : Bytes → List ℕ
+source src = project.many (λ n. n) (spec_src src)
+
+pub read : (xs : LeanList ℕ) (i : ℕ) →
+    get_or (project.many (λ n. n) xs) i 0 ≡ List-get_d ⦃cα = ℕ_coded⦄ xs i 0
+read List-nil-con _ = refl
+read (List-cons-con x xs) zero = refl
+read (List-cons-con x xs) (suc i) = read xs i
+
+unfoldable pub ByteAt : List ℕ → ℕ → ℕ → Type 0
+ByteAt xs i n = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
+    Returns (UScalar-coded {ty = UScalarTy-U8-con}) byte (impl.byte_at src p) n
+
+pub byte_model : (xs : List ℕ) (i n : ℕ) → n ≡ get_or xs i 0 → ByteAt xs i n
+unfolding ByteAt
+byte_model xs i n h src p same pos =
+    let v = List-get_d ⦃cα = ℕ_coded⦄ (spec_src src) (count p) 0 in
+    let r = complete (UScalar-coded {ty = UScalarTy-U8-con}) (impl.byte_at src p)
+        (λ x. Eqᵖ ℕ (byte x) v) (byte_at_get_d src p) in
+    (r.0, r.1, h ∙ (λ j. get_or (same j) (pos j) 0) ∙ read (spec_src src) (count p) ∙
+        sym (≡ᵖ_elim ℕ ℕ_coded (byte r.0) v r.2))
+
+pub conjunction : (a b : Bool) → (a && b) ≡ Bool-and a b
+conjunction false b = refl
+conjunction true b = refl
+
+abbrev Predicate : Type 0
+Predicate = ℕ → Bool
+
+abbrev same : Bool → Bool → Bool
+same true true = true
+same false false = true
+same _ _ = false
+
+abbrev compare : Predicate → Predicate → ℕ → Bool
+compare f g zero = true
+compare f g (suc n) = same (f n) (g n) && compare f g n
+
+step : (x y b : Bool) → (same x y && b) ≡ true → (x ≡ y) × (b ≡ true)
+step true true b h = (refl, h)
+step false false b h = (refl, h)
+step _ _ _ h = absurd (grind only h)
+
+sound : (f g : Predicate) (n i : ℕ) → compare f g n ≡ true → i < n → f i ≡ g i
+sound f g zero i _ lt = absurd (grind only lt)
+sound f g (suc n) i all lt =
+    let h = step (f n) (g n) (compare f g n) all in
+    elim ((le-suc_iff {m = suc i} {n = n}).0 lt) [
+      | inl smaller ↦ sound f g n i h.1 smaller
+      | inr last ↦ subst (λ j. f j ≡ g j) {x = n} {y = i} (grind only last) h.0
+    ]
+
+unfoldable pub Class : ℕ → ℕ → Type 0
+Class = Agrees (UScalar-coded {ty = UScalarTy-U8-con}) byte byte impl.seedbed_python-lexer-name-continuation_class-8460
+
+lookup : (xs : List ℕ) (j v : ℕ) → get_elem? xs j ≡ Some v → v ≡ get_or xs j 0
+lookup [] _ _ h = absurd (grind only h)
+lookup (x ∷ xs) zero v h = grind only h
+lookup (x ∷ xs) (suc j) v h = lookup xs j v h
+
+abbrev entry : List ℕ → Predicate
+entry xs n = eqb (get_or xs n 0) (byte (classify n))
+
+pub class_model : (i v : ℕ) (xs : List ℕ) (j : ℕ) → get_elem? xs j ≡ Some v → i < 256 →
+    compare (entry xs) (λ _. true) 256 ≡ true → j ≡ i → Class i v
+unfolding Class
+class_model i v xs j found bound all index x eq =
+    let same = (eqb-eq-true_iff (get_or xs i 0) (byte (classify i))).0
+        (sound (entry xs) (λ _. true) 256 i all bound) in
+    let value = lookup xs j v found ∙ ap (λ k. get_or xs k 0) index in
+    (classify (byte x), continuation_class_eq x, value ∙ same ∙ ap (λ n. byte (classify n)) eq)
+
+abbrev Operation : Type 0
+Operation = Byte → Computation Bool ⦃cα = Bool-coded⦄
+
+unfoldable pub Matches : Operation → ℕ → Bool → Type 0
+Matches op = Agrees Bool-coded byte (λ b. b) op
+
+abbrev Evidence : Operation → Predicate → Type 0
+Evidence op f = (n : ℕ) (v : Bool) → n ≤ 255 → v ≡ f n → Matches op n v
+
+link : (op : Operation) (spec f : Predicate) →
+    ((x : Byte) → WP-Spec ⦃cα = Bool-coded⦄ (op x) (λ b. Eqᵖ Bool b (spec (byte x)))) →
+    compare f spec 256 ≡ true → Evidence op f
+unfolding Matches
+link op spec f proof all n v bound value x eq =
+    let r = complete Bool-coded (op x) (λ b. Eqᵖ Bool b (spec (byte x))) (proof x) in
+    (r.0, r.1, value ∙ sound f spec 256 n all (grind only bound) ∙ ap spec eq ∙
+        sym (≡ᵖ_elim Bool Bool-coded r.0 (spec (byte x)) r.2))
+
+abbrev letters : ℕ → Bool
+letters n = Bool-or (Spec-between (Char-of_nat 97) (Char-of_nat 122) n)
+    (Spec-between (Char-of_nat 65) (Char-of_nat 90) n)
+
+abbrev name : ℕ → Bool
+name n = Bool-or (letters n) (Spec-is (Char-of_nat 95) n)
+
+abbrev initial : ℕ → Bool
+initial n = Bool-or (Bool-or (Bool-or (Nat-ble 128 n) (Spec-between (Char-of_nat 97) (Char-of_nat 122) n))
+    (Spec-between (Char-of_nat 65) (Char-of_nat 90) n)) (Spec-is (Char-of_nat 95) n)
+
+abbrev pub Digit : ℕ → Bool → Type 0
+Digit = Matches impl.is_digit
+
+pub digit_model : Evidence impl.is_digit is_ascii_digit
+digit_model = link impl.is_digit dec-digit is_ascii_digit seedbed_python-lexer-number-is_digit-eq refl
+
+abbrev pub NameStart : ℕ → Bool → Type 0
+NameStart = Matches impl.is_name-start
+
+pub name_start_model : Evidence impl.is_name-start (λ n. is_ascii_alphabetic n || eqb n 95)
+name_start_model = link impl.is_name-start name _ is_name-start-eq refl
+
+abbrev pub NameContinue : ℕ → Bool → Type 0
+NameContinue = Matches impl.is_name_continue
+
+pub continue_model : Evidence impl.is_name_continue (λ n. is_ascii_alphanumeric n || eqb n 95)
+continue_model = link impl.is_name_continue (λ n. Bool-or (name n) (dec-digit n)) _ is_name_continue_eq refl
+
+abbrev pub LineEnd : ℕ → Bool → Type 0
+LineEnd = Matches impl.is_line-end
+
+pub line_model : Evidence impl.is_line-end (λ n. eqb n 10 || eqb n 13)
+line_model = link impl.is_line-end Spec-line-end _ is_line-end-eq refl
+
+abbrev pub StartsGap : ℕ → Bool → Type 0
+StartsGap = Matches impl.starts_gap
+
+pub gap_model : Evidence impl.starts_gap starts_gap
+unfolding Nat-bitwise
+gap_model = link impl.starts_gap (λ n. Bool-or (Spec-whitespace n) (Nat-beq n 92)) _ starts_gap_eq refl
+
+abbrev pub StartsName : ℕ → Bool → Type 0
+StartsName = Matches impl.starts-name
+
+pub initial_model : Evidence impl.starts-name starts
+initial_model = link impl.starts-name initial starts starts-name-eq refl
+
+abbrev pub Quote : ℕ → Bool → Type 0
+Quote = Matches impl.is_quote
+
+pub quote_model : Evidence impl.is_quote (λ n. eqb n 39 || eqb n 34)
+quote_model = link impl.is_quote (λ n. Bool-or (Nat-beq n 39) (Nat-beq n 34)) _ Proofs-Lexical-Lines-is_quote-eq refl
+
+abbrev pub Hex : ℕ → Bool → Type 0
+Hex = Matches impl.seedbed_python-lexer-number-is_hex_digit
+
+pub hex_model : Evidence impl.seedbed_python-lexer-number-is_hex_digit numbers.hex
+hex_model = link impl.seedbed_python-lexer-number-is_hex_digit hex_digit numbers.hex
+    seedbed_python-lexer-number-is_hex_digit-eq refl
+
+abbrev pub FloatTail : ℕ → Bool → Type 0
+FloatTail = Matches impl.is_float_tail
+
+pub float_model : Evidence impl.is_float_tail (λ n. eqb n 46 || eqb n 69 || eqb n 101 || eqb n 74 || eqb n 106)
+float_model = link impl.is_float_tail float_tail _ is_float_tail-eq refl
+
+abbrev digits : model.Radix → Predicate
+digits r = numbers.digit (project.lexer-number-Radix r)
+
+table : (r : model.Radix) → compare (digits r) (radix_pred r) 256 ≡ true
+table model.Radix-binary-con = refl
+table model.Radix-octal-con = refl
+table model.Radix-decimal-con = refl
+table model.Radix-hex-con = refl
+
+unfoldable pub Radix : rt.lexer-number-Radix → ℕ → Bool → Type 0
+Radix radix n v = (r : model.Radix) → radix ≡ project.lexer-number-Radix r → Matches (impl.in_radix r) n v
+
+pub radix_model : (radix : rt.lexer-number-Radix) (n : ℕ) (v : Bool) →
+    (n ≤ 255) × (v ≡ numbers.digit radix n) → Radix radix n v
+unfolding Radix
+radix_model radix n v h r eq = link (impl.in_radix r) (radix_pred r) (digits r) (in_radix_eq r) (table r)
+    n v h.0 (h.1 ∙ ap (λ k. numbers.digit k n) eq)

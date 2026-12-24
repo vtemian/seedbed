@@ -1,0 +1,1 @@
+async function* f(){let g = /*🍐*/ async <T,>(x: T) => {return x;};}

@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ℕ, Result, Bool, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod ModifierGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic,
+    parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use enter, Step
+from Rattle.seedbed_typescript.specs.Goals use decoration, modifiers, summary, chain
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose, identity
+from Rattle.seedbed_typescript.specs.ModifierRules use ModifierPrefix, ModifierPrefixCalls, decorator-operand, decorated, begin, applied,
+    exhausted, decorator-error, stalled-modifier
+
+pub decorator : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (decoration a b r)
+decorator {r = Err _} _ _ = tt
+decorator {cap} {a} {b} {r = Ok _} (decorated {p} {x} d _ end) next =
+    let body = next (chain false false true (decorator-operand cap p) x (Ok tt)) refl in
+    root {a = a} {b = x} {c = enter b} {k = 171} (compose (skip (enter a) p d.2) body) end
+
+prefix : {cap : ℕ} {member : Bool} {a b : Parser} {phase : ℕ} {seen : Bool} {f : Flags} →
+    (d : ModifierPrefix cap member a b phase seen f) → All (ModifierPrefixCalls cap d) → Grows a b
+prefix begin _ = identity
+prefix (applied {p} {q} pre d _ _) next =
+    let lead = prefix pre (λ g n. next g (inl n)) in
+    let cases : (p.token.kind ≡ 60) ⊎ ¬ (p.token.kind ≡ 60) = grind in
+    let step : Grows p q = elim cases [
+      | inl h ↦ next (decoration p q (Ok tt)) (inr (h, refl))
+      | inr h ↦ emit {a = p} {b = q} {k = p.token.kind} (d.1 h).2
+    ] in compose lead step
+
+pub list : {cap : ℕ} {member : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
+    GoalStep cap (modifiers member a b r)
+list (exhausted pre _) next = prefix pre next
+list (decorator-error _ _ _) _ = tt
+list (stalled-modifier _ _ _ _) _ = tt
+
+pub flags : {cap : ℕ} {member : Bool} {a b : Parser} {r : Result Flags Diagnostic} →
+    GoalStep cap (summary member a b r)
+flags {r = Err _} _ _ = tt
+flags {r = Ok _} d next = prefix d.2 next

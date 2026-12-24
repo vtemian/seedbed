@@ -1,0 +1,8 @@
+pass	exhausted	mode	alternative	count
+types/type_arguments__1.ts	types/type_arguments__2.ts	ts	type_arguments.list	29
+jsx/jsx_self_closing_element__1.tsx	jsx/jsx_self_closing_element__2.tsx	tsx	jsx_self_closing_element.tag	6
+arrow/arrow_function__1.tsx	arrow/arrow_function__2.tsx	tsx	arrow_function.generic	18
+statement/statement__1.ts	statement/statement__2.ts	ts	statement.if	55
+expression/primary_expression__1.ts	expression/primary_expression__2.ts	ts	primary_expression.group	7
+expression/left_hand_side__1.ts	expression/left_hand_side__2.ts	ts	left_hand_side.call	9
+generic/left_hand_side__1.ts	generic/left_hand_side__2.ts	ts	left_hand_side.call	9

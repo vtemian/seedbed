@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, [], ◌∷◌, ◌++◌, inl, inr,
+    refl, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Tokens use SingleLine, line
+from Rattle.seedbed_typescript.specs.Lexeme use Look, found as finish, empty
+from Rattle.seedbed_typescript.specs.TokenProof use Walk, done, item, eof
+from Rattle.seedbed_typescript.specs.LookProof use Select, pass, take, Window, window as select-window, unique
+use Rattle.seedbed_typescript.specs.ScanDriver as scanner
+
+single : (n : ℕ) (s : List ℕ) (i end : ℕ) → end ≤ i + n →
+    SingleLine s i end ⊎ ¬ (SingleLine s i end)
+single zero _ _ _ bound = inl (λ _ lo hi. absurd (grind only (lo, hi, bound)))
+single (suc n) s i end bound =
+    let cases : (i < end) ⊎ (end ≤ i) = grind in
+    elim cases [
+      | inr stop ↦ inl (λ _ lo hi. absurd (grind only (lo, hi, stop)))
+      | inl more ↦
+          let current : (line s i ≡ 0) ⊎ ¬ (line s i ≡ 0) = grind in
+          elim current [
+            | inr newline ↦ inr (λ good. newline (good i (grind) more))
+            | inl none ↦ elim (single n s (i + 1) end (grind only (bound))) [
+                | inl tail ↦ inl (λ j lo hi. grind only (lo, hi, none, tail))
+                | inr bad ↦ inr (λ good. bad (λ j lo hi. good j (grind only (lo)) hi))
+              ]
+          ]
+    ]
+
+flag : (s : List ℕ) (t : Token) (old : Bool) →
+    (new : Bool) × ((new ≡ true) ↔
+        ((old ≡ true) ⊎ (t.kind ≡ 4) ⊎ (t.kind ≡ 3 × ¬ (SingleLine s t.start t.end))))
+flag s t old =
+    let cases : ((old ≡ true) ⊎ (t.kind ≡ 4)) ⊎ (¬ (old ≡ true) × ¬ (t.kind ≡ 4)) = grind in
+    elim cases [
+      | inl set ↦ (true, grind only (set))
+      | inr unset ↦
+          let block : (t.kind ≡ 3) ⊎ ¬ (t.kind ≡ 3) = grind in
+          elim block [
+            | inr other ↦ (false, grind only (unset, other))
+            | inl comment ↦ elim (single t.end s t.start t.end (grind)) [
+                | inl clean ↦ (false, grind only (unset, clean))
+                | inr broken ↦ (true, grind only (comment, broken))
+              ]
+          ]
+    ]
+
+pub choose : (s : List ℕ) (xs : List Token) (old : Bool) →
+    (t : Token) × (newline : Bool) × Select s (xs ++ [ eof (length s) ]) old t newline
+choose s [] old = (eof (length s), old, take (grind))
+choose s (t ∷ xs) old =
+    let cases : (t.code ≡ 0 → (t.kind < 2) ⊎ (8 < t.kind)) ⊎
+        (2 ≤ t.kind × t.kind ≤ 8 × t.code ≡ 0) = grind in
+    elim cases [
+      | inl visible ↦ (t, old, take visible)
+      | inr trivia ↦
+          let change = flag s t old in
+          let next = choose s xs change.0 in
+          (next.0, next.1, pass (trivia.0, trivia.1, trivia.2, change.1) next.2)
+    ]
+
+pub read : {s : List ℕ} {i : ℕ} {ts : List Token} → Window s i ts →
+    (t : Token) × (newline : Bool) × Look s i t newline
+read {s} {ts = ts} w =
+    let select = choose s w.0 false in
+    (select.0, select.1, (select-window {ts = ts} w).1 (rw w.2 select.2))
+
+pub walk : (n : ℕ) (s : List ℕ) (i : ℕ) → i ≤ length s → length s < i + n →
+    (ts : List Token) × Walk s (length s) i ts
+walk zero _ _ lo hi = absurd (grind only (lo, hi))
+walk (suc n) s i lo hi =
+    let cases : (i ≡ length s) ⊎ (i < length s) = grind only (lo) in
+    elim cases [
+      | inl end ↦ ([], rw end done)
+      | inr more ↦
+          let t = scanner.total s i in
+          let bounds = t.1.0.2 more in
+          let tail = walk n s t.0.end bounds.1 (grind only (bounds.0, hi)) in
+          (t.0 ∷ tail.0, item t.1.0 more tail.1)
+    ]
+
+pub window : (s : List ℕ) (i : ℕ) → i ≤ length s →
+    (ts : List Token) × Window s i ts
+window s i lo =
+    let tokens = walk (suc (length s)) s i lo (grind) in
+    (tokens.0 ++ [ eof (length s) ], (tokens.0, tokens.1, refl))
+
+pub look : (s : List ℕ) (i : ℕ) →
+    (t : Token) × (line : Bool) × Look s i t line ×
+        ((u : Token) (newline : Bool) → Look s i u newline → t ≡ u × line ≡ newline)
+look s i =
+    let cases : (i ≤ length s) ⊎ (length s < i) = grind in
+    let found : (t : Token) × (line : Bool) × Look s i t line = elim cases [
+      | inl lo ↦
+          let w = window s i lo in
+          read {ts = w.0} w.1
+      | inr hi ↦ (eof i, false, finish empty (grind only (hi)) (grind only (hi)))
+    ] in
+    (found.0, found.1, found.2, λ _ _ other. unique found.2 other)
+
+pub safe : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Look s i t line → t.kind ≤ 166 × ¬ (t.code ≡ 2321)
+safe (finish _ raw _) = scanner.safe raw

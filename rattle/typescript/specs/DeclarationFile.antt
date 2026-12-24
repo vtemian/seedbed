@@ -1,0 +1,108 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Ok, Err, inl, inr, length, refl, ◌≡◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.LookProof use unique
+from Rattle.seedbed_typescript.specs.FileRules use Seed, File, Check
+from Rattle.seedbed_typescript.specs.File use Report, Output
+from Rattle.seedbed_typescript.specs.FileProof use Exact
+from Rattle.seedbed_typescript.specs.FileAgreement use same-file, same-check
+from Rattle.seedbed_typescript.specs.FileReplay use file, ordinary
+from Rattle.seedbed_typescript.specs.FileBudget use Grammar, Stable, establish, finite
+from Rattle.seedbed_typescript.specs.FileResult use Evaluation, Agrees, agrees
+from Rattle.seedbed_typescript.specs.DepthRoom use budget
+from Rattle.seedbed_typescript.specs.StatementInduction use file as statements
+from Rattle.seedbed_typescript.specs.SettledDriver use seed, answer
+from Rattle.seedbed_typescript.specs.StatementAction use read
+from Rattle.seedbed_typescript.specs.FileAction use close
+from Rattle.seedbed_typescript.specs.CheckDriver use encoded
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+
+abbrev pub Parse : Grammar
+Parse cap s tsx out =
+    (a b : Parser) × (r : Step) × Seed cap s tsx a × File cap a b r × Report b r out
+
+abbrev pub Checked : Grammar
+Checked cap s tsx out = (raw : Output) × Parse cap s tsx raw × Check cap s raw out
+
+determined : {cap : ℕ} {s : List ℕ} {tsx : Bool} {x y : Output} →
+    Parse cap s tsx x → Parse cap s tsx y → x ≡ y
+determined {cap} (a, b, r, o, run, answer) (p, q, t, i, other, output) =
+    let same : a ≡ p = grind only (o, i, unique o.3 i.3) in
+    let final = same-file cap {a = a} {b = b} {c = q} {r = r} {s = t} run (rw same other) in
+    grind only (final, answer, output)
+
+checked : {cap : ℕ} {s : List ℕ} {tsx : Bool} {x y : Output} →
+    Checked cap s tsx x → Checked cap s tsx y → x ≡ y
+checked {cap} {s} (raw, first, x) (other, second, y) =
+    same-check cap {s = s} {raw = raw} x (rw (determined first second) y)
+
+pub exact : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    Parse cap s tsx out → Exact (Parse cap) s tsx out
+exact d _ = (λ eq. rw (← eq) d, determined d)
+
+pub checked-exact : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    Checked cap s tsx out → Exact (Checked cap) s tsx out
+checked-exact d _ = (λ eq. rw (← eq) d, checked d)
+
+raise : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    lo ≤ hi → Clear out → Parse lo s tsx out → Parse hi s tsx out
+raise h clear (a, b, r, o, run, answer) =
+    (a, b, r, o, file h (ordinary {b = b} {r = r} answer clear) run, answer)
+
+raise-checked : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    lo ≤ hi → Clear out → Checked lo s tsx out → Checked hi s tsx out
+raise-checked h clear (Err e, d, x) = (Err e, raise h (refusal {e = e} clear x) d, x)
+raise-checked h _ (Ok nodes, d, x) = (Ok nodes, raise h tt d, x)
+
+pub stable : {s : List ℕ} {tsx : Bool} {out : Output} → Parse 256 s tsx out → Stable Parse s tsx out
+stable d = establish {spec = Parse} (λ _ _ _ h ok x. raise h ok x) (λ _ _. exact) d
+
+pub checked-stable : {s : List ℕ} {tsx : Bool} {out : Output} → Checked 256 s tsx out → Stable Checked s tsx out
+checked-stable d = establish {spec = Checked} (λ _ _ _ h ok x. raise-checked h ok x) (λ _ _. checked-exact) d
+
+pub parse : (s : List ℕ) (tsx : Bool) → Evaluation Parse s tsx
+parse s tsx =
+    let cap = budget s in
+    let init = seed cap s tsx (grind) in
+    let d = answer cap s tsx init.0 (statements cap s) init.1 init.2 in
+    let run : Parse cap s tsx d.0 = (init.0, d.2, d.3, init.1, d.4, d.5) in
+    (d.0, (d.1,
+        finite {spec = Parse} (λ _ _ _ le ok x. raise le ok x) (λ _ _. exact) (cap, (d.1, run)),
+        λ hi le. exact (raise le d.1 run)))
+
+validate : {cap : ℕ} {s : List ℕ} {tsx : Bool} {raw : Output} →
+    Parse cap s tsx raw → Clear raw → (out : Output) × Checked cap s tsx out × Clear out
+validate {raw = Err e} d clear = (Err e, (Err e, d, refl), clear)
+validate {raw = Ok _} (_, _, Err _, _, _, status) _ = absurd (grind only (status))
+validate {cap} {s} {tsx} {raw = Ok xs} (a, b, Ok _, start, (p, prefix, end), status) _ =
+    let body = read prefix in
+    let rows = close {cap = cap} {s = s} {tsx = tsx} {a = a} {p = p} {b = b} start body.1 end in
+    let d : Parse cap s tsx (Ok xs) = (a, b, Ok tt, start, (p, prefix, end), status) in
+    elim (encoded {size = length s} {start = a.token.start} {body = body.0} {xs = xs}
+            (grind only (rows, status))) [
+      | inl ok ↦ (Ok xs, (Ok xs, d, (λ _. refl, λ bad. absurd (bad ok))), tt)
+      | inr bad ↦ (Err record { code = 0; offset = length s },
+          (Ok xs, d, (λ ok. absurd (bad ok), λ _. refl)), grind)
+    ]
+
+pub check : (s : List ℕ) (tsx : Bool) → Evaluation Checked s tsx
+check s tsx =
+    let cap = budget s in
+    let r = parse s tsx in
+    let d = validate ((r.1.2 cap (grind) r.0).0 refl) r.1.0 in
+    (d.0, (d.2,
+        finite {spec = Checked} (λ _ _ _ le ok x. raise-checked le ok x) (λ _ _. checked-exact)
+            (cap, (d.2, d.1)),
+        λ hi le. checked-exact (raise-checked le d.2 d.1)))
+
+abbrev pub Raw : List ℕ → Bool → Output → Type 0
+Raw s tsx out = Agrees s out (parse s tsx).0
+
+abbrev pub AfterCheck : List ℕ → Bool → Output → Type 0
+AfterCheck s tsx out = Agrees s out (check s tsx).0
+
+pub raw : {s : List ℕ} {tsx : Bool} {out : Output} → Stable Parse s tsx out → Raw s tsx out
+raw {s} {tsx} h = agrees {spec = Parse} h (parse s tsx)
+
+pub after-check : {s : List ℕ} {tsx : Bool} {out : Output} → Stable Checked s tsx out → AfterCheck s tsx out
+after-check {s} {tsx} h = agrees {spec = Checked} h (check s tsx)

@@ -1,0 +1,224 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.PairLeaf use cmp_body, compare-pair-eq
+from ml.SeedbedPython.FunsPart001 use compare-operand-start, compare_second_token, compare_first_token, compare-operator,
+    closed-07836c1086ad as one, closed-2b3e25d67008 as two
+from ml.SeedbedPython.FunsPart023 use compare-pair
+from ml.SeedbedPython.FunsPart024 use parse-bitwise_or
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, Match, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Cases use Model-compare_first_token, Model-compare_second_token, Model-compare_operator
+from Rattle.seedbed_python.specs.ChildNode use Hit, Exact
+from Rattle.seedbed_python.specs.OperandMemo use Available
+from Rattle.seedbed_python.specs.Constants use offset, next_token
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordRules use with_depth
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.Results use Word, Returns, result
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, attempt, chain, Outcome, passed, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+use Rattle.seedbed_python.specs.Trace as trace
+from RattleGenerated.Prelude use List, Option, Some, None, Result, Ok, Err, length
+from native.List use get_elem?-eq-none
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Tag : Type 0
+Tag = rt.parser-expression-Compare
+
+abbrev indices : Coded (Maybe Count)
+indices = Option-coded ⦃cα = index_code⦄
+
+abbrev kinds : Coded (Maybe model.TokenKind)
+kinds = Option-coded ⦃cα = model.TokenKind-coded⦄
+
+abbrev after : Count → trace.Run indices
+after p = returned ⦃cα = indices⦄ (some p)
+
+abbrev test : model.Parser → Count → Maybe model.TokenKind → trace.Run indices
+test s p k =
+    let add = λ (n : Count). UScalar-add {ty = UScalarTy-Usize-con} p n in
+    let shift = bind ⦃cα = index_code⦄ ⦃cβ = indices⦄ in
+    elim k as (λ _. trace.Run indices) [
+      | none ↦ shift (add one) after
+      | some t ↦ shift (add one) (λ q. choose indices s q t (shift (add two) after) (returned ⦃cα = indices⦄ none))
+    ]
+
+abbrev Facts : Parser → ℕ → Option ℕ → Option rt.token-TokenKind → Type 0
+Facts old i r None = r ≡ Some (i + 1)
+Facts old i r (Some k) = (Has old.tokens (i + 1) k → r ≡ Some (i + 2)) × (¬ Has old.tokens (i + 1) k → r ≡ None)
+
+abbrev pub Start : Parser → ℕ → Tag → Option ℕ → Type 0
+Start old i tag r = (s : model.Parser) (p : Count) (w : model.Compare) →
+    old ≡ project.parser-Parser s → i ≡ count p → tag ≡ project.parser-expression-Compare w →
+    Returns indices (project.optional count) (compare-operand-start s p w) r
+
+scan : (s : model.Parser) (p : Count) (r : Option ℕ) (k : Maybe model.TokenKind) →
+    count p < length (project.parser-Parser s).tokens →
+    Facts (project.parser-Parser s) (count p) r (project.optional project.token-TokenKind k) →
+    Returns indices (project.optional count) (test s p k) r
+scan s p r none bound h =
+    let a = next_token s p bound in
+    (some a.0, follow index_code indices _ a.0 after _ a.1 refl, h ∙ (λ j. Some (a.2 j)))
+scan s p r (some k) bound h =
+    let a = next_token s p bound in
+    let op = bind ⦃cα = index_code⦄ ⦃cβ = indices⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two) after in
+    let no = returned ⦃cα = indices⦄ none in
+    let b = pick indices s a.0 k op no (project.optional count) r
+        (λ seen.
+          let c = offset s p two (grind only (get_elem?-eq-none, seen, a.2)) in
+          (some c.0, follow index_code indices _ c.0 after _ c.1 refl,
+            h.0 (grind only (a.2, seen)) ∙ (λ j. Some (c.2 j))))
+        (λ absent. (none, refl, h.1 (grind only (a.2, absent)))) in
+    (b.0, follow index_code indices _ a.0 (λ q. choose indices s q k op no) b.0 a.1 b.1, b.2)
+
+pub operand_start_model : (old : Parser) (i : ℕ) (tag : Tag) (r : Option ℕ) →
+    i < length old.tokens → (k : Option rt.token-TokenKind) → Model-compare_second_token tag k →
+    Facts old i r k → Start old i tag r
+operand_start_model old i tag r bound k second h s p w same pos name =
+    let a = second w name in
+    let b = scan s p r a.0 (grind only (same, pos, bound))
+        (coe 0 1 (j. Facts (same j) (pos j) r (a.2 j)) h) in
+    (b.0, follow kinds indices _ a.0 (test s p) b.0 a.1 b.1, b.2)
+
+abbrev pub Pair : Type 0
+Pair = model.CmpOperator × Word
+
+abbrev pub pair_code : Coded Pair
+pair_code = Prod-coded model.CmpOperator ⦃cα = model.CmpOperator-coded⦄ Word ⦃cβ = word_code⦄
+
+abbrev pub view : Pair → rt.tree-CmpOperator × rt.tree-NodeId
+view z = (project.tree-CmpOperator z.0, project.tree-NodeId z.1)
+
+abbrev pub pairs : Coded (Maybe (model.seedbed_python-parser-Hit Pair))
+pairs = Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = pair_code⦄⦄
+
+abbrev pub values : Maybe (model.seedbed_python-parser-Hit Pair) → Option (rt.parser-Hit (rt.tree-CmpOperator × rt.tree-NodeId))
+values = project.optional (project.parser-Hit view)
+
+abbrev pub Step : Type 0
+Step = Result (Option (rt.parser-Hit (rt.tree-CmpOperator × rt.tree-NodeId))) rt.error-ParseError
+
+abbrev finish : model.Parser → Maybe (model.seedbed_python-parser-Hit Pair) → Run pairs
+finish s v = bind ⦃cα = code pairs⦄ ⦃cβ = state_code (code pairs)⦄
+    (returned ⦃cα = code pairs⦄ (success v)) (λ x. returned ⦃cα = state_code (code pairs)⦄ (x, s))
+
+done : (s : model.Parser) (v : Maybe (model.seedbed_python-parser-Hit Pair)) (new : Parser) (r : Step) →
+    r ≡ Ok (values v) → new ≡ project.parser-Parser s → Agrees pairs values (finish s v) r new
+done s v new r out same =
+    let c = state_code (code pairs) in
+    ((success v, s), bind_tc_ok _ (code pairs) _ c (success v) (λ x. returned ⦃cα = c⦄ (x, s)),
+        λ j. (out j, same j))
+
+abbrev build : model.Compare → Match → model.Parser → Run pairs
+build w v s = elim v as (λ _. Run pairs) [
+  | none ↦ finish s none
+  | some z ↦ bind ⦃cα = model.CmpOperator-coded⦄ ⦃cβ = state_code (code pairs)⦄ (compare-operator w)
+      (λ op. finish s (some record { value = (op, z.value); end = z.end }))
+]
+
+abbrev Miss : Parser → Parser → Step → Type 0
+Miss old new r = (r ≡ Ok None) × (new ≡ old)
+
+abbrev Tail : Parser → Parser → Tag → Step → Option Hit → Type 0
+Tail mid new tag r None = Miss mid new r
+Tail mid new tag r (Some z) = (op : rt.tree-CmpOperator) × Model-compare_operator tag op ×
+    (r ≡ Ok (Some record { value = (op, z.value); end = z.end })) × (new ≡ mid)
+
+continuation : (w : model.Compare) (tag : Tag) (mid new : Parser) (r : Step) →
+    tag ≡ project.parser-expression-Compare w → (v : Match) (s : model.Parser) →
+    mid ≡ project.parser-Parser s → Tail mid new tag r (hit v) → Agrees pairs values (build w v s) r new
+continuation w tag mid new r name none s eq h = done s none new r h.0 (h.1 ∙ eq)
+continuation w tag mid new r name (some z) s eq h =
+    with_value model.CmpOperator-coded project.tree-CmpOperator pairs values (compare-operator w)
+        (λ op. finish s (some record { value = (op, z.value); end = z.end })) h.0 r new (h.1 w name)
+        (λ op same. done s (some record { value = (op, z.value); end = z.end }) new r
+            (h.2 ∙ (λ j. Ok (Some record { value = (same j, project.tree-NodeId z.value); end = count z.end })))
+            (h.3 ∙ eq))
+
+abbrev operand : Bytes → model.Parser → Count → model.Compare → Maybe Count → Run pairs
+operand src s b w start = elim start as (λ _. Run pairs) [
+  | none ↦ finish s none
+  | some p ↦ attempt match_code pairs (build w) (parse-bitwise_or src s p b)
+]
+
+abbrev read : Bytes → model.Parser → Count → Count → model.Compare → Run pairs
+read src s p b w = bind ⦃cα = indices⦄ ⦃cβ = state_code (code pairs)⦄ (compare-operand-start s p w) (operand src s b w)
+
+abbrev After : List ℕ → Parser → Parser → ℕ → Tag → Step → Option ℕ → Type 0
+After xs old new n tag r None = Miss old new r
+After xs old new n tag r (Some j) = (mid : Parser) × (v : NativeStep) ×
+    Exact parse-bitwise_or xs old mid j n v × Outcome mid new r (Tail mid new tag r) v
+
+abbrev Body : List ℕ → Parser → Parser → ℕ → ℕ → Tag → Step → Type 0
+Body xs old new i n tag r = (k : rt.token-TokenKind) × Model-compare_first_token tag k ×
+    (Has old.tokens i k → (j : Option ℕ) × Start old i tag j × After xs old new n tag r j) ×
+    (¬ Has old.tokens i k → Miss old new r)
+
+abbrev pub Enabled : List ℕ → Parser → ℕ → ℕ → Tag → Type 0
+Enabled xs old i d tag = (n : ℕ) → n + 1 ≡ d → (k : rt.token-TokenKind) → Model-compare_first_token tag k →
+    Has old.tokens i k → (j : ℕ) → Start old i tag (Some j) → Available xs old j n
+
+abbrev pub Compare : List ℕ → Parser → Parser → ℕ → ℕ → Tag → Step → Type 0
+Compare xs old new i d tag r = Enabled xs old i d tag → (w : model.Compare) → tag ≡ project.parser-expression-Compare w →
+    (src : Bytes) (s : model.Parser) (p depth : Count) → xs ≡ source src →
+    old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth → Agrees pairs values (compare-pair src s p depth w) r new
+
+mod _ (src : Bytes) (s : model.Parser) (p b : Count) (w : model.Compare) (new : Parser) (r : Step) where
+  abbrev old : Parser
+  old = project.parser-Parser s
+
+  abbrev tag : Tag
+  tag = project.parser-expression-Compare w
+
+  call : (q : Maybe Count) → After (source src) old new (count b) tag r (project.optional count q) →
+      Agrees pairs values (operand src s b w q) r new
+  call none h = done s none new r h.0 h.1
+  call (some q) h =
+      let tail = Tail h.0 new tag r in
+      chain match_code pairs (build w) hit values h.0 new r tail (parse-bitwise_or src s q b) h.1
+          (h.2 src s q b refl refl refl refl) (passed h.0 new r tail h.1 h.3) (continuation w tag h.0 new r refl)
+
+  body : Body (source src) old new (count p) (count b) tag r → Agrees pairs values (cmp_body w src s p b) r new
+  body h =
+      let c = state_code (code pairs) in
+      with_value model.TokenKind-coded project.token-TokenKind pairs values (compare_first_token w)
+          (λ k. choose c s p k (read src s p b w) (finish s none)) h.0 r new (h.1 w refl)
+          (λ k same. pick c s p k (read src s p b w) (finish s none)
+            (update (result values project.error-ParseError)) (r, new)
+            (λ seen.
+              let a = h.2 (grind only (same, seen)) in
+              with_value indices (project.optional count) pairs values (compare-operand-start s p w)
+                  (operand src s b w) a.0 r new (a.1 s p w refl refl refl)
+                  (λ q eq. call q (subst (After (source src) old new (count b) tag r) eq a.2)))
+            (λ bad. let a = h.3 (grind only (same, bad)) in done s none new r a.0 a.1))
+
+pub compare_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (tag : Tag) (r : Step) →
+    (Enabled xs old i d tag →
+      (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
+      (0 < d → (n : ℕ) × (n + 1 ≡ d) × Body xs old new i n tag r)) → Compare xs old new i d tag r
+compare_model xs old new i d tag r facts allowed w name src s p depth bytes same pos budget =
+    let h = facts allowed in
+    let a = with_depth pairs values s p depth (cmp_body w src s p) r new
+        (λ z. let e = h.0 (budget ∙ z) in
+          (e.0 ∙ (λ j. Err (rt.error-ParseError.TooDeep (begin (same j).tokens (pos j)))), e.1 ∙ same))
+        (λ b left.
+          let c = h.1 (grind only (budget, left)) in
+          let eq : c.0 ≡ count b = grind only (c.1, budget, left) in
+          body src s p b w new r (coe 0 1 (j. Body (bytes j) (same j) new (pos j) (eq j) (name j) r) c.2)) in
+    (a.0, compare-pair-eq w src s p depth ∙ a.1, a.2)

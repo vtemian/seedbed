@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, Result, Bool, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic,
+    parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, decoration, modifiers, summary
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard
+from Rattle.seedbed_typescript.specs.ModifierRules use Decorator, decorator-depth, operand-error, decorated,
+    ModifierStep, ModifierPrefix, begin, applied, Modifiers, exhausted, decorator-error, stalled-modifier,
+    Summary, Modified, DecoratorCalls, ModifierPrefixCalls, ModifierCalls, SummaryCalls, ModifiedCalls
+from Rattle.seedbed_typescript.specs.ChainReplay use left
+
+decorator : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Decorator lo a b r) →
+    (u : Decorator hi a b r) × Carries (DecoratorCalls lo d) (DecoratorCalls hi u)
+decorator _ clear (decorator-depth _ _ (_, limit)) = absurd (clear (grind only (limit)))
+decorator h clear (operand-error {p} start d) =
+    (operand-error {p = p} (start.0, grind only (h, start.1), start.2) (left h clear d), same clear)
+decorator h _ (decorated {p} {x} start d end) =
+    (decorated {p = p} {x = x} (start.0, grind only (h, start.1), start.2) (left h tt d) end, same tt)
+
+step : {lo hi : ℕ} {member : Bool} {p q : Parser} {phase next : ℕ} {seen static : Bool} →
+    lo ≤ hi → ModifierStep lo member p phase seen q next static → ModifierStep hi member p phase seen q next static
+step h d = (λ k. let x = d.0 k in (x.0, (decorator h tt x.1).0, x.2, x.3), d.1)
+
+before : {lo hi : ℕ} {member : Bool} {a p : Parser} {phase : ℕ} {seen : Bool} {f : Flags} →
+    lo ≤ hi → (d : ModifierPrefix lo member a p phase seen f) →
+    (u : ModifierPrefix hi member a p phase seen f) × Carries (ModifierPrefixCalls lo d) (ModifierPrefixCalls hi u)
+before _ begin = (begin, none)
+before {member = member} h (applied {p} {q} pre d note progress) =
+    let moved = before h pre in
+    (applied moved.0 (step {member = member} {p = p} {q = q} h d) note progress,
+        join moved.1 (guard (λ _. same tt)))
+
+pub scan : {lo hi : ℕ} {member : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
+    lo ≤ hi → Clear r → (d : Modifiers lo member a b r) →
+    (u : Modifiers hi member a b r) × Carries (ModifierCalls lo d) (ModifierCalls hi u)
+scan h _ (exhausted pre end) = let moved = before h pre in (exhausted moved.0 end, moved.1)
+scan h clear (decorator-error pre allowed d) =
+    let moved = before h pre in
+    (decorator-error moved.0 allowed (decorator h clear d).0, join moved.1 (same clear))
+scan {member = member} h _ (stalled-modifier {p} {b} {next = next} {static = static} pre d stuck e) =
+    let moved = before h pre in
+    (stalled-modifier {next = next} {static = static} moved.0 (step {member = member} {p = p} {q = b} h d) stuck e,
+        join moved.1 (guard (λ _. same tt)))
+
+pub modified : {lo hi : ℕ} {a b : Parser} → lo ≤ hi → (d : Modified lo a b) →
+    (u : Modified hi a b) × Carries (ModifiedCalls lo d) (ModifiedCalls hi u)
+modified h d = ((d.0, (scan h tt d.1).0), same tt)
+
+pub decorate : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (decoration a b r)
+        (λ (d : Decorator lo a b r). Need (DecoratorCalls lo d))
+        (λ (d : Decorator hi a b r). Need (DecoratorCalls hi d))
+decorate h d clear = let x = decorator h clear d in (x.0, read x.1)
+
+pub lift : {lo hi : ℕ} {member : Bool} {a b : Parser} {r : Result Bool Diagnostic} → lo ≤ hi →
+    Lift (modifiers member a b r)
+        (λ (d : Modifiers lo member a b r). Need (ModifierCalls lo d))
+        (λ (d : Modifiers hi member a b r). Need (ModifierCalls hi d))
+lift h d clear = let x = scan h clear d in (x.0, read x.1)
+
+pub flags : {lo hi : ℕ} {member : Bool} {a b : Parser} {r : Result Flags Diagnostic} → lo ≤ hi →
+    Lift (summary member a b r)
+        (λ (d : Summary lo member a b r). Need (SummaryCalls lo {member = member} {a = a} {b = b} {r = r} d))
+        (λ (d : Summary hi member a b r). Need (SummaryCalls hi {member = member} {a = a} {b = b} {r = r} d))
+flags {r = Ok _} h d _ = let moved = before h d.2 in ((d.0, d.1, moved.0, d.3), read moved.1)
+flags {r = Err _} h d clear = let moved = scan h clear d in (moved.0, read moved.1)

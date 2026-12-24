@@ -1,0 +1,521 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Jsx {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Jsx as rule
+use Rattle.seedbed_typescript.specs.JsxOpeningError as opening
+use Rattle.seedbed_typescript.specs.JsxAgreement 256 as elements
+use Rattle.seedbed_typescript.specs.JsxLists 256 as lists
+use Rattle.seedbed_typescript.specs.JsxNames as names
+use Rattle.seedbed_typescript.specs.JsxContainers 256 as containers
+use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use inl, inr, Ok
+
+pub parser-context-attribute_string-returns-then-start-end-clause-derivation :
+    needs.parser-context-attribute_string-returns-then-start-end-clause-derivation-goal
+parser-context-attribute_string-returns-then-start-end-clause-derivation known =
+    rule.trivia (grind) (grind)
+
+pub parser-context-attribute_string-returns-then-start-len-clause-derivation :
+    needs.parser-context-attribute_string-returns-then-start-len-clause-derivation-goal
+parser-context-attribute_string-returns-then-start-len-clause-derivation known =
+    rule.outside (grind) (grind) (grind)
+
+pub parser-context-attribute_string-returns-then-end-len-clause-derivation :
+    needs.parser-context-attribute_string-returns-then-end-len-clause-derivation-goal
+parser-context-attribute_string-returns-then-end-len-clause-derivation known =
+    rule.unterminated (grind with_elements) (grind) (grind)
+
+pub parser-context-attribute_string-returns-clause-derivation :
+    needs.parser-context-attribute_string-returns-clause-derivation-goal
+parser-context-attribute_string-returns-clause-derivation known =
+    rule.quoted {i = known.attribute_end-end.result} (grind with_elements) (grind) (grind)
+
+pub parser-context-jsx_expression-returns-in_err-expect-clause-derivation :
+    needs.parser-context-jsx_expression-returns-in_err-expect-clause-derivation-goal
+parser-context-jsx_expression-returns-in_err-expect-clause-derivation known =
+    (rule.opening (grind), tt)
+
+pub parser-context-jsx_expression-returns-then-at-clause-derivation :
+    needs.parser-context-jsx_expression-returns-then-at-clause-derivation-goal
+parser-context-jsx_expression-returns-then-at-clause-derivation known =
+    (rule.vacant {p = known.borrow-expect.new} {x = known.borrow-bump.new}
+        (grind) (grind) (grind) (grind), tt)
+
+pub parser-context-jsx_expression-returns-in_err-parse_sequence-clause-derivation :
+    needs.parser-context-jsx_expression-returns-in_err-parse_sequence-clause-derivation-goal
+parser-context-jsx_expression-returns-in_err-parse_sequence-clause-derivation known =
+    (rule.invalid known.prove (grind) (grind), grind)
+
+pub parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation :
+    needs.parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation-goal
+parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation known =
+    (rule.populated {y = known.borrow-parse_sequence.new} {z = known.borrow-expect-2.new}
+        known.prove (grind) (grind) (grind) (grind), grind)
+
+pub parser-context-jsx_expression-returns-clause-derivation :
+    needs.parser-context-jsx_expression-returns-clause-derivation-goal
+parser-context-jsx_expression-returns-clause-derivation known =
+    (rule.populated {y = known.borrow-parse_sequence.new} {z = known.borrow-expect-2.new}
+        known.prove (grind) (grind) (grind) (grind), grind)
+
+pub parser-context-jsx_expression-returns-then-at-clause-compiler :
+    needs.parser-context-jsx_expression-returns-then-at-clause-compiler-goal
+parser-context-jsx_expression-returns-then-at-clause-compiler known = λ _.
+    let d = parser-context-jsx_expression-returns-then-at-clause-derivation known in
+    containers.derive d.0 (links.supply (links.ContainerCalls d.0) d.1)
+
+pub parser-context-jsx_expression-returns-clause-compiler :
+    needs.parser-context-jsx_expression-returns-clause-compiler-goal
+parser-context-jsx_expression-returns-clause-compiler known = λ _.
+    let d = parser-context-jsx_expression-returns-clause-derivation known in
+    containers.derive d.0 (links.supply (links.ContainerCalls d.0) d.1)
+
+pub parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation :
+    needs.parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation-goal
+parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation known =
+    rule.missing (grind) (grind) (grind)
+
+pub parser-context-jsx_ident-returns-then-nth-ne59-clause-derivation :
+    needs.parser-context-jsx_ident-returns-then-nth-ne59-clause-derivation-goal
+parser-context-jsx_ident-returns-then-nth-ne59-clause-derivation known =
+    rule.receiver {next = known.nth.result} (grind) (grind) (grind) (grind) (grind) (grind) (grind)
+
+pub parser-context-jsx_ident-returns-clause-derivation :
+    needs.parser-context-jsx_ident-returns-clause-derivation-goal
+parser-context-jsx_ident-returns-clause-derivation known =
+    rule.name {stop = known.suffix-end.result} (grind) (grind) (grind) (grind) (grind)
+
+pub parser-context-jsx_ident-returns-in-Some-clause-derivation :
+    needs.parser-context-jsx_ident-returns-in-Some-clause-derivation-goal
+parser-context-jsx_ident-returns-in-Some-clause-derivation known =
+    rule.escape {stop = known.suffix-end.result} (grind) (grind) (grind) (grind)
+
+pub parser-context-jsx_ident-returns-then-start-offset-clause-derivation :
+    needs.parser-context-jsx_ident-returns-then-start-offset-clause-derivation-goal
+parser-context-jsx_ident-returns-then-start-offset-clause-derivation known =
+    rule.early (grind) (grind) (grind) (grind) (grind)
+
+pub parser-context-tag_name-loop-p-init :
+    needs.parser-context-tag_name-loop-p-init-goal
+parser-context-tag_name-loop-p-init known =
+    (grind, grind with_elements, grind, rule.simple (grind) (grind))
+
+pub parser-context-tag_name-loop-p-preserved :
+    needs.parser-context-tag_name-loop-p-preserved-goal
+parser-context-tag_name-loop-p-preserved known =
+    (grind, grind with_elements, grind, rule.dotted {q = known.borrow-bump.new} {x = known.borrow-entity_right.new}
+        known.loop-p.invariant.3 (grind) (grind))
+
+pub parser-context-tag_name-returns-in_err-jsx_ident-clause-derivation :
+    needs.parser-context-tag_name-returns-in_err-jsx_ident-clause-derivation-goal
+parser-context-tag_name-returns-in_err-jsx_ident-clause-derivation known =
+    rule.first-error (grind)
+
+pub parser-context-tag_name-returns-in_err-jsx_ident-2-clause-derivation :
+    needs.parser-context-tag_name-returns-in_err-jsx_ident-2-clause-derivation-goal
+parser-context-tag_name-returns-in_err-jsx_ident-2-clause-derivation known =
+    rule.namespace {p = known.borrow-jsx_ident.new} {q = known.borrow-eat.new} {x = known.borrow-jsx_ident-then-eat.new}
+        (grind) (grind) (grind) (grind)
+
+pub parser-context-tag_name-returns-then-eat-clause-derivation :
+    needs.parser-context-tag_name-returns-then-eat-clause-derivation-goal
+parser-context-tag_name-returns-then-eat-clause-derivation known =
+    rule.namespace {p = known.borrow-jsx_ident.new} {q = known.borrow-eat.new} {x = known.borrow-jsx_ident-then-eat.new}
+        (grind) (grind) (grind) (grind)
+
+pub parser-context-tag_name-returns-then-not-tag-clause-derivation :
+    needs.parser-context-tag_name-returns-then-not-tag-clause-derivation-goal
+parser-context-tag_name-returns-then-not-tag-clause-derivation known =
+    rule.attribute (grind) (grind) (grind)
+
+pub parser-context-tag_name-returns-in_err-entity_right-clause-derivation :
+    needs.parser-context-tag_name-returns-in_err-entity_right-clause-derivation-goal
+parser-context-tag_name-returns-in_err-entity_right-clause-derivation known =
+    rule.right-error {q = known.borrow-bump.new} (grind) known.loop-p.invariant.3 (grind) (grind)
+
+pub parser-context-tag_name-returns-in-Some-clause-derivation :
+    needs.parser-context-tag_name-returns-in-Some-clause-derivation-goal
+parser-context-tag_name-returns-in-Some-clause-derivation known =
+    rule.right-escape {q = known.borrow-bump.new} (grind) known.loop-p.invariant.3 (grind) (grind) (grind)
+
+pub parser-context-tag_name-returns-in_err-progress-clause-derivation :
+    needs.parser-context-tag_name-returns-in_err-progress-clause-derivation-goal
+parser-context-tag_name-returns-in_err-progress-clause-derivation known =
+    rule.stalled {q = known.borrow-bump.new} {x = known.borrow-entity_right.new} (grind) known.loop-p.invariant.3 (grind) (grind) (grind)
+
+pub parser-context-tag_name-returns-clause-derivation :
+    needs.parser-context-tag_name-returns-clause-derivation-goal
+parser-context-tag_name-returns-clause-derivation known =
+    rule.tag-end (grind) (grind) (grind)
+
+pub parser-context-tag_name-returns-then-eat-clause-compiler :
+    needs.parser-context-tag_name-returns-then-eat-clause-compiler-goal
+parser-context-tag_name-returns-then-eat-clause-compiler known = λ _.
+    names.derive (parser-context-tag_name-returns-then-eat-clause-derivation known)
+
+pub parser-context-tag_name-returns-then-not-tag-clause-compiler :
+    needs.parser-context-tag_name-returns-then-not-tag-clause-compiler-goal
+parser-context-tag_name-returns-then-not-tag-clause-compiler known = λ _.
+    names.derive (parser-context-tag_name-returns-then-not-tag-clause-derivation known)
+
+pub parser-context-tag_name-returns-clause-compiler :
+    needs.parser-context-tag_name-returns-clause-compiler-goal
+parser-context-tag_name-returns-clause-compiler known = λ _.
+    names.derive (parser-context-tag_name-returns-clause-derivation known)
+
+pub parser-context-jsx_expression-returns-then-end-start-clause-derivation :
+    needs.parser-context-jsx_expression-returns-then-end-start-clause-derivation-goal
+parser-context-jsx_expression-returns-then-end-start-clause-derivation known =
+    (rule.ellipsis (grind) (grind) (grind), tt)
+
+pub parser-context-jsx_expression-returns-then-not-eat-clause-derivation :
+    needs.parser-context-jsx_expression-returns-then-not-eat-clause-derivation-goal
+parser-context-jsx_expression-returns-then-not-eat-clause-derivation known =
+    (rule.ellipsis (grind) (grind) (grind), tt)
+
+pub parser-context-jsx_expression-returns-then-matches-clause-derivation :
+    needs.parser-context-jsx_expression-returns-then-matches-clause-derivation-goal
+parser-context-jsx_expression-returns-then-matches-clause-derivation known =
+    (rule.absent (grind) (grind) (grind), tt)
+
+pub parser-context-attributes-loop-p-init :
+    needs.parser-context-attributes-loop-p-init-goal
+parser-context-attributes-loop-p-init known =
+    (grind, grind with_elements, (rule.empty, tt))
+
+pub parser-context-attributes-prove :
+    needs.parser-context-attributes-prove-goal
+parser-context-attributes-prove known =
+    (known.loop-p.p, known.loop-p.invariant.2, grind, grind,
+     elim known.if-at-2.branch [
+       | inl spread ↦ links.jsx-spread (grind) (grind)
+       | inr key ↦ elim key.if-eat.branch [
+           | inl value ↦ elim value.if-at-then-eat.branch [
+               | inl braces ↦ links.jsx-braces {p = key.borrow-tag_name.new}
+                   {q = key.borrow-eat.new} {x = key.if-eat.p} (grind) (grind) (grind) (grind) (grind) (grind)
+               | inr other ↦ elim other.if-at-else-at-2.branch [
+                   | inl nested ↦ (rule.initialized {p = key.borrow-tag_name.new} {q = key.borrow-eat.new} {x = key.if-eat.p}
+                       (grind) (grind) (grind) (rule.element (grind) (grind) (grind)) (grind), grind)
+                   | inr text ↦ (rule.initialized {p = key.borrow-tag_name.new} {q = key.borrow-eat.new} {x = key.if-eat.p}
+                       (grind) (grind) (grind) (rule.text (grind) (grind)) (grind), tt)
+                 ]
+             ]
+           | inr flag ↦ (rule.bare {p = key.borrow-tag_name.new} (grind) (grind) (grind) (grind), tt)
+         ]
+     ])
+
+pub parser-context-attributes-loop-p-preserved :
+    needs.parser-context-attributes-loop-p-preserved-goal
+parser-context-attributes-loop-p-preserved known =
+    (grind, grind with_elements,
+     (rule.append known.prove.1.0 known.prove.3 known.prove.4.0 (grind), (known.prove.1.1, known.prove.4.1)))
+
+pub parser-context-attributes-returns-in_err-jsx_expression-clause-derivation :
+    needs.parser-context-attributes-returns-in_err-jsx_expression-clause-derivation-goal
+parser-context-attributes-returns-in_err-jsx_expression-clause-derivation known =
+    links.jsx-failed known.loop-p.invariant.2 (grind) (links.jsx-spread (grind) (grind))
+
+pub parser-context-attributes-returns-in_err-tag_name-clause-derivation :
+    needs.parser-context-attributes-returns-in_err-tag_name-clause-derivation-goal
+parser-context-attributes-returns-in_err-tag_name-clause-derivation known =
+    (rule.failed known.loop-p.invariant.2.0 (grind) (rule.bad-key (grind) (grind)),
+        (known.loop-p.invariant.2.1, tt))
+
+pub parser-context-attributes-returns-in_err-jsx_expression-2-clause-derivation :
+    needs.parser-context-attributes-returns-in_err-jsx_expression-2-clause-derivation-goal
+parser-context-attributes-returns-in_err-jsx_expression-2-clause-derivation known =
+    links.jsx-failed known.loop-p.invariant.2 (grind)
+        (links.jsx-braces {p = known.borrow-tag_name.new} {q = known.borrow-eat.new} {x = known.args.p.new}
+            (grind) (grind) (grind) (grind) (grind) (grind))
+
+pub parser-context-attributes-returns-in_err-parse_jsx-clause-derivation :
+    needs.parser-context-attributes-returns-in_err-parse_jsx-clause-derivation-goal
+parser-context-attributes-returns-in_err-parse_jsx-clause-derivation known =
+    (rule.failed known.loop-p.invariant.2.0 (grind)
+        (rule.initialized {p = known.borrow-tag_name.new} {q = known.borrow-eat.new} {x = known.args.p.new}
+            (grind) (grind) (grind) (rule.element (grind) (grind) (grind)) (grind)),
+        (known.loop-p.invariant.2.1, grind))
+
+pub parser-context-attributes-returns-then-not-closing_slash-clause-derivation :
+    needs.parser-context-attributes-returns-then-not-closing_slash-clause-derivation-goal
+parser-context-attributes-returns-then-not-closing_slash-clause-derivation known =
+    (rule.failed known.loop-p.invariant.2.0 (grind)
+        (rule.initialized {p = known.borrow-tag_name.new} {q = known.borrow-eat.new} {x = known.args.p.new}
+            (grind) (grind) (grind) (rule.adjacent (grind) (grind) (grind)) (grind)),
+        (known.loop-p.invariant.2.1, grind))
+
+pub parser-context-attributes-returns-in_err-attribute_string-clause-derivation :
+    needs.parser-context-attributes-returns-in_err-attribute_string-clause-derivation-goal
+parser-context-attributes-returns-in_err-attribute_string-clause-derivation known =
+    (rule.failed known.loop-p.invariant.2.0 (grind)
+        (rule.initialized {p = known.borrow-tag_name.new} {q = known.borrow-eat.new} {x = known.args.p.new}
+            (grind) (grind) (grind) (rule.text (grind) (grind)) (grind)),
+        (known.loop-p.invariant.2.1, tt))
+
+pub parser-context-attributes-returns-else-at-clause-derivation :
+    needs.parser-context-attributes-returns-else-at-clause-derivation-goal
+parser-context-attributes-returns-else-at-clause-derivation known =
+    (rule.failed known.loop-p.invariant.2.0 (grind)
+        (rule.initialized {p = known.borrow-tag_name.new} {q = known.borrow-eat.new} {x = known.args.p.new}
+            (grind) (grind) (grind) (rule.bad-value (grind) (grind) (grind) (grind) (grind)) (grind)),
+        (known.loop-p.invariant.2.1, tt))
+
+pub parser-context-attributes-returns-in_err-progress-clause-derivation :
+    needs.parser-context-attributes-returns-in_err-progress-clause-derivation-goal
+parser-context-attributes-returns-in_err-progress-clause-derivation known =
+    links.jsx-blocked {before = known.loop-p.p.token.start} (grind) (grind) (grind)
+
+pub parser-context-attributes-returns-clause-derivation :
+    needs.parser-context-attributes-returns-clause-derivation-goal
+parser-context-attributes-returns-clause-derivation known =
+    (rule.done known.loop-p.invariant.2.0 (grind) (grind with_elements), known.loop-p.invariant.2.1)
+
+pub parser-context-text_start-loop-i-init :
+    needs.parser-context-text_start-loop-i-init-goal
+parser-context-text_start-loop-i-init known =
+    (grind, grind, rule.begin)
+
+pub parser-context-text_start-loop-i-preserved :
+    needs.parser-context-text_start-loop-i-preserved-goal
+parser-context-text_start-loop-i-preserved known =
+    (grind, grind, rw known.i.is
+        (rule.skip known.loop-i.invariant.2 (grind) known.decode-c.ensures.decoded.0 (grind) (grind)))
+
+pub parser-context-text_end-loop-i-init :
+    needs.parser-context-text_end-loop-i-init-goal
+parser-context-text_end-loop-i-init known =
+    (grind, grind, rule.initial)
+
+pub parser-context-text_end-loop-i-preserved :
+    needs.parser-context-text_end-loop-i-preserved-goal
+parser-context-text_end-loop-i-preserved known =
+    (grind, grind, rw known.i.is
+        (rule.extend known.loop-i.invariant.2 (grind) (grind with_elements) (grind with_elements)))
+
+pub parser-context-children-loop-start-init :
+    needs.parser-context-children-loop-start-init-goal
+parser-context-children-loop-start-init known =
+    (grind, grind with_elements, (rule.start, tt))
+
+pub parser-context-children-loop-start-preserved :
+    needs.parser-context-children-loop-start-preserved-goal
+parser-context-children-loop-start-preserved known =
+    (grind, grind with_elements,
+     (rule.more known.prove.1.0 known.prove.3.0 (grind), (known.prove.1.1, known.prove.3.1)))
+
+pub parser-context-children-prove :
+    needs.parser-context-children-prove-goal
+parser-context-children-prove known =
+    (known.loop-start.p, known.loop-start.invariant.2, grind,
+     elim known.if-source-eq60.branch [
+       | inl tag ↦ (rule.nested (grind) (grind with_elements) (grind) (grind) (grind), grind)
+       | inr rest ↦ elim rest.if-source-eq123.branch [
+           | inl expr ↦ links.jsx-interpolation (grind) (grind with_elements) (grind)
+           | inr raw ↦ (rule.content {end = raw.text_end-end.result.0} {pos = raw.text_start-start.result}
+               {x = raw.borrow-reset-else-source-eq123.new}
+               (grind with_elements) (grind) (grind) (grind) (grind) (grind), tt)
+         ]
+     ])
+
+pub parser-context-children-returns-then-start-len-clause-derivation :
+    needs.parser-context-children-returns-then-start-len-clause-derivation-goal
+parser-context-children-returns-then-start-len-clause-derivation known =
+    rw known.end-p (rule.eof known.loop-start.invariant.2.0 (grind) (grind), known.loop-start.invariant.2.1)
+
+pub parser-context-children-returns-then-byte_at-eq47-clause-derivation :
+    needs.parser-context-children-returns-then-byte_at-eq47-clause-derivation-goal
+parser-context-children-returns-then-byte_at-eq47-clause-derivation known =
+    rw known.end-p (rule.close-tag known.loop-start.invariant.2.0 (grind with_elements), known.loop-start.invariant.2.1)
+
+pub parser-context-children-returns-in-Err-clause-derivation :
+    needs.parser-context-children-returns-in-Err-clause-derivation-goal
+parser-context-children-returns-in-Err-clause-derivation known =
+    links.jsx-child-error {err = known.in-Err.field-0} known.loop-start.invariant.2
+        (rule.nested (grind) (grind with_elements) (grind) (grind) (grind), grind) (grind)
+
+pub parser-context-children-returns-in-Err-2-clause-derivation :
+    needs.parser-context-children-returns-in-Err-2-clause-derivation-goal
+parser-context-children-returns-in-Err-2-clause-derivation known =
+    links.jsx-child-error {err = known.in-Err-jsx_expression.field-0} known.loop-start.invariant.2
+        (links.jsx-interpolation (grind) (grind with_elements) (grind)) (grind)
+
+pub parser-context-children-returns-then-end-len-clause-derivation :
+    needs.parser-context-children-returns-then-end-len-clause-derivation-goal
+parser-context-children-returns-then-end-len-clause-derivation known =
+    (rule.text-eof {problem = known.text_end-end.result.1} known.loop-start.invariant.2.0
+        (grind with_elements) (grind) (grind) (grind), known.loop-start.invariant.2.1)
+
+pub parser-context-children-returns-in-Some-clause-derivation :
+    needs.parser-context-children-returns-in-Some-clause-derivation-goal
+parser-context-children-returns-in-Some-clause-derivation known =
+    (rule.text-error {end = known.text_end-end.result.0} known.loop-start.invariant.2.0
+        (grind with_elements) (grind) (grind) (grind), known.loop-start.invariant.2.1)
+
+pub parser-context-children-returns-then-end-start-clause-derivation :
+    needs.parser-context-children-returns-then-end-start-clause-derivation-goal
+parser-context-children-returns-then-end-start-clause-derivation known =
+    links.jsx-stalled {before = known.loop-start.p.end} (grind) (grind) (grind)
+
+pub parser-context-same_tag-returns-then-not-same_spelling :
+    needs.parser-context-same_tag-returns-then-not-same_spelling-goal
+parser-context-same_tag-returns-then-not-same_spelling known =
+    let fails : ¬ (rule.Equivalent known.args.p.now known.args.first known.args.last known.args.other) =
+        λ h. grind (with_elements, h.4 known.loop-i.i (grind)) in
+    grind
+
+pub parser-context-closing_name-returns-then-not-at-clause-derivation :
+    needs.parser-context-closing_name-returns-then-not-at-clause-derivation-goal
+parser-context-closing_name-returns-then-not-at-clause-derivation known =
+    rule.fragment-error (grind) (grind) (grind) (grind)
+
+pub parser-context-closing_name-returns-then-fragment-clause-derivation :
+    needs.parser-context-closing_name-returns-then-fragment-clause-derivation-goal
+parser-context-closing_name-returns-then-fragment-clause-derivation known =
+    rule.fragment-end (grind) (grind) (grind)
+
+pub parser-context-closing_name-returns-then-offset-offset-clause-derivation :
+    needs.parser-context-closing_name-returns-then-offset-offset-clause-derivation-goal
+parser-context-closing_name-returns-then-offset-offset-clause-derivation known =
+    rule.malformed {p = known.borrow-reset.new} {err = known.in-Err.field-0}
+        (grind) (grind) (grind) (grind) (grind)
+
+pub parser-context-closing_name-returns-in-Err-clause-derivation :
+    needs.parser-context-closing_name-returns-in-Err-clause-derivation-goal
+parser-context-closing_name-returns-in-Err-clause-derivation known =
+    rule.malformed {p = known.borrow-reset.new} {err = known.in-Err.field-0}
+        (grind) (grind) (grind) (grind) (grind)
+
+pub parser-context-closing_name-returns-then-not-same_tag-clause-derivation :
+    needs.parser-context-closing_name-returns-then-not-same_tag-clause-derivation-goal
+parser-context-closing_name-returns-then-not-same_tag-clause-derivation known =
+    rule.wrong {p = known.borrow-reset.new} (grind) (grind) (grind) (grind with_elements) (grind)
+
+pub parser-context-closing_name-returns-clause-derivation :
+    needs.parser-context-closing_name-returns-clause-derivation-goal
+parser-context-closing_name-returns-clause-derivation known =
+    rule.paired {p = known.borrow-reset.new} (grind) (grind) (grind) (grind with_elements)
+
+pub parser-context-parse_jsx-prove :
+    needs.parser-context-parse_jsx-prove-goal
+parser-context-parse_jsx-prove known =
+    ((known.borrow-expect.new, known.borrow-tag_name.new,
+        grind, grind, grind, grind, grind, grind, grind, grind),
+     grind only (known.at.ensures, known.if-at.branch))
+
+pub parser-context-parse_jsx-prove-2 :
+    needs.parser-context-parse_jsx-prove-2-goal
+parser-context-parse_jsx-prove-2 known =
+    elim known.if-not-fragment.branch [
+      | inl named ↦
+        let attrs = links.attrs-result {s = Ok tt} named.attributes.ensures.derivation (grind) in
+        rw named.last-is (links.jsx-named named.prove (grind) attrs (grind) (grind))
+      | inr frag ↦ (rule.fragment (grind) (grind) (grind) (grind) (grind) (grind), tt)
+    ]
+
+pub parser-context-parse_jsx-returns-in_err-enter-clause-derivation :
+    needs.parser-context-parse_jsx-returns-in_err-enter-clause-derivation-goal
+parser-context-parse_jsx-returns-in_err-enter-clause-derivation known =
+    links.checked-jsx (rule.depth (grind) (grind)) tt
+
+pub parser-context-parse_jsx-returns-in_err-expect-clause-derivation :
+    needs.parser-context-parse_jsx-returns-in_err-expect-clause-derivation-goal
+parser-context-parse_jsx-returns-in_err-expect-clause-derivation known =
+    links.checked-jsx (rule.angle (grind) (grind)) tt
+
+pub parser-context-parse_jsx-returns-in_err-tag_name-clause-derivation :
+    needs.parser-context-parse_jsx-returns-in_err-tag_name-clause-derivation-goal
+parser-context-parse_jsx-returns-in_err-tag_name-clause-derivation known =
+    links.checked-jsx (rule.bad-tag {p = known.borrow-expect.new} (grind) (grind) (grind)) tt
+
+pub parser-context-jsx_attribute_error-prove : needs.parser-context-jsx_attribute_error-prove-goal
+parser-context-jsx_attribute_error-prove known =
+    opening.recognize known.args.p.now.source.now known.start.result
+        known.attribute_end-close.result known.attribute_end-slash.result known.attribute_end-next.result
+        (grind) (grind) (grind) (grind)
+
+pub parser-context-parse_jsx-returns-in-Err-clause-derivation :
+    needs.parser-context-parse_jsx-returns-in-Err-clause-derivation-goal
+parser-context-parse_jsx-returns-in-Err-clause-derivation known =
+    links.checked-jsx (rule.bad-types {p = known.borrow-expect.new} {x = known.borrow-tag_name.new}
+        {err = known.in-Err.field-0} (grind) (grind) (grind) (grind) (grind) (grind)) (grind)
+
+pub parser-context-parse_jsx-returns-in-Err-2-clause-derivation :
+    needs.parser-context-parse_jsx-returns-in-Err-2-clause-derivation-goal
+parser-context-parse_jsx-returns-in-Err-2-clause-derivation known =
+    let attrs = links.attrs-result known.attributes.ensures.derivation known.in-Err-attributes.is in
+    rw known.end-p (links.checked-jsx (rule.bad-attributes known.prove.0 attrs.0 (grind)) (known.prove.1, attrs.1))
+
+pub parser-context-parse_jsx-returns-in_err-expect-2-clause-derivation :
+    needs.parser-context-parse_jsx-returns-in_err-expect-2-clause-derivation-goal
+parser-context-parse_jsx-returns-in_err-expect-2-clause-derivation known =
+    let attrs = links.attrs-result {s = Ok tt} known.attributes.ensures.derivation (grind) in
+    links.checked-jsx (rule.self-closing {q = known.borrow-eat.new} {z = known.borrow-expect-then-eat.new}
+        known.prove.0 attrs.0 (grind) (grind) (grind)) (known.prove.1, attrs.1)
+
+pub parser-context-parse_jsx-returns-then-eat-clause-derivation :
+    needs.parser-context-parse_jsx-returns-then-eat-clause-derivation-goal
+parser-context-parse_jsx-returns-then-eat-clause-derivation known =
+    let attrs = links.attrs-result {s = Ok tt} known.attributes.ensures.derivation (grind) in
+    links.checked-jsx (rule.self-closing {q = known.borrow-eat.new} {z = known.borrow-expect-then-eat.new}
+        known.prove.0 attrs.0 (grind) (grind) (grind)) (known.prove.1, attrs.1)
+
+pub parser-context-parse_jsx-returns-in_err-expect-3-clause-derivation :
+    needs.parser-context-parse_jsx-returns-in_err-expect-3-clause-derivation-goal
+parser-context-parse_jsx-returns-in_err-expect-3-clause-derivation known =
+    links.checked-jsx (rule.bad-head known.prove-2.0 (grind)) known.prove-2.1
+
+pub parser-context-parse_jsx-returns-in_err-children-clause-derivation :
+    needs.parser-context-parse_jsx-returns-in_err-children-clause-derivation-goal
+parser-context-parse_jsx-returns-in_err-children-clause-derivation known =
+    rw known.end-p (links.jsx-paired {x = known.borrow-expect-2.new} {p = known.borrow-finish-2.new}
+        {y = known.borrow-children.new} known.prove-2 (grind) (grind)
+        (links.kids-result known.children.ensures.derivation (grind) known.in_err-children.is) rule.child-failed)
+
+pub parser-context-parse_jsx-returns-in_err-closing_name-clause-derivation :
+    needs.parser-context-parse_jsx-returns-in_err-closing_name-clause-derivation-goal
+parser-context-parse_jsx-returns-in_err-closing_name-clause-derivation known =
+    links.jsx-paired {x = known.borrow-expect-2.new} {p = known.borrow-finish-2.new}
+        {y = known.borrow-children.new} known.prove-2 (grind) (grind)
+        (links.kids-result known.children.ensures.derivation (grind) known.in_ok-children.is)
+        (rule.close-failed (grind))
+
+pub parser-context-parse_jsx-returns-in_err-expect-4-clause-derivation :
+    needs.parser-context-parse_jsx-returns-in_err-expect-4-clause-derivation-goal
+parser-context-parse_jsx-returns-in_err-expect-4-clause-derivation known =
+    links.jsx-paired {x = known.borrow-expect-2.new} {p = known.borrow-finish-2.new}
+        {y = known.borrow-children.new} known.prove-2 (grind) (grind)
+        (links.kids-result known.children.ensures.derivation (grind) known.in_ok-children.is)
+        (rule.closing {z = known.borrow-closing_name.new} {w = known.borrow-expect-3.new} (grind) (grind) (grind))
+
+pub parser-context-parse_jsx-returns-clause-derivation :
+    needs.parser-context-parse_jsx-returns-clause-derivation-goal
+parser-context-parse_jsx-returns-clause-derivation known =
+    links.jsx-paired {x = known.borrow-expect-2.new} {p = known.borrow-finish-2.new}
+        {y = known.borrow-children.new} known.prove-2 (grind) (grind)
+        (links.kids-result known.children.ensures.derivation (grind) known.in_ok-children.is)
+        (rule.closing {z = known.borrow-closing_name.new} {w = known.borrow-expect-3.new} (grind) (grind) (grind))
+
+pub parser-context-attributes-returns-clause-compiler :
+    needs.parser-context-attributes-returns-clause-compiler-goal
+parser-context-attributes-returns-clause-compiler known = λ _.
+    let d = parser-context-attributes-returns-clause-derivation known in
+    let next = links.supply (links.JsxListCalls d.0) d.1 in
+    lists.attributes d.0 next (λ x y h. elements.derive (next (links.jsx-element x y (Ok tt)) h))
+
+pub parser-context-children-returns-then-byte_at-eq47-clause-compiler :
+    needs.parser-context-children-returns-then-byte_at-eq47-clause-compiler-goal
+parser-context-children-returns-then-byte_at-eq47-clause-compiler known = λ _.
+    let d = parser-context-children-returns-then-byte_at-eq47-clause-derivation known in
+    let next = links.supply (links.ChildrenCalls d.0) d.1 in
+    lists.children d.0 next (λ x y h. elements.derive (next (links.jsx-element x y (Ok tt)) h))
+
+pub parser-context-parse_jsx-returns-then-eat-clause-compiler :
+    needs.parser-context-parse_jsx-returns-then-eat-clause-compiler-goal
+parser-context-parse_jsx-returns-then-eat-clause-compiler known = λ _.
+    elements.derive (parser-context-parse_jsx-returns-then-eat-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-clause-compiler :
+    needs.parser-context-parse_jsx-returns-clause-compiler-goal
+parser-context-parse_jsx-returns-clause-compiler known = λ _.
+    elements.derive (parser-context-parse_jsx-returns-clause-derivation known)

@@ -1,0 +1,120 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, length, cond, eqb, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod DeclarationCases (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue, Skip, Semicolon
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, summary, declaration
+from Rattle.seedbed_typescript.specs.DispatchRules cap use
+    NoDeclaration, ModuleKeyword, decl-import, decl-export, decl-module, missing-module, decl-enum,
+    bad-list, decl-list, missing-declaration
+from Rattle.seedbed_typescript.specs.DispatchAt cap use declared
+from Rattle.seedbed_typescript.specs.Routes cap use Body
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements, complete, rejected
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, diagnostic
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind, semi
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.VariableListDriver cap as lists
+use Rattle.seedbed_typescript.specs.ImportDriver cap as imports
+use Rattle.seedbed_typescript.specs.ExportDriver cap as exports
+use Rattle.seedbed_typescript.specs.NamespaceDriver cap as namespaces
+use Rattle.seedbed_typescript.specs.EnumDriver cap as enums
+
+abbrev pub Scanned : Parser → Parser → Flags → Type 0
+Scanned a p f = Run (summary false a p (Ok f)) × Done cap a p (Ok tt) × Ready cap 6 p
+
+pub result : (a p b : Parser) (r : Step) (k : ℕ) → 263 ≤ k → k ≤ 268 →
+    Done cap a p (Ok tt) → Done cap p b r →
+    (r ≡ Ok tt → Root (mark a) k b × length p.nodes < length b.nodes) →
+    Run (declaration a b r) → Body declared a
+result a p b r k lo hi pre d built run =
+    let full = frame.compose a p b pre d in
+    (b, r, run, full, λ ok.
+        ((built ok).0.0, inr (inl (grind only ((built ok).0.1, lo, hi))),
+            grind only (pre.0.2, (built ok).1), (full.3 ok).0))
+
+pub imported : (a p : Parser) (f : Flags) → Scanned a p f → p.token.kind ≡ 102 →
+    Below (cost cap 4 p) → Body declared a
+imported a p f pre kw evaluate =
+    let d = imports.total (mark a) p pre.2 evaluate in
+    let run : Run (declaration a d.0 d.1) = node (decl-import (project pre.0) kw)
+        (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq d.2 ]) in
+    let full = frame.compose a p d.0 pre.1 d.3 in
+    (d.0, d.1, run, full, λ ok. ((d.4 ok).0, inr (inr (inl (d.4 ok).1)),
+        grind only (pre.1.0.2, (d.4 ok).2), (full.3 ok).0))
+
+pub exported : (a p : Parser) (f : Flags) → Scanned a p f → p.token.kind ≡ 95 →
+    Below (cost cap 4 p) → Body declared a
+exported a p f pre kw evaluate =
+    let d = exports.total (mark a) p pre.2 evaluate in
+    let run : Run (declaration a d.0 d.1) = node (decl-export (project pre.0) kw)
+        (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq d.2 ]) in
+    let full = frame.compose a p d.0 pre.1 d.3 in
+    (d.0, d.1, run, full, λ ok. ((d.4 ok).0, inr (inr (inr (d.4 ok).1)),
+        grind only (pre.1.0.2, (d.4 ok).2), (full.3 ok).0))
+
+pub enumeration : (a p : Parser) (f : Flags) → Scanned a p f → p.token.kind ≡ 94 →
+    Below (cost cap 4 p) → Body declared a
+enumeration a p f pre kw evaluate =
+    let d = enums.total (mark a) p (pre.2.0, grind only (pre.2.1)) evaluate in
+    result a p d.0 d.1 267 (grind) (grind) pre.1 d.4 d.5
+        (node (decl-enum (project pre.0) kw d.2)
+            (λ g h. elim h [ | inl eq ↦ rw eq pre.0 | inr k ↦ d.3 g k ]))
+
+pub variables : (a p : Parser) (f : Flags) → Scanned a p f → Head p → lists.Answer false p → Body declared a
+variables a p f pre kw (b, Err e, bad, done, _) =
+    rejected declared a b e (frame.compose a p b pre.1 done)
+        (node (bad-list (project pre.0) kw (project bad))
+            (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq bad ]))
+variables a p f pre kw (x, Ok _, child, done, _) =
+    let left = frame.compose a p x pre.1 done in
+    bind x Semicolon (semi cap x (frame.state p x pre.2.0 done))
+        (λ b e bad end. rejected declared a b e (frame.compose a x b left end)
+            (node (decl-list (project pre.0) kw (project child) bad refl)
+                (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq child ])))
+        (λ b d end. complete declared a 244 b (Ok tt) (inl refl) (frame.compose a x b left end)
+            (node (decl-list (project pre.0) kw (project child) d refl)
+                (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq child ])))
+
+abbrev Intro : Flags → Parser → Parser → Type 0
+Intro f p x = (p.token.kind ≡ 162 × x ≡ p) ⊎
+    (ModuleKeyword p.token.kind × Skip p x × ¬ (f.decorated ≡ false × x.token.kind ≡ 19))
+
+body : (a p x : Parser) (f : Flags) → Scanned a p f → Intro f p x → namespaces.Kind p.token.kind x →
+    Done cap p x (Ok tt) → Statements (cost cap 0 p) → Body declared a
+body a p x f pre intro kind mid evaluate =
+    let ready : Ready cap 1 x = frame.after p x pre.2 mid (grind only (pre.2.1)) in
+    let d = namespaces.total (mark a) p.token.kind x kind ready
+        (λ q cur lt. evaluate q cur (grind only (lt, (mid.3 refl).0))) in
+    result a x d.0 d.1 268 (grind) (grind) (frame.compose a p x pre.1 mid) d.3 d.4
+        (node (decl-module (project pre.0) intro)
+            (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq d.2 ]))
+
+pub namespace : (a p : Parser) (f : Flags) → Scanned a p f → (p.token.kind ≡ 162) ⊎ ModuleKeyword p.token.kind →
+    Statements (cost cap 0 p) → Body declared a
+namespace a p f pre (inl global) evaluate =
+    body a p p f pre (inl (global, refl)) (inr (inr (inr (global, global)))) (frame.unchanged cap p pre.2.0) evaluate
+namespace a p f pre (inr kw) evaluate =
+    let x = skip p in
+    let mid = frame.skip cap p x.0 pre.2.0 x.1 in
+    let missing = f.decorated ≡ false × x.0.token.kind ≡ 19 in
+    let cases : missing ⊎ ¬ missing = grind only (kw) in
+    elim cases [
+      | inr good ↦ body a p x.0 f pre (inr (kw, x.1, good)) (grind only (kw)) mid evaluate
+      | inl bad ↦
+          let e = cond f.exported record { code = 1128; offset = a.token.start } (issue x.0.token 1437) in
+          let safe = diagnostic {p = x.0} {n = 1437} mid.1 (grind only (kw)) in
+          let left = frame.compose a p x.0 pre.1 mid in
+          rejected declared a x.0 e (left.0, left.1, grind only (safe), λ ok. absurd (grind only (ok)))
+              (node (missing-module (project pre.0) kw x.1 bad.0 bad.1 refl) (λ _ eq. rw eq pre.0))
+    ]
+
+pub missing : (a p : Parser) (f : Flags) → Scanned a p f → NoDeclaration p → Body declared a
+missing a p f pre bad =
+    let e = cond (eqb p.token.start a.token.start) record { code = 1128; offset = a.token.start }
+        record { code = 1146; offset = p.end } in
+    rejected declared a p e (pre.1.0, pre.1.1, grind only (pre.2.1), λ ok. absurd (grind only (ok)))
+        (node (missing-declaration (project pre.0) bad refl) (λ _ eq. rw eq pre.0))

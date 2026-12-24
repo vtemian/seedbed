@@ -1,0 +1,96 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.LoopTryTotal use parse_while_stmt-eq_def
+from ml.SeedbedPython.FunsPart022 use finish_while
+from ml.SeedbedPython.FunsPart024 use parse_else_block, parse_while_stmt
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Exact, Operation
+from Rattle.seedbed_python.specs.Actions use NativeStep, match_code
+from Rattle.seedbed_python.specs.Arena use word_code
+use Rattle.seedbed_python.specs.Branch as header
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.ElseBlock use Input as Else
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, deref, hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, depth, prove
+use Rattle.seedbed_python.specs.ImportNames as body
+from Rattle.seedbed_python.specs.Series use followed, capture
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Option, Some, None, []
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev pub start : {A X : Type 0} (a : Coded A) (f : A → X) → (Count → Plan a f) → Plan a f
+start = capture
+
+abbrev pub test : Domain → model.TokenKind → Plan model.Branch-coded project.parser-compound-Branch
+test L k = (header.rule k, (header.plan L k).1,
+    (λ xs old new i d r. header.Check L xs old new i d (project.token-TokenKind k) r),
+    λ xs old new i d r h. h k refl)
+
+abbrev pub Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+mod _ {A X : Type 0} (f : A → X) (L : Domain) (op : Operation A) (p : Count) (h : A) where
+  abbrev resume : Count → body.Nodes → model.Parser → Run match_code
+  resume q x s = elim x [
+    | none ↦ op s p h (Vec-deref ⦃cT = word_code⦄ empty) q
+    | some z ↦ op s p h (Vec-deref ⦃cT = word_code⦄ z.value) z.end
+  ]
+
+  abbrev tail : Rule
+  tail src s q d = attempt lists match_code (resume q) (parse_else_block src s q d)
+
+  abbrev After : Parser → Parser → ℕ → NativeStep → Option (rt.parser-Hit Nodes) → Type 0
+  After mid new i r None = Exact f op mid new (count p) (f h) [] i r
+  After mid new i r (Some z) = Exact f op mid new (count p) (f h) z.value z.end r
+
+  finish : (mid new : Parser) (q : Count) (r : NativeStep) (x : body.Nodes) (s : model.Parser) →
+      mid ≡ project.parser-Parser s → After mid new (count q) r (body.view x) →
+      Agrees match_code hit (resume q x s) r new
+  finish mid new q r none s same a =
+      a s p h (Vec-deref ⦃cT = word_code⦄ empty) q same refl refl (empty_eq ∙ deref empty) refl
+  finish mid new q r (some z) s same a =
+      a s p h (Vec-deref ⦃cT = word_code⦄ z.value) z.end same refl refl (deref z.value) refl
+
+  abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+  Calls xs old new i d r = (mid : Parser) × (v : body.Out) ×
+      Claim vector values parse_else_block (Else L) xs old mid i d v ×
+      Outcome mid new r (After mid new i r) v
+
+  pub ending_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId tail (Else L) xs old new i d r
+  ending_model xs old new i d r a ready src s q b bytes same pos budget =
+      let prior = a.2 ready src s q b bytes same pos budget in
+      let post = After a.0 new (count q) r in
+      let cases : Outcome a.0 new r post a.1 =
+          subst (λ j. Outcome a.0 new r (After a.0 new j r) a.1) pos a.3 in
+      chain lists match_code (resume q) body.view hit a.0 new r post (parse_else_block src s q b)
+          a.1 prior (passed a.0 new r post a.1 cases) (finish a.0 new q r)
+
+  abbrev pub closing : Node
+  closing = (tail, Else L, Calls, ending_model)
+
+abbrev pub ending : Domain → Operation model.Branch → Count → model.Branch → Node
+ending = closing project.parser-compound-Branch
+
+abbrev plan : Domain → Node
+plan L = depth word_code project.tree-NodeId (start word_code project.tree-NodeId (λ p.
+    followed word_code project.tree-NodeId model.Branch-coded project.parser-compound-Branch
+        (test L model.TokenKind-kw_while-con) (ending L finish_while p)))
+
+abbrev pub Input : Domain → Domain
+Input L = (plan L).1
+
+abbrev pub Parse : Domain → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Parse L = Claim word_code project.tree-NodeId parse_while_stmt (Input L)
+
+pub while_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (plan L).2 xs old new i d r → Parse L xs old new i d r
+while_model L = prove word_code project.tree-NodeId parse_while_stmt (plan L)
+    (λ j src s p b. parse_while_stmt-eq_def src s p b j)

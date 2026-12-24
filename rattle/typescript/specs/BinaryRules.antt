@@ -1,0 +1,104 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod BinaryRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use ◌+◌
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Emit, Skip, enter, mark, close, issue
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Roots use Builds, Unary
+from Rattle.seedbed_typescript.specs.UnaryRules cap use Derive, Enter
+from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
+from Rattle.seedbed_typescript.specs.Greater use longest
+from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash, Adjacent, overlap
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unary-expression, typed, rejected-infix, precedence as infix-goal
+
+abbrev pub Scan : Parser → Parser → Type 0
+Scan a b =
+    let t = a.token in
+    (¬ (t.kind ≡ 32) → b ≡ a) ×
+    (t.kind ≡ 32 →
+        let pair = longest a.source.now t.start in
+        b ≡ record a { token = record t { kind = pair.0; end = pair.1 } })
+
+abbrev pub Eligible : ℕ → Parser → Type 0
+Eligible limit p =
+    let k = p.token.kind in
+    Continues k (precedence k) limit p.no_in p.line × ¬ (ClosingSlash p)
+
+abbrev pub Begin : Parser → Parser → Type 0
+Begin a b =
+    let start = record a { depth = a.depth + 1 } in
+    a.depth < cap × b.depth ≡ start.depth × Frame start b × Builds Unary start b × Derive start b (Ok tt)
+
+abbrev pub Cast : ℕ → Parser → Parser → Parser → Type 0
+Cast limit start left result =
+    (op rhs stop : Parser) ×
+    let k = op.token.kind in
+    Scan left op × Eligible limit op × ((k ≡ 130) ⊎ (k ≡ 152)) × Skip op rhs ×
+    Entry rhs stop (Ok tt) ×
+    result ≡ close (mark start) (cond (eqb k 130) 235 239) stop
+
+abbrev pub Infix : ℕ → Parser → ℕ → Parser → Type 0
+Infix limit left next rhs =
+    (op : Parser) ×
+    let k = op.token.kind in
+    let rank = precedence k in
+    Scan left op × Eligible limit op × ¬ (k ≡ 130) × ¬ (k ≡ 152) ×
+    Emit k op rhs × next ≡ cond (eqb k 43) rank (rank + 1)
+
+abbrev pub Stop : ℕ → Parser → Parser → Type 0
+Stop limit left result =
+    (op : Parser) × Scan left op × ¬ (Eligible limit op) ×
+    result ≡ record op { depth = op.depth - 1 }
+
+pub data Chain : Bool → ℕ → Parser → Parser → Type 0 where
+    first : {limit : ℕ} {a b : Parser} → (Begin a b × ¬ (Adjacent a b)) → Chain false limit a b
+    cast : {limit : ℕ} {a b c : Parser} →
+        Chain false limit a b → Cast limit a b c → b.token.start < c.token.start → Chain false limit a c
+    pair : {limit next : ℕ} {a b rhs stop c : Parser} →
+        Chain false limit a b → Infix limit b next rhs → Chain true next rhs stop →
+        c ≡ close (mark a) 227 stop → b.token.start < c.token.start → Chain false limit a c
+    done : {limit : ℕ} {a b c : Parser} →
+        Chain false limit a b → Stop limit b c → Chain true limit a c
+
+abbrev pub Stalled : Parser → Parser → Diagnostic → Type 0
+Stalled left result e = result.token.start ≤ left.token.start × e ≡ issue result.token 1128
+
+pub data Failure : ℕ → Parser → Parser → Diagnostic → Type 0 where
+    depth : {limit : ℕ} {a b : Parser} {e : Diagnostic} →
+        cap ≤ a.depth → b ≡ a → e ≡ depth-limit a → Failure limit a b e
+    unary : {limit : ℕ} {a b : Parser} {e : Diagnostic} →
+        a.depth < cap → Derive (Enter a) b (Err e) → Failure limit a b e
+    adjacent : {limit : ℕ} {a b : Parser} →
+        Begin a b → Adjacent a b → Failure limit a b (overlap a)
+    type-error : {limit : ℕ} {a b op rhs c : Parser} {e : Diagnostic} →
+        Chain false limit a b → Scan b op → Eligible limit op →
+        ((op.token.kind ≡ 130) ⊎ (op.token.kind ≡ 152)) → Skip op rhs →
+        Entry rhs c (Err e) → Failure limit a c e
+    operand : {limit next : ℕ} {a b rhs c : Parser} {e : Diagnostic} →
+        Chain false limit a b → Infix limit b next rhs → Failure next rhs c e → Failure limit a c e
+    cast-stalled : {limit : ℕ} {a b c : Parser} {e : Diagnostic} →
+        Chain false limit a b → Cast limit a b c → Stalled b c e → Failure limit a c e
+    pair-stalled : {limit next : ℕ} {a b rhs stop c : Parser} {e : Diagnostic} →
+        Chain false limit a b → Infix limit b next rhs → Chain true next rhs stop →
+        c ≡ close (mark a) 227 stop → Stalled b c e → Failure limit a c e
+
+abbrev pub InfixCalls : {done : Bool} {min : ℕ} {a b : Parser} → Chain done min a b → Calls
+InfixCalls (first {a} {b} _) = one (unary-expression (enter a) b (Ok tt))
+InfixCalls (cast pre d _) = both (InfixCalls pre) (one (typed true d.1 d.2 (Ok tt)))
+InfixCalls (pair {next} {rhs} {stop} pre _ _ _ _) =
+    both (InfixCalls pre) (one (infix-goal next rhs stop))
+InfixCalls (done pre _) = InfixCalls pre
+
+abbrev pub FailureCalls : {min : ℕ} {a b : Parser} {e : Diagnostic} → Failure min a b e → Calls
+FailureCalls (depth _ _ _) = empty
+FailureCalls (unary {a} {b} {e} _ _) = one (unary-expression (enter a) b (Err e))
+FailureCalls (adjacent {a} {b} _ _) = one (unary-expression (enter a) b (Ok tt))
+FailureCalls (type-error {rhs} {c} {e} pre _ _ _ _ _) =
+    both (InfixCalls pre) (one (typed true rhs c (Err e)))
+FailureCalls (operand {next} {rhs} {c} {e} pre _ _) =
+    both (InfixCalls pre) (one (rejected-infix next rhs c e))
+FailureCalls (cast-stalled pre d _) = both (InfixCalls pre) (one (typed true d.1 d.2 (Ok tt)))
+FailureCalls (pair-stalled {next} {rhs} {stop} pre _ _ _ _) =
+    both (InfixCalls pre) (one (infix-goal next rhs stop))

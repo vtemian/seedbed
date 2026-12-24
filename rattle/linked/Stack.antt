@@ -1,0 +1,118 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-val, Vec-len, Vec-len_val, Vec-push, Vec-index_mut, Vec-index_mut_usize, Vec-index_mut_usize_spec,
+    Vec-index_mut_slice-index, Vec-set, Vec-set_val_eq, Vec-index_usize_spec-proof_2
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-max
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add, Usize-add_spec
+from ml.Aeneas.Std.Slice use slice_index_usize_slice
+from ml.Base.Data use Prod-coded, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, Andᵖ, ≡ᵖ_elim, ∧ᵖ_left, ∧ᵖ_right, Π_coded'
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.GetElem use List-inst_get_elem_nat_lt_length, List-get_elem?-eq-get_elem
+from ml.Init.Prelude use List as LeanList, List-length, List-nil-con as nil, List-cons-con as cons, List-set,
+    Nat-Ltᵖ, Nat-dec_lt, ite
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use vector, vector_size, append_room
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Items use lookup
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Some, cond, ltb, length, ◌∷◌, ◌++◌, []
+from native.Decide use dec_le
+from native.List use get_elem?, set
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub put : {B : Type 0} → List B → ℕ → B → List B
+put xs i x = cond (ltb i (length xs)) (set xs i x) (xs ++ [ x ])
+
+pub set_path : {A B : Type 0} (a : Coded A) (f : A → B) (xs : LeanList A) (i : ℕ) (x : A) →
+    set (project.many f xs) i (f x) ≡ project.many f (List-set ⦃cα = a⦄ xs i x)
+set_path a f nil zero x = refl
+set_path a f nil (suc _) x = refl
+set_path a f (cons y ys) zero x = refl
+set_path a f (cons y ys) (suc i) x = ap (λ rest. f y ∷ rest) (set_path a f ys i x)
+
+mod _ {A : Type 0} (a : Coded A) where
+  abbrev vec : Coded (Vec A)
+  vec = Vec-coded ⦃cα = a⦄
+
+  abbrev back : Coded (A → Vec A)
+  back = Π_coded' A (λ _. Vec A) a (λ _. vec)
+
+  abbrev pub pair : Coded (A × (A → Vec A))
+  pair = Prod-coded A ⦃cα = a⦄ (A → Vec A) ⦃cβ = back⦄
+
+  abbrev pub borrow : Vec A → Count → Run pair
+  borrow = Vec-index_mut ⦃cT = a⦄ ⦃cOutput = a⦄ (slice_index_usize_slice A ⦃cT = a⦄)
+
+  pub borrowed : {B : Type 0} (f : A → B) (v : Vec A) (i : Count) → count i < length (vector a f v) →
+      (p : A × (A → Vec A)) × (borrow v i ≡ returned ⦃cα = pair⦄ p) ×
+      (get_elem? (vector a f v) (count i) ≡ Some (f p.0)) ×
+      ((x : A) → set (vector a f v) (count i) (f x) ≡ vector a f (p.1 x))
+  borrowed f v i inside =
+      let xs = Vec-val ⦃cα = a⦄ v in
+      let n = count i in
+      let lt = subst (λ j. n < j) (vector_size a f v) inside in
+      let h = to_lt n (List-length xs) (subst (λ j. n < j) (Vec-len_val A a v) lt) in
+      let b = Vec-index_usize_spec-proof_2 A a v i (record { out = h }) in
+      let old = (List-inst_get_elem_nat_lt_length ⦃cα = a⦄).get_elem xs n b.out in
+      let write = Vec-set ⦃cα = a⦄ v i in
+      let post = λ (p : A × (A → Vec A)). Andᵖ (Eqᵖ A p.0 old) (Eqᵖ (A → Vec A) p.1 write) in
+      let r = complete pair (Vec-index_mut_usize ⦃cα = a⦄ v i) post
+          (Vec-index_mut_usize_spec A a v i (record { out = h })) in
+      let o = ≡ᵖ_elim A a r.0.0 old (∧ᵖ_left (Eqᵖ A r.0.0 old) (Eqᵖ (A → Vec A) r.0.1 write) r.2) in
+      let w = ≡ᵖ_elim (A → Vec A) back r.0.1 write
+          (∧ᵖ_right (Eqᵖ A r.0.0 old) (Eqᵖ (A → Vec A) r.0.1 write) r.2) in
+      (r.0, Vec-index_mut_slice-index A a v i ∙ r.1,
+       lookup a f xs n ∙ ap (project.optional f) (List-get_elem?-eq-get_elem A a xs n b) ∙ ap (λ y. Some (f y)) (sym o),
+       λ x. set_path a f xs n x ∙ sym (ap (project.many f) (Vec-set_val_eq A a v i x)) ∙
+          ap (λ g. vector a f (g x)) (sym w))
+
+  abbrev update : Vec A → Count → A → Run vec
+  update v i x = bind ⦃cα = pair⦄ ⦃cβ = vec⦄ (borrow v i) (λ p. returned ⦃cα = vec⦄ (p.1 x))
+
+  abbrev pub store : Vec A → Count → A → Run vec
+  store v i x =
+      let n = count (Vec-len ⦃cα = a⦄ v) in
+      ite (Nat-Ltᵖ (count i) n) ⦃h = Nat-dec_lt (count i) n⦄ (update v i x) (Vec-push ⦃cα = a⦄ v x)
+
+  pub stored : {B : Type 0} (f : A → B) (v : Vec A) (i : Count) (x : A) → count i < Usize-max →
+      Returns vec (vector a f) (store v i x) (put (vector a f v) (count i) (f x))
+  stored f v i x small =
+      let ys = vector a f v in
+      let j = count i in
+      let n = count (Vec-len ⦃cα = a⦄ v) in
+      let len = vector_size a f v in
+      let c = Aeneas-Std-Result-coded ⦃cα = vec⦄ in
+      let push = Vec-push ⦃cα = a⦄ v x in
+      elim (dec_le n j) [
+        | yes le ↦
+            let eq = ite-eq_right (Nat-Ltᵖ j n) (Nat-dec_lt j n)
+                (λ p. absurd (grind only (le, from_lt j n p))) (Run vec) c (update v i x) push in
+            let r = append_room a f v x (grind only (small, le)) in
+            let out : put ys j (f x) ≡ ys ++ [ f x ] = grind only (le, len) in
+            (r.0, eq ∙ r.1, out ∙ r.2)
+        | no ge ↦
+            let lt : j < n = grind only ge in
+            let eq = ite-eq_left (Nat-Ltᵖ j n) (Nat-dec_lt j n)
+                (to_lt j n lt) (Run vec) c (update v i x) push in
+            let out : put ys j (f x) ≡ set ys j (f x) = grind only (lt, len) in
+            let r = borrowed f v i (grind only (lt, len)) in
+            (r.0.1 x, eq ∙ follow pair vec _ r.0 (λ p. returned ⦃cα = vec⦄ (p.1 x)) _ r.1 refl, out ∙ r.3 x)
+      ]
+
+pub increment : (i : Count) → count i < Usize-max →
+    Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} i one) (count i + 1)
+increment i lt =
+    let n = count i in
+    let h = to_lt n Usize-max lt in
+    let r = complete index_code (UScalar-add {ty = UScalarTy-Usize-con} i one)
+        (λ v. Eqᵖ ℕ (count v) (suc n)) (Usize-add_spec i one (record { out = h })) in
+    let path : n + 1 ≡ suc n = grind in
+    (r.0, r.1, path ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count r.0) (suc n) r.2))

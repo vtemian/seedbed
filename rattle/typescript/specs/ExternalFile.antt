@@ -1,0 +1,48 @@
+from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, [], inl, inr, ◌⊎◌, ◌↔◌, ◌≡◌, ◌≤◌
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, exact
+from Rattle.seedbed_typescript.specs.ModuleIndicator use Declaration, External, external
+from Rattle.seedbed_typescript.specs.MetaProperty use Test, Anywhere, anywhere
+use Rattle.seedbed_typescript.specs.DescendantScan as nested
+use Rattle.seedbed_typescript.specs.SiblingScan as direct
+
+abbrev pub Module : List ℕ → View → Type 0
+Module s body = External body ⊎ Anywhere s body
+
+pub decide : (s : List ℕ) (body : View) → Module s body ⊎ ¬ (Module s body)
+decide s body = grind only (external body, anywhere s body)
+
+abbrev pub File : View → ℕ → ℕ → View
+File body start size = add nil 308 start size (add body 1 size size nil)
+
+pub body-view : {xs : List Node} {hi start size : ℕ} {body : View} →
+    Means xs 0 hi (File body start size) → 2 ≤ hi × Means xs 0 (hi - 2) body
+body-view (snoc _ _ _ _ empty (snoc _ _ _ _ pre empty)) = (grind, grind only (pre))
+
+abbrev pub Answer : List ℕ → List Node → Bool → Type 0
+Answer s xs flag = (body : View) (start size : ℕ) → Means xs 0 (length xs) (File body start size) →
+    ((flag ≡ true) ↔ Module s body)
+
+pub encoded : {xs : List Node} {s : List ℕ} {flag : Bool} {body : View} {start size : ℕ} →
+    Answer s xs flag → xs ≡ encode (File body start size) [] → ((flag ≡ true) ↔ Module s body)
+encoded {body = body} {start} {size} answer eq =
+    answer body start size ((exact (File body start size) _).0 eq)
+
+pub short : {s : List ℕ} {xs : List Node} → ¬ (2 ≤ length xs) → Answer s xs false
+short small _ _ _ view = absurd (small (body-view view).0)
+
+pub declaration : {s : List ℕ} {xs : List Node} {flag : Bool} →
+    direct.Answer Declaration xs 0 (length xs - 2) flag → flag ≡ true → Answer s xs true
+declaration scan ok body _ _ view =
+    (λ _. inl ((scan body (body-view view).1).0 ok), λ _. grind)
+
+pub expression : {s : List ℕ} {xs : List Node} {head flag : Bool} →
+    direct.Answer Declaration xs 0 (length xs - 2) head → head ≡ false →
+    nested.Answer (Test s) xs (length xs - 2) flag → Answer s xs flag
+expression scan no-head meta body _ _ view =
+    let d = (body-view view).1 in
+    let a = scan body d in
+    let b = meta body d in
+    grind only (a, no-head, b)

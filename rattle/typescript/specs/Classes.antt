@@ -1,0 +1,7 @@
+pub from Rattle.seedbed_typescript.specs.ClassRules 256 use ClassName, ClassHead, Parameters, Parents, More, Prefix, open-class
+pub from Rattle.seedbed_typescript.specs.ClassRules 256 use another, Class, class-error, parameters-error, bases-error
+pub from Rattle.seedbed_typescript.specs.ClassRules 256 use open-error, member-error, stalled, end-class
+pub from Rattle.seedbed_typescript.specs.MemberRules 256 use Nonempty, Head, Static, Missing, Ready, Named, Ordinary, Key
+pub from Rattle.seedbed_typescript.specs.MemberRules 256 use Callable, Member, invalid, semicolon, modifier-error, static-block
+pub from Rattle.seedbed_typescript.specs.MemberRules 256 use missing, index, accessor-error, accessor, constructor, name-error
+pub from Rattle.seedbed_typescript.specs.MemberRules 256 use method, field

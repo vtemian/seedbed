@@ -1,0 +1,147 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod BindingRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use length
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Root, Ident, Reject, enter, close, mark, issue, Skip, Take, Expect
+from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bindable, BoundAt
+from Rattle.seedbed_typescript.specs.Names use LiteralProperty
+from Rattle.seedbed_typescript.specs.PropertyRules cap use PropertyName, Initializer
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, provided, destructure, property-name, initialize,
+    BindingPart, target, items, element, selected
+
+abbrev pub BindingName : Parser → Parser → Step → Type 0
+BindingName a b r =
+    let k = a.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    ¬ (Pattern a) →
+        (k ≡ 81 → r ≡ Err (issue a.token 18016) × b ≡ a) ×
+        (reserved → r ≡ Err (issue a.token 1359) × b ≡ a) ×
+        (¬ (k ≡ 81) → ¬ reserved → Ident a b r)
+
+abbrev pub ElementStart : Bool → ℕ → Type 0
+ElementStart array k =
+    (k ≡ 26) ⊎ (k ≡ 23) ⊎
+    (array ≡ true × ((k ≡ 19) ⊎ (k ≡ 28) ⊎ (k ≡ 81) ⊎ Bindable k)) ⊎
+    (array ≡ false × LiteralProperty k)
+
+abbrev pub hole : Parser → Parser
+hole a = close record { start = a.end; first = length a.nodes } 233 a
+
+abbrev pub ElementHead : Bool → Parser → Parser → Step → Type 0
+ElementHead array a b r =
+    let omitted = array ≡ true × a.token.kind ≡ 28 in
+    (¬ (ElementStart array a.token.kind) → b ≡ a × r ≡ Err (issue a.token (cond array 1181 1180))) ×
+    (omitted → b ≡ hole a × r ≡ Ok tt) ×
+    (¬ omitted → r ≡ Ok tt → Root (mark a) 209 b)
+
+abbrev pub arrayMode : Parser → Bool
+arrayMode a = eqb a.token.kind 23
+
+abbrev pub closer : Parser → ℕ
+closer a = cond (arrayMode a) 24 20
+
+abbrev pub More : Parser → Parser → Type 0
+More a p = ¬ (p.token.kind ≡ closer a) × ¬ (p.token.kind ≡ 1)
+
+abbrev pub EndPattern : Parser → Parser → Parser → Step → Type 0
+EndPattern a x b r =
+    let token = closer a in
+    let final = record x { no_in = a.no_in } in
+    elim r [
+      | Err e ↦ Expect token final b (Err e)
+      | Ok _ ↦ (y : Parser) × Expect token final y (Ok tt) ×
+          enter b ≡ close (mark a) (cond (arrayMode a) 208 207) y
+    ]
+
+abbrev pub Spread : Bool → Parser → Parser → Type 0
+Spread array a p =
+    ElementStart array a.token.kind × ¬ (array ≡ true × a.token.kind ≡ 28) × Take 26 a p
+
+abbrev pub Key : Parser → Parser → Parser → Type 0
+Key a p q = Spread false a p × PropertyName p q (Ok tt)
+
+abbrev pub Rename : Parser → Parser → Type 0
+Rename p q = ¬ (Bindable p.token.kind) ⊎ (q.token.kind ≡ 59)
+
+abbrev pub Destination : Bool → Parser → Parser → Type 0
+Destination array a x =
+    (array ≡ true → Spread true a x) ×
+    (array ≡ false → (p q : Parser) × Key a p q × Rename p q × Expect 59 q x (Ok tt))
+
+pub data Binding : BindingPart → Parser → Parser → Step → Type 0 where
+    simple : {a b : Parser} {r : Step} →
+        ¬ (Pattern a) → BindingName a b r → Binding target a b r
+    depth-error : {a b : Parser} {e : Diagnostic} → Pattern a → cap ≤ a.depth →
+        Exhausted a b e → Binding target a b (Err e)
+    opened : {a q b : Parser} → Pattern a → a.depth < cap → Skip (enter a) q →
+        b ≡ record q { no_in = false } → Binding items a b (Ok tt)
+    another : {a p x b : Parser} → Binding items a p (Ok tt) → More a p →
+        Binding (element (arrayMode a)) p x (Ok tt) → Separator x b →
+        p.token.start < b.token.start → Binding items a b (Ok tt)
+    stopped : {a p b : Parser} {r : Step} → Binding items a p (Ok tt) → ¬ (More a p) →
+        EndPattern a p b r → Binding target a b r
+    last-item : {a p x b : Parser} {r : Step} → Binding items a p (Ok tt) → More a p →
+        Binding (element (arrayMode a)) p x (Ok tt) → ¬ (x.token.kind ≡ 28) →
+        EndPattern a x b r → Binding target a b r
+    stalled-item : {a p x b : Parser} {e : Diagnostic} → Binding items a p (Ok tt) → More a p →
+        Binding (element (arrayMode a)) p x (Ok tt) → Separator x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Binding target a b (Err e)
+    item-error : {a p b : Parser} {e : Diagnostic} → Binding items a p (Ok tt) → More a p →
+        Binding (element (arrayMode a)) p b (Err e) → Binding target a b (Err e)
+    invalid-element : {array : Bool} {a b : Parser} {e : Diagnostic} →
+        ¬ (ElementStart array a.token.kind) → Reject (cond array 1181 1180) a b e →
+        Binding (element array) a b (Err e)
+    omitted : {array : Bool} {a b : Parser} → array ≡ true → a.token.kind ≡ 28 → b ≡ hole a →
+        Binding (element array) a b (Ok tt)
+    key-error : {array : Bool} {a p b : Parser} {e : Diagnostic} → array ≡ false → Spread false a p →
+        PropertyName p b (Err e) → Binding (element array) a b (Err e)
+    colon-error : {array : Bool} {a p q b : Parser} {e : Diagnostic} →
+        array ≡ false → Key a p q → Rename p q →
+        Expect 59 q b (Err e) → Binding (element array) a b (Err e)
+    nested-error : {array : Bool} {a x b : Parser} {e : Diagnostic} → Destination array a x →
+        Binding target x b (Err e) → Binding (element array) a b (Err e)
+    nested : {array : Bool} {a x b : Parser} → Destination array a x →
+        Binding target x b (Ok tt) → Binding (selected array) a b (Ok tt)
+    shorthand : {array : Bool} {a p b : Parser} → array ≡ false → Key a p b → ¬ (Rename p b) →
+        Binding (selected array) a b (Ok tt)
+    initializer-error : {array : Bool} {a x b : Parser} {e : Diagnostic} →
+        Binding (selected array) a x (Ok tt) → Initializer x b (Err e) → Binding (element array) a b (Err e)
+    initialized : {array : Bool} {a x y b : Parser} → Binding (selected array) a x (Ok tt) →
+        Initializer x y (Ok tt) → b ≡ close (mark a) 209 y → Binding (element array) a b (Ok tt)
+
+abbrev pub Target : Parser → Parser → Step → Type 0
+Target p x r = let k = p.token.kind in
+    ¬ (k ≡ 81) × ¬ (83 ≤ k × k ≤ 118) ×
+    Binding target p x r × (Pattern p → BoundAt cap p x r) × (¬ (Pattern p) → Ident p x r)
+
+abbrev pub PatternItem : Parser → Parser → Parser → Step → Calls
+PatternItem a p x r =
+    both (one (destructure items a p (Ok tt))) (one (destructure (element (arrayMode a)) p x r))
+
+abbrev pub DestinationCalls : {array : Bool} {a x : Parser} → Destination array a x → Calls
+DestinationCalls {array} dest = provided (array ≡ false) (λ obj.
+    let key = dest.1 obj in one (property-name key.0 key.1 (Ok tt)))
+
+abbrev pub BindingCalls : {part : BindingPart} {a b : Parser} {r : Step} → Binding part a b r → Calls
+BindingCalls (simple _ _) = empty
+BindingCalls (depth-error _ _ _) = empty
+BindingCalls (opened _ _ _ _) = empty
+BindingCalls (another {a} {p} {x} _ _ _ _ _) = PatternItem a p x (Ok tt)
+BindingCalls (stopped {a} {p} _ _ _) = one (destructure items a p (Ok tt))
+BindingCalls (last-item {a} {p} {x} _ _ _ _ _) = PatternItem a p x (Ok tt)
+BindingCalls (stalled-item {a} {p} {x} _ _ _ _ _ _) = PatternItem a p x (Ok tt)
+BindingCalls (item-error {a} {p} {b} {e} _ _ _) = PatternItem a p b (Err e)
+BindingCalls (invalid-element _ _) = empty
+BindingCalls (omitted _ _ _) = empty
+BindingCalls (key-error {p} {b} {e} _ _ _) = one (property-name p b (Err e))
+BindingCalls (colon-error {p} {q} _ _ _ _) = one (property-name p q (Ok tt))
+BindingCalls (nested-error {x} {b} {e} dest _) =
+    both (DestinationCalls dest) (one (destructure target x b (Err e)))
+BindingCalls (nested {x} {b} dest _) =
+    both (DestinationCalls dest) (one (destructure target x b (Ok tt)))
+BindingCalls (shorthand {p} {b} _ _ _) = one (property-name p b (Ok tt))
+BindingCalls (initializer-error {array} {a} {x} {b} {e} _ _) =
+    both (one (destructure (selected array) a x (Ok tt))) (one (initialize x b (Err e)))
+BindingCalls (initialized {array} {a} {x} {y} _ _ _) =
+    both (one (destructure (selected array) a x (Ok tt))) (one (initialize x y (Ok tt)))

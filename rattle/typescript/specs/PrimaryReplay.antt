@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, Bool, Some, None, true, false, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard, except
+from Rattle.seedbed_typescript.specs.Grammar use enter
+from Rattle.seedbed_typescript.specs.PrimaryRules use Primary, PrimaryCalls, literal, super, super-error, import-target,
+    meta, dynamic, depth, construct, group, collection, function, decorated, class, template, regex, reserved, name, invalid
+use Rattle.seedbed_typescript.specs.ItemReplay as list
+from Rattle.seedbed_typescript.specs.SuperProof use ordinary
+
+pub primary : {lo hi : ℕ} {ctor : Bool} {a b : Parser} {r : Step} →
+    (deco : Bool) → lo ≤ hi → Clear r → (d : Primary lo ctor a b r) →
+    (u : Primary hi ctor a b r) × Carries (PrimaryCalls lo deco d) (PrimaryCalls hi deco u)
+primary _ _ _ (literal kind emit) = (literal kind emit, none)
+primary _ _ _ (super kind emit test) = (super kind emit test, none)
+primary _ _ _ (super-error {p} kind emit None err) =
+    (super-error {p = p} kind emit None err, none)
+primary {lo} _ _ clear (super-error {p} kind emit (Some r) err) =
+    (super-error {p = p} kind emit (Some r) err, same (ordinary lo p r (grind only (err.1, clear))))
+primary _ _ _ (import-target ctor kind err) = (import-target ctor kind err, none)
+primary _ _ _ (meta kind look start dot id end) = (meta kind look start dot id end, none)
+primary _ _ _ (dynamic kind look test emit) = (dynamic kind look test emit, none)
+primary _ _ clear (depth _ _ (_, limit)) = absurd (clear (grind only (limit)))
+primary _ h clear (construct {p} {x} test room skip d end) =
+    (construct {x = x} test (grind only (h, room)) skip (list.body {a = p} {b = x} h d) end, same clear)
+primary _ h clear (group kind skip d end) =
+    let moved = list.group h clear d in (group kind skip moved.0 end, moved.1)
+primary _ h clear (collection {k} test d end) =
+    let moved = list.items h clear d in (collection {k = k} test moved.0 end, moved.1)
+primary _ h clear (function {p} {b} start take d root) =
+    (function start take (list.body {a = p} {b = b} h d) root, same clear)
+primary {a = a} {b} _ h clear (decorated start d root) =
+    (decorated start (list.body {a = a} {b = b} h d) root, same clear)
+primary {a = a} {b} {r} _ h clear (class start room d root) =
+    (class start (grind only (h, room))
+        (list.body {a = enter a} {b = elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]} h d) root, same clear)
+primary {a = a} {b} _ h clear (template start d) =
+    (template start (list.body {a = a} {b = b} h d), same clear)
+primary _ _ _ (regex start d) = (regex start d, none)
+primary _ _ _ (reserved test err) = (reserved test err, none)
+primary _ _ _ (name test id) = (name test id, none)
+primary _ _ _ (invalid test err) = (invalid test err, none)

@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod ClassExpressionDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, enter
+from Rattle.seedbed_typescript.specs.ClassElements cap use Earlier, modifiers-failed, absent-class, expression-class
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, class, decorated-class
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend, smaller
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Class
+from Rattle.seedbed_typescript.specs.ClassDriver cap use classes
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.ModifierDriver cap as mods
+
+abbrev pub Entered : Mark → Parser → Type 0
+Entered m p = (b : Parser) × (r : Step) × Run (class m true false (enter p) (child b r) r) ×
+    Done cap p b r × Body (enter p) (child b r) r ×
+    (r ≡ Ok tt → Root m 232 b × length p.nodes < length b.nodes)
+
+leave : (m : Mark) (p : Parser) → p.depth < cap → Class m true false (enter p) → Entered m p
+leave m p lt (x, Ok _, run, step, built) =
+    let d = frame.nested cap p x (Ok tt) lt step in
+    (frame.leave p x (Ok tt), Ok tt, rw d.1 run, d.0,
+        (grind only (step.0, (step.3 refl).0), λ _. refl), built)
+leave m p lt (b, Err e, run, tail, _) =
+    (b, Err e, run, (frame.nested cap p b (Err e) lt tail).0,
+        (tail.0, λ ok. (tail.3 ok).0), λ ok. absurd (grind only (ok)))
+
+pub enter-class : (m : Mark) (p : Parser) → Ready cap 2 p → Inputs (cost cap 3 p) → Entered m p
+enter-class m p cur inputs =
+    let lt = descend {p = p} cur (grind only (cur.1)) in
+    let lower : cost cap 12 (enter p) < cost cap 3 p =
+        smaller {cap = cap} {parent = 3} {child = 12} p (enter p)
+            (grind only (lt)) (grind) (grind) (grind) in
+    leave m p lt (classes (cost cap 3 p) inputs.0 inputs.1 m true false (enter p)
+        (cur.0, grind only (cur.1)) lower)
+
+abbrev pub Result : Parser → Type 0
+Result a = (b : Parser) × (r : Step) × Run (decorated-class a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Root (mark a) 232 b × length a.nodes < length b.nodes)
+
+complete : (a : Parser) → a.token.kind ≡ 60 → Ready cap 2 a → Inputs (cost cap 3 a) →
+    mods.ListAnswer false a → Result a
+complete a at-sign _ _ (b, Err e, run, tail) =
+    let cases : Earlier b e ⊎ ¬ (Earlier b e) = grind only (at-sign) in
+    elim cases [
+      | inl early ↦
+          (b, Err record { code = 1109; offset = b.end },
+              node (modifiers-failed at-sign (project run) (λ _. refl) (λ late. absurd (late early)))
+                  (λ _ eq. rw eq run),
+              (tail.0, tail.1, grind, λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+      | inr late ↦
+          (b, Err e, node (modifiers-failed at-sign (project run) (λ early. absurd (late early)) (λ _. refl))
+              (λ _ eq. rw eq run), tail, λ ok. absurd (grind only (ok)))
+    ]
+complete a at-sign cur inputs (p, Ok async, run, step) =
+    let cases : (p.token.kind ≡ 86) ⊎ ¬ (p.token.kind ≡ 86) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦
+          (p, Err record { code = 1109; offset = p.end },
+              node (absent-class at-sign (async, project run) miss refl) (λ _ eq. rw eq run),
+              (step.0, step.1, grind, λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+      | inl hit ↦
+          let ready : Ready cap 2 p = frame.after a p cur step (grind only (hit)) in
+          let lower = narrow (cost cap 3 a) (cost cap 3 p) (grind only ((step.3 refl).0)) inputs in
+          let d = enter-class (mark a) p ready lower in
+          (d.0, d.1, node (expression-class (at-sign, (async, project run), hit)
+              (descend {p = p} ready (grind only (hit))) d.4 (λ ok. (d.5 ok).0))
+              (λ _ j. elim j [ | inl l ↦ rw l run | inr r ↦ rw r d.2 ]), frame.compose a p d.0 step d.3,
+              λ ok. ((d.5 ok).0, grind only (step.0.2, (d.5 ok).1)))
+    ]
+
+pub total : (a : Parser) → a.token.kind ≡ 60 → Ready cap 2 a → Inputs (cost cap 3 a) → Result a
+total a at-sign cur inputs =
+    let d = mods.total false a (cur.0, grind only (cur.1))
+        (λ ctor h deco p ready lt. inputs.1.0.2 ctor h deco p ready (grind only (lt))) in
+    complete a at-sign cur inputs (mods.listed false a d)

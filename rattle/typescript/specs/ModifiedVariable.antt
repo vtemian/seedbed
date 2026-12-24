@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod ModifiedVariable (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Goals use summary, declaration, variables
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.CompilerLookahead use VariableHead
+from Rattle.seedbed_typescript.specs.VariableDecision cap use head
+from Rattle.seedbed_typescript.specs.Induction cap use agreement as unique
+use Rattle.seedbed_typescript.specs.DispatchRules cap as decl
+use Rattle.seedbed_typescript.specs.VariableBoundary cap as boundary
+use Rattle.seedbed_typescript.specs.VariableListProduction cap as list
+
+abbrev pub Prefix : Parser → Parser → Flags → Type 0
+Prefix a p f = Run (summary false a p (Ok f)) × VariableHead p.token.kind
+
+abbrev pub Meaning : Parser → Parser → Parser → Step → Type 0
+Meaning a p = boundary.Meaning (mark a) p
+
+same : {a p q : Parser} {f g : Flags} → Prefix a p f → Run (summary false a q (Ok g)) → p ≡ q × f ≡ g
+same d other = grind only (unique d.0 _ _ other)
+
+pub data Route (a b : Parser) (r : Step) : Type 0 where
+    invalid : {e : Diagnostic} → Run (summary false a b (Err e)) → r ≡ Err e → Route a b r
+    other : {p : Parser} {f : Flags} → Run (summary false a p (Ok f)) → ¬ (VariableHead p.token.kind) → Route a b r
+    variable : {p : Parser} {f : Flags} → Prefix a p f → Meaning a p b r → Route a b r
+
+pub classify : {a b : Parser} {r : Step} → Run (declaration a b r) → Route a b r
+classify (node (decl.bad-modifiers _) sub) = invalid (sub _ refl) refl
+classify (node (decl.decl-export _ k) sub) = other (sub _ (inl refl)) (grind only (k))
+classify (node (decl.decl-import _ k) sub) = other (sub _ (inl refl)) (grind only (k))
+classify (node (decl.decl-function _ k) sub) = other (sub _ (inl refl)) (grind only (k))
+classify (node (decl.decl-class _ k) sub) = other (sub _ (inl refl)) (grind only (k))
+classify (node (decl.decl-type _ k _) sub) = other (sub _ (inl refl)) (grind only (k))
+classify (node (decl.decl-enum _ k _) sub) = other (sub _ (inl refl)) (grind only (k))
+classify (node (decl.decl-module _ k) sub) = other (sub _ (inl refl)) (grind only (k))
+classify (node (decl.missing-module _ k _ _ _ _) sub) = other (sub _ refl) (grind only (k))
+classify (node (decl.missing-declaration _ k _) sub) = other (sub _ refl) (grind only (k))
+classify (node (decl.bad-list _ h _) sub) =
+    variable (sub _ (inl refl), grind only (h)) (boundary.failed (list.forward (sub _ (inr refl))))
+classify {a} {b} {r} (node (decl.decl-list {p} {x} {y} _ h _ semi eq) sub) =
+    variable (sub _ (inl refl), grind only (h)) (boundary.finish {m = mark a} {y = y} {b = b} {r = r}
+        (sub (variables false p x (Ok tt)) (inr refl)) semi eq)
+
+pub forward : {a p b : Parser} {f : Flags} {r : Step} →
+    Prefix a p f → Run (declaration a b r) → Meaning a p b r
+forward d call = elim (classify call) [
+    | invalid scan _ ↦ absurd (grind only ((unique d.0 _ _ scan).1))
+    | other scan absent ↦ absurd (absent (grind only (d.1, (same d scan).0)))
+    | variable pre statement ↦ rw (same d pre.0).0 statement
+  ]
+
+pub reverse : {a p b : Parser} {f : Flags} {r : Step} →
+    Prefix a p f → Meaning a p b r → Run (declaration a b r)
+reverse {p = p} d proof =
+    let start = (head {a = p}).1 d.1 in
+    elim (boundary.split proof) [
+      | inl s ↦ node (decl.decl-list {y = s.1} (project d.0) start (project s.2) s.3 s.4)
+          (λ _ j. elim j [ | inl k ↦ rw k d.0 | inr k ↦ rw k s.2 ])
+      | inr failed ↦ rw failed.1 (node (decl.bad-list (project d.0) start (project failed.2))
+          (λ _ j. elim j [ | inl k ↦ rw k d.0 | inr k ↦ rw k failed.2 ]))
+    ]
+
+pub agreement : {a p b : Parser} {f : Flags} {r : Step} → Prefix a p f →
+    (Run (declaration a b r) ↔ Meaning a p b r)
+agreement d = (forward d, reverse d)

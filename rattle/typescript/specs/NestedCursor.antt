@@ -1,0 +1,44 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod NestedCursor (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Skip
+from Rattle.seedbed_typescript.specs.Goals use statement, prefix, clause
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.Cursor use point, Valid, restart
+from Rattle.seedbed_typescript.specs.StatementRules cap use opening, append, clause-start, clause-advance
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Group, grouped
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Header, Condition, tested
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+
+abbrev pub Live : Parser → Type 0
+Live p = ¬ (p.token.kind ≡ 1)
+
+pub block : {a b : Parser} → Run (prefix a b) → Live b → Valid (point b)
+block {a} {b} (node (opening d) _) live = restart {a = a} {b = b} d.1 live
+block {a} {b} (node (append {b = p} _ more _ _) next) _ =
+    let cur = block (next (prefix a p) (inl refl)) more.1 in
+    let move = run (next (statement false p b (Ok tt)) (inr refl)) in
+    (move.1 cur).0
+
+pub group : {k : ℕ} {a b : Parser} → Group k a b (Ok tt) → Live b → Valid (point b)
+group {a = a} {b} (grouped {x} _ close) live =
+    restart {a = record x { no_in = a.no_in }} {b = b} close.1 live
+
+pub cases : {g c : Mark} {k : ℕ} {a b : Parser} → Run (clause g c k a b) → Live b → Valid (point b)
+cases (node (clause-start _ _ (_, _, inl (_, _, d))) _) live = group d live
+cases {b = b} (node (clause-start _ _ (q, _, inr (_, _, d))) _) live = restart {a = q} {b = b} d.1 live
+cases {g} {c} {k} {a} {b} (node (clause-advance {p = p} _ more _ _ _) next) _ =
+    let cur = cases (next (clause g c k a p) (inl refl)) more.0.1 in
+    let move = run (next (statement false p b (Ok tt)) (inr refl)) in
+    (move.1 cur).0
+
+condition : {q u : Parser} → Condition q u (Ok tt) → Live u → Valid (point u)
+condition (tested _ d) live = group d live
+
+pub control : {a q u : Parser} → Header a q u → Live u → Valid (point u)
+control {a} {q} header live =
+    let cases : (a.token.kind ≡ 92) ⊎ ¬ (a.token.kind ≡ 92) = grind in
+    elim cases [
+      | inl hit ↦ rw (header.1 hit) (restart {a = a} {b = q} header.0 (rw (← header.1 hit) live))
+      | inr miss ↦ condition (header.2 miss) live
+    ]

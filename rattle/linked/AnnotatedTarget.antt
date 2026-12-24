@@ -1,0 +1,105 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Scalar.Core use U32-of_nat
+from ml.Init.Prelude use Option as Maybe
+from ml.Proofs.Parser.AssignmentTarget use ann_tgt_fn, ann_tgt_fin, ann_tgt_fin-proof_1, ann_tgt_tail, annotated_target-eq
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart022 use parse-expression, parse-single-subscript-attribute-target
+from ml.SeedbedPython.FunsPart024 use annotated_target, parenthesized_single-target, annotation-value
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.AnnotatedName use Expr
+from Rattle.seedbed_python.specs.Annotation use Need
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Found, Good, Post, Hit, Call, Outcome, wrap, apply_call
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PrimaryTail use NextAt, Later, child_at
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SingleNode use scan, Cases
+from Rattle.seedbed_python.specs.SingleTarget use grouped
+from Rattle.seedbed_python.specs.SliceBounds use Call as Optional, read_bound
+from Rattle.seedbed_python.specs.SliceInput use Post as ValuePost
+from Rattle.seedbed_python.specs.Steps use Run
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TargetFinal use single
+from RattleGenerated.Prelude use List, ⊤, inl, inr
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev choice : ℕ → Plan word_code project.tree-NodeId
+choice n = alt word_code project.tree-NodeId parenthesized_single-target (grouped n).1
+    (leaf word_code project.tree-NodeId parse-single-subscript-attribute-target (single n).1)
+
+abbrev Colon : ℕ → Domain
+Colon n xs old i d = Has old.tokens i rt.token-TokenKind.Colon → Expr n xs old (i + 1) d
+
+abbrev pub Input : ℕ → Domain
+Input n = NextAt ann_tgt_fn (choice n).1 (Colon n)
+
+abbrev store : Count → Found → Found → (Maybe Word × Count) → model.Parser → Run match_code
+store p z h x s = finish s (model.NodeKind-Stmt-con
+    (model.Stmt-ann_assign-con z.value h.value x.0 (U32-of_nat 0 ann_tgt_fin-proof_1))) p x.1
+
+abbrev Done : Parser → ℕ → NativeStep → Hit → Hit → ValuePost
+Done new i r z h mid x = Finish mid new (rt.tree-NodeKind.Stmt (rt.tree-Stmt.AnnAssign z.value h.value x.0 0)) i x.1 r
+
+mod _ (n : ℕ) (xs : List ℕ) (new : Parser) (i d : ℕ) (r : NativeStep) where
+  abbrev After : Hit → Post
+  After z mid h = Optional annotation-value (Need n) xs mid h.end d new r (Done new i r z h)
+
+  abbrev Read : Post
+  Read mid z = Expr n xs mid (z.end + 1) d → Call parse-expression xs mid new (z.end + 1) d r (Later (Need n) (After z) xs d)
+
+  abbrev Tail : Post
+  Tail mid z = Cases mid new z.end rt.token-TokenKind.Colon r (Read mid z)
+
+  mod _ (src : Bytes) (p b : Count) (bytes : xs ≡ source src) (pos : i ≡ count p) (budget : d ≡ count b) where
+    valid : (z : Found) → Good (λ t h. ann_tgt_fin src p b z h t)
+        (λ mid h. Need n xs mid h.end d × After (project.parser-Hit project.tree-NodeId z) mid h) new r
+    unfolding Finish
+    valid z mid s h same a =
+        let node = λ (x : Found). project.parser-Hit project.tree-NodeId x in
+        read_bound annotation-value (Need n) xs mid (count h.end) d new r (Done new i r (node z) (node h))
+            (λ _ _. ⊤) (a.0, λ _ _ _. tt) a.1 src s h.end b bytes same refl budget (store p z h)
+            (λ last x t eq ok _. ok t (model.NodeKind-Stmt-con
+                (model.Stmt-ann_assign-con z.value h.value x.0 (U32-of_nat 0 ann_tgt_fin-proof_1))) p x.1 eq refl pos refl)
+
+    tail : Good (λ s z. ann_tgt_tail src p b z s) (λ mid z. Colon n xs mid z.end d × Tail mid z) new r
+    tail mid s z same a =
+        let x = project.parser-Hit project.tree-NodeId z in
+        let post = After x in
+        let act = λ (t : model.Parser) (h : Found). ann_tgt_fin src p b z h t in
+        scan mid new x.end rt.token-TokenKind.Colon r
+            (Has mid.tokens x.end rt.token-TokenKind.Colon × Read mid x)
+            (elim a.1 [ | inl yes_hit ↦ inl (yes_hit.0, yes_hit) | inr away ↦ inr away ])
+            s z.end model.TokenKind-colon-con (λ j. wrap parse-expression act src s j b) same refl refl
+            (λ h j start.
+              let seen = child_at parse-expression (roll n) (Need n) post xs mid new (x.end + 1) d r
+                  (a.0 h.0) (λ _. h.1 (a.0 h.0)) in
+              apply_call parse-expression act (λ t y. Need n xs t y.end d × post t y) xs mid new (x.end + 1) d r
+                  seen (valid z) src s j b bytes same start budget)
+
+abbrev Calls : ℕ → Evidence
+Calls n xs old new i d r = (mid : Parser) × (v : NativeStep) × (choice n).2 xs old mid i d v ×
+    Outcome (Later (Colon n) (Tail n xs new i d r) xs d) mid new r v
+
+abbrev pub Target : Evidence
+Target xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId annotated_target (Input n) xs old new i d r
+
+pub annotated_target_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → Calls n xs old new i d r) → Target xs old new i d r
+annotated_target_model xs old new i d r calls n ready src s p b bytes same pos budget =
+    let h = calls n in
+    let Q = Tail n xs new i d r in
+    let first = child_at ann_tgt_fn (choice n).1 (Colon n) Q xs old new i d r ready
+        (λ ok. (h.0, h.1, (choice n).3 xs old h.0 i d h.1 h.2 ok, h.3)) in
+    let a = apply_call ann_tgt_fn (λ t z. ann_tgt_tail src p b z t)
+        (λ mid z. Colon n xs mid z.end d × Q mid z) xs old new i d r first
+        (tail n xs new i d r src p b bytes pos budget) src s p b bytes same pos budget in
+    (a.0, (λ j. annotated_target-eq j src s p b) ∙ a.1, a.2)

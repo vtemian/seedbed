@@ -1,0 +1,134 @@
+from Prim.Native.Nat use ℕ, suc, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use Aeneas-Std-U32-max, U32-max-eq, Usize-max
+from ml.Base.Explicit use Eqᵖ, Notᵖ, Iffᵖ, ↔ᵖ_mpr, ∧ᵖ_left, ¬ᵖ_intro, ¬ᵖ_elim, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.NatLaws use ble_of_le
+from ml.Init.Data.List.Lemmas use List-filter-map
+from ml.Init.Prelude use Option as Maybe, Option-none-con, PUnit, PUnit-coded, Unit-unit, Nat-le_of_ble-eq_true,
+    List as LeanList, List-nil-con as nil, List-cons-con as cons, List-map
+from ml.Proofs.CheckBase use CheckResultᵖ, sig_toks
+from ml.Proofs.CheckedFileChain use check_correct
+from ml.Proofs.Parser.Basic use seedbed_python-parser-View as View, tree_view, View-push
+from ml.Proofs.Parser.Bridge use spec_src, spec_tok, slice, Means
+from ml.Proofs.Parser.ListFile use module_means
+from ml.SeedbedPython.FunsPart024 use check
+from ml.Spec.Actions use Spec-Node, Spec-Node-module, Spec-is_significant
+from ml.Spec.Checks use Spec-CheckError, Spec-check
+from ml.Spec.Peg use Spec-Tok, Spec-Tok-coded
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code, max64
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Early use code, Tokens, Tree
+from Rattle.seedbed_python.specs.Inputs use Tokens as Items, view, source, commutes, filter
+from Rattle.seedbed_python.specs.Kinds use unproject, undo
+from Rattle.seedbed_python.specs.ParserInput use Has, filtered
+from Rattle.seedbed_python.specs.Quiet use Empty, Quiet, Flat, flat
+from Rattle.seedbed_python.specs.Results use Word, word
+from Rattle.seedbed_python.specs.Statements use ModuleKind
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from RattleGenerated.Prelude use Result, Ok, Some, None, List, [], length
+from native.List use get_elem?
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Nodes : Type 0
+Nodes = LeanList model.seedbed_python-tree-Node
+
+abbrev Ids : Type 0
+Ids = LeanList Word
+
+abbrev replace : View → Nodes → Ids → View
+replace v ns ids = record v { nodes = ns; lists = ids }
+
+abbrev Module : View → Word → Type 0
+Module v root = Means v root (Spec-Node-module nil)
+
+module_node : (v : View) (root : Word) (k : model.NodeKind) (r : model.TextRange) →
+    word root ≡ 0 → ModuleKind 0 (project.tree-NodeKind k) →
+    Module (View-push (replace v nil nil) (record { kind = k; range = r })) root
+module_node v root (model.NodeKind-Mod-con (model.Mod-module-con body ignores)) r zero shape =
+    let start : word body.start ≡ 0 = grind only (shape.0) in
+    let size : word body.len ≡ 0 = grind only (shape.0) in
+    module_means (replace v nil nil) root body ignores r nil nil 0 zero
+        (λ i. slice ⦃cα = word_code⦄ nil (start i) (size i)) refl
+module_node _ _ _ _ _ impossible = absurd impossible
+
+abbrev Body : Nodes → Type 0
+Body ns = elim (get_elem? (project.many project.tree-Node ns) 0) [
+  | Some node ↦ ModuleKind 0 node.kind
+  | None ↦ ⊥
+]
+
+sole : (v : View) (root : Word) (ns : Nodes) (ids : Ids) →
+    word root ≡ 0 → length (project.many project.tree-Node ns) ≡ 1 →
+    project.many project.tree-NodeId ids ≡ [] → Body ns → Module (replace v ns ids) root
+sole v root (cons n nil) nil zero _ _ body = module_node v root n.kind n.range zero body
+sole _ _ nil _ _ _ _ impossible = absurd impossible
+sole _ _ (cons _ (cons _ _)) _ _ len _ _ = absurd (grind only (len))
+sole _ _ (cons _ nil) (cons _ _) _ _ eq _ = absurd (grind only (eq))
+
+meaning : (t : Tree) → Empty (project.tree-Tree t) → Module (tree_view t) t.root
+meaning t h =
+    let v = tree_view t in
+    let a = project.tree-Tree t in
+    let zero : a.root.field-0 ≡ 0 = grind only (h.0.0, h.1) in
+    let body : Body v.nodes = subst (λ (p : ℕ × ℕ). elim (get_elem? a.nodes p.0) [
+      | Some node ↦ ModuleKind p.1 node.kind
+      | None ↦ ⊥
+    ]) (λ i. (zero i, length (h.2 i))) h.0.1 in
+    sole v t.root v.nodes v.lists zero h.1 h.2 body
+
+abbrev pub Marker : List rt.token-Token → Type 0
+Marker xs = (length xs ≡ 1) × Has xs 0 rt.EndOfFile
+
+abbrev pub NoError : Bytes → LeanList Spec-Node → LeanList Spec-Tok → Type 0
+NoError src ns ts = Spec-check (spec_src src) ts (Spec-Node-module ns) ≡ Option-none-con
+
+accept : (src : Bytes) (xs : Items) → Marker (view xs) →
+    NoError src nil (List-map ⦃cβ = Spec-Tok-coded⦄ spec_tok xs)
+accept _ nil h = absurd h.1
+accept _ (cons _ (cons _ _)) h = absurd (grind only (h.0))
+accept src (cons t nil) h =
+    let eq = sym (undo t.kind) ∙ ap unproject h.1 in
+    λ i. Spec-check (spec_src src) (cons (spec_tok (record t { kind = eq i })) nil) (Spec-Node-module nil)
+
+abbrev pub Passed : Bytes → Tokens → Tree → Type 0
+Passed src ts t = check src ts t ≡ returned ⦃cα = code (PUnit-coded {0})⦄ (success Unit-unit)
+
+pub passed : (src : Bytes) (ts : Tokens) (t : Tree) (ns : LeanList Spec-Node) →
+    Means (tree_view t) t.root (Spec-Node-module ns) → NoError src ns (sig_toks ts) → Passed src ts t
+passed src ts t ns hm clear =
+    let bound : Aeneas-Std-U32-max < Usize-max = grind only (U32-max-eq, max64) in
+    let h = Nat-le_of_ble-eq_true (suc Aeneas-Std-U32-max) Usize-max (ble_of_le bound) in
+    let P = Eqᵖ (Maybe Spec-CheckError) (Spec-check (spec_src src) (sig_toks ts) (Spec-Node-module ns))
+        Option-none-con in
+    let bad = Notᵖ P in
+    let c = code (PUnit-coded {0}) in
+    let r = complete c (check src ts t) (CheckResultᵖ bad)
+        (check_correct (record { out = h.out }) src ts t ns hm) in
+    let E = Eqᵖ (Returned (PUnit {0}) model.ParseError) r.0 (success Unit-unit) in
+    let ok = ↔ᵖ_mpr E (Notᵖ bad) (∧ᵖ_left (Iffᵖ E (Notᵖ bad)) _ r.2)
+        (¬ᵖ_intro bad (λ no. ¬ᵖ_elim P no (≡ᵖ_intro _ _ _ clear))) in
+    r.1 ∙ ap (returned ⦃cα = c⦄) (≡ᵖ_elim _ c r.0 (success Unit-unit) ok)
+
+abbrev Out : Type 0
+Out = Result (Unit {0}) rt.error-ParseError
+
+unfoldable pub Check : List rt.token-Token → rt.tree-Tree → Out → Type 0
+Check xs a out = Quiet xs → Marker (filtered xs) → Empty a →
+    (out ≡ Ok tt) × ((src : Bytes) (ts : Tokens) (t : Tree) →
+        xs ≡ view (source ts) → a ≡ project.tree-Tree t → Passed src ts t)
+
+pub check_model : (xs : List rt.token-Token) (a : rt.tree-Tree) (out : Out) →
+    (Quiet xs → Flat a → out ≡ Ok tt) → Check xs a out
+unfolding Check
+check_model xs a out quiet q marker empty =
+    (quiet q (flat a empty), λ src ts t same arena.
+        let eq = List-filter-map model.Token model.Token-coded Spec-Tok Spec-Tok-coded spec_tok
+            Spec-is_significant (source ts) in
+        let single = subst Marker (ap filtered same ∙ commutes (source ts)) marker in
+        passed src ts t nil (meaning t (subst Empty arena empty))
+            (subst (NoError src nil) (sym eq) (accept src (filter (source ts)) single)))

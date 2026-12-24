@@ -1,0 +1,92 @@
+from Prim.Native.Nat use ℕ
+from ml.Init.Prelude use Option-some-con as some
+from ml.Proofs.Parser.PatternAs use parse_as_pattern-eq
+from ml.Proofs.Parser.PatternAlt use parse-pattern-eq
+from ml.Proofs.Parser.TotalB use parse_maybe_star-pattern-eq_def
+from ml.SeedbedPython.FunsPart001 use parse-pattern_capture_target as target, parse-star-pattern
+from ml.SeedbedPython.FunsPart022 use parse-pattern
+from ml.SeedbedPython.FunsPart023 use parse_as_pattern, parse_or_pattern
+from ml.SeedbedPython.FunsPart024 use parse_maybe_star-pattern
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Call, apply_call, wrap
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PatternNodes use name, LastName, name_good
+from Rattle.seedbed_python.specs.PatternOr use Enabled as Or
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, prefix, followed
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Some
+from std.Path use refl
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+abbrev any : Domain
+any xs old i d = Unit {0}
+
+mod _ (p : Count) (v : Word) where
+  abbrev kind : model.TextRange → model.NodeKind
+  kind x = model.NodeKind-Pattern-con (model.Pattern-match_as-con (some v) (some x))
+
+  abbrev make : rt.text-TextRange → rt.tree-NodeKind
+  make x = rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchAs (Some (project.tree-NodeId v)) (Some x))
+
+  abbrev target_node : Node
+  target_node = (wrap target (name kind p), any,
+      (λ xs old new i d r. Call target xs old new i d r (LastName make new (count p) r)),
+      λ xs old new i d r h _. apply_call target (name kind p) (LastName make new (count p) r)
+          xs old new i d r h (name_good kind make p (count p) new r refl (λ _. refl)))
+
+abbrev as_plan : Domain → Node
+as_plan C = depth word_code project.tree-NodeId (capture word_code project.tree-NodeId (λ p.
+    followed word_code project.tree-NodeId word_code project.tree-NodeId
+        (leaf word_code project.tree-NodeId parse_or_pattern (Or C))
+        (λ v. prefix word_code project.tree-NodeId model.TokenKind-kw_as-con (target_node p v))))
+
+abbrev pub AsInput : Domain → Domain
+AsInput C = (as_plan C).1
+
+abbrev choice : Domain → Node
+choice C = depth word_code project.tree-NodeId
+    (alt word_code project.tree-NodeId parse_as_pattern (AsInput C)
+        (leaf word_code project.tree-NodeId parse_or_pattern (Or C)))
+
+abbrev pub Input : Domain → Domain
+Input C = (choice C).1
+
+abbrev maybe : Domain → Node
+maybe F = depth word_code project.tree-NodeId
+    (alt word_code project.tree-NodeId parse-star-pattern any
+        (leaf word_code project.tree-NodeId parse-pattern F))
+
+abbrev pub Maybe : Domain → Domain
+Maybe F = (maybe F).1
+
+mod _ (C : Domain) where
+  abbrev pub As : Evidence
+  As = Claim word_code project.tree-NodeId parse_as_pattern (AsInput C)
+
+  abbrev pub Pattern : Evidence
+  Pattern = Claim word_code project.tree-NodeId parse-pattern (Input C)
+
+  abbrev pub Item : Evidence
+  Item = Claim word_code project.tree-NodeId parse_maybe_star-pattern (Maybe (Input C))
+
+  pub as_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (as_plan C).2 xs old new i d r → As xs old new i d r
+  as_pattern_model = prove word_code project.tree-NodeId parse_as_pattern (as_plan C) parse_as_pattern-eq
+
+  pub pattern_choice_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (choice C).2 xs old new i d r → Pattern xs old new i d r
+  pattern_choice_model = prove word_code project.tree-NodeId parse-pattern (choice C) parse-pattern-eq
+
+  pub maybe_star_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (maybe (Input C)).2 xs old new i d r → Item xs old new i d r
+  maybe_star_pattern_model = prove word_code project.tree-NodeId parse_maybe_star-pattern (maybe (Input C))
+      (λ j src s p d. parse_maybe_star-pattern-eq_def src s p d j)

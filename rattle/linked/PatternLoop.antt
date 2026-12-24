@@ -1,0 +1,74 @@
+from Prim.Native.Nat use ℕ, ◌+◌, suc, ◌<◌
+from ml.Proofs.Parser.PatPairLoopEq use comma_g, pair-loop-unfold
+from ml.Proofs.Parser.LiteralPatternTotal use repeat-pair_item-eq_def as start
+from ml.SeedbedPython.FunsPart024 use repeat-pair_item as repeat, repeat-pair_item_loop as loop
+from ml.SeedbedPython.Types use TokenKind-comma-con as comma, PairItem
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, prove, leaf
+from Rattle.seedbed_python.specs.NodeRun use Remaining as Rest
+from Rattle.seedbed_python.specs.PairRun use Program, pair as pair_code, ids, Out as Step, Hit, Seq, Answer, Added,
+    Live, After, iteration
+from Rattle.seedbed_python.specs.PatternAs use Input as Single
+from Rattle.seedbed_python.specs.PatternPair use Mode, rule, Input, Item
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Series use prefix
+from Rattle.seedbed_python.specs.Projection use parser-pattern-PairItem as mode
+from Rattle.seedbed_python.specs.Steps use Outcome, passed, Passed
+from RattleGenerated.Prelude use List, Some, None, Ok, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌≡◌
+
+abbrev Child : Domain → List ℕ → Parser → Parser → ℕ → ℕ → Mode → Step → Type 0
+Child C xs old new i d w r = (Has old.tokens i rt.Comma × Item C xs old new (i + 1) d w r) ⊎
+    ((¬ Has old.tokens i rt.Comma) × ((r ≡ Ok None) × (new ≡ old)))
+
+mod _ (k : PairItem) where
+  abbrev plan : Domain → Plan pair_code ids
+  plan F = prefix pair_code ids comma (leaf pair_code ids (rule k) (Input F k))
+
+  abbrev Exact : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+  Exact = Model pair_code ids (comma_g k)
+
+  abbrev pub Remaining : Domain → Domain
+  Remaining F = Rest pair_code ids (comma_g k) (plan F).1
+
+  comma_model : (C : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Mode) (r : Step) →
+      Child C xs old new i d w r → w ≡ mode k → (plan (Single C)).1 xs old i d → Exact xs old new i d r
+  comma_model C xs old new i d w r h tag = prove pair_code ids (comma_g k) (plan (Single C)) refl xs old new i d r
+      (elim h [ | inl a ↦ inl (a.0, a.1 k tag) | inr a ↦ inr a ])
+
+  abbrev program : Program
+  program = (comma_g k, (λ src s b. repeat src s b k), (λ src s b. loop src s b k),
+      (λ j src s b q. start src s b k q j), (λ j src s b q. pair-loop-unfold k src s b q j))
+
+abbrev pub Repeat : Domain → List ℕ → Parser → ℕ → Mode → Seq → Parser → Answer → Type 0
+Repeat C xs old d w q new out = (k : PairItem) → w ≡ mode k →
+    Remaining k (Single C) xs old q.end d → Live (program k) xs old d q new out
+
+mod _ (C : Domain) (xs : List ℕ) (old : Parser) (d : ℕ) (w : Mode) (seed : Seq) where
+  abbrev pub Track : Parser → Seq → Type 0
+  Track mid q = (new : Parser) (out : Answer) → Repeat C xs mid d w q new out → Repeat C xs old d w seed new out
+
+  pub begin_pattern_pairs : Track old seed
+  begin_pattern_pairs new out tail = tail
+
+  pub keep_pattern_pair : (mid : Parser) (q : Seq) (after : Parser) (v : Step) → Track mid q →
+      Child C xs mid after q.end d w v → (h : Hit) (u : Seq) → v ≡ Ok (Some h) →
+      q.end < h.end → Added q h u → Track after u
+  keep_pattern_pair mid q after v track child h u ok more added new out tail =
+      track new out (λ k tag ready.
+        let call = comma_model k C xs mid after q.end d w v child tag (ready 1).0 in
+        let hit = subst (Exact k xs mid after q.end d) ok call in
+        let rest : Remaining k (Single C) xs after h.end d = λ n. (ready (suc n)).1 after h hit more in
+        let later = tail k tag (subst (λ j. Remaining k (Single C) xs after j d) (sym added.2) rest) in
+        iteration (program k) xs mid d q after v new out call
+            (subst (Passed (After (program k) xs d q after new out) out new after) (sym ok) (inr (u, more, added, later))))
+
+  pub end_pattern_pairs : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : Step) →
+      Track mid q → Child C xs mid after q.end d w v →
+      ((k : PairItem) → Outcome after new out (After (program k) xs d q after new out) v) →
+      Repeat C xs old d w seed new out
+  end_pattern_pairs new out mid q after v track child stop = track new out (λ k tag ready.
+      iteration (program k) xs mid d q after v new out (comma_model k C xs mid after q.end d w v child tag (ready 1).0)
+          (passed after new out (After (program k) xs d q after new out) v (stop k)))

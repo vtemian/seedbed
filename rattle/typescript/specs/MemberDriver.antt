@@ -1,0 +1,213 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, eqb, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod MemberDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.ConstructorName use Constructor, decide as constructor-name
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, issue
+from Rattle.seedbed_typescript.specs.MemberRules cap use
+    Nonempty, Head, Static, Missing, Ready as Prepared, Named, Ordinary, Key, Callable,
+    invalid, semicolon, modifier-error, static-block, missing, index, accessor-error, accessor,
+    constructor, name-error, method, field
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, class-member, modifiers
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+from Rattle.seedbed_typescript.specs.MemberPrediction use class-start
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, take, fail
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+use Rattle.seedbed_typescript.specs.BlockDriver as block
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.MethodDriver cap as routine
+use Rattle.seedbed_typescript.specs.ModifierDriver cap as mods
+use Rattle.seedbed_typescript.specs.MemberKeyDriver cap as keys
+use Rattle.seedbed_typescript.specs.PropertyDriver cap as property
+use Rattle.seedbed_typescript.specs.ParameterListDriver cap as params
+use Rattle.seedbed_typescript.specs.FieldDriver cap as fields
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = Statements n × routine.Inputs n
+
+pub narrow : (n m : ℕ) → m ≤ n → Inputs n → Inputs m
+narrow n m le d =
+    (λ p r lt. d.0 p r (grind only (lt, le)), routine.narrow n m le d.1)
+
+abbrev pub Rule : Parser → Parser → Step → Type 0
+Rule a b r = Run (class-member a b r)
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = Done cap a p (Ok tt) × Ready cap 1 p × Inputs (cost cap 6 p)
+
+after : (a p b : Parser) → Open a p → Done cap p b (Ok tt) → Open a b
+after a p b pre step =
+    (frame.compose a p b pre.0 step, frame.after p b pre.1 step (grind only (pre.1.1)),
+     narrow (cost cap 6 p) (cost cap 6 b) (grind only ((step.3 refl).0)) pre.2)
+
+call : (a : Parser) (k : ℕ) (async gen : Bool) (x : Parser) → Open a x →
+    routine.Answer (mark a) k async gen false false x
+call a k async gen x pre =
+    let d = narrow (cost cap 6 x) (cost cap 5 x) (grind only (pre.1.1)) pre.2 in
+    routine.total (mark a) k async gen false false x pre.1 d.0 d.1
+
+abbrev Prefix : Parser → Bool → Parser → Type 0
+Prefix a async p = Run (modifiers true a p (Ok async))
+
+callable : (gen : Bool) (p : Parser) → Callable gen p ⊎ ¬ (Callable gen p)
+callable gen p = grind
+
+ordinary : (a : Parser) (async : Bool) (p : Parser) (gen : Bool) (q : Parser) →
+    Prefix a async p → Ordinary a async p gen q → Open a q → Answer cap Rule a
+ordinary a async p gen q mods-run start pre =
+    let ctor = gen ≡ false × Constructor q in
+    let t = nth q 1 in
+    let cases : ctor ⊎ ¬ ctor = grind only (constructor-name q t.0 t.1 (t.2.0 21)) in
+    elim cases [
+      | inl hit ↦
+          let x = skip q in
+          let mid = after a q x.0 pre (frame.skip cap q x.0 pre.1.0 x.1) in
+          let d = call a 177 false false x.0 mid in
+          (d.0, d.1, node (constructor (rw hit.0 at start) hit.1 x.1 (project d.2))
+              (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr r ↦ rw r d.2 ]), frame.compose a x.0 d.0 mid.0 d.3)
+      | inr miss ↦
+          let prop = property.name q (pre.1.0, grind only (pre.1.1))
+              (λ z ready lt. pre.2.1.0.0 z ready (grind only (lt))) in
+          bind q property.Name prop
+              (λ b e bad tail. (b, Err e, node (name-error start miss (project bad))
+                  (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr r ↦ rw r bad ]), frame.compose a q b pre.0 tail))
+              (λ x key step.
+                  let selected = after a q x pre step in
+                  let y = take cap 58 x selected.1.0 in
+                  let mid = after a x y.0 selected y.2 in
+                  let opt = eqb x.token.kind 58 in
+                  let named : Key gen q x opt y.0 = (miss, project key, refl, y.1) in
+                  elim (callable gen y.0) [
+                    | inl invoke ↦
+                        let d = call a 175 async gen y.0 mid in
+                        (d.0, d.1, node (method start named invoke (project d.2))
+                            (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr (inl n) ↦ rw n key | inr (inr r) ↦ rw r d.2 ]),
+                            frame.compose a y.0 d.0 mid.0 d.3)
+                    | inr data-key ↦
+                        let d = fields.total (mark a) q.token.kind q.token.start opt y.0
+                            (mid.1.0, grind only (mid.1.1))
+                            (λ mode z r lt. mid.2.1.0.1 mode z r (grind only (lt)))
+                            (λ z r lt. mid.2.1.0.0 z r (grind only (lt))) in
+                        (d.0, d.1, node (field start named data-key (project d.2))
+                            (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr (inl n) ↦ rw n key | inr (inr r) ↦ rw r d.2 ]),
+                            frame.compose a y.0 d.0 mid.0 d.3)
+                  ])
+    ]
+
+named : (a : Parser) (async : Bool) (p : Parser) → Prefix a async p → Prepared a async p →
+    Open a p → Answer cap Rule a
+named a async p mods-run start pre =
+    let test = keys.index p in
+    let cases : (test.0 ≡ true) ⊎ (test.0 ≡ false) = grind only (pre.1.1) in
+    elim cases [
+      | inl hit ↦
+          let lower = narrow (cost cap 6 p) (cost cap 5 p) (grind only (pre.1.1)) pre.2 in
+          let d = params.index (mark a) p pre.1 lower.1.0 in
+          (d.0, d.1, node (index start (rw hit at test.1) d.2.0)
+              (λ g h. elim h [ | inl l ↦ rw l mods-run | inr r ↦ d.2.1 g r ]), frame.compose a p d.0 pre.0 d.3)
+      | inr miss ↦
+          let d = keys.accessor 175 p pre.1.0 in
+          let key : Named a async p d.1 d.0 = (start, rw miss at test.1, d.2) in
+          let change : (d.0 ≡ 175) ⊎ ¬ (d.0 ≡ 175) = grind only (miss) in
+          elim change [
+            | inl same ↦
+                let gen = eqb p.token.kind 42 in
+                let q = take cap 42 p pre.1.0 in
+                ordinary a async p gen q.0 mods-run (rw (same, d.4 same) at key, refl, q.1)
+                    (after a p q.0 pre q.2)
+            | inr special ↦
+                let mid = after a p d.1 pre d.3 in
+                let prop = property.name d.1 (mid.1.0, grind only (mid.1.1))
+                    (λ z ready lt. mid.2.1.0.0 z ready (grind only (lt))) in
+                bind d.1 property.Name prop
+                    (λ b e bad tail. (b, Err e, node (accessor-error key special (project bad))
+                        (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr r ↦ rw r bad ]), frame.compose a d.1 b mid.0 tail))
+                    (λ x prop-key step.
+                        let selected = after a d.1 x mid step in
+                        let result = call a d.0 false false x selected in
+                        (result.0, result.1, node (accessor key special (project prop-key) (project result.2))
+                            (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr (inl n) ↦ rw n prop-key
+                                | inr (inr r) ↦ rw r result.2 ]), frame.compose a x result.0 selected.0 result.3))
+          ]
+    ]
+
+static : (p : Parser) → (b : Bool) × Static p b
+static p =
+    let cases : (p.token.kind ≡ 126) ⊎ ¬ (p.token.kind ≡ 126) = grind in
+    elim cases [
+      | inr miss ↦ (false, (λ bad. absurd (miss bad), λ _. refl))
+      | inl hit ↦
+          let t = nth p 1 in
+          let d = flag (t.0 ≡ 19) (grind only (hit)) in
+          (d.0, (λ _. (t.0, t.1, d.1), λ bad. absurd (bad hit)))
+    ]
+
+body : (a : Parser) (async : Bool) (p q : Parser) → Prefix a async p → Head a async p →
+    Static p true → (move : Skip p q) → Open a q →
+    block.Answer cap (context true false q) → Answer cap Rule a
+body a async p q mods-run start st move pre (b, Err e, bad, tail, _) =
+    (b, Err e, node (static-block start st move (project bad) refl)
+        (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr r ↦ rw r bad ]), frame.compose a q b pre.0 tail)
+body a async p q mods-run start st move pre (x, Ok _, d, tail, _) =
+    let y = restore q x in
+    (close (mark a) 176 y, Ok tt, node (static-block start st move (project d) refl)
+        (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr r ↦ rw r d ]),
+        frame.wrap cap 176 a y (mark a) (frame.compose a q y pre.0 tail))
+
+classify : (a p : Parser) (st : Bool) → (st ≡ true) ⊎ (st ≡ false × Missing a p) ⊎
+    (st ≡ false × ¬ (Missing a p))
+classify _ _ true = inl refl
+classify a p false =
+    let k = p.token.kind in
+    let present = (length p.nodes ≡ length a.nodes) ⊎ (80 ≤ k) ⊎ (9 ≤ k × k ≤ 11) ⊎ (k ≡ 42) ⊎ (k ≡ 23) in
+    let cases : present ⊎ ¬ present = grind in
+    elim cases [
+      | inl (inl same) ↦ inr (inr (refl, λ bad. bad.0 same))
+      | inl (inr key) ↦ inr (inr (refl, λ bad. bad.1 key))
+      | inr miss ↦ inr (inl (refl, (λ h. miss (inl h), λ h. miss (inr h))))
+    ]
+
+modified : (a : Parser) → Nonempty a → Open a a → mods.ListAnswer true a → Answer cap Rule a
+modified a first _ (b, Err e, bad, done) =
+    (b, Err e, node (modifier-error first (project bad)) (λ _ h. rw h bad), done)
+modified a first init (p, Ok async, d, done) =
+    let start : Head a async p = (first, project d) in
+    let pre = after a a p init done in
+    let st = static p in
+    elim (classify a p st.0) [
+      | inl hit ↦
+          let q = skip p in
+          let mid = after a p q.0 pre (frame.skip cap p q.0 pre.1.0 q.1) in
+          let scope = context true false q.0 in
+          let child = block.total cap scope (mid.1.0, grind only (mid.1.1))
+              (λ z r _ _ lt. mid.2.0 z r (grind only (lt))) in
+          body a async p q.0 d start (rw hit at st.1) q.1 mid child
+      | inr (inl absent) ↦
+          let e : Diagnostic = record { code = 1146; offset = p.end } in
+          (p, Err e, node (missing start (rw absent.0 at st.1) absent.1 refl) (λ _ h. rw h d),
+              (done.0, done.1, grind only (absent.0), λ h. absurd (grind only (h))))
+      | inr (inr key) ↦ named a async p d (start, rw key.0 at st.1, key.1) pre
+    ]
+
+pub total : (a : Parser) → Ready cap 1 a → Inputs (cost cap 6 a) → Answer cap Rule a
+total a cur inputs =
+    let start = class-start a cur.0 in
+    let cases : (start.0 ≡ false) ⊎ (start.0 ≡ true × a.token.kind ≡ 27) ⊎
+        (start.0 ≡ true × ¬ (a.token.kind ≡ 27)) = grind only (cur.1) in
+    elim cases [
+      | inl miss ↦ (a, Err (issue a.token 1068), node (invalid (rw miss at start.1) (refl, refl))
+          (λ _ h. absurd h), fail cap 1068 a cur.0 (grind only (miss)))
+      | inr (inl empty) ↦
+          let p = skip a in
+          (close (mark a) 241 p.0, Ok tt, node (semicolon (rw empty.0 at start.1) empty.1 p.1 refl)
+              (λ _ h. absurd h), frame.wrap cap 241 a p.0 (mark a) (frame.skip cap a p.0 cur.0 p.1))
+      | inr (inr first) ↦
+          let scan = mods.total true a cur
+              (λ ctor heritage deco p r lt. inputs.1.0.2 ctor heritage deco p r (grind only (lt))) in
+          modified a (rw first.0 at start.1, first.1) (frame.unchanged cap a cur.0, cur, inputs)
+              (mods.listed true a scan)
+    ]

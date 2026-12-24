@@ -1,0 +1,105 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, length, Ok, Err, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod SequenceDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue
+from Rattle.seedbed_typescript.specs.Roots use Builds, Expression
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use
+    Assignment, Comma, first, pair, done, missing, rejected, stalled
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, operand, operand-in, seq
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, diagnostic
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub OperandAt : Bool → Parser → Type 0
+OperandAt allow p = (b : Parser) × (r : Step) × Run (operand-in allow p b r) × Done cap p b r ×
+    (r ≡ Ok tt → Builds Expression p b)
+
+abbrev pub Operand : Parser → Type 0
+Operand = OperandAt true
+
+abbrev pub BelowAt : Bool → ℕ → Type 0
+BelowAt allow n = (p : Parser) → Ready cap 6 p → cost cap 0 p < n → OperandAt allow p
+
+abbrev pub Below : ℕ → Type 0
+Below = BelowAt true
+
+abbrev pub Operands : Parser → Type 0
+Operands a = Below (cost cap 1 a)
+
+abbrev pub Answer : Parser → Type 0
+Answer a = (b : Parser) × (r : Step) × Run (seq true a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Builds Expression a b × ¬ (b.token.kind ≡ 28))
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = Run (seq false a p (Ok tt)) × Done cap a p (Ok tt) × Builds Expression a p × Ready cap 6 p
+
+abbrev Next : Parser → Parser → Type 0
+Next a p = Answer a ⊎ ((q : Parser) × Open a q × p.token.start < q.token.start)
+
+advance : (a p x : Parser) → Open a p → Comma p x → Done cap p x (Ok tt) → Operand x → Next a p
+advance a p x pre comma mid (b, Err e, body, d, _) =
+    let bad : Assignment x b (Err e) = (d.0, λ ok. absurd (grind only (ok))) in
+    let run : Run (seq true a b (Err e)) = node (rejected (project pre.0) comma bad)
+        (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq body ]) in
+    inl (b, Err e, run, frame.compose a x b (frame.compose a p x pre.1 mid) d, λ ok. absurd (grind only (ok)))
+advance a p x pre comma mid (u, Ok _, body, d, built) =
+    let b = close (mark a) 227 u in
+    let right : Assignment x u (Ok tt) = (d.0, λ ok. (built ok, (d.3 ok).0)) in
+    let after = frame.compose p x u mid d in
+    let before = frame.compose a p u pre.1 after in
+    let result = frame.wrap cap 227 a u (mark a) before in
+    let cases : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind in
+    elim cases [
+      | inr stuck ↦
+          let e = issue b.token 1128 in
+          let run : Run (seq true a b (Err e)) = node (stalled (project pre.0) comma right refl stuck refl)
+              (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq body ]) in
+          inl (b, Err e, run, (result.0, result.1, diagnostic {p = b} {n = 1128} result.1 (grind),
+              λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+      | inl progress ↦
+          let run : Run (seq false a b (Ok tt)) = node (pair (project pre.0) comma right refl progress)
+              (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq body ]) in
+          let row = frame.append cap (mark a) 227 u in
+          let shape : Builds Expression a b =
+              (grind only (before.0.2, row.2), row.1.0, grind only (row.1.1)) in
+          let tail = frame.wrap cap 227 p u (mark a) after in
+          inr (b, (run, result, shape, frame.after p b pre.3 tail (grind)), progress)
+    ]
+
+loop : (n : ℕ) (a p : Parser) → Operands a → Open a p → length p.source.now < p.token.start + n → Answer a
+loop zero _ _ _ pre bound = absurd (grind only (pre.3.0.0.1, pre.3.0.0.2, bound))
+loop (suc n) a p evaluate pre bound =
+    let cases : (p.token.kind ≡ 28) ⊎ ¬ (p.token.kind ≡ 28) = grind only (bound) in
+    elim cases [
+      | inr stop ↦
+          let run : Run (seq true a p (Ok tt)) = node (done (project pre.0) stop) (λ _ eq. rw eq pre.0) in
+          (p, Ok tt, run, pre.1, λ _. (pre.2, stop))
+      | inl kind ↦
+          let x = emit 28 p in
+          let d = (frame.emit cap 28 p x.0 pre.3.0 x.1).0 in
+          let left = frame.compose a p x.0 pre.1 d in
+          let next = evaluate x.0 (frame.after p x.0 pre.3 d (grind only (bound))) (grind only ((left.3 refl).0)) in
+          elim (advance a p x.0 pre (kind, x.1) d next) [
+            | inl result ↦ result
+            | inr more ↦ loop n a more.0 evaluate more.1
+                (grind only (bound, more.2, pre.1.0.0, more.1.1.0.0))
+          ]
+    ]
+
+begin : (a : Parser) → Ready cap 6 a → Operands a → Operand a → Answer a
+begin a _ _ (b, Err e, body, d, _) =
+    let bad : Assignment a b (Err e) = (d.0, λ ok. absurd (grind only (ok))) in
+    (b, Err e, node (missing bad) (λ _ eq. rw eq body), d, λ ok. absurd (grind only (ok)))
+begin a cur evaluate (b, Ok _, body, d, shape) =
+    let hit : Assignment a b (Ok tt) = (d.0, λ ok. (shape ok, (d.3 ok).0)) in
+    let run : Run (seq false a b (Ok tt)) = node (first hit) (λ _ eq. rw eq body) in
+    loop (suc (length b.source.now)) a b evaluate (run, d, shape refl, frame.after a b cur d (grind)) (grind)
+
+pub total : (a : Parser) → Ready cap 6 a → Operands a → Answer a
+total a cur evaluate = begin a cur evaluate (evaluate a cur (grind))
+
+pub within : (n : ℕ) (a : Parser) → Ready cap 6 a → cost cap 1 a ≤ n → Below n → Answer a
+within n a cur le evaluate = total a cur (λ p ready lt. evaluate p ready (grind only (lt, le)))

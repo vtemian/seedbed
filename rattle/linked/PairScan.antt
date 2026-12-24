@@ -1,0 +1,167 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, uncurry
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use pair_step, is_brace, escape-end,
+    closed-07836c1086ad as one, closed-2b3e25d67008 as two, closed-fea9af04348d as right, closed-470f62735b19 as slash
+from ml.SeedbedPython.Types use PairScan as Scan, PairScan-coded as code
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteCases use Linked
+from Rattle.seedbed_python.specs.ByteResults use Exact-is_brace
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw as bytes, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.EscapeEnd use Escape
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Items use item, difference
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.Newlines use add
+from Rattle.seedbed_python.specs.QuoteStart use add as sum
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TextCursor use pair
+from Rattle.seedbed_python.specs.TokenChoice use decide, resolve
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, Some, eqb, ◌&&◌, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.parser-string-PairScan
+
+abbrev view : Scan → State
+view = project.parser-string-PairScan
+
+abbrev Op : Type 0
+Op = Run code
+
+abbrev mark : Bool → Count → Op
+mark b i = returned ⦃cα = code⦄ (record { index = i; named = b; last = i })
+
+abbrev keep : Count → Count → Bool → Op
+keep last i b = returned ⦃cα = code⦄ (record { index = i; named = b; last = last })
+
+abbrev shift : Count → Count → (Count → Op) → Op
+shift i w f = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (sum i w) f
+
+mod _ (src : Bytes) (e : Count) (raw : Bool) (s : Scan) where
+  abbrev skip : Op
+  skip = bind ⦃cα = pair⦄ ⦃cβ = code⦄ (escape-end src s.index e raw s.named) (uncurry (keep s.last))
+
+  abbrev ordinary : Op
+  ordinary = shift s.index one (λ i. keep s.last i s.named)
+
+  abbrev wide : Op
+  wide = shift s.index two (mark s.named)
+
+  abbrev width : Count → Op
+  width n = ite (Nat-Leᵖ 2 (count n)) ⦃h = Nat-dec_le 2 (count n)⦄ wide (mark s.named e)
+
+  abbrev brace : Op
+  brace = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} e s.index) width
+
+  abbrev other : Byte → Op
+  other x = decide code (is_brace x) brace (select code x [ slash ] skip ordinary)
+
+  abbrev closes : Byte → Run Bool-coded
+  closes x = select Bool-coded x [ right ] (done s.named) (done false)
+
+  abbrev test : Byte → Op
+  test x = decide code (closes x) (shift s.index one (mark false)) (other x)
+
+abbrev set : ℕ → Bool → State
+set i b = record { index = i; named = b; last = i }
+
+abbrev replace : State → ℕ × Bool → State
+replace s v = record { index = v.0; named = v.1; last = s.last }
+
+abbrev Marked : ℕ → State → State → Type 0
+Marked end s r = ((2 ≤ end - s.index) × (r ≡ set (s.index + 2) s.named)) ⊎
+    ((¬ (2 ≤ end - s.index)) × (r ≡ set end s.named))
+
+abbrev Cases : List ℕ → ℕ → Bool → State → State → ℕ → Type 0
+Cases xs end raw s r n =
+    (((eqb n 125 && s.named) ≡ true) × (r ≡ set (s.index + 1) false)) ⊎
+    (((eqb n 125 && s.named) ≡ false) × ((Exact-is_brace n true × Marked end s r) ⊎
+      (Exact-is_brace n false × (((n ≡ 92) × (v : ℕ × Bool) × Escape xs s.index end raw s.named v ×
+          (r ≡ replace s v)) ⊎ ((¬ (n ≡ 92)) × (r ≡ replace s (s.index + 1, s.named)))))))
+
+abbrev pub Step : List ℕ → ℕ → Bool → State → State → Type 0
+Step xs end raw s r = (src : Bytes) (e : Count) (q : Scan) → xs ≡ source src → end ≡ count e → s ≡ view q →
+    Returns code view (pair_step src e raw q) r
+
+pub pair_step_model : (xs : List ℕ) (end : ℕ) (raw : Bool) (s r : State) →
+    (s.index < end) × (end ≤ length xs) → (n : ℕ) → get_elem? xs s.index ≡ Some n → Cases xs end raw s r n →
+    Step xs end raw s r
+unfolding Linked
+pair_step_model xs end raw s r bound n h cases src e q same stop key =
+    let ys = same ∙ bytes src in
+    let x = item byte_code byte src q.index (grind only (ys, key, bound)) in
+    let val : n ≡ byte x.0 = grind only (x.2, key, h, ys) in
+    let inc = add src q.index one (grind only (same, key, bound)) in
+    let first = advance byte_code code _ x.0 (test src e raw q) x.1 in
+    let op = pair_step src e raw q in
+    let c = closes src e raw q x.0 in
+    let check = select_eq Bool-coded x.0 [ right ] (done q.named) (done false) in
+    let a = shift q.index one (mark false) in
+    let b = other src e raw q x.0 in
+    elim cases [
+      | inl name ↦
+          let matched : c ≡ done true = check ∙ (grind only (name.0, val, key)) in
+          (record { index = inc.0; named = false; last = inc.0 },
+            first ∙ resolve code c a b {P = true ≡ true} (true, matched, grind) true (grind) ∙
+                advance index_code code _ inc.0 (mark false) inc.1, grind only (name.1, key, inc.2))
+      | inr rest ↦
+          let miss : c ≡ done false = check ∙ (grind only (rest.0, val, key)) in
+          let next = first ∙ resolve code c a b {P = false ≡ true} (false, miss, grind) false (grind) in
+          let left = brace src e raw q in
+          let right_op = select code x.0 [ slash ] (skip src e raw q) (ordinary src e raw q) in
+          let select_case = λ (flag : Bool) (link : Exact-is_brace n flag).
+              let z = link x.0 val in
+              resolve code (is_brace x.0) left right_op {P = flag ≡ true}
+                  (flag, z.1 ∙ ap done (sym z.2), grind) flag (grind) in
+          elim rest.1 [
+            | inl hit ↦
+                let d = difference e q.index (grind only (key, stop, bound)) in
+                let test_width = next ∙ select_case true hit.0 ∙ advance index_code code _ d.0 (width src e raw q) d.1 in
+                let p = Nat-Leᵖ 2 (count d.0) in
+                let dec = Nat-dec_le 2 (count d.0) in
+                let target = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+                elim hit.1 [
+                  | inl full ↦
+                      let z = add src q.index two (grind only (same, key, bound, full.0)) in
+                      let enough = (le 2 (count d.0)).2.1 (grind only (d.2, stop, key, full.0)) in
+                      (record { index = z.0; named = q.named; last = z.0 },
+                        test_width ∙ ite-eq_left p dec enough Op target (wide src e raw q) (mark q.named e) ∙
+                          advance index_code code _ z.0 (mark q.named) z.1, grind only (full.1, key, z.2))
+                  | inr short ↦
+                      (record { index = e; named = q.named; last = e },
+                        test_width ∙ ite-eq_right p dec
+                          (λ g. absurd (grind only (d.2, stop, key, short.0, (le 2 (count d.0)).2.0 g)))
+                          Op target (wide src e raw q) (mark q.named e), grind only (short.1, key, stop))
+                ]
+            | inr plain ↦
+                let route = next ∙ select_case false plain.0 ∙
+                    select_eq code x.0 [ slash ] (skip src e raw q) (ordinary src e raw q) in
+                elim plain.1 [
+                  | inl esc ↦
+                      let start : op ≡ skip src e raw q = route ∙ (grind only (val, esc.0)) in
+                      let call = subst (λ b. Escape xs s.index end raw b esc.1) (λ u. (key u).named) esc.2 in
+                      let z = call src q.index e same (λ u. (key u).index) stop in
+                      (record { index = z.0.0; named = z.0.1; last = q.last },
+                        start ∙ advance pair code _ z.0 (uncurry (keep q.last)) z.1, grind only (esc.3, key, z.2))
+                  | inr other_byte ↦
+                      let start : op ≡ ordinary src e raw q = route ∙ (grind only (val, other_byte.0)) in
+                      (record { index = inc.0; named = q.named; last = q.last },
+                        start ∙ advance index_code code _ inc.0 (λ i. keep q.last i q.named) inc.1,
+                        grind only (other_byte.1, key, inc.2))
+                ]
+          ]
+    ]

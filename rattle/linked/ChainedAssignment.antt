@@ -1,0 +1,136 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con
+from ml.Proofs.Parser.AssignmentChain use chain_tail, chain_after, chained_assignment-eq
+from ml.SeedbedPython.FunsPart001 use add-list, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart024 use chained_assignment, repeat_assigned_target, parse_annotated_rhs
+from ml.SeedbedPython.Types use TokenKind-equal-con as equal
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.AssignedTargets use Ready, Live, Repeat
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Found, Act, Good, Post, Call, wrap, apply_call
+from Rattle.seedbed_python.specs.FileTail use empty, empty_eq, hit, deref
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.ListActions use Model-add_list
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Projection use parser-Sequence as view
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use chosen, rejected
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from Rattle.seedbed_python.specs.YieldExpr use annotated
+from RattleGenerated.Prelude use List, Ok, Err, Result, None, [], ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+abbrev seed : ℕ → Seq
+seed i = record { items = []; end = i }
+
+abbrev pub Input : ℕ → Domain
+Input n xs old i d = Ready n xs d old i × ((mid : Parser) (q : Seq) →
+    Live xs old d (seed i) mid (Ok q) → ¬ (q.end ≡ i) → (annotated n).1 xs mid q.end d)
+
+abbrev make : Count → Found → model.NodeList → model.Parser → Run match_code
+make p h ids s = finish s (model.NodeKind-Stmt-con (model.Stmt-assign-con ids h.value Option-none-con)) p h.end
+
+abbrev act : Count → model.Sequence → Act
+act p q s h = chain_tail p q.items h s
+
+mod _ (xs : List ℕ) (new : Parser) (i d : ℕ) (r : NativeStep) where
+  abbrev Save : Seq → Post
+  Save q mid h = (last : Parser) × (v : Result rt.tree-NodeList rt.error-ParseError) ×
+      Model-add_list mid last q.items v × Passed
+        (λ ids. Finish last new (rt.tree-NodeKind.Stmt (rt.tree-Stmt.Assign ids h.value None)) i h.end r) r new last v
+
+  abbrev Done : Seq → Post
+  Done q mid h = (Has mid.tokens h.end rt.Equal × Miss mid new r) ⊎
+      ((¬ Has mid.tokens h.end rt.Equal) × Save q mid h)
+
+  valid : (p : Count) → i ≡ count p → (q : model.Sequence) → Good (act p q) (Done (view q)) new r
+  unfolding Add Finish
+  valid p pos q mid s h same a =
+      let c = state_code step_code in
+      let v = Vec-deref ⦃cT = word_code⦄ q.items in
+      let keep = attempt model.NodeList-coded match_code (make p h) (add-list s v) in
+      elim a [
+        | inl bad ↦
+            let z = absent s new r (bad.1.0, bad.1.1 ∙ same) in
+            (z.0, chosen c s h.end equal (miss s) keep (grind only (bad.0, same)) ∙ z.1, z.2)
+        | inr ok ↦
+            let b = ok.1 in
+            let call = b.2 s v same (deref q.items) in
+            let value = project.tree-NodeId h.value in
+            let z = chain model.NodeList-coded match_code (make p h) project.tree-NodeList hit b.0 new r
+                (λ ids. Finish b.0 new (rt.tree-NodeKind.Stmt (rt.tree-Stmt.Assign ids value None)) i (count h.end) r)
+                _ b.1 call b.3 (λ ids t st end.
+                  end t (model.NodeKind-Stmt-con (model.Stmt-assign-con ids h.value Option-none-con)) p h.end st refl pos refl) in
+            (z.0, rejected c s h.end equal (miss s) keep (grind only (ok.0, same)) ∙ z.1, z.2)
+      ]
+
+  abbrev After : Parser → Seq → Type 0
+  After mid q = ((q.end ≡ i) × Miss mid new r) ⊎
+      ((¬ (q.end ≡ i)) × ((n : ℕ) → (annotated n).1 xs mid q.end d →
+        Call parse_annotated_rhs xs mid new q.end d r (Done q)))
+
+  abbrev Step : Parser → Seq → Type 0
+  Step mid q = ((q.end ≡ i) × Miss mid new r) ⊎
+      ((¬ (q.end ≡ i)) × Call parse_annotated_rhs xs mid new q.end d r (Done q))
+
+  enable : (old mid : Parser) (n : ℕ) → Input n xs old i d → (v : Answer) → Live xs old d (seed i) mid v →
+      Passed (After mid) r new mid v → Passed (Step mid) r new mid v
+  enable old mid n ready (Err e) h a = a
+  enable old mid n ready (Ok q) h (inl a) = inl a
+  enable old mid n ready (Ok q) h (inr a) = inr (a.0, a.1 n (ready.1 mid q h a.0))
+
+  next : (mid : Parser) (src : Bytes) (p b : Count) → xs ≡ source src → i ≡ count p → d ≡ count b →
+      (q : model.Sequence) (s : model.Parser) → mid ≡ project.parser-Parser s → Step mid (view q) →
+      Agrees match_code hit (chain_after src p b q s) r new
+  next mid src p b bytes pos budget q s same a =
+      let prop = Eqᵖ Count q.end p in
+      let dec = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end p in
+      let op = Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄ in
+      let read = wrap parse_annotated_rhs (act p q) src s q.end b in
+      elim a [
+        | inl h ↦
+            let e = UScalar-eq_of_val_eq UScalarTy-Usize-con q.end p (h.0 ∙ pos) in
+            let z = absent s new r (h.1.0, h.1.1 ∙ same) in
+            (z.0, ite-eq_left prop dec (≡ᵖ_intro Count q.end p e) (Run match_code) op (miss s) read ∙ z.1, z.2)
+        | inr h ↦
+            let z = apply_call parse_annotated_rhs (act p q) (Done (view q)) xs mid new (count q.end) d r
+                h.1 (valid p pos q) src s q.end b bytes same refl budget in
+            (z.0, ite-eq_right prop dec (λ e. h.0 (ap count (≡ᵖ_elim Count index_code q.end p e) ∙ sym pos))
+                (Run match_code) op (miss s) read ∙ z.1, z.2)
+      ]
+
+abbrev pub Chained : Evidence
+Chained xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId chained_assignment (Input n) xs old new i d r
+
+pub chained_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (mid : Parser) (v : Answer) → Repeat xs old d (seed i) mid v →
+    Passed (After xs new i d r mid) r new mid v → Chained xs old new i d r
+chained_model xs old new i d r mid v calls post n ready src s p b bytes st pos budget =
+    let q : model.Sequence = record { items = empty; end = p } in
+    let h = calls n ready.0 in
+    let op = h src s b q bytes st budget (λ j. record { items = empty_eq j; end = pos j }) in
+    let a = chain model.Sequence-coded match_code (chain_after src p b) view hit mid new r
+        (Step xs new i d r mid) (repeat_assigned_target src s b q) v op
+        (enable xs new i d r old mid n ready v h post) (next xs new i d r mid src p b bytes pos budget) in
+    (a.0, (λ j. chained_assignment-eq j src s p b) ∙ a.1, a.2)

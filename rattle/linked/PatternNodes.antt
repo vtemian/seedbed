@@ -1,0 +1,120 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Init.Prelude use Option-none-con, Option-some-con
+from ml.SeedbedPython.FunsPart001 use parse_capture_pattern, parse-pattern_capture_target, star_capture,
+    star_wildcard, parse_wildcard_pattern, node-range, seedbed_python-parser-action-finish as finish,
+    closed-07836c1086ad as one
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, follow, step_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, down, Act, Post, Good, Call, wrap, apply_call
+from Rattle.seedbed_python.specs.Items use decrement
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Some, None
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev as_name : model.TextRange → model.NodeKind
+as_name name = model.NodeKind-Pattern-con (model.Pattern-match_as-con Option-none-con (Option-some-con name))
+
+abbrev star_name : model.TextRange → model.NodeKind
+star_name name = model.NodeKind-Pattern-con (model.Pattern-match_star-con (Option-some-con name))
+
+abbrev named : (model.TextRange → model.NodeKind) → Count → Count → Act
+named k p j s z = bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = state_code step_code⦄ (node-range s j z.end)
+    (λ name. finish s (k name) p z.end)
+
+abbrev Named : (rt.text-TextRange → rt.tree-NodeKind) → Parser → ℕ → ℕ → NativeStep → Post
+Named k new i j r mid z = (span : rt.text-TextRange) × Range mid j z.end span × Finish mid new (k span) i z.end r
+
+named_good : (k : model.TextRange → model.NodeKind) (make : rt.text-TextRange → rt.tree-NodeKind)
+    (p j : Count) (i start : ℕ) (new : Parser) (r : NativeStep) → i ≡ count p → start ≡ count j →
+    ((x : model.TextRange) → make (project.text-TextRange x) ≡ project.tree-NodeKind (k x)) →
+    Good (named k p j) (Named make new i start r) new r
+unfolding Range Finish
+named_good k make p j i start new r pos first tag mid s z same h =
+    let a = h.1 s j z.end same first refl in
+    let b = h.2 s (k a.0) p z.end same ((λ u. make (a.2 u)) ∙ tag a.0) pos refl in
+    (b.0, follow model.TextRange-coded (state_code step_code) _ a.0 _ b.0 a.1 b.1, b.2)
+
+abbrev as_kind : rt.text-TextRange → rt.tree-NodeKind
+as_kind x = rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchAs None (Some x))
+
+abbrev star_kind : rt.text-TextRange → rt.tree-NodeKind
+star_kind x = rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchStar (Some x))
+
+abbrev pub Capture : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Capture = Exact parse_capture_pattern
+
+pub capture_node : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Call parse-pattern_capture_target xs old new i n r (Named as_kind new i i r)) →
+    Capture xs old new i d r
+capture_node xs old new i d r h =
+    let f = parse-pattern_capture_target in
+    let act = λ (p : Count). named as_name p p in
+    let body : Rule = λ src s p n. wrap f (act p) src s p n in
+    let P = Named as_kind new i i r in
+    down body xs old new i d r (λ n. Call f xs old new i n r P) h
+        (λ n child src s p depth bytes same pos budget.
+          apply_call f (act p) P xs old new i n r child (named_good as_name as_kind p p i i new r pos pos (λ _. refl))
+              src s p depth bytes same pos budget)
+
+abbrev starred : Rule → (Count → Act) → Rule
+starred f act src s p depth = read s p model.TokenKind-star-con (λ j. wrap f (act p) src s j depth)
+
+prefix : (f : Rule) (act : Count → Act) (P : Post) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Cases old new i rt.Star r (Call f xs old new (i + 1) d r P) →
+    ((p : Count) → i ≡ count p → Good (act p) P new r) → Exact (starred f act) xs old new i d r
+prefix f act P xs old new i d r h good src s p depth bytes same pos budget =
+    scan old new i rt.Star r (Call f xs old new (i + 1) d r P) h s p model.TokenKind-star-con
+        (λ j. wrap f (act p) src s j depth) same pos refl
+        (λ child j start. apply_call f (act p) P xs old new (i + 1) d r child (good p pos)
+            src s j depth bytes same start budget)
+
+abbrev pub name : (model.TextRange → model.NodeKind) → Count → Act
+name k p s z = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+    (UScalar-sub {ty = UScalarTy-Usize-con} z.end one) (λ j. named k p j s z)
+
+abbrev pub LastName : (rt.text-TextRange → rt.tree-NodeKind) → Parser → ℕ → NativeStep → Post
+LastName make new i r mid z = (0 < z.end) × Named make new i (z.end - 1) r mid z
+
+pub name_good : (k : model.TextRange → model.NodeKind) (make : rt.text-TextRange → rt.tree-NodeKind)
+    (p : Count) (i : ℕ) (new : Parser) (r : NativeStep) → i ≡ count p →
+    ((x : model.TextRange) → make (project.text-TextRange x) ≡ project.tree-NodeKind (k x)) →
+    Good (name k p) (LastName make new i r) new r
+name_good k make p i new r pos tag mid s z same a =
+    let j = decrement z.end a.0 in
+    let b = named_good k make p j.0 i _ new r pos j.2 tag mid s z same a.1 in
+    (b.0, follow index_code (state_code step_code) _ j.0 _ b.0 j.1 b.1, b.2)
+
+abbrev pub Star : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Star = Exact star_capture
+
+pub star_node : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Cases old new i rt.Star r (Call parse-pattern_capture_target xs old new (i + 1) d r (LastName star_kind new i r)) →
+    Star xs old new i d r
+star_node xs old new i d r h =
+    prefix parse-pattern_capture_target (name star_name) (LastName star_kind new i r) xs old new i d r h
+        (λ p pos. name_good star_name star_kind p i new r pos (λ _. refl))
+
+abbrev empty : model.NodeKind
+empty = model.NodeKind-Pattern-con (model.Pattern-match_star-con Option-none-con)
+
+abbrev pub Wild : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Wild = Exact star_wildcard
+
+pub wild_node : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Cases old new i rt.Star r (Call parse_wildcard_pattern xs old new (i + 1) d r
+        (λ mid z. Finish mid new (project.tree-NodeKind empty) i z.end r)) → Wild xs old new i d r
+unfolding Finish
+wild_node xs old new i d r h =
+    prefix parse_wildcard_pattern (λ p s z. finish s empty p z.end)
+        (λ mid z. Finish mid new (project.tree-NodeKind empty) i z.end r) xs old new i d r h
+        (λ p pos mid s z same a. a s empty p z.end same refl pos refl)

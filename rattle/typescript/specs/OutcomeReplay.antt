@@ -1,0 +1,28 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌<◌, ◌≤◌, inl, inr
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use frame-extend, enter, Step
+from Rattle.seedbed_typescript.specs.StatementEntry use Outcome
+from Rattle.seedbed_typescript.specs.JumpRules use child
+from Rattle.seedbed_typescript.specs.JumpReplay use transfer, declaration
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+
+pub room : {cap : ℕ} {file : Bool} {a b : Parser} {r : Step} →
+    Clear r → Outcome cap file a b r → a.depth < cap
+room {cap} {a = a} clear d =
+    let blocked : ¬ (cap ≤ a.depth) = λ h. refusal clear (d.0.0 h).0 (grind) in
+    grind only (blocked)
+
+pub outcome : {lo hi : ℕ} {file : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Outcome lo file a b r → Outcome hi file a b r
+outcome {lo} {file = file} {a} {b} {r} h clear d =
+    let free = room {cap = lo} {file = file} {a = a} {b = b} clear d in
+    ((λ blocked. absurd (grind only (h, free, blocked)),
+        λ _. d.0.1 free, λ _. d.0.2 free, λ _. d.0.3 free),
+        frame-extend {a = a} {b = b} h d.1,
+        (λ k _. (transfer h (d.2 k free) clear).0),
+        (λ head _. elim (d.3 head free) [
+          | inl test ↦ inl test
+          | inr (ne, inl test) ↦ inr (ne, inl test)
+          | inr (ne, inr (test, vars)) ↦ inr (ne, inr (test,
+                (declaration {a = enter a} {b = child lo b r} {r = r} h vars clear).0))
+        ]), d.4)

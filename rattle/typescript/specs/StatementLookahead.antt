@@ -1,0 +1,148 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, [], Ok, Err, inl, inr, refl, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
+mod StatementLookahead (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, enter, depth-limit
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.Prediction use Nth, decl-start, decl-end
+from Rattle.seedbed_typescript.specs.PredictionDriver use action
+from Rattle.seedbed_typescript.specs.Movement use nth
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced, NonEnum, ListError
+from Rattle.seedbed_typescript.specs.ChoiceRules cap use ContextualDecl, Ordinary, AtDeclaration, StaticImport, Branch, Call
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.Goals use Goal
+use Rattle.seedbed_typescript.specs.Goals as goals
+use Rattle.seedbed_typescript.specs.CompilerStatements as ts
+use Rattle.seedbed_typescript.specs.VariableLookahead as variables
+use Rattle.seedbed_typescript.specs.VariableResult as checked
+use Rattle.seedbed_typescript.specs.DirectVariable cap as entry
+use Rattle.seedbed_typescript.specs.DirectResult as result
+use Rattle.seedbed_typescript.specs.VariableBoundary cap as boundary
+use Rattle.seedbed_typescript.specs.DeclarationLookahead as decl
+
+abbrev pub Variable : Parser → Type 0
+Variable a = ts.VariableStatement a.token.kind ⊎ (ts.Binding a.token.kind × variables.Starts false a)
+
+abbrev pub Declaration : Parser → Type 0
+Declaration a = ts.Immediate a.token.kind ⊎ (ts.StartOfDeclaration a.token.kind × decl.Decision a true)
+
+abbrev pub Expression : Parser → Type 0
+Expression a = ts.Fallback a.token.kind ⊎ (ts.Binding a.token.kind × ¬ (variables.Starts false a)) ⊎
+    (ts.StartOfDeclaration a.token.kind × decl.Decision a false)
+
+direct : (a : Parser) → (a.token.kind ≡ 87) ⊎ (a.token.kind ≡ 94) → Declaration a
+direct a h =
+    let step = action (record a { nodes = [] }) in
+    let yes = step.1.0 (grind only (h)) in
+    inr (grind only (h), decl.trace (decl-end decl-start step.1 (grind only (yes)) (grind only (yes))))
+
+imported : (a : Parser) (n : ℕ) (answer : Bool) → a.token.kind ≡ 102 → Nth a 1 n →
+    ((answer ≡ true) ↔ ((n ≡ 11) ⊎ (n ≡ 19) ⊎ (n ≡ 42) ⊎ (80 ≤ n))) → decl.Decision a answer
+imported a n answer k next test =
+    let step = action (record a { nodes = [] }) in
+    let i = step.1.5 k in
+    let eq = nth {p = a} next i.1 in
+    decl.trace (decl-end decl-start step.1 (grind only (i.2)) (grind only (eq, test, i.3)))
+
+static : {a b : Parser} {r : Step} → StaticImport a b r → Declaration a
+static {a} d =
+    let t = d.0.0 d.1 in
+    let eq = nth {p = a} t.1 d.2.1 in
+    inr (grind only (d.1), imported a t.0 true d.1 t.1 (grind only (eq, t.2, d.2.2)))
+
+declared : {a b : Parser} {r : Step} → AtDeclaration a b r → Declaration a
+declared {a} d =
+    elim d.1 [
+      | inl h ↦
+          let split : ts.Immediate a.token.kind ⊎ (a.token.kind ≡ 94) ⊎ (a.token.kind ≡ 95) =
+              grind only (h) in
+          elim split [
+            | inl now ↦ inl now
+            | inr (inl k) ↦ direct a (inr k)
+            | inr (inr k) ↦ inr (grind only (k), decl.trace (d.0.1 k))
+          ]
+      | inr (inl h) ↦ inr (grind only (h.0), decl.trace h.1)
+      | inr (inr h) ↦ direct a (inl h.0)
+    ]
+
+ordinary : {a : Parser} → Ordinary a → Expression a
+unfolding variables.Starts
+ordinary {a} d =
+    let k = a.token.kind in
+    let other : (k ≡ 87) ⊎ (k ≡ 115) → ⊥ = λ h.
+        let no = variables.result (d.4 (grind only (h))).1 in
+        absurd (grind only (no, h)) in
+    let ok : ¬ (ts.Recovery k) = λ h. absurd (grind only (h, d.0.3)) in
+    let split : ts.Fallback k ⊎ ts.Binding k ⊎ (k ≡ 102) ⊎
+        ContextualDecl k =
+        grind only (d.1, d.2, other, ok) in
+    elim split [
+      | inl h ↦ inl h
+      | inr (inl h) ↦
+          let no = variables.result (d.4 (grind only (h))).1 in
+          inr (inl (h, grind only (no)))
+      | inr (inr (inl h)) ↦
+          let t = d.3 h in
+          inr (inr (grind only (h), imported a t.0 false h t.1 (grind only (t.2))))
+      | inr (inr (inr h)) ↦ inr (inr (grind only (h), decl.trace (d.5 h)))
+    ]
+
+pub data Choice (file : Bool) (a b : Parser) (r : Step) : Type 0 where
+    refused : Misplaced a true → b ≡ a → r ≡ Err (issue a.token (ListError file a.token.kind)) → Choice file a b r
+    fixed : Misplaced a false → ts.Fixed a.token.kind →
+        (ts.EmptyStatement a.token.kind → r ≡ Ok tt × Emit 243 a b) →
+        (ts.Block a.token.kind → Run (goals.block a b r)) →
+        (ts.Control a.token.kind → Run (goals.control (mark a) a b r)) →
+        (ts.TryStatement a.token.kind → Run (goals.handler (mark a) a b r)) →
+        (ts.ForOrForInOrForOfStatement a.token.kind → Run (goals.iteration (mark a) a b r)) →
+        (ts.Jump a.token.kind → Run (goals.jump (mark a) a b r)) →
+        (ts.SwitchStatement a.token.kind → Run (goals.selection (mark a) a b r)) → Choice file a b r
+    static-import : Misplaced a false → Declaration a → a.token.kind ≡ 102 →
+        Run (goals.import-statement (mark a) a b r) → Choice file a b r
+    definition : Misplaced a false → Declaration a → Run (goals.declaration a b r) → Choice file a b r
+    constant : Misplaced a false → Declaration a → a.token.kind ≡ 87 → NonEnum a →
+        checked.Whole cap a b r → Choice file a b r
+    binding : Misplaced a false → Variable a → checked.Whole cap a b r → Choice file a b r
+    plain : Misplaced a false → Expression a → Run (goals.expression a b r) → Choice file a b r
+
+pub choose : (file : Bool) (a b : Parser) (r : Step) → (d : Branch file a b r) →
+    ((g : Goal) → Call {file = file} d g → Run g) → Choice file a b r
+choose _ _ _ _ (inl (inl (inl d))) _ = refused d.0 d.1 d.2
+choose _ _ _ _ (inl (inl (inr d))) calls =
+    fixed d.0 (grind only (d.1)) d.2
+        (λ h. calls _ (inl (h, refl)))
+        (λ h. calls _ (inr (inl (grind only (h), refl))))
+        (λ h. calls _ (inr (inr (inl (h, refl)))))
+        (λ h. calls _ (inr (inr (inr (inl (h, refl))))))
+        (λ h. calls _ (inr (inr (inr (inr (inl (grind only (h), refl)))))))
+        (λ h. calls _ (inr (inr (inr (inr (inr (h, refl)))))))
+choose _ _ b _ (inl (inr (inl d))) calls = static-import d.0 (static {b = b} d) d.1 (calls _ refl)
+choose _ _ b _ (inl (inr (inr (inl d)))) calls = definition d.0 (declared {b = b} d) (calls _ refl)
+choose _ a _ _ (inl (inr (inr (inr d)))) calls =
+    let split : (a.token.kind ≡ 87) ⊎ ts.VariableStatement a.token.kind ⊎ ts.Binding a.token.kind =
+        grind only (d.0.1) in
+    elim split [
+      | inl h ↦ constant d.0.0 (direct a (inl h)) h d.0.2 (checked.statement (calls _ refl))
+      | inr (inl h) ↦ binding d.0.0 (inl h) (checked.statement (calls _ refl))
+      | inr (inr h) ↦ binding d.0.0 (inr (h, (variables.result d.0.3).0 refl)) (checked.statement (calls _ refl))
+    ]
+choose _ _ _ _ (inr d) calls = plain d.0 (ordinary d) (calls _ refl)
+
+abbrev pub Verdict : Bool → Parser → Parser → Step → Type 0
+Verdict file a b r =
+    (cap ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) ×
+    (a.depth < cap → Choice file (enter a) (child b r) r) ×
+    result.Whole cap a b r
+
+pub validate : (file : Bool) (a b : Parser) (r : Step) →
+    (cap ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) →
+    (a.depth < cap → (d : Branch file (enter a) (child b r) r) ×
+        ((g : Goal) → Call {file = file} d g → Run g)) → Verdict file a b r
+validate file a b r limit branches =
+    (limit, λ room. choose file (enter a) (child b r) r (branches room).0 (branches room).1,
+     result.conclude cap file a b r limit (λ guard room. boundary.forward
+        (entry.select file (enter a) (child b r) r guard (branches room).0 (branches room).1)))
+
+pub run : {file : Bool} {a b : Parser} {r : Step} →
+    Run (goals.statement file a b r) → Verdict file a b r
+run {file} {a} {b} {r} (node d next) =
+    validate file a b r d.0.0.0 (λ room. (d.2 room, λ g h. next g (room, h)))

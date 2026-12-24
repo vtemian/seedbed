@@ -1,0 +1,9 @@
+pub from Rattle.seedbed_typescript.specs.EnumRules 256 use EnumHead, enumBody, restoreEnum, EnumStop, EnumStart, EnumKey
+pub from Rattle.seedbed_typescript.specs.EnumRules 256 use EnumItem, EnumSeparator, EnumPrefix, enum-open, enum-next, Enum
+pub from Rattle.seedbed_typescript.specs.EnumRules 256 use enum-keyword, enum-name, enum-left, enum-start, enum-key, enum-value
+pub from Rattle.seedbed_typescript.specs.EnumRules 256 use enum-comma, enum-stalled, enum-end
+pub from Rattle.seedbed_typescript.specs.VariableRules 256 use Definite, Name, Variable, private-name, name-error
+pub from Rattle.seedbed_typescript.specs.VariableRules 256 use annotation-error, initializer-error, declared, Head, Intro
+pub from Rattle.seedbed_typescript.specs.VariableRules 256 use Omitted, Start, End, Item, Prefix, begin, append, finish
+pub from Rattle.seedbed_typescript.specs.VariableRules 256 use Variables, missing-using, empty, stopped, last, invalid
+pub from Rattle.seedbed_typescript.specs.VariableRules 256 use item-error, stalled

@@ -1,0 +1,110 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod AnnotationRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use mark, last, Step, Skip, Expect, Emit, close, Reject
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry, EntryMode
+from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextName
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.LookProof use unique
+from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, typed, unless, guarded, provided
+
+abbrev pub AliasType : Parser → Parser → Step → Type 0
+AliasType a b r =
+    (a.token.kind ≡ 141 → (n : ℕ) × Nth a 1 n ×
+        (¬ (n ≡ 25) → Emit 141 a b × r ≡ Ok tt) × (n ≡ 25 → Entry a b r)) ×
+    (¬ (a.token.kind ≡ 141) → Entry a b r)
+
+abbrev pub SameLine : Parser → ℕ → Type 0
+SameLine a k = (t : Token) × (line : Bool) × doc.Ahead a a.token.end t line ×
+    k ≡ cond line 0 t.kind
+
+pub unchanged : {a : Parser} {k : ℕ} {u : Token} {line : Bool} →
+    SameLine a k → Look a.source.now a.token.end u line → k ≡ cond line 0 u.kind
+unchanged (_, _, (_, doc.plain seen _), answer) raw = grind only (unique seen raw, answer)
+unchanged (_, _, (_, doc.starred seen hit _), answer) raw = grind only (unique seen raw, hit.1, answer)
+
+abbrev pub AfterDot : Parser → Bool → Type 0
+AfterDot a missing =
+    let candidate = a.line ≡ true × 80 ≤ a.token.kind in
+    (¬ candidate → missing ≡ false) ×
+    (candidate → (k : ℕ) × SameLine a k × (k < 80 → missing ≡ false) × (80 ≤ k → missing ≡ true))
+
+abbrev pub Predicate : Parser → Bool → Type 0
+Predicate a answer =
+    let k = a.token.kind in
+    let name = ContextName a k in
+    (¬ name → answer ≡ false) ×
+    (name → (n : ℕ) × SameLine a n × ((answer ≡ true) ↔ (n ≡ 142)))
+
+pub data Return (a : Parser) : Parser → Step → Type 0 where
+    ordinary : {b : Parser} {r : Step} → Predicate a false → Entry a b r → Return a b r
+    missing-is : {q b : Parser} {e : Diagnostic} → Predicate a true → Emit 80 a q →
+        Expect 142 q b (Err e) → Return a b (Err e)
+    rejected-type : {q x b : Parser} {e : Diagnostic} → Predicate a true → Emit 80 a q →
+        Expect 142 q x (Ok tt) → Entry x b (Err e) → Return a b (Err e)
+    predicate : {q x y b : Parser} → Predicate a true → Emit 80 a q →
+        Expect 142 q x (Ok tt) → Entry x y (Ok tt) → b ≡ close (mark a) 183 y → Return a b (Ok tt)
+
+abbrev pub Subject : ℕ → Type 0
+Subject k = (k ≡ 80) ⊎ (k ≡ 110) ⊎ (119 ≤ k × k ≤ 166)
+
+abbrev pub SubjectError : Parser → Parser → Diagnostic → Type 0
+SubjectError q b e =
+    let k = q.token.kind in
+    let keyword = 83 ≤ k × k ≤ 118 in
+    ¬ (Subject k) × (k ≡ 81 → Reject 18016 q b e) × (keyword → Reject 1359 q b e) ×
+    (¬ (k ≡ 81) → ¬ keyword → Reject 1003 q b e)
+
+abbrev pub Asserted : Parser → Parser → Type 0
+Asserted a p =
+    (q : Parser) × Emit 131 a q × Subject q.token.kind × Emit (cond (eqb q.token.kind 110) 198 80) q p
+
+pub data Assertion (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    bad-subject : {q b : Parser} {e : Diagnostic} →
+        Emit 131 a q → SubjectError q b e → Assertion m a b (Err e)
+    bare : {p b : Parser} → Asserted a p → ¬ (p.token.kind ≡ 142) →
+        b ≡ close m 183 p → Assertion m a b (Ok tt)
+    bad-type : {p x b : Parser} {e : Diagnostic} → Asserted a p → Expect 142 p x (Ok tt) →
+        Entry x b (Err e) → Assertion m a b (Err e)
+    asserted : {p x y b : Parser} → Asserted a p → Expect 142 p x (Ok tt) →
+        Entry x y (Ok tt) → b ≡ close m 183 y → Assertion m a b (Ok tt)
+
+abbrev pub Asserts : Mark → Parser → Parser → Step → Type 0
+Asserts m a b r =
+    a.token.kind ≡ 131 → (n : ℕ) × SameLine a n ×
+        (80 ≤ n → Assertion m a b r) × (n < 80 → r ≡ Ok tt → (last b).kind ≡ 184)
+
+abbrev pub AnnotationMode : Bool → Bool → Parser → Parser → Step → Type 0
+AnnotationMode conditional returned a b r =
+    let colon = a.token.kind ≡ 59 in
+    (¬ colon → b ≡ a × r ≡ Ok tt) ×
+    (colon → (q : Parser) × Skip a q ×
+        (returned ≡ true → Return q b r) × (returned ≡ false → EntryMode conditional q b r))
+
+abbrev pub Annotation : Bool → Parser → Parser → Step → Type 0
+Annotation = AnnotationMode true
+
+abbrev pub AliasTypeCalls : (a b : Parser) → (r : Step) → AliasType a b r → Calls
+AliasTypeCalls a b r d =
+    both (unless a.token.kind 141 (one (typed true a b r)))
+        (guarded a.token.kind 141 (λ h. guarded (d.0 h).0 25 (λ _. one (typed true a b r))))
+
+abbrev pub AssertionCalls : {m : Mark} {a b : Parser} {r : Step} → Assertion m a b r → Calls
+AssertionCalls (bad-subject _ _) = empty
+AssertionCalls (bare _ _ _) = empty
+AssertionCalls (bad-type {x} {b} {e} _ _ _) = one (typed true x b (Err e))
+AssertionCalls (asserted {x} {y} _ _ _ _) = one (typed true x y (Ok tt))
+
+abbrev pub ReturnCalls : {a b : Parser} {r : Step} → Return a b r → Calls
+ReturnCalls {a} (ordinary {b} {r} _ _) = one (typed true a b r)
+ReturnCalls (missing-is _ _ _) = empty
+ReturnCalls (rejected-type {x} {b} {e} _ _ _ _) = one (typed true x b (Err e))
+ReturnCalls (predicate {x} {y} _ _ _ _ _) = one (typed true x y (Ok tt))
+
+abbrev pub AnnotationCalls : (mode returned : Bool) → (a b : Parser) → (r : Step) →
+    AnnotationMode mode returned a b r → Calls
+AnnotationCalls mode returned a b r d = guarded a.token.kind 59 (λ h.
+    let entry = d.1 h in
+    both (provided (returned ≡ true) (λ yes. ReturnCalls (entry.2 yes)))
+        (provided (returned ≡ false) (λ _. one (typed mode entry.0 b r))))

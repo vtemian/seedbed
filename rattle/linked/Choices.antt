@@ -1,0 +1,103 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con
+from ml.Proofs.Parser.KvBase use PairFnT, or_else_g
+from ml.SeedbedPython.FunsPart001 use star_capture, star_wildcard, star-pattern-raw, parse-star-pattern
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.ChildNode use Exact, Depth, down
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+mod _ {T X : Type 0} (c : Coded T) (view : T → X) where
+  abbrev Matches : Type 0
+  Matches = Maybe (model.seedbed_python-parser-Hit T)
+
+  abbrev matches : Coded Matches
+  matches = Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = c⦄⦄
+
+  abbrev Hit : Type 0
+  Hit = rt.parser-Hit X
+
+  abbrev hit : Matches → Option Hit
+  hit = project.optional (project.parser-Hit view)
+
+  abbrev Step : Type 0
+  Step = Result (Option Hit) rt.error-ParseError
+
+  abbrev Rule : Type 0
+  Rule = PairFnT T ⦃cT = c⦄
+
+  abbrev pub Model : Rule → List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+  Model f xs old new i d r = (src : Bytes) (s : model.Parser) (p depth : Count) → xs ≡ source src →
+      old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth → Agrees matches hit (f src s p depth) r new
+
+  abbrev Next : (Parser → Type 0) → Parser → Parser → Step → Option Hit → Type 0
+  Next P mid new r None = P mid
+  Next P mid new r (Some z) = (r ≡ Ok (Some z)) × (new ≡ mid)
+
+  abbrev pub Choice : Rule → List ℕ → Parser → Parser → ℕ → ℕ → Step → (Parser → Type 0) → Type 0
+  Choice f xs old new i d r P =
+      (mid : Parser) × (v : Step) × Model f xs old mid i d v ×
+      (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+          ((z : Hit) × (v ≡ Ok (Some z)) × (r ≡ Ok (Some z)) × (new ≡ mid)) ⊎ ((v ≡ Ok None) × P mid))
+
+  abbrev resume : Rule → Bytes → Count → Count → Matches → model.Parser → Run matches
+  resume g src p d found s = elim found as (λ _. Run matches) [
+    | Option-none-con ↦ g src s p d
+    | Option-some-con _ ↦ returned ⦃cα = state_code (code matches)⦄ (success found, s)
+  ]
+
+  pub choose : (f g : Rule) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) (P : Parser → Type 0) →
+      Choice f xs old new i d r P → ((mid : Parser) → P mid → Model g xs mid new i d r) →
+      Model (or_else_g ⦃cT = c⦄ f g) xs old new i d r
+  choose f g xs old new i d r P h next src s p depth bytes same pos budget =
+      let mid = h.0 in
+      let pass = Passed (Next P mid new r) r new mid in
+      let q : pass h.1 = elim h.3 [
+        | inl failure ↦ subst pass (sym failure.1) (failure.2, failure.3)
+        | inr ok ↦ elim ok [
+            | inl found ↦ subst pass (sym found.1) (found.2, found.3)
+            | inr missed ↦ subst pass (sym missed.0) missed.1
+          ]
+      ] in
+      let k = resume g src p depth in
+      chain matches matches k hit hit mid new r (Next P mid new r) (f src s p depth) h.1
+          (h.2 src s p depth bytes same pos budget) q
+          (λ found. elim found as (λ x. (t : model.Parser) → mid ≡ project.parser-Parser t →
+              Next P mid new r (hit x) → Agrees matches hit (k x t) r new) [
+            | Option-none-con ↦ λ t eq a. next mid a src t p depth bytes eq pos budget
+            | Option-some-con z ↦ λ t eq a.
+                ((success (Option-some-con z), t), refl, λ u. (a.0 u, (a.1 ∙ eq) u))
+          ])
+
+abbrev pub Raw : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Raw = Exact star-pattern-raw
+
+pub star_choice : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Choice word_code project.tree-NodeId star_capture xs old new i d r
+        (λ mid. Exact star_wildcard xs mid new i d r) → Raw xs old new i d r
+star_choice xs old new i d r h =
+    choose word_code project.tree-NodeId star_capture star_wildcard xs old new i d r
+        (λ mid. Exact star_wildcard xs mid new i d r) h (λ _ a. a)
+
+abbrev pub Star : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Star = Exact parse-star-pattern
+
+pub star_rule : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Raw xs old new i n r) → Star xs old new i d r
+star_rule xs old new i d r h =
+    down star-pattern-raw xs old new i d r (λ n. Raw xs old new i n r) h (λ _ a. a)

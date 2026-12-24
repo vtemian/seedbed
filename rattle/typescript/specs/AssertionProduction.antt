@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, cond, eqb, refl, ◌↔◌, ◌≡◌
+mod AssertionProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, close
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Subject, SubjectError, Asserted,
+    Assertion, AssertionCalls, bad-subject, bare, bad-type, asserted
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.ReferenceOrigin cap use Parameter
+from Rattle.seedbed_typescript.specs.TokenDomain use following
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+use Rattle.seedbed_typescript.specs.ConditionalAgreement cap as ty
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub Execution : Mark → Parser → Parser → Step → Type 0
+Execution m a b r = (d : Assertion m a b r) × Children (AssertionCalls d)
+
+abbrev pub Intro : Parser → Parser → Type 0
+Intro a q = q ≡ leaf ts.assertsToken a
+
+abbrev pub SubjectKind : Parser → ℕ
+SubjectKind q = cond (eqb q.token.kind ts.receiver) ts.subjectNode ts.identifier
+
+abbrev pub Name : Parser → Parser → Type 0
+Name a p = (q : Parser) × Intro a q × ts.Subject q.token.kind × p ≡ leaf (SubjectKind q) q
+
+abbrev pub Bad : Parser → Parser → Diagnostic → Type 0
+Bad q b e =
+    let k = q.token.kind in
+    ¬ (ts.Subject k) × (k ≡ ts.privateToken → Reject ts.privateError q b e) ×
+    (ts.Reserved k → Reject ts.reservedError q b e) ×
+    (¬ (k ≡ ts.privateToken) → ¬ (ts.Reserved k) → Reject ts.nameError q b e)
+
+pub subject : {a q : Parser} → Emit 131 a q → (Subject q.token.kind ↔ ts.Subject q.token.kind)
+subject d = grind only ((following d.0.1).0)
+
+bad : {a q b : Parser} {e : Diagnostic} → Emit 131 a q → (SubjectError q b e ↔ Bad q b e)
+bad {a} {q} d =
+    let test = subject {a = a} {q = q} d in
+    (λ h. (λ yes. h.0 (test.1 yes), h.1, h.2, h.3), λ h. (λ yes. h.0 (test.0 yes), h.1, h.2, h.3))
+
+pub name : {a p : Parser} → (Asserted a p ↔ Name a p)
+name {a} {p} =
+    (λ d. (d.0, (emission {k = 131} {a = a}).0 d.1, (subject {a = a} {q = d.0} d.1).0 d.2,
+        (emission {k = SubjectKind d.0} {a = d.0}).0 d.3),
+     λ d. let intro = (emission {k = 131} {a = a} {b = d.0}).1 d.1 in
+        (d.0, intro, (subject {a = a} {q = d.0} intro).1 d.2,
+            (emission {k = SubjectKind d.0} {a = d.0} {b = p}).1 d.3))
+
+pub data Meaning (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    invalid : {q b : Parser} {e : Diagnostic} → Intro a q → Bad q b e → Meaning m a b (Err e)
+    absent : {p b : Parser} → Name a p → ¬ (p.token.kind ≡ ts.isToken) →
+        b ≡ close m ts.predicateNode p → Meaning m a b (Ok tt)
+    present : {p x b : Parser} {r : Step} → Name a p → p.token.kind ≡ ts.isToken →
+        Parameter (next p) x r → b ≡ elim r [ | Ok _ ↦ close m ts.predicateNode x | Err _ ↦ x ] →
+        Meaning m a b r
+
+pub forward : {m : Mark} {a b : Parser} {r : Step} → Execution m a b r → Meaning m a b r
+forward {a = a} {b} (bad-subject {q} d err, _) =
+    invalid {q = q} ((emission {k = 131} {a = a}).0 d) ((bad {a = a} {q = q} {b = b} d).0 err)
+forward (bare d n eq, _) = absent (name.0 d) n eq
+forward {b = b} (bad-type {p} d k u, sub) =
+    present {p = p} {x = b} (name.0 d) k.0
+        (rw (← (advance {a = p}).0 k.1) (u, ty.agreement.0 (sub _ refl))) refl
+forward (asserted {p} {y = y} d k u eq, sub) =
+    present {p = p} {x = y} (name.0 d) k.0
+        (rw (← (advance {a = p}).0 k.1) (u, ty.agreement.0 (sub _ refl))) eq
+
+pub reverse : {m : Mark} {a b : Parser} {r : Step} → Meaning m a b r → Execution m a b r
+reverse {a = a} {b} (invalid {q} intro err) =
+    let d = (emission {k = 131} {a = a} {b = q}).1 intro in
+    (bad-subject d ((bad {a = a} {q = q} {b = b} d).1 err), λ _ h. absurd h)
+reverse (absent d n eq) = (bare (name.1 d) n eq, λ _ h. absurd h)
+reverse {r = Err _} (present {p} {x} d k u eq) =
+    rw eq (bad-type {x = next p} (name.1 d) (k, (advance {a = p}).1 refl) u.0, λ _ h. rw h (ty.agreement.1 u.1))
+reverse {r = Ok _} (present {p} {x} d k u eq) =
+    (asserted {x = next p} {y = x} (name.1 d) (k, (advance {a = p}).1 refl) u.0 eq, λ _ h. rw h (ty.agreement.1 u.1))
+
+pub agreement : {m : Mark} {a b : Parser} {r : Step} → (Execution m a b r ↔ Meaning m a b r)
+agreement = (forward, reverse)

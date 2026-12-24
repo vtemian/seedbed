@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, inl, inr, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Rescan
+from Rattle.seedbed_typescript.specs.Lexeme use symbol, Raw, Look, found
+from Rattle.seedbed_typescript.specs.DocScan use physical
+from Rattle.seedbed_typescript.specs.Cursor use point, Valid, ordinary
+from Rattle.seedbed_typescript.specs.Quoted use Scan, outside, closed, splice, line-end, dangling, exhausted
+
+right : (x y z : ℕ) → (symbol x y z).0 ≡ 20 → x ≡ 125
+right x y z eq =
+    let cases : (x ≤ 42) ⊎ (43 ≤ x × x ≤ 58) ⊎ (59 ≤ x × x ≤ 62) ⊎ (63 ≤ x) = grind in
+    elim cases [
+      | inl a ↦ grind only (eq, a)
+      | inr (inl b) ↦ grind only (eq, b)
+      | inr (inr (inl c)) ↦ grind only (eq, c)
+      | inr (inr (inr d)) ↦ grind only (eq, d)
+    ]
+
+raw : {s : List ℕ} {i : ℕ} {t : Token} → Raw s i t → t.kind ≡ 20 → get_or s t.start 0 ≡ 125
+raw {s} {i} {t} d eq =
+    let lt : i < length s = grind only (eq, d.1) in
+    let h = d.2 lt in
+    let b = get_or s i 0 in
+    let y = get_or s (i + 1) 0 in
+    let sym : t.kind ≡ (symbol b y (get_or s (i + 2) 0)).0 =
+        (h.14 (grind only (eq, h.10)) (grind only (eq, h.11)) (grind only (eq, h.6, h.7))
+            (grind only (eq, h.3, h.8, h.9, h.12)) (grind only (eq, h.3))
+            (grind only (eq, h.4)) (grind only (eq, h.13))).0 in
+    rw d.0 (right b y (get_or s (i + 2) 0) (grind only (eq, sym)))
+
+seen : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Look s i t line → t.kind ≡ 20 → get_or s t.start 0 ≡ 125
+seen (found _ d _) = raw d
+
+abbrev pub Continuation : ℕ → Type 0
+Continuation k = (k ≡ 17) ⊎ (k ≡ 18)
+
+classify : {s : List ℕ} {i : ℕ} {t : Token} → Scan s i false t →
+    i < length s → get_or s i 0 ≡ 125 → Continuation t.kind
+classify (outside end _ _ _) lt _ = absurd (grind only (lt, end))
+classify (closed _ _ _ d _ _) _ brace = inr (grind only (brace, d.2))
+classify (splice _ _ _ d _ _) _ brace = inl (grind only (brace, d.2))
+classify (line-end _ _ _ bad _ _) _ brace = absurd (grind only (brace, bad.0))
+classify (dangling _ _ _ _ d _) _ brace = inr (grind only (brace, d.2))
+classify (exhausted _ _ d _) _ brace = inr (grind only (brace, d.2))
+
+abbrev pub Result : Parser → Parser → Type 0
+Result a b = Valid (point a) → a.token.kind ≡ 20 → Continuation b.token.kind
+
+pub derive : {a b : Parser} → Rescan a b → Result a b
+derive {a} d cur eq =
+    let look = ordinary {x = point a} cur (grind only (eq)) in
+    let byte = seen (physical look.1.2).3 (grind only (eq, look.1.5)) in
+    classify d.0 (grind only (cur.2, cur.4, eq)) (grind only (look.1.3, byte))

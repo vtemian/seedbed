@@ -1,0 +1,87 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌, true, false
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, operand-in, arrow
+from Rattle.seedbed_typescript.specs.Replay use Lift, Transport, identical, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same
+from Rattle.seedbed_typescript.specs.AssignmentForms use Form, assignment-in, arrow as lambda-form
+from Rattle.seedbed_typescript.specs.AssignmentRules use Yield, Ordinary, Infix, Head, Test, Derive, depth,
+    bare-yield, yielded, probe-error, lambda, infix-error, plain, invalid, assign, true-error, missing-colon,
+    conditional, forbidden, block, expression, Body, Assignment
+from Rattle.seedbed_typescript.specs.ArrowChoiceReplay use choice, calls as trial
+from Rattle.seedbed_typescript.specs.BinaryReplay use chain, failure
+from Rattle.seedbed_typescript.specs.DerivationReplay use derive as statement
+
+generator : {lo hi : ℕ} {a p : Parser} → lo ≤ hi → Yield lo a p → Yield hi a p
+generator h d = (grind only (h, d.0), d.1, d.2)
+
+ordinary : {lo hi : ℕ} {a : Parser} → lo ≤ hi → Ordinary lo a → Ordinary hi a
+ordinary h d = (grind only (h, d.0), d.1)
+
+declined : {lo hi : ℕ} {allow : Bool} {a : Parser} → lo ≤ hi → Infix lo allow a → Infix hi allow a
+declined {a = a} h d = (ordinary {a = a} h d.0, choice h tt d.1)
+
+head : {lo hi : ℕ} {allow : Bool} {a p : Parser} → lo ≤ hi → Head lo allow a p → Head hi allow a p
+head {a = a} h d = (declined {a = a} h d.0, (chain h d.1).0)
+
+test : {lo hi : ℕ} {allow : Bool} {a p q : Parser} → lo ≤ hi → Test lo allow a p q → Test hi allow a p q
+test {a = a} h d = (head {a = a} h d.0, d.1, d.2)
+
+pub derive : {lo hi : ℕ} {form : Form} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Derive lo form a b r → Derive hi form a b r
+derive _ clear (depth _ err) = absurd (clear (grind only (err)))
+derive h _ (bare-yield {a} d stop end) = bare-yield (generator {a = a} h d) stop end
+derive h clear (yielded {a} d more star rhs end) =
+    yielded (generator {a = a} h d) more star (derive h clear rhs) end
+derive h clear (probe-error {a} d err) = probe-error (ordinary {a = a} h d) (choice h clear err)
+derive h _ (lambda {a} d hit) = lambda (ordinary {a = a} h d) (choice h tt hit)
+derive h clear (infix-error {a} d err) = infix-error (declined {a = a} h d) (failure h clear err).0
+derive h _ (plain {a} d stop test-op end) = plain (head {a = a} h d) stop test-op end
+derive h _ (invalid {a} d op bad err) = invalid (head {a = a} h d) op bad err
+derive h clear (assign {a} d op valid skip rhs end) =
+    assign (head {a = a} h d) op valid skip (derive h clear rhs) end
+derive h clear (true-error {a} d err) = true-error (test {a = a} h d) (derive h clear err)
+derive h _ (missing-colon {a} d lhs stop err) =
+    missing-colon (test {a = a} h d) (derive h tt lhs) stop err
+derive h clear (conditional {a} d lhs token skip rhs end) =
+    conditional (test {a = a} h d) (derive h tt lhs) token skip (derive h clear rhs) end
+derive _ _ (forbidden bad err) = forbidden bad err
+derive h clear (block token d end) = block token (statement h clear d) end
+derive h clear (expression allowed token d end) = expression allowed token (derive h clear d) end
+
+calls : {lo hi : ℕ} {allow : Bool} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
+    (d : Derive lo (assignment-in allow) a b r) → Carries (Assignment lo d) (Assignment hi (derive h clear d))
+unfolding derive declined head test
+calls _ clear (depth _ err) = absurd (clear (grind only (err)))
+calls _ _ (bare-yield _ _ _) = none
+calls _ clear (yielded _ _ _ _ _) = same clear
+calls h clear (probe-error _ d) = trial h clear d
+calls h _ (lambda _ d) = trial h tt d
+calls h clear (infix-error d _) = join (trial h tt d.1) (same clear)
+calls h _ (plain d _ _ _) = join (trial h tt d.0.1) (same tt)
+calls h _ (invalid d _ _ _) = join (trial h tt d.0.1) (same tt)
+calls h clear (assign d _ _ _ _ _) = join (trial h tt d.0.1) (join (same tt) (same clear))
+calls h clear (true-error d _) = join (trial h tt d.0.0.1) (join (same tt) (same clear))
+calls h _ (missing-colon d _ _ _) = join (trial h tt d.0.0.1) (join (same tt) (same tt))
+calls h clear (conditional d _ _ _ _ _) =
+    join (trial h tt d.0.0.1) (join (same tt) (join (same tt) (same clear)))
+
+pub value : {lo hi : ℕ} {allow : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (operand-in allow a b r)
+        (λ (d : Derive lo (assignment-in allow) a b r). Need (Assignment lo d))
+        (λ (d : Derive hi (assignment-in allow) a b r). Need (Assignment hi d))
+value h d clear = (derive h clear d, read (calls h clear d))
+
+children : {lo hi : ℕ} {allow : Bool} {m : Mark} {async : Bool} {a b : Parser} {r : Step} →
+    (h : lo ≤ hi) → (clear : Clear r) → (d : Derive lo (lambda-form m async allow) a b r) →
+    Transport (Body lo d) (Body hi (derive h clear d))
+unfolding derive
+children _ _ (forbidden _ _) = identical λ _ err. elim err [ ]
+children _ clear (block _ _ _) = identical λ _ eq. rw eq clear
+children _ clear (expression _ _ _ _) = identical λ _ eq. rw eq clear
+
+pub body : {lo hi : ℕ} {allow : Bool} {m : Mark} {async : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (arrow m async allow a b r)
+        (λ (d : Derive lo (lambda-form m async allow) a b r). Body lo d)
+        (λ (d : Derive hi (lambda-form m async allow) a b r). Body hi d)
+body h d clear = (derive h clear d, children h clear d)

@@ -1,0 +1,361 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Blocks {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Statements as rules
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.Depth as budget
+use Rattle.seedbed_typescript.specs.BlockProof as blocks
+use Rattle.seedbed_typescript.specs.BlockAgreement as blockRuns
+use Rattle.seedbed_typescript.specs.StatementProof as statements
+use Rattle.seedbed_typescript.specs.InvalidFile as invalid
+use Rattle.seedbed_typescript.specs.FileProof as agreement
+use Rattle.seedbed_typescript.specs.FileBudget as limits
+use Rattle.seedbed_typescript.specs.FileResult as computed
+use Rattle.seedbed_typescript.specs.Language as language
+use Rattle.seedbed_typescript.specs.CheckedFile as checkedfile
+use Rattle.seedbed_typescript.specs.VerdictProof as verdict
+use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline
+use Rattle.seedbed_typescript.specs.TreeMeaning as meaning
+use Rattle.seedbed_typescript.specs.FileViewProof as view
+use Rattle.seedbed_typescript.specs.ActionResult as actions
+use Rattle.seedbed_typescript.specs.RouteProduction as routes
+use Rattle.seedbed_typescript.specs.FileFailure as failures
+use Rattle.seedbed_typescript.specs.File as file
+from RattleGenerated.Prelude use inl, inr, length, Ok, ◌≡◌
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-statement-parse_block-loop-p-init : needs.parser-statement-parse_block-loop-p-init-goal
+parser-statement-parse_block-loop-p-init known =
+    (grind, grind with_elements, links.node (rules.opening (grind)) (λ _ h. elim h [ ]))
+
+pub parser-statement-parse_block-loop-p-preserved : needs.parser-statement-parse_block-loop-p-preserved-goal
+parser-statement-parse_block-loop-p-preserved known =
+    (grind, grind with_elements,
+      links.node (rules.append (links.project known.loop-p.invariant.2) (grind)
+          (links.checked (grind with_elements) (grind) (grind)) (grind))
+        (λ g needed. elim needed [
+          | inl previous ↦ rw previous known.loop-p.invariant.2
+          | inr child ↦ rw child (links.select (grind with_elements) (grind) (grind))
+        ]))
+
+pub parser-statement-parse_block-returns-clause-run :
+    needs.parser-statement-parse_block-returns-clause-run-goal
+parser-statement-parse_block-returns-clause-run known =
+    links.node (rules.closing {c = known.borrow-expect-2.new} (links.project known.loop-p.invariant.2) (grind) (grind) (grind))
+        (λ g eq. rw eq known.loop-p.invariant.2)
+
+pub parser-statement-parse_block-returns-clause-derivation :
+    needs.parser-statement-parse_block-returns-clause-derivation-goal
+parser-statement-parse_block-returns-clause-derivation known =
+    links.project (parser-statement-parse_block-returns-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-expect-clause-run :
+    needs.parser-statement-parse_block-returns-in_err-expect-clause-run-goal
+parser-statement-parse_block-returns-in_err-expect-clause-run known =
+    links.node (rules.missing-open (grind))
+        (λ _ h. elim h [ ])
+
+pub parser-statement-parse_block-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_block-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_block-returns-in_err-expect-clause-derivation known =
+    links.project (parser-statement-parse_block-returns-in_err-expect-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-parse_statement-clause-run :
+    needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-run-goal
+parser-statement-parse_block-returns-in_err-parse_statement-clause-run known =
+    links.node (rules.rejected (links.project known.loop-p.invariant.2) (grind) (links.checked (grind with_elements) (grind) (grind)))
+        (λ g needed. elim needed [
+          | inl previous ↦ rw previous known.loop-p.invariant.2
+          | inr child ↦ rw child (links.select (grind with_elements) (grind) (grind))
+        ])
+
+pub parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation :
+    needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation-goal
+parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation known =
+    links.project (parser-statement-parse_block-returns-in_err-parse_statement-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-progress-clause-run :
+    needs.parser-statement-parse_block-returns-in_err-progress-clause-run-goal
+parser-statement-parse_block-returns-in_err-progress-clause-run known =
+    links.node (rules.stalled (links.project known.loop-p.invariant.2) (grind) (links.checked (grind with_elements) (grind) (grind))
+        (grind) (grind))
+        (λ g needed. elim needed [
+          | inl previous ↦ rw previous known.loop-p.invariant.2
+          | inr child ↦ rw child (links.select (grind with_elements) (grind) (grind))
+        ])
+
+pub parser-statement-parse_block-returns-in_err-progress-clause-derivation :
+    needs.parser-statement-parse_block-returns-in_err-progress-clause-derivation-goal
+parser-statement-parse_block-returns-in_err-progress-clause-derivation known =
+    links.project (parser-statement-parse_block-returns-in_err-progress-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-expect-2-clause-run :
+    needs.parser-statement-parse_block-returns-in_err-expect-2-clause-run-goal
+parser-statement-parse_block-returns-in_err-expect-2-clause-run known =
+    links.node (rules.missing-close (links.project known.loop-p.invariant.2) (grind) (grind))
+        (λ g eq. rw eq known.loop-p.invariant.2)
+
+pub parser-statement-parse_block-returns-in_err-expect-2-clause-derivation :
+    needs.parser-statement-parse_block-returns-in_err-expect-2-clause-derivation-goal
+parser-statement-parse_block-returns-in_err-expect-2-clause-derivation known =
+    links.project (parser-statement-parse_block-returns-in_err-expect-2-clause-run known)
+
+pub parser-parse-returns-clause-exhaustion :
+    needs.parser-parse-returns-clause-exhaustion-goal
+parser-parse-returns-clause-exhaustion known =
+    budget.forced {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-blocks :
+    needs.parser-parse-returns-clause-blocks-goal
+parser-parse-returns-clause-blocks known =
+    blocks.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-blocks :
+    needs.check-parse_checked-returns-clause-blocks-goal
+check-parse_checked-returns-clause-blocks known =
+    blocks.checked {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-statements :
+    needs.parser-parse-returns-clause-statements-goal
+parser-parse-returns-clause-statements known =
+    statements.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-statements :
+    needs.check-parse_checked-returns-clause-statements-goal
+check-parse_checked-returns-clause-statements known =
+    statements.checked {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-invalid :
+    needs.parser-parse-returns-clause-invalid-goal
+parser-parse-returns-clause-invalid known =
+    invalid.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-invalid :
+    needs.check-parse_checked-returns-clause-invalid-goal
+check-parse_checked-returns-clause-invalid known =
+    invalid.checked {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-alternatives :
+    needs.parser-parse-returns-clause-alternatives-goal
+parser-parse-returns-clause-alternatives known =
+    agreement.parse-agrees {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-alternatives :
+    needs.check-parse_checked-returns-clause-alternatives-goal
+check-parse_checked-returns-clause-alternatives known =
+    agreement.check-agrees {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-in_err-nodes-clause-alternatives :
+    needs.check-parse_checked-returns-in_err-nodes-clause-alternatives-goal
+check-parse_checked-returns-in_err-nodes-clause-alternatives known =
+    agreement.check-agrees {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)
+
+pub parser-statement-parse_block-returns-clause-agreement :
+    needs.parser-statement-parse_block-returns-clause-agreement-goal
+parser-statement-parse_block-returns-clause-agreement known =
+    blockRuns.agrees (parser-statement-parse_block-returns-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-expect-clause-agreement :
+    needs.parser-statement-parse_block-returns-in_err-expect-clause-agreement-goal
+parser-statement-parse_block-returns-in_err-expect-clause-agreement known =
+    blockRuns.agrees (parser-statement-parse_block-returns-in_err-expect-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-expect-2-clause-agreement :
+    needs.parser-statement-parse_block-returns-in_err-expect-2-clause-agreement-goal
+parser-statement-parse_block-returns-in_err-expect-2-clause-agreement known =
+    blockRuns.agrees (parser-statement-parse_block-returns-in_err-expect-2-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-parse_statement-clause-agreement :
+    needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-agreement-goal
+parser-statement-parse_block-returns-in_err-parse_statement-clause-agreement known =
+    blockRuns.agrees (parser-statement-parse_block-returns-in_err-parse_statement-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-progress-clause-agreement :
+    needs.parser-statement-parse_block-returns-in_err-progress-clause-agreement-goal
+parser-statement-parse_block-returns-in_err-progress-clause-agreement known =
+    blockRuns.agrees (parser-statement-parse_block-returns-in_err-progress-clause-run known)
+
+pub parser-parse-returns-clause-verdict :
+    needs.parser-parse-returns-clause-verdict-goal
+parser-parse-returns-clause-verdict known =
+    verdict.reading {tsx = known.args.tsx} {p = known.reparse-p.result.0} {r = known.reparse-p.result.1}
+        known.reparse-p.ensures.run known.reparse-p.ensures.finished known.report.ensures.output
+
+pub parser-parse-returns-clause-exact :
+    needs.parser-parse-returns-clause-exact-goal
+parser-parse-returns-clause-exact known =
+    agreement.exact {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-exact :
+    needs.check-parse_checked-returns-clause-exact-goal
+check-parse_checked-returns-clause-exact known =
+    agreement.checked-exact {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-in_err-nodes-clause-exact :
+    needs.check-parse_checked-returns-in_err-nodes-clause-exact-goal
+check-parse_checked-returns-in_err-nodes-clause-exact known =
+    agreement.checked-exact {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)
+
+pub parser-parse-returns-clause-stable :
+    needs.parser-parse-returns-clause-stable-goal
+parser-parse-returns-clause-stable known =
+    limits.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-actions :
+    needs.parser-parse-returns-clause-actions-goal
+parser-parse-returns-clause-actions known =
+    actions.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub parser-parse-returns-clause-interpreted :
+    needs.parser-parse-returns-clause-interpreted-goal
+parser-parse-returns-clause-interpreted known =
+    view.agrees-raw {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-stable :
+    needs.check-parse_checked-returns-clause-stable-goal
+check-parse_checked-returns-clause-stable known =
+    limits.after-check {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-in_err-nodes-clause-stable :
+    needs.check-parse_checked-returns-in_err-nodes-clause-stable-goal
+check-parse_checked-returns-in_err-nodes-clause-stable known =
+    limits.after-check {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)
+
+pub check-parse_checked-returns-clause-verdict :
+    needs.check-parse_checked-returns-clause-verdict-goal
+check-parse_checked-returns-clause-verdict known =
+    let nodes = known.in_ok-nodes.field-0 in
+    let doc : file.Complete known.args.source.now known.args.tsx nodes =
+        rw known.in_ok-nodes.is at known.parse-nodes.ensures.verdict in
+    let same : known.deref.result.now ≡ nodes = grind only (known.deref.ensures.value, with_elements) in
+    let tested = rw (same, known.len.ensures.value) at known.check.ensures.value in
+    elim known.if-check.branch [
+      | inl good ↦ rw good.value-is (doc, tested.0 good.if-check.is)
+      | inr bad ↦ rw bad.value-is (inr (nodes, doc,
+          (λ valid. absurd (grind only (tested.1 valid, bad.if-check.is))), grind only (bad.len-else-check.ensures.value)))
+    ]
+
+pub check-parse_checked-returns-clause-files :
+    needs.check-parse_checked-returns-clause-files-goal
+check-parse_checked-returns-clause-files known xs eq =
+    let d : file.Verdict known.args.source.now known.args.tsx (Ok xs) =
+        rw eq at (check-parse_checked-returns-clause-verdict known) in
+    (d.1, d.0.7)
+
+pub check-parse_checked-returns-clause-correct :
+    needs.check-parse_checked-returns-clause-correct-goal
+check-parse_checked-returns-clause-correct known =
+    verdict.correct {tsx = known.args.tsx} (grind with_elements) (check-parse_checked-returns-clause-verdict known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-correct :
+    needs.check-parse_checked-returns-in_err-nodes-clause-correct-goal
+check-parse_checked-returns-in_err-nodes-clause-correct known =
+    verdict.correct {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind) (grind with_elements)
+
+pub check-parse_checked-returns-clause-actions :
+    needs.check-parse_checked-returns-clause-actions-goal
+check-parse_checked-returns-clause-actions known =
+    actions.checked {tsx = known.args.tsx}
+        (check-parse_checked-returns-clause-correct known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-actions :
+    needs.check-parse_checked-returns-in_err-nodes-clause-actions-goal
+check-parse_checked-returns-in_err-nodes-clause-actions known =
+    actions.checked {tsx = known.args.tsx}
+        (check-parse_checked-returns-in_err-nodes-clause-correct known)
+
+pub check-parse_checked-returns-clause-pipeline :
+    needs.check-parse_checked-returns-clause-pipeline-goal
+check-parse_checked-returns-clause-pipeline known =
+    pipeline.join {tsx = known.args.tsx}
+        (check-parse_checked-returns-clause-correct known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-pipeline :
+    needs.check-parse_checked-returns-in_err-nodes-clause-pipeline-goal
+check-parse_checked-returns-in_err-nodes-clause-pipeline known =
+    pipeline.join {tsx = known.args.tsx}
+        (check-parse_checked-returns-in_err-nodes-clause-correct known)
+
+pub check-parse_checked-returns-clause-interpreted :
+    needs.check-parse_checked-returns-clause-interpreted-goal
+check-parse_checked-returns-clause-interpreted known =
+    λ xs eq. let d : file.Verdict known.args.source.now known.args.tsx (Ok xs) =
+        rw eq at (check-parse_checked-returns-clause-verdict known) in
+        meaning.decode {xs = xs} {size = length known.args.source.now} d.1 d.0.6
+
+pub check-parse_checked-returns-clause-consumed :
+    needs.check-parse_checked-returns-clause-consumed-goal
+check-parse_checked-returns-clause-consumed known =
+    view.agrees {tsx = known.args.tsx} (check-parse_checked-returns-clause-verdict known)
+        (check-parse_checked-returns-clause-correct known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-consumed :
+    needs.check-parse_checked-returns-in_err-nodes-clause-consumed-goal
+check-parse_checked-returns-in_err-nodes-clause-consumed known =
+    view.agrees {tsx = known.args.tsx} (grind with_elements)
+        (check-parse_checked-returns-in_err-nodes-clause-correct known)
+
+pub check-parse_checked-returns-clause-refusal :
+    needs.check-parse_checked-returns-clause-refusal-goal
+check-parse_checked-returns-clause-refusal known =
+    failures.agrees (check-parse_checked-returns-clause-correct known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-refusal :
+    needs.check-parse_checked-returns-in_err-nodes-clause-refusal-goal
+check-parse_checked-returns-in_err-nodes-clause-refusal known =
+    failures.agrees (check-parse_checked-returns-in_err-nodes-clause-correct known)
+
+pub parser-parse-returns-clause-settled :
+    needs.parser-parse-returns-clause-settled-goal
+parser-parse-returns-clause-settled known =
+    computed.raw {tsx = known.args.tsx} (parser-parse-returns-clause-stable known)
+
+pub check-parse_checked-returns-clause-settled :
+    needs.check-parse_checked-returns-clause-settled-goal
+check-parse_checked-returns-clause-settled known =
+    computed.after-check {tsx = known.args.tsx} (check-parse_checked-returns-clause-stable known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-settled :
+    needs.check-parse_checked-returns-in_err-nodes-clause-settled-goal
+check-parse_checked-returns-in_err-nodes-clause-settled known =
+    computed.after-check {tsx = known.args.tsx} (check-parse_checked-returns-in_err-nodes-clause-stable known)
+
+pub check-parse_checked-returns-clause-verified :
+    needs.check-parse_checked-returns-clause-verified-goal
+check-parse_checked-returns-clause-verified known =
+    checkedfile.verify {tsx = known.args.tsx} (grind with_elements) (check-parse_checked-returns-clause-verdict known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-verified :
+    needs.check-parse_checked-returns-in_err-nodes-clause-verified-goal
+check-parse_checked-returns-in_err-nodes-clause-verified known =
+    checkedfile.verify {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind) (grind with_elements)
+
+pub parser-parse-returns-clause-language :
+    needs.parser-parse-returns-clause-language-goal
+parser-parse-returns-clause-language known =
+    language.parse {tsx = known.args.tsx} (parser-parse-returns-clause-settled known)
+
+pub check-parse_checked-returns-clause-language :
+    needs.check-parse_checked-returns-clause-language-goal
+check-parse_checked-returns-clause-language known =
+    language.after-check {tsx = known.args.tsx} (check-parse_checked-returns-clause-settled known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-language :
+    needs.check-parse_checked-returns-in_err-nodes-clause-language-goal
+check-parse_checked-returns-in_err-nodes-clause-language known =
+    language.after-check {tsx = known.args.tsx} (check-parse_checked-returns-in_err-nodes-clause-settled known)
+
+pub parser-parse-returns-clause-stages :
+    needs.parser-parse-returns-clause-stages-goal
+parser-parse-returns-clause-stages known =
+    routes.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-stages :
+    needs.check-parse_checked-returns-clause-stages-goal
+check-parse_checked-returns-clause-stages known =
+    routes.validated {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-in_err-nodes-clause-stages :
+    needs.check-parse_checked-returns-in_err-nodes-clause-stages-goal
+check-parse_checked-returns-in_err-nodes-clause-stages known =
+    routes.validated {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)

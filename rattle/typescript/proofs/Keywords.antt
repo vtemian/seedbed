@@ -1,0 +1,431 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Keywords {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Keywords as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub kind-keyword-returns-then-word-eq107-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq107-clause-spelling-goal
+kind-keyword-returns-then-word-eq107-clause-spelling known = rule.hit (rule.kw-break (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-clause-spelling known = rule.hit (rule.kw-case (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq104-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq104-clause-spelling-goal
+kind-keyword-returns-then-word-eq104-clause-spelling known = rule.hit (rule.kw-catch (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq115-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq115-clause-spelling-goal
+kind-keyword-returns-then-word-eq115-clause-spelling known = rule.hit (rule.kw-class (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-clause-spelling known = rule.hit (rule.kw-const (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-2-clause-spelling known = rule.hit (rule.kw-continue (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq114-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq114-clause-spelling-goal
+kind-keyword-returns-then-word-eq114-clause-spelling known = rule.hit (rule.kw-debugger (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-2-clause-spelling known = rule.hit (rule.kw-default (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-3-clause-spelling known = rule.hit (rule.kw-delete (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq111-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq111-clause-spelling-goal
+kind-keyword-returns-then-word-eq111-clause-spelling known = rule.hit (rule.kw-do (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-4-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-4-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-4-clause-spelling known = rule.hit (rule.kw-else (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq109-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq109-clause-spelling-goal
+kind-keyword-returns-then-word-eq109-clause-spelling known = rule.hit (rule.kw-enum (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-3-clause-spelling known = rule.hit (rule.kw-export (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq115-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq115-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq115-2-clause-spelling known = rule.hit (rule.kw-extends (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-5-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-5-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-5-clause-spelling known = rule.hit (rule.kw-false (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq121-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq121-clause-spelling-goal
+kind-keyword-returns-then-word-eq121-clause-spelling known = rule.hit (rule.kw-finally (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq114-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq114-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq114-2-clause-spelling known = rule.hit (rule.kw-for (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq110-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq110-clause-spelling-goal
+kind-keyword-returns-then-word-eq110-clause-spelling known = rule.hit (rule.kw-function (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq102-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq102-clause-spelling-goal
+kind-keyword-returns-then-word-eq102-clause-spelling known = rule.hit (rule.kw-if (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-4-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-4-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-4-clause-spelling known = rule.hit (rule.kw-import (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq110-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq110-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq110-2-clause-spelling known = rule.hit (rule.kw-in (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq102-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq102-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq102-2-clause-spelling known = rule.hit (rule.kw-instanceof (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq119-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq119-clause-spelling-goal
+kind-keyword-returns-then-word-eq119-clause-spelling known = rule.hit (rule.kw-new (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq108-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq108-clause-spelling-goal
+kind-keyword-returns-then-word-eq108-clause-spelling known = rule.hit (rule.kw-null (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq110-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq110-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq110-3-clause-spelling known = rule.hit (rule.kw-return (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq114-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq114-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq114-3-clause-spelling known = rule.hit (rule.kw-super (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq104-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq104-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq104-2-clause-spelling known = rule.hit (rule.kw-switch (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq115-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq115-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq115-3-clause-spelling known = rule.hit (rule.kw-this (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq119-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq119-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq119-2-clause-spelling known = rule.hit (rule.kw-throw (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-6-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-6-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-6-clause-spelling known = rule.hit (rule.kw-true (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq121-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq121-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq121-2-clause-spelling known = rule.hit (rule.kw-try (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq102-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq102-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq102-3-clause-spelling known = rule.hit (rule.kw-typeof (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq114-4-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq114-4-clause-spelling-goal
+kind-keyword-returns-then-word-eq114-4-clause-spelling known = rule.hit (rule.kw-var (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq100-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq100-clause-spelling-goal
+kind-keyword-returns-then-word-eq100-clause-spelling known = rule.hit (rule.kw-void (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-7-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-7-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-7-clause-spelling known = rule.hit (rule.kw-while (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq104-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq104-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq104-3-clause-spelling known = rule.hit (rule.kw-with (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq115-4-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq115-4-clause-spelling-goal
+kind-keyword-returns-then-word-eq115-4-clause-spelling known = rule.hit (rule.kw-implements (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-8-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-8-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-8-clause-spelling known = rule.hit (rule.kw-interface (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-5-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-5-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-5-clause-spelling known = rule.hit (rule.kw-let (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-9-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-9-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-9-clause-spelling known = rule.hit (rule.kw-package (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-10-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-10-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-10-clause-spelling known = rule.hit (rule.kw-private (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq100-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq100-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq100-2-clause-spelling known = rule.hit (rule.kw-protected (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq99-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq99-clause-spelling-goal
+kind-keyword-returns-then-word-eq99-clause-spelling known = rule.hit (rule.kw-public (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq99-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq99-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq99-2-clause-spelling known = rule.hit (rule.kw-static (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq100-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq100-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq100-3-clause-spelling known = rule.hit (rule.kw-yield (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-6-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-6-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-6-clause-spelling known = rule.hit (rule.kw-abstract (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq114-5-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq114-5-clause-spelling-goal
+kind-keyword-returns-then-word-eq114-5-clause-spelling known = rule.hit (rule.kw-accessor (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq115-5-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq115-5-clause-spelling-goal
+kind-keyword-returns-then-word-eq115-5-clause-spelling known = rule.hit (rule.kw-as (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq115-6-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq115-6-clause-spelling-goal
+kind-keyword-returns-then-word-eq115-6-clause-spelling known = rule.hit (rule.kw-asserts (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-7-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-7-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-7-clause-spelling known = rule.hit (rule.kw-assert (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq121-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq121-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq121-3-clause-spelling known = rule.hit (rule.kw-any (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq99-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq99-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq99-3-clause-spelling known = rule.hit (rule.kw-async (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-8-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-8-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-8-clause-spelling known = rule.hit (rule.kw-await (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq110-4-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq110-4-clause-spelling-goal
+kind-keyword-returns-then-word-eq110-4-clause-spelling known = rule.hit (rule.kw-boolean (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq114-6-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq114-6-clause-spelling-goal
+kind-keyword-returns-then-word-eq114-6-clause-spelling known = rule.hit (rule.kw-constructor (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-11-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-11-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-11-clause-spelling known = rule.hit (rule.kw-declare (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-9-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-9-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-9-clause-spelling known = rule.hit (rule.kw-get (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq114-7-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq114-7-clause-spelling-goal
+kind-keyword-returns-then-word-eq114-7-clause-spelling known = rule.hit (rule.kw-infer (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq99-4-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq99-4-clause-spelling-goal
+kind-keyword-returns-then-word-eq99-4-clause-spelling known = rule.hit (rule.kw-intrinsic (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq115-7-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq115-7-clause-spelling-goal
+kind-keyword-returns-then-word-eq115-7-clause-spelling known = rule.hit (rule.kw-is (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq102-4-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq102-4-clause-spelling-goal
+kind-keyword-returns-then-word-eq102-4-clause-spelling known = rule.hit (rule.kw-keyof (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-12-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-12-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-12-clause-spelling known = rule.hit (rule.kw-module (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-13-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-13-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-13-clause-spelling known = rule.hit (rule.kw-namespace (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq114-8-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq114-8-clause-spelling-goal
+kind-keyword-returns-then-word-eq114-8-clause-spelling known = rule.hit (rule.kw-never (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-10-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-10-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-10-clause-spelling known = rule.hit (rule.kw-out (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq121-4-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq121-4-clause-spelling-goal
+kind-keyword-returns-then-word-eq121-4-clause-spelling known = rule.hit (rule.kw-readonly (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-14-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-14-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-14-clause-spelling known = rule.hit (rule.kw-require (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq114-9-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq114-9-clause-spelling-goal
+kind-keyword-returns-then-word-eq114-9-clause-spelling known = rule.hit (rule.kw-number (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-11-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-11-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-11-clause-spelling known = rule.hit (rule.kw-object (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq115-8-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq115-8-clause-spelling-goal
+kind-keyword-returns-then-word-eq115-8-clause-spelling known = rule.hit (rule.kw-satisfies (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-12-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-12-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-12-clause-spelling known = rule.hit (rule.kw-set (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq103-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq103-clause-spelling-goal
+kind-keyword-returns-then-word-eq103-clause-spelling known = rule.hit (rule.kw-string (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq108-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq108-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq108-2-clause-spelling known = rule.hit (rule.kw-symbol (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-15-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-15-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-15-clause-spelling known = rule.hit (rule.kw-type (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq100-4-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq100-4-clause-spelling-goal
+kind-keyword-returns-then-word-eq100-4-clause-spelling known = rule.hit (rule.kw-undefined (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-16-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-16-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-16-clause-spelling known = rule.hit (rule.kw-unique (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq110-5-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq110-5-clause-spelling-goal
+kind-keyword-returns-then-word-eq110-5-clause-spelling known = rule.hit (rule.kw-unknown (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq103-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq103-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq103-2-clause-spelling known = rule.hit (rule.kw-using (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq109-2-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq109-2-clause-spelling-goal
+kind-keyword-returns-then-word-eq109-2-clause-spelling known = rule.hit (rule.kw-from (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq108-3-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq108-3-clause-spelling-goal
+kind-keyword-returns-then-word-eq108-3-clause-spelling known = rule.hit (rule.kw-global (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq116-13-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq116-13-clause-spelling-goal
+kind-keyword-returns-then-word-eq116-13-clause-spelling known = rule.hit (rule.kw-bigint (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq101-17-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq101-17-clause-spelling-goal
+kind-keyword-returns-then-word-eq101-17-clause-spelling known = rule.hit (rule.kw-override (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq102-5-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq102-5-clause-spelling-goal
+kind-keyword-returns-then-word-eq102-5-clause-spelling known = rule.hit (rule.kw-of (grind with_elements))
+
+pub kind-keyword-returns-then-word-eq114-10-clause-spelling :
+    needs.kind-keyword-returns-then-word-eq114-10-clause-spelling-goal
+kind-keyword-returns-then-word-eq114-10-clause-spelling known = rule.hit (rule.kw-defer (grind with_elements))
+
+pub kind-keyword-returns-clause-spelling :
+    needs.kind-keyword-returns-clause-spelling-goal
+kind-keyword-returns-clause-spelling known =
+    rule.miss (λ k h. elim h as (λ k _. ⊥) [
+      | rule.kw-break exact ↦ grind only (known.not-then-len-eq5, exact, with_elements)
+      | rule.kw-case exact ↦ grind only (known.not-then-len-eq4, exact, with_elements)
+      | rule.kw-catch exact ↦ grind only (known.not-then-len-eq5-else-len-eq4, exact, with_elements)
+      | rule.kw-class exact ↦ grind only (known.not-then-len-eq5-else-len-eq5, exact, with_elements)
+      | rule.kw-const exact ↦ grind only (known.not-then-len-eq5-else-len-eq5-2, exact, with_elements)
+      | rule.kw-continue exact ↦ grind only (known.not-then-len-eq8, exact, with_elements)
+      | rule.kw-debugger exact ↦ grind only (known.not-then-len-eq8-else-len-eq8, exact, with_elements)
+      | rule.kw-default exact ↦ grind only (known.not-then-len-eq7, exact, with_elements)
+      | rule.kw-delete exact ↦ grind only (known.not-then-len-eq6, exact, with_elements)
+      | rule.kw-do exact ↦ grind only (known.not-then-len-eq2, exact, with_elements)
+      | rule.kw-else exact ↦ grind only (known.not-then-len-eq4-else-len-eq2, exact, with_elements)
+      | rule.kw-enum exact ↦ grind only (known.not-then-len-eq4-else-len-eq4, exact, with_elements)
+      | rule.kw-export exact ↦ grind only (known.not-then-len-eq6-else-len-eq4, exact, with_elements)
+      | rule.kw-extends exact ↦ grind only (known.not-then-len-eq7-else-len-eq6, exact, with_elements)
+      | rule.kw-false exact ↦ grind only (known.not-then-len-eq5-else-len-eq7, exact, with_elements)
+      | rule.kw-finally exact ↦ grind only (known.not-then-len-eq7-else-len-eq5, exact, with_elements)
+      | rule.kw-for exact ↦ grind only (known.not-then-len-eq3, exact, with_elements)
+      | rule.kw-function exact ↦ grind only (known.not-then-len-eq8-else-len-eq3, exact, with_elements)
+      | rule.kw-if exact ↦ grind only (known.not-then-len-eq2-else-len-eq8, exact, with_elements)
+      | rule.kw-import exact ↦ grind only (known.not-then-len-eq6-else-len-eq2, exact, with_elements)
+      | rule.kw-in exact ↦ grind only (known.not-then-len-eq2-else-len-eq6, exact, with_elements)
+      | rule.kw-instanceof exact ↦ grind only (known.not-then-len-eq10, exact, with_elements)
+      | rule.kw-new exact ↦ grind only (known.not-then-len-eq3-else-len-eq10, exact, with_elements)
+      | rule.kw-null exact ↦ grind only (known.not-then-len-eq4-else-len-eq3, exact, with_elements)
+      | rule.kw-return exact ↦ grind only (known.not-then-len-eq6-else-len-eq4-2, exact, with_elements)
+      | rule.kw-super exact ↦ grind only (known.not-then-len-eq5-else-len-eq6, exact, with_elements)
+      | rule.kw-switch exact ↦ grind only (known.not-then-len-eq6-else-len-eq5, exact, with_elements)
+      | rule.kw-this exact ↦ grind only (known.not-then-len-eq4-else-len-eq6, exact, with_elements)
+      | rule.kw-throw exact ↦ grind only (known.not-then-len-eq5-else-len-eq4-2, exact, with_elements)
+      | rule.kw-true exact ↦ grind only (known.not-then-len-eq4-else-len-eq5, exact, with_elements)
+      | rule.kw-try exact ↦ grind only (known.not-then-len-eq3-else-len-eq4, exact, with_elements)
+      | rule.kw-typeof exact ↦ grind only (known.not-then-len-eq6-else-len-eq3, exact, with_elements)
+      | rule.kw-var exact ↦ grind only (known.not-then-len-eq3-else-len-eq6, exact, with_elements)
+      | rule.kw-void exact ↦ grind only (known.not-then-len-eq4-else-len-eq3-2, exact, with_elements)
+      | rule.kw-while exact ↦ grind only (known.not-then-len-eq5-else-len-eq4-3, exact, with_elements)
+      | rule.kw-with exact ↦ grind only (known.not-then-len-eq4-else-len-eq5-2, exact, with_elements)
+      | rule.kw-implements exact ↦ grind only (known.not-then-len-eq10-else-len-eq4, exact, with_elements)
+      | rule.kw-interface exact ↦ grind only (known.not-then-len-eq9, exact, with_elements)
+      | rule.kw-let exact ↦ grind only (known.not-then-len-eq3-else-len-eq9, exact, with_elements)
+      | rule.kw-package exact ↦ grind only (known.not-then-len-eq7-else-len-eq3, exact, with_elements)
+      | rule.kw-private exact ↦ grind only (known.not-then-len-eq7-else-len-eq7, exact, with_elements)
+      | rule.kw-protected exact ↦ grind only (known.not-then-len-eq9-else-len-eq7, exact, with_elements)
+      | rule.kw-public exact ↦ grind only (known.not-then-len-eq6-else-len-eq9, exact, with_elements)
+      | rule.kw-static exact ↦ grind only (known.not-then-len-eq6-else-len-eq6, exact, with_elements)
+      | rule.kw-yield exact ↦ grind only (known.not-then-len-eq5-else-len-eq6-2, exact, with_elements)
+      | rule.kw-abstract exact ↦ grind only (known.not-then-len-eq8-else-len-eq5, exact, with_elements)
+      | rule.kw-accessor exact ↦ grind only (known.not-then-len-eq8-else-len-eq8-2, exact, with_elements)
+      | rule.kw-as exact ↦ grind only (known.not-then-len-eq2-else-len-eq8-2, exact, with_elements)
+      | rule.kw-asserts exact ↦ grind only (known.not-then-len-eq7-else-len-eq2, exact, with_elements)
+      | rule.kw-assert exact ↦ grind only (known.not-then-len-eq6-else-len-eq7, exact, with_elements)
+      | rule.kw-any exact ↦ grind only (known.not-then-len-eq3-else-len-eq6-2, exact, with_elements)
+      | rule.kw-async exact ↦ grind only (known.not-then-len-eq5-else-len-eq3, exact, with_elements)
+      | rule.kw-await exact ↦ grind only (known.not-then-len-eq5-else-len-eq5-3, exact, with_elements)
+      | rule.kw-boolean exact ↦ grind only (known.not-then-len-eq7-else-len-eq5-2, exact, with_elements)
+      | rule.kw-constructor exact ↦ grind only (known.not-then-len-eq11, exact, with_elements)
+      | rule.kw-declare exact ↦ grind only (known.not-then-len-eq7-else-len-eq11, exact, with_elements)
+      | rule.kw-get exact ↦ grind only (known.not-then-len-eq3-else-len-eq7, exact, with_elements)
+      | rule.kw-infer exact ↦ grind only (known.not-then-len-eq5-else-len-eq3-2, exact, with_elements)
+      | rule.kw-intrinsic exact ↦ grind only (known.not-then-len-eq9-else-len-eq5, exact, with_elements)
+      | rule.kw-is exact ↦ grind only (known.not-then-len-eq2-else-len-eq9, exact, with_elements)
+      | rule.kw-keyof exact ↦ grind only (known.not-then-len-eq5-else-len-eq2, exact, with_elements)
+      | rule.kw-module exact ↦ grind only (known.not-then-len-eq6-else-len-eq5-2, exact, with_elements)
+      | rule.kw-namespace exact ↦ grind only (known.not-then-len-eq9-else-len-eq6, exact, with_elements)
+      | rule.kw-never exact ↦ grind only (known.not-then-len-eq5-else-len-eq9, exact, with_elements)
+      | rule.kw-out exact ↦ grind only (known.not-then-len-eq3-else-len-eq5, exact, with_elements)
+      | rule.kw-readonly exact ↦ grind only (known.not-then-len-eq8-else-len-eq3-2, exact, with_elements)
+      | rule.kw-require exact ↦ grind only (known.not-then-len-eq7-else-len-eq8, exact, with_elements)
+      | rule.kw-number exact ↦ grind only (known.not-then-len-eq6-else-len-eq7-2, exact, with_elements)
+      | rule.kw-object exact ↦ grind only (known.not-then-len-eq6-else-len-eq6-2, exact, with_elements)
+      | rule.kw-satisfies exact ↦ grind only (known.not-then-len-eq9-else-len-eq6-2, exact, with_elements)
+      | rule.kw-set exact ↦ grind only (known.not-then-len-eq3-else-len-eq9-2, exact, with_elements)
+      | rule.kw-string exact ↦ grind only (known.not-then-len-eq6-else-len-eq3-2, exact, with_elements)
+      | rule.kw-symbol exact ↦ grind only (known.not-then-len-eq6-else-len-eq6-3, exact, with_elements)
+      | rule.kw-type exact ↦ grind only (known.not-then-len-eq4-else-len-eq6-2, exact, with_elements)
+      | rule.kw-undefined exact ↦ grind only (known.not-then-len-eq9-else-len-eq4, exact, with_elements)
+      | rule.kw-unique exact ↦ grind only (known.not-then-len-eq6-else-len-eq9-2, exact, with_elements)
+      | rule.kw-unknown exact ↦ grind only (known.not-then-len-eq7-else-len-eq6-2, exact, with_elements)
+      | rule.kw-using exact ↦ grind only (known.not-then-len-eq5-else-len-eq7-2, exact, with_elements)
+      | rule.kw-from exact ↦ grind only (known.not-then-len-eq4-else-len-eq5-3, exact, with_elements)
+      | rule.kw-global exact ↦ grind only (known.not-then-len-eq6-else-len-eq4-3, exact, with_elements)
+      | rule.kw-bigint exact ↦ grind only (known.not-then-len-eq6-else-len-eq6-4, exact, with_elements)
+      | rule.kw-override exact ↦ grind only (known.not-then-len-eq8-else-len-eq6, exact, with_elements)
+      | rule.kw-of exact ↦ grind only (known.not-then-len-eq2-else-len-eq8-3, exact, with_elements)
+      | rule.kw-defer exact ↦ grind only (known.not-then-len-eq5-else-len-eq2-2, exact, with_elements)
+    ])

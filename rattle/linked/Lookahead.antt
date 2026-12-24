@@ -1,0 +1,201 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-property
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-max
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add, Usize-add_spec
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Base.Cases use ex_recᵖ
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use El, Eqᵖ, Iffᵖ, Existsᵖ, ↔ᵖ_mp, ↔ᵖ_mpr, ∃ᵖ_intro, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Base.Prop use El-prop
+from ml.Init.Prelude use List-length, List-nil-con, List-cons-con, Nat-Ltᵖ, Nat-not_lt-zero, Nat-le_trans,
+    ite, inst_decidable_eq_bool, Nat-zero-lt-succ, Nat-succ-le-succ, Nat-le_of_succ-le-succ
+from ml.Proofs.Parser.Assign use at_kind_spec
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-at as at, optional, start_offset, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart022 use forced
+from ml.Spec.Peg use TokenKind-of_nat, TokenKind-of_nat_ctor_idx
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.Depth use Native, code, Run as Outcome, Offset, offset_model
+from Rattle.seedbed_python.specs.Inputs use Tokens, values, view
+from Rattle.seedbed_python.specs.Kinds use number, index, unproject, undo
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.Results use Returns, result
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Ok, Err
+from native.Nat use add-suc, add-zero
+from std.Bool use true≢false
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+back : (k : model.TokenKind) → TokenKind-of_nat (number (model.TokenKind-read_discriminant k)) ≡ k
+back k = ap TokenKind-of_nat (index k) ∙ TokenKind-of_nat_ctor_idx k
+
+disc : (k x : model.TokenKind) →
+    (model.TokenKind-read_discriminant x ≡ model.TokenKind-read_discriminant k) ↔ (x ≡ k)
+disc k x = (λ h. sym (back x) ∙ ap (λ d. TokenKind-of_nat (number d)) h ∙ back k, ap model.TokenKind-read_discriminant)
+
+abbrev Bound : Tokens → ℕ → Type 0
+Bound xs n = El (Nat-Ltᵖ n (List-length xs))
+
+abbrev kind : (xs : Tokens) (n : ℕ) → Bound xs n → model.TokenKind
+kind xs n h = (model.closed-dc562156cfaa xs n h).kind
+
+abbrev Seen : Tokens → ℕ → model.TokenKind → Type 0
+Seen xs n k = Has (view xs) n (project.token-TokenKind k)
+
+inside : (xs : Tokens) (n : ℕ) (k : model.TokenKind) → Seen xs n k → Bound xs n
+inside List-nil-con n k bad = absurd bad
+inside (List-cons-con t xs) zero k p = (Nat-zero-lt-succ (List-length xs)).out
+inside (List-cons-con t xs) (suc n) k p =
+    (Nat-succ-le-succ (suc n) (List-length xs) (record { out = inside xs n k p })).out
+
+lookup : (xs : Tokens) (n : ℕ) (k : model.TokenKind) (h : Bound xs n) →
+    Seen xs n k ↔ (kind xs n h ≡ k)
+lookup List-nil-con n k h = absurd (Nat-not_lt-zero n (record { out = h }))
+lookup (List-cons-con t xs) zero k h =
+    (λ p. sym (undo t.kind) ∙ ap unproject p ∙ undo k, ap project.token-TokenKind)
+lookup (List-cons-con t xs) (suc n) k h =
+    lookup xs n k (Nat-le_of_succ-le-succ (suc n) (List-length xs) (record { out = h })).out
+
+abbrev pub Run : Type 0
+Run = Computation Bool ⦃cα = Bool-coded⦄
+
+abbrev pub done : Bool → Run
+done = returned ⦃cα = Bool-coded⦄
+
+abbrev pub Test : Run → Type 0 → Type 0
+Test op P = (b : Bool) × (op ≡ done b) × ((b ≡ true) ↔ P)
+
+pub probe : (s : model.Parser) (p : Count) (k : model.TokenKind) →
+    Test (at s p k) (Seen (values s.tokens) (count p) k)
+probe s p k =
+    let xs = values s.tokens in
+    let n = count p in
+    let B = Bound xs n in
+    let Q = λ (u : B). Eqᵖ model.TokenKind (kind xs n u) k in
+    let E = Existsᵖ B Q in
+    let r = complete Bool-coded (at s p k) (λ v. Iffᵖ (Eqᵖ Bool v true) E) (at_kind_spec s p k (disc k)) in
+    let T = Eqᵖ Bool r.0 true in
+    (r.0, r.1, (λ yes.
+        let witness = ↔ᵖ_mp T E r.2 (≡ᵖ_intro Bool r.0 true yes) in
+        let u = ex_recᵖ B Q B (El-prop (Nat-Ltᵖ n (List-length xs))) witness (λ z _. z) in
+        let eq = ex_recᵖ B Q (El (Q u)) (El-prop (Q u)) witness (λ _ h. h) in
+        (lookup xs n k u).1 (≡ᵖ_elim model.TokenKind model.TokenKind-coded (kind xs n u) k eq),
+        λ seen.
+        let u = inside xs n k seen in
+        let witness = ∃ᵖ_intro B Q (λ z. kind xs n z ≡ k)
+            (λ z. ≡ᵖ_intro model.TokenKind (kind xs n z) k) ∣ (u, (lookup xs n k u).0 seen) ∣₁ in
+        ≡ᵖ_elim Bool Bool-coded r.0 true (↔ᵖ_mpr T E r.2 witness)))
+
+equal : (a b : Bool) → (a ≡ true → b ≡ true) → (b ≡ true → a ≡ true) → a ≡ b
+equal true b f g = sym (f refl)
+equal false true f g = g refl
+equal false false f g = refl
+
+pub settle : {op : Run} {P : Type 0} → Test op P → (v : Bool) → ((v ≡ true) ↔ P) →
+    Returns Bool-coded (λ a. a) op v
+settle t v h = (t.0, t.1, equal v t.0 (λ yes. t.2.1 (h.0 yes)) (λ yes. h.1 (t.2.0 yes)))
+
+unfoldable pub At : rt.parser-Parser → ℕ → rt.token-TokenKind → Bool → Type 0
+At state pos token b = (s : model.Parser) (p : Count) (k : model.TokenKind) →
+    state ≡ project.parser-Parser s → pos ≡ count p → token ≡ project.token-TokenKind k →
+    Returns Bool-coded (λ a. a) (at s p k) b
+
+pub at_model : (state : rt.parser-Parser) (pos : ℕ) (token : rt.token-TokenKind) (b : Bool) →
+    ((b ≡ true) ↔ Has state.tokens pos token) → At state pos token b
+unfolding At
+at_model state pos token b h s p k same offset tag =
+    let path : Has state.tokens pos token ≡ Seen (values s.tokens) (count p) k =
+        λ i. Has (same i).tokens (offset i) (tag i) in
+    settle (probe s p k) b (subst (λ P. (b ≡ true) ↔ P) path h)
+
+abbrev Step : Type 0 → ℕ → ℕ → Type 0
+Step P pos n = (P → n ≡ pos + 1) × (¬ P → n ≡ pos)
+
+abbrev pub skip : Count → Bool → Computation Count ⦃cα = index_code⦄
+skip p b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} p one) (returned ⦃cα = index_code⦄ p)
+
+pub consume : (s : model.Parser) (p : Count) (k : model.TokenKind) → Seen (values s.tokens) (count p) k →
+    Returns index_code count (UScalar-add {ty = UScalarTy-Usize-con} p one) (count p + 1)
+consume s p k seen =
+    let i = count p in
+    let xs = values s.tokens in
+    let u = inside xs i k seen in
+    let bound = Nat-le_trans (suc i) (List-length xs) Usize-max (record { out = u })
+        (Vec-property model.Token model.Token-coded s.tokens) in
+    let add = UScalar-add {ty = UScalarTy-Usize-con} p one in
+    let r = complete index_code add (λ v. Eqᵖ ℕ (count v) (suc i)) (Usize-add_spec p one bound) in
+    let path : i + 1 ≡ suc i = add-suc i 0 ∙ ap suc (add-zero i) in
+    (r.0, r.1, path ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count r.0) (suc i) r.2))
+
+increment : (s : model.Parser) (p : Count) (k : model.TokenKind) (n : ℕ) (b : Bool) →
+    at s p k ≡ done b → ((b ≡ true) ↔ Seen (values s.tokens) (count p) k) →
+    Step (Seen (values s.tokens) (count p) k) (count p) n → Returns index_code count (optional s p k) n
+increment s p k n false eq iff h =
+    (p, advance Bool-coded index_code (at s p k) false (skip p) eq, h.1 (λ seen. true≢false (sym (iff.1 seen))))
+increment s p k n true eq iff h =
+    let r = consume s p k (iff.0 refl) in
+    (r.0, advance Bool-coded index_code (at s p k) true (skip p) eq ∙ r.1, h.0 (iff.0 refl) ∙ r.2)
+
+unfoldable pub Optional : rt.parser-Parser → ℕ → rt.token-TokenKind → ℕ → Type 0
+Optional state pos token n = (s : model.Parser) (p : Count) (k : model.TokenKind) →
+    state ≡ project.parser-Parser s → pos ≡ count p → token ≡ project.token-TokenKind k →
+    Returns index_code count (optional s p k) n
+
+pub optional_model : (state : rt.parser-Parser) (pos : ℕ) (token : rt.token-TokenKind) (n : ℕ) →
+    Step (Has state.tokens pos token) pos n → Optional state pos token n
+unfolding Optional
+optional_model state pos token n h s p k same offset tag =
+    let path : Step (Has state.tokens pos token) pos n ≡ Step (Seen (values s.tokens) (count p) k) (count p) n =
+        λ i. Step (Has (same i).tokens (offset i) (tag i)) (offset i) n in
+    let t = probe s p k in
+    increment s p k n t.0 t.1 t.2 (subst (λ P. P) path h)
+
+abbrev accept : Count → Outcome
+accept i = returned ⦃cα = code⦄ (success i)
+
+abbrev reject : Count → Outcome
+reject i = returned ⦃cα = code⦄ (failure (model.ParseError-invalid_syntax-con i))
+
+abbrev require : model.Parser → Count → Bool → Outcome
+require s p b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+    (bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) accept)
+    (bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (start_offset s p) reject)
+
+abbrev Required : rt.parser-Parser → ℕ → rt.token-TokenKind → Native → Type 0
+Required state pos token r =
+    (Has state.tokens pos token → r ≡ Ok (pos + 1)) ×
+    (¬ Has state.tokens pos token → r ≡ Err (rt.error-ParseError.InvalidSyntax (begin state.tokens pos)))
+
+force : (s : model.Parser) (p : Count) (k : model.TokenKind) (r : Native) (b : Bool) →
+    at s p k ≡ done b → ((b ≡ true) ↔ Seen (values s.tokens) (count p) k) →
+    Required (project.parser-Parser s) (count p) (project.token-TokenKind k) r →
+    Returns code (result count project.error-ParseError) (forced s p k) r
+unfolding Offset
+force s p k r false eq iff h =
+    let state = project.parser-Parser s in
+    let i = offset_model state (count p) (begin state.tokens (count p)) refl s p refl refl in
+    (failure (model.ParseError-invalid_syntax-con i.0), advance Bool-coded code (at s p k) false (require s p) eq ∙
+        advance index_code code (start_offset s p) i.0 reject i.1,
+        h.1 (λ seen. true≢false (sym (iff.1 seen))) ∙ ap Err (ap rt.error-ParseError.InvalidSyntax i.2))
+force s p k r true eq iff h =
+    let i = consume s p k (iff.0 refl) in
+    (success i.0, advance Bool-coded code (at s p k) true (require s p) eq ∙
+        advance index_code code (UScalar-add {ty = UScalarTy-Usize-con} p one) i.0 accept i.1,
+        h.0 (iff.0 refl) ∙ ap Ok i.2)
+
+unfoldable pub Forced : rt.parser-Parser → ℕ → rt.token-TokenKind → Native → Type 0
+Forced state pos token r = (s : model.Parser) (p : Count) (k : model.TokenKind) →
+    state ≡ project.parser-Parser s → pos ≡ count p → token ≡ project.token-TokenKind k →
+    Returns code (result count project.error-ParseError) (forced s p k) r
+
+pub forced_model : (state : rt.parser-Parser) (pos : ℕ) (token : rt.token-TokenKind) (r : Native) →
+    Required state pos token r → Forced state pos token r
+unfolding Forced
+forced_model state pos token r h s p k same offset tag =
+    let t = probe s p k in
+    force s p k r t.0 t.1 t.2 (subst (λ P. P) (λ i. Required (same i) (offset i) (tag i) r) h)

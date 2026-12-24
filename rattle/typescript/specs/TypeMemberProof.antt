@@ -1,0 +1,131 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TypeMemberProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, MemberEnd, issue, mark
+from Rattle.seedbed_typescript.specs.Prediction use Index, Nth, TypeStart
+from Rattle.seedbed_typescript.specs.TypeMembers cap use SignatureStart, AccessorKind, MemberHead, MemberName, TypeMember
+from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, TypeMemberCalls, property-name, annotation, initialize
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.TypeMembers cap as forms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.TypeSignatureProof cap as signatures
+use Rattle.seedbed_typescript.specs.MemberLook as look
+use Rattle.seedbed_typescript.specs.ModifierPath as modifiers
+use Rattle.seedbed_typescript.specs.FieldProof cap as fields
+
+abbrev Finish : Mark → Clause
+Finish m _ = MemberEnd m 172
+
+abbrev Property : Mark → Clause
+Property m = Then (Call (annotation true false)) (Then (Call initialize) (Finish m))
+
+property : (m : Mark) → Agrees (Property m)
+property m = bind {f = Call (annotation true false)} {g = Then (Call initialize) (Finish m)}
+    (λ _ _ j _ z h d. h j z d)
+    (bind {f = Call initialize} {g = Finish m} (λ _ _ j _ z h d. h j z d) (terminal.member-end m 172))
+
+abbrev After : Mark → Clause
+After m mode y b r =
+    (SignatureStart y.token.kind × signatures.Plan m 174 mode y b r) ⊎
+    (¬ (SignatureStart y.token.kind) × Property m mode y b r)
+
+after : (m : Mark) → Agrees (After m)
+after m y b c r s (inl l) (inl u) = signatures.agree m 174 y b c r s l.1 u.1
+after _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+after _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+after m y b c r s (inr l) (inr u) = property m y b c r s l.1 u.1
+
+abbrev Key : Mark → ℕ → Clause
+Key m k mode x b r =
+    (AccessorKind k × signatures.Plan m k mode x b r) ⊎
+    (k ≡ 174 × (y : Parser) × Take 58 x y × After m mode y b r)
+
+key : (m : Mark) (k : ℕ) → Agrees (Key m k)
+key m k x b c r s (inl l) (inl u) = signatures.agree m k x b c r s l.1 u.1
+key _ _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+key _ _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+key m _ x b c r s (inr l) (inr u) =
+    after m l.1 b c r s l.3 (rw (terminal.take {k = 58} {a = x} l.2 u.2) u.3)
+
+abbrev Named : Mark → Clause
+Named m mode p b r =
+    (Index p true × fields.Signature m mode p b r) ⊎
+    (Index p false × (q : Parser) × (k : ℕ) × Accessor 174 p q k ×
+        Then (Call property-name) (Key m k) mode q b r)
+
+named : (m : Mark) → Agrees (Named m)
+named m p b c r s (inl l) (inl u) = fields.signature m p b c r s l.1 u.1
+named _ p _ _ _ _ (inl l) (inr u) = absurd (grind only (look.index p l.0 u.0))
+named _ p _ _ _ _ (inr l) (inl u) = absurd (grind only (look.index p l.0 u.0))
+named m p b c r s (inr l) (inr u) =
+    let eq = look.accessor 174 p l.3 u.3 in
+    bind {f = Call property-name} {g = Key m l.2} (λ _ _ j _ z h d. h j z d) (key m l.2)
+        l.1 b c r s l.4 (rw eq.0 (rw eq.1 u.4))
+
+abbrev Construct : Parser → Parser → Type 0
+Construct a x = a.token.kind ≡ 105 × (n : ℕ) × Nth a 1 n × SignatureStart n × Skip a x
+
+exclude : (a : Parser) {x p : Parser} → Construct a x → MemberHead a p → ⊥
+exclude a l u =
+    let n = u.2 l.0 in n.2 (rw (move.nth {p = a} n.1 l.2) l.3)
+
+abbrev Other : Clause
+Other mode a b r =
+    ((x : Parser) × Construct a x × signatures.Plan (mark a) 181 mode x b r) ⊎
+    ((p : Parser) × MemberHead a p × Named (mark a) mode p b r)
+
+other : Agrees Other
+other a b c r s (inl l) (inl u) =
+    signatures.agree (mark a) 181 l.0 b c r s l.2 (rw (move.skip {a = a} l.1.4 u.1.4) u.2)
+other a _ _ _ _ (inl l) (inr u) = absurd (exclude a l.1 u.1)
+other a _ _ _ _ (inr l) (inl u) = absurd (exclude a u.1 l.1)
+other a b c r s (inr l) (inr u) =
+    named (mark a) l.0 b c r s l.2 (rw (modifiers.unique true {a = a} l.1.3 u.1.3) u.2)
+
+abbrev Ready : Clause
+Ready mode a b r =
+    (SignatureStart a.token.kind × signatures.Plan (mark a) 180 mode a b r) ⊎
+    (¬ (SignatureStart a.token.kind) × Other mode a b r)
+
+ready : Agrees Ready
+ready a b c r s (inl l) (inl u) = signatures.agree (mark a) 180 a b c r s l.1 u.1
+ready _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+ready _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+ready a b c r s (inr l) (inr u) = other a b c r s l.1 u.1
+
+abbrev pub Plan : Clause
+Plan mode a b r =
+    (TypeStart a false × b ≡ a × r ≡ Err (issue a.token 1131)) ⊎ (TypeStart a true × Ready mode a b r)
+
+pub agree : Agrees Plan
+agree _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+agree a _ _ _ _ (inl l) (inr u) = absurd (grind only (look.type-start a l.0 u.0))
+agree a _ _ _ _ (inr l) (inl u) = absurd (grind only (look.type-start a l.0 u.0))
+agree a b c r s (inr l) (inr u) = ready a b c r s l.1 u.1
+
+head : (mode : Bool) {a q b : Parser} {k : ℕ} {r : Step} → MemberName a q k →
+    Then (Call property-name) (Key (mark a) k) mode q b r → Plan mode a b r
+head _ {q = q} {k = k} h tail = inr (h.1.0, inr (h.1.1, inr (h.0, h.1, inr (h.2, q, k, h.3, tail))))
+
+pub plan : (mode : Bool) {a b : Parser} {r : Step} → (d : TypeMember a b r) →
+    ((g : Goal) → Need (TypeMemberCalls d) g → Evidence mode g) → Plan mode a b r
+plan _ (forms.bad-start n e) _ = inl (n, e.0, grind only (e.1))
+plan mode (forms.call-signature h k d) sub = inr (h, inl (k, signatures.plan mode d sub))
+plan mode (forms.construct-signature {n} {p} h k t j step d) sub =
+    inr (h, inr (grind only (k), inl (p, (k, n, t, j, step), signatures.plan mode d sub)))
+plan mode (forms.index-signature {p} h k d) sub = inr (h.0, inr (h.1, inr (p, h, inl (k, fields.index mode d sub))))
+plan mode (forms.bad-key h _) sub = head mode h (stop (sub _ refl))
+plan mode (forms.accessor-signature h k _ d) sub =
+    head mode h (next (sub _ (inl refl)) (inl (k, signatures.plan mode d (λ g x. sub g (inr x)))))
+plan mode (forms.method-signature {y = y} h k d) sub =
+    head mode h.0 (next (sub _ (inl refl)) (inr (refl, y, h.2, inl (k, signatures.plan mode d (λ g x. sub g (inr x))))))
+plan mode (forms.bad-annotation {y = y} h _) sub =
+    head mode h.0.0 (next (sub _ (inl refl)) (inr (refl, y, h.0.2, inr (h.1, stop (sub _ (inr refl))))))
+plan mode (forms.bad-initializer {y = y} h _ _) sub =
+    head mode h.0.0 (next (sub _ (inl refl)) (inr (refl, y, h.0.2, inr (h.1,
+        next (sub _ (inr (inl refl))) (stop (sub _ (inr (inr refl))))))))
+plan mode (forms.property-signature {y = y} h _ _ e) sub =
+    head mode h.0.0 (next (sub _ (inl refl)) (inr (refl, y, h.0.2, inr (h.1,
+        next (sub _ (inr (inl refl))) (next (sub _ (inr (inr refl))) e)))))

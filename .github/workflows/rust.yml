@@ -27,6 +27,12 @@ jobs:
           node-version-file: tools/typescript/package.json
           package-manager-cache: false
       - run: make toolchain format clippy core
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          lake-package-directory: lean
+          auto-config: "false"
+          use-mathlib-cache: "false"
+          use-github-cache: "false"
       - run: make ts-tools ts-oracle test
       - run: python3.14 tools/check_grammar.py
       - run: make tokens ast

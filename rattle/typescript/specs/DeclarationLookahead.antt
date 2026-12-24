@@ -1,0 +1,116 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, [], cond, eqb, inl, inr, refl, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Skip
+from Rattle.seedbed_typescript.specs.Prediction use Nth, next, here, DeclAction, DeclPrefix, decl-start, decl-next, Declaration, decl-end
+from Rattle.seedbed_typescript.specs.Movement use nth, skip
+use Rattle.seedbed_typescript.specs.Maximal as max
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.VariableLookahead as variables
+
+abbrev Test : ℕ → Type 0 → Type 0
+Test n guard = n ≤ 1 × ((n ≡ 1) ↔ guard)
+
+abbrev Continue : ℕ → Type 0 → Type 0
+Continue n guard = (guard → n ≡ 1) × (¬ guard → n ≡ 2)
+
+abbrev Tail : Parser → Type 0
+Tail a =
+    let s = a.source.now in
+    let t = (doc.total s a.token.end (doc.mode a a.token.end)).0 in
+    (ts.SkipType t.kind × ts.ExportStart (doc.total s t.end (doc.mode a t.end)).0.kind) ⊎
+    (¬ (ts.SkipType t.kind) × ts.ExportStart t.kind)
+
+abbrev pub Step : Parser → ℕ → Type 0
+Step a n =
+    let k = a.token.kind in
+    let t = doc.total a.source.now a.token.end (doc.mode a a.token.end) in
+    (ts.Direct k → n ≡ 1) ×
+    (ts.Advance k → n ≡ 2) ×
+    (ts.Modifier k → (t.1 ≡ true → n ≡ 0) × (t.1 ≡ false → Continue n (ts.DeclareType k t.0.kind))) ×
+    (ts.Exports k → Continue n (Tail a)) ×
+    (ts.Using k ⊎ ts.AwaitUsing k → Test n (variables.Starts false a)) ×
+    (ts.Imports k → Test n (ts.ImportStart t.0.kind)) ×
+    (ts.Globals k → Test n (ts.GlobalStart t.0.kind)) ×
+    (ts.Typed k ⊎ ts.Ambient k → Test n (ts.NextName k a.generator a.in_async t.0.kind t.1)) ×
+    (ts.Other k → n ≡ 0)
+
+second : {a : Parser} {k : ℕ} → Nth a 2 k →
+    let t = (doc.total a.source.now a.token.end (doc.mode a a.token.end)).0 in
+    (doc.total a.source.now t.end (doc.mode a t.end)).0.kind ≡ k
+second {a} d =
+    let t = doc.total a.source.now a.token.end (doc.mode a a.token.end) in
+    let u = doc.total a.source.now t.0.end (doc.mode a t.0.end) in
+    nth {p = a} (u.0, next (next here t.3.4) u.3.4, refl) d
+
+pub step : {a : Parser} {n : ℕ} → DeclAction a n → Step a n
+step {a} {n} d =
+    let t = doc.total a.source.now a.token.end (doc.mode a a.token.end) in
+    (λ h. d.0 (grind only (h)), d.1,
+     λ h. let m = d.2 (grind only (h)) in
+        grind only (doc.agree t.3.4 m.2, m.3, m.4),
+     λ h. let exp = d.3 h in
+        let head = variables.first {a = a} exp.2 in
+        let typed : ts.SkipType t.0.kind ↔ (exp.0 ≡ 156) = grind only (head) in
+        let later : ts.SkipType t.0.kind → (doc.total a.source.now t.0.end (doc.mode a t.0.end)).0.kind ≡ exp.1 =
+            λ eq. second {a = a} (exp.3 (typed.0 eq)) in
+        grind only (head, typed, later, exp.4, exp.5, exp.6),
+     λ h. let r = d.4 (grind only (h)) in
+        (r.0, grind only (variables.result r.1)),
+     λ h. let i = d.5 h in
+        (i.2, grind only (variables.first {a = a} i.1, i.3)),
+     λ h. let g = d.6 h in
+        (g.2, grind only (variables.first {a = a} g.1, g.3)),
+     λ h. let id = d.7 (grind only (h)) in
+        (id.3, grind only (doc.agree t.3.4 id.2, (doc.bounds id.2.1).3, id.4)),
+     λ h. grind only (h, d.8))
+
+same : {n m : ℕ} {guard : Type 0} → Test n guard → Test m guard → n ≡ m
+same x y = grind only (x, y)
+
+pub unique : {a : Parser} {n m : ℕ} → Step a n → Step a m → n ≡ m
+unique {a} {n} {m} x y =
+    let k = a.token.kind in
+    let using : ts.Using k ⊎ ts.AwaitUsing k → n ≡ m = λ h. same (x.4 h) (y.4 h) in
+    let imported : ts.Imports k → n ≡ m = λ h. same (x.5 h) (y.5 h) in
+    let global : ts.Globals k → n ≡ m = λ h. same (x.6 h) (y.6 h) in
+    let typed : ts.Typed k ⊎ ts.Ambient k → n ≡ m = λ h. same (x.7 h) (y.7 h) in
+    let modifier : ts.Modifier k → n ≡ m = λ h. grind only (x.2 h, y.2 h) in
+    let exported : ts.Exports k → n ≡ m = λ h. grind only (x.3 h, y.3 h) in
+    grind only (x.0, y.0, x.1, y.1, modifier, exported, using, imported, global, typed, x.8, y.8)
+
+abbrev Advance : Parser → Parser → Type 0
+Advance a b = Step a 2 × Skip a b
+
+abbrev Stop : Parser → Type 0
+Stop a = (n : ℕ) × Step a n × ¬ (n ≡ 2)
+
+unfoldable pub Decision : Parser → Bool → Type 0
+Decision a answer = (p : Parser) × max.Path Advance Stop p (record a { nodes = [] }) ×
+    (n : ℕ) × Step p n × ¬ (n ≡ 2) × ((answer ≡ true) ↔ (n ≡ 1))
+
+rewind : {a p b : Parser} → DeclPrefix a p → max.Path Advance Stop b p →
+    max.Path Advance Stop b (record a { nodes = [] })
+rewind decl-start tail = tail
+rewind (decl-next {p} pre d move) tail = rewind pre (max.more (step {a = p} d, move) tail)
+
+pub trace : {a : Parser} {x : Bool} → Declaration a x → Decision a x
+unfolding Decision
+trace (decl-end {p} {n} pre d h eq) =
+    let s = step {a = p} d in
+    (p, rewind pre (max.done (n, s, h)), n, s, h, eq)
+
+pub deterministic : {a : Parser} {x y : Bool} → Decision a x → Decision a y → x ≡ y
+unfolding Decision
+deterministic l r =
+    let eq = max.unique {step = Advance} {halt = Stop}
+        (λ i j k d h. skip {a = i} d.1 h.1)
+        (λ i j halt d. halt.2 (unique {a = i} halt.1 d.0)) l.1 r.1 in
+    let end = unique {a = l.0} {m = r.2} l.3 (rw eq r.3) in
+    grind only (end, l.5, r.5)
+
+abbrev pub Exact : Parser → Bool → Type 0
+Exact a x = (y : Bool) → (Decision a y ↔ (x ≡ y))
+
+pub result : {a : Parser} {x : Bool} → Declaration a x → Exact a x
+result {a} d y = (deterministic {a = a} (trace d), λ eq. rw eq at (trace d))

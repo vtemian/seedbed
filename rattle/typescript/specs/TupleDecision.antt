@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, inl, inr, refl, ◌↔◌, ◌+◌, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.Movement use nth
+from Rattle.seedbed_typescript.specs.TupleRules 0 use TupleLabel
+from Rattle.seedbed_typescript.specs.TupleValueDriver 0 use label
+from Rattle.seedbed_typescript.specs.ArgumentsAt 0 use bit
+use Rattle.seedbed_typescript.specs.MovementDriver as driver
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub offset : Parser → ℕ
+offset p = cond (eqb p.token.kind ts.tuple_dots) 1 0
+
+abbrev pub Decision : Parser → Bool → Type 0
+Decision p answer =
+    let i = offset p in
+    (k n h : ℕ) → Nth p i k → Nth p (i + 1) n → Nth p (i + 2) h →
+        ((answer ≡ true) ↔ ts.TupleLabel k n h)
+
+pub forward : {p : Parser} {answer : Bool} → TupleLabel p answer → Decision p answer
+forward {p} d k n h name next last =
+    let first = nth {p = p} d.1 name in
+    let cases : (d.0 < 80) ⊎ (80 ≤ d.0) = grind in
+    elim cases [
+      | inl short ↦ grind only (first, short, d.2 short)
+      | inr word ↦
+          let token = d.3 word in
+          let second = nth {p = p} token.1 next in
+          let opt : (token.0 ≡ 58) ⊎ ¬ (token.0 ≡ 58) = grind in
+          elim opt [
+            | inr plain ↦ grind only (first, word, second, plain, token.2 plain)
+            | inl question ↦
+                let tail = token.3 question in
+                grind only (first, word, second, question, nth {p = p} tail.1 last, tail.2)
+          ]
+    ]
+
+abbrev pub Selected : Parser → Type 0
+Selected p =
+    let i = offset p in
+    (k n h : ℕ) × Nth p i k × Nth p (i + 1) n × Nth p (i + 2) h × ts.TupleLabel k n h
+
+pub select : {p : Parser} {answer : Bool} → Decision p answer → ((answer ≡ true) ↔ Selected p)
+select {p} d =
+    let i = offset p in
+    let k = driver.nth p i in
+    let n = driver.nth p (i + 1) in
+    let h = driver.nth p (i + 2) in
+    (λ ok. (k.0, n.0, h.0, k.1, n.1, h.1, (d k.0 n.0 h.0 k.1 n.1 h.1).0 ok),
+     λ alt. (d alt.0 alt.1 alt.2 alt.3 alt.4 alt.5).1 alt.6)
+
+pub agreement : {p : Parser} {answer : Bool} → (TupleLabel p answer ↔ ((answer ≡ true) ↔ Selected p))
+agreement {p} {answer} =
+    (λ d. select {p = p} (forward {p = p} d), λ yes.
+        let d = label p in
+        let same : d.0 ≡ answer = bit (select {p = p} (forward {p = p} d.1)) yes in
+        rw (← same) d.1)

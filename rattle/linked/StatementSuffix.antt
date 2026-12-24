@@ -1,0 +1,178 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.SimpleTotal use parse_assert_stmt-eq_def
+from ml.Proofs.Parser.TotalA use raise_with_exception-eq_def
+from ml.Proofs.Parser.TotalB use parse-raise_stmt-eq_def
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart023 use assert_message, parse-raise_stmt
+from ml.SeedbedPython.FunsPart024 use raise_with_exception, parse_assert_stmt, raise_cause
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep, Finish, match_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Act, Post, Good, Outcome, on_hit, wrap
+from Rattle.seedbed_python.specs.EdgeRules use raise_cause-plan, assert_message-plan
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, alt, depth, prove
+from Rattle.seedbed_python.specs.LambdaExpr use parts
+from Rattle.seedbed_python.specs.NamedExpr use Expr
+from Rattle.seedbed_python.specs.OptionalNode use Kind, Done, complete, resume
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Steps use Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Option, Some, None, Ok, Err, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+abbrev Pair : Type 0
+Pair = (k : Word → Maybe Word → model.NodeKind) × (make : Id → Option Id → rt.tree-NodeKind) ×
+    ((x : Word) (y : Maybe Word) → make (project.tree-NodeId x) (project.optional project.tree-NodeId y) ≡
+        project.tree-NodeKind (k x y))
+
+abbrev exception : Pair
+exception = (λ x y. model.NodeKind-Stmt-con (model.Stmt-raise-con (some x) y),
+    λ x y. rt.tree-NodeKind.Stmt (rt.tree-Stmt.Raise (Some x) y), λ x y. refl)
+
+abbrev assertion : Pair
+assertion = (λ x y. model.NodeKind-Stmt-con (model.Stmt-assert-con x y),
+    λ x y. rt.tree-NodeKind.Stmt (rt.tree-Stmt.Assert x y), λ x y. refl)
+
+mod _ (t : model.TokenKind) (k : Pair) (f : Rule) (P : Domain) where
+  abbrev kind : Word → Kind
+  kind x = (k.0 x, k.1 (project.tree-NodeId x), k.2 x)
+
+  abbrev act : Bytes → Count → Count → Act
+  act src p b s h = attempt match_code match_code (resume (kind h.value) p h.end) (f src s h.end b)
+
+  abbrev raw : Rule
+  raw src s p b = read s p t (λ q. wrap parse-expression (act src p b) src s q b)
+
+  abbrev Need : Domain
+  Need xs old i d = Has old.tokens i (project.token-TokenKind t) →
+      Expr xs old (i + 1) d × ((mid : Parser) (h : Hit) →
+          Exact parse-expression xs old mid (i + 1) d (Ok (Some h)) → P xs mid h.end d)
+
+  abbrev Tail : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+  Tail xs new i d r mid z = (last : Parser) × (v : NativeStep) ×
+      Claim word_code project.tree-NodeId f P xs mid last z.end d v ×
+      (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ last)) ⊎
+       ((m : Option Hit) × (v ≡ Ok m) × (a : Option Id × ℕ) × (a ≡ parts z.end m) ×
+           Finish last new (k.1 z.value a.0) i a.1 r))
+
+  abbrev Ready : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+  Ready xs new i d r mid z = Tail xs new i d r mid z × P xs mid z.end d
+
+  good : (src : Bytes) (p b : Count) (new : Parser) (r : NativeStep) →
+      Good (act src p b) (Ready (source src) new (count p) (count b) r) new r
+  good src p b new r mid s h same ready =
+      let a = ready.0 in
+      let done = Done (kind h.value) a.0 new (count p) (count h.end) r in
+      let pass = Passed done r new a.0 in
+      let ok : pass a.1 = elim a.3 [
+        | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+        | inr found ↦ subst pass (sym found.1) (found.2, found.3, found.4)
+      ] in
+      chain match_code match_code (resume (kind h.value) p h.end) hit hit a.0 new r done
+          (f src s h.end b) a.1 (a.2 ready.1 src s h.end b refl same refl refl) ok
+          (complete (kind h.value) a.0 new (count p) (count h.end) r p h.end refl refl)
+
+  abbrev Called : Evidence
+  Called xs old new i d r = (mid : Parser) × (v : NativeStep) ×
+      Claim word_code project.tree-NodeId parse-expression Expr xs old mid (i + 1) d v ×
+      Outcome (Tail xs new i d r) mid new r v
+
+  abbrev Branch : Evidence
+  Branch xs old new i d r = Cases old new i (project.token-TokenKind t) r (Called xs old new i d r)
+
+  pub run : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Branch xs old new i d r → Claim word_code project.tree-NodeId raw Need xs old new i d r
+  run xs old new i d r h ready src s p b bytes same pos budget =
+      scan old new i (project.token-TokenKind t) r
+          (Has old.tokens i (project.token-TokenKind t) × Called xs old new i d r)
+          (elim h [ | inl a ↦ inl (a.0, a) | inr a ↦ inr a ])
+          s p t (λ q. wrap parse-expression (act src p b) src s q b) same pos refl (λ child q start.
+            let a = child.1 in
+            let need = ready child.0 in
+            let left = a.2 need.0 in
+            let next : Outcome (Ready xs new i d r) a.0 new r a.1 = elim a.3 [
+              | inl bad ↦ inl bad
+              | inr ok ↦ inr (elim ok [
+                  | inl missed ↦ inl missed
+                  | inr found ↦ inr (found.0, found.1, (found.2,
+                      need.1 a.0 found.0 (subst (Exact parse-expression xs old a.0 (i + 1) d) found.1 left)))
+                ])
+            ] in
+            let extra = coe 0 1 (j. Outcome (Ready (bytes j) new (pos j) (budget j) r) a.0 new r a.1) next in
+            on_hit (act src p b) (Ready (source src) new (count p) (count b) r)
+                a.0 new r a.1 (parse-expression src s q b) (left src s q b bytes same start budget)
+                extra (good src p b new r))
+
+  abbrev paired : Node
+  paired = (raw, Need, Branch, run)
+
+abbrev raised : Node
+raised = paired model.TokenKind-kw_raise-con exception raise_cause raise_cause-plan.1
+
+abbrev pub checked : Node
+checked = depth word_code project.tree-NodeId
+    (paired model.TokenKind-kw_assert-con assertion assert_message assert_message-plan.1)
+
+abbrev simple : Rule
+simple src s p b = read s p model.TokenKind-kw_raise-con
+    (finish s (model.NodeKind-Stmt-con (model.Stmt-raise-con none none)) p)
+
+abbrev Bare : Evidence
+Bare xs old new i d r = Cases old new i rt.KwRaise r
+    (Finish old new (rt.tree-NodeKind.Stmt (rt.tree-Stmt.Raise None None)) i (i + 1) r)
+
+pub bare_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Bare xs old new i d r → Claim word_code project.tree-NodeId simple (λ _ _ _ _. Unit {0}) xs old new i d r
+unfolding Finish
+bare_model xs old new i d r h _ src s p b bytes same pos budget =
+    let k = model.NodeKind-Stmt-con (model.Stmt-raise-con none none) in
+    scan old new i rt.KwRaise r (Finish old new (project.tree-NodeKind k) i (i + 1) r) h
+        s p model.TokenKind-kw_raise-con (finish s k p) same pos refl
+        (λ a e end. a s k p e same refl pos end)
+
+abbrev pub retry : Node
+retry = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId raise_with_exception raised.1
+    (simple, λ _ _ _ _. Unit {0}, Bare, bare_model))
+
+abbrev pub Exception : Evidence
+Exception = Claim word_code project.tree-NodeId raise_with_exception raised.1
+
+pub raise_with_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    raised.2 xs old new i d r → Exception xs old new i d r
+raise_with_model = prove word_code project.tree-NodeId raise_with_exception raised
+    (λ j src s p b. raise_with_exception-eq_def src s p b j)
+
+abbrev pub Raise : Evidence
+Raise = Claim word_code project.tree-NodeId parse-raise_stmt retry.1
+
+pub raise_stmt_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    retry.2 xs old new i d r → Raise xs old new i d r
+raise_stmt_model = prove word_code project.tree-NodeId parse-raise_stmt retry
+    (λ j src s p b. parse-raise_stmt-eq_def src s p b j)
+
+abbrev pub Assert : Evidence
+Assert = Claim word_code project.tree-NodeId parse_assert_stmt checked.1
+
+pub assert_stmt_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    checked.2 xs old new i d r → Assert xs old new i d r
+assert_stmt_model = prove word_code project.tree-NodeId parse_assert_stmt checked
+    (λ j src s p b. parse_assert_stmt-eq_def src s p b j)

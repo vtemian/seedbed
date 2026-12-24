@@ -1,0 +1,122 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod EnumProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, mark, close, issue
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.EnumRules cap use
+    Enum, EnumPrefix, EnumSeparator, EnumStop, EnumStart, enumBody, restoreEnum
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, EnumPrefixCalls, EnumCalls, property-name, initialize
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.LoopProof use Action, Same, Loop
+use Rattle.seedbed_typescript.specs.EnumRules cap as forms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.LoopProof as loops
+
+separator : (y : Parser) {b c : Parser} → EnumSeparator y b → EnumSeparator y c → b ≡ c
+separator y (inl l) (inl u) = move.skip {a = y} l.1 u.1
+separator _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+separator _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+separator _ (inr l) (inr u) = grind only (l.1, u.1)
+
+abbrev After : Clause
+After _ y b r =
+    (EnumSeparator y b × r ≡ Ok tt) ⊎
+    (¬ (EnumStop y) × ¬ (y.token.kind ≡ 28) × b ≡ y × r ≡ Err (issue y.token 1357))
+
+after : Agrees After
+after y _ _ _ _ (inl l) (inl u) = (separator y l.0 u.0, grind only (l.1, u.1))
+after _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0, u.1))
+after _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, l.1, u.0))
+after _ _ _ _ _ (inr l) (inr u) = grind only (l.2, l.3, u.2, u.3)
+
+shift : (mode : Bool) {y z b : Parser} {r : Step} → y ≡ z → After mode y b r → After mode z b r
+shift _ eq d = rw (← eq) d
+
+abbrev Sep : Parser → Clause
+Sep p mode x = After mode (close (mark p) 307 x)
+
+abbrev Item : Clause
+Item mode p = Then (Call property-name) (Then (Call initialize) (Sep p)) mode p
+
+item : Agrees Item
+item p = bind {f = Call property-name} {g = Then (Call initialize) (Sep p)} (λ _ _ c _ s l u. l c s u)
+    (bind {f = Call initialize} {g = Sep p} (λ _ _ c _ s l u. l c s u)
+        (λ x. after (close (mark p) 307 x))) p
+
+abbrev End : Mark → Parser → Clause
+End m a _ p b r = (q : Parser) × Expect 20 (restoreEnum a p) q r ×
+    b ≡ elim r [ | Ok _ ↦ close m 267 q | Err _ ↦ q ]
+
+end : (m : Mark) (a : Parser) → Agrees (End m a)
+end _ a p _ _ r s l u = grind only (terminal.expect 20 (restoreEnum a p) l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev lift : Bool → Step → Continue
+lift flag (Ok _) = Ok flag
+lift _ (Err e) = Err e
+
+abbrev Member : Mark → Parser → Action
+Member m a mode p b r =
+    (EnumStop p × (t : Step) × End m a mode p b t × r ≡ lift false t) ⊎
+    (¬ (EnumStop p) × ¬ (EnumStart p) × b ≡ p × r ≡ Err (issue p.token 1132)) ⊎
+    (EnumStart p × (t : Step) × Item mode p b t × r ≡ lift true t)
+
+member : (m : Mark) (a : Parser) → Same (Member m a)
+member m a p b c _ _ (inl l) (inl u) = grind only (end m a p b c l.1 u.1 l.2 u.2, l.3, u.3)
+member _ _ _ _ _ _ _ (inl l) (inr (inl u)) = absurd (u.0 l.0)
+member _ _ _ _ _ _ _ (inl l) (inr (inr u)) = absurd (grind only (l.0, u.0))
+member _ _ _ _ _ _ _ (inr (inl l)) (inl u) = absurd (l.0 u.0)
+member _ _ _ _ _ _ _ (inr (inr l)) (inl u) = absurd (grind only (l.0, u.0))
+member _ _ _ _ _ _ _ (inr (inl l)) (inr (inl u)) = grind only (l.2, l.3, u.2, u.3)
+member _ _ _ _ _ _ _ (inr (inl l)) (inr (inr u)) = absurd (l.1 u.0)
+member _ _ _ _ _ _ _ (inr (inr l)) (inr (inl u)) = absurd (u.1 l.0)
+member _ _ p b c _ _ (inr (inr l)) (inr (inr u)) = grind only (item p b c l.1 u.1 l.2 u.2, l.3, u.3)
+
+abbrev Name : Clause
+Name _ = ContextIdentifier
+
+abbrev Members : Mark → Parser → Clause
+Members m a mode x = Loop (Member m a) mode (enumBody x)
+
+abbrev pub Plan : Mark → Clause
+Plan m mode a = Then (Token 94) (Then Name (Then (Token 19) (Members m a))) mode a
+
+pub agree : (m : Mark) → Agrees (Plan m)
+agree m a = bind {f = Token 94} {g = Then Name (Then (Token 19) (Members m a))} (token 94)
+    (bind {f = Name} {g = Then (Token 19) (Members m a)} terminal.context
+        (bind {f = Token 19} {g = Members m a} (token 19)
+            (λ x. loops.agree {action = Member m a} (member m a) (enumBody x)))) a
+
+prefix : (mode : Bool) {m : Mark} {a p b : Parser} {r : Step} →
+    (d : EnumPrefix a p) → ((g : Goal) → Need (EnumPrefixCalls d) g → Evidence mode g) →
+    Loop (Member m a) mode p b r → Plan m mode a b r
+prefix _ (forms.enum-open h k eq) _ tail = next h.1 (next h.2 (next k (rw (← eq) tail)))
+prefix mode (forms.enum-next pre d sep lt) sub tail =
+    prefix mode pre (λ g h. sub g (inl h))
+        (loops.next (inr (inr (d.0.0, Ok tt, next (sub _ (inr (inl refl)))
+            (next (sub _ (inr (inr refl))) (shift mode d.2 (inl (sep, refl)))), refl))) lt tail)
+
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} →
+    (d : Enum m a b r) → ((g : Goal) → Need (EnumCalls d) g → Evidence mode g) → Plan m mode a b r
+plan _ (forms.enum-keyword d) _ = stop d
+plan _ (forms.enum-name h d) _ = next h (stop d)
+plan _ (forms.enum-left h d) _ = next h.1 (next h.2 (stop d))
+plan mode (forms.enum-start pre n k e) sub =
+    prefix mode pre sub (loops.fail (inr (inl (n, k, e.0, grind only (e.1)))))
+plan mode (forms.enum-key {e = e} pre h _) sub =
+    prefix mode pre (λ g x. sub g (inl x)) (loops.fail (inr (inr (h, Err e, stop (sub _ (inr refl)), refl))))
+plan mode (forms.enum-value {e = e} pre h _) sub =
+    prefix mode pre (λ g x. sub g (inl x)) (loops.fail (inr (inr (h.0, Err e,
+        next (sub _ (inr (inl refl))) (stop (sub _ (inr (inr refl)))), refl))))
+plan mode (forms.enum-comma {e = e} pre d n k eq) sub =
+    prefix mode pre (λ g x. sub g (inl x)) (loops.fail (inr (inr (d.0.0, Err e,
+        next (sub _ (inr (inl refl))) (next (sub _ (inr (inr refl)))
+            (shift mode d.2 (inr (n, k, refl, grind only (eq))))), refl))))
+plan mode (forms.enum-stalled pre d sep le e) sub =
+    prefix mode pre (λ g x. sub g (inl x)) (loops.stuck (inr (inr (d.0.0, Ok tt,
+        next (sub _ (inr (inl refl))) (next (sub _ (inr (inr refl))) (shift mode d.2 (inl (sep, refl)))), refl))) le e)
+plan mode (forms.enum-end {q = q} {r = Ok _} pre n d eq) sub =
+    prefix mode pre sub (loops.done (inl (n, Ok tt, (q, d, eq), refl)))
+plan mode (forms.enum-end {q = q} {r = Err e} pre n d eq) sub =
+    prefix mode pre sub (loops.fail (inl (n, Err e, (q, d, eq), refl)))

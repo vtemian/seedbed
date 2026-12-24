@@ -1,0 +1,1 @@
+ /*🍐*/ declare interface 𐐀<T> extends A /*🍐*/ <T>, B { [k:string]:T }

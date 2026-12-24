@@ -1,0 +1,94 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-Result as Computation
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.KvBase use PairFnT
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Series use matches, view
+from Rattle.seedbed_python.specs.Steps use Run, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Result, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Step : Type 0 → Type 0
+Step Y = Result (Option (rt.parser-Hit Y)) rt.error-ParseError
+
+mod _ {B Y C Z : Type 0} (b : Coded B) (v : B → Y) (c : Coded C) (u : C → Z)
+    (empty : C) (nil : Z) (zero : nil ≡ u empty) (lift : B → C) (wrap : Y → Z)
+    (embed : (x : B) → wrap (v x) ≡ u (lift x)) where
+  abbrev pair : Coded (C × Count)
+  pair = Prod-coded C ⦃cα = c⦄ Count ⦃cβ = index_code⦄
+
+  abbrev fields : C × Count → Z × ℕ
+  fields x = (u x.0, count x.1)
+
+  abbrev parts : ℕ → Option (rt.parser-Hit Y) → Z × ℕ
+  parts i None = (nil, i)
+  parts i (Some h) = (wrap h.value, h.end)
+
+  abbrev split : Count → Maybe (model.seedbed_python-parser-Hit B) → Computation (C × Count) ⦃cα = pair⦄
+  split p x = elim x [
+    | none ↦ returned ⦃cα = pair⦄ (empty, p)
+    | some z ↦ returned ⦃cα = pair⦄ (lift z.value, z.end)
+  ]
+
+  pub split_model : (p : Count) (x : Maybe (model.seedbed_python-parser-Hit B)) (i : ℕ) → i ≡ count p →
+      Returns pair fields (split p x) (parts i (view v x))
+  split_model p none i pos = ((empty, p), refl, λ j. (zero j, pos j))
+  split_model p (some z) i pos = ((lift z.value, z.end), refl, λ j. (embed z.value j, count z.end))
+
+  mod _ {A X : Type 0} (a : Coded A) (f : A → X) (g : Plan b v) (k : C → Plan a f) where
+    abbrev resume : Bytes → Count → Count → Maybe (model.seedbed_python-parser-Hit B) → model.Parser → Run (matches a)
+    resume src p d x s = bind ⦃cα = pair⦄ ⦃cβ = state_code (code (matches a))⦄ (split p x)
+        (λ z. (k z.0).0 src s z.1 d)
+
+    abbrev read : PairFnT A ⦃cT = a⦄
+    read src s p d = attempt (matches b) (matches a) (resume src p d) (g.0 src s p d)
+
+    abbrev Need : Domain
+    Need xs old i d = g.1 xs old i d × ((mid : Parser) (x : Option (rt.parser-Hit Y)) →
+        Model b v g.0 xs old mid i d (Ok x) → (z : C) → (parts i x).0 ≡ u z → (k z).1 xs mid (parts i x).1 d)
+
+    mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step X) where
+      abbrev End : Parser → Option (rt.parser-Hit Y) → Type 0
+      End mid x = (y : Z) × (j : ℕ) × ((y, j) ≡ parts i x) ×
+          ((z : C) → y ≡ u z → (k z).2 xs mid new j d r)
+
+      abbrev Calls : Type 0
+      Calls = (mid : Parser) × (w : Step Y) × g.2 xs old mid i d w ×
+          (((e : rt.error-ParseError) × (w ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+           ((x : Option (rt.parser-Hit Y)) × (w ≡ Ok x) × End mid x))
+
+      pub read_model : Calls → Claim a f read Need xs old new i d r
+      read_model h ready src s p n bytes same pos budget =
+          let first = g.3 xs old h.0 i d h.1 h.2 ready.0 in
+          let Q = λ (x : Option (rt.parser-Hit Y)). End h.0 x × Model b v g.0 xs old h.0 i d (Ok x) in
+          let pass = Passed Q r new h.0 in
+          let ok : pass h.1 = elim h.3 [
+            | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+            | inr z ↦ subst pass (sym z.1) (z.2, subst (Model b v g.0 xs old h.0 i d) z.1 first)
+          ] in
+          chain (matches b) (matches a) (resume src p n) (view v) (view f) h.0 new r Q (g.0 src s p n)
+              h.1 (first src s p n bytes same pos budget) ok (λ x t at proof.
+                let y = proof.0 in
+                with_value pair fields (matches a) (view f) _ _ (parts i (view v x)) r new
+                    (split_model p x i pos) (λ z eq.
+                      let path = y.2 ∙ eq in
+                      let need = ready.1 h.0 (view v x) proof.1 z.0 (λ j. (eq j).0) in
+                      (k z.0).3 xs h.0 new y.1 d r (y.3 z.0 (λ j. (path j).0))
+                          (subst (λ j. (k z.0).1 xs h.0 j d) (λ j. (sym y.2 j).1) need)
+                          src t z.1 n bytes at (λ j. (path j).1) budget))
+
+    abbrev pub optional : Plan a f
+    optional = (read, Need, Calls, read_model)

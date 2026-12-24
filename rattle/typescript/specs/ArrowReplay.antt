@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Result, Option, Ok, Err, ◌≤◌, ◌≡◌, refl
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Need, arrow-probe, arrow-signature
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard
+from Rattle.seedbed_typescript.specs.ArrowRules use Signature, generic-error, parameter-error, returned,
+    Attempt, Probe, absent, newline, excluded, rejected, exhausted, rollback, missing, provisional, commit,
+    ArrowSignatureCalls, AttemptCalls, ArrowProbeCalls
+from Rattle.seedbed_typescript.specs.GenericReplay use generics
+from Rattle.seedbed_typescript.specs.ParameterListReplay use list
+from Rattle.seedbed_typescript.specs.AnnotationReplay use lift as annotation
+from Rattle.seedbed_typescript.specs.HeaderReplay use calls
+from Rattle.seedbed_typescript.specs.HeaderRules use local-params, local-result
+
+signature : {lo hi : ℕ} {async : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Signature lo async a b r) →
+    (u : Signature hi async a b r) × Carries (ArrowSignatureCalls lo d) (ArrowSignatureCalls hi u)
+signature h clear (generic-error d) = (generic-error (generics h clear d), same clear)
+signature h clear (parameter-error pre d) =
+    (parameter-error (generics h tt pre) (list h clear d).0, join (same tt) (same clear))
+signature {lo} {hi} {async} {a} h clear (returned {p} {q} pre args ret) =
+    (returned (generics h tt pre) (list h tt args).0 (annotation {mode = true} {returned = true} h ret clear).0,
+        calls {lo = lo} {hi = hi} {q = local-params lo async a p} {restored = local-result lo a q} clear)
+
+pub header : {lo hi : ℕ} {async : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (arrow-signature async a b r)
+        (λ (d : Signature lo async a b r). Need (ArrowSignatureCalls lo d))
+        (λ (d : Signature hi async a b r). Need (ArrowSignatureCalls hi d))
+header h d clear = let x = signature h clear d in (x.0, read x.1)
+
+ordinary : (r : Step) → ((e : Diagnostic) → r ≡ Err e → ¬ (e.code ≡ 2321)) → Clear r
+ordinary (Ok _) _ = tt
+ordinary (Err e) h = h e refl
+
+attempt : {lo hi : ℕ} {a x : Parser} {async sure ok : Bool} →
+    lo ≤ hi → (d : Attempt lo a x async sure ok) →
+    (u : Attempt hi a x async sure ok) × Carries (AttemptCalls lo d) (AttemptCalls hi u)
+attempt h d =
+    ((d.0, d.1, d.2, d.3, (λ c. let v = d.4 c in
+        (v.0, (signature h (ordinary v.0 (λ e eq. (v.3 e eq).1)) v.1).0, v.2, v.3)), d.5),
+        guard (λ c. let v = d.4 c in same (ordinary v.0 (λ e eq. (v.3 e eq).1))))
+
+pub probe : {lo hi : ℕ} {a b : Parser} {r : Result (Option ArrowHead) Diagnostic} →
+    lo ≤ hi → Clear r → (d : Probe lo a b r) →
+    (u : Probe hi a b r) × Carries (ArrowProbeCalls lo d) (ArrowProbeCalls hi u)
+probe _ _ (absent test) = (absent test, none)
+probe _ _ (newline pre test) = (newline pre test, none)
+probe _ _ (excluded pre line weak blocked) = (excluded pre line weak blocked, none)
+probe h clear (rejected pre line sure d) =
+    (rejected pre line sure (signature h clear d).0, same clear)
+probe _ clear (exhausted _ _ _ _ _ _ code) = absurd (clear code)
+probe h _ (rollback d guess stop) =
+    let moved = attempt h d in (rollback moved.0 guess stop, moved.1)
+probe h _ (missing d test sure err) =
+    let moved = attempt h d in (missing moved.0 test sure err, moved.1)
+probe h _ (provisional d hold) =
+    let moved = attempt h d in (provisional moved.0 hold, moved.1)
+probe h _ (commit d test arrow) =
+    let moved = attempt h d in (commit moved.0 test arrow, moved.1)
+
+pub look : {lo hi : ℕ} {a b : Parser} {r : Result (Option ArrowHead) Diagnostic} → lo ≤ hi →
+    Lift (arrow-probe a b r)
+        (λ (d : Probe lo a b r). Need (ArrowProbeCalls lo d))
+        (λ (d : Probe hi a b r). Need (ArrowProbeCalls hi d))
+look h d clear = let x = probe h clear d in (x.0, read x.1)

@@ -1,0 +1,29 @@
+#![dialect(Rust)]
+
+mod mode;
+
+use mode::Mode;
+use std::env;
+use std::fs;
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let Some(path) = env::args().nth(1) else {
+        return ExitCode::from(2);
+    };
+    let Ok(source) = fs::read(&path) else {
+        return ExitCode::from(2);
+    };
+    match Mode::from_path(&path).run(&source, true) {
+        Ok(nodes) => {
+            for node in nodes {
+                println!("{} {} {} {}", node.kind, node.start, node.end, node.first);
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            println!("error {} {}", e.code, e.offset);
+            ExitCode::FAILURE
+        }
+    }
+}

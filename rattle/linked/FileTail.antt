@@ -1,0 +1,89 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref, Vec-new, Vec-new-proof_1,
+    Vec-val, Vec-from_val, Vec-property
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.SliceDef use Slice-from_val
+from ml.Init.Prelude use List-nil-con
+from ml.Proofs.Parser.ListFile use file_tail
+from ml.SeedbedPython.FunsPart001 use add-list, closed-07836c1086ad as one, seedbed_python-parser-action-finish as finish
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, step_code, NativeStep, Finish, follow
+from Rattle.seedbed_python.specs.Arena use word_code, vector
+from Rattle.seedbed_python.specs.Items use slice
+from Rattle.seedbed_python.specs.ListActions use Model-add_list
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Result, List, Option
+from std.List use []
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Nodes : Type 0
+Nodes = List rt.tree-NodeId
+
+abbrev NativeList : Type 0
+NativeList = Result rt.tree-NodeList rt.error-ParseError
+
+abbrev node : rt.tree-NodeList → rt.tree-NodeList → rt.tree-NodeKind
+node body ignores = rt.tree-NodeKind.Mod (rt.tree-Mod.Module body ignores)
+
+abbrev Ignore : rt.parser-Parser → rt.parser-Parser → ℕ → ℕ → NativeStep → rt.tree-NodeList → Type 0
+Ignore mid new pos end out body =
+    (last : rt.parser-Parser) × (r : NativeList) × Model-add_list mid last [] r ×
+        Passed (λ ignores. Finish last new (node body ignores) pos end out) out new last r
+
+abbrev pub Calls : rt.parser-Parser → rt.parser-Parser → Nodes → ℕ → ℕ → NativeStep → Type 0
+Calls old new items pos end out =
+    (mid : rt.parser-Parser) × (r : NativeList) × Model-add_list old mid items r ×
+        Passed (Ignore mid new pos end out) out new mid r
+
+abbrev pub empty : Vec Word
+empty = Vec-new Word ⦃cα = word_code⦄
+
+abbrev pub values : Vec Word → Nodes
+values = vector word_code project.tree-NodeId
+
+pub empty_eq : [] ≡ values empty
+empty_eq = sym (ap (project.many project.tree-NodeId) (Vec-from_val Word word_code List-nil-con (Vec-new-proof_1 Word)))
+
+pub deref : (v : Vec Word) → values v ≡ slice word_code project.tree-NodeId (Vec-deref ⦃cT = word_code⦄ v)
+deref v = sym (ap (project.many project.tree-NodeId)
+    (Slice-from_val Word word_code (Vec-val ⦃cα = word_code⦄ v) (Vec-property Word word_code v)))
+
+abbrev complete_file : Count → Count → model.NodeList → model.NodeList → model.Parser → Run match_code
+complete_file p e body ignores s = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} e one)
+    (finish s (model.NodeKind-Mod-con (model.Mod-module-con body ignores)) p)
+
+abbrev add_ignores : Count → Count → model.NodeList → model.Parser → Run match_code
+add_ignores p e body s = attempt model.NodeList-coded match_code (complete_file p e body)
+    (add-list s (Vec-deref ⦃cT = word_code⦄ empty))
+
+abbrev pub hit : Match → Option (rt.parser-Hit rt.tree-NodeId)
+hit = project.optional (project.parser-Hit project.tree-NodeId)
+
+pub tail : (old new : rt.parser-Parser) (items : Nodes) (pos end : ℕ) (out : NativeStep) →
+    Calls old new items pos (end + 1) out → Has old.tokens end rt.token-TokenKind.EndOfFile →
+    (s : model.Parser) (v : Vec Word) (p e : Count) → old ≡ project.parser-Parser s → items ≡ values v →
+    pos ≡ count p → end ≡ count e → Agrees match_code hit (file_tail s v p e) out new
+unfolding Add Finish
+tail old new items pos end out calls eof s v p e same xs i j =
+    let step = consume s e model.TokenKind-end_of_file-con
+        (subst (λ P. P) (λ t. Has (same t).tokens (j t) rt.token-TokenKind.EndOfFile) eof) in
+    let a = calls.2 s (Vec-deref ⦃cT = word_code⦄ v) same (xs ∙ deref v) in
+    chain model.NodeList-coded match_code (add_ignores p e) project.tree-NodeList hit
+        calls.0 new out (Ignore calls.0 new pos (end + 1) out) _ calls.1 a calls.3 (λ body u first ignores.
+          let b = ignores.2 u (Vec-deref ⦃cT = word_code⦄ empty) first (empty_eq ∙ deref empty) in
+          chain model.NodeList-coded match_code (complete_file p e body) project.tree-NodeList hit
+              ignores.0 new out (λ x. Finish ignores.0 new (node (project.tree-NodeList body) x) pos (end + 1) out)
+              _ ignores.1 b ignores.3 (λ other w second done.
+                let k = model.NodeKind-Mod-con (model.Mod-module-con body other) in
+                let z = done w k p step.0 second refl i (ap (λ n. n + 1) j ∙ step.2) in
+                (z.0, follow index_code (state_code step_code) _ step.0 _ z.0 step.1 z.1, z.2)))

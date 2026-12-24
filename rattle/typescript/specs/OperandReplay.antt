@@ -1,0 +1,69 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, inl, inr, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, same, join, guard
+from Rattle.seedbed_typescript.specs.AtomicReplay use atomic, bang
+from Rattle.seedbed_typescript.specs.EntryReplay use body
+from Rattle.seedbed_typescript.specs.TypeFormReplay use index
+from Rattle.seedbed_typescript.specs.OperandRules use InferBound, unbounded, failed-bound, constraint, ambiguous, Infer,
+    infer-name, infer-constraint, infer-finish, atom, Postfix, atom-type, suffix-type, OperandParse, operator-limit,
+    operator-error, operator-type, inferred, base-error, suffix-error, suffix-stalled, suffix-end, BaseSyntax, BasicCalls,
+    PostfixTypeCalls, ConstraintCalls, InferCalls, OperandTypeCalls
+
+pub bound : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : InferBound lo mode a b r) →
+    (u : InferBound hi mode a b r) × Carries (ConstraintCalls lo d) (ConstraintCalls hi u)
+bound _ _ (unbounded test end) = (unbounded test end, none)
+bound h clear (failed-bound {p} {b} test skip d) =
+    (failed-bound test skip (body {conditional = false} {a = p} {b = b} h clear d), same clear)
+bound h _ (constraint {p} {b} test skip d stop) =
+    (constraint test skip (body {conditional = false} {a = p} {b = b} h tt d) stop, same tt)
+bound h _ (ambiguous {p} {x} test skip d mode question rewind) =
+    (ambiguous {x = x} test skip (body {conditional = false} {a = p} {b = x} h tt d) mode question rewind, same tt)
+
+pub infer : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Infer lo mode a b r) →
+    (u : Infer hi mode a b r) × Carries (InferCalls lo d) (InferCalls hi u)
+infer _ _ (infer-name test skip err) = (infer-name test skip err, none)
+infer h clear (infer-constraint test skip name err) =
+    let moved = bound h clear err in (infer-constraint test skip name moved.0, moved.1)
+infer h _ (infer-finish test skip name d end) =
+    let moved = bound h tt d in (infer-finish test skip name moved.0 end, moved.1)
+
+pub basic : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : BaseSyntax lo atom a b r) →
+    (u : BaseSyntax hi atom a b r) × Carries (BasicCalls lo d) (BasicCalls hi u)
+basic h clear d =
+    let moved = atomic h clear d.0 in
+    ((moved.0, λ k. (bang h clear (d.1 k)).0), join moved.1 (guard (λ k. (bang h clear (d.1 k)).1)))
+
+postfix : {lo hi : ℕ} {a b : Parser} →
+    lo ≤ hi → (d : Postfix lo (BaseSyntax lo) a b) →
+    (u : Postfix hi (BaseSyntax hi) a b) × Carries (PostfixTypeCalls lo d) (PostfixTypeCalls hi u)
+postfix h (atom-type test d) = let moved = basic h tt d in (atom-type test moved.0, moved.1)
+postfix h (suffix-type pre (inl d) advance) =
+    let moved = postfix h pre in (suffix-type moved.0 (inl d) advance, moved.1)
+postfix h (suffix-type pre (inr d) advance) =
+    let moved = postfix h pre in let tail = index h tt d.1 in
+    (suffix-type moved.0 (inr (d.0, tail.0)) advance, join moved.1 tail.1)
+
+pub operand : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : OperandParse lo (BaseSyntax lo) mode a b r) →
+    (u : OperandParse hi (BaseSyntax hi) mode a b r) × Carries (OperandTypeCalls lo d) (OperandTypeCalls hi u)
+operand _ clear (operator-limit _ _ _ err) = absurd (clear (grind only (err)))
+operand h clear (operator-error test skip room d) =
+    let moved = operand h clear d in (operator-error test skip (grind only (h, room)) moved.0, moved.1)
+operand h _ (operator-type test skip room d depth end) =
+    let moved = operand h tt d in (operator-type test skip (grind only (h, room)) moved.0 depth end, moved.1)
+operand h clear (inferred d) = let moved = infer h clear d in (inferred moved.0, moved.1)
+operand h clear (base-error test d) = let moved = basic h clear d in (base-error test moved.0, moved.1)
+operand h clear (suffix-error pre test err) =
+    let moved = postfix h pre in let tail = index h clear err in
+    (suffix-error moved.0 test tail.0, join moved.1 tail.1)
+operand h _ (suffix-stalled pre (inl d) stuck err) =
+    let moved = postfix h pre in (suffix-stalled moved.0 (inl d) stuck err, moved.1)
+operand h _ (suffix-stalled pre (inr d) stuck err) =
+    let moved = postfix h pre in let tail = index h tt d.1 in
+    (suffix-stalled moved.0 (inr (d.0, tail.0)) stuck err, join moved.1 tail.1)
+operand h _ (suffix-end pre stop) = let moved = postfix h pre in (suffix-end moved.0 stop, moved.1)

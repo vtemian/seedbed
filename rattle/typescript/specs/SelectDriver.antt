@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, false, ◌≡◌
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.TokenProof use Tokens, forward
+from Rattle.seedbed_typescript.specs.LookProof use Select, Window, window, unique
+pub from Rattle.seedbed_typescript.specs.WindowDriver use choose, read
+from Rattle.seedbed_typescript.specs.FileRules use Parse
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.FileProof use Exact
+from Rattle.seedbed_typescript.specs.FileDriver use base
+
+abbrev pub First : List ℕ → List Token → Type 0
+First s ts =
+    (t : Token) × (newline : Bool) × Look s 0 t newline × Select s ts false t newline ×
+    ((u : Token) (flag : Bool) → Look s 0 u flag → t ≡ u × newline ≡ flag) ×
+    ((tsx : Bool) → (out : Output) × Exact (Parse 0) s tsx out)
+
+pub first : {s : List ℕ} {ts : List Token} → Tokens s ts → First s ts
+first {s} {ts} d =
+    let suffix : Window s 0 ts = (d.0, forward d.1, d.2) in
+    let head = read {ts = ts} suffix in
+    (head.0, head.1, head.2, (window {ts = ts} suffix).0 head.2,
+        λ _ _ other. unique head.2 other, λ tsx. base s tsx head.0 head.1 head.2)

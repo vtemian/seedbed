@@ -1,0 +1,127 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, refl, ◌<◌, ◌≤◌, ◌≡◌
+mod Switch (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, issue, mark, close
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced
+from Rattle.seedbed_typescript.specs.ConditionRules cap use More, InClause, CaseError, Finish
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, condition, seq, statement
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Rule, Property, Fixed, Linked
+from Rattle.seedbed_typescript.specs.DispatchAt cap use exclusive
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub data Phase : Type 0 where
+    outer : Phase
+    inner : Mark → ℕ → Phase
+
+abbrev pub goal : Mark → Phase → Parser → Parser → Goal
+goal g outer = links.cases g
+goal g (inner c k) = links.clause g c k
+
+pub data Pending : Type 0 where
+    start : Pending
+    brace : Pending
+    colon : Mark → Mark → ℕ → Pending
+    at : Mark → Phase → Pending
+    gate : ℕ → Mark → Phase → Pending
+    failed : Diagnostic → Pending
+
+abbrev pub after : Pending → Step → Pending
+after state (Ok _) = state
+after _ (Err e) = failed e
+
+abbrev pub Invoke : Bool → Rule → Property
+Invoke true = Fixed
+Invoke false = Linked
+
+abbrev resume : Parser → Parser → Step → Parser
+resume q x (Ok _) = record x { no_in = q.no_in }
+resume _ x (Err _) = x
+
+abbrev result : Mark → Parser → Step → Parser
+result g x (Ok _) = close g 270 x
+result _ x (Err _) = x
+
+pub data Tail (mode : Bool) (m : Mark) : Pending → Parser → Parser → Step → Type 0 where
+    fail : {e : Diagnostic} {p : Parser} → Tail mode m (failed e) p p (Err e)
+    stuck : {n : ℕ} {g : Mark} {f : Phase} {p : Parser} {e : Diagnostic} →
+        p.token.start ≤ n → e ≡ issue p.token 1128 → Tail mode m (gate n g f) p p (Err e)
+    go : {n : ℕ} {g : Mark} {f : Phase} {p b : Parser} {r : Step} →
+        n < p.token.start → Tail mode m (at g f) p b r → Tail mode m (gate n g f) p b r
+    test : {a x y b : Parser} {t r : Step} → Skip a x → Invoke mode condition x y t →
+        Tail mode m (after brace t) y b r → Tail mode m start a b r
+    begin : {g : Mark} {x p b : Parser} {t r : Step} → g ≡ mark x → Expect 19 x p t →
+        Tail mode m (after (at g outer) t) p b r → Tail mode m brace x b r
+    closed : {g : Mark} {p x b : Parser} {r : Step} → ¬ (More p) → Expect 20 p x r →
+        Finish m 256 (result g x r) b r → Tail mode m (at g outer) p b r
+    invalid : {g : Mark} {p : Parser} {e : Diagnostic} → InClause p → e ≡ issue p.token 1130 →
+        Tail mode m (at g outer) p p (Err e)
+    matched : {g : Mark} {p q x b : Parser} {t r : Step} → p.token.kind ≡ 84 → Skip p q →
+        Invoke mode (seq true) (record q { no_in = false }) x t →
+        Tail mode m (after (colon g (mark p) 297) t) (resume q x t) b r → Tail mode m (at g outer) p b r
+    otherwise : {g : Mark} {p q b : Parser} {r : Step} → p.token.kind ≡ 90 → Skip p q →
+        Tail mode m (colon g (mark p) 298) q b r → Tail mode m (at g outer) p b r
+    punct : {g c : Mark} {k : ℕ} {p q b : Parser} {t r : Step} → Expect 59 p q t →
+        Tail mode m (after (at g (inner c k)) t) q b r → Tail mode m (colon g c k) p b r
+    misplaced : {g c : Mark} {k : ℕ} {p : Parser} {e : Diagnostic} → InClause p → Misplaced p true →
+        e ≡ issue p.token (CaseError p.token.kind) → Tail mode m (at g (inner c k)) p p (Err e)
+    item : {g c : Mark} {k : ℕ} {p q b : Parser} {t r : Step} → InClause p → Misplaced p false →
+        Invoke mode (statement false) p q t →
+        Tail mode m (after (gate p.token.start g (inner c k)) t) q b r → Tail mode m (at g (inner c k)) p b r
+    leave : {g c : Mark} {k : ℕ} {p q b : Parser} {r : Step} → ¬ (InClause p) → q ≡ close c k p →
+        Tail mode m (gate c.start g outer) q b r → Tail mode m (at g (inner c k)) p b r
+
+abbrev pub Prefix : Bool → Mark → Phase → Parser → Parser → Type 0
+Prefix mode g f a p = (m : Mark) (b : Parser) (r : Step) →
+    Tail mode m (at g f) p b r → Tail mode m start a b r
+
+pub agree : {m : Mark} {i : Pending} {a b c : Parser} {r s : Step} →
+    Tail true m i a b r → Tail false m i a c s → b ≡ c × r ≡ s
+agree fail fail = (refl, refl)
+agree (stuck _ e) (stuck _ d) = grind only (e, d)
+agree (stuck le _) (go lt _) = absurd (grind only (lt, le))
+agree (go lt _) (stuck le _) = absurd (grind only (lt, le))
+agree (go _ l) (go _ u) = agree l u
+agree {a = a} {c = c} {s = s} (test l f x) (test {y = q} {t = t} u d y) =
+    let same = f q t (rw (move.skip {a = a} l u) d) in
+    agree {c = c} {s = s} x (rw (same.0, same.1) y)
+agree {a = a} {c = c} {s = s} (begin {g} {p = p} {t = t} l h x) (begin {g = j} {p = q} {t = v} u k y) =
+    let eq : g ≡ j = grind only (l, u) in
+    let same = terminal.expect 19 a p q t v h k in
+    agree {c = c} {s = s} x (rw (eq, same.0, same.1) y)
+agree {a = a} {r = r} {s} (closed {x = x} _ l h) (closed {x = y} _ u k) =
+    grind only (terminal.expect 20 a x y r s l u, h, k)
+agree (closed n _ _) (invalid h _) = absurd (n h.0)
+agree (invalid h _) (closed n _ _) = absurd (n h.0)
+agree (closed n _ _) (matched h _ _ _) = absurd (n (grind only (h)))
+agree (matched h _ _ _) (closed n _ _) = absurd (n (grind only (h)))
+agree (closed n _ _) (otherwise h _ _) = absurd (n (grind only (h)))
+agree (otherwise h _ _) (closed n _ _) = absurd (n (grind only (h)))
+agree (invalid _ e) (invalid _ d) = grind only (e, d)
+agree (invalid h _) (matched k _ _ _) = absurd (h.1 k)
+agree (matched k _ _ _) (invalid h _) = absurd (h.1 k)
+agree (invalid h _) (otherwise k _ _) = absurd (h.2 k)
+agree (otherwise k _ _) (invalid h _) = absurd (h.2 k)
+agree (matched h _ _ _) (otherwise k _ _) = absurd (grind only (h, k))
+agree (otherwise k _ _) (matched h _ _ _) = absurd (grind only (h, k))
+agree {a = a} {c = c} {s = s} (matched _ l f x) (matched {x = q} {t = t} _ u d y) =
+    let eq = move.skip {a = a} l u in
+    let same = f q t (rw eq d) in
+    agree {c = c} {s = s} x (rw (eq, same.0, same.1) y)
+agree {a = a} {c = c} {s = s} (otherwise _ l x) (otherwise _ u y) =
+    agree {c = c} {s = s} x (rw (move.skip {a = a} l u) y)
+agree {a = a} {c = c} {s = s} (punct {q = p} {t = t} l x) (punct {q = q} {t = v} u y) =
+    let same = terminal.expect 59 a p q t v l u in
+    agree {c = c} {s = s} x (rw (same.0, same.1) y)
+agree (misplaced _ _ e) (misplaced _ _ d) = grind only (e, d)
+agree {a = a} (misplaced _ l _) (item _ u _ _) = absurd (exclusive {a = a} l u)
+agree {a = a} (item _ u _ _) (misplaced _ l _) = absurd (exclusive {a = a} l u)
+agree (misplaced h _ _) (leave n _ _) = absurd (n h)
+agree (leave n _ _) (misplaced h _ _) = absurd (n h)
+agree (item h _ _ _) (leave n _ _) = absurd (n h)
+agree (leave n _ _) (item h _ _ _) = absurd (n h)
+agree {c = c} {s = s} (item _ _ l x) (item {q = q} {t = t} _ _ u y) =
+    let eq = l q t u in agree {c = c} {s = s} x (rw (eq.0, eq.1) y)
+agree {c = c} {s = s} (leave {q = p} _ l x) (leave {q = q} _ u y) =
+    let eq : p ≡ q = grind only (l, u) in agree {c = c} {s = s} x (rw eq y)

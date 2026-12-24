@@ -1,0 +1,53 @@
+from RattleGenerated.Prelude use ℕ, List, true, false, Ok, Err, cond, eqb, refl, ◌≡◌
+mod KeyFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Names use LiteralProperty
+from Rattle.seedbed_typescript.specs.Goals use property-name, seq
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, pass, advance
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, Item, field, before, after, finish
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.PropertyRules cap use literal, computed
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use grouped
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.ItemActions use sequence
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.Slots use Starts, next, Token, token
+
+abbrev pub kind : ℕ → ℕ
+kind k = cond (eqb k 81) 81 (cond (eqb k 9) 9 (cond (eqb k 10) 10 (cond (eqb k 11) 11 80)))
+
+pub data Key (s : List ℕ) (i start stop : ℕ) : View → Type 0 where
+    simple : {k : ℕ} → LiteralProperty k → Observed s i start stop k →
+        Key s i start stop (add nil (kind k) start stop nil)
+    bracket : {first pos end : ℕ} {kids : View} → Observed s i start first 23 → Starts s first pos →
+        Item Expression pos end kids → Token s end 24 stop → Key s i start stop (add nil 168 start stop kids)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (v : View) × Key a.source.now a.end a.token.start b.end v × Output a b v
+
+pub derive : {a b : Parser} {r : Step} → Run (property-name a b r) → r ≡ Ok tt → Meaning a b
+derive {r = Err _} _ ok _ = absurd (grind only (ok))
+derive {a} {b} {r = Ok _} (node (literal _ d) _) _ cur =
+    let k = a.token.kind in
+    let shape : Key a.source.now a.end a.token.start a.token.end (add nil (kind k) a.token.start a.token.end nil) =
+        simple d.0 (ordinary cur.0 (grind only (d.0))) in
+    (add nil (kind k) a.token.start a.token.end nil, grind only (d.1.1, shape), leaf (kind k) a b d.1)
+derive {a} {b} {r = Ok _} (node (computed {q} {x} left (grouped {x = p} d right) end) calls) _ cur =
+    let now = pass a q cur left.1 in
+    let moved = run (calls (seq true (record q { no_in = false }) p (Ok tt)) refl) in
+    let there = advance q p now moved in
+    let root = sequence d in
+    let value = field Expression q p now.1 moved.0 root.0 root.1 in
+    let content = before a (record p { no_in = q.no_in }) x (after a q p left.1 value.2) right.1 in
+    let close = token p 24 (grind) there.0 right.0 in
+    let right-bracket : Token a.source.now p.end 24 b.end =
+        grind only (close, right.1.1, (moved.1 now.0).3, left.1.1, end) in
+    (add nil 168 a.token.start b.end value.0,
+        bracket {first = a.token.end} {pos = q.token.start} {end = p.end}
+            (grind only (ordinary cur.0 (grind only (left.0)), left.0))
+            (grind only (next q now.0, left.1.1)) value.1 right-bracket,
+        finish a x b 168 content end)

@@ -1,0 +1,9 @@
+pub from Rattle.seedbed_typescript.specs.FileRules 256 use Completed, Prefix, empty, snoc, rootAt, StatementRoots, begin, next
+pub from Rattle.seedbed_typescript.specs.FileRules 256 use Roots, End, Error, File, Attempt, Route, Scheduled, Finished, Output, Initial, Earlier, Pending, Report
+pub from Rattle.seedbed_typescript.specs.FileRules 256 use Parse, Checked, Complete, Refusal, Reading, Verdict
+
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Frame
+
+abbrev pub FileFrame : Parser → Parser → Type 0
+FileFrame a b = Frame (record a { left = b.left; reparsing = b.reparsing }) b

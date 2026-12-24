@@ -1,0 +1,103 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.TotalA use keyword-statement-eq_def
+from ml.SeedbedPython.FunsPart001 use starts-keyword-statement, starts-keyword-statement-match_1,
+    parse-pass_stmt, parse_break_stmt, parse_continue_stmt, parse_global_stmt, parse_nonlocal_stmt
+from ml.SeedbedPython.FunsPart023 use parse-raise_stmt
+from ml.SeedbedPython.FunsPart024 use keyword-statement, parse_return_stmt, parse_import_stmt, parse_del_stmt,
+    parse_yield_stmt, parse_assert_stmt
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, update
+from Rattle.seedbed_python.specs.ChildNode use Exact, Rule
+from Rattle.seedbed_python.specs.Declarations use Global, Nonlocal
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guards use holds-statement-starts_keyword_statement as starts,
+    check-statement-starts_keyword_statement as probe
+from Rattle.seedbed_python.specs.KeywordRules use miss, Pass, Break, Continue
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Statements use Keyword
+from Rattle.seedbed_python.specs.Steps use Run
+from Rattle.seedbed_python.specs.Storage use count
+from Rattle.seedbed_python.specs.TokenChoice use tested
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Which : Type 0
+Which = rt.parser-statement-KeywordStatement
+
+abbrev pub Supported : model.KeywordStatement → Type 0
+Supported model.KeywordStatement-import-con = Unit {0}
+Supported model.KeywordStatement-pass-con = Unit {0}
+Supported model.KeywordStatement-break-con = Unit {0}
+Supported model.KeywordStatement-continue-con = Unit {0}
+Supported model.KeywordStatement-global-con = Unit {0}
+Supported model.KeywordStatement-nonlocal-con = Unit {0}
+Supported _ = ⊥
+
+abbrev pub child : model.KeywordStatement → Rule
+child w src s p d = starts-keyword-statement-match_1 (λ _. Run match_code) w
+    (λ _. parse_return_stmt src s p d) (λ _. parse_import_stmt src s p d) (λ _. parse-raise_stmt src s p d)
+    (λ _. parse-pass_stmt src s p d) (λ _. parse_del_stmt src s p d) (λ _. parse_yield_stmt src s p d)
+    (λ _. parse_assert_stmt src s p d) (λ _. parse_break_stmt src s p d) (λ _. parse_continue_stmt src s p d)
+    (λ _. parse_global_stmt src s p d) (λ _. parse_nonlocal_stmt src s p d)
+
+abbrev pub Selected : Which → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Selected rt.parser-statement-KeywordStatement.Import xs old new i d r = Exact parse_import_stmt xs old new i d r
+Selected rt.parser-statement-KeywordStatement.Pass xs old new i d r =
+    Pass old new i d r × Keyword rt.KwPass (rt.tree-NodeKind.Stmt rt.tree-Stmt.Pass) old new i d r
+Selected rt.parser-statement-KeywordStatement.Break xs old new i d r =
+    Break old new i d r × Keyword rt.KwBreak (rt.tree-NodeKind.Stmt rt.tree-Stmt.Break) old new i d r
+Selected rt.parser-statement-KeywordStatement.Continue xs old new i d r =
+    Continue old new i d r × Keyword rt.KwContinue (rt.tree-NodeKind.Stmt rt.tree-Stmt.Continue) old new i d r
+Selected rt.parser-statement-KeywordStatement.Global xs old new i d r = Global old new i d r
+Selected rt.parser-statement-KeywordStatement.Nonlocal xs old new i d r = Nonlocal old new i d r
+Selected _ _ _ _ _ _ _ = Unit {0}
+
+pub apply : (w : model.KeywordStatement) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Supported w → Selected (project.parser-statement-KeywordStatement w) xs old new i d r →
+    Exact (child w) xs old new i d r
+apply model.KeywordStatement-import-con xs old new i d r ready h = h
+apply model.KeywordStatement-pass-con xs old new i d r ready h = λ src s p b bytes. h.0 src s p b
+apply model.KeywordStatement-break-con xs old new i d r ready h = λ src s p b bytes. h.0 src s p b
+apply model.KeywordStatement-continue-con xs old new i d r ready h = λ src s p b bytes. h.0 src s p b
+apply model.KeywordStatement-global-con xs old new i d r ready h = λ src s p b bytes. h src s p b
+apply model.KeywordStatement-nonlocal-con xs old new i d r ready h = λ src s p b bytes. h src s p b
+apply _ _ _ _ _ _ _ ready _ = absurd ready
+
+abbrev pub dispatch : model.KeywordStatement → Rule
+dispatch w src s p d = keyword-statement src s p d w
+
+abbrev pub Cases : List ℕ → Parser → Parser → ℕ → ℕ → Which → NativeStep → Type 0
+Cases xs old new i d k r = (¬ starts old i k → Miss old new r) ×
+    (starts old i k → Selected k xs old new i d r)
+
+abbrev pub Checked : List ℕ → Parser → Parser → ℕ → ℕ → Which → NativeStep → Type 0
+Checked xs old new i d k r = Cases xs old new i d k r ×
+    ((w : model.KeywordStatement) → k ≡ project.parser-statement-KeywordStatement w →
+        (starts old i k → Supported w) → Exact (dispatch w) xs old new i d r)
+
+pub route : (w : model.KeywordStatement) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (¬ starts old i (project.parser-statement-KeywordStatement w) → Miss old new r) →
+    (starts old i (project.parser-statement-KeywordStatement w) → Exact (child w) xs old new i d r) →
+    Exact (dispatch w) xs old new i d r
+route w xs old new i d r missing called src s p b bytes same pos depth =
+    let key = project.parser-statement-KeywordStatement w in
+    let z = tested (state_code step_code) (starts-keyword-statement s p w) (child w src s p b) (miss s)
+        (update (result hit project.error-ParseError)) (r, new) (starts (project.parser-Parser s) (count p) key)
+        (probe s p w)
+        (λ seen. called (coe 1 0 (j. starts (same j) (pos j) key) seen) src s p b bytes same pos depth)
+        (λ bad. let a = missing (λ seen. bad (coe 0 1 (j. starts (same j) (pos j) key) seen)) in
+            absent s new r (a.0, a.1 ∙ same)) in
+    (z.0, keyword-statement-eq_def src s p b w ∙ z.1, z.2)
+
+pub statement_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (k : Which) (r : NativeStep) →
+    Cases xs old new i d k r → Checked xs old new i d k r
+statement_model xs old new i d k r h = (h, λ w tag ready.
+    let a = subst (λ u. Cases xs old new i d u r) tag h in
+    let ok = subst (λ u. starts old i u → Supported w) tag ready in
+    route w xs old new i d r a.0 (λ seen. apply w xs old new i d r (ok seen) (a.1 seen)))

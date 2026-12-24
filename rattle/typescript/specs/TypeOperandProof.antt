@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌<◌, ◌≤◌
+mod TypeOperandProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, depth-limit, mark, close
+from Rattle.seedbed_typescript.specs.OperandRules cap use Operator, OrdinaryType, OperandParse, Postfix, atom
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, BaseSyntax, BasicCalls, PostfixTypeCalls, OperandTypeCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.LoopProof use Loop
+from Rattle.seedbed_typescript.specs.UnionProof cap use Operand
+use Rattle.seedbed_typescript.specs.OperandRules cap as forms
+use Rattle.seedbed_typescript.specs.TypeSuffixProof cap as suffix
+use Rattle.seedbed_typescript.specs.InferProof cap as infer
+use Rattle.seedbed_typescript.specs.LoopProof as loops
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev pub Basic : Clause
+Basic mode a b r =
+    (d : BaseSyntax atom a b r) × ((g : Goal) → Need (BasicCalls d) g → Evidence mode g)
+
+abbrev Ordinary : Clause
+Ordinary mode a = Then Basic (Loop (suffix.Part (mark a))) mode a
+
+ordinary : Agrees Basic → Agrees Ordinary
+ordinary h a = bind {f = Basic} {g = Loop (suffix.Part (mark a))} h
+    (loops.agree {action = suffix.Part (mark a)} (suffix.same (mark a))) a
+
+data Plan (flag mode : Bool) : Parser → Parser → Step → Type 0 where
+    limit : {a b : Parser} {e : Diagnostic} → Operator a.token.kind → Skip a b → cap ≤ b.depth →
+        e ≡ depth-limit b → Plan flag mode a b (Err e)
+    operator : {a p x b : Parser} {r : Step} → Operator a.token.kind → Skip a p → p.depth < cap →
+        Plan flag mode (enter p) x r → b ≡ elim r [
+          | Ok _ ↦ close (mark a) 199 (record x { depth = p.depth })
+          | Err _ ↦ x
+        ] → Plan flag mode a b r
+    inferred : {a b : Parser} {r : Step} → infer.Plan flag mode a b r → Plan flag mode a b r
+    base : {a b : Parser} {r : Step} → OrdinaryType a → Ordinary mode a b r → Plan flag mode a b r
+
+same : (flag : Bool) → Agrees Basic → Agrees (Plan flag)
+same _ _ a _ _ _ _ (limit _ l _ e) (limit _ u _ d) = grind only (move.skip {a = a} l u, e, d)
+same _ _ a _ _ _ _ (limit _ l le _) (operator _ u lt _ _) = absurd (grind only (move.skip {a = a} l u, le, lt))
+same _ _ a _ _ _ _ (operator _ l lt _ _) (limit _ u le _) = absurd (grind only (move.skip {a = a} l u, le, lt))
+same flag basic a _ _ r s (operator {p = p} {x} _ l _ d eq) (operator {x = y} _ u _ h e) =
+    let step = move.skip {a = a} l u in
+    grind only (same flag basic (enter p) x y r s d (rw step h), eq, e, step)
+same _ _ _ _ _ _ _ (limit k _ _ _) (inferred d) = absurd (grind only (k, d.0))
+same _ _ _ _ _ _ _ (inferred d) (limit k _ _ _) = absurd (grind only (k, d.0))
+same _ _ _ _ _ _ _ (operator k _ _ _ _) (inferred d) = absurd (grind only (k, d.0))
+same _ _ _ _ _ _ _ (inferred d) (operator k _ _ _ _) = absurd (grind only (k, d.0))
+same _ _ _ _ _ _ _ (limit k _ _ _) (base n _) = absurd (n.0 k)
+same _ _ _ _ _ _ _ (base n _) (limit k _ _ _) = absurd (n.0 k)
+same _ _ _ _ _ _ _ (operator k _ _ _ _) (base n _) = absurd (n.0 k)
+same _ _ _ _ _ _ _ (base n _) (operator k _ _ _ _) = absurd (n.0 k)
+same _ _ _ _ _ _ _ (inferred d) (base n _) = absurd (n.1 d.0)
+same _ _ _ _ _ _ _ (base n _) (inferred d) = absurd (n.1 d.0)
+same flag _ a b c r s (inferred l) (inferred u) = infer.agree flag a b c r s l u
+same _ basic a b c r s (base _ l) (base _ u) = ordinary basic a b c r s l u
+
+prefix : (flag mode : Bool) {a p b : Parser} {r : Step} → (d : Postfix BaseSyntax a p) →
+    ((g : Goal) → Need (PostfixTypeCalls d) g → Evidence mode g) →
+    Loop (suffix.Part (mark a)) mode p b r → Plan flag mode a b r
+prefix _ _ (forms.atom-type n d) sub tail = base n (next (d, sub) tail)
+prefix flag mode (forms.suffix-type pre (inl h) lt) sub tail =
+    prefix flag mode pre sub (loops.next (suffix.single h.1 h.2) lt tail)
+prefix flag mode (forms.suffix-type pre (inr h) lt) sub tail =
+    prefix flag mode pre (λ g k. sub g (inl k))
+        (loops.next (suffix.extension mode h.0 h.1 (λ g k. sub g (inr k))) lt tail)
+
+plan : (flag mode : Bool) {a b : Parser} {r : Step} → (d : OperandParse BaseSyntax flag a b r) →
+    ((g : Goal) → Need (OperandTypeCalls d) g → Evidence mode g) → Plan flag mode a b r
+plan _ _ (forms.operator-limit k h le eq) _ = limit k h le eq
+plan flag mode (forms.operator-error k h lt d) sub = operator k h lt (plan flag mode d sub) refl
+plan flag mode (forms.operator-type k h lt d _ eq) sub = operator k h lt (plan flag mode d sub) eq
+plan flag mode (forms.inferred d) sub = inferred (infer.plan mode flag d sub)
+plan _ _ (forms.base-error n d) sub = base n (stop (d, sub))
+plan flag mode (forms.suffix-error pre k d) sub =
+    prefix flag mode pre (λ g h. sub g (inl h)) (loops.fail (suffix.extension mode k d (λ g h. sub g (inr h))))
+plan flag mode (forms.suffix-stalled pre (inl h) le eq) sub =
+    prefix flag mode pre sub (loops.stuck (suffix.single h.1 h.2) le eq)
+plan flag mode (forms.suffix-stalled pre (inr h) le eq) sub =
+    prefix flag mode pre (λ g k. sub g (inl k))
+        (loops.stuck (suffix.extension mode h.0 h.1 (λ g k. sub g (inr k))) le eq)
+plan flag mode (forms.suffix-end pre d) sub = prefix flag mode pre sub (loops.done (suffix.done d))
+
+pub agree : (flag : Bool) → Agrees Basic → Agrees (Operand flag)
+agree flag basic a b c r s l u = same flag basic a b c r s (plan flag true l.0 l.1) (plan flag false u.0 u.1)

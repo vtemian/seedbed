@@ -1,0 +1,79 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Scalar.Core use Usize-max
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-add, Nat-mul
+from ml.Base.NatLaws use ble_of_le, Nat-mul_native, Nat-add_native
+from ml.Init.Prelude use Except-ok-con, Except-error-con, List-map, List-nil-con as nil, List-cons-con as cons,
+    Nat-le_of_ble-eq_true
+from ml.Proofs.Lexical.Bridge use spec_result
+from ml.Proofs.Lexical.DeclarationScan use spec_src-length
+from ml.Proofs.Lexical.LineLoop use tokenize_correct
+from ml.Proofs.Parser.Bridge use spec_src, spec_tok
+from ml.SeedbedPython.FunsPart024 use tokenize
+use ml.SeedbedPython.Types as model
+from ml.Spec.Lexical.Basic use closed-89300d9eaf8e as Result, closed-745b9e4ce06f as code
+from ml.Spec.Lexical.Tokens use Spec-tokens
+from ml.Spec.Peg use Spec-Tok, Spec-Tok-coded
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Inputs use Tokens, values, view
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Spelling use embed, restore
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.TextCheck use error
+from Rattle.seedbed_python.specs.TextStatus use native_error
+from Rattle.seedbed_python.specs.TokenErrors use Exact, Native, observe, tokens
+from Rattle.seedbed_python.specs.Trace use OnReturn, exact
+from RattleGenerated.Prelude use List, Ok, Err, length, ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev token : Spec-Tok → rt.token-Token
+token t = record { kind = project.token-TokenKind t.kind; range = record { start = t.start; end = t.stop } }
+
+abbrev project_result : Result → Native
+project_result (Except-ok-con ts) = Ok (project.many token ts)
+project_result (Except-error-con e) = Err (native_error e)
+
+token_list : (xs : Tokens) → view xs ≡ project.many token (List-map ⦃cβ = Spec-Tok-coded⦄ spec_tok xs)
+token_list nil = refl
+token_list (cons x xs) = ap (λ rest. project.token-Token x ∷ rest) (token_list xs)
+
+agree : (v : model.closed-00febc3eacdf) → observe v ≡ project_result (spec_result v)
+agree (success xs) = ap Ok (token_list (values xs))
+agree (failure e) = ap Err (sym (error e))
+
+abbrev pub expected : List ℕ → Native
+expected xs = project_result (Spec-tokens (embed xs))
+
+unfoldable pub Correct : List ℕ → Native → Type 0
+Correct xs r = (src : Bytes) → xs ≡ source src → 2 * length xs + 2 ≤ Usize-max → r ≡ expected xs
+
+abbrev pub Verified : List ℕ → Native → Type 0
+Verified xs r = Exact xs r × Correct xs r
+
+pub realize : (xs : List ℕ) (r : Native) (src : Bytes) → xs ≡ source src → 2 * length xs + 2 ≤ Usize-max →
+    OnReturn tokens observe (tokenize src) r → Returns tokens observe (tokenize src) r × (r ≡ expected xs)
+realize xs r src same room checked =
+    let n = Slice-length ⦃cα = byte_code⦄ src in
+    let len = ap length same ∙ size (λ x. x) (spec_src src) ∙ spec_src-length src in
+    let le : Nat-add (Nat-mul 2 n) 2 ≤ Usize-max =
+        grind only (room, len, Nat-mul_native 2 n, Nat-add_native (Nat-mul 2 n) 2) in
+    let bound = Nat-le_of_ble-eq_true (Nat-add (Nat-mul 2 n) 2) Usize-max (ble_of_le le) in
+    let specified = Spec-tokens (spec_src src) in
+    let a = complete tokens (tokenize src) (λ v. Eqᵖ Result (spec_result v) specified)
+        (tokenize_correct src bound) in
+    let answer = checked a.0 a.1 in
+    let eq = ≡ᵖ_elim Result code (spec_result a.0) specified a.2 in
+    let back = ap embed same ∙ restore (spec_src src) in
+    ((a.0, a.1, answer), answer ∙ agree a.0 ∙ ap project_result (eq ∙ sym (ap Spec-tokens back)))
+
+pub verify : (xs : List ℕ) (r : Native) → Exact xs r → Verified xs r
+unfolding Exact Correct
+verify xs r h = (h, λ src same room.
+    (realize xs r src same room (exact tokens observe (tokenize src) r (h src same))).1)

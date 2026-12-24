@@ -1,0 +1,111 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-index_usize, Slice-len
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Nat-dec_lt, Nat-Ltᵖ
+from ml.SeedbedPython.FunsPart023 use skip_character
+from ml.SeedbedPython.Types use seedbed_python-lexer-string-Literal as Literal
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Blanks use Native
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use item, slice_size
+from Rattle.seedbed_python.specs.NumberTail use Op
+from Rattle.seedbed_python.specs.NumberTry use c, Answer, later, fail, failed, attempt, Forward, advance_try
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.Projection use lexer-string-Literal as literal
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.StringCharacter use Skip
+from RattleGenerated.Prelude use List, Ok, Err, length, Some
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Kind : Type 0
+Kind = rt.lexer-string-Literal
+
+abbrev pub Loop : Type 0
+Loop = Bytes → Count → Literal → Byte → Count → Op
+
+abbrev pub Inspect : Type 0
+Inspect = Bytes → Count → Literal → Byte → Count → Byte → Op
+
+abbrev read : Bytes → Count → (Byte → Op) → Op
+read src j k = bind ⦃cα = byte_code⦄ ⦃cβ = c⦄ (Slice-index_usize ⦃cα = byte_code⦄ src j) k
+
+abbrev pub move : Count → Count → (Count → Op) → Op
+move i w k = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} i w) k
+
+abbrev pub close : Count → Count → Op
+close i w = move i w (λ j. returned ⦃cα = c⦄ (success j))
+
+pub closed : (i w : Count) (r : Native) → count i + count w ≤ 18446744073709551615 →
+    r ≡ Ok (count i + count w) → Answer (close i w) r
+closed i w r small eq =
+    let j = plus i w small in
+    (success j.0, advance index_code c _ j.0 (λ n. returned ⦃cα = c⦄ (success n)) j.1, eq ∙ ap Ok j.2)
+
+abbrev pub Body : Loop → Inspect → Type 0
+Body loop f = (src : Bytes) (p : Count) (k : Literal) (a : Byte) (j : Count) →
+    loop src p k a j ≡ later j (Slice-len ⦃cα = byte_code⦄ src) (read src j (f src p k a j)) (fail p)
+
+abbrev pub Input : List ℕ → ℕ → ℕ → Type 0
+Input xs i n = i < length xs × (get_elem? xs i ≡ Some n)
+
+mod _ (loop : Loop) (w : Count) where
+  abbrev pub entry : Bytes → Count → Literal → Op
+  entry src p k = read src p (λ a. move p w (loop src p k a))
+
+  abbrev pub Scan : List ℕ → ℕ → Kind → Native → Type 0
+  Scan xs q t r = (src : Bytes) (p : Count) (k : Literal) → xs ≡ source src → q ≡ count p → t ≡ literal k →
+      Answer (entry src p k) r
+
+  abbrev pub Track : List ℕ → ℕ → Kind → ℕ → ℕ → Type 0
+  Track xs q t n i = (src : Bytes) (p : Count) (k : Literal) → xs ≡ source src → q ≡ count p → t ≡ literal k →
+      (a : Byte) × (j : Count) × (n ≡ byte a) × (i ≡ count j) × (entry src p k ≡ loop src p k a j)
+
+  pub begin : (xs : List ℕ) (q : ℕ) (t : Kind) (n i : ℕ) → Input xs q n → i ≡ q + count w →
+      i ≤ 18446744073709551615 → Track xs q t n i
+  begin xs q t n i h start small src p k same pos kind =
+      let ys = same ∙ raw src in
+      let a = item byte_code byte src p (grind only (h.0, ys, pos)) in
+      let j = plus p w (grind only (start, pos, small)) in
+      (a.0, j.0, grind only (h.1, a.2, ys, pos), grind only (start, pos, j.2),
+          advance byte_code c _ a.0 (λ x. move p w (loop src p k x)) a.1 ∙
+          advance index_code c _ j.0 (loop src p k a.0) j.1)
+
+  pub past : (f : Inspect) → Body loop f → (xs : List ℕ) (q : ℕ) (t : Kind) (n i : ℕ) (r : Native) →
+      Track xs q t n i → length xs ≤ i → r ≡ Err (rt.UnexpectedByte q) → Scan xs q t r
+  past f body xs q t n i r h end err src p k same pos kind =
+      let a = h src p k same pos kind in
+      let j = a.1 in
+      let d = count j in
+      let len = count (Slice-len ⦃cα = byte_code⦄ src) in
+      let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+      let eq = ite-eq_right (Nat-Ltᵖ d len) (Nat-dec_lt d len)
+          (λ lt. absurd (grind only (end, size, a.3, from_lt d len lt))) Op (Aeneas-Std-Result-coded ⦃cα = c⦄)
+          (read src j (f src p k a.0 j)) (fail p) in
+      let out = failed p r (grind only (err, pos)) in
+      (out.0, a.4 ∙ body src p k a.0 j ∙ eq ∙ out.1, out.2)
+
+pub inside : (loop : Loop) (f : Inspect) → Body loop f → (src : Bytes) (p : Count) (k : Literal) (a : Byte)
+    (j : Count) (xs : List ℕ) (i b : ℕ) → xs ≡ source src → i ≡ count j → Input xs i b →
+    (x : Byte) × (b ≡ byte x) × (loop src p k a j ≡ f src p k a j x)
+inside loop f body src p k a j xs i b same pos h =
+    let ys = same ∙ raw src in
+    let size = ap length ys ∙ slice_size byte_code byte src in
+    let x = item byte_code byte src j (grind only (h.0, ys, pos)) in
+    let d = count j in
+    let len = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let eq = ite-eq_left (Nat-Ltᵖ d len) (Nat-dec_lt d len)
+        (to_lt d len (grind only (h.0, size, pos))) Op (Aeneas-Std-Result-coded ⦃cα = c⦄)
+        (read src j (f src p k a j)) (fail p) in
+    (x.0, grind only (h.1, x.2, ys, pos), body src p k a j ∙ eq ∙ advance byte_code c _ x.0 (f src p k a j) x.1)
+
+abbrev pub skip : Loop → Bytes → Count → Literal → Byte → Count → Op
+skip loop src p k a j = attempt (skip_character src j p k) (loop src p k a)

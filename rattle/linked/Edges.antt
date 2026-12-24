@@ -1,0 +1,124 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, update, step, step_code, Match, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule, Act, Post, Good, resume, Call, apply_call, wrap
+from Rattle.seedbed_python.specs.Constants use matched_at, matched_model, done
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Claim, Domain
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, attempt
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Ok, Some, inl, inr
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+mod _ (k : model.TokenKind) where
+  abbrev token : rt.token-TokenKind
+  token = project.token-TokenKind k
+
+  mod _ (g : Node) where
+    abbrev after : Rule
+    after src s p d = read s p k (λ j. g.0 src s j d)
+
+    abbrev Enabled : Domain
+    Enabled xs old i d = Has old.tokens i token → g.1 xs old (i + 1) d
+
+    abbrev Prefix : Evidence
+    Prefix xs old new i d r = Cases old new i token r (g.2 xs old new (i + 1) d r)
+
+    pub prefix_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        Prefix xs old new i d r → Claim word_code project.tree-NodeId after Enabled xs old new i d r
+    prefix_model xs old new i d r h ready src s p b bytes same pos budget =
+        scan old new i token r (Has old.tokens i token × g.2 xs old new (i + 1) d r)
+            (elim h [ | inl a ↦ inl (a.0, a) | inr a ↦ inr a ]) s p k
+            (λ j. g.0 src s j b) same pos refl
+            (λ child j start. g.3 xs old new (i + 1) d r child.1 (ready child.0) src s j b bytes same start budget)
+
+    abbrev pub prefix : Node
+    prefix = (after, Enabled, Prefix, prefix_model)
+
+  abbrev check : Match → Act
+  check v s z = choose (state_code step_code) s z.end k (miss s)
+      (returned ⦃cα = state_code step_code⦄ (success v, s))
+
+  abbrev alone : Act
+  alone s z = check (some z) s z
+
+  abbrev retained : Match → model.Parser → Run match_code
+  retained v s = elim v as (λ _. Run match_code) [
+    | none ↦ miss s
+    | some z ↦ check v s z
+  ]
+
+  original : (v : Match) (s : model.Parser) → resume alone v s ≡ retained v s
+  original none s = refl
+  original (some z) s = refl
+
+  abbrev Boundary : Parser → NativeStep → Post
+  Boundary new r mid z = (Has mid.tokens z.end token → Miss mid new r) ×
+      (¬ Has mid.tokens z.end token → (r ≡ Ok (Some z)) × (new ≡ mid))
+
+  boundary : (new : Parser) (r : NativeStep) → Good alone (Boundary new r) new r
+  boundary new r mid s z same a =
+      let b = subst (λ u. Boundary new r u (project.parser-Hit project.tree-NodeId z)) same a in
+      let c = state_code step_code in
+      pick c s z.end k (miss s) (returned ⦃cα = c⦄ (success (some z), s)) (update step) (r, new)
+          (λ seen. absent s new r (b.0 seen))
+          (λ away. let h = b.1 away in ((success (some z), s), refl, λ u. (h.0 u, h.1 u)))
+
+  abbrev accept : Act
+  accept s z = read s z.end k (λ e. matched_at e z.value s)
+
+  abbrev Complete : Parser → NativeStep → Post
+  Complete new r mid z = Cases mid new z.end token r (done r (z.end + 1) z.value × (new ≡ mid))
+
+  complete : (new : Parser) (r : NativeStep) → Good accept (Complete new r) new r
+  complete new r mid s z same a =
+      let h = project.parser-Hit project.tree-NodeId z in
+      scan mid new h.end token r (done r (h.end + 1) h.value × (new ≡ mid)) a
+          s z.end k (λ e. matched_at e z.value s) same refl refl
+          (λ ok e next. matched_model e (h.end + 1) r new next z.value s (ok.1 ∙ same) ok.0)
+
+  mod _ (f : Rule) (P : Domain) where
+    abbrev Closed : Evidence
+    Closed xs old new i d r = P xs old i d → Call f xs old new i d r (Complete new r)
+
+    pub close_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        Closed xs old new i d r → Claim word_code project.tree-NodeId (wrap f accept) P xs old new i d r
+    close_model xs old new i d r h ready =
+        apply_call f accept (Complete new r) xs old new i d r (h ready) (complete new r)
+
+    abbrev pub close : Node
+    close = (wrap f accept, P, Closed, close_model)
+
+    abbrev filtered : Rule
+    filtered src s p d = attempt match_code match_code retained (f src s p d)
+
+    abbrev Suffix : Evidence
+    Suffix xs old new i d r = P xs old i d → Call f xs old new i d r (Boundary new r)
+
+    pub suffix_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        Suffix xs old new i d r → Claim word_code project.tree-NodeId filtered P xs old new i d r
+    suffix_model xs old new i d r h ready src s p b bytes same pos budget =
+        let a = apply_call f alone (Boundary new r) xs old new i d r (h ready) (boundary new r)
+            src s p b bytes same pos budget in
+        subst (λ g. Agrees match_code hit (attempt match_code match_code g (f src s p b)) r new)
+            (λ u x t. original x t u) a
+
+    abbrev pub reject : Node
+    reject = (filtered, P, Suffix, suffix_model)

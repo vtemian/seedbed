@@ -1,0 +1,37 @@
+from RattleGenerated.Prelude use Bool, ℕ, true, false, Ok, Err, length, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod JumpGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use skip, finish, emit, root, semi
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use jump, seq, variable-statement, variables
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, compose, identity, wrap
+from Rattle.seedbed_typescript.specs.JumpRules use jump as kind, allow-in, resume, JumpTail, HasOperand, Payload, jumped
+
+payload : (cap k : ℕ) (a b : Parser) → Payload cap k a b (Ok tt) →
+    (HasOperand cap k a → Grows a b) → Grows a b
+payload cap k a b d child =
+    let expr = HasOperand cap k a in
+    let label = ((k ≡ 252) ⊎ (k ≡ 253)) × JumpTail cap a in
+    let missing = k ≡ 258 × a.line ≡ true in
+    let choices : expr ⊎ label ⊎ missing ⊎ (¬ expr × ¬ label × ¬ missing) = grind in
+    elim choices [
+      | inl h ↦ child h
+      | inr (inl h) ↦ emit {a = a} {b = b} {k = 80} (d.1 h).1
+      | inr (inr (inl h)) ↦ rw (d.2 h).1 (wrap
+          {n = record { kind = 80; first = length a.nodes; start = a.end; end = a.end }} identity refl)
+      | inr (inr (inr h)) ↦ rw (d.3 h.0 h.1 h.2).1 identity
+    ]
+
+pub transfer : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → GoalStep cap (jump m a b r)
+transfer {r = Err _} _ _ = tt
+transfer {cap} {m} {a} {b} {r = Ok _} (jumped {q} {u} {v} token d term end) next = λ xs start pre.
+    let k = kind cap a.token.kind in
+    let body = payload cap k q u d (λ h. next (seq true q u (Ok tt)) (h, refl)) in
+    finish m k (resume cap a v) b start
+        (compose (compose pre (skip (allow-in cap a) q token)) (compose body (semi u v term))) end
+
+pub declaration : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (variable-statement a b r)
+declaration {r = Err _} _ _ = tt
+declaration {a = a} {r = Ok _} d next =
+    let pre = next (variables false a d.0 (Ok tt)) refl in
+    root {a = a} {b = d.1} {k = 244} (compose pre (semi d.0 d.1 d.3)) d.4

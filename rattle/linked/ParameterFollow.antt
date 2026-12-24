@@ -1,0 +1,181 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result as Computation
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as zero
+from ml.SeedbedPython.FunsPart022 use seedbed_python-parser-parameter-param_then as param_then, star-param_then,
+    seedbed_python-parser-parameter-Follow-width as size, seedbed_python-parser-parameter-follows as follows,
+    parse-param, parse-param-star-annotation, parse-param_no_default, parse-param_no_default-star-annotation, parse-kwds
+from ml.SeedbedPython.Types use seedbed_python-parser-parameter-Follow as Follow,
+    seedbed_python-parser-parameter-Follow-comma-con as comma, Follow-rpar-con as rpar
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-parameter-Follow as tag
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, NativeStep, update
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Guarded use Node, Plan, Domain, Claim, leaf, depth, alt, prove
+from Rattle.seedbed_python.specs.Guards use Model-parameter-follows as Follows
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParameterName use Input as Name, StarInput as Star
+from Rattle.seedbed_python.specs.Results use result, Returns
+from Rattle.seedbed_python.specs.Series use matches, view, give, emit, prefix, followed
+from Rattle.seedbed_python.specs.Steps use with_value
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested
+from RattleGenerated.Prelude use Bool, true, List, length, Result, Ok, Option, Some, None
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Tag : Type 0
+Tag = rt.parser-parameter-Follow
+
+abbrev width : Tag → ℕ
+width rt.parser-parameter-Follow.Comma = 1
+width rt.parser-parameter-Follow.Rpar = 0
+
+abbrev pub Width : Tag → ℕ → Type 0
+Width w n = n ≡ width w
+
+pub parameter_width_model : (w : Tag) (n : ℕ) → ((v : Tag) × (w ≡ v) × Width v n) → Width w n
+parameter_width_model w n h = subst (λ v. Width v n) (sym h.1) h.2
+
+pub size_eq : (w : Follow) → Returns index_code count (size w) (width (tag w)) × (width (tag w) ≤ 1)
+size_eq comma = ((one, refl, refl), grind)
+size_eq rpar = ((zero, refl, refl), grind)
+
+abbrev Read : Type 0
+Read = model.Parser → Count → Computation Bool ⦃cα = Bool-coded⦄
+
+abbrev Test : Type 1
+Test = Parser → ℕ → Bool → Type 0
+
+abbrev pub Exact : Read → Test → Type 0
+Exact op test = (old : Parser) (i : ℕ) (b : Bool) → test old i b → (s : model.Parser) (p : Count) →
+    old ≡ project.parser-Parser s → i ≡ count p → Returns Bool-coded (λ a. a) (op s p) b
+
+abbrev pub Boundary : Type 1
+Boundary = (n : ℕ) × (amount : Computation Count ⦃cα = index_code⦄) ×
+    (Returns index_code count amount n × (n ≤ 1)) × (op : Read) × (test : Test) × Exact op test
+
+pub correct : (w : Follow) → Exact (λ s p. follows s p w) (λ old i. Follows old i (tag w))
+unfolding Follows
+correct w old i b h s p same pos = h s p w same pos refl
+
+abbrev pub delimiter : Follow → Boundary
+delimiter w = (width (tag w), size w, size_eq w, (λ s p. follows s p w), (λ old i. Follows old i (tag w)), correct w)
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) (w : Boundary) where
+  abbrev Step : Type 0
+  Step = Result (Option (rt.parser-Hit X)) rt.error-ParseError
+
+  abbrev pub advance : A → Plan a f
+  advance x =
+      (λ src s p d.
+          let c = state_code (code (matches a)) in
+          bind ⦃cα = index_code⦄ ⦃cβ = c⦄ w.1 (λ n. bind ⦃cα = index_code⦄ ⦃cβ = c⦄
+              (UScalar-add {ty = UScalarTy-Usize-con} p n) (λ e. give a f (some record { value = x; end = e }) s)),
+       (λ _ _ _ _. Unit {0}),
+       (λ xs old new i d r. (i < length old.tokens) × (new ≡ old) ×
+           (r ≡ Ok (Some record { value = f x; end = i + w.0 }))),
+       λ xs old new i d r h _ src s p b bytes same pos budget.
+          let k = w.2 in
+          with_value index_code count (matches a) (view f) _ _ _ r new k.0 (λ n amount.
+            let q = offset s p n (grind only (pos, amount, same, k.1, h.0)) in
+            with_value index_code count (matches a) (view f) _ _ _ r new q (λ e end.
+              let j = (λ t. pos t + amount t) ∙ end in
+              emit a f (some record { value = x; end = e }) s new r
+                  (h.2 ∙ (λ t. Ok (Some record { value = f x; end = j t }))) (h.1 ∙ same))))
+
+  mod _ (g : Plan a f) where
+    abbrev test : PairFnT A ⦃cT = a⦄
+    test src s p d = decide (state_code (code (matches a))) (w.3 s p) (g.0 src s p d) (give a f none s)
+
+    abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+    Calls xs old new i d r = (b : Bool) × w.4 old i b ×
+        (b ≡ true → g.2 xs old new i d r) × (¬ (b ≡ true) → (r ≡ Ok None) × (new ≡ old))
+
+    pub test_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) →
+        Calls xs old new i d r → Claim a f test g.1 xs old new i d r
+    test_model xs old new i d r h ready src s p b bytes same pos budget =
+        let t = w.5 old i h.0 h.1 s p same pos in
+        tested (state_code (code (matches a))) (w.3 s p) (g.0 src s p b) (give a f none s)
+            (update (result (view f) project.error-ParseError)) (r, new) (h.0 ≡ true)
+            (t.0, t.1, (λ e. t.2 ∙ e, λ e. sym t.2 ∙ e))
+            (λ yes. g.3 xs old new i d r (h.2 yes) ready src s p b bytes same pos budget)
+            (λ no. let z = h.3 no in emit a f none s new r z.0 (z.1 ∙ same))
+
+    abbrev pub check : Plan a f
+    check = (test, g.1, Calls, test_model)
+
+abbrev item : Node → Follow → Node
+item g w =
+    let f = project.tree-NodeId in
+    followed word_code f word_code f g (λ x. check word_code f (delimiter w) (advance word_code f (delimiter w) x))
+
+abbrev plain : Follow → Node
+plain = item (leaf word_code project.tree-NodeId parse-param Name)
+
+abbrev star : Follow → Node
+star = item (leaf word_code project.tree-NodeId parse-param-star-annotation Star)
+
+abbrev pub Then : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Then xs old new i d t r = (w : Follow) → t ≡ tag w → Claim word_code project.tree-NodeId
+    (λ src s p b. param_then src s p b w) (plain w).1 xs old new i d r
+
+pub parameter_then_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (t : Tag) (r : NativeStep) →
+    ((w : Follow) → t ≡ tag w → (plain w).2 xs old new i d r) → Then xs old new i d t r
+parameter_then_model xs old new i d t r h w eq = (plain w).3 xs old new i d r (h w eq)
+
+abbrev pub StarThen : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+StarThen xs old new i d t r = (w : Follow) → t ≡ tag w → Claim word_code project.tree-NodeId
+    (λ src s p b. star-param_then src s p b w) (star w).1 xs old new i d r
+
+pub star_then_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (t : Tag) (r : NativeStep) →
+    ((w : Follow) → t ≡ tag w → (star w).2 xs old new i d r) → StarThen xs old new i d t r
+star_then_model xs old new i d t r h w eq = (star w).3 xs old new i d r (h w eq)
+
+abbrev choice : (Follow → Node) → Node
+choice g =
+    let f = project.tree-NodeId in
+    depth word_code f (alt word_code f (g comma).0 (g comma).1 (leaf word_code f (g rpar).0 (g rpar).1))
+
+abbrev pub PlainInput : Domain
+PlainInput = (choice plain).1
+
+abbrev pub StarInput : Domain
+StarInput = (choice star).1
+
+abbrev pub Plain : Evidence
+Plain = Claim word_code project.tree-NodeId parse-param_no_default PlainInput
+
+abbrev pub Starred : Evidence
+Starred = Claim word_code project.tree-NodeId parse-param_no_default-star-annotation StarInput
+
+pub no_default_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (choice plain).2 xs old new i d r → Plain xs old new i d r
+no_default_model = prove word_code project.tree-NodeId parse-param_no_default (choice plain) refl
+
+pub star_no_default_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (choice star).2 xs old new i d r → Starred xs old new i d r
+star_no_default_model = prove word_code project.tree-NodeId parse-param_no_default-star-annotation (choice star) refl
+
+abbrev kwds : Node
+kwds = depth word_code project.tree-NodeId (prefix word_code project.tree-NodeId model.TokenKind-double_star-con
+    (leaf word_code project.tree-NodeId parse-param_no_default PlainInput))
+
+abbrev pub KwInput : Domain
+KwInput = kwds.1
+
+abbrev pub Keywords : Evidence
+Keywords = Claim word_code project.tree-NodeId parse-kwds KwInput
+
+pub kw_parameter_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    kwds.2 xs old new i d r → Keywords xs old new i d r
+kw_parameter_model = prove word_code project.tree-NodeId parse-kwds kwds refl

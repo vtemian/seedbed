@@ -1,0 +1,1 @@
+ /*🍐*/ namespace N { using x = open(); using {p} = r; }

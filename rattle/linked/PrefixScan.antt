@@ -1,0 +1,181 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌/◌, ◌<◌, ◌+◌, bit_and, bit_or
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Bitwise use UScalar-and, UScalar-or
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U8-con, UScalarTy-Usize-con, UScalar-eq_of_val_eq,
+    inst_b_eq_u_scalar_1, inst_lawful_b_eq_u_scalar
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false, Prod-coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Base.Iter use Coded
+from ml.Base.NatLaws use Nat-beq_native
+from ml.Init.Core use ite-eq_left, ite-eq_right, bne
+from ml.Init.Data.Nat.Bitwise.Basic use Nat-test_bit, Nat-land, Nat-lor
+from ml.Init.Data.Nat.Bitwise.Lemmas use Nat-test_bit-zero, Nat-test_bit-succ, Nat-test_bit_and, Nat-test_bit_or
+from ml.Init.Data.Nat.Div.Basic use Nat-mod_core-eq-mod
+from ml.Init.Prelude use Nat-mod, ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt
+from ml.Init.SimpLemmas use bne_iff_ne
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart022 use closed-f74cc5d2d856 as empty
+from ml.SeedbedPython.FunsPart023 use scan_prefix, scan_prefix_loop as loop, prefix_letter
+from ml.SeedbedPython.FunsPart024 use scan_prefix_loop-eq_def
+from Rattle.seedbed_python.specs.ByteCases use Linked
+from Rattle.seedbed_python.specs.ByteResults use Exact-prefix_letter
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Items use item, increment, slice_size
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Runs use both, union
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, Some, eqb, cond, ◌||◌, ◌⊎◌, inl, inr
+from native.Bits use test_bit, test_bit-zero, test_bit-suc, test_bit-bit_and, test_bit-bit_or, eq_of_test_bit-eq
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+digit : (x i : ℕ) → test_bit x i ≡ Nat-test_bit x i
+digit x zero = test_bit-zero x ∙ ap (λ n. eqb n 1) (Nat-mod_core-eq-mod x 2) ∙
+    sym (Nat-beq_native (Nat-mod x 2) 1) ∙ sym (Nat-test_bit-zero x)
+digit x (suc i) = test_bit-suc x i ∙ digit (x / 2) i ∙ sym (Nat-test_bit-succ x i)
+
+pub and_eq : (x y : ℕ) → bit_and x y ≡ Nat-land x y
+and_eq x y = eq_of_test_bit-eq (bit_and x y) (Nat-land x y) (λ i.
+    test_bit-bit_and x y i ∙ both (digit x i) (digit y i) ∙ sym (Nat-test_bit_and x y i) ∙ sym (digit (Nat-land x y) i))
+
+pub or_eq : (x y : ℕ) → bit_or x y ≡ Nat-lor x y
+or_eq x y = eq_of_test_bit-eq (bit_or x y) (Nat-lor x y) (λ i.
+    test_bit-bit_or x y i ∙ union (digit x i) (digit y i) ∙ sym (Nat-test_bit_or x y i) ∙ sym (digit (Nat-lor x y) i))
+
+abbrev pub code : Coded (Count × Byte)
+code = Prod-coded Count ⦃cα = index_code⦄ Byte ⦃cβ = byte_code⦄
+
+abbrev Op : Type 0
+Op = Run code
+
+abbrev done : Count → Byte → Op
+done p s = returned ⦃cα = code⦄ (p, s)
+
+abbrev used : Byte → Bool
+used x = bne ⦃i1 = inst_b_eq_u_scalar_1 {ty = UScalarTy-U8-con}⦄ x empty
+
+abbrev pub check : {A : Type 0} (a : Coded A) → Byte → Run a → Run a → Run a
+check a x keep stop = ite (Eqᵖ Bool (used x) true) ⦃h = inst_decidable_eq_bool (used x) true⦄ stop keep
+
+pub check_eq : {A : Type 0} (a : Coded A) (x : Byte) (keep stop : Run a) →
+    check a x keep stop ≡ cond (eqb (byte x) 0) keep stop
+check_eq a x keep stop =
+    let test = bne_iff_ne Byte byte_code (inst_b_eq_u_scalar_1 {ty = UScalarTy-U8-con})
+        (inst_lawful_b_eq_u_scalar UScalarTy-U8-con) x empty in
+    let d = inst_decidable_eq_bool (used x) true in
+    let c = Aeneas-Std-Result-coded ⦃cα = a⦄ in
+    elim (eqb (byte x) 0) as (λ b. eqb (byte x) 0 ≡ b → check a x keep stop ≡ cond b keep stop) [
+      | true ↦ λ h. ite-eq_right (Eqᵖ Bool (used x) true) d
+          (λ e. test.0 (≡ᵖ_elim Bool Bool-coded (used x) true e)
+              (UScalar-eq_of_val_eq UScalarTy-U8-con x empty (grind only h))) (Run a) c stop keep
+      | false ↦ λ h. ite-eq_left (Eqᵖ Bool (used x) true) d (≡ᵖ_intro Bool (used x) true
+          (test.1 (λ e. absurd (grind only (h, ap byte e))))) (Run a) c stop keep
+    ] refl
+
+abbrev stop : ℕ → ℕ → Bool
+stop s b = eqb b 0 || cond (eqb (bit_and s b) 0) false true
+
+mod _ (src : Bytes) (p : Count) (s : Byte) where
+  abbrev next : Byte → Op
+  next v = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+      (λ j. loop src j v)
+
+  abbrev merge : Byte → Op
+  merge b = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (returned ⦃cα = byte_code⦄ (UScalar-or {ty = UScalarTy-U8-con} s b)) next
+
+  abbrev duplicate : Byte → Op
+  duplicate b = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (returned ⦃cα = byte_code⦄ (UScalar-and {ty = UScalarTy-U8-con} s b))
+      (λ x. check code x (merge b) (done p s))
+
+  abbrev dispatch : Byte → Op
+  dispatch b = select code b (empty ∷ []) (done p s) (duplicate b)
+
+  abbrev read : Byte → Op
+  read x = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (prefix_letter x) dispatch
+
+  abbrev inspect : Op
+  inspect = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src p) read
+
+  branch : (b : Byte) → dispatch b ≡
+      cond (stop (byte s) (byte b)) (done p s) (next (UScalar-or {ty = UScalarTy-U8-con} s b))
+  branch b =
+      let x = UScalar-and {ty = UScalarTy-U8-con} s b in
+      let y = UScalar-or {ty = UScalarTy-U8-con} s b in
+      let bit : bit_and (byte s) (byte b) ≡ byte x = and_eq (byte s) (byte b) in
+      let first = select_eq code b (empty ∷ []) (done p s) (duplicate b) in
+      let second = advance byte_code code (returned ⦃cα = byte_code⦄ x) x
+          (λ v. check code v (merge b) (done p s)) refl ∙ check_eq code x (merge b) (done p s) in
+      let last = advance byte_code code (returned ⦃cα = byte_code⦄ y) y next refl in
+      first ∙ (grind only (bit, second, last))
+
+abbrev pub Track : List ℕ → ℕ → ℕ → ℕ → Type 0
+Track xs start i flags = (src : Bytes) (p : Count) → xs ≡ source src → start ≡ count p →
+    (j : Count) × (s : Byte) × (i ≡ count j) × (flags ≡ byte s) × (scan_prefix src p ≡ loop src j s)
+
+abbrev Read : List ℕ → ℕ → ℕ → Type 0
+Read xs i b = (x : ℕ) × (i < length xs) × (get_elem? xs i ≡ Some x) × Exact-prefix_letter x b
+
+step : (xs : List ℕ) (i flags b : ℕ) (src : Bytes) (p : Count) (s : Byte) →
+    xs ≡ source src → i ≡ count p → flags ≡ byte s → Read xs i b →
+    (v : Byte) × (bit_or flags b ≡ byte v) ×
+        (loop src p s ≡ cond (stop flags b) (done p s) (next src p s v))
+unfolding Linked
+step xs i flags b src p s same pos mask h =
+    let bytes = same ∙ raw src in
+    let len = ap length bytes ∙ slice_size byte_code byte src in
+    let size = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let x = item byte_code byte src p (grind only (h.1, pos, bytes)) in
+    let v = h.3 x.0 (grind only (h.2, x.2, bytes, pos)) in
+    let y = UScalar-or {ty = UScalarTy-U8-con} s v.0 in
+    let eq = ite-eq_left (Nat-Ltᵖ (count p) size) (Nat-dec_lt (count p) size)
+        (to_lt (count p) size (grind only (pos, len, h.1))) Op (Aeneas-Std-Result-coded ⦃cα = code⦄)
+        (inspect src p s) (done p s) in
+    (y, (λ j. bit_or (mask j) (v.2 j)) ∙ or_eq (byte s) (byte v.0),
+        scan_prefix_loop-eq_def src p s ∙ eq ∙ advance byte_code code _ x.0 (read src p s) x.1 ∙
+        advance byte_code code _ v.0 (dispatch src p s) v.1 ∙ branch src p s v.0 ∙
+        ap (λ z. cond z (done p s) (next src p s y)) (sym (λ j. stop (mask j) (v.2 j))))
+
+pub prefix_begin : (xs : List ℕ) (start : ℕ) → Track xs start start 0
+prefix_begin xs start src p same pos = (p, empty, pos, refl, refl)
+
+pub prefix_more : (xs : List ℕ) (start i flags j f b : ℕ) → Track xs start i flags → Read xs i b →
+    stop flags b ≡ false → j ≡ i + 1 → f ≡ bit_or flags b → Track xs start j f
+prefix_more xs start i flags j f b h read keep at bits src p same pos =
+    let a = h src p same pos in
+    let q = step xs i flags b src a.0 a.1 same a.2 a.3 read in
+    let n = increment byte_code byte src a.0 (grind only (same, raw src, a.2, read.1)) in
+    (n.0, q.0, at ∙ (λ k. a.2 k + 1) ∙ n.2, bits ∙ q.1,
+        a.4 ∙ q.2 ∙ ap (λ t. cond t (done a.0 a.1) (next src a.0 a.1 q.0)) keep ∙
+        advance index_code code _ n.0 (λ j. loop src j q.0) n.1)
+
+abbrev pub view : Count × Byte → ℕ × ℕ
+view a = (count a.0, byte a.1)
+
+abbrev pub Scan : List ℕ → ℕ → ℕ × ℕ → Type 0
+Scan xs start r = (src : Bytes) (p : Count) → xs ≡ source src → start ≡ count p →
+    Returns code view (scan_prefix src p) r
+
+pub prefix_end : (xs : List ℕ) (start : ℕ) (r : ℕ × ℕ) → Track xs start r.0 r.1 →
+    ((¬ r.0 < length xs) ⊎ ((b : ℕ) × Read xs r.0 b × (stop r.1 b ≡ true))) → Scan xs start r
+prefix_end xs start r h out src p same pos =
+    let a = h src p same pos in
+    let j = a.0 in
+    let s = a.1 in
+    let len = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+    let size = count (Slice-len ⦃cα = byte_code⦄ src) in
+    ((j, s), a.4 ∙ elim out [
+      | inl end ↦ scan_prefix_loop-eq_def src j s ∙ ite-eq_right (Nat-Ltᵖ (count j) size) (Nat-dec_lt (count j) size)
+          (λ z. absurd (grind only (end, len, a.2, from_lt (count j) size z))) Op
+          (Aeneas-Std-Result-coded ⦃cα = code⦄) (inspect src j s) (done j s)
+      | inr here ↦
+          let q = step xs r.0 r.1 here.0 src j s same a.2 a.3 here.1 in
+          q.2 ∙ ap (λ t. cond t (done j s) (next src j s q.0)) here.2
+    ], λ i. (a.2 i, a.3 i))

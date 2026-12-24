@@ -1,0 +1,75 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option-none-con, Option-some-con
+from ml.SeedbedPython.FunsPart001 use add-node, node-range, singleton_seq, targets_star
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, Add, follow
+from Rattle.seedbed_python.specs.Arena use Native, word_code
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.ImportNames use Out, Nodes as Match, view, give, returned_list
+from Rattle.seedbed_python.specs.ListToken use Cases, scan
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Singletons use Nodes
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Ok, Err, None, Some, ◌⊎◌, inl, inr
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev node : model.TextRange → model.NodeKind
+node name = model.NodeKind-Alias-con record { name = name; asname = Option-none-con }
+
+abbrev singleton : Count → Word → model.Parser → Run lists
+singleton j x s = bind ⦃cα = Vec-coded ⦃cα = word_code⦄⦄ ⦃cβ = state_code (code lists)⦄ (singleton_seq x)
+    (λ v. give (Option-some-con (record { value = v; end = j })) s)
+
+abbrev body : model.Parser → Count → Count → Run lists
+body s p j = bind ⦃cα = model.TextRange-coded⦄ ⦃cβ = state_code (code lists)⦄ (node-range s p j)
+    (λ name. attempt word_code lists (singleton j) (add-node s (node name) p j))
+
+abbrev Done : ℕ → Out → rt.tree-NodeId → Type 0
+Done i r x = (xs : List rt.tree-NodeId) × Nodes x xs × (r ≡ Ok (Some (record { value = xs; end = i + 1 })))
+
+abbrev Built : Parser → Parser → ℕ → Out → Type 0
+Built old new i r = (name : rt.text-TextRange) × (v : Native) × Range old i (i + 1) name ×
+    Add old new (rt.tree-NodeKind.Alias (record { name = name; asname = None })) i (i + 1) v ×
+    (((err : rt.error-ParseError) × (v ≡ Err err) × (r ≡ Err err)) ⊎
+     ((x : rt.tree-NodeId) × (v ≡ Ok x) × Done i r x))
+
+done : (i : ℕ) (r : Out) (new : Parser) (j : Count) → i + 1 ≡ count j →
+    (x : Word) (s : model.Parser) → new ≡ project.parser-Parser s → Done i r (project.tree-NodeId x) →
+    Agrees lists view (singleton j x s) r new
+done i r new j end x s same h =
+    let a = h.1.1 x refl in
+    let v : Match = Option-some-con (record { value = a.0; end = j }) in
+    let b = returned_list v s new r (h.2 ∙ (λ k. Ok (Some (record { value = a.2 k; end = end k })))) same in
+    (b.0, follow (Vec-coded ⦃cα = word_code⦄) (state_code (code lists)) _ a.0 _ b.0 a.1 b.1, b.2)
+
+abbrev pub Star : Parser → Parser → ℕ → Out → Type 0
+Star old new i r = (s : model.Parser) (p : Count) → old ≡ project.parser-Parser s → i ≡ count p →
+    Agrees lists view (targets_star s p) r new
+
+pub targets_star_model : (old new : Parser) (i : ℕ) (r : Out) →
+    Cases old new i rt.Star r (Built old new i r) → Star old new i r
+unfolding Add Range
+targets_star_model old new i r h s p same pos =
+    scan old new i rt.Star r (Built old new i r) h s p model.TokenKind-star-con (body s p) same pos refl
+        (λ built j end.
+          let name = built.2 s p j same pos end in
+          let push = built.3 s (node name.0) p j same
+              (λ k. rt.tree-NodeKind.Alias (record { name = name.2 k; asname = None })) pos end in
+          let pass = Passed (Done i r) r new new in
+          let proof : pass built.1 = elim built.4 [
+            | inl bad ↦ subst pass (sym bad.1) (bad.2, refl)
+            | inr ok ↦ subst pass (sym ok.1) ok.2
+          ] in
+          let a = chain word_code lists (singleton j) project.tree-NodeId view new new r (Done i r)
+              _ built.1 push proof (done i r new j end) in
+          (a.0, follow model.TextRange-coded (state_code (code lists)) _ name.0 _ a.0 name.1 a.1, a.2))

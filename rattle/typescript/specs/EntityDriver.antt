@@ -1,0 +1,118 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod EntityDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, issue
+from Rattle.seedbed_typescript.specs.ModuleBindings use
+    EntityHead, AfterDot, EntityRight, Qualified, EntityPrefix, Entity, simple, qualified,
+    head-error, dot-angle, right-error, entity-stalled, entity-end
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.MovementDriver use skip, emit
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+pub head : (strict : Bool) (missing : ℕ) (a : Parser) → ¬ (missing ≡ 2321) → State a →
+    Answer cap (EntityHead strict missing) a
+head strict missing a safe cur =
+    let k = a.token.kind in
+    let cases : (k ≡ 1) ⊎ (¬ (k ≡ 1) × strict ≡ true) ⊎
+        (¬ (k ≡ 1) × strict ≡ false × k < 80) ⊎ (strict ≡ false × 80 ≤ k) = grind only (safe) in
+    elim cases [
+      | inl eof ↦
+          (a, Err record { code = missing; offset = a.end },
+              (λ _. (refl, refl), λ h. absurd (h eof), λ h. absurd (h eof)),
+              (frame.same cap a, cur.1, safe, λ ok. absurd (grind only (ok))))
+      | inr (inl name) ↦
+          let d = token.context cap a cur in
+          (d.0, d.1, (λ h. absurd (name.0 h), λ _ _. d.2,
+              λ _ bad. absurd (grind only (bad, name.1))), d.3)
+      | inr (inr (inl bad)) ↦
+          (a, Err (issue a.token missing), (λ h. absurd (bad.0 h),
+              λ _ h. absurd (grind only (h, bad.1)), λ _ _. (bad.2, (refl, refl))),
+              token.fail cap missing a cur safe)
+      | inr (inr (inr word)) ↦
+          let d = emit 80 a in
+          (d.0, Ok tt, (λ h. absurd (grind only (h, word.1)),
+              λ _ h. absurd (grind only (h, word.0)), λ _ _. (word.1, d.1)),
+              (frame.emit cap 80 a d.0 cur d.1).0)
+    ]
+
+pub after-dot : (a : Parser) → AfterDot a true ⊎ AfterDot a false
+after-dot a =
+    let t = doc.ahead a a.token.end in
+    let k = cond t.1 0 t.0.kind in
+    let candidate = a.line ≡ true × 80 ≤ a.token.kind in
+    let cases : ¬ candidate ⊎ (candidate × k < 80) ⊎ (candidate × 80 ≤ k) = grind in
+    elim cases [
+      | inl other ↦ inr (λ _. refl, λ hit. absurd (other hit))
+      | inr (inl below) ↦ inr (λ _. refl, λ _.
+          (k, (t.0, t.1, t.2, refl), λ _. refl, λ h. absurd (grind only (below.1, h))))
+      | inr (inr above) ↦ inl (λ bad. absurd (bad above.0), λ _.
+          (k, (t.0, t.1, t.2, refl), λ h. absurd (grind only (above.1, h)), λ _. refl))
+    ]
+
+pub right : (strict : Bool) (a : Parser) → State a → Answer cap (EntityRight strict) a
+right strict a cur =
+    elim (after-dot a) [
+      | inl missing ↦
+          (a, Err record { code = 1003; offset = a.end }, inl (missing, refl, refl),
+              (frame.same cap a, cur.1, grind only (cur.1.0), λ ok. absurd (grind only (ok))))
+      | inr normal ↦
+          let cases : (a.token.kind ≡ 81) ⊎ ¬ (a.token.kind ≡ 81) = grind only (cur.1.0) in
+          elim cases [
+            | inl priv ↦
+                (a, Err record { code = 1003; offset = a.token.end },
+                    inr (normal, λ _. (refl, refl), λ bad. absurd (bad priv)),
+                    (frame.same cap a, cur.1, grind only (priv), λ ok. absurd (grind only (ok))))
+            | inr other ↦
+                let d = head strict 1003 a (grind only (cur.1.0)) cur in
+                (d.0, d.1, inr (normal, λ bad. absurd (other bad), λ _. d.2), d.3)
+          ]
+    ]
+
+parts : (n : ℕ) (strict : Bool) (missing : ℕ) (a p : Parser) → State a →
+    EntityPrefix strict missing a p → Done cap a p (Ok tt) →
+    length p.source.now < p.token.start + n → Answer cap (Entity strict missing) a
+parts zero _ _ a p cur _ pre bound =
+    let now = frame.state a p cur pre in
+    absurd (grind only (bound, now.0.1, now.0.2))
+parts (suc n) strict missing a p cur prefix pre bound =
+    let dot : (p.token.kind ≡ 25) ⊎ ¬ (p.token.kind ≡ 25) = grind only (bound) in
+    elim dot [
+      | inr stop ↦ (p, Ok tt, entity-end prefix stop, pre)
+      | inl hit ↦
+          let q = skip p in
+          let left = frame.compose a p q.0 pre (frame.skip cap p q.0 (frame.state a p cur pre) q.1) in
+          let angle : (q.0.token.kind ≡ 30) ⊎ ¬ (q.0.token.kind ≡ 30) = grind only (hit) in
+          elim angle [
+            | inl lt ↦ (q.0, Ok tt, dot-angle prefix (hit, q.1) lt, left)
+            | inr other ↦
+                bind q.0 (EntityRight strict) (right strict q.0 (frame.state a q.0 cur left))
+                    (λ b e d done. (b, Err e, right-error prefix (hit, q.1) other d,
+                        frame.compose a q.0 b left done))
+                    (λ x d done.
+                        let name : Qualified strict p q.0 x = ((hit, q.1), other, d) in
+                        let b = close (mark a) 167 x in
+                        let step = frame.wrap cap 167 a x (mark a) (frame.compose a q.0 x left done) in
+                        let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) =
+                            grind only (bound) in
+                        elim progress [
+                          | inl lt ↦ parts n strict missing a b cur (qualified prefix name refl lt) step
+                              (grind only (lt, bound, pre.0.0, step.0.0))
+                          | inr stuck ↦
+                              let error = token.fail cap 1128 b (frame.state a b cur step) (grind only (stuck)) in
+                              (b, Err (issue b.token 1128), entity-stalled prefix name refl stuck refl,
+                                  frame.compose a b b step error)
+                        ])
+          ]
+    ]
+
+pub total : (strict : Bool) (missing : ℕ) (a : Parser) → ¬ (missing ≡ 2321) → State a →
+    Answer cap (Entity strict missing) a
+total strict missing a safe cur =
+    bind a (EntityHead strict missing) (head strict missing a safe cur)
+        (λ b e d done. (b, Err e, head-error d, done))
+        (λ p d done. parts (suc (length p.source.now)) strict missing a p cur (simple d) done (grind only (safe)))

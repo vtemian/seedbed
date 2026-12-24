@@ -1,0 +1,34 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from native.List use get_elem?, get_or, get_or-set-ne, get_or-set_same, length, length-set, set
+from std.Bool use Bool, cond, true, false
+from std.List use List
+from std.Option use some
+from std.Path use ◌≡◌
+
+abbrev pub Empty : List Bool → Type 0
+Empty xs = (i : ℕ) → i < length xs → get_elem? xs i ≡ some false
+
+unfoldable pub marked : List Bool → ℕ → ℕ
+marked xs zero = 0
+marked xs (suc i) = marked xs i + cond (get_or xs i false) 1 0
+
+abbrev pub tally : List Bool → ℕ
+tally xs = marked xs (length xs)
+
+abbrev pub Keeps : List Bool → List Bool → Type 0
+Keeps xs ys =
+    (length ys ≡ length xs) ×
+    ((i : ℕ) → get_or xs i false ≡ true → get_or ys i false ≡ true)
+
+monotone : (xs ys : List Bool) (n : ℕ) → Keeps xs ys → marked xs n ≤ marked ys n
+unfolding marked
+monotone xs ys zero h = grind
+monotone xs ys (suc i) h = grind only (monotone xs ys i h, h.1 i)
+
+pub grows : (xs ys : List Bool) → Keeps xs ys → tally xs ≤ tally ys
+grows xs ys h = grind only (h.0, monotone xs ys (length xs) h)
+
+pub mark_keeps : (xs : List Bool) (i : ℕ) → i < length xs → Keeps xs (set xs i true)
+mark_keeps xs i inside =
+    (length-set xs i true, λ j yes. grind only (yes, get_or-set_same xs i true false inside,
+        get_or-set-ne xs i j true false))

@@ -1,0 +1,85 @@
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from RattleGenerated.Prelude use List, [], ◌∷◌, length, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌
+from native.List use get_or
+from RattleGenerated.Prelude use cond, eqb, ◌&&◌, ◌||◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.specs.Ascii use newline
+
+abbrev pub at : List Token → ℕ → Token
+at xs j = get_or xs j record { kind = 0; start = 0; end = 0; code = 0; offset = 0 }
+
+abbrev pub Run : List Token → ℕ → Type 0
+Run tokens stop =
+    length tokens ≤ stop × (length tokens ≡ 0 → stop ≡ 0) ×
+    ((j : ℕ) → j < length tokens →
+      let t = at tokens j in
+      ¬ (t.kind ≡ 1) × t.start < t.end × t.end ≤ stop ×
+      (j ≡ 0 → t.start ≡ 0) × (j + 1 ≡ length tokens → t.end ≡ stop) ×
+      (j + 1 < length tokens → t.end ≡ (at tokens (j + 1)).start))
+
+abbrev pub Stream : List Token → ℕ → Type 0
+Stream tokens size =
+    (body : List Token) × Run body size ×
+    tokens ≡ body ++ [ record { kind = 1; start = size; end = size; code = 0; offset = 0 } ]
+
+abbrev pub line : List ℕ → ℕ → ℕ
+line s i =
+    cond (eqb (get_or s i 0) 226 && eqb (get_or s (i + 1) 0) 128 &&
+      (eqb (get_or s (i + 2) 0) 168 || eqb (get_or s (i + 2) 0) 169)) 3 (newline s i)
+
+abbrev pub SingleLine : List ℕ → ℕ → ℕ → Type 0
+SingleLine s start end = (i : ℕ) → start ≤ i → i < end → line s i ≡ 0
+
+abbrev pub Significant : ℕ → ℕ → Token → Type 0
+Significant size start t =
+    start ≤ t.start × t.start ≤ t.end ×
+    (start ≤ size → t.end ≤ size) × (size ≤ start → t.end ≡ start) ×
+    ((t.start ≡ t.end) ↔ (t.kind ≡ 1)) × (t.kind ≡ 1 → size ≤ t.start) ×
+    (t.code ≡ 0 → (t.kind < 2) ⊎ (8 < t.kind))
+
+abbrev pub AttributePrefix : List ℕ → ℕ → ℕ → ℕ → Type 0
+AttributePrefix s start quote stop =
+    start ≤ stop × (start < stop → stop ≤ length s) ×
+    ((j : ℕ) → start ≤ j → j < stop → ¬ (get_or s j 0 ≡ quote))
+
+abbrev pub AttributeEnd : List ℕ → ℕ → ℕ → ℕ → Type 0
+AttributeEnd s start quote stop =
+    AttributePrefix s start quote stop × (stop < length s → get_or s stop 0 ≡ quote)
+
+abbrev pub Same : List ℕ → ℕ → ℕ → Type 0
+Same s start stop =
+    (i : ℕ) → start ≤ i → i < stop → get_or s i 0 ≡ get_or s start 0
+
+abbrev pub Marker : List ℕ → ℕ → Type 0
+Marker s i =
+    let c = get_or s i 0 in
+    ((i ≡ 0) ⊎ (1 ≤ i × ((get_or s (i - 1) 0 ≡ 13) ⊎ (get_or s (i - 1) 0 ≡ 10))) ⊎
+      (3 ≤ i × line s (i - 3) ≡ 3)) ×
+    ((c ≡ 60) ⊎ (c ≡ 62) ⊎ (c ≡ 61) ⊎ (c ≡ 124)) ×
+    i + 7 < length s × Same s i (i + 7) ×
+    ((c ≡ 61) ⊎ (get_or s (i + 7) 0 ≡ 32))
+
+abbrev pub Continuation : List ℕ → ℕ → Type 0
+Continuation s i = 128 ≤ get_or s i 0 × get_or s i 0 < 192
+
+abbrev pub Back : List ℕ → ℕ → ℕ → Type 0
+Back s end i = i < end × ((j : ℕ) → i < j → j < end → Continuation s j)
+
+abbrev pub Previous : List ℕ → ℕ → ℕ → Type 0
+Previous s end i =
+    (end ≡ 0 × i ≡ 0) ⊎ (Back s end i × (0 < i → ¬ (Continuation s i)))
+
+abbrev pub Horizontal : ℕ → Type 0
+Horizontal b = (b ≡ 9) ⊎ (b ≡ 11) ⊎ (b ≡ 12) ⊎ (b ≡ 32)
+
+abbrev pub PathStop : ℕ → Type 0
+PathStop b = (b ≡ 44) ⊎ (b ≡ 125) ⊎ Horizontal b
+
+abbrev pub PathPrefix : List ℕ → ℕ → ℕ → Type 0
+PathPrefix s start stop =
+    start ≤ stop × (start < stop → stop ≤ length s) ×
+    ((j : ℕ) → start ≤ j → j < stop → ¬ (PathStop (get_or s j 0)))
+
+abbrev pub PathEnd : List ℕ → ℕ → ℕ → Type 0
+PathEnd s start stop =
+    PathPrefix s start stop × (stop < length s → PathStop (get_or s stop 0))

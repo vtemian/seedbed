@@ -1,0 +1,76 @@
+from Prim.Native.Nat use ℕ
+from ml.SeedbedPython.FunsPart024 use memo_dispatch, memoized
+from ml.SeedbedPython.Types use Memoized
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Cached use simple
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
+from Rattle.seedbed_python.specs.ColdMemo use Saved, resolve_call
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, leaf, prove
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Steps use Passed
+from RattleGenerated.Prelude use List, Ok, ◌⊎◌
+from std.Path use refl, sym, subst, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev pub Contract : Type 1
+Contract = List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+
+mod _ (w : Memoized) (P : Domain) where
+  abbrev pub tag : Tag
+  tag = project.parser-Memoized w
+
+  abbrev pub body : Rule
+  body src s p b = memo_dispatch src s p b w
+
+  abbrev call : Rule
+  call src s p b = memoized src s p b w
+
+  abbrev pub Dispatch : Contract
+  Dispatch xs old new i d name r = name ≡ tag → P xs old i d → Exact body xs old new i d r
+
+  pub dispatch : (raw : Rule) → body ≡ raw → (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
+      (r : NativeStep) → (name ≡ tag → Claim word_code project.tree-NodeId raw P xs old new i d r) →
+      Dispatch xs old new i d name r
+  dispatch raw eq xs old new i d name r h same ready =
+      subst (λ op. Exact op xs old new i d r) (sym eq) (h same ready)
+
+  abbrev Fresh : Domain
+  Fresh xs old i d = Get old i tag rt.Unknown → P xs old i d
+
+  abbrev pub Lookup : Contract
+  Lookup xs old new i d name r = name ≡ tag → Fresh xs old i d → Exact call xs old new i d r
+
+  pub lookup : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+      (e : rt.parser-Memo) → Get old i name e →
+      ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
+      (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+          Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
+  lookup xs old new i d name r e read answer h same ready =
+      resolve_call xs old new i d name r e read w same
+          (λ fresh. let a = h fresh in
+            let unknown = coe 0 1 (j. Get old i (same j) (fresh j)) read in
+            (a.0, a.1, a.2 same (ready unknown), a.3))
+          (simple xs old new i d name r e read answer)
+
+  abbrev pub entry : Plan word_code project.tree-NodeId
+  entry = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId call Fresh)
+
+  abbrev pub Enabled : Domain
+  Enabled = entry.1
+
+  abbrev pub Parse : Rule → Evidence
+  Parse op = Claim word_code project.tree-NodeId op Enabled
+
+  pub parse : (op : Rule) → op ≡ entry.0 → (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      entry.2 xs old new i d r → Parse op xs old new i d r
+  parse op eq = prove word_code project.tree-NodeId op entry eq

@@ -1,0 +1,78 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod DispatchRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, mark, close, Semicolon
+use Rattle.seedbed_typescript.specs.ModifierRules cap as sigs
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head, Variables
+from Rattle.seedbed_typescript.specs.EnumRules cap use Enum, EnumCalls
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use TypeDeclaration, TypeDeclarationCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, summary, export-statement, import-statement, function, class, namespace-body, variables
+
+abbrev pub Modifiers : Parser → Parser → Flags → Type 0
+Modifiers a p f = sigs.Summary false a p (Ok f)
+
+abbrev pub ModuleKeyword : ℕ → Type 0
+ModuleKeyword k = (k ≡ 144) ⊎ (k ≡ 145)
+
+abbrev pub NoDeclaration : Parser → Type 0
+NoDeclaration p =
+    let k = p.token.kind in
+    ¬ (Head p ⊎ ModuleKeyword k ⊎ (k ≡ 162) ⊎ (k ≡ 95) ⊎ (k ≡ 102) ⊎
+        (k ≡ 100) ⊎ (k ≡ 86) ⊎ (k ≡ 120) ⊎ (k ≡ 156) ⊎ (k ≡ 94))
+
+pub data Dispatch (a : Parser) : Parser → Step → Type 0 where
+    bad-modifiers : {b : Parser} {e : Diagnostic} →
+        sigs.Modifiers false a b (Err e) → Dispatch a b (Err e)
+    decl-export : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → p.token.kind ≡ 95 → Dispatch a b r
+    decl-import : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → p.token.kind ≡ 102 → Dispatch a b r
+    decl-function : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → p.token.kind ≡ 100 → Dispatch a b r
+    decl-class : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → p.token.kind ≡ 86 → Dispatch a b r
+    decl-type : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → (p.token.kind ≡ 120 ⊎ p.token.kind ≡ 156) →
+        TypeDeclaration (mark a) p b r → Dispatch a b r
+    decl-enum : {p b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → p.token.kind ≡ 94 → Enum (mark a) p b r → Dispatch a b r
+    decl-module : {p x b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → ((p.token.kind ≡ 162 × x ≡ p) ⊎
+            (ModuleKeyword p.token.kind × Skip p x × ¬ (f.decorated ≡ false × x.token.kind ≡ 19))) →
+        Dispatch a b r
+    missing-module : {p b : Parser} {f : Flags} {e : Diagnostic} →
+        Modifiers a p f → ModuleKeyword p.token.kind → Skip p b →
+        f.decorated ≡ false → b.token.kind ≡ 19 →
+        e ≡ cond f.exported record { code = 1128; offset = a.token.start } (issue b.token 1437) →
+        Dispatch a b (Err e)
+    bad-list : {p b : Parser} {f : Flags} {e : Diagnostic} →
+        Modifiers a p f → Head p → Variables false p b (Err e) → Dispatch a b (Err e)
+    decl-list : {p x y b : Parser} {f : Flags} {r : Step} →
+        Modifiers a p f → Head p → Variables false p x (Ok tt) → Semicolon x y r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 244 y | Err _ ↦ y ] → Dispatch a b r
+    missing-declaration : {p : Parser} {f : Flags} {e : Diagnostic} →
+        Modifiers a p f → NoDeclaration p →
+        e ≡ cond (eqb p.token.start a.token.start) record { code = 1128; offset = a.token.start }
+            record { code = 1146; offset = p.end } → Dispatch a p (Err e)
+
+abbrev pub DispatchCalls : {a b : Parser} {r : Step} → Dispatch a b r → Calls
+DispatchCalls {a} (bad-modifiers {b} {e} _) = one (summary false a b (Err e))
+DispatchCalls {a} (decl-export {p} {b} {f} {r} _ _) =
+    both (one (summary false a p (Ok f))) (one (export-statement (mark a) p b r))
+DispatchCalls {a} (decl-import {p} {b} {f} {r} _ _) =
+    both (one (summary false a p (Ok f))) (one (import-statement (mark a) p b r))
+DispatchCalls {a} (decl-function {p} {b} {f} {r} _ _) =
+    both (one (summary false a p (Ok f))) (one (function (mark a) false f.asynchronous f.defaulted f.exported p b r))
+DispatchCalls {a} (decl-class {p} {b} {f} {r} _ _) =
+    both (one (summary false a p (Ok f))) (one (class (mark a) false f.exported p b r))
+DispatchCalls {a} (decl-type {p} {f} _ _ d) = both (one (summary false a p (Ok f))) (TypeDeclarationCalls d)
+DispatchCalls {a} (decl-enum {p} {f} _ _ d) = both (one (summary false a p (Ok f))) (EnumCalls d)
+DispatchCalls {a} (decl-module {p} {x} {b} {f} {r} _ _) =
+    both (one (summary false a p (Ok f))) (one (namespace-body (mark a) p.token.kind x b r))
+DispatchCalls {a} (missing-module {p} {f} _ _ _ _ _ _) = one (summary false a p (Ok f))
+DispatchCalls {a} (bad-list {p} {b} {f} {e} _ _ _) =
+    both (one (summary false a p (Ok f))) (one (variables false p b (Err e)))
+DispatchCalls {a} (decl-list {p} {x} {f} _ _ _ _ _) =
+    both (one (summary false a p (Ok f))) (one (variables false p x (Ok tt)))
+DispatchCalls {a} (missing-declaration {p} {f} _ _ _) = one (summary false a p (Ok f))

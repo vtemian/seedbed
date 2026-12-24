@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ItemRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.AtomStart use Inside, ItemStart, Allowed, Code, End, Opens
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, Skip, Expect, issue, Reject
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Assignment, Group, bad-sequence, grouped
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, property, operand, seq
+
+abbrev pub Body : Parser → Parser → Step → Type 0
+Body p q r = Frame p q × (r ≡ Ok tt → q.depth ≡ p.depth)
+
+pub data Element (k : ℕ) (p : Parser) : Parser → Step → Type 0 where
+    bad-start : {b : Parser} {e : Diagnostic} → Inside k p → ItemStart k p false →
+        Reject (Code k) p b e → Element k p b (Err e)
+    object : {b : Parser} {r : Step} → Allowed k p → k ≡ 20 → Body p b r → Element k p b r
+    hole : {b : Parser} → Allowed k p → k ≡ 24 → p.token.kind ≡ 28 →
+        b ≡ close (record (mark p) { start = p.end }) 233 p → Element k p b (Ok tt)
+    spread : {q x b : Parser} {r : Step} → Allowed k p → ¬ (k ≡ 20) → p.token.kind ≡ 26 →
+        Skip p q → Assignment q x r → End p 231 x b r → Element k p b r
+    value : {b : Parser} {r : Step} → Allowed k p → ¬ (k ≡ 20) →
+        ¬ (p.token.kind ≡ 28) → ¬ (p.token.kind ≡ 26) → Assignment p b r → Element k p b r
+
+abbrev pub Comma : Parser → Parser → Type 0
+Comma x b = x.token.kind ≡ 28 × Skip x b
+
+pub data Prefix (k : ℕ) (a : Parser) : Parser → Type 0 where
+    open-list : {p : Parser} → Opens k a →
+        Skip (cond (eqb k 22) (record a { no_in = false }) a) p → Prefix k a p
+    next-item : {p x b : Parser} → Prefix k a p → Element k p x (Ok tt) →
+        Comma x b → p.token.start < b.token.start → Prefix k a b
+
+abbrev pub Added : ℕ → Parser → ℕ → Parser → Type 0
+Added k a before x = (p : Parser) × Prefix k a p × before ≡ p.token.start × Element k p x (Ok tt)
+
+abbrev pub Closing : ℕ → Parser → Parser → Parser → Step → Type 0
+Closing k a x b r = Expect k (record x { no_in = a.no_in }) b r
+
+pub data Items (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    ended : {p b : Parser} {r : Step} → Prefix k a p → ¬ (Inside k p) → Closing k a p b r → Items k a b r
+    final-item : {p x b : Parser} {r : Step} → Prefix k a p → Element k p x (Ok tt) →
+        ¬ (x.token.kind ≡ 28) → Closing k a x b r → Items k a b r
+    failed-item : {p b : Parser} {e : Diagnostic} → Prefix k a p → Element k p b (Err e) → Items k a b (Err e)
+    stalled-item : {p x b : Parser} {e : Diagnostic} → Prefix k a p → Element k p x (Ok tt) →
+        Comma x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Items k a b (Err e)
+
+abbrev pub ElementCalls : {k : ℕ} {p b : Parser} {r : Step} → Element k p b r → Calls
+ElementCalls (bad-start _ _ _) = empty
+ElementCalls {p} {b} {r} (object _ _ _) = one (property p b r)
+ElementCalls (hole _ _ _ _) = empty
+ElementCalls {r} (spread {q} {x} _ _ _ _ _ _) = one (operand q x r)
+ElementCalls {p} {b} {r} (value _ _ _ _ _) = one (operand p b r)
+
+abbrev pub PrefixCalls : {k : ℕ} {a p : Parser} → Prefix k a p → Calls
+PrefixCalls (open-list _ _) = empty
+PrefixCalls (next-item pre item _ _) = both (PrefixCalls pre) (ElementCalls item)
+
+abbrev pub ListCalls : {k : ℕ} {a b : Parser} {r : Step} → Items k a b r → Calls
+ListCalls (ended pre _ _) = PrefixCalls pre
+ListCalls (final-item pre item _ _) = both (PrefixCalls pre) (ElementCalls item)
+ListCalls (failed-item pre item) = both (PrefixCalls pre) (ElementCalls item)
+ListCalls (stalled-item pre item _ _ _) = both (PrefixCalls pre) (ElementCalls item)
+
+abbrev pub GroupCalls : {k : ℕ} {a b : Parser} {r : Step} → Group k a b r → Calls
+GroupCalls {a} (bad-sequence {b} {e} _) = one (seq true (record a { no_in = false }) b (Err e))
+GroupCalls {a} (grouped {x} _ _) = one (seq true (record a { no_in = false }) x (Ok tt))

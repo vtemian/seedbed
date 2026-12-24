@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌
+mod TemplateRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Template, mark
+from Rattle.seedbed_typescript.specs.Goals use Calls, one, seq
+from Rattle.seedbed_typescript.specs.TemplateChildren use Components, spans, calls
+use Rattle.seedbed_typescript.specs.Grammar as gram
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+
+abbrev pub Substituted : Parser → Parser → Step → Type 0
+Substituted a b r =
+    (x : Parser) × expr.Sequence true (record a { no_in = false }) x r × b ≡ record x { no_in = a.no_in }
+
+abbrev pub SubstitutionCalls : {a b : Parser} {r : Step} → Substituted a b r → Calls
+SubstitutionCalls {a} {b} {r} d = one (seq true (record a { no_in = false }) d.0 r)
+
+abbrev pub values : Components Substituted
+values a b r d = SubstitutionCalls {a = a} {b = b} {r = r} d
+
+abbrev pub SpanCalls : {tagged : Bool} {a p : Parser} → gram.TemplatePrefix Substituted 240 tagged a p → Calls
+SpanCalls d = spans values d
+
+abbrev pub TemplateCalls : {tagged : Bool} {a b : Parser} {r : Step} →
+    Template Substituted 240 tagged 229 (mark a) a b r → Calls
+TemplateCalls d = calls values d

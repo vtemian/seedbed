@@ -1,0 +1,138 @@
+from RattleGenerated.Prelude use ℕ, Bool, Option, None, Some, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod ProbeProof (cap : ℕ) where
+from std.Path use ap, sym, ◌∙◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Split
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.Prediction use Instantiation
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Angle, Decision, Speculate, exhausted, absent, attempt,
+    recovered, Trail, opening, missing, Missing, Settled
+from Rattle.seedbed_typescript.specs.Restart use Reopen, angle-at, keep
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Needs, node, type-arguments
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use split, bit
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub follows : {a : Parser} {x y : Bool} → Instantiation a x → Instantiation a y → x ≡ y
+follows {a} {y = y} l r =
+    let check = a.token.kind ≡ 102 × a.line ≡ false in
+    let cases : check ⊎ ¬ check = grind in
+    elim cases [
+      | inl h ↦
+          let p = l.0 h in
+          let q = r.0 h in
+          bit {y = y} p.2 (rw (move.nth {p = a} p.1 q.1) q.2)
+      | inr h ↦ bit (l.1 h) (r.1 h)
+    ]
+
+decide : (heritage : Bool) (x : Parser) (r : Step) {p q : Bool} →
+    Decision heritage x r p → Decision heritage x r q → p ≡ q
+decide _ _ (Err _) l r = grind only (l.1, r.1)
+decide true _ (Ok _) l r = grind only (l.0 refl, r.0 refl)
+decide false x (Ok _) l r = follows {a = x} (l.1 refl) (r.1 refl)
+
+abbrev verdict : Option Diagnostic → Bool → Continue
+verdict _ false = Ok false
+verdict None true = Ok true
+verdict (Some e) true = Err e
+
+data End (heritage : Bool) (a q x : Parser) (first : Option Diagnostic) : Step → Parser → Continue → Type 0 where
+    depth : {e : Diagnostic} → e.code ≡ 2321 → End heritage a q x first (Err e) x (Err e)
+    done : {t : Step} {p : Bool} {b : Parser} {r : Continue} → Settled a q x t → Decision heritage x t p →
+        (p ≡ true → b ≡ x) → (p ≡ false → b ≡ a) → r ≡ verdict first p → End heritage a q x first t b r
+
+finish : {heritage : Bool} {a q x b c : Parser} {first : Option Diagnostic} {t : Step} {r s : Continue} →
+    End heritage a q x first t b r → End heritage a q x first t c s → b ≡ c × r ≡ s
+finish (depth k) (depth _) = (refl, refl)
+finish (depth k) (done _ d _ _ _) = absurd (d.0 k)
+finish (done _ d _ _ _) (depth k) = absurd (d.0 k)
+finish {heritage} {x = x} {t = t} (done _ l u v e) (done _ r p q f) =
+    let same = decide heritage x t l r in
+    (grind only (same, u, v, p, q), grind only (same, e, f))
+
+data Rest (heritage mode : Bool) (a : Parser) : Parser → Option Diagnostic → Parser → Continue → Type 0 where
+    again : {q x n b : Parser} {first : Option Diagnostic} {e : Diagnostic} {r : Continue} →
+        Evidence mode (type-arguments q x (Err e)) → Missing q x e → Reopen a e.offset n →
+        Rest heritage mode a n (Some (keep first e)) b r → Rest heritage mode a q first b r
+    last : {q x b : Parser} {first : Option Diagnostic} {t : Step} {r : Continue} →
+        Evidence mode (type-arguments q x t) → End heritage a q x first t b r → Rest heritage mode a q first b r
+
+reopened : {a p q : Parser} {i : ℕ} → Reopen a i p → Reopen a i q → p ≡ q
+reopened {a} l r =
+    let same = move.reset {a = a} l.1 r.1 in
+    l.3 ∙ ap angle-at same ∙ sym r.3
+
+stuck : {heritage : Bool} {a q x b n : Parser} {first : Option Diagnostic} {e : Diagnostic} {r : Continue} →
+    Missing q x e → Reopen a e.offset n → End heritage a q x first (Err e) b r → ⊥
+stuck gap _ (depth k) = absurd (grind only (gap.0, k))
+stuck gap _ (done (inl miss) _ _ _ _) = miss gap
+stuck {a = a} _ next (done (inr shut) _ _ _ _) =
+    shut.2 (rw (move.reset {a = a} shut.1 next.1) next.2)
+
+settle : {heritage : Bool} {a q x y b c : Parser} {first : Option Diagnostic} {t u : Step} {r s : Continue} →
+    y ≡ x → u ≡ t → End heritage a q x first t b r → End heritage a q y first u c s → b ≡ c × r ≡ s
+settle p k l u = finish l (rw (p, k) at u)
+
+agree : {heritage : Bool} {a p q b c : Parser} {first other : Option Diagnostic} {r s : Continue} →
+    p ≡ q → first ≡ other →
+    Rest heritage true a p first b r → Rest heritage false a q other c s → b ≡ c × r ≡ s
+agree {a = a} same flag (again {q = p} {x} {n} {first = first} {e = e} call gap next rest)
+    (again {q = q} {x = y} {n = m} {first = other} {e = f} step hole shut tail) =
+    let eq = call y (Err f) (rw (← same) at step) in
+    let code : e ≡ f = grind only (eq.1) in
+    agree (reopened {a = a} next (rw (← code) at shut)) (grind only (flag, code)) rest tail
+agree {b = b} {c = c} {s = s} same flag (again {q = p} {x} {first = first} {e = e} call gap next rest)
+    (last {x = y} {t = t} step end) =
+    let eq = call y t (rw (← same) at step) in
+    absurd (stuck gap next (rw (← eq.0, ← eq.1, ← same, ← flag) at end))
+agree {b = b} {r = r} same flag (last {x} {t = t} call end)
+    (again {q = q} {x = y} {first = other} {e = f} step hole shut tail) =
+    let eq = call y (Err f) (rw (← same) at step) in
+    absurd (stuck hole shut (rw (eq.0, eq.1, same, flag) at end))
+agree {c = c} {s = s} same flag (last {x} {t = t} call end) (last {x = y} {t = u} step tail) =
+    let eq = call y u (rw (← same) at step) in
+    settle (sym eq.0) (sym eq.1) end (rw (← same, ← flag) at tail)
+
+abbrev Plan : Bool → Bool → Parser → Parser → Continue → Type 0
+Plan heritage mode a b r =
+    (¬ (Angle a) × b ≡ a × r ≡ Ok false) ⊎
+    (Angle a × (q : Parser) × Split a q × Rest heritage mode a q None b r)
+
+unwind : (mode : Bool) {heritage : Bool} {a q b : Parser} {first : Option Diagnostic} {r : Continue} →
+    (d : Trail a q first) → ((g : Goal) → Need (links.TrailCalls d) g → Evidence mode g) →
+    Rest heritage mode a q first b r → (p : Parser) × Split a p × Rest heritage mode a p None b r
+unwind _ (opening {q} step) _ rest = (q, step, rest)
+unwind mode (missing pre _ gap next) child rest =
+    unwind mode pre (λ g n. child g (inl n)) (again (child _ (inr refl)) gap next rest)
+
+plan : (mode : Bool) {heritage : Bool} {a b : Parser} {r : Continue} → (d : Speculate heritage a b r) →
+    ((g : Goal) → Needs (links.probe heritage a b r) d g → Evidence mode g) → Plan heritage mode a b r
+plan _ (absent h eq) _ = inl (h, eq, refl)
+plan mode (exhausted h pre _ k) child =
+    let u = unwind mode pre (λ g n. child g (inl n)) (last (child _ (inr refl)) (depth k)) in
+    inr (h, u.0, u.1, u.2)
+plan mode (attempt {first = first} {answer = true} h pre _ e d l u) child =
+    let u = unwind mode pre (λ g n. child g (inl n))
+        (last (child _ (inr refl)) (done e d (λ ok. (l ok).0) u (rw (l refl).1 refl))) in
+    inr (h, u.0, u.1, u.2)
+plan mode (attempt {answer = false} h pre _ e d l u) child =
+    let u = unwind mode pre (λ g n. child g (inl n))
+        (last (child _ (inr refl)) (done e d (λ ok. (l ok).0) u refl)) in
+    inr (h, u.0, u.1, u.2)
+plan mode (recovered h pre _ d) child =
+    let u = unwind mode pre (λ g n. child g (inl n))
+        (last (child _ (inr refl)) (done tt d (λ _. refl) (λ bad. absurd (grind only (bad))) refl)) in
+    inr (h, u.0, u.1, u.2)
+
+same : {heritage : Bool} {a b c : Parser} {r s : Continue} →
+    Plan heritage true a b r → Plan heritage false a c s → b ≡ c × r ≡ s
+same (inl x) (inl y) = grind only (x, y)
+same (inl x) (inr y) = absurd (x.0 y.0)
+same (inr x) (inl y) = absurd (y.0 x.0)
+same {a = a} (inr x) (inr y) = agree (split {a = a} x.2 y.2) refl x.3 y.3
+
+pub probe : (heritage : Bool) (a b : Parser) (r : Continue) → Advance (links.probe heritage a b r)
+probe heritage a b r d child _ c s (node y other) =
+    same {heritage = heritage} {a = a} (plan true d child) (plan false y other)

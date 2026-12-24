@@ -1,0 +1,48 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
+from ml.SeedbedPython.FunsPart022 use parse-await-primary
+from ml.SeedbedPython.FunsPart024 use unary, parse-power
+from ml.SeedbedPython.Types use Unary, Unary-plus-con as plus, Unary-minus-con as minus, Unary-invert-con as inv
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Cases use Model-unary_token
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, alt, leaf
+from Rattle.seedbed_python.specs.NodeCalls use parse_await_primary-plan
+from Rattle.seedbed_python.specs.ParserInput use Has
+from RattleGenerated.Prelude use Some, Ok
+from std.Path use ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-expression-Unary
+
+abbrev pub use_op : Unary → Rule
+use_op w src s p d = unary src s p d w
+
+abbrev pub Need : Domain → Tag → Domain
+Need P tag xs old i d = (n : ℕ) → n + 1 ≡ d → (k : rt.token-TokenKind) → Model-unary_token tag k →
+    Has old.tokens i k → P xs old (i + 1) n
+
+abbrev pub Stage : Type 1
+Stage = Domain → Plan word_code project.tree-NodeId
+
+abbrev pub arm : Unary → Domain → Plan word_code project.tree-NodeId → Plan word_code project.tree-NodeId
+arm w P = alt word_code project.tree-NodeId (use_op w) (Need P (project.parser-expression-Unary w))
+
+abbrev pub Operands : Domain → Domain
+Operands P xs old i d = parse_await_primary-plan.1 xs old i d ×
+    ((mid : Parser) (left : Hit) → Exact parse-await-primary xs old mid i d (Ok (Some left)) →
+      Has mid.tokens left.end rt.token-TokenKind.DoubleStar → P xs mid (left.end + 1) d)
+
+abbrev pub PowerNeed : Domain → Domain
+PowerNeed P xs old i d = (n : ℕ) → n + 1 ≡ d → Operands P xs old i n
+
+abbrev pub signs : Stage
+signs P = arm plus P (arm minus P (arm inv P (leaf word_code project.tree-NodeId parse-power (PowerNeed P))))
+
+abbrev pub roll : Stage → ℕ → Domain
+roll g zero xs old i d = d ≡ 0
+roll g (suc f) xs old i d = (n : ℕ) → n + 1 ≡ d → (g (roll g f)).1 xs old i n

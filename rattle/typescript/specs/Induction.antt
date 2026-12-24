@@ -1,0 +1,229 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod Induction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Local, Needs, Run, node
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Fixed, jump-step
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.StatementRules cap as forms
+use Rattle.seedbed_typescript.specs.JumpRules cap as jumpRules
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+use Rattle.seedbed_typescript.specs.BlocksAt cap as blocks
+use Rattle.seedbed_typescript.specs.SequenceAt cap as commas
+use Rattle.seedbed_typescript.specs.DispatchAt cap as dispatch
+use Rattle.seedbed_typescript.specs.BodyAt cap as bodies
+use Rattle.seedbed_typescript.specs.CompositionAt cap as composition
+use Rattle.seedbed_typescript.specs.FlowProof cap as flows
+use Rattle.seedbed_typescript.specs.HandlerProof cap as handlers
+use Rattle.seedbed_typescript.specs.BindingProof cap as bindings
+use Rattle.seedbed_typescript.specs.VariableProof cap as variables
+use Rattle.seedbed_typescript.specs.VariableListProof cap as lists
+use Rattle.seedbed_typescript.specs.ReturnProof cap as returns
+use Rattle.seedbed_typescript.specs.ArgumentsAt cap as arguments
+use Rattle.seedbed_typescript.specs.ProbeProof cap as probes
+use Rattle.seedbed_typescript.specs.InfixProof cap as infixes
+use Rattle.seedbed_typescript.specs.UnaryProof cap as unary
+use Rattle.seedbed_typescript.specs.DecoratorProof cap as decorators
+use Rattle.seedbed_typescript.specs.ModifierProof cap as mods
+use Rattle.seedbed_typescript.specs.ParameterProof cap as params
+use Rattle.seedbed_typescript.specs.GenericProof cap as generics
+use Rattle.seedbed_typescript.specs.MethodProof cap as methods
+use Rattle.seedbed_typescript.specs.ArrowProbeProof cap as arrows
+use Rattle.seedbed_typescript.specs.AssignmentProof as assignments
+use Rattle.seedbed_typescript.specs.IterationProof cap as iterations
+use Rattle.seedbed_typescript.specs.SwitchProof cap as switches
+use Rattle.seedbed_typescript.specs.FieldProof cap as fields
+use Rattle.seedbed_typescript.specs.MemberProof cap as members
+use Rattle.seedbed_typescript.specs.PropertyProof cap as properties
+use Rattle.seedbed_typescript.specs.TemplateProof cap as templates
+use Rattle.seedbed_typescript.specs.NamespaceProof cap as namespaces
+use Rattle.seedbed_typescript.specs.ClassProof cap as classes
+use Rattle.seedbed_typescript.specs.ImportProof cap as imports
+use Rattle.seedbed_typescript.specs.ExportProof cap as exports
+use Rattle.seedbed_typescript.specs.DeclarationProof cap as declarations
+use Rattle.seedbed_typescript.specs.TypeProof cap as types
+use Rattle.seedbed_typescript.specs.JsxElementProof cap as elements
+use Rattle.seedbed_typescript.specs.ChainProof cap as chains
+pub from Rattle.seedbed_typescript.specs.ObligationsAt cap use Contract, Children, Advance
+
+target : (i : dispatch.Target) (a b : Parser) (r : Step) →
+    Contract (dispatch.rule i a b r) true → Fixed (dispatch.rule i) a b r
+target dispatch.braced _ _ _ h = h
+target dispatch.flow _ _ _ h = h
+target dispatch.handler _ _ _ h = h
+target dispatch.iteration _ _ _ h = h
+target dispatch.jump _ _ _ h = h
+target dispatch.selection _ _ _ h = h
+target dispatch.imported _ _ _ h = h
+target dispatch.declared _ _ _ h = h
+target dispatch.introduced _ _ _ h = h
+target dispatch.evaluated _ _ _ h = h
+
+prefix : (a b : Parser) → Advance (links.prefix a b)
+prefix _ _ (forms.opening start) _ _ _ _ _ rest = blocks.begin start rest
+prefix a _ (forms.append {b = p} {c} _ more _ lt) next _ k b r rest =
+    next (links.prefix a p) (inl refl) k b r (blocks.next more
+        (next (links.statement false p c (Ok tt)) (inr refl)) lt rest)
+
+block : (a b : Parser) (r : Step) → Advance (links.block a b r)
+block a _ _ (forms.closing {b = p} _ k d root) next _ =
+    blocks.determined (next (links.prefix a p) refl 242 _ _ (blocks.stop (λ h. h.0 k) d root))
+block _ _ _ (forms.missing-open d) _ _ = blocks.determined (blocks.error d)
+block a _ _ (forms.missing-close {b = p} _ k d) next _ =
+    blocks.determined (next (links.prefix a p) refl 242 _ _ (blocks.stop (λ h. h.1 k) d refl))
+block a _ _ (forms.rejected {b = p} {c} {e} _ more _) next _ =
+    blocks.determined (next (links.prefix a p) (inl refl) 242 _ _
+        (blocks.fail more (next (links.statement false p c (Err e)) (inr refl))))
+block a _ _ (forms.stalled {b = p} {c} _ more _ le e) next _ =
+    blocks.determined (next (links.prefix a p) (inl refl) 242 _ _
+        (blocks.stuck more (next (links.statement false p c (Ok tt)) (inr refl)) le e))
+
+sequence : (full : Bool) (a b : Parser) (r : Step) → Advance (links.seq full a b r)
+sequence false a b _ (expr.first _) next _ =
+    λ _ _ rest. commas.begin (next (links.operand a b (Ok tt)) refl) rest
+sequence false a _ _ (expr.pair {b = p} {rhs} {stop} _ comma _ root lt) next _ =
+    λ b r rest. next (links.seq false a p (Ok tt)) (inl refl) b r
+        (commas.next comma (next (links.operand rhs stop (Ok tt)) (inr refl)) root lt rest)
+sequence true a b _ (expr.done _ end) next _ =
+    commas.determined (next (links.seq false a b (Ok tt)) refl _ _ (commas.stop end))
+sequence true a b _ (expr.missing {e = e} _) next _ =
+    commas.determined (commas.error (next (links.operand a b (Err e)) refl))
+sequence true a b _ (expr.rejected {b = p} {rhs} {e = e} _ comma _) next _ =
+    commas.determined (next (links.seq false a p (Ok tt)) (inl refl) _ _
+        (commas.fail comma (next (links.operand rhs b (Err e)) (inr refl))))
+sequence true a _ _ (expr.stalled {b = p} {rhs} {stop} _ comma _ root le e) next _ =
+    commas.determined (next (links.seq false a p (Ok tt)) (inl refl) _ _
+        (commas.stuck comma (next (links.operand rhs stop (Ok tt)) (inr refl)) root le e))
+
+pub step : (g : Goal) → Advance g
+step (links.probe heritage a b r) = probes.probe heritage a b r
+step (links.doc-value a b r) = returns.doc-value a b r
+step (links.doc-parameter a b r) = arguments.doc-parameter a b r
+step (links.arrow-signature async a b r) = methods.arrow-signature async a b r
+step (links.arrow-probe a b r) = arrows.arrow-probe a b r
+step (links.type-parameters mode a b r) = generics.type-parameters mode a b r
+step (links.type-arguments a b r) = arguments.type-arguments a b r
+step (links.constraint-body a b r) = types.constraint-body a b r
+step (links.parameter mode a b r) = params.parameter mode a b r
+step (links.parameters bracket mode a b r) = params.parameters bracket mode a b r
+step (links.annotation mode returned a b r) = returns.annotation mode returned a b r
+step (links.typed mode a b r) = types.typed mode a b r
+step (links.jsx-element a b r) = elements.jsx-element a b r
+step (links.template tagged a b r) = templates.template tagged a b r
+step (links.seq done a b r) = sequence done a b r
+step (links.arrow m async allow a b r) = assignments.arrow cap allow m async a b r
+step (links.precedence min a b) = infixes.precedence min a b
+step (links.rejected-infix min a b e) = infixes.rejected-infix min a b e
+step (links.unary-in outer a b r) = unary.unary-expression outer a b r
+step (links.chain ctor heritage deco a b r) = chains.chain ctor heritage deco a b r
+step (links.decoration a b r) = decorators.decoration a b r
+step (links.modifiers member a b r) = mods.modifiers member a b r
+step (links.summary member a b r) = mods.summary member a b r
+step (links.declaration a b r) = declarations.declaration a b r
+step (links.import-statement m a b r) = imports.import-statement m a b r
+step (links.export-statement m a b r) = exports.export-statement m a b r
+step (links.namespace-body m k a b r) = namespaces.namespace-body m k a b r
+step (links.class m expr exported a b r) = classes.class m expr exported a b r
+step (links.decorated-class a b r) = decorators.decorated-class a b r
+step (links.destructure part a b r) = bindings.destructure part a b r
+step (links.binding-variable allow a b r) = variables.binding-variable allow a b r
+step (links.variable-statement a b r) = lists.variable-statement a b r
+step (links.variables loop a b r) = lists.variables loop a b r
+step (links.initialize a b r) = variables.initialize a b r
+step (links.property-name a b r) = variables.property-name a b r
+step (links.field m k start opt a b r) = fields.field m k start opt a b r
+step (links.class-member a b r) = members.class-member a b r
+step (links.method m k async gen obj exported a b r) = methods.method m k async gen obj exported a b r
+step (links.function m expr async def exported a b r) = methods.function m expr async def exported a b r
+step (links.property a b r) = properties.property a b r
+step (links.operand-in allow a b r) = assignments.operand cap allow a b r
+step (links.expression a b r) = bodies.expression a b r
+step (links.condition a b r) = composition.condition a b r
+step (links.iteration m a b r) = iterations.iteration m a b r
+step (links.jump m a b r) = λ d next _. jump-step d (λ p x t h. next (links.seq true p x t) h)
+step (links.selection m a b r) = switches.selection m a b r
+step (links.cases g a b) = switches.cases g a b
+step (links.clause g c k a b) = switches.clause g c k a b
+step (links.handler m a b r) = handlers.handler m a b r
+step (links.control m a b r) = flows.control m a b r
+step (links.required a b r) = bodies.required a b r
+step (links.statement file a b r) = λ d next _.
+    dispatch.step {file = file} {a = a} {b = b} {r = r} d
+        (λ i h. target i (enter a) (jumpRules.child b r) r (next (dispatch.rule i (enter a) (jumpRules.child b r) r) h))
+step (links.prefix a b) = prefix a b
+step (links.block a b r) = block a b r
+
+pub data Visit : (g : Goal) → Run g → Goal → Type 0 where
+    here : {g : Goal} {run : Run g} → Visit g run g
+    down : {g child k : Goal} {d : Local g} {next : (c : Goal) → Needs g d c → Run c} →
+        (h : Needs g d child) → Visit child (next child h) k → Visit g (node d next) k
+
+abbrev pub Ready : {g : Goal} → Run g → Type 0
+Ready {g} run = (k : Goal) → Visit g run k → Contract k false
+
+pub resolve : {g : Goal} → (run : Run g) → Ready run → Contract g true
+resolve (node {g} d next) solve =
+    step g d (λ c h. resolve (next c h) (λ k path. solve k (down h path))) (solve g here)
+
+automatic : (g : Goal) → Contract g false
+automatic (links.probe _ _ _ _) = tt
+automatic (links.doc-value _ _ _) = tt
+automatic (links.doc-parameter _ _ _) = tt
+automatic (links.arrow-signature _ _ _ _) = tt
+automatic (links.arrow-probe _ _ _) = tt
+automatic (links.type-parameters _ _ _ _) = tt
+automatic (links.type-arguments _ _ _) = tt
+automatic (links.constraint-body _ _ _) = tt
+automatic (links.parameter _ _ _ _) = tt
+automatic (links.parameters _ _ _ _ _) = tt
+automatic (links.annotation _ _ _ _ _) = tt
+automatic (links.typed _ _ _ _) = tt
+automatic (links.jsx-element _ _ _) = tt
+automatic (links.template _ _ _ _) = tt
+automatic (links.seq true _ _ _) = tt
+automatic (links.seq false _ _ _) = tt
+automatic (links.arrow _ _ _ _ _ _) = tt
+automatic (links.precedence _ _ _) = tt
+automatic (links.rejected-infix _ _ _ _) = tt
+automatic (links.unary-in _ _ _ _) = tt
+automatic (links.chain _ _ _ _ _ _) = tt
+automatic (links.decoration _ _ _) = tt
+automatic (links.modifiers _ _ _ _) = tt
+automatic (links.summary _ _ _ _) = tt
+automatic (links.declaration _ _ _) = tt
+automatic (links.import-statement _ _ _ _) = tt
+automatic (links.export-statement _ _ _ _) = tt
+automatic (links.namespace-body _ _ _ _ _) = tt
+automatic (links.class _ _ _ _ _ _) = tt
+automatic (links.decorated-class _ _ _) = tt
+automatic (links.destructure _ _ _ _) = tt
+automatic (links.binding-variable _ _ _ _) = tt
+automatic (links.variable-statement _ _ _) = tt
+automatic (links.variables _ _ _ _) = tt
+automatic (links.initialize _ _ _) = tt
+automatic (links.property-name _ _ _) = tt
+automatic (links.field _ _ _ _ _ _ _) = tt
+automatic (links.class-member _ _ _) = tt
+automatic (links.method _ _ _ _ _ _ _ _ _) = tt
+automatic (links.function _ _ _ _ _ _ _ _) = tt
+automatic (links.property _ _ _) = tt
+automatic (links.operand-in _ _ _ _) = tt
+automatic (links.expression _ _ _) = tt
+automatic (links.condition _ _ _) = tt
+automatic (links.iteration _ _ _ _) = tt
+automatic (links.jump _ _ _ _) = tt
+automatic (links.selection _ _ _ _) = tt
+automatic (links.cases _ _ _) = tt
+automatic (links.clause _ _ _ _ _) = tt
+automatic (links.handler _ _ _ _) = tt
+automatic (links.control _ _ _ _) = tt
+automatic (links.required _ _ _) = tt
+automatic (links.statement _ _ _ _) = tt
+automatic (links.prefix _ _) = tt
+automatic (links.block _ _ _) = tt
+
+pub ready : {g : Goal} → (run : Run g) → Ready run
+ready _ k _ = automatic k
+
+pub agreement : {g : Goal} → Run g → Contract g true
+agreement run = resolve run (ready run)

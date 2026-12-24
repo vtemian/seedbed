@@ -1,0 +1,199 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, length, cond, eqb, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod BinaryDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use enter, Skip, Emit, mark, close
+from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
+from Rattle.seedbed_typescript.specs.Prediction use ClosingSlash, Adjacent, overlap
+from Rattle.seedbed_typescript.specs.PredictionProof use adjacent as decide
+from Rattle.seedbed_typescript.specs.Greater use longest
+from Rattle.seedbed_typescript.specs.Roots use Builds, Binary
+from Rattle.seedbed_typescript.specs.BinaryRules cap use
+    Scan, Eligible, Infix, Cast, Chain, InfixCalls, first, cast, pair, done, unary, Begin, adjacent, type-error, operand
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, rejected-infix
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use emit, skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed, descend, nested
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entry, Entries
+from Rattle.seedbed_typescript.specs.ConstraintDriver cap use UnaryAnswer, Unaries, InfixAnswer, Binaries
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+
+abbrev Open : ℕ → Parser → Parser → Type 0
+Open min a p = (pre : Chain false min a p) × ((g : Goal) → Need (InfixCalls pre) g → Run g) ×
+    Done cap (enter a) p (Ok tt) × Builds Binary a p × Ready cap 4 p
+
+abbrev Next : ℕ → Parser → Parser → Type 0
+Next min a p = InfixAnswer min a ⊎ ((q : Parser) × Open min a q × p.token.start < q.token.start)
+
+abbrev Scanned : Parser → Parser → Parser → Type 0
+Scanned a p op = Scan p op × Done cap p op (Ok tt) × Builds Binary a op ×
+    Ready cap 4 op × p.token.start ≡ op.token.start
+
+scan : (a p : Parser) → Builds Binary a p → Ready cap 4 p → (op : Parser) × Scanned a p op
+scan a p root cur =
+    let cases : (p.token.kind ≡ 32) ⊎ ¬ (p.token.kind ≡ 32) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦ (p, ((λ _. refl, λ hit. absurd (miss hit)), frame.unchanged cap p cur.0, root, cur, refl))
+      | inl hit ↦
+          let code = longest p.source.now p.token.start in
+          let op = record p { token = record p.token { kind = code.0; end = code.1 } } in
+          let d : Scan p op = (λ miss. absurd (miss hit), λ _. refl) in
+          let step : Done cap p op (Ok tt) =
+              (frame.same cap p, cur.0.1, tt, λ _. (refl, cursor.scan cap p op d)) in
+          (op, (d, step, root, frame.after p op cur step (grind only (hit)), refl))
+    ]
+
+failure : (min : ℕ) (a b : Parser) (e : Diagnostic) → a.depth < cap →
+    Run (rejected-infix min a b e) → Done cap (enter a) b (Err e) → InfixAnswer min a
+failure min a b e lt run body =
+    (b, Err e, run, (frame.nested cap a b (Err e) lt body).0, λ ok. absurd (grind only (ok)))
+
+continue : (min : ℕ) (a p q x : Parser) (k : ℕ) → Open min a p →
+    Done cap p q (Ok tt) → p.token.start < q.end → Done cap q x (Ok tt) → Binary k →
+    ((lt : p.token.start < x.token.start) → (d : Chain false min a (close (mark a) k x)) ×
+        ((g : Goal) → Need (InfixCalls d) g → Run g)) → Next min a p
+continue min a p q x k pre mid strict child kind build =
+    let cur = frame.state p q pre.4.0 mid in
+    let move = (child.3 refl).1 cur.0 in
+    let lt : p.token.start < x.token.start = grind only (strict, move.2, move.0.0) in
+    let step = frame.wrap cap k p x (mark a) (frame.compose p q x mid child) in
+    let b = close (mark a) k x in
+    let full = frame.compose (enter a) p b pre.2 step in
+    let row = frame.append cap (mark a) k x in
+    let root : Builds Binary a b = (grind only (pre.2.0.2, mid.0.2, child.0.2, row.2),
+        row.1.0, rw row.1.1 kind) in
+    let part = build lt in
+    inr (b, (part.0, part.1, full, root, frame.after p b pre.4 step (grind only (lt))), lt)
+
+casting : (min : ℕ) (a p op q : Parser) → a.depth < cap → Open min a p → Scanned a p op →
+    Eligible min op → ((op.token.kind ≡ 130) ⊎ (op.token.kind ≡ 152)) → Skip op q →
+    Done cap p q (Ok tt) → p.token.start < q.end → Answer cap (Entry true) q → Next min a p
+casting min a p op q lt pre seen eligible kw step mid strict (b, Err e, bad, body) =
+    inl (failure min a b e lt (node (type-error pre.0 seen.0 eligible kw step bad.1)
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r bad.0 ]))
+        (frame.compose (enter a) q b (frame.compose (enter a) p q pre.2 mid) body))
+casting min a p op q lt pre seen eligible kw step mid strict (x, Ok _, child, body) =
+    let k = cond (eqb op.token.kind 130) 235 239 in
+    let d : Cast min a p (close (mark a) k x) = (op, q, x, (seen.0, eligible, kw, step, child.1, refl)) in
+    continue min a p q x k pre mid strict body (grind only (kw))
+        (λ progress. (cast pre.0 d progress,
+            λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r child.0 ]))
+
+right : (min next : ℕ) (a p q : Parser) → a.depth < cap → Open min a p → Infix min p next q →
+    Done cap p q (Ok tt) → p.token.start < q.end → InfixAnswer next q → Next min a p
+right min next a p q lt pre op mid strict (b, Err e, bad, body, _) =
+    inl (failure min a b e lt (node (operand pre.0 op (project bad))
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r bad ]))
+        (frame.compose (enter a) q b (frame.compose (enter a) p q pre.2 mid) body))
+right min next a p q lt pre op mid strict (x, Ok _, child, body, _) =
+    continue min a p q x 227 pre mid strict body (inr (inl refl))
+        (λ progress. (pair pre.0 op (project child) refl progress,
+            λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r child ]))
+
+test : (p : Parser) (rank min : ℕ) →
+    let eligible = Continues p.token.kind rank min p.no_in p.line × ¬ (ClosingSlash p) in
+    eligible ⊎ ¬ eligible
+test p rank min =
+    let close : ClosingSlash p ⊎ ¬ (ClosingSlash p) = grind in
+    elim close [
+      | inl yes-close ↦ inr (λ d. d.1 yes-close)
+      | inr ordinary ↦
+          let eligible = Continues p.token.kind rank min p.no_in p.line in
+          let cases : eligible ⊎ ¬ eligible = grind only (ordinary) in
+          elim cases [
+            | inl op ↦ inl (op, ordinary)
+            | inr stop ↦ inr (λ d. stop d.0)
+          ]
+    ]
+
+step : (min : ℕ) (a p : Parser) → a.depth < cap → Open min a p →
+    Entries (cost cap 0 a) → Binaries (cost cap 0 a) → Next min a p
+step min a p lt pre types binaries =
+    let scanned = scan a p pre.3 pre.4 in
+    let op = scanned.0 in
+    let d = scanned.1 in
+    let k = op.token.kind in
+    let cases = test op (precedence k) min in
+    elim cases [
+      | inr stop ↦
+          let full = frame.compose (enter a) p op pre.2 d.1 in
+          let b = record op { depth = a.depth } in
+          inl (b, Ok tt, node (done pre.0 (op, d.0, stop, grind only ((full.3 refl).0))) pre.1,
+              (frame.nested cap a op (Ok tt) lt full).0, λ _. d.2)
+      | inl eligible ↦
+          let kind : 1 < k = grind only (eligible.0.0) in
+          let width = d.3.0.0.4 kind in
+          let choice : ((k ≡ 130) ⊎ (k ≡ 152)) ⊎ (¬ (k ≡ 130) × ¬ (k ≡ 152)) = grind only (kind) in
+          elim choice [
+            | inl kw ↦
+                let q = skip op in
+                let mid = frame.compose p op q.0 d.1 (frame.skip cap op q.0 d.3.0 q.1) in
+                let strict : p.token.start < q.0.end = grind only (q.1.1, d.4, width) in
+                let cur : Ready cap 3 q.0 = frame.after p q.0 pre.4 mid (grind only (lt)) in
+                casting min a p op q.0 lt pre d eligible kw q.1 mid strict
+                    (types true q.0 cur (grind only (lt, (mid.3 refl).0, (pre.2.3 refl).0)))
+            | inr plain ↦
+                let q = emit k op in
+                let leaf = (frame.emit cap k op q.0 d.3.0 q.1).0 in
+                let mid = frame.compose p op q.0 d.1 leaf in
+                let strict : p.token.start < q.0.end = grind only (q.1.1, d.4, width) in
+                let advanced : op.end < q.0.end = grind only (q.1.1, d.3.0.0.0, width) in
+                let cur : Ready cap 5 q.0 = progressed op q.0 d.3 (leaf.3 refl).1 advanced
+                    (grind only ((leaf.3 refl).0)) leaf.1 (grind only (lt)) in
+                let rank = precedence k in
+                let next = cond (eqb k 43) rank (rank + 1) in
+                let item : Infix min p next q.0 = (op, (d.0, eligible, plain.0, plain.1, q.1, refl)) in
+                right min next a p q.0 lt pre item mid strict
+                    (binaries next q.0 cur (grind only (lt, (mid.3 refl).0, (pre.2.3 refl).0)))
+          ]
+    ]
+
+items : (n min : ℕ) (a p : Parser) → a.depth < cap → Open min a p →
+    Entries (cost cap 0 a) → Binaries (cost cap 0 a) → length p.source.now < p.token.start + n → InfixAnswer min a
+items zero _ _ _ _ pre _ _ bound = absurd (grind only (bound, pre.4.0.0.1, pre.4.0.0.2))
+items (suc n) min a p lt pre types binaries bound =
+    elim (step min a p lt pre types binaries) [
+      | inl result ↦ result
+      | inr next ↦ items n min a next.0 lt next.1 types binaries
+          (grind only (bound, next.2, pre.2.0.0, next.1.2.0.0))
+    ]
+
+begin : (min : ℕ) (a : Parser) → a.depth < cap → Ready cap 4 (enter a) →
+    Entries (cost cap 0 a) → Binaries (cost cap 0 a) → UnaryAnswer (enter a) → InfixAnswer min a
+begin min a lt cur types binaries (b, Err e, bad, body, _) =
+    failure min a b e lt (node (unary lt (project bad)) (λ _ h. rw h bad)) body
+begin min a lt cur types binaries (p, Ok _, child, body, built) =
+    let root = built refl in
+    let start : Begin a p = (lt, (body.3 refl).0, body.0, root, project child) in
+    elim (decide a p) [
+      | inl hit ↦ failure min a p (overlap a) lt (node (adjacent start hit) (λ _ h. rw h child))
+          (body.0, body.1, grind, λ bad. absurd (grind only (bad)))
+      | inr clear ↦
+          let pre : Chain false min a p = first (start, clear) in
+          items (suc (length p.source.now)) min a p lt
+              (pre, λ _ h. rw h child, body, (root.0, root.1, inl root.2),
+                  frame.after (enter a) p cur body (grind only (lt)))
+              types binaries (grind only (lt))
+    ]
+
+pub total : (min : ℕ) (a : Parser) → Ready cap 5 a →
+    Entries (cost cap 0 a) → Unaries (cost cap 0 a) → Binaries (cost cap 0 a) → InfixAnswer min a
+total min a cur types unaries binaries =
+    let lt = descend {p = a} cur (grind only (cur.1)) in
+    let ready : Ready cap 4 (enter a) = nested a cur in
+    begin min a lt ready types binaries (unaries (enter a) ready (grind only (lt)))
+
+pub binaries : (n : ℕ) → Entries n → Unaries n → Binaries n
+binaries zero _ _ _ _ _ lt = absurd (grind only (lt))
+binaries (suc n) types unaries min a cur lt =
+    let smaller = binaries n
+        (λ mode p r l. types mode p r (grind only (l)))
+        (λ p r l. unaries p r (grind only (l))) in
+    total min a cur
+        (λ mode p r l. types mode p r (grind only (lt, l)))
+        (λ p r l. unaries p r (grind only (lt, l)))
+        (λ k p r l. smaller k p r (grind only (lt, l)))

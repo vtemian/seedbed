@@ -1,0 +1,140 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, length, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌+◌
+mod JsxGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, take, revised, restart
+from Rattle.seedbed_typescript.specs.JsxTextProof use forward
+from Rattle.seedbed_typescript.specs.SuffixProof use bounds
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, close, mark
+from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use right
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, Step as GoalStep, identity, wrap, compose
+from Rattle.seedbed_typescript.specs.Goals use jsx-element, type-arguments, seq
+from Rattle.seedbed_typescript.specs.Roots use Jsx
+use Rattle.seedbed_typescript.specs.JsxTokens as tokens
+use Rattle.seedbed_typescript.specs.JsxRules as jsx
+
+ident : {t : Bool} {a b : Parser} → tokens.Identifier t a b (Ok tt) → Grows a b
+ident (tokens.missing lt _ d) = absurd (grind only (lt, d.0))
+ident {a = a} {b} (tokens.receiver _ _ _ _ _ _ d) = emit {a = a} {b = b} {k = 110} d
+ident {a = a} {b} (tokens.name {stop = i} _ suffix _ _ d) =
+    revised 80 a b (record a.token { end = i }) d (λ cur.
+        let range = bounds suffix.0 cur.2 in (grind only (cur.0, cur.1, range.0), range.1))
+
+path : {a b : Parser} → tokens.Path a b → Grows a b
+path (tokens.simple d _) = ident d
+path {a} (tokens.dotted {p} {q} {x} pre d _) =
+    root {a = a} {b = x} {k = 212} (compose (compose (path pre) (skip p q d.0.1)) (right false q x d.1)) d.3
+
+tag : {t : Bool} {a b : Parser} → tokens.TagName t a b (Ok tt) → Grows a b
+tag (tokens.attribute _ d _) = ident d
+tag {a = a} (tokens.namespace {p} {q} {x} l colon r eq) =
+    root {a = a} {b = x} {k = 296} (compose (compose (ident l) (skip p q colon.1)) (ident r)) eq
+tag (tokens.tag-end _ d _) = path d
+
+closing : (a b : Parser) → tokens.Slash a b → Grows a b
+closing a b d = restart a b (a.end + 2) d.1 (λ _. (grind, d.0.0))
+
+last : {f : Bool} {i j : ℕ} {a b : Parser} →
+    tokens.ClosingName f i j a b (Ok tt) → Grows a b
+last {a = a} {b} (tokens.fragment-end _ slash _) = closing a b slash
+last {a = a} (tokens.paired {p} _ slash d _) =
+    compose (closing a p slash) (tag d)
+
+opened : (attr dots : Bool) (a x : Parser) → tokens.Opened attr dots a x → Grows a x
+opened _ true a x d = compose (skip a d.0 d.1.1) (skip d.0 x (d.2 refl).1)
+opened true false a x d = rw ((d.3 refl).1 refl) (skip a d.0 d.1.1)
+opened false false a x d = compose (skip a d.0 d.1.1) (take 26 d.0 x ((d.3 refl).2 refl))
+
+container : {cap : ℕ} {attr dots : Bool} {a b : Parser} → (d : jsx.Container cap attr dots a b (Ok tt)) →
+    All (jsx.ContainerCalls cap d) → Grows a b
+container {a = a} (jsx.vacant {p} {x} _ l r eq) _ =
+    root {a = a} {b = x} {k = 295} (compose (skip a p l.1) (skip p x r.1)) eq
+container {attr = attr} {dots} {a} (jsx.populated {x} {y} {z} begin _ _ r eq) next =
+    let pre = compose (opened attr dots a x begin) (next (seq true x y (Ok tt)) refl) in
+    root {a = a} {b = z} {k = cond dots 294 295} (compose pre (skip y z r.1)) eq
+
+value : {cap : ℕ} {a b : Parser} → (d : jsx.Value cap a b (Ok tt)) →
+    All (jsx.ValueCalls cap d) → Grows a b
+value (jsx.braces _ d) next = container d next
+value {a = a} {b} (jsx.element _ _ _) next = next (jsx-element a b (Ok tt)) refl
+value {a = a} {b} (jsx.text _ (tokens.trivia _ d)) _ = emit {a = a} {b = b} {k = 11} d
+value {a = a} {b} (jsx.text _ (tokens.quoted {i} raw lt d)) _ =
+    revised 11 a b record { kind = 11; start = a.token.start; end = i + 1; code = 0; offset = 0 }
+        d (λ _. grind only (raw.0, raw.2.0.0, lt))
+
+item : {cap : ℕ} {a b : Parser} → (d : jsx.Attribute cap a b (Ok tt)) →
+    All (jsx.JsxItemCalls cap d) → Grows a b
+item (jsx.spread _ d) next = container d next
+item {a = a} (jsx.bare {p} _ h _ eq) _ = root {a = a} {b = p} {k = 292} (tag h) eq
+item {a = a} (jsx.initialized {p} {q} {x} _ h k d eq) next =
+    root {a = a} {b = x} {k = 292} (compose (compose (tag h) (skip p q k.1)) (value d next)) eq
+
+prefix : {cap : ℕ} {a b : Parser} → (d : jsx.Prefix cap a b) →
+    All (jsx.JsxPrefixCalls cap d) → Grows a b
+prefix jsx.empty _ = identity
+prefix (jsx.append pre _ d _) next =
+    compose (prefix pre (λ g h. next g (inl h))) (item d (λ g h. next g (inr h)))
+
+attrs : {cap : ℕ} {a b : Parser} → (d : jsx.Attributes cap a b (Ok tt)) →
+    All (jsx.JsxListCalls cap d) → Grows a b
+attrs {a = a} (jsx.done {p} pre _ eq) next =
+    rw eq (wrap {n = record { kind = 293; first = length a.nodes; start = (tokens.list-mark a).start; end = p.end }}
+        (prefix pre next) refl)
+
+child : {cap : ℕ} {a b : Parser} → (d : jsx.Child cap a b (Ok tt)) →
+    All (jsx.ChildCalls cap d) → Grows a b
+child {a = a} {b} (jsx.nested _ _ _ _ _) next = next (jsx-element a b (Ok tt)) refl
+child (jsx.interpolation _ _ d) next = container d next
+child {a = a} (jsx.content {end} {pos = i} {x} _ text lt _ reset eq) _ =
+    let pre = restart a x end reset (λ _. (forward text.1, grind only (lt))) in
+    rw eq (wrap {n = record { kind = 12; first = length a.nodes; start = i; end = x.end }} pre refl)
+
+forest : {cap : ℕ} {a b : Parser} → (d : jsx.Forest cap a b) →
+    All (jsx.ForestCalls cap d) → Grows a b
+forest jsx.start _ = identity
+forest (jsx.more pre d _) next =
+    compose (forest pre (λ g h. next g (inl h))) (child d (λ g h. next g (inr h)))
+
+kids : {cap n : ℕ} {f : Bool} {a b : Parser} → (d : jsx.Children cap n f a b (Ok tt)) →
+    All (jsx.ChildrenCalls cap d) → Grows a b
+kids (jsx.close-tag pre _) next = forest pre next
+
+name : {cap : ℕ} {a x : Parser} {i j loc : ℕ} → (d : jsx.Named cap a i j loc x) →
+    All (jsx.TagArguments cap d.1 x) → Grows a x
+name {a = a} {x} d next =
+    let pre = compose (skip (enter a) d.0 d.2.1.1) (tag d.6) in
+    let cases : (d.1.token.kind ≡ 30) ⊎ ¬ (d.1.token.kind ≡ 30) = grind in
+    elim cases [
+      | inl h ↦ compose pre (next (type-arguments d.1 x (Ok tt)) (h, refl))
+      | inr n ↦ rw (d.9 n) pre
+    ]
+
+head : {cap : ℕ} {a q : Parser} {f : Bool} {i j loc : ℕ} → (d : jsx.Head cap a f i j loc q) →
+    All (jsx.HeadCalls cap d) → Grows a q
+head {a = a} {q} (jsx.fragment h _ _ _ _ _) _ = skip (enter a) q h.1.1
+head {cap} {a} (jsx.named {x} d _ list _) next =
+    compose (name {cap = cap} {a = a} {x = x} d (λ g h. next g (inl h)))
+        (attrs list (λ g h. next g (inr h)))
+
+pub success : {cap : ℕ} {a b : Parser} → (d : jsx.Element cap a b (Ok tt)) →
+    All (jsx.JsxElementCalls cap d) →
+    (k : ℕ) × (p : Parser) × Jsx k × b ≡ tokens.leave (close (mark a) k p) × Grows a p
+success {cap} {a} (jsx.self-closing {x = x} {p} {q} {z} d list l r eq) next =
+    let named = name {cap = cap} {a = a} {x = x} d (λ g h. next g (inl h)) in
+    let pre = compose named (attrs list (λ g h. next g (inr h))) in
+    let tail = compose (skip p q l.1) (skip q z r.1) in
+    (286, z, grind, eq, compose pre tail)
+success {a = a} (jsx.paired-element {f = f} {q} {x} {y = y} d k eq children
+        (tokens.closing {z} {w} ending r end)) next =
+    let pre = compose (head d (λ g h. next g (inl h))) (skip q x k.1) in
+    let lead = root {a = a} {b = x} {k = cond f 290 287} pre eq in
+    let body = compose lead (kids children (λ g h. next g (inr h))) in
+    let suffix = compose (last ending) (skip z w r.1) in
+    let tail = wrap {n = record { kind = cond f 291 288; first = length y.nodes; start = y.end; end = w.end }} suffix refl in
+    let ending = close (record { first = length y.nodes; start = y.end }) (cond f 291 288) w in
+    (cond f 289 285, ending, grind, end, compose body tail)
+
+pub element : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (jsx-element a b r)
+element {r = Err _} _ _ = tt
+element {cap} {a} {b} {r = Ok _} d next =
+    let v = success {cap = cap} {a = a} {b = b} d next in
+    rw v.3 (root {a = a} {b = v.1} {c = close (mark a) v.0 v.1} {k = v.0} v.4 refl)

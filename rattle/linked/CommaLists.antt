@@ -1,0 +1,193 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Base.Data use Bool, true, false
+from ml.Init.Prelude use ite, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use first_item, optional
+from ml.SeedbedPython.FunsPart022 use parse-star-named-expressions
+from ml.SeedbedPython.FunsPart024 use parse_maybe_sequence_pattern, parse_positional_patterns,
+    star_targets_several, star_targets_one_comma
+from ml.SeedbedPython.Types use TokenKind-comma-con as comma
+use ml.Proofs.Parser.TotalB as TotalB
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, NativeStep, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
+from Rattle.seedbed_python.specs.CommaLoop use Spec, Repeat, Rest, program, named_at, maybe_at, positional_at
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use values, hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, alt, leaf, prove
+from Rattle.seedbed_python.specs.ImportNames use Out, view, give, returned_list
+from Rattle.seedbed_python.specs.Lookahead use Optional
+from Rattle.seedbed_python.specs.NamedExpr use star
+from Rattle.seedbed_python.specs.Repeat use Compare
+from Rattle.seedbed_python.specs.RepeatStep use Program
+from Rattle.seedbed_python.specs.Singletons use First
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, Outcome, passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Result, Ok, Option, Some, None, inl, inr, ◌⊎◌, ◌≢◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev finish : Bool → model.Sequence → model.Parser → Run lists
+finish false q s = give (some record { value = q.items; end = q.end }) s
+finish true q s = bind ⦃cα = index_code⦄ ⦃cβ = state_code (code lists)⦄ (optional s q.end comma)
+    (λ p. give (some record { value = q.items; end = p }) s)
+
+abbrev Collected : Bool → Parser → Out → rt.parser-Sequence → Type 0
+Collected false new r q = r ≡ Ok (Some record { value = q.items; end = q.end })
+Collected true new r q = (j : ℕ) × Optional new q.end rt.Comma j × (r ≡ Ok (Some record { value = q.items; end = j }))
+
+pub collect : (trailing : Bool) (new : Parser) (r : Out) (q : model.Sequence) (s : model.Parser) →
+    new ≡ project.parser-Parser s → Collected trailing new r (project.parser-Sequence q) →
+    Agrees lists view (finish trailing q s) r new
+unfolding Optional
+collect false new r q s same h = returned_list (some record { value = q.items; end = q.end }) s new r h same
+collect true new r q s same h =
+    with_value index_code count lists view _ _ h.0 r new (h.1 s q.end comma same refl refl) (λ p pos.
+      returned_list (some record { value = q.items; end = p }) s new r
+          (h.2 ∙ (λ u. Ok (Some record { value = values q.items; end = pos u }))) same)
+
+abbrev pub result : Bool → Bool → Count → model.Sequence → model.Parser → Run lists
+result false trailing first q s = finish trailing q s
+result true trailing first q s = ite (Eqᵖ Count q.end first)
+    ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end first⦄ (give none s) (finish trailing q s)
+
+abbrev pub Check : Bool → Bool → ℕ → Parser → Out → rt.parser-Sequence → Type 0
+Check false trailing first new r q = Collected trailing new r q
+Check true trailing first new r q =
+    ((q.end ≡ first) × (r ≡ Ok None)) ⊎ ((q.end ≢ first) × Collected trailing new r q)
+
+pub checked : (multi trailing : Bool) (first : Count) (new : Parser) (r : Out) (q : model.Sequence) (s : model.Parser) →
+    new ≡ project.parser-Parser s → Check multi trailing (count first) new r (project.parser-Sequence q) →
+    Agrees lists view (result multi trailing first q s) r new
+checked false trailing first new r q s same h = collect trailing new r q s same h
+checked true trailing first new r q s same h =
+    let op = Eqᵖ Count q.end first in
+    let d = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end first in
+    let c = Aeneas-Std-Result-coded ⦃cα = state_code (code lists)⦄ in
+    elim h [
+      | inl a ↦
+          let eq = UScalar-eq_of_val_eq UScalarTy-Usize-con q.end first a.0 in
+          let b = returned_list none s new r a.1 same in
+          (b.0, ite-eq_left op d (≡ᵖ_intro Count q.end first eq) (Run lists) c (give none s) (finish trailing q s) ∙ b.1, b.2)
+      | inr a ↦
+          let b = collect trailing new r q s same a.1 in
+          (b.0, ite-eq_right op d (λ h. absurd (a.0 (ap count (≡ᵖ_elim Count index_code q.end first h))))
+              (Run lists) c (give none s) (finish trailing q s) ∙ b.1, b.2)
+    ]
+
+mod _ (g : Rule × Domain × Program × Domain) (trailing multi : Bool) where
+  abbrev rest : Bytes → Count → Count → model.Parser → model.Sequence → Run lists
+  rest src d first s q = attempt model.Sequence-coded lists (result multi trailing first) (g.2.1 src s d q)
+
+  abbrev resume : Bytes → Count → Match → model.Parser → Run lists
+  resume src d v s = elim v [
+    | none ↦ give none s
+    | some h ↦ bind ⦃cα = model.Sequence-coded⦄ ⦃cβ = state_code (code lists)⦄
+        (first_item h.value h.end) (rest src d h.end s)
+  ]
+
+  abbrev body : Bytes → model.Parser → Count → Count → Run lists
+  body src s p d = attempt match_code lists (resume src d) (g.0 src s p d)
+
+  abbrev Need : Domain
+  Need xs old i d = g.1 xs old i d × ((mid : Parser) (h : Hit) →
+      Exact g.0 xs old mid i d (Ok (Some h)) → g.3 xs mid h.end d)
+
+  mod _ (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) where
+    abbrev After : Option Hit → Type 0
+    After None = (r ≡ Ok None) × (new ≡ mid)
+    After (Some h) = (q : rt.parser-Sequence) × (out : Result rt.parser-Sequence rt.error-ParseError) ×
+        First h.value h.end q × (g.3 xs mid q.end d → Compare g.2 xs mid d q new out) ×
+        Passed (Check multi trailing h.end new r) r new new out
+
+    abbrev Next : Option Hit → Type 0
+    Next None = After None
+    Next (Some h) = After (Some h) × g.3 xs mid h.end d
+
+    pub next : (src : Bytes) (n : Count) → xs ≡ source src → d ≡ count n → (v : Match) (s : model.Parser) →
+        mid ≡ project.parser-Parser s → Next (hit v) → Agrees lists view (resume src n v s) r new
+    next src n bytes budget none s same a = returned_list none s new r a.0 (a.1 ∙ same)
+    next src n bytes budget (some h) s same a =
+        let start = a.0.2.1 h.value h.end refl refl in
+        let ready = subst (λ j. g.3 xs mid j d) (λ j. (sym a.0.2.0 j).end) a.1 in
+        let loop = a.0.3 ready src s n start.0 bytes same budget start.2 in
+        let b = chain model.Sequence-coded lists (result multi trailing h.end) project.parser-Sequence view new new r
+            (Check multi trailing (count h.end) new r) (g.2.1 src s n start.0) a.0.1 loop a.0.4 (checked multi trailing h.end new r) in
+        (b.0, follow model.Sequence-coded (state_code (code lists)) _ start.0 (rest src n h.end s) _ start.1 b.1, b.2)
+
+  abbrev Called : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  Called xs old new i d r = (mid : Parser) × (v : NativeStep) ×
+      Claim word_code project.tree-NodeId g.0 g.1 xs old mid i d v × Outcome mid new r (After xs mid new d r) v
+
+  pub run : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) → Called xs old new i d r →
+      Claim (Vec-coded ⦃cα = word_code⦄) values body Need xs old new i d r
+  run xs old new i d r h ready src s p b bytes same pos budget =
+      let fst = h.2 ready.0 in
+      let Q = Next xs h.0 new d r in
+      let more : Outcome h.0 new r Q h.1 = elim h.3 [
+        | inl bad ↦ inl bad
+        | inr rest ↦ inr (elim rest [
+            | inl missed ↦ inl missed
+            | inr found ↦ inr (found.0, found.1, (found.2,
+                ready.1 h.0 found.0 (subst (Exact g.0 xs old h.0 i d) found.1 fst)))
+          ])
+      ] in
+      chain match_code lists (resume src b) hit view h.0 new r Q (g.0 src s p b) h.1
+          (fst src s p b bytes same pos budget) (passed h.0 new r Q h.1 more) (next xs h.0 new d r src b bytes budget)
+
+  abbrev pub series : Plan (Vec-coded ⦃cα = word_code⦄) values
+  series = (body, Need, Called, run)
+
+abbrev pub raw : Spec → Bool → Bool → Plan (Vec-coded ⦃cα = word_code⦄) values
+raw g = series (g.0, g.1, program g, Rest g)
+
+abbrev pub plan : Spec → Bool → Plan (Vec-coded ⦃cα = word_code⦄) values
+plan g trailing = depth (Vec-coded ⦃cα = word_code⦄) values (raw g trailing false)
+
+abbrev pub tuple_sequence : Spec → Plan (Vec-coded ⦃cα = word_code⦄) values
+tuple_sequence g = depth (Vec-coded ⦃cα = word_code⦄) values
+    (alt (Vec-coded ⦃cα = word_code⦄) values star_targets_several (raw g true true).1
+      (leaf (Vec-coded ⦃cα = word_code⦄) values star_targets_one_comma g.1))
+
+abbrev pub named : Spec
+named = named_at star.1
+
+abbrev pub Names : List ℕ → Parser → ℕ → rt.parser-Sequence → Parser →
+    Result rt.parser-Sequence rt.error-ParseError → Type 0
+Names = Repeat named
+
+abbrev pub star_named_expressions : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+star_named_expressions = Claim (Vec-coded ⦃cα = word_code⦄) values parse-star-named-expressions (plan named true).1
+
+pub star_named_expressions_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (plan named true).2 xs old new i d r → star_named_expressions xs old new i d r
+star_named_expressions_model = prove (Vec-coded ⦃cα = word_code⦄) values parse-star-named-expressions
+    (plan named true) (λ j src s p b. TotalB.parse-star-named-expressions-eq_def src s p b j)
+
+mod _ (C : Domain) where
+  abbrev pub maybe_sequence_pattern : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  maybe_sequence_pattern = Claim (Vec-coded ⦃cα = word_code⦄) values parse_maybe_sequence_pattern (plan (maybe_at C) true).1
+
+  pub maybe_sequence_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      (plan (maybe_at C) true).2 xs old new i d r → maybe_sequence_pattern xs old new i d r
+  maybe_sequence_pattern_model = prove (Vec-coded ⦃cα = word_code⦄) values parse_maybe_sequence_pattern
+      (plan (maybe_at C) true) (λ j src s p b. TotalB.parse_maybe_sequence_pattern-eq_def src s p b j)
+
+  abbrev pub positional_patterns : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  positional_patterns = Claim (Vec-coded ⦃cα = word_code⦄) values parse_positional_patterns (plan (positional_at C) false).1
+
+  pub positional_patterns_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      (plan (positional_at C) false).2 xs old new i d r → positional_patterns xs old new i d r
+  positional_patterns_model = prove (Vec-coded ⦃cα = word_code⦄) values parse_positional_patterns
+      (plan (positional_at C) false) (λ j src s p b. TotalB.parse_positional_patterns-eq_def src s p b j)

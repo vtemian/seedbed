@@ -1,0 +1,93 @@
+from Prim.Native.Nat use ℕ, suc, ◌+◌
+from ml.Base.Data use Bool, true, false
+from ml.Proofs.Parser.FirstRound use t_primary-subscript-eq_def
+from ml.Proofs.Parser.StarTargetTotal use subscript-target-eq_def
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart024 use parse_t_primary, t_primary-subscript, subscript-target
+from ml.SeedbedPython.Types use ExprContext-load-con as load
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep, Finish
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Call, Hit, Found, Act, Post, Good, wrap, apply_call
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PrimaryTail use NextAt
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Subscript use Open, Body, bracket, sliced, slice_call
+from Rattle.seedbed_python.specs.TargetStart use Seed, Next
+from Rattle.seedbed_python.specs.TargetGrowth use Input
+from Rattle.seedbed_python.specs.TargetLookahead use Check, test, check
+from RattleGenerated.Prelude use List
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev node : rt.tree-ExprContext → Hit → Hit → rt.tree-NodeKind
+node ctx h x = rt.tree-NodeKind.Expr (rt.tree-Expr.Subscript h.value x.value ctx)
+
+abbrev Done : Bool → rt.tree-ExprContext → Parser → ℕ → ℕ → NativeStep → Hit → Post
+Done positive ctx new i d r h last x = Cases last new x.end rt.Rsqb r
+    (Check positive last new (x.end + 1) d r (λ t. Finish t new (node ctx h x) i (x.end + 1) r))
+
+abbrev close : Bool → model.ExprContext → Bytes → Count → Count → Found → Act
+close positive k src p b z s x = read s x.end model.TokenKind-rsqb-con (λ e.
+    test positive (λ u. finish u (model.NodeKind-Expr-con (model.Expr-subscript-con z.value x.value k)) p e) src s e b)
+
+abbrev extend : Bool → model.ExprContext → Rule
+extend positive k src s p b = wrap parse_t_primary (bracket (close positive k src p b) src b) src s p b
+
+mod _ (positive : Bool) (k : model.ExprContext) (ctx : rt.tree-ExprContext) (context : ctx ≡ project.tree-ExprContext k) where
+  closed : (new : Parser) (i d : ℕ) (r : NativeStep) (src : Bytes) (p b : Count) → i ≡ count p → d ≡ count b →
+      (z : Found) → Good (close positive k src p b z) (Done positive ctx new i d r (project.parser-Hit project.tree-NodeId z)) new r
+  unfolding Finish
+  closed new i d r src p b pos budget z last s x same h =
+      let kind = model.NodeKind-Expr-con (model.Expr-subscript-con z.value x.value k) in
+      let shape = λ (c : rt.tree-ExprContext).
+          node c (project.parser-Hit project.tree-NodeId z) (project.parser-Hit project.tree-NodeId x) in
+      let P = λ (t : Parser). Finish t new (shape ctx) i (count x.end + 1) r in
+      scan last new (count x.end) rt.Rsqb r (Check positive last new (count x.end + 1) d r P)
+          h s x.end model.TokenKind-rsqb-con (λ e. test positive (λ u. finish u kind p e) src s e b) same refl refl
+          (λ ok e end. check new r P (λ u. finish u kind p e) positive last (count x.end + 1) d ok
+              (λ t u eq done. done u kind p e eq (ap shape context) pos end) src s e b same end budget)
+
+  field : (F : Domain) (f : Rule) → f ≡ extend positive k → (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (F xs old i d → Call parse_t_primary xs old new i d r (Body (Done positive ctx new i d r) xs new d r)) →
+      (n : ℕ) → NextAt parse_t_primary F (Open n) xs old i d → Exact f xs old new i d r
+  field F f eq xs old new i d r calls n ready src s p b bytes same pos budget =
+      let done = Done positive ctx new i d r in
+      let Q = Body done xs new d r in
+      let first = slice_call parse_t_primary F n Q xs old new i d r calls ready in
+      let act = close positive k src p b in
+      let a = apply_call parse_t_primary (bracket act src b) (λ mid h. Open n xs mid h.end d × Q mid h)
+          xs old new i d r first (sliced done act n xs new d r src b bytes budget (closed new i d r src p b pos budget))
+          src s p b bytes same pos budget in
+      (a.0, ap (λ g. g src s p b) eq ∙ a.1, a.2)
+
+abbrev pub Primary : Evidence
+Primary xs old new i d r = (n : ℕ) → Next (Open n) xs old i d → Exact t_primary-subscript xs old new i d r
+
+pub primary_subscript : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Seed xs old i d → Call parse_t_primary xs old new i d r
+      (Body (Done true rt.tree-ExprContext.Load new i d r) xs new d r)) →
+    Primary xs old new i d r
+primary_subscript xs old new i d r h = field true load rt.tree-ExprContext.Load refl Seed t_primary-subscript
+    (λ l src s p b. t_primary-subscript-eq_def src s p b l) xs old new i d r h
+
+abbrev pub end_rule : model.ExprContext → Rule
+end_rule k src s p b = subscript-target src s p b k
+
+abbrev pub Required : ℕ → Domain
+Required n = NextAt parse_t_primary (Input n) (Open (suc n))
+
+abbrev pub Target : List ℕ → Parser → Parser → ℕ → ℕ → rt.tree-ExprContext → NativeStep → Type 0
+Target xs old new i d ctx r = (k : model.ExprContext) → ctx ≡ project.tree-ExprContext k →
+    (n : ℕ) → Required n xs old i d → Exact (end_rule k) xs old new i d r
+
+pub target_subscript : (xs : List ℕ) (old new : Parser) (i d : ℕ) (ctx : rt.tree-ExprContext) (r : NativeStep) →
+    ((n : ℕ) → Input n xs old i d → Call parse_t_primary xs old new i d r
+      (Body (Done false ctx new i d r) xs new d r)) →
+    Target xs old new i d ctx r
+target_subscript xs old new i d ctx r h k context n = field false k ctx context (Input n) (end_rule k)
+    (λ l src s p b. subscript-target-eq_def src s p b k l) xs old new i d r (h n) (suc n)

@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, List, length, inl, inr, refl, ◌↔◌, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use get_elem?, get_or, get_elem?-eq-get_or
+from std.Option use some
+
+abbrev pub Row : List Node → ℕ → ℕ → Node → Type 0
+Row xs lo pos n = get_elem? xs (pos - 1) ≡ some n × lo ≤ n.first × n.first < pos
+
+abbrev pub Sibling : ℕ → ℕ → Node → Type 0
+Sibling lo parent n = lo < n.first × ¬ (parent ≡ 212 × n.kind ≡ 81)
+
+abbrev pub Receiver : ℕ → ℕ → Node → Type 0
+Receiver lo parent n = n.first ≡ lo ×
+    ((212 ≤ n.kind × n.kind ≤ 214) ⊎ (n.kind ≡ 216) ⊎ (n.kind ≡ 236)) ×
+    ¬ (parent ≡ 216 × n.kind ≡ 236)
+
+pub data Active (xs : List Node) (lo : ℕ) : ℕ → ℕ → Type 0 where
+    marker : {parent pos : ℕ} {n : Node} →
+        Row xs lo pos n → lo < n.first → n.kind ≡ 29 → Active xs lo parent pos
+    skip : {parent pos : ℕ} {n : Node} →
+        Row xs lo pos n → Sibling lo parent n → ¬ (n.kind ≡ 29) →
+        Active xs lo parent n.first → Active xs lo parent pos
+    follow : {parent pos : ℕ} {n : Node} →
+        Row xs lo pos n → Receiver lo parent n →
+        Active xs lo n.kind (pos - 1) → Active xs lo parent pos
+
+pub bound : {xs : List Node} {lo parent pos : ℕ} → Active xs lo parent pos → lo < pos
+bound (marker row _ _) = grind only (row.1, row.2)
+bound (skip row _ _ _) = grind only (row.1, row.2)
+bound (follow row _ _) = grind only (row.1, row.2)
+
+abbrev pub Step : List Node → ℕ → ℕ → ℕ → Node → Type 0
+Step xs lo parent pos n = lo ≤ n.first × n.first < pos ×
+    ((Sibling lo parent n × ((n.kind ≡ 29) ⊎ Active xs lo parent n.first)) ⊎
+     (Receiver lo parent n × Active xs lo n.kind (pos - 1)))
+
+expose : {xs : List Node} {lo parent pos : ℕ} {n : Node} →
+    get_elem? xs (pos - 1) ≡ some n → Active xs lo parent pos → Step xs lo parent pos n
+expose hit (marker row lt tag) = grind only (hit, row, lt, tag)
+expose hit (skip row sib _ rest) = grind only (hit, row, sib, rest)
+expose hit (follow row via rest) = grind only (hit, row, via, rest)
+
+pub expand : {xs : List Node} {lo parent pos : ℕ} {n : Node} →
+    get_elem? xs (pos - 1) ≡ some n → (Active xs lo parent pos ↔ Step xs lo parent pos n)
+expand {xs} {lo} {parent} {pos} {n} hit = (expose hit, λ d.
+    let row : Row xs lo pos n = (hit, d.0, d.1) in
+    elim d.2 [
+      | inl sib ↦
+          let cases : (n.kind ≡ 29) ⊎ ¬ (n.kind ≡ 29) = grind only (d.0) in
+          elim cases [
+            | inl tag ↦ marker row sib.0.0 tag
+            | inr other ↦ skip row sib.0 other (grind only (sib.1, other))
+          ]
+      | inr via ↦ follow row via.0 via.1
+    ])
+
+abbrev pub Optional : List Node → ℕ → Type 0
+Optional xs lo = Active xs lo 0 (length xs)
+
+abbrev pub Remaining : List Node → ℕ → ℕ → ℕ → Type 0
+Remaining xs lo parent pos = pos ≤ length xs × (Optional xs lo ↔ Active xs lo parent pos)
+
+scan : (fuel : ℕ) (xs : List Node) (lo parent pos : ℕ) → pos ≤ length xs → pos < fuel →
+    Active xs lo parent pos ⊎ ¬ (Active xs lo parent pos)
+scan zero _ _ _ _ _ room = absurd (grind only (room))
+scan (suc fuel) xs lo parent pos limit room =
+    let live : (lo < pos) ⊎ (pos ≤ lo) = grind in
+    elim live [
+      | inr end ↦ inr (λ d. absurd (grind only (bound d, end)))
+      | inl lt ↦
+          let blank : Node = record { kind = 0; first = 0; start = 0; end = 0 } in
+          let n = get_or xs (pos - 1) blank in
+          let inside : pos - 1 < length xs = grind only (lt, limit) in
+          let hit = get_elem?-eq-get_or xs blank inside in
+          let step = expand {lo = lo} {parent = parent} {pos = pos} hit in
+          let valid = lo ≤ n.first × n.first < pos in
+          let tag = valid × Sibling lo parent n × n.kind ≡ 29 in
+          let jump = valid × Sibling lo parent n × ¬ (n.kind ≡ 29) in
+          let down = valid × Receiver lo parent n in
+          let cases : tag ⊎ jump ⊎ down ⊎ (¬ tag × ¬ jump × ¬ down) = grind only (lt) in
+          elim cases [
+            | inl found ↦ inl (step.1 (grind only (found)))
+            | inr (inl left) ↦
+                let rest = scan fuel xs lo parent n.first (grind only (left, limit)) (grind only (left, room)) in
+                elim rest [
+                  | inl d ↦ inl (step.1 (grind only (left, d)))
+                  | inr bad ↦ inr (λ d. bad (grind only (left, step.0 d)))
+                ]
+            | inr (inr (inl base)) ↦
+                let rest = scan fuel xs lo n.kind (pos - 1) (grind only (limit)) (grind only (lt, room)) in
+                elim rest [
+                  | inl d ↦ inl (step.1 (grind only (base, d)))
+                  | inr bad ↦ inr (λ d. bad (grind only (base, step.0 d)))
+                ]
+            | inr (inr (inr bad)) ↦ inr (λ d. absurd (grind only (bad, step.0 d)))
+          ]
+    ]
+
+pub decide : (xs : List Node) (lo : ℕ) → Optional xs lo ⊎ ¬ (Optional xs lo)
+decide xs lo = scan (suc (length xs)) xs lo 0 (length xs) (grind) (grind)

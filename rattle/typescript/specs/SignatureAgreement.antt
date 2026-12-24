@@ -1,0 +1,239 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod SignatureAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Fields use join, Output, finish
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Goal, Need
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Root, Take, enter
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Transitions true use take
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.ClassElements cap use expression-class
+use Rattle.seedbed_typescript.specs.Goals as goals
+use Rattle.seedbed_typescript.specs.ModifierFields cap as mods
+from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeBody, TypeBodyCalls
+from Rattle.seedbed_typescript.specs.Prediction use Mapped
+use Rattle.seedbed_typescript.specs.ArrowFields cap as heads
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Optional, Layout
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc, modifiers
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+use Rattle.seedbed_typescript.specs.AliasFields cap as aliases
+use Rattle.seedbed_typescript.specs.InterfaceFields cap as interfaces
+use Rattle.seedbed_typescript.specs.TypeBodyFields cap as types
+use Rattle.seedbed_typescript.specs.SignatureLists cap as lists
+use Rattle.seedbed_typescript.specs.SignatureFields cap as signatures
+use Rattle.seedbed_typescript.specs.HeritageFields cap as heritage
+use Rattle.seedbed_typescript.specs.HeritageAgreement cap as checked-bases
+use Rattle.seedbed_typescript.specs.MethodFields cap as methods
+use Rattle.seedbed_typescript.specs.FunctionFields cap as functions
+use Rattle.seedbed_typescript.specs.FunctionPath cap as procedures
+use Rattle.seedbed_typescript.specs.ClassFields cap as classes
+use Rattle.seedbed_typescript.specs.ClassPath cap as objects
+
+pub series : {k : ℕ} {v : View} (p : ℕ → Type 0) → p k → lists.Series k v → Many p v
+series _ _ lists.empty = schema.empty
+series p h (lists.snoc xs) = schema.append (series p h xs) h
+
+clauses : {s : List ℕ} {v : View} → heritage.Clauses s v → Many schema.HeritageClause v
+clauses d = checked-bases.many (checked-bases.clauses d)
+
+value : {s : List ℕ} {i a b : ℕ} {v : View} → aliases.Right s i a b v → One ts.TypeNode v
+value {a = a} {b} (inl d) = (a, b, (d.0, d.1, (kinds.type-node cap d.0).1 (inl (inl d.2)), d.3))
+value (inr d) = rw d.1 (row (grind))
+
+pub alias : {s : List ℕ} {stop : ℕ} {v : View} → aliases.Shape s stop v → Layout 266 v
+alias {v = v} d =
+    let h = d.10 in
+    let id = add nil 80 h.2 h.3 nil in
+    let eq : v ≡ join d.6 (join id (join h.4 d.8)) =
+        grind only (d.15, h.9, assoc d.6 d.7 d.8, assoc id h.4 d.8) in
+    rw eq (schema.type-alias-declaration {slot-name = id} (modifiers d.9) (row refl)
+        (value d.13) (series schema.TypeParameterDeclaration refl h.8))
+
+pub elements : {s : List ℕ} {i j : ℕ} {v : View} → types.Series s i j v → Many ts.TypeElement v
+elements types.empty = schema.empty
+elements (types.snoc {k = k} xs _ h _) = schema.append (elements xs) ((kinds.signature cap k).1 h)
+
+abbrev pub Body : Parser → Parser → Type 0
+Body a b = Ready a → (v : View) × types.Shape a.source.now a.end b.end v × Layout 188 v × Output a b v
+
+pub literal : {a b : Parser} → (d : TypeBody a b (Ok tt)) →
+    ((g : Goal) → Need (TypeBodyCalls d) g → Run g) → Body a b
+literal d calls cur =
+    let v = types.derive d calls cur in
+    (v.0, v.1, schema.type-literal (elements v.1.3), v.2)
+
+abbrev pub ObjectType : Parser → Parser → Type 0
+ObjectType a b =
+    (Mapped a true × Root (mark a) 201 b) ⊎
+    (Mapped a false × (Ready a → (v : View) × types.Shape a.source.now a.end b.end v ×
+        Layout 188 v × Builds a b 188 v))
+
+pub finish-literal : {a x b : Parser} → Mapped a false → Body a x → b ≡ close (mark a) 188 x → ObjectType a b
+finish-literal {a} {x} {b} ordinary body eq =
+    inr (ordinary, λ cur.
+        let v = body cur in
+        (v.0, grind only (eq, v.1), v.2, finish a x b 188 v.3 eq))
+
+pub interface : {s : List ℕ} {stop : ℕ} {v : View} → interfaces.Shape s stop v → Layout 265 v
+interface {v = v} d =
+    let h = d.8 in
+    let id = add nil 80 h.2 h.3 nil in
+    let eq : v ≡ join d.3 (join id (join h.4 (join d.5 d.6))) =
+        grind only (d.11, h.9, assoc d.3 d.4 (join d.5 d.6), assoc id h.4 (join d.5 d.6)) in
+    rw eq (schema.interface-declaration {slot-name = id} (clauses d.9) (elements d.10.3)
+        (modifiers d.7) (row refl) (series schema.TypeParameterDeclaration refl h.8))
+
+members : {s : List ℕ} {i j : ℕ} {v : View} → classes.Members s i v j → Many ts.ClassElement v
+members classes.empty = schema.empty
+members (classes.snoc {k = k} xs _ h _) = schema.append (members xs) ((kinds.member cap k).1 h)
+
+class-name : {s : List ℕ} {i : ℕ} {v : View} → classes.Name s i v → Optional schema.Identifier v
+class-name classes.unnamed = inl refl
+class-name (classes.named _ _) = inr (row refl)
+
+pub object : {s : List ℕ} {stop : ℕ} {v : View} → objects.Shape s stop v → Layout 264 v
+object {v = v} d =
+    let c = d.4 in
+    let h = c.4 in
+    let eq : v ≡ join d.2 (join h.2 (join h.3 (join h.4 c.1))) =
+        grind only (c.7, h.10, assoc (join h.2 h.3) h.4 c.1, assoc h.2 h.3 (join h.4 c.1)) in
+    rw eq (schema.class-declaration (clauses h.8) (members c.5) (modifiers d.3) (class-name h.6)
+        (series schema.TypeParameterDeclaration refl h.7))
+
+pub object-expression : {s : List ℕ} {stop : ℕ} {v : View} → objects.Shape s stop v → Layout 232 v
+object-expression {v = v} d =
+    let c = d.4 in
+    let h = c.4 in
+    let eq : v ≡ join d.2 (join h.2 (join h.3 (join h.4 c.1))) =
+        grind only (c.7, h.10, assoc (join h.2 h.3) h.4 c.1, assoc h.2 h.3 (join h.4 c.1)) in
+    rw eq (schema.class-expression (clauses h.8) (members c.5) (modifiers d.3) (class-name h.6)
+        (series schema.TypeParameterDeclaration refl h.7))
+
+abbrev pub ClassExpression : Mark → Parser → Parser → Type 0
+ClassExpression m p b = (a : Parser) (f : Flags) (pre : View) → m ≡ mark a →
+    mods.Prefix f pre → Output a p pre → Ready p →
+    (kids : View) × objects.Shape p.source.now b.end kids × Layout 232 kids × Builds a b 232 kids
+
+pub class-result : {m : Mark} {p b : Parser} →
+    classes.Meaning m true p b → ClassExpression m p b
+class-result {p = p} {b} d a f pre same mods out cur =
+    let v = d a pre same out cur in
+    let shape : objects.Shape p.source.now b.end v.0 = (p.end, f, pre, mods, v.1) in
+    (v.0, shape, object-expression shape, v.2)
+
+abbrev pub Decorated : Parser → Parser → Type 0
+Decorated a b = Ready a →
+    (kids : View) × objects.Shape a.source.now b.end kids × Layout 232 kids × Builds a b 232 kids
+
+pub decorated : {a b : Parser} → Run (goals.decorated-class a b (Ok tt)) → Decorated a b
+decorated {a} {b} (node (expression-class {p} d _ _ _) next) cur =
+    let scan = next (goals.modifiers false a p (Ok d.1.0)) (inl refl) in
+    let m = mods.collect scan in
+    let pre = m.2 cur.1 in
+    let step = run scan in
+    let call = next (goals.class (mark a) true false (enter p) (enter b) (Ok tt)) (inr refl) in
+    let v = class-result {p = enter p} {b = enter b} (classes.derive call refl)
+        a m.0 pre.0 refl pre.1 pre.2 (advance a p cur step) in
+    (v.0, grind only (v.1, (step.1 cur.0).3), v.2, v.3)
+
+star : {s : List ℕ} {i j : ℕ} {gen : Bool} {v : View} →
+    functions.Star s i j gen v → Optional schema.AsteriskToken v
+star functions.plain = inl refl
+star (functions.generator _) = inr (row refl)
+
+function-name : {s : List ℕ} {i j : ℕ} {expr def : Bool} {v : View} →
+    functions.Name s i expr def j v → Optional schema.Identifier v
+function-name (functions.anonymous _) = inl refl
+function-name (functions.named _ _) = inr (row refl)
+
+pub result : {v : View} → signatures.ResultType v → Optional ts.TypeNode v
+result signatures.absent = inl refl
+result (signatures.typed {k} h) = inr (row ((kinds.type-node cap k).1 (inl (inl h))))
+
+abbrev pub Tail : View → Type 0
+Tail v = (ty args ret body : View) × Many schema.TypeParameterDeclaration ty ×
+    Many schema.ParameterDeclaration args × Optional ts.TypeNode ret × Optional schema.FunctionBody body ×
+    v ≡ join ty (join args (join ret body))
+
+pub signature : {xs body : View} → signatures.Shape xs → Optional schema.FunctionBody body → Tail (join xs body)
+signature {body = b} h d =
+    (h.0, h.1, h.2, b, series schema.TypeParameterDeclaration refl h.3.0,
+     series schema.ParameterDeclaration refl h.3.1, result h.3.2, d,
+     grind only (h.3.3, assoc (join h.0 h.1) h.2 b, assoc h.0 h.1 (join h.2 b)))
+
+pub tail : {s : List ℕ} {k stop : ℕ} {v : View} → methods.Layout s k stop v → Tail v
+unfolding join
+tail (methods.signature h _) = signature {body = nil} h (inl refl)
+tail {stop = stop} (methods.defined {rows = xs} {start} h _) =
+    signature {body = add nil 242 start stop xs} h (inr (row refl))
+
+pub routine : {s : List ℕ} {stop : ℕ} {v : View} → procedures.Shape s stop v → Layout 263 v
+routine {v = v} d =
+    let f = d.4 in
+    let t = tail f.10 in
+    let eq : v ≡ join d.2 (join f.4 (join f.5 (join t.0 (join t.1 (join t.2 t.3))))) =
+        grind only (f.11, t.8, assoc (join d.2 f.4) f.5 f.6, assoc d.2 f.4 (join f.5 f.6)) in
+    rw eq (schema.function-declaration (star f.8) t.7 (modifiers d.3) (function-name f.9) t.5 t.6 t.4)
+
+async-mod : {async : Bool} {v : View} → heads.Modifier async v → Many schema.Modifier v
+async-mod heads.plain = schema.empty
+async-mod heads.keyword = schema.append schema.empty (grind)
+
+defined-tail : {s : List ℕ} {stop : ℕ} {v : View} → methods.Layout s 219 stop v →
+    (ty args ret body : View) × Many schema.TypeParameterDeclaration ty ×
+    Many schema.ParameterDeclaration args × Optional ts.TypeNode ret × One schema.FunctionBody body ×
+    v ≡ join ty (join args (join ret body))
+unfolding join
+defined-tail (methods.signature _ h) = absurd (h refl)
+defined-tail {stop = stop} (methods.defined {rows = xs} {start} h _) =
+    let b = add nil 242 start stop xs in
+    (h.0, h.1, h.2, b, series schema.TypeParameterDeclaration refl h.3.0,
+     series schema.ParameterDeclaration refl h.3.1, result h.3.2, row refl,
+     grind only (h.3.3, assoc (join h.0 h.1) h.2 b, assoc h.0 h.1 (join h.2 b)))
+
+pub expression : {s : List ℕ} {i stop : ℕ} {async def : Bool} {pre v : View} →
+    heads.Modifier async pre → functions.Shape s i stop true def pre v → Layout 219 v
+expression {pre = pre} {v} prefix f =
+    let t = defined-tail f.10 in
+    let eq : v ≡ join pre (join f.4 (join f.5 (join t.0 (join t.1 (join t.2 t.3))))) =
+        grind only (f.11, t.8, assoc (join pre f.4) f.5 f.6, assoc pre f.4 (join f.5 f.6)) in
+    rw eq (schema.function-expression (star f.8) t.7 (async-mod prefix) (function-name f.9) t.5 t.6 t.4)
+
+abbrev pub Expression : Mark → Parser → Parser → Type 0
+Expression m p b = (a : Parser) → m ≡ mark a → Take 134 a p → Ready a →
+    (kids : View) × Layout 219 kids × Builds a b 219 kids
+
+pub certified : {m : Mark} {def : Bool} {p b : Parser} →
+    functions.Meaning m true def p b → Expression m p b
+certified {p = p} f a same d cur =
+    let now = advance a p cur (take 134 a p d) in
+    let async : (a.token.kind ≡ 134) ⊎ ¬ (a.token.kind ≡ 134) = grind in
+    elim async [
+      | inl h ↦
+          let kids = f a (add nil 134 a.token.start a.token.end nil) same (leaf 134 a p (d.0 h)) now in
+          (kids.0, expression heads.keyword kids.1, kids.2)
+      | inr h ↦
+          let kids = f a nil same (grind only (d.1 h, vacant a.nodes)) now in
+          (kids.0, expression heads.plain kids.1, kids.2)
+    ]
+
+pub arrow : {h : ArrowHead} {v body : View} →
+    heads.Shape h v → One schema.ConciseBody body → Layout 220 (join v body)
+unfolding join
+arrow {v = v} {body} d b =
+    let a = d.4 in
+    let token = add nil 39 d.2 d.3 nil in
+    let tail = join token body in
+    let eq : join v body ≡ join a.0 (join a.2 (join a.3 (join a.4 tail))) =
+        grind only (d.5, a.8, a.6.3, assoc d.1 token body, assoc a.0 a.1 tail,
+            assoc (join a.2 a.3) a.4 tail, assoc a.2 a.3 (join a.4 tail)) in
+    rw eq (schema.arrow-function {slot-equalsGreaterThanToken = token}
+        b (row refl) (async-mod a.5) (series schema.ParameterDeclaration refl a.6.1)
+        (result a.6.2) (series schema.TypeParameterDeclaration refl a.6.0))

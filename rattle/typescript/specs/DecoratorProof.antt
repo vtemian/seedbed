@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod DecoratorProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, enter, depth-limit
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.ModifierRules cap use decorator-operand, Decorator, decorator-depth, operand-error, decorated
+from Rattle.seedbed_typescript.specs.ClassElements cap use
+    Earlier, MissingClass, Decorated, modifiers-failed, absent-class, class-depth, expression-class
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, chain, modifiers
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.DispatchAt cap as dispatch
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+
+pub at : {a b : Parser} {r : Step} → Decorator a b r → a.token.kind ≡ 60
+at (decorator-depth token _ _) = token
+at (operand-error h _) = h.0
+at (decorated h _ _) = h.0
+
+abbrev Operand : Clause
+Operand mode a b r =
+    (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
+    (a.depth < cap × (p x : Parser) × Skip (enter a) p × Evidence mode (chain false false true (decorator-operand p) x r) ×
+        Finish (mark a) 171 x (child b r) r)
+
+operand : Agrees Operand
+operand _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+operand _ _ _ _ _ (inl x) (inr y) = absurd (grind only (x.0, y.0))
+operand _ _ _ _ _ (inr x) (inl y) = absurd (grind only (x.0, y.0))
+operand a b c r s (inr x) (inr y) =
+    let same = move.skip {a = enter a} x.3 y.3 in
+    dispatch.restore {b = b} {c = c} {r = r} {s = s}
+        (body.finish (mark a) 171 {x = x.2} {y = y.2} {b = child b r} {c = child c s} {r = r} {s = s}
+            x.5 y.5 (x.4 y.2 s (rw same y.4)))
+
+project : (mode : Bool) {a b : Parser} {r : Step} → (d : Decorator a b r) →
+    ((g : Goal) → Needs (links.decoration a b r) d g → Evidence mode g) → Operand mode a b r
+project _ (decorator-depth _ ge e) _ = inl (ge, e.0, grind only (e.1))
+project _ (operand-error {p} {b} h _) run = inr (h.1, p, b, h.2, run _ refl, refl)
+project _ (decorated {p} {x} h _ eq) run = inr (h.1, p, x, h.2, run _ refl, eq)
+
+pub decoration : (a b : Parser) (r : Step) → Advance (links.decoration a b r)
+decoration a b r d run _ c s (node y other) = operand a b c r s (project true d run) (project false y other)
+
+abbrev Body : Mark → Clause
+Body m mode p b r =
+    (¬ (p.token.kind ≡ 86) × b ≡ p × r ≡ Err record { code = 1109; offset = p.end }) ⊎
+    (p.token.kind ≡ 86 × cap ≤ p.depth × b ≡ p × r ≡ Err (depth-limit p)) ⊎
+    (p.token.kind ≡ 86 × p.depth < cap × Evidence mode (links.class m true false (enter p) (child b r) r))
+
+class-body : (m : Mark) → Agrees (Body m)
+class-body _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+class-body _ _ _ _ _ _ (inl x) (inr y) = absurd (grind only (x.0, y))
+class-body _ _ _ _ _ _ (inr x) (inl y) = absurd (grind only (x, y.0))
+class-body _ _ _ _ _ _ (inr (inl x)) (inr (inl y)) = grind only (x, y)
+class-body _ _ _ _ _ _ (inr (inl x)) (inr (inr y)) = absurd (grind only (x.1, y.1))
+class-body _ _ _ _ _ _ (inr (inr x)) (inr (inl y)) = absurd (grind only (x.1, y.1))
+class-body _ _ b c r s (inr (inr x)) (inr (inr y)) =
+    dispatch.restore {b = b} {c = c} {r = r} {s = s} (x.2 (child c s) s y.2)
+
+abbrev End : Mark → Continue → Clause
+End m (Ok _) = Body m
+End _ (Err d) = λ _ p b r. b ≡ p × (e : Diagnostic) × r ≡ Err e ×
+    (Earlier p d → MissingClass p e) × (¬ (Earlier p d) → e ≡ d)
+
+end : (m : Mark) (t : Continue) → Agrees (End m t)
+end m (Ok _) = class-body m
+end _ (Err _) = λ _ _ _ _ _ x y. grind only (x, y)
+
+abbrev Plan : Clause
+Plan mode a b r = (p : Parser) × (t : Continue) × Evidence mode (modifiers false a p t) × End (mark a) t mode p b r
+
+plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Decorated a b r) →
+    ((g : Goal) → Needs (links.decorated-class a b r) d g → Evidence mode g) → Plan mode a b r
+plan _ (modifiers-failed {b} {e} {d} _ _ l h) run = (b, Err d, run _ refl, (refl, e, refl, l, h))
+plan _ (absent-class {b} _ d k eq) run = (b, Ok d.0, run _ refl, inl (k, refl, grind only (eq)))
+plan _ (class-depth {p} d ge e) run = (p, Ok d.1.0, run _ refl, inr (inl (d.2, ge, e.0, grind only (e.1))))
+plan _ (expression-class {p} d lt _ _) run = (p, Ok d.1.0, run _ (inl refl), inr (inr (d.2, lt, run _ (inr refl))))
+
+pub decorated-class : (a b : Parser) (r : Step) → Advance (links.decorated-class a b r)
+decorated-class a b r d run _ c s (node u other) =
+    let x = plan true d run in
+    let y = plan false u other in
+    let same = x.2 y.0 y.1 y.2 in
+    end (mark a) x.1 x.0 b c r s x.3 (rw (same.0, same.1) y.3)

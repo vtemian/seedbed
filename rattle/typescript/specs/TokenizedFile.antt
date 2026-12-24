@@ -1,0 +1,75 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, Ok, Err, length, false, [], None, inl, inr, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, parser-Diagnostic as Diagnostic, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Tree use File as Valid
+from Rattle.seedbed_typescript.specs.FileRules 256 use Preview
+from Rattle.seedbed_typescript.specs.File use File, Initial, Report, Parse, Output
+from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.LookProof use Select, window, significant
+from Rattle.seedbed_typescript.specs.TokenProof use Tokens, Exact, exact, forward
+from Rattle.seedbed_typescript.specs.VerdictProof use Reject, Correct
+
+abbrev pub Start : List ℕ → List Token → Bool → Parser → Type 0
+Start s ts tsx p =
+    p.source.now ≡ s × p.tsx ≡ tsx × Select s ts false p.token p.line ×
+    p.end ≡ 0 × p.depth ≡ 0 × p.nodes ≡ [] × p.error ≡ None ×
+    p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false × (p.decorator_await ≡ false × p.doc ≡ false × p.doc_token ≡ false) × Preview s p
+
+pub initial : {s : List ℕ} {ts : List Token} {tsx : Bool} {p : Parser} →
+    Tokens s ts → Initial s tsx p → Start s ts tsx p
+initial {ts = ts} tokens origin =
+    let first = (window {ts = ts} (tokens.0, forward tokens.1, tokens.2)).0 origin.3 in
+    (origin.0, origin.1, first, origin.4, origin.5, origin.6, origin.7,
+        origin.8, origin.9, origin.10, origin.11, origin.12)
+
+abbrev Bridge : List ℕ → List Token → Bool → Type 0
+Bridge s ts tsx = (p : Parser) → Start s ts tsx p → Initial s tsx p
+
+bridge : {s : List ℕ} {ts : List Token} {tsx : Bool} → Tokens s ts → Bridge s ts tsx
+bridge {s} {ts} tokens p d =
+    let first : Look s 0 p.token p.line = (window {ts = ts} (tokens.0, forward tokens.1, tokens.2)).1 d.2 in
+    (d.0, d.1, significant first, first, d.3, d.4, d.5, d.6, d.7, d.8, d.9, d.10, d.11)
+
+abbrev pub Reading : List ℕ → List Token → Bool → Output → Type 0
+Reading s ts tsx out =
+    (a b : Parser) × (r : Step) × Start s ts tsx a × File a b r × Report b r out
+
+attach : {s : List ℕ} {ts : List Token} {tsx : Bool} {out : Output} →
+    Tokens s ts → Parse s tsx out → Reading s ts tsx out
+attach tokens (a, b, r, origin, file, report) =
+    (a, b, r, initial tokens origin, file, report)
+
+project : {s : List ℕ} {ts : List Token} {tsx : Bool} {out : Output} →
+    Bridge s ts tsx → Reading s ts tsx out → Parse s tsx out
+project init (a, b, r, d, file, report) = (a, b, r, init a d, file, report)
+
+abbrev pub Failure : List ℕ → List Token → Bool → Diagnostic → Type 0
+Failure s ts tsx e = Reading s ts tsx (Err e) ⊎
+    ((nodes : List Node) × Reading s ts tsx (Ok nodes) × ¬ (Valid nodes (length s)) ×
+        e ≡ record { code = 0; offset = length s })
+
+reject : {s : List ℕ} {ts : List Token} {tsx : Bool} {e : Diagnostic} →
+    Tokens s ts → Reject s tsx e → Failure s ts tsx e
+reject tokens (inl d) = inl (attach tokens d)
+reject tokens (inr d) = inr (d.0, attach tokens d.1, d.2, d.3)
+
+reason : {s : List ℕ} {ts : List Token} {tsx : Bool} {e : Diagnostic} →
+    Bridge s ts tsx → Failure s ts tsx e → Reject s tsx e
+reason init (inl d) = inl (project init d)
+reason init (inr d) = inr (d.0, project init d.1, d.2, d.3)
+
+abbrev pub Pipeline : List ℕ → List Token → Bool → Output → Type 0
+Pipeline s ts tsx out = Exact s ts ×
+    ((ns : List Node) → ((out ≡ Ok ns) ↔ (Reading s ts tsx (Ok ns) × Valid ns (length s)))) ×
+    ((e : Diagnostic) → ((out ≡ Err e) ↔ Failure s ts tsx e))
+
+abbrev pub ForTokens : List ℕ → Bool → Output → Type 0
+ForTokens s tsx out = (ts : List Token) → Tokens s ts → Pipeline s ts tsx out
+
+pub join : {s : List ℕ} {tsx : Bool} {out : Output} → Correct s tsx out → ForTokens s tsx out
+join correct _ tokens =
+    let init = bridge tokens in
+    (exact tokens,
+     λ ns. (λ eq. let d = (correct.0 ns).0 eq in (attach tokens d.0, d.1),
+            λ d. (correct.0 ns).1 (project init d.0, d.1)),
+     λ e. (λ eq. reject tokens ((correct.1 e).0 eq), λ d. (correct.1 e).1 (reason init d)))

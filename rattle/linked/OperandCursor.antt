@@ -1,0 +1,65 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from ml.SeedbedPython.FunsPart024 use separated_item, bool_operand
+from ml.SeedbedPython.Types use Separated, Separated-and_inversion-con as ands, Separated-or_conjunction-con as ors,
+    BoolOperator, BoolOperator-And-con as both
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Cases use Model-separator
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
+from Rattle.seedbed_python.specs.ColdMemo use Ready
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.OperandMemo use Enabled
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Unary use inversion
+from Rattle.seedbed_python.specs.UnaryPlans use roll
+from RattleGenerated.Prelude use List, Ok, Some, ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub item : Separated → Rule
+item k src s p d = separated_item src s p d k
+
+mod _ (k : Separated) (P : Domain) where
+  abbrev pub Need : Domain
+  Need xs old i d = (t : rt.token-TokenKind) → Model-separator (project.parser-Separated k) t →
+      Has old.tokens i t → P xs old (i + 1) d
+
+  abbrev Tail : ℕ → Domain
+  Tail zero xs old i d = Unit {0}
+  Tail (suc n) xs old i d = Need xs old i d × ((mid : Parser) (h : Hit) →
+      Exact (item k) xs old mid i d (Ok (Some h)) → i < h.end → Tail n xs mid h.end d)
+
+  abbrev pub Rest : Domain
+  Rest xs old i d = (n : ℕ) → Tail n xs old i d
+
+abbrev pub first : BoolOperator → Rule
+first op src s p d = bool_operand src s p d op
+
+abbrev pub Chain : BoolOperator → Separated → Domain → Domain
+Chain op k P xs old i d = P xs old i d × ((mid : Parser) (h : Hit) →
+    Exact (first op) xs old mid i d (Ok (Some h)) → (t : rt.token-TokenKind) →
+    Model-separator (project.parser-Separated k) t → Has mid.tokens h.end t → Rest k P xs mid h.end d)
+
+abbrev pub Negative : Domain
+Negative xs old i d = (f : ℕ) × roll inversion f xs old i d
+
+abbrev pub Conjunction : Domain
+Conjunction xs old i d = (n : ℕ) → n + 1 ≡ d → Chain both ands Negative xs old i n
+
+pub data RuleKind : Separated → Type 0 where
+  negated : RuleKind ands
+  conjoined : RuleKind ors
+  starred : RuleKind model.Separated-comma_star_expression-con
+  expression : RuleKind model.Separated-comma_expression-con
+  pattern : RuleKind model.Separated-vbar_closed_pattern-con
+
+abbrev pub Input : (k : Separated) → RuleKind k → Domain
+Input _ negated = Negative
+Input _ conjoined = Conjunction
+Input _ starred = λ xs old i d. Ready old i d model.Memoized-star_expression-con ⊎
+    ((f : ℕ) × Enabled model.Memoized-star_expression-con f xs old i d)
+Input _ expression = λ xs old i d. Ready old i d model.Memoized-expression-con
+Input _ pattern = λ xs old i d. Ready old i d model.Memoized-closed_pattern-con

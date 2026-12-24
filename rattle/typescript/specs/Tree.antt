@@ -1,0 +1,67 @@
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.specs.Forest use Forest
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from RattleGenerated.Prelude use Bool, true, false, ◌+◌, List, [], ◌∷◌, ◌++◌, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_elem?, get_or
+from std.Option use some
+from RattleGenerated.Prelude use ◌⊎◌
+from Rattle.seedbed_typescript.specs.Operators use precedence
+
+abbrev pub BinaryOperator : ℕ → Type 0
+BinaryOperator kind =
+    (kind ≡ 28) ⊎ (64 ≤ kind × kind ≤ 79) ⊎
+    (0 < precedence kind × ¬ (kind ≡ 130) × ¬ (kind ≡ 152))
+
+abbrev pub Binary : List Node → ℕ → Node → Type 0
+Binary nodes i node =
+    let right = get_or nodes (i - 1) node in
+    let op = get_or nodes (right.first - 1) node in
+    let left = get_or nodes (right.first - 2) node in
+    0 < i × 2 ≤ right.first × right.first < i ×
+    left.first ≡ node.first × op.first ≡ right.first - 1 ×
+    left.start ≡ node.start × left.end ≤ op.start × op.end ≤ right.start ×
+    right.end ≡ node.end × BinaryOperator op.kind
+
+abbrev pub Span : ℕ → ℕ → Node → Type 0
+Span size i node = node.first ≤ i × node.start ≤ node.end × node.end ≤ size
+
+abbrev pub Prefix : List Node → ℕ → ℕ → Type 0
+Prefix nodes size stop =
+    (i : ℕ) (n : Node) → i < stop → get_elem? nodes i ≡ some n →
+        Span size i n × (n.kind ≡ 227 → Binary nodes i n) × Forest nodes n.first i
+
+abbrev pub File : List Node → ℕ → Type 0
+File nodes size =
+    2 ≤ length nodes × Prefix nodes size (length nodes) ×
+    ((root eof : Node) →
+        get_elem? nodes (length nodes - 1) ≡ some root →
+        get_elem? nodes (length nodes - 2) ≡ some eof →
+        root.kind ≡ 308 × root.first ≡ 0 × root.end ≡ size ×
+        eof.kind ≡ 1 × eof.start ≡ size × eof.end ≡ size × eof.first ≡ length nodes - 2)
+
+abbrev pub Framed : List Node → ℕ → ℕ → Type 0
+Framed nodes first start =
+    (body : List Node) × (lo : ℕ) × (hi : ℕ) ×
+    nodes ≡ (body ++ [ record { kind = 1; start = lo; end = hi; first = length body } ]) ++
+      [ record { kind = 308; start = start; end = hi; first = first } ]
+
+abbrev pub Source : List Node → ℕ → Type 0
+Source nodes size = (start : ℕ) × start ≤ size × Framed nodes 0 start
+
+abbrev pub Preserves : List Node → List Node → Type 0
+Preserves before after =
+    length before ≤ length after ×
+    ((j : ℕ) (d : Node) → j < length before → get_or after j d ≡ get_or before j d)
+
+abbrev pub Copied : List Node → List Node → List Node → ℕ → Type 0
+Copied before src after i =
+    i ≤ length src × length after ≡ length before + i × Preserves before after ×
+    ((j : ℕ) (d : Node) → j < i →
+        let n = get_or src j d in
+        n.first ≤ j × get_or after (length before + j) d ≡ record n { first = n.first + length before })
+
+abbrev pub Appended : List Node → List Node → List Node → Bool → Type 0
+Appended before src after ok =
+    (ok ≡ true → Copied before src after (length src)) ×
+    (ok ≡ false → (i : ℕ) × (n : Node) × Copied before src after i ×
+        i < length src × get_elem? src i ≡ some n × i < n.first)

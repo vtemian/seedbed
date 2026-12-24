@@ -1,0 +1,104 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌*◌, ◌%◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+from Rattle.seedbed_python.types use token-TokenKind as TokenKind, Name
+from Rattle.seedbed_python.specs.Keywords use Table, keywords, lookup, text, matches, matches_iff, kind_of
+from Rattle.seedbed_python.specs.ParserInput use SamePrefix
+from RattleGenerated.Prelude use eqb, cond, Some, List, [], ◌∷◌, true
+from native.List use get_elem?, get_elem?-eq-get_or, length, get_or, lengths, elements, take
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Row : Type 0
+Row = ℕ × TokenKind × List ℕ
+
+abbrev pub slot : (first last width : ℕ) → ℕ
+slot first last width = (first + last + 19 * width) % 128
+
+abbrev key : List ℕ → ℕ
+key xs = slot (get_or xs 0 0) (get_or xs (length xs - 1) 0) (length xs)
+
+abbrev bucket : ℕ → Table → Table
+bucket _ [] = []
+bucket i (pair ∷ rest) =
+    let tail = bucket i rest in
+    cond (eqb (key pair.0) i) (pair ∷ tail) tail
+
+search : (i : ℕ) (table : Table) (xs : List ℕ) → key xs ≡ i →
+    lookup table xs ≡ lookup (bucket i table) xs
+search i [] xs same = refl
+search i ((word, tag) ∷ rest) xs same =
+    grind only (same, text_eq-eq word xs, search i rest xs same)
+
+abbrev pub word : Row → List ℕ
+word row = take row.0 row.2
+
+abbrev decode : Row → Table
+decode (zero, _, _) = []
+decode (suc n, tag, bytes) = (take (suc n) bytes, tag) ∷ []
+
+abbrev ValidRow : ℕ → Row → Type 0
+ValidRow i row = (length (word row) ≡ row.0) × (decode row ≡ bucket i keywords)
+
+abbrev pub Valid : ℕ → List Row → Type 0
+Valid i [] = i ≡ 128
+Valid i (row ∷ rows) = ValidRow i row × Valid (suc i) rows
+
+read : (i : ℕ) (rows : List Row) (j : ℕ) (row : Row) → Valid i rows →
+    get_elem? rows j ≡ Some row → ValidRow (i + j) row
+read i [] j row _ h = absurd (grind only h)
+read i (x ∷ xs) zero row valid h = grind only (valid.0, h)
+read i (x ∷ xs) (suc j) row valid h =
+    let q = read (suc i) xs j row valid.1 h in
+    grind only q
+
+empty : (row : Row) (xs : List ℕ) → 0 < length xs →
+    cond (text_eq (word row) xs) row.1 Name ≡ lookup (decode row) xs
+empty (zero, _, _) [] h = absurd (grind only h)
+empty (zero, _, _) (_ ∷ _) _ = refl
+empty (suc n, _, _) xs _ = refl
+
+abbrev pub answer : Row → List ℕ → ℕ → ℕ → TokenKind
+answer row s start end = cond (matches s start end (word row)) row.1 Name
+
+pub classify : (rows : List Row) → Valid 0 rows → (s : List ℕ) (start end first last : ℕ) (row : Row) →
+    start < end → end ≤ length s → get_or s start 0 ≡ first → get_or s (end - 1) 0 ≡ last →
+    get_elem? rows (slot first last (end - start)) ≡ Some row →
+    (length (word row) ≡ row.0) × (answer row s start end ≡ kind_of (text s start end))
+unfolding kind_of
+classify rows valid s start end first last row nonempty inside left right found =
+    let i = slot first last (end - start) in
+    let xs = text s start end in
+    let zero_left : 0 + i ≡ i = grind in
+    let a = subst (λ n. ValidRow n row) zero_left (read 0 rows i row valid found) in
+    let same : key xs ≡ i = grind (lengths, elements) in
+    (a.0, empty row xs (grind lengths) ∙ ap (λ table. lookup table xs) a.1 ∙ sym (search i keywords xs same))
+
+abbrev exact : List ℕ → ℕ → ℕ → Row → Type 0
+exact s start end row = (end - start ≡ row.0) × SamePrefix s start row.2 (end - start)
+
+read_word : (n : ℕ) (xs : List ℕ) (i : ℕ) → i < n → get_elem? (take n xs) i ≡ get_elem? xs i
+read_word zero _ _ lt = absurd (grind only lt)
+read_word (suc _) [] i _ = refl
+read_word (suc _) (_ ∷ _) zero _ = refl
+read_word (suc n) (_ ∷ xs) (suc i) lt = read_word n xs i (grind only lt)
+
+pub resolve : (rows : List Row) → Valid 0 rows → (s : List ℕ) (start end first last index : ℕ)
+    (row : Row) (kind : TokenKind) → get_elem? rows index ≡ Some row →
+    get_elem? s start ≡ Some first → get_elem? s (end - 1) ≡ Some last →
+    index ≡ slot first last (end - start) → start < end → end ≤ length s →
+    ((exact s start end row → kind ≡ row.1) × (¬ exact s start end row → kind ≡ Name)) →
+    kind ≡ kind_of (text s start end)
+resolve rows valid s start end first last index row kind found left right key_eq pos stop h =
+    let a = classify rows valid s start end first last row pos stop
+        (grind (get_elem?-eq-get_or s 0)) (grind (get_elem?-eq-get_or s 0))
+        (sym (ap (get_elem? rows) key_eq) ∙ found) in
+    let w = word row in
+    let iff = matches_iff s start end w (grind only pos) stop in
+    let yes : matches s start end w ≡ true → exact s start end row = λ ok.
+        let b = iff.0 ok in
+        (b.2 ∙ a.0, λ i lt. b.3 i (grind only (lt, b.2)) ∙ read_word row.0 row.2 i (grind only (lt, b.2, a.0))) in
+    let back : exact s start end row → matches s start end w ≡ true = λ ok.
+        iff.1 (grind only pos, stop, ok.0 ∙ sym a.0, λ i lt.
+            ok.1 i (grind only (lt, ok.0, a.0)) ∙ sym (read_word row.0 row.2 i (grind only (lt, a.0)))) in
+    let result : kind ≡ answer row s start end = grind only (yes, back, h) in
+    result ∙ a.1

@@ -1,0 +1,60 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, inl, inr, refl, eqb, cond,
+    ◌||◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.specs.Quoted use Notice
+from Rattle.seedbed_typescript.specs.Numbers use Whole, Fraction, Power
+use Rattle.seedbed_typescript.specs.DigitDriver as digits
+
+pub missing : (first j c p code : ℕ) → ¬ (c ≡ 2321) → ¬ (code ≡ 2321) →
+    (d q : ℕ) × (j ≡ first → Notice c p code first d q) × (¬ (j ≡ first) → d ≡ c × q ≡ p) × ¬ (d ≡ 2321)
+missing first j c p code prior safe =
+    let cases : (j ≡ first) ⊎ ¬ (j ≡ first) = grind in
+    elim cases [
+      | inl empty ↦ (cond (eqb c 0) code c, cond (eqb c 0) first p,
+          λ _. (refl, refl), λ bad. absurd (bad empty), grind only (prior, safe))
+      | inr full ↦ (c, p, λ bad. absurd (full bad), λ _. (refl, refl), prior)
+    ]
+
+fraction : (s : List ℕ) (start : ℕ) (legacy dot : Bool) (i c p : ℕ) →
+    Whole s start legacy dot i c p → i ≤ length s → ¬ (c ≡ 2321) →
+    (f : Bool) × (j d q : ℕ) × Fraction s start legacy f j d q × i ≤ j × j ≤ length s × ¬ (d ≡ 2321)
+fraction s start legacy dot i c p pre room safe =
+    let f = dot || eqb (get_or s i 0) 46 in
+    let cases : (true ≡ f) ⊎ (false ≡ f) = grind in
+    elim cases [
+      | inr absent ↦ (false, i, c, p, (dot, i, c, p, pre, absent,
+          λ bad. absurd (grind only (bad)), λ _. (refl, refl, refl)), grind, room, safe)
+      | inl present ↦
+          let first = cond dot i (i + 1) in
+          let r = digits.total s first 10 false c p (grind only (room, present, with_elements)) safe in
+          (true, r.0, r.1, r.2, (dot, i, c, p, pre, present, λ _. r.3,
+              λ bad. absurd (grind only (bad))), grind only (r.4), r.5, r.6)
+    ]
+
+power : (s : List ℕ) (start : ℕ) (legacy f : Bool) (i c p : ℕ) →
+    Fraction s start legacy f i c p → i ≤ length s → ¬ (c ≡ 2321) →
+    (e : Bool) × (j d q : ℕ) × Power s start legacy f e j d q × i ≤ j × j ≤ length s × ¬ (d ≡ 2321)
+power s start legacy f i c p pre room safe =
+    let b = get_or s i 0 in
+    let e = eqb b 101 || eqb b 69 in
+    let cases : (true ≡ e) ⊎ (false ≡ e) = grind in
+    elim cases [
+      | inr absent ↦ (false, i, c, p, (i, c, p, pre, absent, λ _. (refl, refl, refl),
+          λ bad. absurd (grind only (bad))), grind, room, safe)
+      | inl present ↦
+          let sign = get_or s (i + 1) 0 in
+          let first = cond (eqb sign 43 || eqb sign 45) (i + 2) (i + 1) in
+          let r = digits.total s first 10 false c p (grind only (present, with_elements)) safe in
+          let k = missing first r.0 r.1 r.2 1124 r.6 (grind) in
+          (true, r.0, k.0, k.1, (i, c, p, pre, present, λ bad. absurd (grind only (bad)),
+              λ _. (r.1, r.2, r.3, k.2, k.3)), grind only (r.4), r.5, k.4)
+    ]
+
+pub total : (s : List ℕ) (start : ℕ) (legacy dot : Bool) (i c p : ℕ) →
+    Whole s start legacy dot i c p → i ≤ length s → ¬ (c ≡ 2321) →
+    (f e : Bool) × (j d q : ℕ) × Power s start legacy f e j d q × i ≤ j × j ≤ length s × ¬ (d ≡ 2321)
+total s start legacy dot i c p pre room safe =
+    let f = fraction s start legacy dot i c p pre room safe in
+    let e = power s start legacy f.0 f.1 f.2 f.3 f.4 f.6 f.7 in
+    (f.0, e.0, e.1, e.2, e.3, e.4, grind only (f.5, e.5), e.6, e.7)

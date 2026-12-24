@@ -1,0 +1,117 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Proofs.Parser.KvBase use or_else_g
+from ml.SeedbedPython.FunsPart001 use parse-lambda-param, parse-lambda-param_no_default, parse-lambda-kwds,
+    seedbed_python-parser-lambda-param_then as param_then, seedbed_python-parser-lambda-Follow-width as size,
+    seedbed_python-parser-lambda-follows as follows, closed-07836c1086ad as one, closed-4008483fc0ee as zero
+from ml.SeedbedPython.Types use seedbed_python-parser-lambda-Follow as Follow,
+    seedbed_python-parser-lambda-Follow-comma-con as comma, Follow-colon-con as colon
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, follow, step_code, match_code, NativeStep, update, step
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, down, Act, Post, Good, Call, apply_call
+from Rattle.seedbed_python.specs.Choices use Choice, choose
+from Rattle.seedbed_python.specs.Constants use accept, accepted, done, offset
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Guards use Model-lambda-follows
+from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use Bool, true, List, length
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-lambda-Follow
+
+abbrev pub width : Tag → ℕ
+width rt.parser-lambda-Follow.Comma = 1
+width rt.parser-lambda-Follow.Colon = 0
+
+abbrev pub Width : Tag → ℕ → Type 0
+Width w n = n ≡ width w
+
+pub width_model : (w : Tag) (n : ℕ) → ((v : Tag) × (w ≡ v) × Width v n) → Width w n
+width_model w n a = subst (λ v. Width v n) (sym a.1) a.2
+
+abbrev consume : Follow → Act
+consume w s h = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (size w) (λ n. accept h.end n h.value s)
+
+abbrev test : Follow → Act
+test w s h = decide (state_code step_code) (follows s h.end w) (consume w s h) (miss s)
+
+abbrev Take : Tag → Parser → NativeStep → Post
+Take w new r mid h = (new ≡ mid) × (h.end < length mid.tokens) × done r (h.end + width w) h.value
+
+abbrev Test : Tag → Parser → NativeStep → Post
+Test w new r mid h = (b : Bool) × Model-lambda-follows mid h.end w b ×
+    (b ≡ true → Take w new r mid h) × (¬ (b ≡ true) → Miss mid new r)
+
+taken : (w : Follow) (new : Parser) (r : NativeStep) (n : Count) → size w ≡ returned ⦃cα = index_code⦄ n →
+    width (project.parser-lambda-Follow w) ≡ count n → count n ≤ 1 →
+    Good (consume w) (Take (project.parser-lambda-Follow w) new r) new r
+taken w new r n eq amount small mid s h same facts =
+    let end = count h.end + count n in
+    let a = offset s h.end n (grind only (same, facts.1, small)) in
+    let b = accepted h.end n end r new a h.value s (facts.0 ∙ same) (grind only (facts.2, amount)) in
+    (b.0, follow index_code (state_code step_code) (size w) n _ b.0 eq b.1, b.2)
+
+advance : (w : Follow) (new : Parser) (r : NativeStep) →
+    Good (consume w) (Take (project.parser-lambda-Follow w) new r) new r
+advance comma new r = taken comma new r one refl refl (grind)
+advance colon new r = taken colon new r zero refl refl (grind)
+
+good : (w : Follow) (new : Parser) (r : NativeStep) → Good (test w) (Test (project.parser-lambda-Follow w) new r) new r
+unfolding Model-lambda-follows
+good w new r mid s h same facts =
+    let b = facts.1 s h.end w same refl refl in
+    tested (state_code step_code) (follows s h.end w) (consume w s h) (miss s) (update step) (r, new)
+        (facts.0 ≡ true) (b.0, b.1, (λ a. b.2 ∙ a, λ a. sym b.2 ∙ a))
+        (λ yes. advance w new r mid s h same (facts.2 yes))
+        (λ no. let a = facts.3 no in absent s new r (a.0, a.1 ∙ same))
+
+abbrev attempt : Follow → Rule
+attempt w src s p d = param_then src s p d w
+
+abbrev pub Then : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Then xs old new i d w r = (k : Follow) → w ≡ project.parser-lambda-Follow k → Exact (attempt k) xs old new i d r
+
+pub param_then_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Tag) (r : NativeStep) →
+    Call parse-lambda-param xs old new i d r (Test w new r) → Then xs old new i d w r
+param_then_model xs old new i d w r h k tag =
+    let a = subst (λ t. Call parse-lambda-param xs old new i d r (Test t new r)) tag h in
+    apply_call parse-lambda-param (test k) (Test (project.parser-lambda-Follow k) new r)
+        xs old new i d r a (good k new r)
+
+abbrev pub Plain : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Plain = Exact parse-lambda-param_no_default
+
+pub plain_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Choice word_code project.tree-NodeId (attempt comma) xs old new i n r
+        (λ mid. Exact (attempt colon) xs mid new i n r)) → Plain xs old new i d r
+plain_model xs old new i d r h =
+    let f = attempt comma in
+    let g = attempt colon in
+    let P = λ (n : ℕ) (mid : Parser). Exact g xs mid new i n r in
+    down (or_else_g ⦃cT = word_code⦄ f g) xs old new i d r
+        (λ n. Choice word_code project.tree-NodeId f xs old new i n r (P n)) h
+        (λ n a. choose word_code project.tree-NodeId f g xs old new i n r (P n) a (λ _ b. b))
+
+abbrev pub Kwds : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Kwds = Exact parse-lambda-kwds
+
+pub kwds_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Cases old new i rt.DoubleStar r (Plain xs old new (i + 1) n r)) → Kwds xs old new i d r
+kwds_model xs old new i d r h =
+    let k = model.TokenKind-double_star-con in
+    let body : Rule = λ src s p n. read s p k (λ e. parse-lambda-param_no_default src s e n) in
+    down body xs old new i d r (λ n. Cases old new i rt.DoubleStar r (Plain xs old new (i + 1) n r)) h
+        (λ n a src s p depth bytes same pos budget.
+          scan old new i rt.DoubleStar r (Plain xs old new (i + 1) n r) a s p k
+              (λ e. parse-lambda-param_no_default src s e depth) same pos refl
+              (λ child e end. child src s e depth bytes same end budget))

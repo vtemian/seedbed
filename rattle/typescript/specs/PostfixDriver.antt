@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod PostfixDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, issue
+from Rattle.seedbed_typescript.specs.Roots use Builds
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Operand
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, OrdinaryType, Extension, Postfix, atom-type,
+    suffix-type, base-error, suffix-error, suffix-stalled, suffix-end, PostfixTypeCalls, OperandTypeCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.TypeOperandProof cap use Basic
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.TypeSuffixDriver cap use Index, predict, index
+from Rattle.seedbed_typescript.specs.UnionDriver cap use Rule
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, fail
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = (pre : Postfix BaseSyntax a p) × ((g : Goal) → Need (PostfixTypeCalls pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 0 p × Builds Operand a p
+
+abbrev Next : Bool → Parser → Parser → Type 0
+Next mode a p = Answer cap (Rule mode) a ⊎ ((q : Parser) × Open a q × p.token.start < q.token.start)
+
+extend : (mode : Bool) (a p q : Parser) (pre : Open a p) (d : Extension BaseSyntax (mark a) p q) →
+    Done cap p q (Ok tt) → Builds Operand a q →
+    ((lt : p.token.start < q.token.start) (g : Goal) → Need (PostfixTypeCalls (suffix-type pre.0 d lt)) g → Run g) →
+    ((le : q.token.start ≤ p.token.start) (g : Goal) →
+        Need (OperandTypeCalls {mode = mode} (suffix-stalled pre.0 d le refl)) g → Run g) → Next mode a p
+extend mode a p q pre d step built calls stalled =
+    let full = frame.compose a p q pre.2 step in
+    let now : Ready cap 0 q = frame.after p q pre.3 step (grind only (built.0)) in
+    let cases : (p.token.start < q.token.start) ⊎ (q.token.start ≤ p.token.start) = grind only (built.0) in
+    elim cases [
+      | inl lt ↦ inr (q, (suffix-type pre.0 d lt, calls lt, full, now, built), lt)
+      | inr le ↦ inl (q, Err (issue q.token 1128), (suffix-stalled pre.0 d le refl, stalled le,
+          λ ok. absurd (grind only (ok))), frame.compose a q q full (fail cap 1128 q now.0 (grind only (le))))
+    ]
+
+next : (mode : Bool) (a p : Parser) → Open a p → Entries (cost cap 2 p) → Next mode a p
+next mode a p pre evaluate =
+    elim (predict p pre.3.0) [
+      | inl end ↦ inl (p, Ok tt, (suffix-end pre.0 end, pre.1, λ _. pre.4), pre.2)
+      | inr (inl left) ↦
+          bind p (Index (mark a)) (index (mark a) p left.1 pre.3 evaluate)
+              (λ b e bad tail. inl (b, Err e, (suffix-error pre.0 left.0 bad.0,
+                  λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ],
+                  λ ok. absurd (grind only (ok))), frame.compose a p b pre.2 tail))
+              (λ q d step.
+                  let built = d.2 refl in
+                  extend mode a p q pre (inr (left.0, d.0)) step
+                      (grind only (pre.4.0, built.0), built.1, built.2)
+                      (λ _ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ])
+                      (λ _ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ]))
+      | inr (inr (inl bang)) ↦
+          let x = skip p in
+          let step = frame.skip cap p x.0 pre.3.0 x.1 in
+          let row = frame.append cap (mark a) 316 x.0 in
+          extend mode a p (close (mark a) 316 x.0) pre (inl (x.0, x.1, inl (bang, refl)))
+              (frame.wrap cap 316 p x.0 (mark a) step)
+              (grind only (pre.4.0, step.0.2, row.2), row.1.0, rw row.1.1 (grind))
+              (λ _. pre.1) (λ _. pre.1)
+      | inr (inr (inr question)) ↦
+          let x = skip p in
+          let step = frame.skip cap p x.0 pre.3.0 x.1 in
+          let row = frame.append cap (mark a) 315 x.0 in
+          extend mode a p (close (mark a) 315 x.0) pre (inl (x.0, x.1, inr (question, refl)))
+              (frame.wrap cap 315 p x.0 (mark a) step)
+              (grind only (pre.4.0, step.0.2, row.2), row.1.0, rw row.1.1 (grind))
+              (λ _. pre.1) (λ _. pre.1)
+    ]
+
+items : (n : ℕ) (mode : Bool) (a p : Parser) → Open a p → Entries (cost cap 2 a) →
+    length p.source.now < p.token.start + n → Answer cap (Rule mode) a
+items zero _ _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+items (suc n) mode a p pre evaluate bound =
+    elim (next mode a p pre (λ flag x r lt. evaluate flag x r (grind only (lt, (pre.2.3 refl).0)))) [
+      | inl answer ↦ answer
+      | inr d ↦ items n mode a d.0 d.1 evaluate (grind only (bound, d.2, pre.2.0.0, d.1.2.0.0))
+    ]
+
+pub total : (mode : Bool) (a : Parser) → Ready cap 0 a → OrdinaryType a → Answer cap (Basic false) a →
+    Entries (cost cap 2 a) → Answer cap (Rule mode) a
+total mode a cur other base evaluate =
+    bind a (Basic false) base
+        (λ b e bad done. (b, Err e, (base-error other bad.0, bad.1, λ ok. absurd (grind only (ok))), done))
+        (λ p d step.
+            let built = (d.0.0.1 refl).0 in
+            items (suc (length p.source.now)) mode a p
+                (atom-type other d.0, d.1, step, frame.after a p cur step (grind only (built.0)),
+                    (built.0, built.1, inl built.2)) evaluate (grind only (built.0)))

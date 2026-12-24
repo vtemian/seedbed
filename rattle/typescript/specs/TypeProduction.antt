@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, ◌+◌, ◌≡◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use typed
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, State
+from Rattle.seedbed_typescript.specs.ConditionalAgreement use Meaning, agreement
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.RuleBudget use bound, stable
+use Rattle.seedbed_typescript.specs.TypeBudget as budget
+use Rattle.seedbed_typescript.specs.Induction as induction
+use Rattle.seedbed_typescript.specs.TypeResult as trees
+
+abbrev pub Exact : ℕ → Bool → Parser → Parser → Step → Type 0
+Exact cap mode a b r =
+    Meaning cap mode a b r × (r ≡ Ok tt → trees.Meaning cap a b) ×
+    ((c : Parser) (s : Step) → Meaning cap mode a c s → b ≡ c × r ≡ s)
+
+pub exact : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} → Run cap (typed mode a b r) → Exact cap mode a b r
+exact {cap} d = ((agreement cap).0 d, trees.actual cap d,
+    λ c s other. induction.agreement cap d c s ((agreement cap).1 other))
+
+abbrev pub Stable : ℕ → Bool → Parser → Parser → Step → Type 0
+Stable cap mode a b r =
+    ((hi : ℕ) → cap ≤ hi → Exact hi mode a b r) ×
+    ((limit : ℕ) (c : Parser) (s : Step) → Clear s → Meaning limit mode a c s → b ≡ c × r ≡ s)
+
+persist : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (typed mode a b r) → Clear r → Stable cap mode a b r
+persist {cap} d clear =
+    let moved = stable d clear in
+    (λ hi le. exact (moved.1 hi le).0,
+     λ limit c s ok other.
+        let both = cap + limit in
+        let also = stable ((agreement limit).1 other) ok in
+        (moved.1 both (grind)).1 c s (also.1 both (grind)).0)
+
+abbrev pub Verified : ℕ → Bool → Parser → Parser → Step → Type 0
+Verified cap mode a b r =
+    Exact cap mode a b r × (Clear r → Stable cap mode a b r) × (Ready cap 3 a → Clear r)
+
+pub actual : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (typed mode a b r) → Verified cap mode a b r
+actual {cap} {mode} {a} d =
+    (exact d, persist d, λ ready.
+        let answer = budget.entry cap mode a ready in
+        let eq = induction.agreement cap d answer.0 answer.1 (answer.2.1 cap (grind)).0 in
+        rw eq.1 answer.2.0)
+
+pub total : (mode : Bool) (a : Parser) → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (bound a) mode a b r
+total mode a state =
+    let cap = bound a in
+    let answer = budget.entry cap mode a (state, grind) in
+    (answer.0, answer.1, answer.2.0, persist (answer.2.1 cap (grind)).0 answer.2.0)

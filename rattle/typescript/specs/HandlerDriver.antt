@@ -1,0 +1,145 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod HandlerDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Expect, mark, close, Step, Skip, issue
+from Rattle.seedbed_typescript.specs.StatementRules cap use
+    Derive, try-error, protected-body, missing-handler, catch-error, handler-error, caught, uncaught, no-finally, finalized
+from Rattle.seedbed_typescript.specs.StatementForms use protected, handled
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Catch, unbound, bad-binding, bound
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, binding-variable, Need, ProtectedCalls,
+    HandledCalls, CatchCalls
+from Rattle.seedbed_typescript.specs.DispatchAt cap use handler
+from Rattle.seedbed_typescript.specs.Routes cap use Body
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements, complete, rejected, finished
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.BlockDriver as block
+
+abbrev pub Variable : Bool → Parser → Type 0
+Variable allow p = (b : Parser) × (r : Step) × Run (binding-variable allow p b r) × Done cap p b r
+
+abbrev pub Variables : ℕ → Type 0
+Variables n = (allow : Bool) (p : Parser) → Ready cap 1 p → cost cap 3 p < n → Variable allow p
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = Statements n × Variables n
+
+abbrev Binding : Parser → Type 0
+Binding p = (b : Parser) × (r : Step) × (d : Catch p b r) ×
+    ((g : Goal) → Need (CatchCalls d) g → Run g) × Done cap p b r
+
+binding : (p q x : Parser) → Expect 85 p q (Ok tt) → Expect 21 q x (Ok tt) →
+    Ready cap 1 p → Done cap p x (Ok tt) → Variable false x → Binding p
+binding p q x kw paren _ pre (b, Err e, bad, d) =
+    (b, Err e, bad-binding kw paren (project bad), λ _ eq. rw eq bad, frame.compose p x b pre d)
+binding p q x kw paren cur pre (y, Ok _, child, d) =
+    let left = frame.compose p x y pre d in
+    let ready : Ready cap 1 y = frame.after p y cur left (grind only (kw.0)) in
+    let end = token.expect cap 22 y ready.0 in
+    (end.0, end.1, bound kw paren (project child) end.2, λ _ eq. rw eq child,
+        frame.compose p y end.0 left end.3)
+
+catch : (p : Parser) → p.token.kind ≡ 85 → Ready cap 1 p → Variables (cost cap 4 p) → Binding p
+catch p kw cur evaluate =
+    let q = skip p in
+    let d = frame.skip cap p q.0 cur.0 q.1 in
+    let cases : (q.0.token.kind ≡ 21) ⊎ ¬ (q.0.token.kind ≡ 21) = grind only (kw) in
+    elim cases [
+      | inr absent ↦ (q.0, Ok tt, unbound (kw, q.1) absent, λ _ h. absurd h, d)
+      | inl paren ↦
+          let ready : Ready cap 1 q.0 = frame.after p q.0 cur d (grind only (kw)) in
+          let x = skip q.0 in
+          let left = frame.compose p q.0 x.0 d (frame.skip cap q.0 x.0 ready.0 x.1) in
+          let child = evaluate false x.0 (frame.after p x.0 cur left (grind only (kw)))
+              (grind only ((left.3 refl).0)) in
+          binding p q.0 x.0 (kw, q.1) (paren, x.1) cur left child
+    ]
+
+abbrev Start : Parser → Parser → Type 0
+Start a p = (d : Derive protected a p (Ok tt)) ×
+    ((g : Goal) → Need (ProtectedCalls d) g → Run g) × Done cap a p (Ok tt)
+
+abbrev Handled : Parser → Parser → Type 0
+Handled a p = (d : Derive handled a p (Ok tt)) ×
+    ((g : Goal) → Need (HandledCalls d) g → Run g) × Done cap a p (Ok tt)
+
+pub block-at : (a x : Parser) → Ready cap 1 a → Done cap a x (Ok tt) →
+    Statements (cost cap 4 a) → block.Answer cap x
+block-at a x cur d evaluate =
+    block.total cap x (frame.after a x cur d (grind only (cur.1)))
+        (λ p ready _ _ lower. evaluate p ready (grind only (lower, (d.3 refl).0)))
+
+finish : (a p : Parser) → Ready cap 1 a → Statements (cost cap 4 a) → Handled a p → Body handler a
+finish a p cur evaluate pre =
+    let cases : (p.token.kind ≡ 98) ⊎ ¬ (p.token.kind ≡ 98) = grind only (cur.1) in
+    elim cases [
+      | inr stop ↦ complete handler a 259 p (Ok tt) refl pre.2 (node (no-finally pre.0 stop refl) pre.1)
+      | inl kw ↦
+          let ready : Ready cap 1 p = frame.after a p cur pre.2 (grind only (kw)) in
+          let x = skip p in
+          let left = frame.compose a p x.0 pre.2 (frame.skip cap p x.0 ready.0 x.1) in
+          let d = block-at a x.0 cur left evaluate in
+          complete handler a 259 d.0 d.1 refl (frame.compose a x.0 d.0 left d.3)
+              (node (finalized pre.0 (kw, x.1) (project d.2) (finished a 259 d.0 d.1))
+                  (λ g h. elim h [ | inl k ↦ pre.1 g k | inr eq ↦ rw eq d.2 ]))
+    ]
+
+handler-block : (a p x : Parser) → Ready cap 1 a → Statements (cost cap 4 a) → Start a p →
+    (d : Catch p x (Ok tt)) → ((g : Goal) → Need (CatchCalls d) g → Run g) → Done cap a x (Ok tt) →
+    block.Answer cap x → Body handler a
+handler-block a p x _ _ pre d child left (b, Err e, bad, done, _) =
+    rejected handler a b e (frame.compose a x b left done)
+        (node (handler-error pre.0 d (project bad)) (λ g h. elim h [
+          | inl k ↦ pre.1 g k
+          | inr (inl k) ↦ child g k
+          | inr (inr eq) ↦ rw eq bad
+        ]))
+handler-block a p x cur evaluate pre d child left (y, Ok _, run, done, _) =
+    let b = close (mark p) 300 y in
+    let frame-result = frame.wrap cap 300 a y (mark p) (frame.compose a x y left done) in
+    finish a b cur evaluate (caught pre.0 d (project run) refl, λ g h. elim h [
+          | inl k ↦ pre.1 g k
+          | inr (inl k) ↦ child g k
+          | inr (inr eq) ↦ rw eq run
+        ], frame-result)
+
+handle : (a p : Parser) → Ready cap 1 a → Statements (cost cap 4 a) → Start a p → Binding p → Body handler a
+handle a p _ _ pre (b, Err e, bad, child, d) =
+    rejected handler a b e (frame.compose a p b pre.2 d)
+        (node (catch-error pre.0 bad) (λ g h. elim h [ | inl k ↦ pre.1 g k | inr k ↦ child g k ]))
+handle a p cur evaluate pre (x, Ok _, d, child, done) =
+    let left = frame.compose a p x pre.2 done in
+    handler-block a p x cur evaluate pre d child left (block-at a x cur left evaluate)
+
+after : (a p : Parser) → Ready cap 1 a → Inputs (cost cap 4 a) → Start a p → Body handler a
+after a p cur evaluate pre =
+    let cases : (p.token.kind ≡ 85) ⊎ (p.token.kind ≡ 98) ⊎
+        (¬ (p.token.kind ≡ 85) × ¬ (p.token.kind ≡ 98)) = grind only (cur.1) in
+    let ready : Ready cap 1 p = frame.after a p cur pre.2 (grind only (cur.1)) in
+    elim cases [
+      | inl kw ↦ handle a p cur evaluate.0 pre (catch p kw ready (λ allow x r lower.
+          evaluate.1 allow x r (grind only (lower, (pre.2.3 refl).0))))
+      | inr (inl kw) ↦ finish a p cur evaluate.0 (uncaught pre.0 kw, pre.1, pre.2)
+      | inr (inr bad) ↦
+          let d = token.fail cap 1472 p ready.0 (grind only (bad)) in
+          rejected handler a p (issue p.token 1472) (frame.compose a p p pre.2 d)
+              (node (missing-handler pre.0 bad.0 bad.1 refl) pre.1)
+    ]
+
+begin : (a q : Parser) → Ready cap 1 a → Inputs (cost cap 4 a) → Skip a q →
+    Done cap a q (Ok tt) → block.Answer cap q → Body handler a
+begin a q _ _ moved left (b, Err e, bad, d, _) =
+    rejected handler a b e (frame.compose a q b left d)
+        (node (try-error moved (project bad)) (λ _ eq. rw eq bad))
+begin a q cur evaluate moved left (p, Ok _, child, d, _) =
+    after a p cur evaluate (protected-body moved (project child), λ _ eq. rw eq child, frame.compose a q p left d)
+
+pub total : (a : Parser) → Ready cap 1 a → Inputs (cost cap 4 a) → Body handler a
+total a cur evaluate =
+    let q = skip a in
+    let d = frame.skip cap a q.0 cur.0 q.1 in
+    begin a q.0 cur evaluate q.1 d (block-at a q.0 cur d evaluate.0)

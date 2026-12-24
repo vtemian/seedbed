@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ⊤, ℕ, Bool, true, false, Ok, Err, ◌≡◌
+mod ObligationsAt (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Local, Needs, Run
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Fixed, Rule
+use Rattle.seedbed_typescript.specs.Switch cap as selection
+use Rattle.seedbed_typescript.specs.PatternProof cap as patterns
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.BlocksAt cap as blocks
+use Rattle.seedbed_typescript.specs.SequenceAt cap as commas
+
+abbrev Unique : {A : Type 0} → (Parser → Parser → A → Goal) → Parser → Parser → A → Type 0
+Unique {A} f a b r = (c : Parser) (s : A) → Run (f a c s) → b ≡ c × r ≡ s
+
+abbrev pub binary : ℕ → Rule
+binary min a b (Ok _) = links.precedence min a b
+binary min a b (Err e) = links.rejected-infix min a b e
+
+abbrev Proved : Bool → Type 0 → Type 0
+Proved false _ = ⊤
+Proved true conclusion = conclusion
+
+abbrev pub Contract : Goal → Bool → Type 0
+Contract (links.probe heritage a b r) mode = Proved mode (Unique (links.probe heritage) a b r)
+Contract (links.doc-value a b r) mode = Proved mode (Fixed links.doc-value a b r)
+Contract (links.doc-parameter a b r) mode = Proved mode (Fixed links.doc-parameter a b r)
+Contract (links.arrow-signature async a b r) mode = Proved mode (Fixed (links.arrow-signature async) a b r)
+Contract (links.arrow-probe a b r) mode = Proved mode (Unique links.arrow-probe a b r)
+Contract (links.type-parameters flag a b r) mode = Proved mode (Fixed (links.type-parameters flag) a b r)
+Contract (links.type-arguments a b r) mode = Proved mode (Fixed links.type-arguments a b r)
+Contract (links.constraint-body a b r) mode = Proved mode (Fixed links.constraint-body a b r)
+Contract (links.parameter flag a b r) mode = Proved mode (Fixed (links.parameter flag) a b r)
+Contract (links.parameters bracket flag a b r) mode = Proved mode (Fixed (links.parameters bracket flag) a b r)
+Contract (links.annotation flag returned a b r) mode = Proved mode (Fixed (links.annotation flag returned) a b r)
+Contract (links.typed flag a b r) mode = Proved mode (Fixed (links.typed flag) a b r)
+Contract (links.jsx-element a b r) mode = Proved mode (Fixed links.jsx-element a b r)
+Contract (links.template tagged a b r) mode = Proved mode (Fixed (links.template tagged) a b r)
+Contract (links.seq true a b r) mode = Proved mode (Fixed (links.seq true) a b r)
+Contract (links.seq false a b _) mode = Proved mode (commas.Prefix (Fixed links.operand) a b)
+Contract (links.arrow m async allow a b r) mode = Proved mode (Fixed (links.arrow m async allow) a b r)
+Contract (links.precedence min a b) mode = Proved mode (Fixed (binary min) a b (Ok tt))
+Contract (links.rejected-infix min a b e) mode = Proved mode (Fixed (binary min) a b (Err e))
+Contract (links.unary-in outer a b r) mode = Proved mode (Fixed (links.unary-in outer) a b r)
+Contract (links.chain ctor heritage deco a b r) mode = Proved mode (Fixed (links.chain ctor heritage deco) a b r)
+Contract (links.decoration a b r) mode = Proved mode (Fixed links.decoration a b r)
+Contract (links.modifiers member a b r) mode = Proved mode (Unique (links.modifiers member) a b r)
+Contract (links.summary member a b r) mode = Proved mode (Unique (links.summary member) a b r)
+Contract (links.declaration a b r) mode = Proved mode (Fixed links.declaration a b r)
+Contract (links.import-statement m a b r) mode = Proved mode (Fixed (links.import-statement m) a b r)
+Contract (links.export-statement m a b r) mode = Proved mode (Fixed (links.export-statement m) a b r)
+Contract (links.namespace-body m k a b r) mode = Proved mode (Fixed (links.namespace-body m k) a b r)
+Contract (links.class m expr exported a b r) mode = Proved mode (Fixed (links.class m expr exported) a b r)
+Contract (links.decorated-class a b r) mode = Proved mode (Fixed links.decorated-class a b r)
+Contract (links.destructure part a b r) mode = Proved mode (patterns.Result part a b r)
+Contract (links.binding-variable allow a b r) mode = Proved mode (Fixed (links.binding-variable allow) a b r)
+Contract (links.variable-statement a b r) mode = Proved mode (Fixed links.variable-statement a b r)
+Contract (links.variables loop a b r) mode = Proved mode (Fixed (links.variables loop) a b r)
+Contract (links.initialize a b r) mode = Proved mode (Fixed links.initialize a b r)
+Contract (links.property-name a b r) mode = Proved mode (Fixed links.property-name a b r)
+Contract (links.field m k start opt a b r) mode = Proved mode (Fixed (links.field m k start opt) a b r)
+Contract (links.class-member a b r) mode = Proved mode (Fixed links.class-member a b r)
+Contract (links.method m k async gen obj exported a b r) mode = Proved mode (Fixed (links.method m k async gen obj exported) a b r)
+Contract (links.function m expr async def exported a b r) mode = Proved mode (Fixed (links.function m expr async def exported) a b r)
+Contract (links.property a b r) mode = Proved mode (Fixed links.property a b r)
+Contract (links.operand-in allow a b r) mode = Proved mode (Fixed (links.operand-in allow) a b r)
+Contract (links.expression a b r) mode = Proved mode (Fixed links.expression a b r)
+Contract (links.condition a b r) mode = Proved mode (Fixed links.condition a b r)
+Contract (links.iteration m a b r) mode = Proved mode (Fixed (links.iteration m) a b r)
+Contract (links.jump m a b r) mode = Proved mode (Fixed (links.jump m) a b r)
+Contract (links.selection m a b r) mode = Proved mode (Fixed (links.selection m) a b r)
+Contract (links.cases g a b) mode = Proved mode (selection.Prefix true g selection.outer a b)
+Contract (links.clause g c k a b) mode = Proved mode (selection.Prefix true g (selection.inner c k) a b)
+Contract (links.handler m a b r) mode = Proved mode (Fixed (links.handler m) a b r)
+Contract (links.control m a b r) mode = Proved mode (Fixed (links.control m) a b r)
+Contract (links.required a b r) mode = Proved mode (Fixed links.required a b r)
+Contract (links.statement file a b r) mode = Proved mode (Fixed (links.statement file) a b r)
+Contract (links.prefix a b) mode = Proved mode (blocks.Prefix (Fixed (links.statement false)) a b)
+Contract (links.block a b r) mode = Proved mode (Fixed links.block a b r)
+
+abbrev pub Children : (g : Goal) → Local g → Type 0
+Children g d = (child : Goal) → Needs g d child → Contract child true
+
+abbrev pub Advance : Goal → Type 0
+Advance g = (d : Local g) → Children g d → Contract g false → Contract g true

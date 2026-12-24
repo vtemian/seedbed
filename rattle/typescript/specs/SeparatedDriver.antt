@@ -1,0 +1,106 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod SeparatedDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue
+from Rattle.seedbed_typescript.specs.Roots use Builds
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Prefix, begin, more, Separated, rejected, stalled, done,
+    Components, TypePrefixCalls, SeparatedCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, fail
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Part : Type 1
+Part = Bool → Parser → Parser → Step → Type 0
+
+abbrev Category : Type 1
+Category = ℕ → Type 0
+
+abbrev pub Item : (part : Part) → Components part → Category → Part
+Item part collect cat active p x r = (d : part active p x r) ×
+    ((g : Goal) → Need (collect active p x r d) g → Run g) × (r ≡ Ok tt → Builds cat p x)
+
+abbrev Open : (part : Part) → Components part → ℕ → Parser → Bool → Parser → Type 0
+Open part collect op a active p = (pre : Prefix op part a active p) ×
+    ((g : Goal) → Need (TypePrefixCalls collect pre) g → Run g) × Done cap a p (Ok tt) × Ready cap 2 p ×
+    (active ≡ false → p ≡ a)
+
+abbrev pub Rule : (part : Part) → Components part → Category → ℕ → ℕ → Parser → Parser → Step → Type 0
+Rule part collect cat op kind a b r = (d : Separated op kind part a b r) ×
+    ((g : Goal) → Need (SeparatedCalls collect d) g → Run g) ×
+    (r ≡ Ok tt → Builds (λ k. cat k ⊎ (k ≡ kind)) a b)
+
+abbrev Evaluate : (part : Part) → Components part → Category → Parser → Type 0
+Evaluate part collect cat a = (active : Bool) (p : Parser) → p.depth ≡ a.depth → Ready cap 2 p →
+    Answer cap (Item part collect cat active) p
+
+finish : (part : Part) (collect : Components part) (cat : Category) (op kind : ℕ) (a : Parser) (active : Bool)
+    (p x : Parser) → Open part collect op a active p → Item part collect cat active p x (Ok tt) →
+    Done cap a x (Ok tt) → ¬ (x.token.kind ≡ op) → Answer cap (Rule part collect cat op kind) a
+finish part collect cat op kind a false p x pre item full end =
+    let shape : Builds cat a x = rw (← pre.4 refl) (item.2 refl) in
+    (x, Ok tt, (done pre.0 item.0 end refl,
+        λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ item.1 g r ],
+        λ _. (shape.0, shape.1, inl shape.2)), full)
+finish part collect cat op kind a true p x pre item full end =
+    let row = frame.append cap (mark a) kind x in
+    (close (mark a) kind x, Ok tt, (done pre.0 item.0 end refl,
+        λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ item.1 g r ],
+        λ _. (grind only (full.0.2, row.2), row.1.0, inr row.1.1)), frame.wrap cap kind a x (mark a) full)
+
+loop : (n : ℕ) (part : Part) (collect : Components part) (cat : Category) (op kind : ℕ)
+    (a : Parser) (active : Bool) (p : Parser) → Open part collect op a active p → Evaluate part collect cat a →
+    length p.source.now < p.token.start + n → Answer cap (Rule part collect cat op kind) a
+loop zero _ _ _ _ _ _ _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+loop (suc n) part collect cat op kind a active p pre evaluate bound =
+    bind p (Item part collect cat active) (evaluate active p (pre.2.3 refl).0 pre.3)
+        (λ b e bad tail. (b, Err e, (rejected pre.0 bad.0,
+            λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ],
+            λ ok. absurd (grind only (ok))), frame.compose a p b pre.2 tail))
+        (λ x d step.
+            let prefix = frame.compose a p x pre.2 step in
+            let cases : (x.token.kind ≡ op) ⊎ ¬ (x.token.kind ≡ op) = grind only (bound) in
+            elim cases [
+              | inr end ↦ finish part collect cat op kind a active p x pre d prefix end
+              | inl sep ↦
+                  let q = skip x in
+                  let b = q.0 in
+                  let mid = frame.skip cap x b (frame.state p x pre.3.0 step) q.1 in
+                  let delta = frame.compose p x b step mid in
+                  let full = frame.compose a p b pre.2 delta in
+                  let ready : Ready cap 2 b = frame.after p b pre.3 delta (grind only (bound)) in
+                  let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind only (bound) in
+                  elim progress [
+                    | inr stuck ↦
+                        (b, Err (issue b.token 1128), (stalled pre.0 d.0 (sep, q.1) stuck refl,
+                            λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ],
+                            λ ok. absurd (grind only (ok))),
+                            frame.compose a b b full (fail cap 1128 b ready.0 (grind only (stuck))))
+                    | inl lt ↦
+                        loop n part collect cat op kind a true b
+                            (more pre.0 d.0 (sep, q.1) lt, λ g j. elim j [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ],
+                                full, ready, λ eq. absurd (grind only (eq)))
+                            evaluate (grind only (bound, lt, delta.0.0))
+                  ]
+            ])
+
+pub total : (part : Part) (collect : Components part) (cat : Category) (op kind : ℕ) (a : Parser) →
+    Ready cap 2 a → Evaluate part collect cat a → Answer cap (Rule part collect cat op kind) a
+total part collect cat op kind a cur evaluate =
+    let cases : (a.token.kind ≡ op) ⊎ ¬ (a.token.kind ≡ op) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦
+          loop (suc (length a.source.now)) part collect cat op kind a false a
+              (begin (inr (miss, refl, refl)), λ _ j. absurd j, frame.unchanged cap a cur.0, cur, λ _. refl)
+              evaluate (grind only (cur.1))
+      | inl sep ↦
+          let p = skip a in
+          let step = frame.skip cap a p.0 cur.0 p.1 in
+          let ready : Ready cap 2 p.0 = frame.after a p.0 cur step (grind only (sep)) in
+          loop (suc (length p.0.source.now)) part collect cat op kind a true p.0
+              (begin (inl (sep, refl, p.1)), λ _ j. absurd j, step, ready, λ eq. absurd (grind only (eq)))
+              evaluate (grind only (cur.1))
+    ]

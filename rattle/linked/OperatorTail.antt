@@ -1,0 +1,110 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-some-con
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
+    closed-e44edb300cb7 as three, closed-957d96e3a304 as dot
+from ml.SeedbedPython.FunsPart023 use with_equal, at_coding-proof_1, greater-proof_1, minus, seedbed_python-lexer-dot
+from ml.SeedbedPython.Types use TokenKind as Kind, TokenKind-coded, TokenKind-minus-con, TokenKind-min_equal-con,
+    TokenKind-rarrow-con, TokenKind-dot-con, TokenKind-ellipsis-con
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use member, select, select_eq
+from Rattle.seedbed_python.specs.Operators use symbol
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stack use increment
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use Option, Some, [], ◌∷◌, true, false, cond
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev Pair : Type 0
+Pair = Kind × Count
+
+abbrev pub pair : Coded Pair
+pair = Prod-coded Kind ⦃cα = TokenKind-coded⦄ Count ⦃cβ = index_code⦄
+
+abbrev pub code : Coded (Maybe Pair)
+code = Option-coded ⦃cα = pair⦄
+
+abbrev pub Answer : Type 0
+Answer = Option (rt.token-TokenKind × ℕ)
+
+abbrev pub view : Maybe Pair → Answer
+view = project.optional (λ x. (project.token-TokenKind x.0, count x.1))
+
+abbrev offer : Pair → Run code
+offer v = returned ⦃cα = code⦄ (Option-some-con v)
+
+abbrev pub wrap : Run pair → Run code
+wrap op = bind ⦃cα = pair⦄ ⦃cβ = code⦄ op offer
+
+abbrev Takes : Run pair → Answer → Type 0
+Takes = Returns pair (λ x. view (Option-some-con x))
+
+pub taken : (op : Run pair) (r : Answer) → Takes op r → Returns code view (wrap op) r
+taken op r h = (Option-some-con h.0, advance pair code op h.0 offer h.1, h.2)
+
+abbrev done : Kind → Count → Run pair
+done k n = returned ⦃cα = pair⦄ (k, n)
+
+abbrev test : Byte → Byte → Run pair → Run pair → Run pair
+test x k = select pair x (k ∷ [])
+
+pick : (x k : Byte) (a b : Run pair) (r : Answer) →
+    (byte x ≡ byte k → Takes a r) → (¬ (byte x ≡ byte k) → Takes b r) → Takes (test x k a b) r
+pick x k a b r accept reject =
+    let ks = k ∷ [] in
+    let eq = select_eq pair x ks a b in
+    elim (member (byte x) ks) as (λ v. member (byte x) ks ≡ v →
+        test x k a b ≡ cond v a b → Takes (test x k a b) r) [
+      | true ↦ λ h t. let p = accept (grind only h) in (p.0, t ∙ p.1, p.2)
+      | false ↦ λ h t. let p = reject (grind only h) in (p.0, t ∙ p.1, p.2)
+    ] refl eq
+
+abbrev pub Tail : Byte → Kind → Kind → Count → Answer → Type 0
+Tail x plain equal n r =
+    (byte x ≡ 61 → r ≡ Some (project.token-TokenKind equal, count n + 1)) ×
+    (¬ (byte x ≡ 61) → r ≡ Some (project.token-TokenKind plain, count n))
+
+pub suffix : (x : Byte) (plain equal : Kind) (n : Count) (r : Answer) → count n ≤ 2 →
+    Tail x plain equal n r → Takes (with_equal x plain equal n) r
+suffix x plain equal n r small h =
+    let more = bind ⦃cα = index_code⦄ ⦃cβ = pair⦄ (UScalar-add {ty = UScalarTy-Usize-con} n one) (done equal) in
+    pick x (U8-of_nat 61 at_coding-proof_1) more (done plain n) r
+        (λ yes. let a = increment n (grind only (small, max64)) in
+            ((equal, a.0), advance index_code pair _ a.0 (done equal) a.1,
+                h.0 yes ∙ ap (λ j. Some (project.token-TokenKind equal, j)) a.2))
+        (λ no. ((plain, n), refl, h.1 no))
+
+pub doubled : (b c key : Byte) (plain equal twice both : Kind) (r : Answer) →
+    (byte b ≡ byte key → Tail c twice both two r) × (¬ (byte b ≡ byte key) → Tail b plain equal one r) →
+    Takes (test b key (with_equal c twice both two) (with_equal b plain equal one)) r
+doubled b c key plain equal twice both r h =
+    pick b key (with_equal c twice both two) (with_equal b plain equal one) r (λ yes. suffix c twice both two r (grind) (h.0 yes))
+        (λ no. suffix b plain equal one r (grind) (h.1 no))
+
+pub dash : (b c : Byte) → Takes (minus b) (symbol 45 (byte b) (byte c))
+dash b c =
+    let r = symbol 45 (byte b) (byte c) in
+    pick b (U8-of_nat 62 greater-proof_1) (done TokenKind-rarrow-con two)
+        (with_equal b TokenKind-minus-con TokenKind-min_equal-con one) r
+        (λ yes. ((TokenKind-rarrow-con, two), refl, grind only yes))
+        (λ no. suffix b TokenKind-minus-con TokenKind-min_equal-con one r (grind) (grind only no))
+
+pub period : (b c : Byte) → Takes (seedbed_python-lexer-dot b c) (symbol 46 (byte b) (byte c))
+period b c =
+    let r = symbol 46 (byte b) (byte c) in
+    let single = done TokenKind-dot-con one in
+    let all = done TokenKind-ellipsis-con three in
+    pick b dot (test c dot all single) single r
+        (λ yes. pick c dot all single r
+            (λ both. ((TokenKind-ellipsis-con, three), refl, grind only (yes, both)))
+            (λ no. ((TokenKind-dot-con, one), refl, grind only (yes, no))))
+        (λ no. ((TokenKind-dot-con, one), refl, grind only no))

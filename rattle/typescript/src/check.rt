@@ -1,0 +1,232 @@
+#![dialect(Rust)]
+
+use crate::kind::*;
+use crate::parser::precedence;
+use crate::{Diagnostic, Node, parse, parse_declaration_file};
+
+ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
+ghost { use Rattle.seedbed_typescript.specs.ViewCheck as recursive };
+ghost { use Rattle.seedbed_typescript.specs.TreeMeaning as meaning };
+ghost { use Rattle.seedbed_typescript.specs.FileViewProof as view };
+ghost { use Rattle.seedbed_typescript.specs.ActionResult as actions };
+ghost { use Rattle.seedbed_typescript.specs.RouteProduction as routes };
+ghost { use Rattle.seedbed_typescript.specs.FileFailure as failures };
+ghost { use Rattle.seedbed_typescript.specs.Forest as forest };
+ghost { use Rattle.seedbed_typescript.specs.File as program };
+ghost { use Rattle.seedbed_typescript.specs.DeclarationFile as ambient };
+ghost { use Rattle.seedbed_typescript.specs.FileProof as agreement };
+ghost { use Rattle.seedbed_typescript.specs.FileBudget as limits };
+ghost { use Rattle.seedbed_typescript.specs.FileResult as computed };
+ghost { use Rattle.seedbed_typescript.specs.Language as language };
+ghost { use Rattle.seedbed_typescript.specs.CheckedFile as checkedfile };
+ghost { use Rattle.seedbed_typescript.specs.VerdictProof as verdict };
+ghost { use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline };
+ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
+ghost { use Rattle.seedbed_typescript.specs.BlockProof as blocks };
+ghost { use Rattle.seedbed_typescript.specs.StatementProof as statements };
+ghost { use Rattle.seedbed_typescript.specs.InvalidFile as invalid };
+
+#[total]
+fn binary_operator(kind: usize) -> bool
+    ensures { (result ≡ true) ↔ tree.BinaryOperator kind }
+{
+    kind == COMMA || matches!(kind, EQUALS..=CARET_EQUALS)
+        || (kind != AS_KW && kind != SATISFIES_KW && precedence(kind) > 0)
+}
+
+#[total]
+fn binary(nodes: &[Node], i: usize, node: Node) -> bool
+    requires { i < length nodes.now }
+    ensures { (result ≡ true) ↔ tree.Binary nodes.now i node }
+{
+    if i == 0 {
+        return false;
+    }
+    let right = nodes[i - 1];
+    if right.first < 2 || right.first >= i {
+        return false;
+    }
+    let op = nodes[right.first - 1];
+    let left = nodes[right.first - 2];
+    left.first == node.first && op.first == right.first - 1
+        && left.start == node.start && left.end <= op.start && op.end <= right.start
+        && right.end == node.end && binary_operator(op.kind)
+}
+
+#[total]
+fn children(nodes: &[Node], lo: usize, hi: usize) -> bool
+    requires { lo ≤ hi × hi ≤ length nodes.now × forest.Layout nodes.now hi }
+    ensures { (result ≡ true) ↔ forest.Forest nodes.now lo hi }
+{
+    let mut pos = hi;
+    while pos > lo {
+        let n = nodes[pos - 1];
+        if n.first < lo {
+            return false;
+        }
+        pos = n.first;
+    }
+    true
+}
+
+#[total]
+fn spans(nodes: &[Node], size: usize) -> bool
+    ensures { (result ≡ true) ↔ tree.Prefix nodes.now size (length nodes.now) }
+{
+    let mut i = 0;
+    while i < nodes.len() {
+        let n = nodes[i];
+        if n.first > i || n.start > n.end || n.end > size {
+            return false;
+        }
+        if !children(nodes, n.first, i) {
+            return false;
+        }
+        if n.kind == BINARY_EXPRESSION && !binary(nodes, i, n) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+pub fn check(nodes: &[Node], size: usize) -> bool
+    ensures { (result ≡ true) ↔ tree.File nodes.now size }
+    ensures recursive { (result ≡ true) ↔ recursive.Checked nodes.now size }
+{
+    let count = nodes.len();
+    if count < 2 || !spans(nodes, size) {
+        return false;
+    }
+    let root = nodes[count - 1];
+    let eof = nodes[count - 2];
+    root.kind == SOURCE_FILE && root.first == 0 && root.end == size
+        && eof.kind == END_OF_FILE && eof.start == size && eof.end == size && eof.first == count - 2
+}
+
+#[total]
+pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
+    ensures run { program.Checked source.now tsx result }
+    ensures exhaustion { budget.Limit source.now result }
+    ensures blocks { blocks.Agrees source.now result }
+    ensures statements { statements.Agrees source.now result }
+    ensures invalid { invalid.Exact source.now result }
+    ensures alternatives { agreement.Agreement program.Checked source.now tsx result }
+    ensures exact { agreement.Exact program.Checked source.now tsx result }
+    ensures stable { limits.AfterCheck source.now tsx result }
+    ensures settled { computed.AfterCheck source.now tsx result }
+    ensures language { language.AfterCheck source.now tsx result }
+    ensures verified { checkedfile.Agrees source.now tsx result }
+    ensures verdict { program.Verdict source.now tsx result }
+    ensures correct { verdict.Correct source.now tsx result }
+    ensures pipeline { pipeline.ForTokens source.now tsx result }
+    ensures refusal { failures.Agreement source.now tsx result }
+    ensures actions { actions.Checked source.now tsx result }
+    ensures stages { routes.Validated source.now tsx result }
+    ensures consumed { view.Agreement source.now tsx result }
+    ensures interpreted { meaning.Interpreted (length source.now) result }
+    ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
+    ensures files {
+        (nodes : List types.parser-Node) → result ≡ Ok nodes →
+          tree.File nodes (length source.now) × tree.Source nodes (length source.now)
+    }
+{
+    let nodes = parse(source, tsx)?;
+    if check(&nodes, source.len()) {
+        Ok(nodes)
+    } else {
+        Err(Diagnostic { code: 0, offset: source.len() })
+    }
+}
+
+#[total]
+pub fn parse_declaration_file_checked(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
+    ensures run { ambient.Checked 256 source.now false result }
+    ensures exact { agreement.Exact (ambient.Checked 256) source.now false result }
+    ensures stable { limits.Stable ambient.Checked source.now false result }
+    ensures settled { ambient.AfterCheck source.now false result }
+    ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
+    ensures {
+        (nodes : List types.parser-Node) → result ≡ Ok nodes →
+            tree.File nodes (length source.now) × tree.Source nodes (length source.now)
+    }
+{
+    let nodes = parse_declaration_file(source)?;
+    if check(&nodes, source.len()) {
+        Ok(nodes)
+    } else {
+        Err(Diagnostic { code: 0, offset: source.len() })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{check, parse, parse_checked, parse_declaration_file_checked, BINARY_EXPRESSION, CALL_EXPRESSION, IDENTIFIER};
+
+    #[test]
+    fn declarations_keep_the_script_result() {
+        let source = b"await(); export {};";
+        assert!(parse_checked(source, false).is_err());
+        let Ok(nodes) = parse_declaration_file_checked(source) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(nodes[1].kind, CALL_EXPRESSION);
+        let source = b"await\nx; export {};";
+        let Ok(nodes) = parse_declaration_file_checked(source) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(nodes.len(), 8);
+        assert!(parse_declaration_file_checked(b"export const = ;").is_err());
+    }
+
+    #[test]
+    fn checks_operator_positions_and_spans() {
+        let s = b"x=y+z";
+        let Ok(mut nodes) = parse_checked(s, false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(nodes[5].kind, BINARY_EXPRESSION);
+        let plus = nodes[3];
+        nodes[3].kind = IDENTIFIER;
+        assert!(!check(&nodes, s.len()));
+        nodes[3] = plus;
+        nodes[3].first = 0;
+        assert!(!check(&nodes, s.len()));
+        nodes[3] = plus;
+        nodes[3].start = 0;
+        assert!(!check(&nodes, s.len()));
+        nodes[3] = plus;
+        nodes[4].end = s.len() + 1;
+        assert!(!check(&nodes, s.len()));
+    }
+
+    #[test]
+    fn rejects_crossing_subtrees() {
+        let source = b"{{;}}";
+        let Ok(mut nodes) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        assert!(check(&nodes, source.len()));
+        assert_eq!(nodes[1].first, 0);
+        assert_eq!(nodes[2].first, 0);
+        nodes[2].first = 1;
+        assert!(!check(&nodes, source.len()));
+    }
+
+    #[test]
+    fn source_file_and_eof() {
+        let Ok(nodes) = parse(b"", false) else {
+            assert!(false);
+            return;
+        };
+        assert!(check(&nodes, 0));
+        assert!(!check(&nodes, 1));
+        assert!(!check(&nodes[..1], 0));
+        assert!(!check(&[], 0));
+    }
+}

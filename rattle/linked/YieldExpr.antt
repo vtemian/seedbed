@@ -1,0 +1,83 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.SimpleTotal use parse_yield_stmt-eq_def
+from ml.Proofs.Parser.TotalA use yield_from-eq_def, seedbed_python-parser-expression-group_inner-eq_def as inner-eq_def
+from ml.Proofs.Parser.TotalB use parse_yield_expr-eq_def, parse_annotated_rhs-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-star-expressions, parse-named-expression
+from ml.SeedbedPython.FunsPart024 use yield_from, yield_value, parse_yield_expr, parse_yield_stmt, parse_annotated_rhs,
+    seedbed_python-parser-expression-group_inner as inner
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BuildNode use Kind, act, built, good, direct, statement
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
+from Rattle.seedbed_python.specs.Guarded use Plan, alt, depth, leaf
+from Rattle.seedbed_python.specs.NamedExpr use paired, Enabled as Named
+from Rattle.seedbed_python.specs.OptionalNode use value
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
+from Rattle.seedbed_python.specs.StarList use Enabled as Stars
+from RattleGenerated.Prelude use List
+from std.Path use refl
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+abbrev kind : Kind
+kind = (λ x. model.NodeKind-Expr-con (model.Expr-yield_from-con x),
+    λ x. rt.tree-NodeKind.Expr (rt.tree-Expr.YieldFrom x), λ x. refl)
+
+abbrev source : ℕ → Node
+source n = paired model.TokenKind-kw_yield-con model.TokenKind-kw_from-con (roll n)
+    (act kind) (λ new i r. built kind i new r) (λ new i r p. good kind p i new r)
+
+abbrev pub expression : ℕ → Node
+expression n = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId yield_from (source n).1
+    (leaf word_code project.tree-NodeId yield_value (value n).1))
+
+abbrev pub line : ℕ → Node
+line n = depth word_code project.tree-NodeId (direct parse_yield_expr (expression n).1 statement)
+
+abbrev pub annotated : ℕ → Node
+annotated n = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId parse_yield_expr (expression n).1
+    (leaf word_code project.tree-NodeId parse-star-expressions (Stars n)))
+
+abbrev pub group : ℕ → Node
+group n = alt word_code project.tree-NodeId parse_yield_expr (expression n).1
+    (leaf word_code project.tree-NodeId parse-named-expression Named)
+
+abbrev pub From : Evidence
+From = Indexed yield_from source
+
+pub yield_from_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths yield_from source xs old new i d r → From xs old new i d r
+yield_from_model = via yield_from source (λ n j src s p b. yield_from-eq_def src s p b j)
+
+abbrev pub Expression : Evidence
+Expression = Indexed parse_yield_expr expression
+
+pub yield_expr_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths parse_yield_expr expression xs old new i d r → Expression xs old new i d r
+yield_expr_model = via parse_yield_expr expression (λ n j src s p b. parse_yield_expr-eq_def src s p b j)
+
+abbrev pub Statement : Evidence
+Statement = Indexed parse_yield_stmt line
+
+pub yield_stmt_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths parse_yield_stmt line xs old new i d r → Statement xs old new i d r
+yield_stmt_model = via parse_yield_stmt line (λ n j src s p b. parse_yield_stmt-eq_def src s p b j)
+
+abbrev pub Annotated : Evidence
+Annotated = Indexed parse_annotated_rhs annotated
+
+pub annotated_rhs_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths parse_annotated_rhs annotated xs old new i d r → Annotated xs old new i d r
+annotated_rhs_model = via parse_annotated_rhs annotated (λ n j src s p b. parse_annotated_rhs-eq_def src s p b j)
+
+abbrev pub Inner : Evidence
+Inner = Indexed inner group
+
+pub group_inner_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths inner group xs old new i d r → Inner xs old new i d r
+group_inner_model = via inner group (λ n j src s p b. inner-eq_def src s p b j)

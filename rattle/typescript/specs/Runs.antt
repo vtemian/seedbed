@@ -1,0 +1,39 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, inl, inr, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Maximal use Cut
+from Rattle.seedbed_typescript.specs.Ascii use End
+
+abbrev pub Decide : (ℕ → Type 0) → Type 0
+Decide test = (i : ℕ) → test i ⊎ ¬ (test i)
+
+find : (n : ℕ) (test : ℕ → Type 0) (lo hi : ℕ) → Decide test → lo ≤ hi → hi ≤ lo + n →
+    (i : ℕ) × Cut test lo hi i
+find zero _ lo _ _ lower upper = (lo, grind only (lower, upper))
+find (suc n) test lo hi decide lower upper =
+    let room : (lo ≡ hi) ⊎ (lo < hi) = grind only (lower) in
+    elim room [
+      | inl full ↦ (lo, grind only (full))
+      | inr more ↦ elim (decide lo) [
+          | inl yes-hit ↦ (lo, grind only (lower, yes-hit))
+          | inr miss ↦
+              let tail = find n test (lo + 1) hi decide (grind only (more)) (grind only (upper)) in
+              (tail.0, (grind only (tail.1.0), tail.1.1,
+                  λ j a b. grind only (miss, a, b, tail.1.2 j), tail.1.3))
+        ]
+    ]
+
+pub cut : (test : ℕ → Type 0) (lo hi : ℕ) → Decide test → lo ≤ hi → (i : ℕ) × Cut test lo hi i
+cut test lo hi decide lower = find hi test lo hi decide lower (grind)
+
+pub bytes : (test : ℕ → Bool) (s : List ℕ) (i : ℕ) →
+    (j : ℕ) × End test s i j
+bytes test s i =
+    let ends : ℕ → Type 0 = λ j. test (get_or s j 0) ≡ false in
+    let range : (i ≤ length s) ⊎ (length s < i) = grind in
+    elim range [
+      | inr past ↦ (i, grind only (past))
+      | inl inside ↦
+          let found = cut ends i (length s) (λ _. grind) inside in
+          (found.0, ((found.1.0, λ _. found.1.1, λ j lo hi. grind only (found.1.2 j lo hi)), found.1.3))
+    ]

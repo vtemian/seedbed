@@ -1,0 +1,183 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-U8-con, UScalarTy-Usize-con, inst_b_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Init.Core use ite-eq_left, ite-eq_right, bne
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le
+from ml.Proofs.Parser.StringContent use u8_bne
+from ml.SeedbedPython.FunsPart001 use continuation_width, closed-4008483fc0ee as none, closed-07836c1086ad as one,
+    closed-2b3e25d67008 as two, closed-e44edb300cb7 as three, closed-470f62735b19 as slash,
+    continuation_width-proof_2, closed-df9354d1afa8 as lf
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Items use item, increment
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, length, Some, eqb, cond, ◌||◌, [], ◌∷◌, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use subst, refl, ◌∙◌, ◌≡◌
+
+abbrev cr : Byte
+cr = U8-of_nat 13 continuation_width-proof_2
+
+abbrev Op : Type 0
+Op = Run index_code
+
+abbrev done : Count → Op
+done x = returned ⦃cα = index_code⦄ x
+
+abbrev neq : Byte → Byte → Bool
+neq = bne ⦃i1 = inst_b_eq_u_scalar_1 {ty = UScalarTy-U8-con}⦄
+
+abbrev expect : Byte → Byte → Op → Op
+expect x k op = ite (Eqᵖ Bool (neq x k) true) ⦃h = inst_decidable_eq_bool (neq x k) true⦄ (done none) op
+
+accept : (x k : Byte) (op : Op) → byte x ≡ byte k → expect x k op ≡ op
+accept x k op h = ite-eq_right (Eqᵖ Bool (neq x k) true) (inst_decidable_eq_bool (neq x k) true)
+    (λ bad. (u8_bne x k (byte k) refl).0 (≡ᵖ_elim Bool Bool-coded (neq x k) true bad) h)
+    Op (Aeneas-Std-Result-coded ⦃cα = index_code⦄) (done none) op
+
+reject : (x k : Byte) (op : Op) → ¬ (byte x ≡ byte k) → expect x k op ≡ done none
+reject x k op h = ite-eq_left (Eqᵖ Bool (neq x k) true) (inst_decidable_eq_bool (neq x k) true)
+    (≡ᵖ_intro Bool (neq x k) true ((u8_bne x k (byte k) refl).1 h))
+    Op (Aeneas-Std-Result-coded ⦃cα = index_code⦄) (done none) op
+
+abbrev line : Byte → Op → Op → Op
+line x a b = select index_code x [ lf ] a b
+
+line_eq : (x : Byte) (a b : Op) → line x a b ≡ cond (eqb (byte x) 10) a b
+line_eq x a b = select_eq index_code x [ lf ] a b ∙
+    (elim (eqb (byte x) 10) as (λ flag. cond (flag || false) a b ≡ cond flag a b) [ true ↦ refl | false ↦ refl ])
+
+abbrev read : Bytes → Count → (Byte → Op) → Op
+read src p f = bind ⦃cα = byte_code⦄ ⦃cβ = index_code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src p) f
+
+abbrev add : Count → Count → (Count → Op) → Op
+add p k f = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p k) f
+
+abbrev tail : Byte → Op
+tail x = line x (done three) (done two)
+
+abbrev third : Bytes → Count → Count → Op
+third src e j = ite (Nat-Ltᵖ (count j) (count e)) ⦃h = Nat-dec_lt (count j) (count e)⦄ (read src j tail) (done two)
+
+abbrev after : Bytes → Count → Count → Byte → Op
+after src p e x = line x (done two) (expect x cr (add p two (third src e)))
+
+abbrev second : Bytes → Count → Count → Count → Op
+second src p e j = ite (Nat-Leᵖ (count e) (count j)) ⦃h = Nat-dec_le (count e) (count j)⦄
+    (done none) (read src j (after src p e))
+
+abbrev Last : List ℕ → ℕ → ℕ → ℕ → Type 0
+Last xs i j r = ((j ≤ i + 2) × (r ≡ 2)) ⊎
+    ((i + 2 < j) × (z : ℕ) × (get_elem? xs (i + 2) ≡ Some z) × (r ≡ cond (eqb z 10) 3 2))
+
+abbrev Next : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Next xs i j r y = ((y ≡ 10) × (r ≡ 2)) ⊎
+    ((¬ (y ≡ 10)) × (((¬ (y ≡ 13)) × (r ≡ 0)) ⊎ ((y ≡ 13) × Last xs i j r)))
+
+abbrev Cases : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Cases xs i j r x = ((¬ (x ≡ 92)) × (r ≡ 0)) ⊎
+    ((x ≡ 92) × (((j ≤ i + 1) × (r ≡ 0)) ⊎
+      ((i + 1 < j) × (y : ℕ) × (get_elem? xs (i + 1) ≡ Some y) × Next xs i j r y)))
+
+line_result : (x : Byte) (r : ℕ) → r ≡ cond (eqb (byte x) 10) 3 2 → Returns index_code count (tail x) r
+line_result x r h =
+    let eq = line_eq x (done three) (done two) in
+    elim (eqb (byte x) 10) as (λ flag. tail x ≡ cond flag (done three) (done two) →
+        r ≡ cond flag 3 2 → Returns index_code count (tail x) r) [
+      | true ↦ λ test value. (three, test, value)
+      | false ↦ λ test value. (two, test, value)
+    ] eq h
+
+mod _ (xs : List ℕ) (i j r : ℕ) (src : Bytes) (p e : Count)
+    (same : xs ≡ source src) (pos : i ≡ count p) (end : j ≡ count e) (bound : j ≤ length xs) where
+  last : (q : Count) → i + 2 ≡ count q → Last xs i j r → Returns index_code count (third src e q) r
+  last q at h =
+      let u = count q in
+      let v = count e in
+      let c = Aeneas-Std-Result-coded ⦃cα = index_code⦄ in
+      elim h [
+        | inl short ↦
+            (two, ite-eq_right (Nat-Ltᵖ u v) (Nat-dec_lt u v)
+              (λ lt. absurd (grind only (short.0, end, at, from_lt u v lt))) Op c (read src q tail) (done two), short.1)
+        | inr long ↦
+            let bytes = same ∙ raw src in
+            let a = item byte_code byte src q (grind only (bound, long.0, at, bytes)) in
+            let eq : long.1 ≡ byte a.0 = grind only (long.2, bytes, at, a.2) in
+            let z = line_result a.0 r (long.3 ∙ (λ t. cond (eqb (eq t) 10) 3 2)) in
+            (z.0, ite-eq_left (Nat-Ltᵖ u v) (Nat-dec_lt u v) (to_lt u v (grind only (long.0, at, end)))
+                Op c (read src q tail) (done two) ∙ advance byte_code index_code _ a.0 tail a.1 ∙ z.1, z.2)
+      ]
+
+  next : (y : Byte) → i + 1 < j → length xs < 18446744073709551616 → Next xs i j r (byte y) →
+      Returns index_code count (after src p e y) r
+  next y inside room h =
+      let op = add p two (third src e) in
+      let test = line_eq y (done two) (expect y cr op) in
+      elim h [
+        | inl lf_found ↦
+            (two, test ∙ (λ t. cond (eqb (lf_found.0 t) 10) (done two) (expect y cr op)), lf_found.1)
+        | inr other ↦
+            let no : eqb (byte y) 10 ≡ false = grind only other.0 in
+            let skip = test ∙ (λ t. cond (no t) (done two) (expect y cr op)) in
+            elim other.1 [
+              | inl bad ↦ (none, skip ∙ reject y cr op bad.0, bad.1)
+              | inr good ↦
+                  let q = plus p two (grind only (inside, room, bound, pos)) in
+                  let z = last q.0 ((λ t. pos t + 2) ∙ q.2) good.1 in
+                  (z.0, skip ∙ accept y cr op good.0 ∙ advance index_code index_code _ q.0 (third src e) q.1 ∙ z.1, z.2)
+            ]
+      ]
+
+  follow : (q : Count) → i + 1 ≡ count q → length xs < 18446744073709551616 →
+      ((j ≤ i + 1) × (r ≡ 0)) ⊎ ((i + 1 < j) × (y : ℕ) × (get_elem? xs (i + 1) ≡ Some y) × Next xs i j r y) →
+      Returns index_code count (second src p e q) r
+  follow q at room h =
+      let u = count e in
+      let v = count q in
+      let op = read src q (after src p e) in
+      let c = Aeneas-Std-Result-coded ⦃cα = index_code⦄ in
+      elim h [
+        | inl stop ↦ (none, ite-eq_left (Nat-Leᵖ u v) (Nat-dec_le u v)
+            ((le u v).2.1 (grind only (stop.0, end, at))) Op c (done none) op, stop.1)
+        | inr go ↦
+            let bytes = same ∙ raw src in
+            let a = item byte_code byte src q (grind only (bound, go.0, at, bytes)) in
+            let eq : go.1 ≡ byte a.0 = grind only (go.2, bytes, at, a.2) in
+            let z = next a.0 go.0 room (subst (Next xs i j r) eq go.3) in
+            (z.0, ite-eq_right (Nat-Leᵖ u v) (Nat-dec_le u v)
+                (λ bad. absurd (grind only (go.0, end, at, (le u v).2.0 bad))) Op c (done none) op ∙
+                advance byte_code index_code _ a.0 (after src p e) a.1 ∙ z.1, z.2)
+      ]
+
+abbrev pub Width : List ℕ → ℕ → ℕ → ℕ → Type 0
+Width xs i j r = (src : Bytes) (p e : Count) → xs ≡ source src → i ≡ count p → j ≡ count e →
+    Returns index_code count (continuation_width src p e) r
+
+pub continuation_width_model : (xs : List ℕ) (i j r : ℕ) → (i < j) × (j ≤ length xs) → (x : ℕ) → get_elem? xs i ≡ Some x →
+    length xs < 18446744073709551616 → Cases xs i j r x → Width xs i j r
+continuation_width_model xs i j r valid x at room h src p e same pos end =
+    let bytes = same ∙ raw src in
+    let a = item byte_code byte src p (grind only (valid, pos, bytes)) in
+    let eq : x ≡ byte a.0 = grind only (at, a.2, pos, bytes) in
+    let op = add p one (second src p e) in
+    let read_first = advance byte_code index_code _ a.0 (λ y. expect y slash op) a.1 in
+    elim (subst (Cases xs i j r) eq h) [
+      | inl bad ↦ (none, read_first ∙ reject a.0 slash op bad.0, bad.1)
+      | inr good ↦
+          let b = increment byte_code byte src p (grind only (valid, pos, bytes)) in
+          let z = follow xs i j r src p e same pos end valid.1 b.0 ((λ u. pos u + 1) ∙ b.2) room good.1 in
+          (z.0, read_first ∙ accept a.0 slash op good.0 ∙
+              advance index_code index_code _ b.0 (second src p e) b.1 ∙ z.1, z.2)
+    ]

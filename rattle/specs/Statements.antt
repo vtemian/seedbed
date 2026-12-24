@@ -1,0 +1,67 @@
+use Rattle.seedbed_python.types as types
+use Rattle.seedbed_python.specs.ParserInput as input
+from Rattle.seedbed_python.types use
+    error-ParseError as ParseError, TooDeep, TooLarge,
+    parser-Hit as Hit, parser-Parser as Parser, token-TokenKind as TokenKind,
+    tree-Node as Node, tree-NodeId as NodeId, tree-NodeKind as NodeKind, tree-Tree as Tree
+from RattleGenerated.Prelude use
+    Err, None, Ok, Option, Result, Some, List, [], length, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use get_elem?
+
+abbrev pub Step : Type 0
+Step = Result (Option (Hit NodeId)) ParseError
+
+abbrev pub Span : List types.token-Token → Tree → NodeId → ℕ → ℕ → Type 0
+Span tokens arena id start end = elim (get_elem? arena.nodes id.field-0) [
+  | Some node ↦ (node.range.start ≡ input.begin tokens start) ×
+      input.EndOffset tokens start end node.range.end
+  | None ↦ ⊥
+]
+
+abbrev pub FileSpan : List types.token-Token → Tree → Type 0
+FileSpan tokens arena =
+    let xs = input.filtered tokens in
+    (end : ℕ) × 0 < end × end ≤ length xs × input.Has xs (end - 1) types.EndOfFile ×
+      Span xs arena arena.root 0 end
+
+abbrev pub Last : List Node → NodeId → NodeKind → Type 0
+Last nodes id kind =
+    (id.field-0 + 1 ≡ length nodes) × elim (get_elem? nodes id.field-0) [
+      | Some node ↦ node.kind ≡ kind
+      | None ↦ ⊥
+    ]
+
+abbrev pub ModuleKind : ℕ → NodeKind → Type 0
+ModuleKind count (types.Mod (types.tree-Mod.Module body ignores)) =
+    (body.start + body.len ≡ count) × (ignores.start ≡ count) × (ignores.len ≡ 0)
+ModuleKind _ _ = ⊥
+
+abbrev pub ModuleRoot : Tree → NodeId → Type 0
+ModuleRoot arena id =
+    (id.field-0 + 1 ≡ length arena.nodes) × elim (get_elem? arena.nodes id.field-0) [
+      | Some node ↦ ModuleKind (length arena.lists) node.kind
+      | None ↦ ⊥
+    ]
+
+abbrev pub Append : Parser → Parser → Node → ℕ → Step → Type 0
+Append old new node stop result =
+    let n = length old.arena.nodes in
+    (n < 4294967296 →
+        (result ≡ Ok (Some record { value = record { field-0 = n }; end = stop })) ×
+        (new ≡ record old { arena = record old.arena { nodes = old.arena.nodes ++ [ node ] } })) ×
+    (4294967296 ≤ n → (result ≡ Err TooLarge) × (new ≡ old))
+
+abbrev pub Keyword : TokenKind → NodeKind → Parser → Parser → ℕ → ℕ → Step → Type 0
+Keyword keyword kind old new pos budget result =
+    let token = get_elem? old.tokens pos in
+    let missing = (result ≡ Ok None) × (new ≡ old) in
+    (budget ≡ 0 → (new ≡ old) × elim token [
+      | None ↦ result ≡ Err (TooDeep 0)
+      | Some t ↦ result ≡ Err (TooDeep t.range.start)
+    ]) ×
+    (0 < budget → elim token [
+      | None ↦ missing
+      | Some t ↦
+          (¬ (t.kind ≡ keyword) → missing) ×
+          (t.kind ≡ keyword → Append old new (record { kind = kind; range = t.range }) (pos + 1) result)
+    ])

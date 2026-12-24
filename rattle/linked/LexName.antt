@@ -1,0 +1,68 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.SeedbedPython.FunsPart023 use lex-name, start-width, scan-name
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Blanks use Native, view
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.NameWidth use Initial
+from Rattle.seedbed_python.specs.Newlines use add
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.ScanName use Scan, if_zero, if_zero_eq
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenErrors use code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, Ok, Err, ◌⊎◌, inl, inr
+from std.Logic use ◌≢◌
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run (code index_code)
+
+abbrev accept : Count → Op
+accept x = returned ⦃cα = code index_code⦄ (success x)
+
+abbrev reject : Count → Op
+reject p = returned ⦃cα = code index_code⦄ (failure (model.LexError-unexpected_byte-con p))
+
+abbrev scan : Bytes → Count → Op
+scan src j = bind ⦃cα = index_code⦄ ⦃cβ = code index_code⦄ (scan-name src j) accept
+
+abbrev more : Bytes → Count → Count → Op
+more src p w = bind ⦃cα = index_code⦄ ⦃cβ = code index_code⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} p w) (scan src)
+
+abbrev next : Bytes → Count → Count → Op
+next src p w = if_zero (code index_code) w (reject p) (more src p w)
+
+abbrev pub Lex : List ℕ → ℕ → Native → Type 0
+Lex xs i r = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
+    Returns (code index_code) view (lex-name src p) r
+
+abbrev Evidence : List ℕ → ℕ → Native → ℕ → Type 0
+Evidence xs i r n = ((n ≡ 0) × (r ≡ Err (rt.UnexpectedByte i))) ⊎
+    ((n ≢ 0) × (i + n ≤ length xs) × (j : ℕ) × Scan xs (i + n) j × (r ≡ Ok j))
+
+pub lex_name_model : (xs : List ℕ) (i : ℕ) (r : Native) (n : ℕ) → Initial xs i n → Evidence xs i r n → Lex xs i r
+lex_name_model xs i r n h (inl bad) src p same pos =
+    let w = h src p same pos in
+    let eq : next src p w.0 ≡ reject p = if_zero_eq (code index_code) w.0 (reject p) (more src p w.0) ∙
+        (grind only (w.2, bad.0)) in
+    (failure (model.LexError-unexpected_byte-con p),
+        follow index_code (code index_code) (start-width src p) w.0 (next src p) _ w.1 eq,
+        bad.1 ∙ ap (λ j. Err (rt.UnexpectedByte j)) pos)
+lex_name_model xs i r n h (inr ok) src p same pos =
+    let w = h src p same pos in
+    let eq : next src p w.0 ≡ more src p w.0 = if_zero_eq (code index_code) w.0 (reject p) (more src p w.0) ∙
+        (grind only (w.2, ok.0)) in
+    let q = add src p w.0 (grind only (same, pos, ok.1, w.2)) in
+    let a = ok.3 src q.0 same ((λ k. pos k + w.2 k) ∙ q.2) in
+    let end = follow index_code (code index_code) (scan-name src q.0) a.0 accept (success a.0) a.1 refl in
+    let step = follow index_code (code index_code) _ q.0 (scan src) (success a.0) q.1 end in
+    (success a.0, follow index_code (code index_code) (start-width src p) w.0 (next src p) _ w.1 (eq ∙ step),
+        ok.4 ∙ ap Ok a.2)

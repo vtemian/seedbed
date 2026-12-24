@@ -1,0 +1,47 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod BindingAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Output
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+use Rattle.seedbed_typescript.specs.BindingFields cap as names
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+
+abbrev Entries : Bool → View → Type 0
+Entries array v = (array ≡ true → Many schema.ArrayBindingElement v) ×
+    (array ≡ false → Many schema.BindingElement v)
+
+extend : {s : List ℕ} {array : Bool} {i j : ℕ} {v w : View} →
+    Entries array v → names.Element s array i j w → Entries array (join v w)
+unfolding join
+extend pre (names.hole arr _) = (λ h. schema.append (pre.0 h) (inr refl), λ h. grind only (arr, h))
+extend pre (names.bound _) = (λ h. schema.append (pre.0 h) (inl refl), λ h. schema.append (pre.1 h) refl)
+
+series : {s : List ℕ} {array : Bool} {i start : ℕ} {comma : Bool} {j : ℕ} {v : View} →
+    names.Series s array i start comma j v → Entries array v
+series (names.begin _) = (λ _. schema.empty, λ _. schema.empty)
+series (names.snoc pre item _) = extend (series pre) item
+series (names.last pre item) = extend (series pre) item
+
+abbrev pub Name : View → Type 0
+Name v = (k start stop : ℕ) × (kids : View) × v ≡ add nil k start stop kids ×
+    schema.BindingName k × ((k ≡ 80 × kids ≡ nil) ⊎ Layout k kids)
+
+pub prove : {s : List ℕ} {i start stop : ℕ} {v : View} → names.Shape s i start stop v → Name v
+prove {start = start} {stop} (names.identifier _ _) =
+    (80, start, stop, nil, refl, inl refl, inl (refl, refl))
+prove {start = start} {stop} (names.pattern {array = false} {kids = kids} d _) =
+    (207, start, stop, kids, refl, grind, inr (schema.object-binding-pattern ((series d).1 refl)))
+prove {start = start} {stop} (names.pattern {array = true} {kids = kids} d _) =
+    (208, start, stop, kids, refl, grind, inr (schema.array-binding-pattern ((series d).0 refl)))
+
+pub binding : {v : View} → Name v → One schema.BindingName v
+binding d = rw d.4 (row d.5)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (v : View) × Name v × Output a b v
+
+pub certified : {a b : Parser} → names.Meaning a b → Meaning a b
+certified d cur = let v = d cur in (v.0, prove v.1, v.2)

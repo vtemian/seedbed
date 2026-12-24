@@ -1,0 +1,136 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref, Vec-len
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, true, false
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, PUnit-coded
+from ml.SeedbedPython.FunsPart001 use node-values, shape_of, text_is_empty, room_for, trimmed_literal, add-literal,
+    list-items, seq_extend, closed-07836c1086ad as one
+from ml.SeedbedPython.Types use closed-1fa6b84fc448 as marker, seedbed_python-tree-Literal as Lit
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.FillLists as fill
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code, Literal
+from Rattle.seedbed_python.specs.Arena use word_code, vector_size, Native
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Early use code as result_code
+from Rattle.seedbed_python.specs.EmptyText use Empty
+from Rattle.seedbed_python.specs.Extend use Extend, code as ids
+from Rattle.seedbed_python.specs.FileTail use values, deref
+from Rattle.seedbed_python.specs.FoldRun use Out, give, push, Pushed, pushed
+from Rattle.seedbed_python.specs.ListItems use Items as Read
+from Rattle.seedbed_python.specs.NodeShape use Classify
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.RoomFor use Room
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, with_value, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count
+from Rattle.seedbed_python.specs.StringTrim use Changed
+from Rattle.seedbed_python.specs.TokenChoice use decide, resolve
+from RattleGenerated.Prelude use List, Option, Some, None, Ok, length, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev insert : Vec Word → Word → model.Parser → Maybe Lit → Run ids
+insert w x s none = push w x s
+insert w x s (some v) = attempt word_code ids (push w) (add-literal s v none)
+
+abbrev trim : Bytes → Vec Word → Word → Bool → Lit → model.Parser → Run ids
+trim src w x raw v s = bind ⦃cα = marker⦄ ⦃cβ = state_code (result_code ids)⦄ (trimmed_literal src v raw) (insert w x s)
+
+abbrev extend : Vec Word → Vec Word → model.Parser → Run ids
+extend w v s = bind ⦃cα = ids⦄ ⦃cβ = state_code (result_code ids)⦄ (seq_extend w (Vec-deref ⦃cT = word_code⦄ v)) (λ y. give y s)
+
+abbrev reserve : model.Parser → Vec Word → Word → Count → (model.Parser → Run ids) → Run ids
+reserve s w x n k = attempt (PUnit-coded {0}) ids (λ _. k) (room_for s x (Vec-len ⦃cα = word_code⦄ w) n)
+
+abbrev more : model.Parser → Vec Word → Word → Vec Word → Run ids
+more s w x v = reserve s w x (Vec-len ⦃cα = word_code⦄ v) (extend w v)
+
+abbrev select : Bytes → model.Parser → Vec Word → Word → Bool → model.Shape → Run ids
+select src s w x raw (model.Shape-Constant-con v _) =
+    decide (state_code (result_code ids)) (text_is_empty src v.range raw) (give w s) (reserve s w x one (trim src w x raw v))
+select src s w x raw (model.Shape-joined-con l) = bind ⦃cα = ids⦄ ⦃cβ = state_code (result_code ids)⦄ (list-items s l) (more s w x)
+select src s w x raw model.Shape-other-con = reserve s w x one (push w x)
+
+mod _ (bytes : List ℕ) (old new : Parser) (xs : Nodes) (id : rt.tree-NodeId) (raw : Bool) (r : Out) where
+  abbrev Space : ℕ → (Parser → Type 0) → Type 0
+  Space n P = (mid : Parser) × (out : fill.Out) × Room old mid id (length xs) n out × Passed (λ _. P mid) r new mid out
+
+  abbrev Added : Parser → Option rt.tree-Literal → Type 0
+  Added mid None = (new ≡ mid) × Pushed xs r id
+  Added mid (Some t) = (out : Native) × Literal mid new t None out × Passed (Pushed xs r) r new new out
+
+  abbrev Trim : rt.tree-Literal → Parser → Type 0
+  Trim t mid = (v : Option rt.tree-Literal) × Changed bytes t raw v × Added mid v
+
+  abbrev Cases : rt.parser-action-Shape → Type 0
+  Cases (rt.parser-action-Shape.Constant t _) =
+      (Empty bytes t.range raw true × (r ≡ Ok xs) × (new ≡ old)) ⊎ (Empty bytes t.range raw false × Space 1 (Trim t))
+  Cases (rt.parser-action-Shape.Joined l) = (ys : Nodes) × Read old l ys ×
+      Space (length ys) (λ mid. (zs : Nodes) × Extend xs ys zs × (r ≡ Ok zs) × (new ≡ mid))
+  Cases rt.parser-action-Shape.Other = Space 1 (λ mid. Added mid None)
+
+  mod _ (src : Bytes) (s : model.Parser) (w : Vec Word) (x : Word)
+      (input : bytes ≡ source src) (same : old ≡ project.parser-Parser s) (seed : xs ≡ values w)
+      (key : id ≡ project.tree-NodeId x) (small : length xs < 18446744073709551615) where
+    space : (n : ℕ) (P : Parser → Type 0) (p : Count) → n ≡ count p → (k : model.Parser → Run ids) → Space n P →
+        ((mid : Parser) (t : model.Parser) → mid ≡ project.parser-Parser t → P mid → Agrees ids values (k t) r new) →
+        Agrees ids values (reserve s w x p k) r new
+    space n P p eq k h next =
+        let m = Vec-len ⦃cα = word_code⦄ w in
+        let a = h.2 s x m p same key (ap length seed ∙ vector_size word_code project.tree-NodeId w) eq in
+        chain (PUnit-coded {0}) ids (λ _. k) fill.view values h.0 new r (λ _. P h.0)
+            (room_for s x m p) h.1 a h.3 (λ _. next h.0)
+
+    write : (mid : Parser) (t : model.Parser) → mid ≡ project.parser-Parser t → (v : Maybe Lit) →
+        Added mid (project.optional project.tree-Literal v) → Agrees ids values (insert w x t v) r new
+    unfolding Literal
+    write mid t state none h = pushed w xs new r seed small x t (h.0 ∙ state) (subst (Pushed xs r) key h.1)
+    write mid t state (some z) h =
+        chain word_code ids (push w) project.tree-NodeId values new new r (Pushed xs r)
+            (add-literal t z none) h.0 (h.1 t z none state refl refl) h.2 (pushed w xs new r seed small)
+
+    compare : (k : model.Shape) → Cases (project.parser-action-Shape k) → Agrees ids values (select src s w x raw k) r new
+    compare (model.Shape-Constant-con v u) h =
+        let op = text_is_empty src v.range raw in
+        let k = trim src w x raw v in
+        let next = reserve s w x one k in
+        elim h [
+          | inl empty ↦
+              let z = empty.0 src v.range input refl in
+              ((success w, s), resolve (state_code (result_code ids)) op (give w s) next {P = true ≡ true} (true, z, grind) true (grind),
+                  λ i. ((empty.1 ∙ ap Ok seed) i, (empty.2 ∙ same) i))
+          | inr nonempty ↦
+              let b = nonempty.0 src v.range input refl in
+              let a = space 1 (Trim (project.tree-Literal v)) one refl k nonempty.1 (λ mid t state h.
+                  with_value marker (project.optional project.tree-Literal) ids values (trimmed_literal src v raw)
+                    (insert w x t) h.0 r new (h.1 src v input refl)
+                    (λ z eq. write mid t state z (subst (Added mid) eq h.2))) in
+              (a.0, resolve (state_code (result_code ids)) op (give w s) next {P = false ≡ true} (false, b, grind) false (grind) ∙ a.1, a.2)
+        ]
+    compare (model.Shape-joined-con l) h =
+        with_value ids values ids values (list-items s l) (more s w x) h.0 r new (h.1 s l same refl)
+            (λ v names. space (length h.0) _ (Vec-len ⦃cα = word_code⦄ v)
+                (ap length names ∙ vector_size word_code project.tree-NodeId v) (extend w v) h.2
+                (λ mid t state a.
+                  let parts = Vec-deref ⦃cT = word_code⦄ v in
+                  with_value ids values ids values (seq_extend w parts) (λ y. give y t) a.0 r new
+                      (a.1.1 w parts seed (names ∙ deref v))
+                      (λ y eq. ((success y, t), refl, λ i. ((a.2 ∙ ap Ok eq) i, (a.3 ∙ state) i)))))
+    compare model.Shape-other-con h = space 1 (λ mid. Added mid None) one refl (push w x) h
+        (λ mid t state a. write mid t state none a)
+
+  abbrev pub Node : Type 0
+  Node = (src : Bytes) (s : model.Parser) (w : Vec Word) (x : Word) →
+      bytes ≡ source src → old ≡ project.parser-Parser s → xs ≡ values w → id ≡ project.tree-NodeId x →
+      Agrees ids values (node-values src s w x raw) r new
+
+  pub node_values_model : (k : rt.parser-action-Shape) → Classify old id k → length xs < 18446744073709551615 →
+      ((shape : rt.parser-action-Shape) × (k ≡ shape) × Cases shape) → Node
+  node_values_model k classified small h src s w x input same seed key =
+      let a = classified.0 s x same key in
+      with_value model.Shape-coded project.parser-action-Shape ids values (shape_of s x) (select src s w x raw)
+          h.0 r new (a.0, a.1, sym h.1 ∙ a.2)
+          (λ z path. compare src s w x input same seed key small z (subst Cases path h.2))

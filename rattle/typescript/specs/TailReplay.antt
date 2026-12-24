@@ -1,0 +1,65 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≤◌, Result, cond, eqb, ◌&&◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Goals use Goal, probe, type-arguments, one
+from Rattle.seedbed_typescript.specs.Replay use Ordinary, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, join, same, guard
+from Rattle.seedbed_typescript.specs.TailRules use TypeList, TypeCall, Tail, TailCalls, probe-error, arguments-error,
+    tagged, new-optional, new-property, new-index, constructor, call, missing, dot, instantiate, stop
+from Rattle.seedbed_typescript.specs.ItemReplay use items, body
+use Rattle.seedbed_typescript.specs.ArgumentReplay as args
+
+choice : (k : Bool) (x y : Goal) → Ordinary x → Ordinary y → Ordinary (cond k x y)
+choice true _ _ a _ = a
+choice false _ _ _ b = b
+
+angles : {lo hi : ℕ} → lo ≤ hi → (heritage applied : Bool) (a p : Parser) → TypeList lo heritage applied a p →
+    TypeList hi heritage applied a p ×
+    Carries (one (TypeCall lo heritage applied a p)) (one (TypeCall hi heritage applied a p))
+angles h heritage applied a p d =
+    ((λ k. ((d.0 k).0, (args.list h (d.0 k).1 tt).0), λ k. (args.speculate h (d.1 k) tt).0),
+        same (choice (heritage && eqb a.token.kind 30)
+            (type-arguments a p (Ok tt)) (probe heritage a p (Ok applied)) tt tt))
+
+pub tail : {lo hi : ℕ} {m : Mark} {ctor heritage opt deco : Bool} {a b : Parser} {r : Result Bool Diagnostic} →
+    lo ≤ hi → Clear r → (d : Tail lo m ctor heritage opt deco a b r) →
+    (u : Tail hi m ctor heritage opt deco a b r) × Carries (TailCalls lo d) (TailCalls hi u)
+tail h clear (probe-error {e = e} test d out) =
+    let known : Clear {A = Bool} (Err e) = grind only (clear, out.2) in
+    (probe-error test (args.speculate h d known).0 out, same known)
+tail h clear (arguments-error test k d) = (arguments-error test k (args.list h d clear).0, same clear)
+tail {heritage = mode} {a} h _ (tagged {p} {args = t} {r = Ok _} l k d) =
+    let moved = angles h mode t a p l in
+    (tagged moved.0 k (d.0, d.1, body {a = p} {b = d.1} h d.2, d.3), join moved.1 (same tt))
+tail {heritage = mode} {a} {b} h clear (tagged {p} {args = t} {r = Err _} l k d) =
+    let moved = angles h mode t a p l in
+    (tagged moved.0 k (body {a = p} {b = b} h d), join moved.1 (same clear))
+tail {heritage = mode} {a} {b} h _ (new-optional {args = t} l c k e) =
+    let moved = angles h mode t a b l in (new-optional moved.0 c k e, moved.1)
+tail {heritage = mode} {a} {b} h _ (new-property l c k e) =
+    let moved = angles h mode true a b l in (new-property moved.0 c k e, moved.1)
+tail {heritage = mode} {a} h _ (new-index {p} l c u k e) =
+    let moved = angles h mode true a p l in (new-index moved.0 c u k e, moved.1)
+tail {heritage = mode} {a} h _ (constructor {p} {args = t} {r = Ok _} l n c k f miss absent d) =
+    let moved = angles h mode t a p l in
+    (constructor moved.0 n c k f miss absent (λ q. ((d q).0, (items h tt (d q).1).0)),
+        join moved.1 (guard (λ q. (items h tt (d q).1).1)))
+tail {heritage = mode} {a} h clear (constructor {p} {args = t} {r = Err _} l n c k f miss absent d) =
+    let moved = angles h mode t a p l in
+    (constructor moved.0 n c k f miss absent (λ q. (items h clear (d q)).0),
+        join moved.1 (guard (λ q. (items h clear (d q)).1)))
+tail {heritage = mode} {a} h _ (call {p} {args = t} {r = Ok _} l c k d) =
+    let moved = angles h mode t a p l in
+    let x = items h tt d.2 in
+    (call moved.0 c k (d.0, d.1, x.0, d.3), join moved.1 x.1)
+tail {heritage = mode} {a} h clear (call {p} {args = t} {r = Err _} l c k d) =
+    let moved = angles h mode t a p l in
+    let x = items h clear d in
+    (call moved.0 c k x.0, join moved.1 x.1)
+tail {heritage = mode} {a} h _ (missing {p} {args = t} l c n k e) =
+    let moved = angles h mode t a p l in (missing moved.0 c n k e, moved.1)
+tail {heritage = mode} {a} {b} h _ (dot l n c k f d e) =
+    let moved = angles h mode true a b l in (dot moved.0 n c k f d e, moved.1)
+tail {heritage = mode} {a} h _ (instantiate {p} l n c k f d e) =
+    let moved = angles h mode true a p l in (instantiate moved.0 n c k f d e, moved.1)
+tail {heritage = mode} {a} {b} h _ (stop {args = t} l n c k f) =
+    let moved = angles h mode t a b l in (stop moved.0 n c k f, moved.1)

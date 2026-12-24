@@ -1,0 +1,58 @@
+#![dialect(Rattle)]
+
+ghost { from native.List use get_or };
+ghost { from Rattle.core.specs.Text.Char use is_ascii_alphabetic, is_ascii_alphanumeric, is_ascii_digit };
+
+pub(super) const ASCII_BLOCK_WIDTH: usize = 32;
+
+#[total]
+pub(crate) fn byte_at(source: &[u8], pos: usize) -> u8
+    ensures { result ≡ get_or source.now pos 0 }
+{
+    if pos < source.len() { source[pos] } else { 0 }
+}
+
+#[total]
+pub(crate) fn is_name_start(byte: u8) -> bool
+    ensures { result ≡ (is_ascii_alphabetic byte || eqb byte 95) }
+{
+    matches!(byte, b'a'..=b'z' | b'A'..=b'Z' | b'_')
+}
+
+#[total]
+pub(crate) fn is_name_continue(byte: u8) -> bool
+    ensures { result ≡ (is_ascii_alphanumeric byte || eqb byte 95) }
+{
+    is_name_start(byte) || is_digit(byte)
+}
+
+#[total]
+pub(crate) fn is_digit(byte: u8) -> bool
+    ensures { result ≡ is_ascii_digit byte }
+{
+    matches!(byte, b'0'..=b'9')
+}
+
+#[total]
+pub(crate) fn is_line_end(byte: u8) -> bool
+    ensures { result ≡ (eqb byte 10 || eqb byte 13) }
+{
+    byte == b'\n' || byte == b'\r'
+}
+
+#[total]
+pub(super) fn ascii_block(source: &[u8], pos: usize) -> bool
+    ensures { (result ≡ true) ↔ specs.BlockAt source.now pos }
+{
+    if pos > source.len() || source.len() - pos < ASCII_BLOCK_WIDTH {
+        return false;
+    }
+    let mut index = 0;
+    let mut valid = true;
+    while index < ASCII_BLOCK_WIDTH {
+        let byte = source[pos + index];
+        valid = valid & (byte != 0) & (byte < 128);
+        index += 1;
+    }
+    valid
+}

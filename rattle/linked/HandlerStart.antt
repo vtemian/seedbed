@@ -1,0 +1,48 @@
+from Prim.Native.Nat use ℕ
+from ml.Init.Prelude use Option-none-con as none
+from ml.Proofs.Parser.LoopTryHelpers use except_bare-eq_def, except-star_type-eq_def
+from ml.SeedbedPython.FunsPart024 use except_bare, except-star_type
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, prove
+from Rattle.seedbed_python.specs.HandlerBody use enter, clause
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Series use capture, paired
+from Rattle.seedbed_python.specs.Storage use Count
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from RattleGenerated.Prelude use List
+
+abbrev start : model.TokenKind → (Count → Node) → Node
+start k g = capture word_code project.tree-NodeId (λ p.
+    paired word_code project.tree-NodeId model.TokenKind-kw_except-con k (g p))
+
+abbrev bare : Domain → Node
+bare L = start model.TokenKind-colon-con (λ p. enter L p none none)
+
+abbrev pub BareInput : Domain → Domain
+BareInput L = (bare L).1
+
+abbrev pub Bare : Domain → Evidence
+Bare L = Claim word_code project.tree-NodeId except_bare (BareInput L)
+
+pub except_bare_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (bare L).2 xs old new i d r → Bare L xs old new i d r
+except_bare_model L = prove word_code project.tree-NodeId except_bare (bare L)
+    (λ t src s p b. except_bare-eq_def src s p b t)
+
+abbrev pub starred : (Count → Node) → Node
+starred = start model.TokenKind-star-con
+
+abbrev pub StarInput : Domain → Domain
+StarInput L = (starred (clause L)).1
+
+abbrev pub Star : Domain → Evidence
+Star L = Claim word_code project.tree-NodeId except-star_type (StarInput L)
+
+pub except_star_type_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (starred (clause L)).2 xs old new i d r → Star L xs old new i d r
+except_star_type_model L = prove word_code project.tree-NodeId except-star_type (starred (clause L))
+    (λ t src s p b. except-star_type-eq_def src s p b t)

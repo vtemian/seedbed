@@ -1,0 +1,75 @@
+#![dialect(Rust)]
+
+use crate::ascii::byte_at;
+use crate::kind::*;
+
+ghost { from native.List use get_or };
+ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
+
+#[total]
+pub(crate) fn punctuation(s: &[u8], i: usize) -> (usize, usize)
+    requires { i < length s.now }
+    ensures choice {
+        result ≡ lexeme.symbol (get_or s.now i 0) (get_or s.now (i + 1) 0) (get_or s.now (i + 2) 0)
+    }
+    ensures { ¬ (result.0 ≡ 1) × 0 < result.1 × i + result.1 ≤ length s.now }
+{
+    match s[i] {
+        b'{' => (OPEN_BRACE, 1),
+        b'}' => (CLOSE_BRACE, 1),
+        b'(' => (OPEN_PAREN, 1),
+        b')' => (CLOSE_PAREN, 1),
+        b'[' => (OPEN_BRACKET, 1),
+        b']' => (CLOSE_BRACKET, 1),
+        b'.' if byte_at(s, i + 1) == b'.' && byte_at(s, i + 2) == b'.' => (DOT_DOT_DOT, 3),
+        b'.' => (DOT, 1),
+        b';' => (SEMICOLON, 1),
+        b',' => (COMMA, 1),
+        b'?' if byte_at(s, i + 1) == b'?' && byte_at(s, i + 2) == b'=' => (QUESTION_QUESTION_EQUALS, 3),
+        b'?' if byte_at(s, i + 1) == b'.' && !byte_at(s, i + 2).is_ascii_digit() => (QUESTION_DOT, 2),
+        b'?' if byte_at(s, i + 1) == b'?' => (QUESTION_QUESTION, 2),
+        b'?' => (QUESTION, 1),
+        b'<' if byte_at(s, i + 1) == b'<' && byte_at(s, i + 2) == b'=' => (LESS_THAN_LESS_THAN_EQUALS, 3),
+        b'<' if byte_at(s, i + 1) == b'=' => (LESS_THAN_EQUALS, 2),
+        b'<' if byte_at(s, i + 1) == b'<' => (LESS_THAN_LESS_THAN, 2),
+        b'<' => (LESS_THAN, 1),
+        b'>' => (GREATER_THAN, 1),
+        b'=' if byte_at(s, i + 1) == b'=' && byte_at(s, i + 2) == b'=' => (EQUALS_EQUALS_EQUALS, 3),
+        b'=' if byte_at(s, i + 1) == b'=' => (EQUALS_EQUALS, 2),
+        b'=' if byte_at(s, i + 1) == b'>' => (EQUALS_GREATER_THAN, 2),
+        b'=' => (EQUALS, 1),
+        b'!' if byte_at(s, i + 1) == b'=' && byte_at(s, i + 2) == b'=' => (EXCLAMATION_EQUALS_EQUALS, 3),
+        b'!' if byte_at(s, i + 1) == b'=' => (EXCLAMATION_EQUALS, 2),
+        b'!' => (EXCLAMATION, 1),
+        b'+' if byte_at(s, i + 1) == b'+' => (PLUS_PLUS, 2),
+        b'+' if byte_at(s, i + 1) == b'=' => (PLUS_EQUALS, 2),
+        b'+' => (PLUS, 1),
+        b'-' if byte_at(s, i + 1) == b'-' => (MINUS_MINUS, 2),
+        b'-' if byte_at(s, i + 1) == b'=' => (MINUS_EQUALS, 2),
+        b'-' => (MINUS, 1),
+        b'*' if byte_at(s, i + 1) == b'*' && byte_at(s, i + 2) == b'=' => (ASTERISK_ASTERISK_EQUALS, 3),
+        b'*' if byte_at(s, i + 1) == b'*' => (ASTERISK_ASTERISK, 2),
+        b'*' if byte_at(s, i + 1) == b'=' => (ASTERISK_EQUALS, 2),
+        b'*' => (ASTERISK, 1),
+        b'/' if byte_at(s, i + 1) == b'=' => (SLASH_EQUALS, 2),
+        b'/' => (SLASH, 1),
+        b'%' if byte_at(s, i + 1) == b'=' => (PERCENT_EQUALS, 2),
+        b'%' => (PERCENT, 1),
+        b'&' if byte_at(s, i + 1) == b'&' && byte_at(s, i + 2) == b'=' => (AMPERSAND_AMPERSAND_EQUALS, 3),
+        b'&' if byte_at(s, i + 1) == b'&' => (AMPERSAND_AMPERSAND, 2),
+        b'&' if byte_at(s, i + 1) == b'=' => (AMPERSAND_EQUALS, 2),
+        b'&' => (AMPERSAND, 1),
+        b'|' if byte_at(s, i + 1) == b'|' && byte_at(s, i + 2) == b'=' => (BAR_BAR_EQUALS, 3),
+        b'|' if byte_at(s, i + 1) == b'|' => (BAR_BAR, 2),
+        b'|' if byte_at(s, i + 1) == b'=' => (BAR_EQUALS, 2),
+        b'|' => (BAR, 1),
+        b'^' if byte_at(s, i + 1) == b'=' => (CARET_EQUALS, 2),
+        b'^' => (CARET, 1),
+        b'~' => (TILDE, 1),
+        b':' => (COLON, 1),
+        b'@' => (AT, 1),
+        b'`' => (BACKTICK, 1),
+        b'#' => (HASH, 1),
+        _ => (UNKNOWN, 1),
+    }
+}

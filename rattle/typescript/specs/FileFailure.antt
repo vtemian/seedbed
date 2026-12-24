@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, length, [], Ok, Err, inl, inr, refl, ◌+◌, ◌↔◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.FileRules use Parse
+from Rattle.seedbed_typescript.specs.FileBudget use Settled, raw
+from Rattle.seedbed_typescript.specs.FileReplay use parse
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret
+from Rattle.seedbed_typescript.specs.TreeShape use Well, well
+from Rattle.seedbed_typescript.specs.FileAgreement use exact
+from Rattle.seedbed_typescript.specs.FileAction use Program, tree, raise, derive
+from Rattle.seedbed_typescript.specs.ActionResult use Stable, stable, checks
+from Rattle.seedbed_typescript.specs.VerdictProof use Reject, Correct
+
+pub data Reason (s : List ℕ) (tsx : Bool) (e : Diagnostic) : Type 0 where
+    syntax : ¬ (e.code ≡ 2321) →
+        ((cap : ℕ) → 256 ≤ cap → Parse cap s tsx (Err e)) →
+        ((cap : ℕ) (v : View) → ¬ (Program cap s tsx v)) → Reason s tsx e
+    invalid : {v : View} → Stable s tsx v →
+        ¬ (Well (length s) v) → e ≡ record { code = 0; offset = length s } → Reason s tsx e
+    exhausted : e.code ≡ 2321 → Parse 256 s tsx (Err e) →
+        ((cap : ℕ) → cap ≤ 256 → (out : Output) → ¬ (Settled Parse cap s tsx out)) → Reason s tsx e
+
+absent : {s : List ℕ} {tsx : Bool} {e : Diagnostic} →
+    ((cap : ℕ) → 256 ≤ cap → Parse cap s tsx (Err e)) →
+    (cap : ℕ) (v : View) → ¬ (Program cap s tsx v)
+absent refusal cap v grammar =
+    let upper = 256 + cap in
+    let bad = refusal upper (grind) in
+    let good = derive (raise {hi = upper} (grind) grammar) in
+    grind only ((exact upper bad (Ok (encode v []))).1 good)
+
+explain : {s : List ℕ} {tsx : Bool} {e : Diagnostic} → Reject s tsx e → Reason s tsx e
+explain {e = e} (inl d) =
+    let cases : (e.code ≡ 2321) ⊎ ¬ (e.code ≡ 2321) = grind in
+    elim cases [
+      | inl limit ↦ exhausted limit d ((raw d).3 e refl limit)
+      | inr ordinary ↦ syntax ordinary (λ _ h. parse h ordinary d) (absent (λ _ h. parse h ordinary d))
+    ]
+explain (inr (xs, d, bad, eq)) =
+    let output = tree d in
+    invalid {v = output.0} (stable output.1) (λ ok. bad (rw output.2 (checks output.1 ok))) eq
+
+reject : {s : List ℕ} {tsx : Bool} {e : Diagnostic} → Reason s tsx e → Reject s tsx e
+reject (syntax _ refusal _) = inl (refusal 256 (grind))
+reject (invalid {v} steps bad eq) =
+    inr (encode v [], derive (steps.0 256 (grind)), λ file. bad (well file (interpret v []).1), eq)
+reject (exhausted _ d _) = inl d
+
+abbrev pub Agreement : List ℕ → Bool → Output → Type 0
+Agreement s tsx out = (e : Diagnostic) → (out ≡ Err e ↔ Reason s tsx e)
+
+pub agrees : {s : List ℕ} {tsx : Bool} {out : Output} → Correct s tsx out → Agreement s tsx out
+agrees result e = (λ eq. explain ((result.1 e).0 eq), λ why. (result.1 e).1 (reject why))

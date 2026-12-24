@@ -1,0 +1,176 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, [], Ok, Err, None, Some, Option, inl, inr,
+    refl, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, advance, scanned, issue, depth-limit
+from Rattle.seedbed_typescript.specs.Lexeme use Look, found, empty as blank
+from Rattle.seedbed_typescript.specs.LookProof use significant
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point, initial, ending
+from Rattle.seedbed_typescript.specs.Goals use statement
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.FileRules use Start, Initial, Seed, Selected, Attempt, Route, Started, Scheduled, Prefix, empty, snoc, End, File, Pending, Report, Parse
+from Rattle.seedbed_typescript.specs.FileAgreement use exact
+from Rattle.seedbed_typescript.specs.FileAction use origin as encoded, clean
+from Rattle.seedbed_typescript.specs.FileChoice use choose as plan, probe, retry, checked, exhausted as limit, pick, configure
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
+from Rattle.seedbed_typescript.specs.FileProof use Exact
+from Rattle.seedbed_typescript.specs.File use Output
+
+abbrev pub start : List ℕ → Bool → Token → Bool → Parser
+start s tsx t line =
+    record { source = record { now = s }; token = t; end = 0; line = line; error = None;
+        nodes = []; depth = 0; tsx = tsx; no_in = false; generator = false; in_async = false; decorator_await = false;
+        schedule = record { now = [] }; left = 0; reparsing = false; doc = false; doc_token = false }
+
+pub begin : (cap : ℕ) (s : List ℕ) (tsx : Bool) (t : Token) (line : Bool) →
+    Look s 0 t line → Seed cap s tsx (start s tsx t line)
+begin _ _ _ _ _ look = (refl, refl, significant look, look, refl, refl, refl, refl, refl, refl, refl, (refl, refl, refl), (refl, refl, refl))
+
+abbrev pub eof : ℕ → Token
+eof n = record { kind = 1; start = n; end = n; code = 0; offset = 0 }
+
+pub at-end : (s : List ℕ) (n : ℕ) → length s ≡ n → Look s n (eof n) false
+at-end s n h = found blank (grind only (h)) (grind only (h))
+
+pub finish : (cap : ℕ) (a p : Parser) → Valid (point p) → p.token.kind ≡ 1 →
+    (b : Parser) × End cap a p b
+finish _ a p cur kind =
+    let look = at-end p.source.now p.token.end (grind only (ending {p = p} cur kind)) in
+    (close (mark a) 308 (close (mark p) 1 (advance p (eof p.token.end) false)),
+        (kind, (significant look, scanned (p.token.end, doc.plain look (grind)) (grind only (kind))), refl))
+
+abbrev pub Statements : ℕ → Parser → Type 0
+Statements cap a = (p : Parser) → Prefix cap a p → Valid (point p) → p.depth ≡ 0 → ¬ (p.token.kind ≡ 1) →
+    (b : Parser) × (r : Step) × Run cap (statement true (activate p) b r)
+
+abbrev pub Answer : ℕ → Parser → Type 0
+Answer cap a = (b : Parser) × (r : Step) × File cap a b r
+
+restored : (cap : ℕ) (p b : Parser) → Run cap (statement true p b (Ok tt)) → b.depth ≡ p.depth
+restored _ _ _ (node d _) = (d.0.4 refl).2
+
+decide : (cap : ℕ) (a p b : Parser) (r : Step) → Prefix cap a p → ¬ (p.token.kind ≡ 1) →
+    Run cap (statement true (activate p) b r) →
+    Answer cap a ⊎ (Run cap (statement true (activate p) b (Ok tt)) × p.token.start < b.token.start)
+decide _ _ p b (Err e) pre more d = inl (b, Err e, (p, pre, (more, inl d)))
+decide _ _ p b (Ok _) pre more d =
+    let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind in
+    elim progress [
+      | inl lt ↦ inr (d, lt)
+      | inr stuck ↦ inl (b, Err (issue b.token 1128), (p, pre, (more, inr ((more, d), stuck, refl))))
+    ]
+
+pub loop : (n cap : ℕ) (a p : Parser) → Statements cap a →
+    Prefix cap a p → Valid (point p) → p.depth ≡ 0 → length p.source.now < p.token.start + n → Answer cap a
+loop zero _ _ _ _ _ cur _ bound = absurd (grind only (bound, cur.1, cur.2))
+loop (suc n) cap a p evaluate pre cur depth bound =
+    let cases : (p.token.kind ≡ 1) ⊎ ¬ (p.token.kind ≡ 1) = grind in
+    elim cases [
+      | inl eof-token ↦
+          let done = finish cap a p cur eof-token in
+          (done.0, Ok tt, (p, pre, done.1))
+      | inr more ↦
+          let result = evaluate p pre cur depth more in
+          let b = result.0 in
+          elim (decide cap a p b result.1 pre more result.2) [
+            | inl answer ↦ answer
+            | inr success ↦
+                let moved = (run success.0).1 cur in
+                loop n cap a b evaluate (snoc pre (more, success.0) success.1) moved.0
+                    (grind only (depth, restored cap (activate p) b success.0)) (grind only (success.1, moved.1, bound))
+          ]
+    ]
+
+pub file : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) {state : Type 0} →
+    Start cap s tsx a state → Statements cap a → Answer cap a
+file cap s tsx a origin evaluate =
+    loop (suc (length s)) cap a a evaluate empty
+        (initial {cap = cap} {s = s} {tsx = tsx} {p = a} origin) origin.5 (grind only (origin.0))
+
+pub configured : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a : Parser} {state : Type 0} →
+    Start cap s tsx a state → (entries : List Entry) (flag : Bool) →
+    Started cap s tsx entries flag (configure a entries flag)
+configured o _ _ =
+    (o.0, o.1, o.2, o.3, o.4, o.5, o.6, o.7, o.8, o.9, o.10, o.11, (refl, refl, refl))
+
+pub route : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) →
+    Seed cap s tsx a → Statements cap a → Statements cap (probe a) →
+    (entries : List Entry) × (flag : Bool) × Route cap s tsx entries flag
+route cap s tsx a o evaluate trial =
+    let d = file cap s tsx a o evaluate in
+    let first : Attempt cap s tsx [] false d.0 d.1 = (a, o, d.2) in
+    elim (retry d.1) [
+      | inr keep ↦
+          let selection = plan s d.0.nodes d.1
+              (λ ok. encoded {cap = cap} {s = s} {tsx = tsx} {a = a} {b = d.0} o (rw ok at d.2)) in
+          (selection.0, false, (d.0, d.1, first, inl (keep, selection.1, refl)))
+      | inl eligible ↦
+          let start = configured {cap = cap} {s = s} {tsx = tsx} {a = a} o [] true in
+          let t = file cap s tsx (probe a) start trial in
+          let attempt : Attempt cap s tsx [] true t.0 t.1 = (probe a, start, t.2) in
+          let selection = pick (s, true) t.0.nodes (checked t.0 t.1)
+              (clean {cap = cap} {s = s} {tsx = tsx} {q = t.0} {u = t.1} attempt) in
+          (selection.0, limit t.1, (d.0, d.1, first, inr (eligible, t.0, t.1, attempt, (selection.1, refl))))
+    ]
+
+pub selected : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a : Parser} {entries : List Entry} {flag : Bool} →
+    Started cap s tsx entries flag a → Route cap s tsx entries flag → Selected cap s tsx a
+selected o decision =
+    (o.0, o.1, o.2, o.3, o.4, o.5, o.6, o.7, o.8, o.9, o.10, o.11,
+        (rw (o.1, o.12.0, o.12.2) decision, grind only (o.12)))
+
+pub scheduled : {cap : ℕ} {s : List ℕ} {tsx : Bool} {p : Parser} {t : Step} {entries : List Entry} {flag : Bool} →
+    Route cap s tsx entries flag → Attempt cap s tsx entries flag p t → Scheduled cap s tsx p t
+scheduled {cap} {s} {tsx} {entries = entries} {flag} decision (a, o, run) =
+    (a, selected {cap = cap} {s = s} {tsx = tsx} {a = a} {entries = entries} {flag = flag} o decision, run)
+
+pub preview : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) →
+    Seed cap s tsx a → Statements cap a → Statements cap (probe a) →
+    (entries : List Entry) × (flag : Bool) × Selected cap s tsx (configure a entries flag)
+preview cap s tsx a o evaluate trial =
+    let d = route cap s tsx a o evaluate trial in
+    let input = configured {cap = cap} {s = s} {tsx = tsx} {a = a} o d.0 d.1 in
+    (d.0, d.1, selected {cap = cap} {s = s} {tsx = tsx} {a = configure a d.0 d.1}
+        {entries = d.0} {flag = d.1} input d.2)
+
+choose : (cap : ℕ) (b : Parser) (r : Step) (p : Option Diagnostic) →
+    Pending cap b r ≡ p → (out : Output) × Report cap b r out
+choose _ _ _ (Some e) eq = (Err e, grind only (eq))
+choose _ b (Ok _) None eq = (Ok b.nodes, grind only (eq))
+choose _ _ (Err e) None eq = (Err e, grind only (eq))
+
+pub report : (cap : ℕ) (b : Parser) (r : Step) → (out : Output) × Report cap b r out
+report cap b r = choose cap b r (Pending cap b r) refl
+
+pub parse : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) →
+    Initial cap s tsx a → Statements cap a → (out : Output) × Exact (Parse cap) s tsx out
+parse cap s tsx a origin evaluate =
+    let done = file cap s tsx a origin evaluate in
+    let result = report cap done.0 done.1 in
+    (result.0, exact cap (a, done.0, done.1, origin, done.2, result.1))
+
+pub exhausted : (cap : ℕ) (file : Bool) (p : Parser) → cap ≤ p.depth →
+    Run cap (statement file p p (Err (depth-limit p)))
+exhausted cap file p h =
+    let blocked : ¬ (p.depth < cap) = grind only (h) in
+    node (((λ _. (refl, refl), λ lt. absurd (blocked lt), λ lt. absurd (blocked lt),
+                λ lt. absurd (blocked lt)),
+            (refl, refl, grind, (λ _. refl, grind, λ lt. absurd (grind only (lt))), λ _ _ _. refl, refl, refl, refl),
+            λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt), λ eq. absurd (grind only (eq))),
+        (λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt),
+            λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt)),
+        λ lt. absurd (blocked lt))
+        (λ _ child. absurd (blocked child.0))
+
+pub base : (s : List ℕ) (tsx : Bool) (t : Token) (line : Bool) → Look s 0 t line →
+    (out : Output) × Exact (Parse 0) s tsx out
+base s tsx t line look =
+    let a = start s tsx t line in
+    let blocked : (p : Parser) → (b : Parser) × (r : Step) × Run 0 (statement true (activate p) b r) =
+        λ p. (activate p, Err (depth-limit p), exhausted 0 true (activate p) (grind)) in
+    let rows = preview 0 s tsx a (begin 0 s tsx t line look)
+        (λ p _ _ _ _. blocked p) (λ p _ _ _ _. blocked p) in
+    parse 0 s tsx (configure a rows.0 rows.1) rows.2 (λ p _ _ _ _. blocked p)

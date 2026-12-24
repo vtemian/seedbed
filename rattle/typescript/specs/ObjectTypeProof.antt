@@ -1,0 +1,39 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, ◌≡◌, ◌⊎◌
+mod ObjectTypeProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, close
+from Rattle.seedbed_typescript.specs.Prediction use Mapped
+from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeBody
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, ObjectLayer, ObjectCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.TypeDeclarations cap as forms
+from Rattle.seedbed_typescript.specs.MappedDecision use forward
+use Rattle.seedbed_typescript.specs.MappedProof cap as mapped
+use Rattle.seedbed_typescript.specs.TypeBodyProof cap as bodies
+
+prediction : (a : Parser) {x y : Bool} → Mapped a x → Mapped a y → x ≡ y
+prediction a {x} {y} l u = bit {x = x} {y = y} (forward {p = a} l) (forward {p = a} u)
+
+abbrev Plan : Mark → Clause
+Plan m mode a b r =
+    (Mapped a true × mapped.Plan m mode a b r) ⊎
+    (Mapped a false × (x : Parser) × bodies.Plan mode a x r ×
+        b ≡ elim r [ | Ok _ ↦ close m 188 x | Err _ ↦ x ])
+
+agree : (m : Mark) → Agrees (Plan m)
+agree m a b c r s (inl l) (inl u) = mapped.agree m a b c r s l.1 u.1
+agree _ a _ _ _ _ (inl l) (inr u) = absurd (grind only (prediction a l.0 u.0))
+agree _ a _ _ _ _ (inr l) (inl u) = absurd (grind only (prediction a l.0 u.0))
+agree _ a _ _ r s (inr l) (inr u) = grind only (bodies.agree a l.1 u.1 r s l.2 u.2, l.3, u.3)
+
+abbrev pub Object : Mark → Clause
+Object m mode a b r = (d : ObjectLayer forms.Mapped TypeBody m a b r) ×
+    ((g : Goal) → Need (ObjectCalls {m = m} {a = a} {b = b} {r = r} d) g → Evidence mode g)
+
+plan : (m : Mark) (mode : Bool) {a b : Parser} {r : Step} → Object m mode a b r → Plan m mode a b r
+plan _ mode (inl d, sub) = inl (d.0, mapped.plan mode d.1 sub)
+plan _ mode (inr d, sub) = inr (d.0, d.1, bodies.plan mode d.2 sub, d.3)
+
+pub unique : (m : Mark) → Agrees (Object m)
+unique m a b c r s l u = agree m a b c r s (plan m true l) (plan m false u)

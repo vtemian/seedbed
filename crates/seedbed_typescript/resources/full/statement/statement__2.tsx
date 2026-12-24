@@ -1,0 +1,1 @@
+ /*🍐*/ namespace N { outer: while(x) {continue outer;} }

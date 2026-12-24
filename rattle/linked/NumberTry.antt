@@ -1,0 +1,145 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con as next, ControlFlow-break-con as stop
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok,
+    Aeneas-Std-Result-coded
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart023 use scan-groups, invalid, byte_at
+from ml.SeedbedPython.Types use closed-8b3f377f8e74 as Residual
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Blanks use Native, view
+from Rattle.seedbed_python.specs.ByteTests use Byte, ByteAt, Matches, source
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.NumberGroups use Scan
+from Rattle.seedbed_python.specs.NumberTail use Op
+from Rattle.seedbed_python.specs.Projection use lexer-number-Radix as tag
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested
+from Rattle.seedbed_python.specs.TokenErrors use code, flow
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Ok, Err, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Raw : Type 0
+Raw = Returned Count model.LexError
+
+abbrev pub c : Coded Raw
+c = code index_code
+
+abbrev pub Answer : Op → Native → Type 0
+Answer = Returns c view
+
+abbrev pub fail : Count → Op
+fail p = bind ⦃cα = model.LexError-coded⦄ ⦃cβ = c⦄ (invalid p) (λ e. returned ⦃cα = c⦄ (failure e))
+
+pub failed : (p : Count) (r : Native) → r ≡ Err (rt.UnexpectedByte (count p)) → Answer (fail p) r
+failed p r h =
+    let e = model.LexError-unexpected_byte-con p in
+    (failure e, bind_tc_ok model.LexError model.LexError-coded Raw c e (λ x. returned ⦃cα = c⦄ (failure x)), h)
+
+abbrev After : (ℕ → Type 0) → Native → Native → Type 0
+After P r (Ok j) = P j
+After P r (Err e) = r ≡ Err e
+
+abbrev resume : (Count → Op) → ControlFlow Residual Count → Op
+resume k cf = elim cf [
+  | next x ↦ k x
+  | stop e ↦ Result-from_residual Count ⦃cT = index_code⦄ ⦃cF = model.LexError-coded⦄ model.closed-4bf015ba2bdc e
+]
+
+abbrev check : (Count → Op) → Raw → Op
+check k v = bind ⦃cα = flow index_code⦄ ⦃cβ = c⦄
+    (Result-branch ⦃cT = index_code⦄ ⦃cE = model.LexError-coded⦄ v) (resume k)
+
+abbrev pub attempt : Op → (Count → Op) → Op
+attempt op k = bind ⦃cα = c⦄ ⦃cβ = c⦄ op (check k)
+
+abbrev pub Forward : Op → (Count → Op) → Native → Type 0
+Forward op k (Ok i) = (p : Count) × (i ≡ count p) × (op ≡ k p)
+Forward op k (Err e) = Answer op (Err e)
+
+forward : (k : Count → Op) (v : Raw) → Forward (check k v) k (view v)
+forward k (success x) =
+    (x, refl, bind_tc_ok (ControlFlow Residual Count) (flow index_code) Raw c (next x) (resume k))
+forward k (failure e) =
+    (failure e, bind_tc_ok (ControlFlow Residual Count) (flow index_code) Raw c (stop (failure e)) (resume k) ∙
+        bind_tc_ok model.LexError model.LexError-coded Raw c e (λ x. returned ⦃cα = c⦄ (failure x)), refl)
+
+pub advance_try : (start op : Op) (k : Count → Op) (r : Native) →
+    start ≡ attempt op k → Answer op r → Forward start k r
+advance_try start op k r p h =
+    let eq = p ∙ advance c c op h.0 (check k) h.1 in
+    subst (λ P. P) (λ i. Forward (sym eq i) k (sym h.2 i)) (forward k h.0)
+
+abbrev pub Groups : List ℕ → ℕ → rt.lexer-number-Radix → Native → (ℕ → Type 0) → Type 0
+Groups xs i t r P = (v : Native) × Scan xs i t v ×
+    (((e : rt.error-LexError) × (v ≡ Err e) × (r ≡ Err e)) ⊎ ((j : ℕ) × (v ≡ Ok j) × P j))
+
+mod _ (k : Count → Op) (P : ℕ → Type 0) (r : Native) where
+  abbrev Next : Type 0
+  Next = (x : Count) → P (count x) → Answer (k x) r
+
+  branch : (v : Raw) → After P r (view v) → Next → Answer (check k v) r
+  branch (success x) h good =
+      let q = good x h in
+      (q.0, bind_tc_ok (ControlFlow Residual Count) (flow index_code) Raw c (next x) (resume k) ∙ q.1, q.2)
+  branch (failure e) h good =
+      (failure e, bind_tc_ok (ControlFlow Residual Count) (flow index_code) Raw c (stop (failure e)) (resume k) ∙
+          bind_tc_ok model.LexError model.LexError-coded Raw c e (λ x. returned ⦃cα = c⦄ (failure x)), h)
+
+  pub grouped : (src : Bytes) (p : Count) (t : model.Radix) (xs : List ℕ) (i : ℕ) →
+      xs ≡ source src → i ≡ count p → Groups xs i (tag t) r P → Next → Answer (attempt (scan-groups src p t) k) r
+  grouped src p t xs i same pos h good =
+      let a = h.1 src p t same pos refl in
+      let step : After P r h.0 = elim h.2 [
+        | inl bad ↦ subst (After P r) (sym bad.1) bad.2
+        | inr ok ↦ subst (After P r) (sym ok.1) ok.2
+      ] in
+      let q = branch a.0 (subst (After P r) a.2 step) good in
+      (q.0, advance c c _ a.0 (check k) a.1 ∙ q.1, q.2)
+
+abbrev pub Test : Type 0
+Test = Byte → Run Bool-coded
+
+abbrev pub Read : List ℕ → ℕ → (ℕ → Bool → Type 0) → Type 0 → Type 0 → Type 0
+Read xs i f P Q = (n : ℕ) × (b : Bool) × ByteAt xs i n × f n b × (((b ≡ true) × P) ⊎ ((b ≡ false) × Q))
+
+abbrev pub read : Bytes → Count → Test → Op → Op → Op
+read src p f left right = bind ⦃cα = byte_code⦄ ⦃cβ = c⦄ (byte_at src p) (λ x. decide c (f x) left right)
+
+pub choose : (src : Bytes) (p : Count) (f : Test) (left right : Op) (r : Native) (xs : List ℕ) (i : ℕ)
+    (P Q : Type 0) → xs ≡ source src → i ≡ count p → Read xs i (Matches f) P Q →
+    (P → Answer left r) → (Q → Answer right r) → Answer (read src p f left right) r
+unfolding ByteAt Matches
+choose src p f left right r xs i P Q same pos h hit miss =
+    let a = h.2 src p same pos in
+    let b = h.3 a.0 a.2 in
+    let z = tested c (f a.0) left right view r (h.1 ≡ true)
+        (h.1, b.1 ∙ ap done (sym b.2), (λ x. x, λ x. x))
+        (λ ok. hit (grind only (h.4, ok))) (λ bad. miss (grind only (h.4, bad))) in
+    (z.0, advance byte_code c _ a.0 (λ x. decide c (f x) left right) a.1 ∙ z.1, z.2)
+
+abbrev pub later : Count → Count → Op → Op → Op
+later p q left right = ite (Nat-Ltᵖ (count p) (count q)) ⦃h = Nat-dec_lt (count p) (count q)⦄ left right
+
+pub compare : (p q : Count) (left right : Op) (r : Native) →
+    (((count p < count q) × Answer left r) ⊎ (¬ (count p < count q) × Answer right r)) → Answer (later p q left right) r
+compare p q left right r h =
+    let t = Nat-Ltᵖ (count p) (count q) in
+    let d = Nat-dec_lt (count p) (count q) in
+    let a = Aeneas-Std-Result-coded ⦃cα = c⦄ in
+    elim h [
+      | inl x ↦ (x.1.0, ite-eq_left t d (to_lt _ _ x.0) Op a left right ∙ x.1.1, x.1.2)
+      | inr x ↦ (x.1.0, ite-eq_right t d (λ u. x.0 (from_lt _ _ u)) Op a left right ∙ x.1.1, x.1.2)
+    ]

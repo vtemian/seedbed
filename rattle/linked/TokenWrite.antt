@@ -1,0 +1,106 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure,
+    Aeneas-Std-core-result-Result as Returned
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, Bool-coded, true
+from ml.Init.Prelude use Unit-unit
+from ml.SeedbedPython.FunsPart023 use keyword, seedbed_python-lexer-emit as emit, starts-name, lex-name, lex-operator
+from ml.SeedbedPython.Types use closed-ea8581e486c2 as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+use Rattle.seedbed_python.specs.Blanks as blanks
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, StartsName, Matches
+from Rattle.seedbed_python.specs.Capacity use token_room
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dispatch use identifier, other, test, write
+from Rattle.seedbed_python.specs.Emission use Emit, Room
+from Rattle.seedbed_python.specs.Indent use view
+from Rattle.seedbed_python.specs.KeywordLookup use Keyword
+from Rattle.seedbed_python.specs.LexName use Lex
+from Rattle.seedbed_python.specs.LexerTry use check, proceed, reject
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.TokenErrors use code as result_code
+from Rattle.seedbed_python.specs.Trace use Run, OnReturn, exact, split, unique
+from RattleGenerated.Prelude use length, List, Err, Ok
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = Run model.Lexer-coded
+
+abbrev pub Needs : model.Lexer → State → Type 0
+Needs s op = (v : model.Lexer) → op ≡ returned ⦃cα = model.Lexer-coded⦄ v → Room (project.lexer-Lexer s)
+
+pub written : (op : State) (s : model.Lexer) (old new : rt.lexer-Lexer) (r : checked.Native) →
+    old ≡ project.lexer-Lexer s → r ≡ Ok tt → Needs s op →
+    (Room old → OnReturn model.Lexer-coded project.lexer-Lexer op new) →
+    OnReturn code view (write op) (r, new)
+written op s old new r state ok need compare z eq =
+    let a = split model.Lexer-coded code op (λ t. returned ⦃cα = code⦄ (success Unit-unit, t)) z eq in
+    let t = compare (grind only (state, need a.0 a.1)) a.0 a.1 in
+    (λ i. (ok i, t i)) ∙ ap view (unique code (success Unit-unit, a.0) z a.2)
+
+pub room : (s : model.Lexer) (k : model.TokenKind) (j : Count) → Needs s (emit s k j)
+room s k j v eq =
+    let p = split model.Lexer-coded model.Lexer-coded _ _ v eq in
+    token_room s k s.pos j p.0 p.1
+
+abbrev pub Stable : rt.lexer-Lexer → rt.lexer-Lexer → Type 0
+Stable old new = (new.context_levels ≡ old.context_levels) × (new.contexts ≡ old.contexts)
+
+abbrev pub Named : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
+Named xs old new r j = (k : rt.token-TokenKind) × (old.pos < j × j ≤ length xs) ×
+    Keyword xs old.pos j k × Emit old new k j × (r ≡ Ok tt) × Stable old new
+
+pub named : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native)
+    (src : Bytes) (s : model.Lexer) (j : Count) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    Named xs old new r (count j) → OnReturn code view (identifier src s j) (r, new)
+unfolding Keyword Emit
+named xs old new r src s j same state h z path =
+    let p = ap (λ (a : rt.lexer-Lexer). a.pos) state in
+    let k = h.2 h.1.0 h.1.1 src s.pos j same p refl in
+    let a = advance model.TokenKind-coded code (keyword src s.pos j) k.0 (λ t. write (emit s t j)) k.1 in
+    let op = emit s k.0 j in
+    written op s old new r state h.4 (room s k.0 j)
+        (λ can. exact model.Lexer-coded project.lexer-Lexer op new (h.3 can s k.0 j state k.2 refl))
+        z (sym a ∙ path)
+
+abbrev After : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → blanks.Native → Type 0
+After xs old new r (Err e) = (new ≡ old) × (r ≡ Err e)
+After xs old new r (Ok j) = Named xs old new r j
+
+abbrev pub Decoded : List ℕ → rt.lexer-Lexer → rt.lexer-Lexer → checked.Native → ℕ → Type 0
+Decoded xs old new r n = StartsName n true × (v : blanks.Native) × Lex xs old.pos v ×
+    (w : blanks.Native) × (v ≡ w) × After xs old new r w
+
+pub stable : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (w : blanks.Native) →
+    After xs old new r w → Stable old new
+stable xs old new r (Err e) h = grind only h.0
+stable xs old new r (Ok j) h = h.5
+
+finish : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (src : Bytes) (s : model.Lexer)
+    (v : Returned Count model.LexError) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    After xs old new r (blanks.view v) → OnReturn code view (check index_code s (identifier src s) v) (r, new)
+finish xs old new r src s (failure e) same state h =
+    exact code view _ (r, new) ((failure e, s), reject index_code s (identifier src s) e,
+        λ j. (h.1 j, (h.0 ∙ state) j))
+finish xs old new r src s (success j) same state h =
+    λ z path. named xs old new r src s j same state h z (sym (proceed index_code s (identifier src s) j) ∙ path)
+
+pub decoded : (xs : List ℕ) (old new : rt.lexer-Lexer) (r : checked.Native) (n : ℕ)
+    (src : Bytes) (s : model.Lexer) (x : Byte) → xs ≡ source src → old ≡ project.lexer-Lexer s →
+    n ≡ byte x → Decoded xs old new r n → OnReturn code view (other src s x) (r, new)
+unfolding Matches
+decoded xs old new r n src s x same state value h z path =
+    let a = h.0 x value in
+    let p = ap (λ (b : rt.lexer-Lexer). b.pos) state in
+    let d = h.2 src s.pos same p in
+    let k = check index_code s (identifier src s) in
+    let read = bind ⦃cα = result_code index_code⦄ ⦃cβ = code⦄ (lex-name src s.pos) k in
+    let take = λ (b : Bool). test b read (lex-operator src s) in
+    let eq = advance Bool-coded code (starts-name x) a.0 take a.1 ∙ ap take (sym a.2) ∙
+        advance (result_code index_code) code (lex-name src s.pos) d.0 k d.1 in
+    finish xs old new r src s d.0 same state (subst (After xs old new r) (sym h.4 ∙ d.2) h.5)
+        z (sym eq ∙ path)

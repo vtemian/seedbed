@@ -1,0 +1,185 @@
+from RattleGenerated.Prelude use Bool, ℕ, Ok, refl
+mod RunGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Grammar use mark, advance, close
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Goals use Goal
+use Rattle.seedbed_typescript.specs.Goals as goals
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step, Growth, Grows, identity, compose
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File
+from Rattle.seedbed_typescript.specs.ProbeGrowth enabled use angles as grow-probe
+from Rattle.seedbed_typescript.specs.DocGrowth enabled use value as grow-doc-value
+from Rattle.seedbed_typescript.specs.DocGrowth enabled use parameter as grow-doc-parameter
+from Rattle.seedbed_typescript.specs.ProbeGrowth enabled use signature as grow-arrow-signature
+from Rattle.seedbed_typescript.specs.ProbeGrowth enabled use arrow as grow-arrow-probe
+from Rattle.seedbed_typescript.specs.GenericGrowth enabled use list as grow-type-parameters
+from Rattle.seedbed_typescript.specs.ProbeGrowth enabled use arguments as grow-type-arguments
+from Rattle.seedbed_typescript.specs.ParameterGrowth enabled use single as grow-parameter
+from Rattle.seedbed_typescript.specs.ParameterGrowth enabled use list as grow-parameters
+from Rattle.seedbed_typescript.specs.AnnotationGrowth enabled use annotate as grow-annotation
+from Rattle.seedbed_typescript.specs.UnionGrowth enabled use entry as grow-typed
+from Rattle.seedbed_typescript.specs.UnionGrowth enabled use constraint as grow-constraint-body
+from Rattle.seedbed_typescript.specs.JsxGrowth enabled use element as grow-jsx-element
+from Rattle.seedbed_typescript.specs.TemplateGrowth enabled use value as grow-template
+from Rattle.seedbed_typescript.specs.SequenceGrowth enabled use sequence as grow-seq
+from Rattle.seedbed_typescript.specs.AssignmentGrowth enabled use tail as grow-arrow
+from Rattle.seedbed_typescript.specs.BinaryGrowth enabled use binary as grow-precedence
+from Rattle.seedbed_typescript.specs.UnaryGrowth enabled use unary as grow-unary-expression
+from Rattle.seedbed_typescript.specs.ChainGrowth enabled use member as grow-chain
+from Rattle.seedbed_typescript.specs.ModifierGrowth enabled use decorator as grow-decoration
+from Rattle.seedbed_typescript.specs.ModifierGrowth enabled use list as grow-modifiers
+from Rattle.seedbed_typescript.specs.ModifierGrowth enabled use flags as grow-summary
+from Rattle.seedbed_typescript.specs.DeclarationGrowth enabled use category as grow-declaration
+from Rattle.seedbed_typescript.specs.ModuleGrowth enabled use load as grow-import-statement
+from Rattle.seedbed_typescript.specs.ModuleGrowth enabled use publish as grow-export-statement
+from Rattle.seedbed_typescript.specs.DeclarationGrowth enabled use namespace as grow-namespace-body
+from Rattle.seedbed_typescript.specs.ClassGrowth enabled use declaration as grow-class
+from Rattle.seedbed_typescript.specs.ClassGrowth enabled use decorated as grow-decorated-class
+from Rattle.seedbed_typescript.specs.BindingGrowth enabled use binding as grow-destructure
+from Rattle.seedbed_typescript.specs.VariableGrowth enabled use variable as grow-binding-variable
+from Rattle.seedbed_typescript.specs.JumpGrowth enabled use declaration as grow-variable-statement
+from Rattle.seedbed_typescript.specs.VariableGrowth enabled use list as grow-variables
+from Rattle.seedbed_typescript.specs.PropertyGrowth enabled use initializer as grow-initialize
+from Rattle.seedbed_typescript.specs.PropertyGrowth enabled use name as grow-property-name
+from Rattle.seedbed_typescript.specs.MemberGrowth enabled use field-step as grow-field
+from Rattle.seedbed_typescript.specs.MemberGrowth enabled use member as grow-class-member
+from Rattle.seedbed_typescript.specs.MethodGrowth enabled use routine as grow-method
+from Rattle.seedbed_typescript.specs.MethodGrowth enabled use declaration as grow-function
+from Rattle.seedbed_typescript.specs.PropertyGrowth enabled use item as grow-property
+from Rattle.seedbed_typescript.specs.AssignmentGrowth enabled use assignment as grow-operand
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use evaluate as grow-expression
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use test as grow-condition
+from Rattle.seedbed_typescript.specs.LoopGrowth enabled use loop as grow-iteration
+from Rattle.seedbed_typescript.specs.JumpGrowth enabled use transfer as grow-jump
+from Rattle.seedbed_typescript.specs.SwitchGrowth enabled use switch as grow-selection
+from Rattle.seedbed_typescript.specs.SwitchGrowth enabled use list as grow-cases
+from Rattle.seedbed_typescript.specs.SwitchGrowth enabled use branch as grow-clause
+from Rattle.seedbed_typescript.specs.FlowGrowth enabled use exception as grow-handler
+from Rattle.seedbed_typescript.specs.FlowGrowth enabled use flow as grow-control
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use nested as grow-required
+from Rattle.seedbed_typescript.specs.DispatchGrowth enabled use dispatch as grow-statement
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use statements as grow-prefix
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use braces as grow-block
+
+step : {cap : ℕ} → (g : Goal) → Step cap g
+step (goals.probe heritage a b r) =
+    grow-probe {heritage = heritage} {a = a} {b = b} {r = r}
+step (goals.doc-value a b r) =
+    grow-doc-value {a = a} {b = b} {r = r}
+step (goals.doc-parameter a b r) =
+    grow-doc-parameter {a = a} {b = b} {r = r}
+step (goals.arrow-signature async a b r) =
+    grow-arrow-signature {async = async} {a = a} {b = b} {r = r}
+step (goals.arrow-probe a b r) =
+    grow-arrow-probe {a = a} {b = b} {r = r}
+step (goals.type-parameters mode a b r) =
+    grow-type-parameters {mode = mode} {a = a} {b = b} {r = r}
+step (goals.type-arguments a b r) =
+    grow-type-arguments {a = a} {b = b} {r = r}
+step (goals.parameter mode a b r) =
+    grow-parameter {mode = mode} {a = a} {b = b} {r = r}
+step (goals.parameters bracket mode a b r) =
+    grow-parameters {bracket = bracket} {mode = mode} {a = a} {b = b} {r = r}
+step (goals.annotation mode returned a b r) =
+    grow-annotation {mode = mode} {returned = returned} {a = a} {b = b} {r = r}
+step (goals.typed mode a b r) =
+    grow-typed {mode = mode} {a = a} {b = b} {r = r}
+step (goals.constraint-body a b r) =
+    grow-constraint-body {a = a} {b = b} {r = r}
+step (goals.jsx-element a b r) =
+    grow-jsx-element {a = a} {b = b} {r = r}
+step (goals.template tagged a b r) =
+    grow-template {tagged = tagged} {a = a} {b = b} {r = r}
+step (goals.seq full a b r) =
+    grow-seq {full = full} {a = a} {b = b} {r = r}
+step (goals.arrow m async allow a b r) =
+    grow-arrow {allow = allow} {m = m} {async = async} {a = a} {b = b} {r = r}
+step (goals.precedence limit a b) =
+    grow-precedence {limit = limit} {a = a} {b = b}
+step (goals.rejected-infix _ _ _ _) = λ _ _. tt
+step (goals.unary-in outer a b r) =
+    grow-unary-expression {outer = outer} {a = a} {b = b} {r = r}
+step (goals.chain ctor h deco a b r) =
+    grow-chain {ctor = ctor} {h = h} {deco = deco} {a = a} {b = b} {r = r}
+step (goals.decoration a b r) =
+    grow-decoration {a = a} {b = b} {r = r}
+step (goals.modifiers member a b r) =
+    grow-modifiers {member = member} {a = a} {b = b} {r = r}
+step (goals.summary member a b r) =
+    grow-summary {member = member} {a = a} {b = b} {r = r}
+step (goals.declaration a b r) =
+    grow-declaration {a = a} {b = b} {r = r}
+step (goals.import-statement m a b r) =
+    grow-import-statement {m = m} {a = a} {b = b} {r = r}
+step (goals.export-statement m a b r) =
+    grow-export-statement {m = m} {a = a} {b = b} {r = r}
+step (goals.namespace-body m k a b r) =
+    grow-namespace-body {m = m} {k = k} {a = a} {b = b} {r = r}
+step (goals.class m expr exported a b r) =
+    grow-class {m = m} {expr = expr} {exported = exported} {a = a} {b = b} {r = r}
+step (goals.decorated-class a b r) =
+    grow-decorated-class {a = a} {b = b} {r = r}
+step (goals.destructure part a b r) =
+    grow-destructure {part = part} {a = a} {b = b} {r = r}
+step (goals.binding-variable allow a b r) =
+    grow-binding-variable {allow = allow} {a = a} {b = b} {r = r}
+step (goals.variable-statement a b r) =
+    grow-variable-statement {a = a} {b = b} {r = r}
+step (goals.variables loop a b r) =
+    grow-variables {loop = loop} {a = a} {b = b} {r = r}
+step (goals.initialize a b r) =
+    grow-initialize {a = a} {b = b} {r = r}
+step (goals.property-name a b r) =
+    grow-property-name {a = a} {b = b} {r = r}
+step (goals.field m k pos opt a b r) =
+    grow-field {m = m} {k = k} {pos = pos} {opt = opt} {a = a} {b = b} {r = r}
+step (goals.class-member a b r) =
+    grow-class-member {a = a} {b = b} {r = r}
+step (goals.method m k async gen obj exported a b r) =
+    grow-method {m = m} {k = k} {async = async} {gen = gen} {obj = obj} {exported = exported} {a = a} {b = b} {r = r}
+step (goals.function m expr async def exported a b r) =
+    grow-function {m = m} {expr = expr} {async = async} {def = def} {exported = exported} {a = a} {b = b} {r = r}
+step (goals.property a b r) =
+    grow-property {a = a} {b = b} {r = r}
+step (goals.operand-in allow a b r) =
+    grow-operand {allow = allow} {a = a} {b = b} {r = r}
+step (goals.expression a b r) =
+    grow-expression {a = a} {b = b} {r = r}
+step (goals.condition a b r) =
+    grow-condition {a = a} {b = b} {r = r}
+step (goals.iteration m a b r) =
+    grow-iteration {m = m} {a = a} {b = b} {r = r}
+step (goals.jump m a b r) =
+    grow-jump {m = m} {a = a} {b = b} {r = r}
+step (goals.selection m a b r) =
+    grow-selection {m = m} {a = a} {b = b} {r = r}
+step (goals.cases g a b) =
+    grow-cases {g = g} {a = a} {b = b}
+step (goals.clause g c k a b) =
+    grow-clause {g = g} {c = c} {k = k} {a = a} {b = b}
+step (goals.handler m a b r) =
+    grow-handler {m = m} {a = a} {b = b} {r = r}
+step (goals.control m a b r) =
+    grow-control {m = m} {a = a} {b = b} {r = r}
+step (goals.required a b r) =
+    grow-required {a = a} {b = b} {r = r}
+step (goals.statement file a b r) =
+    grow-statement {file = file} {a = a} {b = b} {r = r}
+step (goals.prefix a b) =
+    grow-prefix {a = a} {b = b}
+step (goals.block a b r) =
+    grow-block {a = a} {b = b} {r = r}
+
+pub run : {cap : ℕ} {g : Goal} → Run cap g → Growth g
+run (node {g} d next) = step g d (λ c h. run (next c h))
+
+pub prefix : {cap : ℕ} {a p : Parser} → Prefix cap a p → Grows a p
+prefix empty = identity
+prefix (snoc pre item _) = compose (prefix pre) (run item.1)
+
+pub file : {cap : ℕ} {a b : Parser} → File cap a b (Ok tt) → Grows a b
+file {a = a} {b} (p, pre, end) =
+    let final = close (mark p) 1 (advance p b.token b.line) in
+    let eof = emit {a = p} {b = final} {k = 1} (end.1, refl) in
+    root {a = a} {b = final} {c = b} {k = 308} (compose (prefix pre) eof) end.2

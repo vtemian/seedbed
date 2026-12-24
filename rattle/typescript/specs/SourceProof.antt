@@ -1,0 +1,95 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod SourceProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Emit, mark
+from Rattle.seedbed_typescript.specs.SourceRules cap use
+    ModuleSpecifier, WithAttributes, ModuleSource, OptionsKey, Options, Delimiter
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, seq, SourceExpression, SourceCalls, OptionsCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, stop, next, bind, Token, token
+use Rattle.seedbed_typescript.specs.SourceRules cap as forms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.AttributeProof cap as attrs
+
+abbrev pub Target : Clause
+Target mode a b r =
+    (a.token.kind ≡ 11 → Emit 11 a b × r ≡ Ok tt) ×
+    (¬ (a.token.kind ≡ 11) → Evidence mode (seq true a b r))
+
+pub target : Agrees Target
+target a _ c _ s l u =
+    let cases : (a.token.kind ≡ 11) ⊎ ¬ (a.token.kind ≡ 11) = grind in
+    elim cases [
+      | inl h ↦ (move.emit {a = a} {k = 11} (l.0 h).0 (u.0 h).0, grind only ((l.0 h).1, (u.0 h).1))
+      | inr n ↦ l.1 n c s (u.1 n)
+    ]
+
+pub specifier : (mode : Bool) {a b : Parser} {r : Step} → ModuleSpecifier a b r →
+    ((g : Goal) → Need (SourceExpression a b r) g → Evidence mode g) → Target mode a b r
+specifier _ d sub = (d.0, λ n. sub _ (n, refl))
+
+abbrev Attributes : Clause
+Attributes mode p b r = (¬ (WithAttributes p) × b ≡ p × r ≡ Ok tt) ⊎
+    (WithAttributes p × (x : Parser) × Skip p x × attrs.Plan (mark p) mode x b r)
+
+attributes : Agrees Attributes
+attributes _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+attributes _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.0)
+attributes _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.0)
+attributes p b c r s (inr l) (inr u) =
+    attrs.agree (mark p) l.1 b c r s l.3 (rw (move.skip {a = p} l.2 u.2) u.3)
+
+abbrev pub Plan : Clause
+Plan = Then Target Attributes
+
+pub agree : Agrees Plan
+agree = bind {f = Target} {g = Attributes} target attributes
+
+pub plan : (mode : Bool) {a b : Parser} {r : Step} → (d : ModuleSource a b r) →
+    ((g : Goal) → Need (SourceCalls d) g → Evidence mode g) → Plan mode a b r
+plan mode (forms.source-error d) sub = stop (specifier mode d sub)
+plan mode (forms.standalone d n) sub = next (specifier mode d sub) (inl (n, refl, refl))
+plan mode (forms.attributed {x = x} d h eq step list) sub =
+    next (specifier mode d (λ g k. sub g (inl k)))
+        (inr (h, x, step, rw (← eq) (attrs.plan mode list (λ g k. sub g (inr k)))))
+
+abbrev Key : Clause
+Key _ p b r = (p.token.kind ≡ 132 × Skip p b × r ≡ Ok tt) ⊎ (¬ (p.token.kind ≡ 132) × Expect 118 p b r)
+
+key : Agrees Key
+key p _ _ _ _ (inl l) (inl u) = (move.skip {a = p} l.1 u.1, grind only (l.2, u.2))
+key _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+key _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+key p b c r s (inr l) (inr u) = terminal.expect 118 p b c r s l.1 u.1
+
+opened : (mode : Bool) {a q : Parser} → OptionsKey a q → Then (Token 19) Key mode a q (Ok tt)
+opened _ (p, h, inl l) = next h (inl (l.0, l.1, refl))
+opened _ (p, h, inr l) = next h (inr l)
+
+abbrev ListBody : Clause
+ListBody mode x = attrs.Plan (mark x) mode x
+
+abbrev Closing : Clause
+Closing _ y b r = (more : Bool) × (z : Parser) × Delimiter y more z × Expect 20 z b r
+
+closing : Agrees Closing
+closing y b c r s l u = terminal.expect 20 l.1 b c r s l.3 (rw (attrs.delimiter y l.2 u.2).1 u.3)
+
+abbrev pub OptionsPlan : Clause
+OptionsPlan = Then (Then (Token 19) Key) (Then (Token 59) (Then ListBody Closing))
+
+pub options : Agrees OptionsPlan
+options = bind {f = Then (Token 19) Key} {g = Then (Token 59) (Then ListBody Closing)}
+    (bind {f = Token 19} {g = Key} (token 19) key)
+    (bind {f = Token 59} {g = Then ListBody Closing} (token 59)
+        (bind {f = ListBody} {g = Closing} (λ x. attrs.agree (mark x) x) closing))
+
+pub options-plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Options a b r) →
+    ((g : Goal) → Need (OptionsCalls d) g → Evidence mode g) → OptionsPlan mode a b r
+options-plan _ (forms.options-open d) _ = stop (stop d)
+options-plan _ (forms.options-key d n e) _ = stop (next d (inr (n, e)))
+options-plan mode (forms.options-colon h e) _ = next (opened mode h) (stop e)
+options-plan mode (forms.options-list h d) sub =
+    next (opened mode h.1) (next h.2 (stop (attrs.plan mode d sub)))
+options-plan mode (forms.options-close {z = z} {more = more} h d punct e) sub =
+    next (opened mode h.1) (next h.2 (next (attrs.plan mode d sub) (more, z, punct, e)))

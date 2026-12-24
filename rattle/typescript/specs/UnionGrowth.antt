@@ -1,0 +1,124 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod UnionGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, take
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step
+from Rattle.seedbed_typescript.specs.Goals use type-parameters, parameters, typed, constraint-body
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, compose, identity
+from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use head
+from Rattle.seedbed_typescript.specs.AnnotationGrowth enabled use result
+from Rattle.seedbed_typescript.specs.AtomicGrowth enabled use basic, index
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Phase, Prefix, begin, more, Separated, done,
+    Components, TypePrefixCalls, SeparatedCalls
+from Rattle.seedbed_typescript.specs.OperandRules use BaseSyntax
+use Rattle.seedbed_typescript.specs.OperandRules as o
+use Rattle.seedbed_typescript.specs.UnionRules as u
+use Rattle.seedbed_typescript.specs.CallableRules as c
+
+pub bound : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : o.InferBound cap mode a b (Ok tt)) →
+    All (o.ConstraintCalls cap d) → Grows a b
+bound (o.unbounded _ eq) _ = rw eq identity
+bound (o.ambiguous _ _ _ _ _ eq) _ = rw eq identity
+bound {a = a} {b} (o.constraint {p} _ op _ _) next =
+    compose (skip a p op) (next (constraint-body p b (Ok tt)) refl)
+
+infer : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : o.Infer cap mode a b (Ok tt)) →
+    All (o.InferCalls cap d) → Grows a b
+infer {a = a} (o.infer-finish {p} {q} {x} _ op name d eq) next =
+    let rows = compose (head true 1003 p q name) (bound d next) in
+    let param = root {a = p} {b = x} {c = close (mark p) 169 x} {k = 169} rows refl in
+    root {a = a} {b = close (mark p) 169 x} {k = 196} (compose (skip a p op) param) eq
+
+postfix : {cap : ℕ} {a b : Parser} → (d : o.Postfix cap (BaseSyntax cap) a b) →
+    All (o.PostfixTypeCalls cap d) → Grows a b
+postfix {cap} {a} {b} (o.atom-type _ d) next = basic cap a b d next
+postfix {a = a} (o.suffix-type {p} pre (inl d) _) next =
+    let lead = compose (postfix pre next) (skip p d.0 d.1) in
+    elim d.2 [
+      | inl h ↦ root {a = a} {b = d.0} {k = 316} lead h.1
+      | inr h ↦ root {a = a} {b = d.0} {k = 315} lead h.1
+    ]
+postfix {a = a} (o.suffix-type pre (inr d) _) next =
+    index d.1 (λ g n. next g (inr n)) (track a) refl (postfix pre (λ g n. next g (inl n)))
+
+operand : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : o.OperandParse cap (BaseSyntax cap) mode a b (Ok tt)) →
+    All (o.OperandTypeCalls cap d) → Grows a b
+operand (o.operator-type {a} {p} {x} _ op _ d _ eq) next =
+    root {a = a} {b = record x { depth = p.depth }} {k = 199} (compose (skip a p op) (operand d next)) eq
+operand (o.inferred d) next = infer d next
+operand (o.suffix-end d _) next = postfix d next
+
+abbrev Part : Type 1
+Part = Bool → Parser → Parser → Step → Type 0
+
+abbrev Each : {part : Part} → Components part → Type 0
+Each {part} collect = (f : Bool) (x y : Parser) → (d : part f x y (Ok tt)) →
+    All (collect f x y (Ok tt) d) → Grows x y
+
+prefix : {op : ℕ} {part : Part} (collect : Components part) → Each collect →
+    {a b : Parser} {active : Bool} (d : Prefix op part a active b) → All (TypePrefixCalls collect d) → Grows a b
+prefix _ _ {a} {b} (begin (inl d)) _ = skip a b d.2
+prefix _ _ (begin (inr d)) _ = rw d.2 identity
+prefix collect each {b = b} (more {active} {p} {x} pre d sep _) next =
+    let lead = prefix collect each pre (λ g n. next g (inl n)) in
+    let item = each active p x d (λ g n. next g (inr n)) in
+    compose (compose lead item) (skip x b sep.1)
+
+joined : (active : Bool) (k : ℕ) (a x b : Parser) → Grows a x →
+    b ≡ cond active (close (mark a) k x) x → Grows a b
+joined false _ _ _ _ pre eq = rw eq pre
+joined true k a x b pre eq = root {a = a} {b = x} {k = k} pre eq
+
+list : {op kind : ℕ} {part : Part} (collect : Components part) → Each collect →
+    {a b : Parser} (d : Separated op kind part a b (Ok tt)) → All (SeparatedCalls collect d) → Grows a b
+list {kind = kind} collect each {a} {b} (done {active} {p} {x} pre d _ eq) next =
+    let lead = prefix collect each pre (λ g n. next g (inl n)) in
+    let item = each active p x d (λ g n. next g (inr n)) in
+    joined active kind a x b (compose lead item) eq
+
+part : {cap : ℕ} {mode union inter : Bool} {a b : Parser} →
+    (d : u.Constituent cap (BaseSyntax cap) mode union inter a b (Ok tt)) →
+    All (u.ConstituentCalls cap d) → Grows a b
+part (u.operand _ d) next = operand d (λ g n. next g (inr n))
+
+union : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : u.Union cap (BaseSyntax cap) mode a b (Ok tt)) →
+    All (u.UnionCalls cap d) → Grows a b
+union {cap} d =
+    list (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. u.ConstituentCalls cap item) inner)
+        (λ _ _ _ inner. list (λ _ _ _ _ item. u.ConstituentCalls cap item) (λ _ _ _ item. part item) inner) d
+
+callable : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : c.Callable cap mode a b (Ok tt)) →
+    All (c.CallableCalls cap d) → Grows a b
+callable {mode = mode} {a} (c.callable-type {ctor} {x} {y} {z} h op d _ eq) next =
+    let lead : Grows a h.1.0 = elim h.1.1 [
+      | inl t ↦ compose (take 128 a t.2 t.3) (skip t.2 h.1.0 t.4.1)
+      | inr t ↦ rw t.3 identity
+    ] in
+    let generics = next (type-parameters mode h.1.0 h.0 (Ok tt)) (inl (inl (inr refl))) in
+    let args = next (parameters false mode h.0 x (Ok tt)) (inl (inr refl)) in
+    let ret = result d (λ g n. next g (inr n)) in
+    let rows = compose (compose (compose lead generics) args) (compose (skip x y op.1) ret) in
+    rw eq (root {a = a} {b = z} {c = close (mark a) (cond ctor 186 185) z} {k = cond ctor 186 185} rows refl)
+
+derive : {cap : ℕ} {phase : Phase} {a b : Parser} → (d : u.Derive cap (BaseSyntax cap) phase a b (Ok tt)) →
+    All (u.TypeCalls cap d) → Grows a b
+derive (u.scoped d eq) next = rw eq (derive d next)
+derive (u.signature _ d) next = callable d next
+derive (u.plain h _ eq) next = rw eq (union h.1 (λ g n. next g (inr n)))
+derive (u.conditional {a = a} {q} {x} {y} {t} {u = z} {f} h d op left sep right eq) next =
+    let check = union h.1.1 (λ g n. next g (inl (inr n))) in
+    let limit = derive d (λ g n. next g (inr (inl n))) in
+    let first = derive left (λ g n. next g (inr (inr (inl n)))) in
+    let second = derive right (λ g n. next g (inr (inr (inr n)))) in
+    let lead = compose (compose check (skip h.0 q h.3)) limit in
+    let arms = compose (compose (skip x y op.1) first) (compose (skip t z sep.1) second) in
+    rw eq (root {a = a} {b = f} {c = close (mark a) 195 f} {k = 195} (compose lead arms) refl)
+
+pub entry : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} → GoalStep cap (typed mode a b r)
+entry {r = Err _} _ _ = tt
+entry {r = Ok _} d next = derive d next
+
+pub constraint : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (constraint-body a b r)
+constraint {r = Err _} _ _ = tt
+constraint {r = Ok _} d next = derive d next

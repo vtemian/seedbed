@@ -1,0 +1,177 @@
+theorem nodeValues_eq (src raw) (vs : List Spec.Node) (x : Spec.Node) :
+    nodeValues src raw (vs.map encode) (encode x) = (Spec.nodeValues src raw vs x).map encode := by
+  fun_cases Spec.nodeValues src raw vs x
+  · isoBranch nodeValues.eq_1 [↓reduceIte]
+  · isoBranch nodeValues.eq_1 [↓reduceIte]
+  · isoBranch nodeValues.eq_2 [NodeList.decode_encode]
+  · isoBranch nodeValues.eq_3 []
+
+theorem joinedValues_eq (src raw) (ns : List Spec.Node) :
+    joinedValues src raw (ns.map encode) = (Spec.joinedValues src raw ns).map encode := by
+  have h (xs acc : List Spec.Node) :
+      (xs.map encode).foldl (nodeValues src raw) (acc.map encode) =
+        (xs.foldl (Spec.nodeValues src raw) acc).map encode := by
+    induction xs generalizing acc with
+    | nil => rfl
+    | cons x xs ih => rw [List.map_cons, List.foldl_cons, List.foldl_cons, nodeValues_eq, ih]
+  exact h ns []
+
+def item (i : Spec.Item) : Item := ⟨encode i.node, i.lit, i.empty⟩
+
+theorem nodeItem_eq (n : Spec.Node) : nodeItem (encode n) = item (Spec.nodeItem n) := by
+  simp only [nodeItem, Spec.nodeItem, item, litOf_eq]
+
+theorem partItems_eq (src) (xs : List Spec.Item) (x : Spec.Node) :
+    partItems src (xs.map item) (encode x) = (Spec.partItems src xs x).map item := by
+  have h : nodeItem ∘ encode = item ∘ Spec.nodeItem := funext nodeItem_eq
+  fun_cases Spec.partItems src xs x
+  · isoBranch partItems.eq_1 []
+  · isoBranch partItems.eq_2 [NodeList.decode_encode, List.map_map, h]
+  · isoBranch partItems.eq_3 [nodeItem_eq]
+
+theorem runEndLoop_eq (xs : List Spec.Item) (k e : Nat) :
+    runEndLoop (xs.map item) k e = Spec.runEndLoop xs k e := by
+  induction k generalizing e with
+  | zero => rfl
+  | succ k ih =>
+    simp only [runEndLoop, Spec.runEndLoop, List.length_map, List.getElem?_map, ih]
+    cases xs[e]? <;> rfl
+
+theorem runEnd_eq (xs : List Spec.Item) (a : Nat) :
+    runEnd (xs.map item) a = Spec.runEnd xs a := by
+  simp only [runEnd, Spec.runEnd, List.length_map, List.getElem?_map, runEndLoop_eq]
+  cases xs[a]? <;> rfl
+
+theorem allEmpty_eq (xs : List Spec.Item) (a b) :
+    allEmpty (xs.map item) a b = Spec.allEmpty xs a b := by
+  simp only [allEmpty, Spec.allEmpty, ← List.map_drop, ← List.map_take, List.all_map]
+  rfl
+
+theorem foldRun_eq (xs : List Spec.Item) (a b) (vs : List Spec.Node) :
+    foldRun (xs.map item) a b (vs.map encode) = (Spec.foldRun xs a b vs).map encode := by
+  simp only [foldRun, Spec.foldRun, List.getElem?_map, allEmpty_eq]
+  cases xs[a]? with
+  | none => rfl
+  | some i =>
+    rcases i with ⟨n, lit, empty⟩
+    cases lit with
+    | none => simp [item]
+    | some p =>
+      rcases p with ⟨k, s⟩
+      simp only [Option.map_some, item]
+      split
+      · rfl
+      · split
+        · simp only [List.map_append, List.map_cons, List.map_nil]
+        · simp only [List.map_append, List.map_cons, List.map_nil, encode]
+          cases xs[b - 1]? <;> rfl
+
+theorem foldItemsLoop_eq (xs : List Spec.Item) (k i) (vs : List Spec.Node) :
+    foldItemsLoop (xs.map item) k i (vs.map encode) = (Spec.foldItemsLoop xs k i vs).map encode := by
+  induction k generalizing i vs with
+  | zero => rfl
+  | succ k ih =>
+    rw [foldItemsLoop, Spec.foldItemsLoop, List.length_map, runEnd_eq, foldRun_eq, ih]
+    split <;> rfl
+
+theorem foldItems_eq (xs : List Spec.Item) : foldItems (xs.map item) = (Spec.foldItems xs).map encode := by
+  unfold foldItems Spec.foldItems
+  rw [List.length_map]
+  exact foldItemsLoop_eq xs _ _ []
+
+theorem concatenateStrings_eq (src sp) (ns : List Spec.Node) :
+    concatenateStrings src sp (ns.map encode) = encode (Spec.concatenateStrings src sp ns) := by
+  have h (xs : List Spec.Node) (acc : List Spec.Item) :
+      (xs.map encode).foldl (partItems src) (acc.map item) =
+        (xs.foldl (Spec.partItems src) acc).map item := by
+    induction xs generalizing acc with
+    | nil => rfl
+    | cons x xs ih => rw [List.map_cons, List.foldl_cons, List.foldl_cons, partItems_eq, ih]
+  have he : (ns.map encode).foldl (partItems src) [] =
+      (ns.foldl (Spec.partItems src) []).map item := h ns []
+  have any : isJoined ∘ encode = Spec.isJoined := funext isJoined_eq
+  simp only [concatenateStrings, Spec.concatenateStrings, List.any_map, any, he, foldItems_eq]
+  split
+  · simp only [encode, nodeList_eq, Node.ext]
+  · cases ns with
+    | nil => rfl
+    | cons x xs =>
+      cases xs with
+      | nil => rfl
+      | cons => simp only [List.map_cons, firstKind_eq, encode]
+
+theorem conversionCode_eq (src) (conv format : Option Spec.Node) (debug) :
+    conversionCode src (conv.map encode) (format.map encode) debug =
+      Spec.conversionCode src conv format debug := by
+  cases conv <;> cases format <;> simp only [conversionCode, Spec.conversionCode,
+    Option.map_some, Option.map_none, Node.start_eq]
+
+theorem debugEnd_eq (src toks close) (conv format : Option Spec.Node) :
+    debugEnd src toks close (conv.map encode) (format.map encode) =
+      Spec.debugEnd src toks close conv format := by
+  cases conv <;> cases format <;> simp only [debugEnd, Spec.debugEnd,
+    Option.map_some, Option.map_none, Node.start_eq] <;> rfl
+
+theorem fieldNode_eq (src toks sp v debug) (conv format : Option Spec.Node) (close) :
+    fieldNode src toks sp (encode v) debug (conv.map encode) (format.map encode) close =
+      encode (Spec.fieldNode src toks sp v debug conv format close) := by
+  cases debug <;> simp only [fieldNode, Spec.fieldNode, debugEnd_eq, conversionCode_eq,
+    Bool.false_eq_true, ↓reduceIte, encode, encodeList, nodeOpt_eq]
+  rfl
+
+theorem templatePartItems_eq (xs : List Spec.Item) (x : Spec.Node) :
+    templatePartItems (xs.map item) (encode x) = (Spec.templatePartItems xs x).map item := by
+  have h : nodeItem ∘ encode = item ∘ Spec.nodeItem := funext nodeItem_eq
+  fun_cases Spec.templatePartItems xs x
+  · isoBranch templatePartItems.eq_1 [NodeList.decode_encode, List.map_map, h]
+  · isoBranch templatePartItems.eq_2 [nodeItem_eq]
+
+theorem concatenateTemplates_eq (sp) (ns : List Spec.Node) :
+    concatenateTemplates sp (ns.map encode) = encode (Spec.concatenateTemplates sp ns) := by
+  have h (xs : List Spec.Node) (acc : List Spec.Item) :
+      (xs.map encode).foldl templatePartItems (acc.map item) =
+        (xs.foldl Spec.templatePartItems acc).map item := by
+    induction xs generalizing acc with
+    | nil => rfl
+    | cons x xs ih => rw [List.map_cons, List.foldl_cons, List.foldl_cons, templatePartItems_eq, ih]
+  have he : (ns.map encode).foldl templatePartItems [] =
+      (ns.foldl Spec.templatePartItems []).map item := h ns []
+  simp only [concatenateTemplates, Spec.concatenateTemplates, he, foldItems_eq, encode, nodeList_eq,
+    Node.ext]
+
+theorem textPieces_eq (src raw) (xs : List Spec.Node) (n) :
+    textPieces src raw (xs.map encode) n = Spec.textPieces src raw xs n := by
+  fun_induction Spec.textPieces src raw xs n
+  · isoBranch textPieces.eq_1 []
+  · isoBranch textPieces.eq_2 []
+  · isoBranch textPieces.eq_3 []
+
+theorem mapped_items_eq (xs : List Spec.Node) :
+    (xs.map encode).map nodeItem = (xs.map Spec.nodeItem).map item := by
+  have h : nodeItem ∘ encode = item ∘ Spec.nodeItem := funext nodeItem_eq
+  simp only [List.map_map, h]
+
+theorem fullFormatSpecAction_eq (src toks p sp x) :
+    fullFormatSpecAction src toks p sp (tree value x) =
+      value (Spec.fullFormatSpecAction src toks p sp x) := by
+  fun_cases Spec.fullFormatSpecAction src toks p sp x
+  · isoBranch fullFormatSpecAction.eq_1 [nodesOf_eq, textPieces_eq, ↓reduceIte]
+  · isoBranch fullFormatSpecAction.eq_1 [nodesOf_eq, joinedValues_eq, mapped_items_eq,
+      foldItems_eq, textPieces_eq, ↓reduceIte]
+  · isoBranch fullFormatSpecAction.eq_2 []
+
+theorem tstringFullFormatSpecAction_eq (src toks p sp x) :
+    tstringFullFormatSpecAction src toks p sp (tree value x) =
+      value (Spec.tstringFullFormatSpecAction src toks p sp x) := by
+  fun_cases Spec.tstringFullFormatSpecAction src toks p sp x
+  · isoBranch tstringFullFormatSpecAction.eq_1 [nodesOf_eq, textPieces_eq, ↓reduceIte]
+  · isoBranch tstringFullFormatSpecAction.eq_1 [nodesOf_eq, joinedValues_eq, mapped_items_eq,
+      foldItems_eq, textPieces_eq, ↓reduceIte]
+  · isoBranch tstringFullFormatSpecAction.eq_2 []
+
+theorem interpolationNode_eq (src toks sp v debug) (conv format : Option Spec.Node) (close) :
+    interpolationNode src toks sp (encode v) debug (conv.map encode) (format.map encode) close =
+      encode (Spec.interpolationNode src toks sp v debug conv format close) := by
+  cases debug <;> simp only [interpolationNode, Spec.interpolationNode, debugEnd_eq, conversionCode_eq,
+    Bool.false_eq_true, ↓reduceIte, encode, encodeList, nodeOpt_eq]
+  rfl

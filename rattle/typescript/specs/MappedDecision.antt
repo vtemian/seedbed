@@ -1,0 +1,77 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Prediction use Mapped, MappedKey, ContextName
+from Rattle.seedbed_typescript.specs.TokenDomain use read
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.MappedHeadDriver 0 use predict, key
+from Rattle.seedbed_typescript.specs.ArgumentsAt 0 use bit
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub scan : Parser → Token → Token
+scan p t = (ahead p t.end).0
+
+abbrev pub Key : Parser → Token → Bool → Type 0
+Key p t answer =
+    let u = scan p t in
+    (answer ≡ true) ↔ ts.Key p.generator p.in_async t.kind u.kind (scan p u).kind
+
+pub checked : {p : Parser} {t : Token} {answer : Bool} → MappedKey p t answer → Key p t answer
+checked {p} {t} d =
+    let cases : (t.kind ≡ 23) ⊎ ¬ (t.kind ≡ 23) = grind in
+    elim cases [
+      | inr n ↦ grind only (n, d.0 n)
+      | inl left ↦
+          let u = ahead p t.end in
+          let l = d.1 left in
+          let eq = (u.3 l.0 l.1 l.2).0 in
+          let valid = read l.2 in
+          let names : ContextName p l.0.kind ⊎ ¬ (ContextName p l.0.kind) = grind only (left) in
+          elim names [
+            | inr n ↦ grind only (n, valid, eq, l.3 n)
+            | inl h ↦
+                let v = l.4 h in
+                let end = ((ahead p l.0.end).3 v.0 v.1 v.2).0 in
+                grind only (left, eq, end, h, v.3)
+          ]
+    ]
+
+pub bracket : {p : Parser} {t : Token} {answer : Bool} → (MappedKey p t answer ↔ Key p t answer)
+bracket {p} {t} {answer} =
+    (checked {t = t}, λ d.
+        let v = key p t in
+        let same = bit {x = answer} {y = v.0} d (checked {t = t} v.1) in
+        rw same v.1)
+
+abbrev pub Selected : Parser → Type 0
+Selected p =
+    let a = scan p p.token in
+    let b = scan p a in
+    let c = scan p b in
+    ts.Mapped p.generator p.in_async a.kind b.kind c.kind (scan p c).kind
+
+abbrev pub Test : Parser → Bool → Type 0
+Test p answer = (answer ≡ true) ↔ Selected p
+
+pub forward : {p : Parser} {answer : Bool} → Mapped p answer → Test p answer
+forward {p} d =
+    let eq = ((ahead p p.token.end).3 d.0 d.1 d.2).0 in
+    let sign = (d.0.kind ≡ 40) ⊎ (d.0.kind ≡ 41) in
+    let cases : sign ⊎ (d.0.kind ≡ 148) ⊎ (¬ sign × ¬ (d.0.kind ≡ 148)) = grind in
+    elim cases [
+      | inl h ↦
+          let l = d.3.0 h in
+          let next = ((ahead p d.0.end).3 l.0 l.1 l.2).0 in
+          grind only (eq, h, next, l.3)
+      | inr (inl h) ↦
+          let l = d.3.1 h in
+          let next = ((ahead p d.0.end).3 l.0 l.1 l.2).0 in
+          grind only (eq, h, next, checked {t = l.0} l.3)
+      | inr (inr n) ↦ grind only (eq, n, checked {t = d.0} (d.3.2 n.0 n.1))
+    ]
+
+pub agreement : {p : Parser} {answer : Bool} → (Mapped p answer ↔ Test p answer)
+agreement {p} {answer} =
+    (forward, λ d.
+        let v = predict p in
+        let same = bit {x = answer} {y = v.0} d (forward v.1) in
+        rw same v.1)

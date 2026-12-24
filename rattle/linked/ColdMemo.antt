@@ -1,0 +1,145 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Proofs.Parser.Memoised use memoized-eq_def
+from ml.Proofs.Parser.SimpleStmt use simple_stmt_dispatch_eq
+from ml.SeedbedPython.FunsPart001 use remember
+from ml.SeedbedPython.FunsPart024 use memo_dispatch, memoized
+from ml.SeedbedPython.Types use Memoized, Memoized-simple_stmt-con as simple, Memo-unknown-con as unknown,
+    seedbed_python-parser-Memo-coded as memo_code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Cached as cache
+use Rattle.seedbed_python.specs.Growth as growth
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.Cached use Simple, select, resolve
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Rule, Depth, descend, down
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Dotted use empty
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.KeywordOrder use OneWord
+from Rattle.seedbed_python.specs.Memo use found, Reads, Writes, recorded, Initial, initial_reads_unknown
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.Remember use Remember
+from Rattle.seedbed_python.specs.SimpleKeyword use Raw, Covered
+from Rattle.seedbed_python.specs.Steps use Passed, attempt, chain
+from RattleGenerated.Prelude use Ok, Option, List, ◌⊎◌, inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev pub Cold : Parser → ℕ → Tag → Type 0
+Cold old i name = (e : rt.parser-Memo) → Reads old.memo i name e → e ≡ rt.Unknown
+
+pub initial : (old : Parser) (n i : ℕ) (name : Tag) → Initial n old.memo → Cold old i name
+initial old n i name start e = initial_reads_unknown n old.memo i name e start
+
+abbrev pub run : Rule
+run src s p d = memoized src s p d simple
+
+abbrev dispatch : Rule
+dispatch src s p d = memo_dispatch src s p d simple
+
+abbrev pub Dispatch : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Dispatch xs old new i d name r = name ≡ rt.parser-Memoized.SimpleStmt → Covered old i d →
+    Exact dispatch xs old new i d r × OneWord old new i d r
+
+pub cold_dispatch : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep) →
+    (name ≡ rt.parser-Memoized.SimpleStmt → Raw xs old new i d r) → Dispatch xs old new i d name r
+cold_dispatch xs old new i d name r h tag covered =
+    let raw = h tag covered in
+    ((λ src s p depth bytes same pos budget.
+        let a = raw.0 src s p depth bytes same pos budget in
+        (a.0, simple_stmt_dispatch_eq src s p depth ∙ a.1, a.2)), raw.1)
+
+abbrev pub Saved : Parser → Parser → ℕ → Tag → NativeStep → Option Hit → Type 0
+Saved mid new i name r v =
+    Remember mid new i name v r × (r ≡ Ok v) × Writes mid new i name (recorded v)
+
+abbrev pub Complete : cache.Call → List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Complete f xs old new i d name r = cache.Cached f xs old new i d name r × growth.Model f xs old new i d name r
+
+abbrev pub Lookup : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Lookup = Complete memoized
+
+abbrev pub Ready : Parser → ℕ → ℕ → Memoized → Type 0
+Ready old i d w = 0 < d → growth.Supported w ⊎
+    ((s : model.Parser) (p : Count) → old ≡ project.parser-Parser s → i ≡ count p → cache.Known s p w)
+
+pub caller : (f : Rule) (op : cache.Call) (w : Memoized) →
+    f ≡ descend (λ src s p d. op src s p d w) →
+    (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ n. Complete op xs old new i n (project.parser-Memoized w) r) →
+    Ready old i d w → Exact f xs old new i d r
+caller f op w eq xs old new i d r h ready =
+    subst (λ g. Exact g xs old new i d r) (sym eq)
+      (down (λ src s p d. op src s p d w) xs old new i d r
+        (λ n. (0 < d) × Complete op xs old new i n (project.parser-Memoized w) r)
+        (h.0, λ pos. let a = h.1 pos in (a.0, a.1, (pos, a.2)))
+        (λ n a src s p depth bytes same pos budget. elim (ready a.0) [
+          | inl ok ↦ a.1.1 src s p depth w ok bytes same pos budget refl
+          | inr saved ↦ a.1.0 src s p depth w bytes same pos budget refl (saved s p same pos)
+        ]))
+
+abbrev Resolve : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Memoized → Type 0
+Resolve xs old new i d name r w = Simple xs old new i d name r →
+    Exact (λ src s p b. memoized src s p b w) xs old new i d r
+
+pub resolve_call : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e → (w : Memoized) → name ≡ project.parser-Memoized w →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) ×
+      Exact (λ src s p b. memo_dispatch src s p b w) xs old mid i d v ×
+      Passed (Saved mid new i name r) r new mid v) → Resolve xs old new i d name r w
+resolve_call xs old new i d name r e read w tag h =
+    resolve memoized w xs old new i d name r e tag read (λ fresh src s p depth bytes same pos budget.
+        let a = h fresh in
+        let item = read s p w same pos tag in
+        let init = item.1 ∙ ap (returned ⦃cα = memo_code⦄) (empty item.0 (sym item.2 ∙ fresh)) in
+        let op = memo_dispatch src s p depth w in
+        let start = memoized-eq_def src s p depth w ∙ advance memo_code (state_code step_code) _
+            unknown (select s (attempt match_code match_code (λ v t. remember t p w v) op)) init in
+        let child = a.2 src s p depth bytes same pos budget in
+        let done = chain match_code match_code (λ v t. remember t p w v) hit hit a.0 new r
+            (Saved a.0 new i name r) op a.1 child a.3 (λ v t state saved. saved.0 t p w v state pos tag refl) in
+        (done.0, start ∙ done.1, done.2))
+
+pub lookup_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e →
+    ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × growth.Dispatch xs old mid i d name v ×
+      Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
+lookup_model xs old new i d name r e read answer h =
+    let saved = cache.simple xs old new i d name r e read answer in
+    (saved, λ src s p b w ok bytes same pos budget tag.
+        resolve_call xs old new i d name r e read w tag (λ fresh.
+            let a = h fresh in (a.0, a.1, (λ t u q k x y z j. a.2 t u q k w ok x y z j tag), a.3))
+            saved src s p b bytes same pos budget)
+
+abbrev pub Effect : Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Effect old new i d name r = (mid : Parser) × (v : NativeStep) × OneWord old mid i d v ×
+    Passed (Saved mid new i name r) r new mid v
+
+abbrev pub Fresh : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Fresh xs old new i d name r = name ≡ rt.parser-Memoized.SimpleStmt → Covered old i d →
+    (Simple xs old new i d name r → Exact run xs old new i d r) × (Cold old i name → Effect old new i d name r) ×
+    ((new ≡ old) ⊎ Effect old new i d name r)
+
+pub cold_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e → Reads old.memo i name e →
+    ((e ≡ rt.Unknown) ⊎ (new ≡ old)) →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+      Passed (Saved mid new i name r) r new mid v) → Fresh xs old new i d name r
+cold_model xs old new i d name r e read observed cached h tag covered =
+    let act : e ≡ rt.Unknown → Effect old new i d name r = λ fresh.
+        let a = h fresh in (a.0, a.1, (a.2 tag covered).1, a.3) in
+    (resolve_call xs old new i d name r e read simple tag (λ fresh.
+        let a = h fresh in (a.0, a.1, (a.2 tag covered).0, a.3)),
+     (λ cold. act (cold e observed)), elim cached [
+       | inl fresh ↦ inr (act fresh)
+       | inr same ↦ inl same
+     ])
