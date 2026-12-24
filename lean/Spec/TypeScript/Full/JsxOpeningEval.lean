@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.CallEval
 import Spec.TypeScript.Full.Rules.JsxOpening
 
@@ -7,16 +9,16 @@ open Initial
 
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat} {tr : Derivation}
 
-theorem jsxStart_hit {r : Rule} {kind : TokenKind} {t : Token}
-    (hit : eval (owner := r) src call ctx pos (jsxStart kind) = .hit t stop tr) :
-    scan src pos ctx.flags.jsxEntry.goal ctx.mode = .ok t ∧ t.kind = kind ∧
+theorem jsxStart_hit {src : Read.Input} {r : Rule} {kind : TokenKind} {t : Token}
+    (hit : Doc.eval (owner := r) src.entry src.bytes call ctx pos (jsxStart kind) = .hit t stop tr) :
+    Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos ctx.flags.jsxEntry.goal = .ok t ∧ t.kind = kind ∧
       stop = t.span.stop ∧ tr = { tokens := [t] } := by
-  rw [eval_jsxStart, eval] at hit
+  rw [eval_jsxStart, Doc.eval] at hit
   split at hit <;> grind
 
-theorem jsxOpeningHead_hit {l : Token} {name attrs : Node} {types : Option Delimited}
-    (hit : eval src call ctx pos jsxOpeningHead = .hit (l, name, types, attrs) stop tr) :
-    scan src pos ctx.flags.jsxEntry.goal ctx.mode = .ok l ∧ l.kind = .less ∧
+theorem jsxOpeningHead_hit {src : Read.Input} {l : Token} {name attrs : Node} {types : Option Delimited}
+    (hit : Doc.eval src.entry src.bytes call ctx pos jsxOpeningHead = .hit (l, name, types, attrs) stop tr) :
+    Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos ctx.flags.jsxEntry.goal = .ok l ∧ l.kind = .less ∧
     ∃ q u tn tt ta, call .jsx_tag_name ctx l.span.stop = .hit name q tn ∧
       (match types with
        | none => u = q ∧ tt = {}
@@ -24,71 +26,71 @@ theorem jsxOpeningHead_hit {l : Token} {name attrs : Node} {types : Option Delim
       call .jsx_attributes ctx u = .hit attrs stop ta ∧
       tr = ⟨l :: (tn.tokens ++ tt.tokens ++ ta.tokens),
         ⟨.jsx_opening_element, "head", pos, stop⟩ :: (tn.marks ++ tt.marks ++ ta.marks)⟩ := by
-  obtain ⟨_, _, h, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨_, _, _, hl, rest, rfl⟩ := eval_seq_hit.mp h
+  obtain ⟨_, _, h, rfl⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨_, _, _, hl, rest, rfl⟩ := Doc.eval_seq_hit.mp h
   obtain ⟨hs, hk, rfl, rfl⟩ := jsxStart_hit hl
-  obtain ⟨q, tn, _, hn, tail, rfl⟩ := eval_seq_hit.mp rest
-  obtain ⟨u, tt, ta, ht, ha, rfl⟩ := eval_seq_hit.mp tail
+  obtain ⟨q, tn, _, hn, tail, rfl⟩ := Doc.eval_seq_hit.mp rest
+  obtain ⟨u, tt, ta, ht, ha, rfl⟩ := Doc.eval_seq_hit.mp tail
   refine ⟨hs, hk, q, u, tn, tt, ta, hn, ?_, ha, by simp [Derivation.append]⟩
   cases types with
-  | none => exact (eval_opt_none.mp ht).2
+  | none => exact (Doc.eval_opt_none.mp ht).2
   | some args =>
-    obtain ⟨⟨_, _⟩, hp, rfl⟩ := eval_map_hit.mp (eval_opt_some.mp ht)
-    obtain ⟨p, front, _, look, parsed, rfl⟩ := eval_seq_hit.mp hp
+    obtain ⟨⟨_, _⟩, hp, rfl⟩ := Doc.eval_map_hit.mp (Doc.eval_opt_some.mp ht)
+    obtain ⟨p, front, _, look, parsed, rfl⟩ := Doc.eval_seq_hit.mp hp
     obtain ⟨rfl, rfl⟩ : p = q ∧ front = {} := by
-      rw [nextKind, eval, eval] at look
+      rw [nextKind, Doc.eval, Doc.eval] at look
       split at look <;> grind
     exact parsed
 
-theorem jsxGreater_hit {r : Rule} {t : Token}
-    (hit : eval (owner := r) src call ctx pos (.tok .jsxTag .greater) = .hit t stop tr) :
-    scan src pos .jsxTag ctx.mode = .ok t ∧ t.kind = .greater ∧ stop = t.span.stop ∧
+theorem jsxGreater_hit {src : Read.Input} {r : Rule} {t : Token}
+    (hit : Doc.eval (owner := r) src.entry src.bytes call ctx pos (.tok .jsxTag .greater) = .hit t stop tr) :
+    Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .jsxTag = .ok t ∧ t.kind = .greater ∧ stop = t.span.stop ∧
       tr = { tokens := [t] } := by
-  rw [eval] at hit
+  rw [Doc.eval] at hit
   split at hit <;> grind
 
-theorem jsxRight_hit {r : Rule} {t : Token}
-    (hit : eval (owner := r) src call ctx pos jsxRight = .hit t stop tr) :
-    scan src pos .jsxTag ctx.mode = .ok t ∧ t.kind = .greater ∧ stop = t.span.stop ∧
+theorem jsxRight_hit {src : Read.Input} {r : Rule} {t : Token}
+    (hit : Doc.eval (owner := r) src.entry src.bytes call ctx pos jsxRight = .hit t stop tr) :
+    Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .jsxTag = .ok t ∧ t.kind = .greater ∧ stop = t.span.stop ∧
       tr = { tokens := [t] } := by
-  obtain ⟨⟨_, _⟩, h, rfl⟩ := eval_map_hit.mp hit
-  obtain ⟨_, _, _, hv, ht, rfl⟩ := eval_seq_hit.mp h
-  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp (eval_validate_hit.mp hv).1
+  obtain ⟨⟨_, _⟩, h, rfl⟩ := Doc.eval_map_hit.mp hit
+  obtain ⟨_, _, _, hv, ht, rfl⟩ := Doc.eval_seq_hit.mp h
+  obtain ⟨_, rfl, rfl⟩ := Doc.peek_hit_iff.mp (Doc.eval_validate_hit.mp hv).1
   exact jsxGreater_hit ht
 
-theorem jsxOpeningEnd_hit {selfClosing : Bool} {r : Token}
-    (hit : eval src call ctx pos jsxOpeningEnd = .hit (selfClosing, r) stop tr) :
+theorem jsxOpeningEnd_hit {src : Read.Input} {selfClosing : Bool} {r : Token}
+    (hit : Doc.eval src.entry src.bytes call ctx pos jsxOpeningEnd = .hit (selfClosing, r) stop tr) :
     stop = r.span.stop ∧ r.kind = .greater ∧
-      if selfClosing then ∃ slash, scan src pos .normal ctx.mode = .ok slash ∧ slash.kind = .slash ∧
-        scan src slash.span.stop .jsxTag ctx.mode = .ok r ∧ tr.tokens = [slash, r]
-      else scan src pos .jsxTag ctx.mode = .ok r ∧ tr.tokens = [r] := by
-  rw [jsxOpeningEnd, eval] at hit
+      if selfClosing then ∃ slash, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok slash ∧ slash.kind = .slash ∧
+        Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes slash.span.stop .jsxTag = .ok r ∧ tr.tokens = [slash, r]
+      else Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .jsxTag = .ok r ∧ tr.tokens = [r] := by
+  rw [jsxOpeningEnd, Doc.eval] at hit
   split at hit
-  · obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-    obtain ⟨⟨slash, last⟩, hp, eq⟩ := eval_map_hit.mp hm
+  · obtain ⟨_, _, hm, rfl⟩ := Doc.eval_tag_hit.mp hit
+    obtain ⟨⟨slash, last⟩, hp, eq⟩ := Doc.eval_map_hit.mp hm
     cases eq
-    obtain ⟨_, _, _, hs, hr, rfl⟩ := eval_seq_hit.mp hp
+    obtain ⟨_, _, _, hs, hr, rfl⟩ := Doc.eval_seq_hit.mp hp
     obtain ⟨first, hk, rfl, rfl⟩ := requiredRight_hit hs
     obtain ⟨second, hg, rfl, rfl⟩ := jsxRight_hit hr
     exact ⟨rfl, hg, slash, first, hk, second, rfl⟩
-  · obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-    obtain ⟨_, hr, eq⟩ := eval_map_hit.mp hm
+  · obtain ⟨_, _, hm, rfl⟩ := Doc.eval_tag_hit.mp hit
+    obtain ⟨_, hr, eq⟩ := Doc.eval_map_hit.mp hm
     cases eq
     obtain ⟨hs, hk, rfl, rfl⟩ := jsxGreater_hit hr
     exact ⟨rfl, hk, hs, rfl⟩
 
-theorem jsxOpeningElement_hit {n : Node}
-    (hit : eval src call ctx pos jsxOpeningElement = .hit n stop tr) :
+theorem jsxOpeningElement_hit {src : Read.Input} {n : Node}
+    (hit : Doc.eval src.entry src.bytes call ctx pos jsxOpeningElement = .hit n stop tr) :
     ∃ l name types attrs q front selfClosing r last,
-      eval src call ctx pos jsxOpeningHead = .hit (l, name, types, attrs) q front ∧
-      eval src call ctx q jsxOpeningEnd = .hit (selfClosing, r) stop last ∧
+      Doc.eval src.entry src.bytes call ctx pos jsxOpeningHead = .hit (l, name, types, attrs) q front ∧
+      Doc.eval src.entry src.bytes call ctx q jsxOpeningEnd = .hit (selfClosing, r) stop last ∧
       stop = r.span.stop ∧ n.span = ⟨l.span.start, stop⟩ ∧
       n.kind = (if selfClosing then .jsxSelfClosingElement else .jsxOpeningElement) ∧
       n.children = name :: ((types.map Delimited.items).toList.flatMap Items.values ++ [attrs]) ∧
       tr = front.append last := by
-  obtain ⟨⟨⟨l, name, types, attrs⟩, sc, r⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hit
-  obtain ⟨q, front, last, hh, he, rfl⟩ := eval_seq_hit.mp hp
-  have hr := eval_cut_hit.mp he
+  obtain ⟨⟨⟨l, name, types, attrs⟩, sc, r⟩, hp, rfl⟩ := Doc.eval_mapWithContext_hit.mp hit
+  obtain ⟨q, front, last, hh, he, rfl⟩ := Doc.eval_seq_hit.mp hp
+  have hr := Doc.eval_cut_hit.mp he
   obtain ⟨rfl, _⟩ := jsxOpeningEnd_hit hr
   refine ⟨l, name, types, attrs, q, front, sc, r, last, hh, hr, rfl, ?_⟩
   cases sc <;> exact ⟨rfl, rfl, rfl, rfl⟩

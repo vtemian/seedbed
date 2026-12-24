@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.CallEval
 import Spec.TypeScript.ScopedSeq
 
@@ -22,26 +24,26 @@ theorem jsxPairIssue_valid (valid : jsxPairIssue src ctx head ending = none) :
     · cases e : ctx.flags.jsxEntry <;> simp [jsxPairIssue, h, e] at valid
       split at valid <;> contradiction
 
-theorem jsxElement_hit (hit : eval src call ctx pos jsxElement = .hit value stop tr) :
+theorem jsxElement_hit {src : Read.Input} (hit : Doc.eval src.entry src.bytes call ctx pos jsxElement = .hit value stop tr) :
     ∃ opening q first tail rest,
       call .jsx_opening_element ctx pos = .hit opening q first ∧
-      eval src call (ctx.enter (jsxChildScope (src, opening))) q jsxElementTail = .hit tail stop rest ∧
+      Doc.eval src.entry src.bytes call (ctx.enter (jsxChildScope (src, opening))) q jsxElementTail = .hit tail stop rest ∧
       (tail = none ∨ ∃ children closing, tail = some (children, some closing) ∧
         jsxNamesMatch src opening.jsxName closing.jsxName = true) ∧
       value = Node.jsxPair ctx opening tail ∧
       tr = { first.append rest with
         marks := ⟨.jsx_element, "tag", pos, stop⟩ :: (first.marks ++ rest.marks) } := by
-  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨⟨bytes, opening⟩, tail⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hm
-  obtain ⟨hs, valid⟩ := eval_validate_hit.mp hp
-  obtain ⟨q, _, rest, h, ending, rfl⟩ := eval_scopedSeq_hit.mp hs
-  obtain ⟨_, _, first, read, ho, rfl⟩ := eval_seq_hit.mp h
-  rw [eval_source] at read
+  obtain ⟨_, _, hm, rfl⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨⟨bytes, opening⟩, tail⟩, hp, rfl⟩ := Doc.eval_mapWithContext_hit.mp hm
+  obtain ⟨hs, valid⟩ := Doc.eval_validate_hit.mp hp
+  obtain ⟨q, _, rest, h, ending, rfl⟩ := Doc.eval_scopedSeq_hit.mp hs
+  obtain ⟨_, _, first, read, ho, rfl⟩ := Doc.eval_seq_hit.mp h
+  rw [Doc.eval_source] at read
   cases read
   exact ⟨opening, q, first, tail, rest, ho, ending, jsxPairIssue_valid valid, rfl,
     by simp [Derivation.append]⟩
 
-theorem jsxFragment_hit (hit : eval src call ctx pos jsxFragment = .hit value stop tr) :
+theorem jsxFragment_hit {src : Read.Input} (hit : Doc.eval src.entry src.bytes call ctx pos jsxFragment = .hit value stop tr) :
     ∃ opening children closing p q first inner last,
       call .jsx_opening_fragment ctx pos = .hit opening p first ∧
       call .jsx_children (ctx.enter (.jsx (.child []))) p = .hit children q inner ∧
@@ -49,18 +51,18 @@ theorem jsxFragment_hit (hit : eval src call ctx pos jsxFragment = .hit value st
       value = Node.inContext ctx ⟨opening.span.start, closing.span.stop⟩ .jsxFragment
         (.child opening (.many children (.child closing .nil))) ∧
       value.children = opening :: (children.values ++ [closing]) := by
-  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨_, opening, items, ending⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hm
-  obtain ⟨hs, valid⟩ := eval_validate_hit.mp hp
-  obtain ⟨_, _, _, here, pair, rfl⟩ := eval_seq_hit.mp hs
-  rw [eval_here] at here
+  obtain ⟨_, _, hm, rfl⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨_, opening, items, ending⟩, hp, rfl⟩ := Doc.eval_mapWithContext_hit.mp hm
+  obtain ⟨hs, valid⟩ := Doc.eval_validate_hit.mp hp
+  obtain ⟨_, _, _, here, pair, rfl⟩ := Doc.eval_seq_hit.mp hs
+  rw [Doc.eval_here] at here
   cases here
-  obtain ⟨p, first, _, ho, tail, rfl⟩ := eval_seq_hit.mp pair
-  obtain ⟨q, inner, last, hi, he, rfl⟩ := eval_seq_hit.mp tail
+  obtain ⟨p, first, _, ho, tail, rfl⟩ := Doc.eval_seq_hit.mp pair
+  obtain ⟨q, inner, last, hi, he, rfl⟩ := Doc.eval_seq_hit.mp tail
   cases ending with
   | none => simp at valid
   | some closing =>
-    exact ⟨opening, items, closing, p, q, first, inner, last, ho, hi, eval_opt_some.mp he,
+    exact ⟨opening, items, closing, p, q, first, inner, last, ho, hi, Doc.eval_opt_some.mp he,
       rfl, by simp [Node.inContext, Node.children, Fields.children]⟩
 
 end Spec.TypeScript.Full
