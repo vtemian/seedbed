@@ -6,11 +6,11 @@ namespace seedbed_typescript.parser.driver.jsdoc
 
 open Spec.TypeScript
 
-private theorem parens_spec (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+private theorem parens_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
-    parens src mode pos ⦃ r => r = Full.jsdocParens (specSource src) ctx pos.val ⦄ := by
+    parens src mode pos ⦃ r => r = Full.jsdocParens src.spec ctx pos.val ⦄ := by
   unfold parens Full.jsdocParens
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -22,9 +22,9 @@ private theorem parens_spec (src : Slice U8) (mode : token.Mode) (ctx : Initial.
       show specTokenKind .LeftParen = .leftParen by rfl]
     cases x.kind <;> rfl
 
-private theorem reference_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem reference_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token) (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (hs : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken kw)) :
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken kw)) :
     reference s (full.project ctx) kw ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (.hit (Full.Node.jsdocReference ctx (specSpan kw.span)) kw.span.stop.val
         ⟨[specToken kw], [⟨.jsdoc_function_type, "reference", q.pos.val, kw.span.stop.val⟩]⟩))
@@ -36,10 +36,10 @@ private theorem reference_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
   let t := { s with log }
   let node : full.Node := ⟨kw.span, full.project ctx, .JsDocFunctionReference⟩
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val) node =
+  have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val) node =
       some (Full.Node.jsdocReference ctx (specSpan kw.span)) := by
     have bounds : node.span.start.val ≤ node.span.stop.val ∧
-        node.span.stop.val ≤ (specSource src).length := primary.scanned_bounds (x := kw) hs
+        node.span.stop.val ≤ src.spec.bytes.length := reader.scanned_bounds (x := kw) hs
     rw [full.decodeNode, ite_eq_left bounds]
     rfl
   have ext : full.Extends s t := full.Extends.append_log hv ht
@@ -50,23 +50,23 @@ private theorem reference_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   refine ⟨ext.trans more, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
   simp [same, t, ht]
 
-private theorem call_parameters (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem call_parameters (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [kw])
-    (hs : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken kw)) :
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken kw)) :
     Delivers src (q.depth.val + 1) (nodePost src s
-      (Full.jsdocSignatureReply (specSource src) ctx q.pos.val (specToken kw)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)))
+      (Full.jsdocSignatureReply src.spec ctx q.pos.val (specToken kw)
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)))
       (.Call (.Delimited .JsdocParameters) { q with pos := kw.span.stop }
         (.Types (.DocSignature ⟨q, s.log.live, kw.span⟩))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t { q with pos := kw.span.stop } (.Delimited .JsdocParameters) ctx rfl
       (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .jsdoc_parameters ctx kw.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -86,23 +86,23 @@ private theorem call_parameters (src : Slice U8) (s t : full.Parser) (q : full.R
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨ps, _, body, hit, ⟨span, items, rfl, rel⟩, tokens⟩ := reply
-    have bounds := primary.scanned_bounds (x := kw) hs
-    have progress := Full.incremental_progress (r := .jsdoc_parameters) rfl bounds.2 hit
+    have bounds := reader.scanned_bounds (x := kw) hs
+    have progress := Full.Read.incremental_progress (r := .jsdoc_parameters) rfl bounds.2 hit
     have ready : Returning src s u ⟨q, s.log.live, kw.span⟩ ctx kw items ps body span.stop :=
       ⟨hm.trans (congrArg specMode grow.1.symm), hc, rfl, h, h32, ih, rfl, grow, rel.inner,
         bounds.1.trans (rel.cursor ▸ progress.1.le), rel.bound, by simp [tokens, ht]⟩
     rw [hit, rel.cursor]
     exact result_spec ready
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .jsdoc_function_type ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_jsdoc_function_type _ rfl, Full.jsdocFunctionReply]
   unfold start
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]

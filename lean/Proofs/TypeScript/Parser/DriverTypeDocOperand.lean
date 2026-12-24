@@ -12,22 +12,22 @@ open type_operator (Prefix child)
 def header (s : full.Parser) (q : full.Request) (x : token.Token) (nullable : Bool) : Head :=
   ⟨child q x, x.span.start, s.log.live, nullable⟩
 
-abbrev read (src : Slice U8) (q : full.Request) (ctx : Initial.Context) (x : token.Token)
+abbrev read (src : reader.Input) (q : full.Request) (ctx : Initial.Context) (x : token.Token)
     (k : rule.NodeRule) :=
-  nodeRun (specSource src) q.depth.val k ctx x.span.stop.val
+  nodeRun src.spec q.depth.val k ctx x.span.stop.val
 
-abbrev answer (src : Slice U8) (s : full.Parser) (q : full.Request)
+abbrev answer (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (x : token.Token) (nullable : Bool) (v : Initial.Reply Full.Node) :=
   cursorPost src q.pos.val s (Full.docFinish ctx q.pos.val nullable (specToken x) v)
 
-variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {x : token.Token}
 
 private theorem published (a : Prefix src s t q ctx x) (nullable : Bool)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node)
-    (more : full.Extends t u) (rel : full.NodeRel (specSource src) u item value item.span.stop.val)
+    (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
     (advance : x.span.stop.val ≤ item.span.stop.val) :
-    finish u (header s q x nullable) item ⦃ next out => Published (specSource src) u
+    finish u (header s q x nullable) item ⦃ next out => Published src.spec u
       (Full.Node.jsdocPrefix ctx nullable x.span.start.val value) item.span.stop.val next out ⦄ := by
   let kind := if nullable then full.Kind.JsDocNullableType item.id false
     else .JsDocNonNullableType item.id false
@@ -36,10 +36,10 @@ private theorem published (a : Prefix src s t q ctx x) (nullable : Bool)
   have limits := rel.2.2.bounds
   rw [rel.2.1] at limits
   have bounds : node.span.start.val ≤ node.span.stop.val ∧
-      node.span.stop.val ≤ (specSource src).length := ⟨a.bounds.1.trans advance, limits.2⟩
+      node.span.stop.val ≤ src.spec.bytes.length := ⟨a.bounds.1.trans advance, limits.2⟩
   have means := rel.2.2
   unfold full.Means at means
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val) node =
+  have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val) node =
       some value' := by
     rw [full.decodeNode, ite_eq_left bounds]
     simp only [node, kind, value', Full.Node.jsdocPrefix, a.context, rel.2.1]
@@ -56,9 +56,9 @@ private theorem published (a : Prefix src s t q ctx x) (nullable : Bool)
 private theorem finish_at_spec (a : Prefix src s t q ctx x) (nullable : Bool)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node) (cursor : Usize)
     (tr : Initial.Derivation)
-    (more : full.Extends t u) (rel : full.NodeRel (specSource src) u item value item.span.stop.val)
+    (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
     (advance : x.span.stop.val ≤ item.span.stop.val)
-    (gap : item.span.stop.val ≤ cursor.val) (limit : cursor.val ≤ (specSource src).length)
+    (gap : item.span.stop.val ≤ cursor.val) (limit : cursor.val ≤ src.spec.bytes.length)
     (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     finish_at u (header s q x nullable) item cursor ⦃ next out => Delivers src (q.depth.val + 1)
       (answer src s q ctx x nullable (.hit value cursor.val tr)) next out ⦄ := by
@@ -81,7 +81,7 @@ private theorem finish_at_spec (a : Prefix src s t q ctx x) (nullable : Bool)
 
 private theorem finish_spec (a : Prefix src s t q ctx x) (nullable : Bool)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node) (tr : Initial.Derivation)
-    (more : full.Extends t u) (rel : full.NodeRel (specSource src) u item value item.span.stop.val)
+    (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
     (advance : x.span.stop.val ≤ item.span.stop.val)
     (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     finish u (header s q x nullable) item ⦃ next out => Delivers src (q.depth.val + 1)
@@ -98,7 +98,7 @@ theorem missing_spec (a : Prefix src s t q ctx x) (nullable : Bool) :
       (answer src s q ctx x nullable
         (.hit (Full.Node.missingType ctx x.span.stop.val) x.span.stop.val {})) next out ⦄ := by
   unfold missing
-  apply WP.spec_bind (annotation.missing_spec (specSource src) t (child q x)
+  apply WP.spec_bind (annotation.missing_spec src.spec t (child q x)
     ctx a.context a.ext.2.1 a.wide a.bounds.2)
   rintro ⟨result, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
   · erw [WP.spec_ok]
@@ -123,7 +123,7 @@ private theorem call_spec (a : Prefix src s t q ctx x) (nullable : Bool)
   apply Delivers.call (Nat.lt_succ_self _)
     (a.children.cursorNode k plain a.mode (q := child q x) a.context a.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) x.span.stop.val) t r u (read src q ctx x k) at post
+  change dispatch.StagePost (dispatch.CursorValue src.spec x.span.stop.val) t r u (read src q ctx x k) at post
   obtain ⟨more, reply⟩ := post
   have grow := a.ext.trans more
   rw [resume, resume_type]

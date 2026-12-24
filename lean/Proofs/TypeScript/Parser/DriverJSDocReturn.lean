@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.jsdoc
 
 open Spec.TypeScript
 
-structure Returning (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
+structure Returning (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (kw : token.Token) (items : full.Items) (ps : Full.Delimited)
     (body : Initial.Derivation) (pos : Usize) : Prop where
   mode : ctx.mode = specMode t.mode
@@ -20,21 +20,21 @@ structure Returning (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : In
   children : Children src lead.q.depth.val
   saved : lead.saved = s.log.live
   ext : full.Extends s t
-  inner : full.ItemsRel (specSource src) t items ps.items items.span.stop.val
+  inner : full.ItemsRel src.spec t items ps.items items.span.stop.val
   lo : kw.span.start.val ≤ pos.val
-  hi : pos.val ≤ (specSource src).length
+  hi : pos.val ≤ src.spec.bytes.length
   tokens : t.log.tokens.map specToken =
     s.log.tokens.map specToken ++ (specToken kw :: body.tokens)
 
-variable {src : Slice U8} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {kw : token.Token} {items : full.Items} {ps : Full.Delimited}
   {body : Initial.Derivation} {pos : Usize}
 
 private theorem finish_spec (h : Returning src s t lead ctx kw items ps body pos)
     (u : full.Parser) (stop : Usize) (id : Option full.NodeId) (value : Option Full.Node)
     (rest : Initial.Derivation) (more : full.Extends t u)
-    (rel : full.resolveOptional (full.decode (specSource src) u.nodes.val) id = some value)
-    (lo : pos.val ≤ stop.val) (hi : stop.val ≤ (specSource src).length)
+    (rel : full.resolveOptional (full.decode src.spec u.nodes.val) id = some value)
+    (lo : pos.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
     (ht : u.log.tokens.map specToken = t.log.tokens.map specToken ++ rest.tokens) :
     finish u lead items stop id ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (.hit (Full.Node.jsdocSignature ctx ⟨kw.span.start.val, stop.val⟩ ps.items value)
@@ -43,10 +43,10 @@ private theorem finish_spec (h : Returning src s t lead ctx kw items ps body pos
             (body.marks ++ rest.marks)⟩)) next out ⦄ := by
   let node : full.Node := ⟨⟨lead.keyword.start, stop⟩, lead.q.context, .JsDocFunctionType items id⟩
   let sig := Full.Node.jsdocSignature ctx ⟨kw.span.start.val, stop.val⟩ ps.items value
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+  have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
       node = some sig := by
     have bounds : node.span.start.val ≤ node.span.stop.val ∧
-        node.span.stop.val ≤ (specSource src).length := by
+        node.span.stop.val ≤ src.spec.bytes.length := by
       simp only [node, h.keyword]
       exact ⟨h.lo.trans lo, hi⟩
     rw [full.decodeNode, ite_eq_left bounds]
@@ -73,7 +73,7 @@ private theorem missing_spec (h : Returning src s t lead ctx kw items ps body po
 private theorem call_return (h : Returning src s t lead ctx kw items ps body pos) :
     Delivers src (lead.q.depth.val + 1) (nodePost src s
       (Full.jsdocReturn ctx lead.q.pos.val (specToken kw) ps pos.val body
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
           .signature_return ctx pos.val)))
       (.Call (.Node .SignatureReturn) { lead.q with pos }
         (.Types (.DocResult lead items pos))) t := by
@@ -81,8 +81,8 @@ private theorem call_return (h : Returning src s t lead ctx kw items ps body pos
     (h.children.cursorNode (q := { lead.q with pos }) (ctx := ctx) .SignatureReturn rfl
       h.mode h.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
       .signature_return ctx pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
@@ -102,11 +102,11 @@ private theorem call_return (h : Returning src s t lead ctx kw items ps body pos
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .signature_return) rfl h.hi hit
+    have progress := Full.Read.incremental_progress (r := .signature_return) rfl h.hi hit
     obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel progress.1.le
     rw [hit, read.end_eq]
     simp only [resume, resume_type, after_result, unpacked, Std.bind_ok]
-    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    have resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.node.id) = some (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, read.node_rel.2.2, rfl⟩
     exact finish_spec h u item.stop (some item.node.id) (some v) tr more resolved
@@ -115,11 +115,11 @@ private theorem call_return (h : Returning src s t lead ctx kw items ps body pos
 theorem result_spec (h : Returning src s t lead ctx kw items ps body pos) :
     result src t lead items pos ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Full.jsdocReturn ctx lead.q.pos.val (specToken kw) ps pos.val body
-        (Full.returnAfterReply (specSource src) ctx pos.val .colon
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
+        (Full.returnAfterReply src.spec ctx pos.val .colon
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
             .signature_return ctx pos.val)))) next out ⦄ := by
   unfold result Full.returnAfterReply
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]

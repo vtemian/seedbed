@@ -12,21 +12,21 @@ private def opening (s : full.Parser) (q : full.Request) (left : token.Token) : 
   ⟨s.log.live, left.span.start, q.depth, q.context,
     ⟨⟨left.span.stop, left.span.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
 
-private def after (src : Slice U8) (q : full.Request) (ctx : Initial.Context)
+private def after (src : reader.Input) (q : full.Request) (ctx : Initial.Context)
     (left : token.Token) (why : Initial.Failure) :=
   Initial.markReply .jsdoc_parameters "list" q.pos.val
     (Initial.prependReply {tokens := [specToken left]}
-      (Full.jsdocListAfter (specSource src) ctx (specToken left) why))
+      (Full.jsdocListAfter src.spec ctx (specToken left) why))
 
-private theorem close_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem close_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [left])
-    (hl : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken left)) :
+    (hl : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken left)) :
     close src t (opening s q left) ⦃ next u => Delivers src (q.depth.val + 1)
-      (relatedPost (dispatch.DelimitedValue (specSource src)) s
+      (relatedPost (dispatch.DelimitedValue src.spec) s
         (after src q ctx left .miss)) next u ⦄ := by
-  have bounds := primary.scanned_bounds (x := left) hl
+  have bounds := reader.scanned_bounds (x := left) hl
   simp only [close, opening, hc, after, Full.jsdocListAfter, Full.jsdocListClose,
     show (full.project ctx).type_probe = ctx.flags.typeProbe by rfl,
     show (specToken left).span.stop = left.span.stop.val by rfl]
@@ -49,19 +49,19 @@ private theorem close_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
     rw [hit]
     simp only [endEq]
     erw [WP.spec_ok]
-    have ready := list.Head.Valid.initial (specSource src) u s.log.live left.span.start q.depth
+    have ready := list.Head.Valid.initial src.spec u s.log.live left.span.start q.depth
       q.context left.span.stop bounds.1 bounds.2
     apply Delivers.done
     refine ⟨grow, _, _, _, rfl, ⟨_, _, rfl, rfl, rfl, bounds.1, le, bound, ready.rel⟩, ?_⟩
     simp [seen, ht, Initial.Derivation.append]
 
-private theorem call_item (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem call_item (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [left])
-    (hl : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken left)) :
-    Delivers src (q.depth.val + 1) (relatedPost (dispatch.DelimitedValue (specSource src)) s
-      (after src q ctx left (Full.jsdocListIssue (specSource src) ctx q.depth.val left.span.stop.val)))
+    (hl : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken left)) :
+    Delivers src (q.depth.val + 1) (relatedPost (dispatch.DelimitedValue src.spec) s
+      (after src q ctx left (Full.jsdocListIssue src.spec ctx q.depth.val left.span.stop.val)))
       (.Call (.Node .JsdocParameter) ⟨left.span.stop, q.depth,
         { q.context with yield_context := false, await_context := false }⟩
         (.Types (.DocList (opening s q left)))) t := by
@@ -75,8 +75,8 @@ private theorem call_item (src : Slice U8) (s t : full.Parser) (q : full.Request
     (ih t child (.Node .JsdocParameter) (ctx.enter .type) rfl
       (hm.trans (congrArg specMode ext.1.symm)) hctx ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (NodeValue src.spec) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .jsdoc_parameter (ctx.enter .type) left.span.stop.val) at post
   rw [Full.incremental_jsdoc_parameter_unavailable rfl rfl] at post
   obtain ⟨more, reply⟩ := post
@@ -105,16 +105,16 @@ private theorem call_item (src : Slice U8) (s t : full.Parser) (q : full.Request
       case TooLarge => exact reply
       all_goals rw [Initial.Reply.fail.inj reply]; rfl
 
-theorem parameters_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem parameters_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     parameters src s q ⦃ next t => Delivers src (q.depth.val + 1)
-      (relatedPost (dispatch.DelimitedValue (specSource src)) s
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (relatedPost (dispatch.DelimitedValue src.spec) s
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) .jsdoc_parameters ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_jsdoc_parameters _ rfl rfl rfl, Full.jsdocListReply]
   unfold parameters
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
