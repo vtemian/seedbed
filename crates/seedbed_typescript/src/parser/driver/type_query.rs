@@ -1,17 +1,17 @@
 use super::type_reference::{self, Head};
 use super::{Step, failed};
 use crate::error::ParseError;
-use crate::parser::full::{
-    Kind, Node, Parsed, Parser, Request, parse_entity_name, parse_qualified_name,
-};
+use crate::parser::entity::read_entity_name;
+use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
 use crate::parser::named::property_word;
+use crate::parser::qualified::read_qualified_name;
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
 fn last_dot(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     hole: Parsed,
     pos: usize,
@@ -30,14 +30,14 @@ fn last_dot(
 }
 
 fn recover(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     mut q: Request,
     hole: Parsed,
 ) -> Result<(Parsed, usize), ParseError> {
     loop {
         let saved = state.log.checkpoint();
-        match parse_qualified_name(src, state, q) {
+        match read_qualified_name(src, state, q) {
             Ok(right) => q.pos = right.span.stop,
             Err(ParseError::Miss | ParseError::SyntaxError { .. } | ParseError::Lexical(_)) => {
                 state.log.rewind(saved);
@@ -48,7 +48,7 @@ fn recover(
     }
 }
 
-fn missing(src: &[u8], state: &mut Parser, q: Request) -> Result<(Parsed, usize), ParseError> {
+fn missing(src: Input<'_>, state: &mut Parser, q: Request) -> Result<(Parsed, usize), ParseError> {
     let hole = state.push(Node {
         span: Span {
             start: q.pos,
@@ -61,18 +61,18 @@ fn missing(src: &[u8], state: &mut Parser, q: Request) -> Result<(Parsed, usize)
 }
 
 pub(super) fn required(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
 ) -> Result<(Parsed, usize), ParseError> {
-    match parse_entity_name(src, state, q) {
+    match read_entity_name(src, state, q) {
         Err(ParseError::Miss) => Err(ParseError::SyntaxError { offset: q.pos }),
         result => result,
     }
 }
 
 fn subject(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     next: &Token,
@@ -90,7 +90,7 @@ fn subject(
     required(src, state, q)
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let keyword = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -138,7 +138,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter_plain as enter, probe_incremental, resume_plain as resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{DelimitedRule, Mode, NodeRule, ParseError, Rule};
 

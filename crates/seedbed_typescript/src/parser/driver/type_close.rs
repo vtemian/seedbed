@@ -1,10 +1,10 @@
 use crate::error::ParseError;
 use crate::parser::full::Parser;
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, TokenKind};
 
 pub(super) fn required(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     pos: usize,
     kind: TokenKind,
@@ -24,7 +24,7 @@ pub(super) fn required(
 }
 
 pub(super) fn read(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     pos: usize,
     kind: TokenKind,

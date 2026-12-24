@@ -2,8 +2,8 @@ use super::{Frame, Next, Reply, Step, TypeFrame, failed};
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::Request;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, Mode, TokenKind};
 
 #[derive(Clone, Copy)]
@@ -63,7 +63,7 @@ pub(super) fn retry(q: Request, alt: Alternative) -> Step {
     }
 }
 
-fn predicate(src: &[u8], mode: Mode, q: Request) -> Step {
+fn predicate(src: Input<'_>, mode: Mode, q: Request) -> Step {
     let item = match scan(src, q.pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -75,7 +75,7 @@ fn predicate(src: &[u8], mode: Mode, q: Request) -> Step {
     }
 }
 
-pub(super) fn after_keyword(src: &[u8], mode: Mode, q: Request, reply: Reply) -> Step {
+pub(super) fn after_keyword(src: Input<'_>, mode: Mode, q: Request, reply: Reply) -> Step {
     match reply {
         Err(StageError::Parse(ParseError::Miss)) => predicate(src, mode, q),
         other => Step::Done(other),
@@ -84,7 +84,7 @@ pub(super) fn after_keyword(src: &[u8], mode: Mode, q: Request, reply: Reply) ->
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter_plain as enter, probe_incremental, resume_plain as resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
     use core::mem::discriminant;

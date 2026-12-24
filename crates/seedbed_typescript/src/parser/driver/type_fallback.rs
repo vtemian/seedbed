@@ -3,9 +3,9 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::parser::type_word::primitive_kind;
-use crate::scanner::scan;
 use crate::token::{Goal, Mode, TokenKind};
 
 #[derive(Clone, Copy)]
@@ -24,7 +24,7 @@ fn valid(kind: TokenKind) -> bool {
         || kind == TokenKind::Eof
 }
 
-fn ordinary(src: &[u8], mode: Mode, q: Request, saved: usize) -> Step {
+fn ordinary(src: Input<'_>, mode: Mode, q: Request, saved: usize) -> Step {
     let item = match scan(src, q.pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -63,7 +63,12 @@ fn arguments(head: Head) -> Step {
     )
 }
 
-pub(super) fn after_arguments(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_arguments(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: Head,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Delimited(span, _)) => absent(state, head.root, span.stop),
         Err(StageError::Parse(ParseError::Miss)) => {
@@ -78,7 +83,7 @@ pub(super) fn after_arguments(src: &[u8], state: &mut Parser, head: Head, reply:
     }
 }
 
-fn after_dot(src: &[u8], state: &mut Parser, head: Head) -> Step {
+fn after_dot(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     let first = match scan(src, head.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -89,7 +94,7 @@ fn after_dot(src: &[u8], state: &mut Parser, head: Head) -> Step {
     arguments(head)
 }
 
-pub(super) fn after_name(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_name(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(n)) => absent(state, head.root, n.span.stop),
         Err(StageError::Parse(ParseError::Miss)) => after_dot(src, state, head),
@@ -98,7 +103,7 @@ pub(super) fn after_name(src: &[u8], state: &mut Parser, head: Head, reply: Repl
     }
 }
 
-fn recover(src: &[u8], state: &mut Parser, q: Request, saved: usize) -> Step {
+fn recover(src: Input<'_>, state: &mut Parser, q: Request, saved: usize) -> Step {
     let first = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -131,7 +136,7 @@ fn recover(src: &[u8], state: &mut Parser, q: Request, saved: usize) -> Step {
     )
 }
 
-fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     if q.context.type_probe {
         let first = match scan(src, q.pos, Goal::TypeDelimiter, state.mode) {
@@ -145,7 +150,7 @@ fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     ordinary(src, state.mode, q, saved)
 }
 
-pub(super) fn after_function(src: &[u8], state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn after_function(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
     match reply {
         Err(StageError::Parse(ParseError::Miss)) => start(src, state, q),
         other => Step::Done(other),

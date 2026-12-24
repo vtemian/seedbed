@@ -2,8 +2,8 @@ use super::{Frame, Reply, Step, TypeFrame, cursor, failed, pending, publish, typ
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -33,7 +33,7 @@ fn group(state: &mut Parser, inner: Request, left: Token) -> Step {
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -45,7 +45,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     }
 }
 
-fn close(src: &[u8], state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
+fn close(src: Input<'_>, state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
     let stop = match type_close::read(
         src,
         state,
@@ -69,7 +69,7 @@ fn close(src: &[u8], state: &mut Parser, head: &Head, child: cursor::Read) -> St
     )
 }
 
-pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_>, state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
         Ok(value) => match cursor::unpack(&value) {
             Some(child) => close(src, state, head, child),
@@ -85,7 +85,9 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Goal, Mode, NodeRule, ParseError, Rule, TokenKind};
 

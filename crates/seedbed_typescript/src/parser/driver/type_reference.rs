@@ -1,9 +1,10 @@
 use super::{Frame, Reply, Step, TypeFrame, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Items, Kind, Node, NodeId, Parser, Request, parse_entity_name};
+use crate::parser::entity::read_entity_name;
+use crate::parser::full::{Items, Kind, Node, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -48,7 +49,7 @@ fn attach(query: bool, item: &Token) -> bool {
     !item.preceding_line_break() && (!query || item.kind == TokenKind::Less)
 }
 
-pub(super) fn tail(src: &[u8], state: &mut Parser, head: Head) -> Step {
+pub(super) fn tail(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     let next = match scan(src, head.inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -63,9 +64,9 @@ pub(super) fn tail(src: &[u8], state: &mut Parser, head: Head) -> Step {
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let saved = state.log.checkpoint();
-    let (name, pos) = match parse_entity_name(src, state, inner) {
+    let (name, pos) = match read_entity_name(src, state, inner) {
         Ok(pair) => pair,
         Err(e) => return failed(e),
     };
@@ -81,7 +82,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter_plain as enter, probe_incremental, resume_plain as resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{DelimitedRule, Goal, Mode, NodeRule, ParseError, Rule, TokenKind};
 
