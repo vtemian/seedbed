@@ -81,31 +81,36 @@ fn required_braces_stay_strict_in_probe_mode() {
 }
 
 #[test]
-fn pending_children_restore_the_prior_token_prefix() {
-    for (text, target) in [
-        (
-            "p interface I extends {x:class C{}}, A {}",
-            NodeRule::ClassExpression,
-        ),
-        (
-            "p interface I<T> extends A<T> { get x(){class C{}} }",
-            NodeRule::ExportedDeclaration,
-        ),
-        (
-            "p interface I extends A, B extends {x:class C{}} {}",
-            NodeRule::ClassExpression,
-        ),
+fn class_expressions_finish_inside_heritage_clauses() {
+    for text in [
+        "p interface I extends {x:class C{}}, A {}",
+        "p interface I extends A, B extends {x:class C{}} {}",
     ] {
         let mut s = Parser::empty(Mode::Tsx);
         let prefix = Rule::Node(NodeRule::BindingIdentifier);
         assert!(probe_incremental(text.as_bytes(), &mut s, request(0, 1), prefix).is_ok());
         assert!(matches!(
             probe_incremental(text.as_bytes(), &mut s, request(1, 64), DECLARATION),
-            Err(StageError::Pending(Rule::Node(k))) if core::mem::discriminant(&k) == core::mem::discriminant(&target)
+            Ok(Value::Node(n)) if n.span.stop == text.len()
         ));
-        assert_eq!(s.log.checkpoint(), 1);
         assert_eq!(s.log.token(0).unwrap().span.stop, 1);
     }
+}
+
+#[test]
+fn pending_children_restore_the_prior_token_prefix() {
+    let src = b"p interface I<T> extends A<T> { get x(){class C{}} }";
+    let mut s = Parser::empty(Mode::Tsx);
+    let prefix = Rule::Node(NodeRule::BindingIdentifier);
+    assert!(probe_incremental(src, &mut s, request(0, 1), prefix).is_ok());
+    assert!(matches!(
+        probe_incremental(src, &mut s, request(1, 64), DECLARATION),
+        Err(StageError::Pending(Rule::Node(
+            NodeRule::ExportedDeclaration
+        )))
+    ));
+    assert_eq!(s.log.checkpoint(), 1);
+    assert_eq!(s.log.token(0).unwrap().span.stop, 1);
 }
 
 #[test]
