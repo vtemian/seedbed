@@ -3,7 +3,7 @@ import Spec.TypeScript.Full.CheckOperator
 
 namespace Spec.TypeScript.Full
 
-private def decoratorChain : Bool → Node → Bool
+def decoratorChain : Bool → Node → Bool
   | _, .mk _ .identifier _ _ => true
   | allowCall, .mk _ .nonNullExpression (.child e _) _
   | allowCall, .mk _ .expressionWithTypeArguments (.child e _) _ => decoratorChain allowCall e
@@ -12,14 +12,14 @@ private def decoratorChain : Bool → Node → Bool
   | _, .mk _ .propertyAccessExpression (.child e (.optional none _)) _ => decoratorChain false e
   | _, _ => false
 
-private def canDecorate (owner : Node) (parents : List Ancestor) : Bool :=
+def canDecorate (owner : Node) (parents : List Ancestor) : Bool :=
   if owner.kind.classLike then true
   else if !parents.head?.any (·.parent.kind.classLike) then false
   else if owner.kind == .propertyDeclaration then
     !(owner.hasModifier .abstractKeyword || owner.hasModifier .declareKeyword)
   else (owner.kind.accessor || owner.kind == .methodDeclaration) && owner.hasRole "body"
 
-private def decoratorIssue (env : CheckEnv) (v : Visit) :
+def decoratorIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .decorator_check × Span) := do
   let d := v.node
   guard (d.kind == .decorator)

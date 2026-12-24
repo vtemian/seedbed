@@ -9,11 +9,11 @@ def Node.entityNameExpression : Node → Bool
     name.kind == .identifier && base.entityNameExpression
   | _ => false
 
-private def clauseKeyword : Node → Option TokenKind
+def clauseKeyword : Node → Option TokenKind
   | .mk _ .heritageClause (.token kw _ _) _ => some kw
   | _ => none
 
-private def clauseIssue (env : CheckEnv) (v : Visit) :
+def clauseIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .heritage_check × Span) := do
   let .mk span .heritageClause (.token kw _ (.many xs .nil)) _ := v.node | none
   let owner := (← v.path.head?).parent
@@ -36,7 +36,7 @@ private def clauseIssue (env : CheckEnv) (v : Visit) :
   guard xs.values.isEmpty
   return (⟨"empty", by decide⟩, ⟨xs.span.start, xs.span.start⟩)
 
-private def heritageIssue (env : CheckEnv) (v : Visit) :
+def heritageIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .heritage_check × Span) := do
   let n := v.node
   if n.kind == .heritageClause then clauseIssue env v
