@@ -1,0 +1,1 @@
+type intrinsic = 1;
