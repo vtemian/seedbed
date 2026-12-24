@@ -47,7 +47,7 @@ private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Exte
     case Miss => exact False.elim (Full.Read.modifierRest_committed reply.2)
     all_goals refine ready.onError grow (by intro bad; cases bad) ?_
     case TooLarge => exact reply
-    all_goals rw [eq, reply]; rfl
+    all_goals erw [eq, reply]; rfl
   | Ok b =>
     obtain ⟨v, stop, rest, hit, rel, tokens⟩ := reply
     have cursor := rel.1.1
@@ -55,7 +55,7 @@ private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Exte
     have trace := recorded_append (rest := rest) ht tokens
     change Full.Read.modifierRest src.spec ctx
       a.span.stop.val q.depth.val q.pos.val xs _ = _ at hit
-    rw [hit, Full.groupAfterRest] at eq
+    erw [hit, Full.groupAfterRest] at eq
     cases seen with
     | true =>
       simp only [↓reduceIte] at eq ⊢
