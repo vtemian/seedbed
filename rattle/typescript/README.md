@@ -3369,6 +3369,34 @@ broke both directions in separate AnTT trials.
 [VariableBoundary](specs/VariableBoundary.antt) requires a compiler list
 terminator before a successful variable statement consumes its semicolon
 or uses insertion. Both direct and modified statements carry this condition.
+[TerminalDecision](specs/TerminalDecision.antt) proves the exact cursor and
+result of `eat`, `expect` and `semi`. For `var x y;` the statement proof
+recovers a missing comma from the non-terminator. For `var x in y;` and
+`var x => y;` the list ends and a semicolon is missing. Both cases give
+1005 at byte 6, subject to scanner error priority. The relation models
+diagnostic codes and offsets, without the message text or recovery nodes.
+
+[DirectVariable](specs/DirectVariable.antt) uses the contextual declaration
+test and excludes `const enum`. It accounts for entry to a deeper frame,
+depth exhaustion and restoration on success. Its equivalence to a statement
+run requires a valid state with sufficient depth, or an observed run at
+that limit. [ModifiedVariable](specs/ModifiedVariable.antt) instead assumes
+a successful modifier scan followed by a variable keyword. The list starts
+there and the statement starts before the modifiers. The declaration proof
+also classifies a failed scan and a different declaration head.
+
+[DirectResult](specs/DirectResult.antt) and [ModifiedResult](specs/ModifiedResult.antt)
+carry uniqueness and depth stability through the two entry contracts.
+[CompilerEvidence](specs/CompilerEvidence.antt) checks both, including
+the result on failure. Removing the enum exclusion, moving the origin
+past the modifiers or substituting the old cursor after consuming a token
+broke separate proofs. These are local results. They assume the child
+relations, including scanner movement, and do not prove equivalence to
+the compiler's recovery behavior. On `@dec await x;` and `@dec await using ;`
+the pinned compiler throws an internal assertion failure. Rattle reports
+1005 at byte 11 for the first input and accepts the second. Neither input
+has a compiler diagnostic or returned tree to compare.
+
 [VariableLoop](specs/VariableLoop.antt) checks all 13 exits of `parse_for`.
 A successful initializer selected as a variable list and followed by a
 valid delimiter ends at `of`, `in` or a semicolon. An awaited loop permits
