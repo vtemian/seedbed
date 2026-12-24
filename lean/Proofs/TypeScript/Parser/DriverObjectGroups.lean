@@ -6,44 +6,44 @@ namespace seedbed_typescript.parser.driver.object_entry
 
 open Spec.TypeScript
 
-def Origin.scanned (src : Slice U8) (ctx : Initial.Context) (q : full.Request) (o : Origin) : Prop :=
+def Origin.scanned (src : reader.Input) (ctx : Initial.Context) (q : full.Request) (o : Origin) : Prop :=
   match o with
   | .Accessor _ => True
   | .Method start | .Data start => ∃ x : token.Token,
-      Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken x) ∧ start = x.span.start
+      Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken x) ∧ start = x.span.start
 
-def Origin.result (src : Slice U8) (ctx : Initial.Context) (q : full.Request) (o : Origin)
+def Origin.result (src : reader.Input) (ctx : Initial.Context) (q : full.Request) (o : Origin)
     (answer : Initial.Reply Modifiers) : Initial.Reply Full.Node :=
   match o with
   | .Accessor getter =>
     Initial.markReply (Full.accessorTarget getter) (Full.accessorLabel getter) q.pos.val
       (Initial.bindReply answer fun mods p =>
-        Full.valueAccessorTail (specSource src) ctx p q.depth.val (call src q) getter mods)
+        Full.valueAccessorTail src.spec ctx p q.depth.val (call src q) getter mods)
   | .Method start =>
     match answer with
     | .fail why => .fail why
     | .hit mods p tr =>
-      Full.methodSelected (specSource src) ctx q.pos.val q.depth.val (call src q) start.val mods p tr
+      Full.methodSelected src.spec ctx q.pos.val q.depth.val (call src q) start.val mods p tr
   | .Data start =>
     match answer with
     | .fail why => .fail why
     | .hit mods p tr =>
-      Full.dataAfterMods (specSource src) ctx q.pos.val (call src q) start.val mods p tr
+      Full.dataAfterMods src.spec ctx q.pos.val (call src q) start.val mods p tr
 
-def Origin.post (src : Slice U8) (s : full.Parser) (ctx : Initial.Context) (q : full.Request)
+def Origin.post (src : reader.Input) (s : full.Parser) (ctx : Initial.Context) (q : full.Request)
     (o : Origin) (answer : Initial.Reply Modifiers) : Post :=
   let ans := o.result src ctx q answer
   match o with
   | .Data _ => cursorPost src q.pos.val s ans
   | .Accessor _ | .Method _ => nodePost src s ans
 
-def Origin.read (src : Slice U8) (ctx : Initial.Context) (q : full.Request) (o : Origin) :=
+def Origin.read (src : reader.Input) (ctx : Initial.Context) (q : full.Request) (o : Origin) :=
   match o with
-  | .Data _ => Full.objectMods (specSource src) ctx q.pos.val q.depth.val Full.driverRules
+  | .Data _ => Full.objectMods src.spec ctx q.pos.val q.depth.val Full.driverRules
   | .Accessor _ | .Method _ =>
-    Full.memberMods (specSource src) ctx q.pos.val q.depth.val Full.driverRules
+    Full.memberMods src.spec ctx q.pos.val q.depth.val Full.driverRules
 
-variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {o : Origin} {first : Initial.Derivation} {a : full.Items} {v : Initial.Items Full.Node}
 
 theorem after_empty (h : Ready src s t q ctx {}) (hs : o.scanned src ctx q) :
@@ -65,12 +65,12 @@ theorem after_empty (h : Ready src s t q ctx {}) (hs : o.scanned src ctx q) :
     exact done
 
 theorem after_hit (h : Ready src s t q ctx first) (hs : o.scanned src ctx q)
-    (rel : full.ItemsRel (specSource src) t a v a.span.stop.val)
+    (rel : full.ItemsRel src.spec t a v a.span.stop.val)
     (hit : groups.read src q ctx = .hit v a.span.stop.val first) :
     after_groups src t q ⟨s.log.live, o⟩ (some a) ⦃ next u => Delivers src (q.depth.val + 1)
       (o.post src s ctx q (.hit (some v) a.span.stop.val first)) next u ⦄ := by
   obtain ⟨_, top, bound⟩ := Full.modifierGroupsReply_head hit
-  have g : object_function.Groups (specSource src) t a.span.stop.val (some a) (some v) :=
+  have g : object_function.Groups src.spec t a.span.stop.val (some a) (some v) :=
     .some rel top bound
   have ready := h.atPos a.span.stop
   cases o with
@@ -85,8 +85,7 @@ theorem after_hit (h : Ready src s t q ctx first) (hs : o.scanned src ctx q)
   | Data start =>
     obtain ⟨x, scan, rfl⟩ := hs
     have low := Full.objectModifiers_bound scan hit
-    have before := Full.leading_bound (s := (specToken x).span)
-      (ss := (specToken x).leading.map Trivia.span) (Initial.scan_valid scan).1.1
+    have before := (reader.scan_valid scan).1.1.leading
     simp only [after_groups, Std.bind_ok, Origin.post, Origin.result]
     apply WP.spec_bind (object_data.start_spec ready (before.trans low) (startByte := x.span.start)
       (Or.inl low) g.resolve)
@@ -97,7 +96,7 @@ theorem after_hit (h : Ready src s t q ctx first) (hs : o.scanned src ctx q)
 theorem grouped (h : Ready src s s q ctx {}) (hs : o.scanned src ctx q) :
     (do let next ← groups.begin ⟨s.log.live, q, .Object ⟨s.log.live, o⟩⟩
         ok (next, s)) ⦃ next u => Delivers src (q.depth.val + 1)
-      (o.post src s ctx q (Full.objectMods (specSource src) ctx q.pos.val q.depth.val Full.driverRules))
+      (o.post src s ctx q (Full.objectMods src.spec ctx q.pos.val q.depth.val Full.driverRules))
       next u ⦄ := by
   apply groups.begin_spec (q := q) (ctx := ctx)
   refine ⟨h.mode, ?_, h.valid, h.wide, h.children, rfl, ?_, ?_, ?_, ?_⟩

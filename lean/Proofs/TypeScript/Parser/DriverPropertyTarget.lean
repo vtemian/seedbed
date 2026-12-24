@@ -10,7 +10,7 @@ theorem init_eq (head : Head) (key : Option full.Parsed) (binding : full.Parsed)
     init head key binding = ok (.Call (.Node .Initializer) { head.child with pos := binding.span.stop }
       (.Bindings (.BindingInit ⟨head.saved, head.child.context, head.dots, key, binding⟩))) := rfl
 
-theorem call_init (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem call_init (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
     (savedKey : Option full.Parsed) (key : Option Full.Node) (binding : full.Parsed) (v : Full.Node)
     (first : Initial.Derivation) (pos : Nat)
@@ -18,13 +18,13 @@ theorem call_init (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (hd : OptionalNode (specSource src) t savedDots dots)
-    (hk : OptionalNode (specSource src) t savedKey key)
-    (hn : full.NodeRel (specSource src) t binding v binding.span.stop.val)
+    (hd : OptionalNode src.spec t savedDots dots)
+    (hk : OptionalNode src.spec t savedKey key)
+    (hn : full.NodeRel src.spec t binding v binding.span.stop.val)
     (lo : (dots.getD (key.getD v)).span.start ≤ binding.span.stop.val)
-    (prior : pos ≤ binding.span.stop.val) (upper : binding.span.stop.val ≤ (specSource src).length) :
+    (prior : pos ≤ binding.span.stop.val) (upper : binding.span.stop.val ≤ src.spec.bytes.length) :
     Delivers src (q.depth.val + 1) (cursorPost src pos s (Full.propertyFinish ctx pos dots key v
-      binding.span.stop.val first (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      binding.span.stop.val first (Full.Read.run (Full.incremental Full.driverRules) src.spec
         q.depth.val .initializer ctx binding.span.stop.val)))
       (.Call (.Node .Initializer) { q with pos := binding.span.stop }
         (.Bindings (.BindingInit ⟨s.log.live, q.context, savedDots, savedKey, binding⟩))) t := by
@@ -36,31 +36,31 @@ theorem call_init (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (key := key) (binding := v) (next := binding.span.stop.val) (first := first)
     ⟨s.log.live, q.context, savedDots, savedKey, binding⟩ h h32 ext rfl hc ht hd hk hn lo prior ?_ post
   intro node stop last hit
-  exact (Full.incremental_progress (r := .initializer) rfl upper hit).1.le
+  exact (Full.Read.incremental_progress (r := .initializer) rfl upper hit).1.le
 
-theorem call_target (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem call_target (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
     (key : full.Parsed) (v : Full.Node) (first : Initial.Derivation) (pos : Nat) (offset : Usize)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (hd : OptionalNode (specSource src) t savedDots dots)
-    (hk : full.NodeRel (specSource src) t key v key.span.stop.val)
+    (hd : OptionalNode src.spec t savedDots dots)
+    (hk : full.NodeRel src.spec t key v key.span.stop.val)
     (lo : (dots.getD v).span.start ≤ offset.val)
-    (prior : pos ≤ offset.val) (upper : offset.val ≤ (specSource src).length) :
-    let child := Initial.run (Full.incremental Full.driverRules) (specSource src)
+    (prior : pos ≤ offset.val) (upper : offset.val ≤ src.spec.bytes.length) :
+    let child := Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .binding_name ctx offset.val
     Delivers src (q.depth.val + 1) (cursorPost src pos s (Full.renamedTarget ctx pos dots v first
       offset.val child
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val .initializer ctx)))
       (.Call (.Node .BindingName) { q with pos := offset }
         (.Bindings (.PropertyTarget ⟨q, s.log.live, savedDots⟩ key offset))) t := by
   intro child
   let request := { q with pos := offset }
   apply Delivers.call (Nat.lt_succ_self _) (ih t request (.Node .BindingName) ctx rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u child at post
+  change dispatch.StagePost (NodeValue src.spec) t r u child at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
   cases r with
@@ -87,7 +87,7 @@ theorem call_target (src : Slice U8) (s t : full.Parser) (q : full.Request)
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨node, stop, tr, hit, ⟨p, rfl, rel⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .binding_name) rfl upper hit
+    have progress := Full.Read.incremental_progress (r := .binding_name) rfl upper hit
     have mode := hm.trans (congrArg specMode more.1.symm)
     rw [hit, rel.1]
     simp only [resume, resume_binding, target, init_eq, Std.bind_ok, WP.spec_ok]

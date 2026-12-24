@@ -15,14 +15,14 @@ def Candidate.label : Candidate → String
   | .Setter => "setter"
   | .Method => "method"
 
-def Candidate.answer (src : Slice U8) (q : full.Request) (ctx : Initial.Context) (c : Candidate) :=
+def Candidate.answer (src : reader.Input) (q : full.Request) (ctx : Initial.Context) (c : Candidate) :=
   Initial.markReply .property c.label q.pos.val
-    (nodeRun (specSource src) q.depth.val c.rule (ctx.enter .objectMember) q.pos.val)
+    (nodeRun src.spec q.depth.val c.rule (ctx.enter .objectMember) q.pos.val)
 
 abbrev memberChild (q : full.Request) :=
   {q with context := {q.context with class_member := none}}
 
-private theorem resume_other (src : Slice U8) (t : full.Parser) (q : full.Request)
+private theorem resume_other (src : reader.Input) (t : full.Parser) (q : full.Request)
     (c : Candidate) (r : Reply) (ne : r ≠ .Err (.Parse .Miss)) :
     driver.resume src t (.Signatures (.Candidate q c)) r = ok (.Done r, t) := by
   simp only [driver.resume, resume_signature, after_member]
@@ -36,7 +36,7 @@ private theorem resume_other (src : Slice U8) (t : full.Parser) (q : full.Reques
       case Miss => contradiction
       all_goals simp
 
-private theorem choose (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem choose (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (c : Candidate) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val)
     (next : Initial.Reply Full.Node)
@@ -69,14 +69,14 @@ private theorem choose (src : Slice U8) (s : full.Parser) (q : full.Request)
   rw [resume_other _ _ _ _ _ miss, WP.spec_ok]
   exact Delivers.done ((dispatch.StagePost.tagged post .property c.label q.pos.val).keep miss next)
 
-theorem fallback_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
     fallback q ⦃ next => Data src s q q.pos.val
-      (Full.propertyFallback (specSource src) ctx q.pos.val q.depth.val Full.driverRules)
+      (Full.propertyFallback src.spec ctx q.pos.val q.depth.val Full.driverRules)
       next s ⦄ := by
-  let dataAnswer := Full.dataReply (specSource src) ctx q.pos.val q.depth.val Full.driverRules
+  let dataAnswer := Full.dataReply src.spec ctx q.pos.val q.depth.val Full.driverRules
   let methodAnswer := Initial.choiceReply (Candidate.Method.answer src q ctx) dataAnswer
   let setAnswer := Initial.choiceReply (Candidate.Setter.answer src q ctx) methodAnswer
   rw [fallback]
