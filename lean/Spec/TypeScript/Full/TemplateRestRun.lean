@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadGrowth
+import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.TemplateSpanRun
 
 namespace Spec.TypeScript.Full
@@ -14,20 +16,20 @@ variable {src : Source} {ctx : Context} {pos stop fuel : Nat} {target : Template
   {head : Token} {items : Items Node} {child : Nat → Reply Node} {value : Node} {tr : Derivation}
   {extra : Rule → Bool} {d : Nat}
 
-theorem templateSpanProgress :
-    ArrayProgress src (run (incremental extra) src d .template_span ctx) := by
+theorem templateSpanProgress {src : Read.Input} :
+    ArrayProgress src (Read.run (incremental extra) src d .template_span ctx) := by
   intro p v q first valid hit
-  exact incremental_progress (r := .template_span) rfl valid hit
+  exact Read.incremental_progress (r := .template_span) rfl valid hit
 
-theorem taggedTemplateSpanProgress :
-    ArrayProgress src (run (incremental extra) src d .tagged_template_span ctx) := by
+theorem taggedTemplateSpanProgress {src : Read.Input} :
+    ArrayProgress src (Read.run (incremental extra) src d .tagged_template_span ctx) := by
   intro p v q first valid hit
-  exact incremental_progress (r := .tagged_template_span) rfl valid hit
+  exact Read.incremental_progress (r := .tagged_template_span) rfl valid hit
 
-theorem templateTypeSpanProgress :
-    ArrayProgress src (run (incremental extra) src d .template_type_span ctx) := by
+theorem templateTypeSpanProgress {src : Read.Input} :
+    ArrayProgress src (Read.run (incremental extra) src d .template_type_span ctx) := by
   intro p v q first valid hit
-  exact incremental_progress (r := .template_type_span) rfl valid hit
+  exact Read.incremental_progress (r := .template_type_span) rfl valid hit
 
 theorem templateSpan_remaining (progress : ArrayProgress src child) (valid : pos ≤ src.length)
     (bound : src.length - pos < fuel + 1) (hit : child pos = .hit value stop tr) :
