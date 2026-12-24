@@ -10,7 +10,7 @@ pub(super) struct Marks {
     pub(super) pos: usize,
 }
 
-fn marker(
+pub(super) fn marker(
     src: &[u8],
     state: &mut Parser,
     pos: usize,

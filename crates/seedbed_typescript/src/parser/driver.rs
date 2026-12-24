@@ -21,6 +21,7 @@ mod branch;
 mod callable;
 mod case_list;
 mod chain;
+mod class_field;
 mod class_special;
 #[cfg(test)]
 mod class_tests;
@@ -301,6 +302,8 @@ enum StatementFrame {
 
 enum ClassFrame {
     Static(class_special::Static),
+    FieldName(usize, Request),
+    Field(class_field::Head, class_field::Phase),
 }
 
 enum Frame {
@@ -744,6 +747,7 @@ fn enter_types(
         Rule::Node(NodeRule::ConstructorDeclaration) => {
             class_special::constructor(src, state, inner)
         }
+        Rule::Node(NodeRule::PropertyDeclaration) => class_field::start(state, inner),
         Rule::Node(NodeRule::GetAccessor) => object_entry::accessor(src, state, inner, true),
         Rule::Node(NodeRule::SetAccessor) => object_entry::accessor(src, state, inner, false),
         Rule::Node(NodeRule::MethodDeclaration) => object_entry::method(src, state, inner),
@@ -936,9 +940,11 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
     }
 }
 
-fn resume_class(_src: &[u8], state: &mut Parser, frame: ClassFrame, reply: Reply) -> Step {
+fn resume_class(src: &[u8], state: &mut Parser, frame: ClassFrame, reply: Reply) -> Step {
     match frame {
         ClassFrame::Static(head) => class_special::after_block(state, head, reply),
+        ClassFrame::FieldName(saved, q) => class_field::after_name(src, state, saved, q, reply),
+        ClassFrame::Field(head, phase) => class_field::after_field(src, state, head, phase, reply),
     }
 }
 
@@ -1423,24 +1429,18 @@ mod tests {
     }
 
     #[test]
-    fn aliases_spend_one_depth_then_expose_the_first_pending_child() {
-        for (owner, first) in [
-            (NodeRule::AutoAccessor, NodeRule::PropertyDeclaration),
-            (NodeRule::ModuleDeclaration, NodeRule::NamespaceBody),
-        ] {
-            let rule = Rule::Node(owner);
-            let mut state = Parser::empty(Mode::Tsx);
-            assert!(matches!(
-                probe_incremental(b"/*", &mut state, request(1), rule),
-                Err(StageError::Parse(ParseError::Exhausted))
-            ));
-            let result = probe_incremental(b"/*", &mut state, request(2), rule);
-            let Err(StageError::Pending(Rule::Node(target))) = result else {
-                panic!("expected the first pending child before any scan")
-            };
-            assert_eq!(discriminant(&target), discriminant(&first));
-            assert_eq!(state.log.checkpoint(), 0);
-        }
+    fn module_declaration_spends_one_depth_before_the_namespace_body() {
+        let rule = Rule::Node(NodeRule::ModuleDeclaration);
+        let mut state = Parser::empty(Mode::Tsx);
+        assert!(matches!(
+            probe_incremental(b"/*", &mut state, request(1), rule),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+        assert!(matches!(
+            probe_incremental(b"/*", &mut state, request(2), rule),
+            Err(StageError::Pending(Rule::Node(NodeRule::NamespaceBody)))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
     }
 
     #[test]
