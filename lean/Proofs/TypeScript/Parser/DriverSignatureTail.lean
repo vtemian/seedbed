@@ -10,7 +10,7 @@ theorem after_types_spec (src : reader.Input) (s t u : full.Parser) (lead : Lead
     (hm : ctx.mode = specMode t.mode) (hc : lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src lead.q.depth.val)
     (saved : lead.saved = s.log.live) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (own : Owner.Valid src.spec t ctx lead.start lead.owner build)
     (lo : lead.start.val ≤ lead.q.pos.val)
     (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
@@ -51,7 +51,7 @@ theorem after_types_spec (src : reader.Input) (s t u : full.Parser) (lead : Lead
     have valid := Head.Valid.present hc current lo (Full.Read.run_hit_le hit) rel
     have ready : Parameterizing src s u (lead.generic span items) ctx build (some ts) span.stop
         (first.append tr) :=
-      ⟨mode, h, h32, ih, saved, grow, valid, by simp [seen, ht, Initial.Derivation.append]⟩
+      ⟨mode, h, h32, ih, saved, grow, valid, by simp [seen, ht]⟩
     rw [hit, rel.cursor, Initial.optReply, prepend_bind, after_types_ok]
     apply WP.spec_bind (parameters_spec ready)
     intro k ok
@@ -63,7 +63,7 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (q : full.Request) (o
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (own : Owner.Valid src.spec t ctx start owner build) (lo : start.val ≤ q.pos.val) :
     tail t q owner start s.log.live ⦃ next => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.signatureTailReply src.spec ctx

@@ -15,7 +15,7 @@ structure Parameterizing (src : reader.Input) (s t : full.Parser) (head : Head) 
   saved : head.lead.saved = s.log.live
   ext : full.Extends s t
   valid : head.Valid src.spec t ctx build types pos.val
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
     {build : Full.SignatureBuilder} {types : Option Full.Delimited}
@@ -53,7 +53,7 @@ theorem after_parameters_spec (h : Parameterizing src s t head ctx build types p
     have ready : Returning src s u ⟨head, items, head.aligned span, span.stop⟩ ctx
         build types ps (first.append tr) :=
       ⟨h.mode.trans (congrArg specMode more.1.symm), h.log, h.width, h.children, h.saved, grow,
-        valid, by simp [seen, h.tokens, Initial.Derivation.append]⟩
+        valid, by simp [seen, h.tokens]⟩
     rw [hit, rel.cursor, Full.import_cut_hit, prepend_bind, after_parameters_ok]
     apply WP.spec_bind (result_spec ready)
     intro k ok

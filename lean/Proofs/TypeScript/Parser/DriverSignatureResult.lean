@@ -15,7 +15,7 @@ structure Returning (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx 
   saved : tail.head.lead.saved = s.log.live
   ext : full.Extends s t
   valid : tail.Valid src.spec t ctx build types ps
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
     {build : Full.SignatureBuilder} {types : Option Full.Delimited}
@@ -64,7 +64,7 @@ theorem after_result_spec (h : Returning src s t tail ctx build types ps first)
     simp only [after_result, unpacked, Std.bind_ok]
     exact finish_spec src s u tail ctx build types ps (first.append tr) (some item.node.id)
       (some v) item.stop mode h.width grow valid resolved (read.lo.trans read.gap)
-      (by simp [tokens, h.tokens, Initial.Derivation.append])
+      (by simp [tokens, h.tokens])
 
 theorem result_spec (h : Returning src s t tail ctx build types ps first) :
     result src t tail ⦃ next => Delivers src (tail.head.lead.q.depth.val + 1)

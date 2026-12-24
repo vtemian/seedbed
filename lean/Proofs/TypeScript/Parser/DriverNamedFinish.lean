@@ -19,13 +19,13 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
   rel : full.NodeRel src.spec t head.key key head.key.span.stop.val
   marker : full.resolveOptional (full.decode src.spec t.nodes.val) head.question = some question
   lo : head.key.span.start.val ≤ head.q.pos.val
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {key : Full.Node} {question : Option Full.Node} {first : Initial.Derivation}
 
 theorem Ready.move (h : Ready src s t head ctx key question first) (more : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : Ready src s u head ctx key question first :=
+    (same : u.log.entries = t.log.entries) : Ready src s u head ctx key question first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.width, h.children,
     h.saved, h.ext.trans more, h.rel.grow more, arrow.optional_grow h.marker more.2.2.1, h.lo,
     by rw [same, h.tokens]⟩
@@ -34,11 +34,11 @@ def Head.advance (h : Head) (pos : Usize) := { h with q := { h.q with pos } }
 
 theorem Ready.advance (h : Ready src s t head ctx key question first) (more : full.Extends t u)
     {pos : Usize} (lo : head.q.pos.val ≤ pos.val) (tr : Initial.Derivation)
-    (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (seen : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u (head.advance pos) ctx key question (first.append tr) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.width, h.children,
     h.saved, h.ext.trans more, h.rel.grow more, arrow.optional_grow h.marker more.2.2.1,
-    h.lo.trans lo, by simp [seen, h.tokens, Initial.Derivation.append]⟩
+    h.lo.trans lo, by simp [seen, h.tokens]⟩
 
 theorem finish_spec (h : Ready src s t head ctx key question first)
     {ty init : Option full.NodeId} {annotation value : Option Full.Node}
@@ -87,6 +87,6 @@ theorem finish_spec (h : Ready src s t head ctx key question first)
     rw [hit]
     apply Delivers.done
     exact ⟨grow.trans bigger, _, _, _, rfl, ⟨item, rfl, rel⟩,
-      by simp [log, seen, h.tokens, Initial.Derivation.append]⟩
+      by simp [log, seen, h.tokens]⟩
 
 end seedbed_typescript.parser.driver.named_signature

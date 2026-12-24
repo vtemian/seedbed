@@ -44,7 +44,7 @@ theorem construct_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨.refl h, rfl⟩
       simp only [ite_eq_right escaped]
-      step with trace.Trace.trace_push_spec s.log kw h as ⟨r, log, hp⟩
+      step with trace.Trace.push_entries s.log kw h as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, top⟩ | ⟨rfl, hv, _, seen⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨.refl h,

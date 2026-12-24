@@ -42,7 +42,7 @@ theorem from_spec (h : Ready src s t head.lead ctx pos first)
     split
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨h.ext, rfl⟩
-    step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, post⟩
+    step with trace.Trace.push_entries t.log x h.ext.2.1 as ⟨r, log, post⟩
     rcases post with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨h.ext, Or.inr

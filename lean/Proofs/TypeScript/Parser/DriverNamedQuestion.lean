@@ -65,7 +65,7 @@ theorem question_spec {src : reader.Input} {s t : full.Parser} {head : Head} {ct
           (some (Full.Node.inContext ctx (specSpan x.span) .questionToken .nil)) (first.append last) :=
         ⟨mode, h.context, h.valid, h.width, h.children, h.saved, grow, h.rel.grow more,
           Option.map_eq_some_iff.mpr ⟨_, questionRel.2.2, rfl⟩, h.lo.trans advance.1.le,
-          by simp [recorded, h.tokens, last, Initial.Derivation.append]⟩
+          by simp [recorded, h.tokens, last]⟩
       rw [cursor, Full.namedAfterQuestion]
       apply WP.spec_bind (reader.scan_doc_spec src marker.span.stop .Normal u.mode)
       intro peek hp
