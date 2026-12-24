@@ -8,12 +8,12 @@ open Spec.TypeScript
 
 open seedbed_typescript.parser.driver.jsx
 
-variable {src : Slice U8} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {left : Token} {first : Initial.Derivation}
 
 private theorem Ready.types_spec («name» : full.Parsed) (key : Full.Node)
     (h : Ready src s t lead ctx left first «name».span.stop)
-    (keyId : full.Means (specSource src) t «name».id key) :
+    (keyId : full.Means src.spec t «name».id key) :
     jsx.Goal src s lead.q.depth.val (deliver src lead ctx first
       (Initial.bindReply (Initial.optReply «name».span.stop.val
         (Run src lead.q.depth.val .type_arguments ctx «name».span.stop.val))
@@ -24,7 +24,7 @@ private theorem Ready.types_spec («name» : full.Parsed) (key : Full.Node)
     (h.children t { lead.q with pos := «name».span.stop } (.Delimited .TypeArguments) ctx
       rfl h.mode h.context h.ext.2.1)
   intro r u post
-  change relatedPost (dispatch.DelimitedValue (specSource src)) t
+  change relatedPost (dispatch.DelimitedValue src.spec) t
     (Run src lead.q.depth.val .type_arguments ctx «name».span.stop.val) r u at post
   obtain ⟨more, result⟩ := post
   have grow := h.ext.trans more
@@ -47,7 +47,7 @@ private theorem Ready.types_spec («name» : full.Parsed) (key : Full.Node)
       all_goals rw [result]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := result
-    have order := (Initial.run_hit_le hit).trans rel.cursor.le
+    have order := (Full.Read.run_hit_le hit).trans rel.cursor.le
     have next := h.advance u span.stop tr more order seen
     rw [hit, rel.cursor, Initial.optReply, Full.import_bind_hit, deliver, Full.prependReply_append]
     apply WP.spec_bind (next.attrs_spec «name».id (some items) key (some v)
@@ -56,13 +56,13 @@ private theorem Ready.types_spec («name» : full.Parsed) (key : Full.Node)
 
 private theorem Ready.arguments_spec («name» : full.Parsed) (key : Full.Node)
     (h : Ready src s t lead ctx left first «name».span.stop)
-    (keyId : full.Means (specSource src) t «name».id key) :
+    (keyId : full.Means src.spec t «name».id key) :
     after_name src t lead (.Ok (.Node «name»)) ⦃ next u => jsx.Goal src s lead.q.depth.val
       (deliver src lead ctx first (Initial.bindReply
-        (Full.jsxTypeArgs (specSource src) ctx (Run src lead.q.depth.val) «name».span.stop.val)
+        (Full.jsxTypeArgs src.spec ctx (Run src lead.q.depth.val) «name».span.stop.val)
         (properties src lead ctx left key))) next u ⦄ := by
   unfold after_name Full.jsxTypeArgs
-  apply WP.spec_bind (scanner.scan_correct src «name».span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src «name».span.stop .Normal t.mode)
   intro r hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
@@ -84,7 +84,7 @@ private theorem Ready.arguments_spec («name» : full.Parsed) (key : Full.Node)
 private theorem Ready.name_spec (pos : Usize) (h : Ready src s t lead ctx left first pos) :
     jsx.Goal src s lead.q.depth.val (deliver src lead ctx first
       (Initial.bindReply (Run src lead.q.depth.val .jsx_tag_name ctx pos.val) fun «name» p =>
-        Initial.bindReply (Full.jsxTypeArgs (specSource src) ctx (Run src lead.q.depth.val) p)
+        Initial.bindReply (Full.jsxTypeArgs src.spec ctx (Run src lead.q.depth.val) p)
           (properties src lead ctx left «name»)))
       (.Call (.Node .JsxTagName) { lead.q with pos := pos } (.Jsx (.TagName lead))) t := by
   apply Delivers.call (Nat.lt_succ_self _) (h.children t { lead.q with pos := pos }
@@ -110,20 +110,20 @@ private theorem Ready.name_spec (pos : Usize) (h : Ready src s t lead ctx left f
       all_goals rw [result]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨«name», rfl, rfl, _, means⟩, trace⟩ := result
-    have next := h.advance u «name».span.stop tr more (Initial.run_hit_le hit) trace
+    have next := h.advance u «name».span.stop tr more (Full.Read.run_hit_le hit) trace
     rw [hit, Full.import_bind_hit, deliver, Full.prependReply_append]
     exact Ready.arguments_spec «name» v next means
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => jsx.Goal src s q.depth.val (Initial.bindReply
-      (Full.jsxFront (specSource src) ctx (Run src q.depth.val) q.pos.val)
-      (Full.jsxFinishHead (specSource src) ctx)) next t ⦄ := by
+      (Full.jsxFront src.spec ctx (Run src q.depth.val) q.pos.val)
+      (Full.jsxFinishHead src.spec ctx)) next t ⦄ := by
   obtain ⟨g, read, goal⟩ := jsx_delimiter.entry_goal_eq ctx.flags.jsxEntry
   have entry : jsx_delimiter.entry_goal q.context.jsx_entry = ok g := by rw [hc]; exact read
   simp only [start, trace.Trace.checkpoint, entry, Std.bind_ok, Full.jsxFront, Full.jsxToken]
-  apply WP.spec_bind (scanner.scan_correct src q.pos g s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos g s.mode)
   intro r hs
   rw [goal, ← hm] at hs
   rw [← hs]
@@ -132,7 +132,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok x =>
-    have lo := (primary.scanned_bounds (x := x) hs.symm).1
+    have lo := (reader.scanned_bounds (x := x) hs.symm).1
     simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq,
       show specTokenKind .Less = .less by rfl, show (specToken x).kind = specTokenKind x.kind by rfl]
     by_cases less : specTokenKind x.kind = .less

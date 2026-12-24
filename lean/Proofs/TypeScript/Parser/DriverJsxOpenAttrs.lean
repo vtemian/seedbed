@@ -8,7 +8,7 @@ open Spec.TypeScript
 
 open seedbed_typescript.parser.driver.jsx
 
-structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (left : Token) (first : Initial.Derivation) (pos : Usize) : Prop where
   context : lead.q.context = full.project ctx
   mode : ctx.mode = specMode t.mode
@@ -21,17 +21,17 @@ structure Ready (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initia
   lo : lead.start.val ≤ pos.val
   seen : Trace s t first
 
-def deliver (src : Slice U8) (lead : Lead) (ctx : Initial.Context) (first : Initial.Derivation)
+def deliver (src : reader.Input) (lead : Lead) (ctx : Initial.Context) (first : Initial.Derivation)
     (rest : Initial.Reply Full.JsxFront) : Initial.Reply Full.Node :=
   Initial.bindReply (Initial.markReply .jsx_opening_element "head" lead.q.pos.val
-    (Initial.prependReply first rest)) (Full.jsxFinishHead (specSource src) ctx)
+    (Initial.prependReply first rest)) (Full.jsxFinishHead src.spec ctx)
 
-def properties (src : Slice U8) (lead : Lead) (ctx : Initial.Context) (left : Token)
+def properties (src : reader.Input) (lead : Lead) (ctx : Initial.Context) (left : Token)
     («name» : Full.Node) (args : Option Full.Delimited) (pos : Nat) : Initial.Reply Full.JsxFront :=
   Initial.bindReply (Run src lead.q.depth.val .jsx_attributes ctx pos) fun attrs stop =>
     .hit (left, «name», args, attrs) stop {}
 
-variable {src : Slice U8} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {left : Token} {first : Initial.Derivation} {pos : Usize}
 
 theorem Ready.advance (h : Ready src s t lead ctx left first pos)
@@ -44,9 +44,9 @@ theorem Ready.advance (h : Ready src s t lead ctx left first pos)
 private theorem Ready.end_spec (h : Ready src s t lead ctx left first pos)
     («name» attrs : full.NodeId) (types : Option full.Items) (key value : Full.Node)
     (args : Option Full.Delimited)
-    (keyId : full.Means (specSource src) t «name» key)
-    (valueId : full.Means (specSource src) t attrs value)
-    (resolved : full.resolveOptionalItems (specSource src) (full.decode (specSource src) t.nodes.val)
+    (keyId : full.Means src.spec t «name» key)
+    (valueId : full.Means src.spec t attrs value)
+    (resolved : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)
       types = some (args.map Full.Delimited.items)) :
     (do let (r, u) ← «end» src t pos
         match r with
@@ -57,7 +57,7 @@ private theorem Ready.end_spec (h : Ready src s t lead ctx left first pos)
           else publish u ⟨⟨lead.start, stop⟩, lead.q.context, .JsxOpeningElement «name» types attrs⟩
         | .Err e => do let k ← failed e; ok (k, u))
       ⦃ next u => jsx.Goal src s lead.q.depth.val (Initial.prependReply first
-        (Full.jsxFinishHead (specSource src) ctx (left, key, args, value) pos.val)) next u ⦄ := by
+        (Full.jsxFinishHead src.spec ctx (left, key, args, value) pos.val)) next u ⦄ := by
   apply WP.spec_bind (jsx_open.end_spec src t pos ctx h.mode h.ext.2.1)
   rintro ⟨r, u⟩ ⟨grow, result⟩
   have ext := h.ext.trans grow
@@ -74,7 +74,7 @@ private theorem Ready.end_spec (h : Ready src s t lead ctx left first pos)
   | Ok pair =>
     obtain ⟨closed, stop⟩ := pair
     obtain ⟨⟨flag, right⟩, _, last, hit, ⟨rfl, e, rfl, lo, hi⟩, trace⟩ := result
-    have bounds : lead.start.val ≤ stop.val ∧ stop.val ≤ (specSource src).length :=
+    have bounds : lead.start.val ≤ stop.val ∧ stop.val ≤ src.spec.bytes.length :=
       ⟨h.lo.trans lo, hi⟩
     have keyMeans := keyId.grow (b := u) grow.2.2.1
     have attrsMeans := valueId.grow (b := u) grow.2.2.1
@@ -101,8 +101,8 @@ private theorem Ready.end_spec (h : Ready src s t lead ctx left first pos)
 
 theorem Ready.attrs_spec (h : Ready src s t lead ctx left first pos)
     («name» : full.NodeId) (types : Option full.Items) (key : Full.Node) (args : Option Full.Delimited)
-    (keyId : full.Means (specSource src) t «name» key)
-    (resolved : full.resolveOptionalItems (specSource src) (full.decode (specSource src) t.nodes.val)
+    (keyId : full.Means src.spec t «name» key)
+    (resolved : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)
       types = some (args.map Full.Delimited.items)) :
     attrs lead «name» types pos ⦃ next => jsx.Goal src s lead.q.depth.val
       (deliver src lead ctx first (properties src lead ctx left key args pos.val)) next t ⦄ := by
@@ -130,7 +130,7 @@ theorem Ready.attrs_spec (h : Ready src s t lead ctx left first pos)
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨value, _, tr, hit, ⟨p, rfl, rfl, _, means⟩, trace⟩ := reply
-    have next := h.advance u p.span.stop tr more (Initial.run_hit_le hit) trace
+    have next := h.advance u p.span.stop tr more (Full.Read.run_hit_le hit) trace
     let both := first.append (tr.append {})
     let marked := { both with marks := ⟨.jsx_opening_element, "head", lead.q.pos.val,
       p.span.stop.val⟩ :: both.marks }
