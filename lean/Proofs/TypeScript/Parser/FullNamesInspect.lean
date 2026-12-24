@@ -55,6 +55,8 @@ private inductive Family where
   | other
 
 private def family : full.Kind → Family
+  | .ModifiedDeclaration .. => .signature
+  | .ModuleBlock .. => .statement
   | .ClassDeclaration .. | .ClassExpression .. | .ModifiedClassMember .. |
     .ClassStaticBlockDeclaration .. | .Constructor .. | .PropertyDeclaration .. => .classes
   | .ModifiedTypeMember .. | .SimpleArrow .. | .ParenArrow .. | .IndexSignature .. |
@@ -152,6 +154,12 @@ private theorem inspect_signature {src : Source} {t : Table} {table : full.Table
       signature, name_eq,
       optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq,
       parameter_eq, Std.bind_ok, WP.spec_ok]
+    case ModifiedDeclaration mods id amb =>
+      obtain ⟨ms, n, hm, hi, bare, _, rfl⟩ := resolveModifiedDeclaration_some hd
+      have result := Full.declarationModifiers_names (ambient := amb) (mods := ms) bare
+      apply matches_plain result.1
+      rw [result.2]
+      exact (h.items hm).combine (h.child hi)
     case ModifiedTypeMember =>
       obtain ⟨_, ⟨_, kind, fields, _⟩, hm, hi, bare, _, rfl⟩ := resolveModifiedMember_some hd
       cases kind <;> try contradiction
@@ -394,6 +402,7 @@ private theorem inspect_statement {src : Source} {t : Table} {table : full.Table
       simpa [Full.Fields.children] using! h.optional hi
     case VariableDeclarationList | CaseBlock | DefaultClause |
         NamedImports | NamedExports | ArrayBindingPattern | ObjectBindingPattern |
+        ModuleBlock |
         Block |
         ArrayLiteralExpression | ObjectLiteralExpression | TupleType | TypeLiteral |
         IntersectionType | UnionType | ImportAttributes | HeritageClause =>
@@ -481,6 +490,20 @@ private theorem inspect_other {src : Source} {t : Table} {table : full.Table} {n
     case ConditionalExpression =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
       exact h.conditional hf
+    case ImportDeclaration =>
+      obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, c, rfl⟩ := Option.map_eq_some_iff.mp h₂
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optional a).combine ((h.child b).combine (h.optional c))
+    case ExportDeclaration =>
+      obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, c, rfl⟩ := Option.map_eq_some_iff.mp h₂
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optional a).combine ((h.optional b).combine (h.optional c))
     case ImportType =>
       obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
@@ -549,6 +572,12 @@ private theorem inspect_other {src : Source} {t : Table} {table : full.Table} {n
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.child hi).combine (h.items hm)
+    case ModuleDeclaration =>
+      obtain ⟨_, hi, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hv, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child hi).combine (h.optional hv)
     case EnumMember =>
       obtain ⟨_, hi, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hv, rfl⟩ := Option.map_eq_some_iff.mp rest

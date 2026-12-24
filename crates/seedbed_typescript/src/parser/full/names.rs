@@ -529,6 +529,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::JsDocNonNullableType(i, _) | K::JsxClosingElement(i)
         | K::NamespaceImport(i) | K::NamespaceExport(i) | K::HeritageBase(i)
         | K::VariableStatement(i)
+        | K::ExportAssignment(_, i)
+        | K::ExternalModuleReference(i)
         | K::NamespaceExportDeclaration(i) | K::SingleParameter(i) | K::Decorator(i)
         | K::TypeOperator(_, i) | K::PrefixUnaryExpression { operand: i, .. }
         | K::PostfixUnaryExpression { operand: i, .. } | K::MetaProperty { name: i, .. } => t.child(*i),
@@ -540,6 +542,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::WithStatement(a, b) | K::LabeledStatement(a, b)
         | K::IndexedAccessType(a, b) | K::ImportAttribute(a, b)
         | K::TaggedTemplateExpression(a, b)
+        | K::ImportEqualsDeclaration(a, _, b)
         | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),
         #[rustfmt::skip]
         K::ArrayBindingPattern(xs) | K::ObjectBindingPattern(xs)
@@ -547,21 +550,27 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::HeritageClause(_, xs) | K::ImportAttributes(_, xs, _)
         | K::CaseBlock(xs) | K::DefaultClause(xs) | K::NamedImports(xs) | K::NamedExports(xs) | K::TypeLiteral(xs)
         | K::TupleType(xs) | K::IntersectionType(xs) | K::UnionType(xs)
+        | K::ModuleBlock(xs)
         | K::Block(xs, _)
         | K::ArrayLiteralExpression(xs, _) | K::ObjectLiteralExpression(xs, _) => t.items(xs),
         K::BreakStatement(i) | K::ContinueStatement(i) | K::ReturnStatement(i) => t.optional(*i),
+        K::ImportDeclaration(c, v, a) => join(t.optional(*c), join(t.child(*v), t.optional(*a))),
+        K::ExportDeclaration(_, c, v, a) => {
+            join(t.optional(*c), join(t.optional(*v), t.optional(*a)))
+        }
         K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
         #[rustfmt::skip]
         K::TemplateExpression(i, xs) | K::CaseClause(i, xs) | K::TemplateLiteralType(i, xs)
         | K::ExpressionWithTypeArguments(i, xs) | K::EnumDeclaration(i, xs)
         | K::CallExpression(i, xs) => join(t.child(*i), t.items(xs)),
+        K::ModuleDeclaration { name, body, .. } => join(t.child(*name), t.optional(*body)),
         K::EnumMember(id, value) => join(t.child(*id), t.optional(*value)),
         K::NewExpression(i, xs) | K::TypeReference(i, xs) | K::TypeQuery(i, xs) => {
             join(t.child(*i), t.optional_items(xs))
         }
-        K::ModifiedTypeMember(mods, i) | K::ModifiedClassMember(mods, i) => {
-            join(t.items(mods), t.child(*i))
-        }
+        K::ModifiedDeclaration(mods, i, _)
+        | K::ModifiedTypeMember(mods, i)
+        | K::ModifiedClassMember(mods, i) => join(t.items(mods), t.child(*i)),
         K::Constructor(body) => object_status(t, body),
         #[rustfmt::skip]
         K::IfStatement(..) | K::ForStatement(..) | K::ForInStatement(..)

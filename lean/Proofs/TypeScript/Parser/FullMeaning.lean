@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.FullArena
 import Spec.TypeScript.Full.AttributeWord
 import Spec.TypeScript.Full.CallEval
+import Spec.TypeScript.Full.DeclarationBare
 import Spec.TypeScript.Full.HeritageWord
 import Spec.TypeScript.Full.ModifierEval
 import Spec.TypeScript.Full.Operator
@@ -311,6 +312,26 @@ def resolveConstructor (src : Source) (t : Table) (tail : ObjectBody) :
     (.many ps (.optional ty (.optional b (.derived .nil)))))
 
 
+def resolveModifiedDeclaration (src : Source) (t : Table) (span : Span)
+    (mods : Items) (i : NodeId) (amb : Bool) :
+    Option Full.Node := do
+  let ms ← resolveItems src t mods
+  let n ← resolve t i
+  if Full.bareDeclaration n = true ∧ (Full.declarationModifiers (Full.styledModifiers ms amb) n).span = span then
+    some (Full.declarationModifiers (Full.styledModifiers ms amb) n)
+  else none
+
+theorem resolveModifiedDeclaration_some {src : Source} {t : Table} {span : Span}
+    {mods : Items}
+    {i : NodeId} {amb : Bool} {v : Full.Node} (h : resolveModifiedDeclaration src t span mods i amb = some v) :
+    ∃ ms n, resolveItems src t mods = some ms ∧ resolve t i = some n ∧ Full.bareDeclaration n = true ∧
+      v.span = span ∧ v = Full.declarationModifiers (Full.styledModifiers ms amb) n := by
+  obtain ⟨ms, ok, rest⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨n, hi, last⟩ := Option.bind_eq_some_iff.mp rest
+  split at last
+  next valid => cases last; exact ⟨ms, n, ok, hi, valid.1, valid.2, rfl⟩
+  next => contradiction
+
 def resolveModifiedMember (src : Source) (t : Table) (span : Span) (flags : Full.Flags)
     (mods : Items) (i : NodeId) :
     Option Full.Node := do
@@ -536,6 +557,12 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .SwitchStatement test body =>
       (resolve t test).bind fun condition => (resolve t body).map fun block =>
         .mk span .switchStatement (.child condition (.child block (.flag false .nil))) flags
+    | .ModuleBlock xs =>
+      (resolveItems src t xs).map fun items => .mk span .moduleBlock (.many items .nil) flags
+    | .ModuleDeclaration id body ns nested global =>
+      (resolve t id).bind fun key => (resolveOptional t body).map fun child =>
+        .mk span .moduleDeclaration (.optionalMany none (.child key (.optional child .nil)))
+          {flags with namespaceKeyword := ns, nestedNamespace := nested, globalAugmentation := global}
     | .CaseBlock xs =>
       (resolveItems src t xs).map fun items => .mk span .caseBlock (.many items .nil) flags
     | .CaseClause test xs =>
@@ -581,6 +608,7 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .PropertyDeclaration key q bang ty init =>
       (resolveClassField t n.context key q bang ty init).map fun fs =>
         .mk span .propertyDeclaration fs flags
+    | .ModifiedDeclaration ms i amb => resolveModifiedDeclaration src t span ms i amb
     | .ModifiedTypeMember mods i => resolveModifiedMember src t span flags mods i
     | .TypeLiteral xs => (resolveItems src t xs).map fun items =>
       .mk span .typeLiteral (.many items .nil) flags
@@ -787,6 +815,26 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
         .mk span .newExpression (.child target.1 (.optionalMany target.2 (.optionalMany args .nil))) flags
     | .JsxClosingElement i =>
       (resolve t i).map fun child => .mk span .jsxClosingElement (.child child .nil) flags
+    | .ExportAssignment equals i =>
+      (resolve t i).map fun child =>
+        .mk span .exportAssignment (.optionalMany none (.flag equals (.child child .nil))) flags
+    | .ExternalModuleReference i =>
+      (resolve t i).map fun child =>
+        .mk span .externalModuleReference (.child child .nil) flags
+    | .ImportEqualsDeclaration i typed j =>
+      (resolve t i).bind fun key => (resolve t j).map fun target =>
+        .mk span .importEqualsDeclaration
+          (.optionalMany none (.child key (.flag typed (.child target .nil)))) flags
+    | .ImportDeclaration c srcId a =>
+      (resolveOptional t c).bind fun clause => (resolve t srcId).bind fun source =>
+        (resolveOptional t a).map fun attrs =>
+          .mk span .importDeclaration (.optionalMany none
+            (.optional clause (.child source (.derived (.optional attrs .nil))))) flags
+    | .ExportDeclaration typed c srcId a =>
+      (resolveOptional t c).bind fun clause => (resolveOptional t srcId).bind fun source =>
+        (resolveOptional t a).map fun attrs =>
+          .mk span .exportDeclaration (.optionalMany none (.flag typed
+            (.optional clause (.optional source (.derived (.optional attrs .nil)))))) flags
     | .NamespaceExportDeclaration i =>
       (resolve t i).map fun child =>
         .mk span .namespaceExportDeclaration (.optionalMany none (.child child .nil)) flags
@@ -917,6 +965,9 @@ theorem decodeNode_span {src : Source} {t : Table} {n : Node} {v : Full.Node}
     cases hk : n.kind <;> simp only [hk] at hd
     case ModifiedClassMember =>
       obtain ⟨_, _, _, _, _, span, _⟩ := resolveModifiedClass_some hd
+      exact span
+    case ModifiedDeclaration =>
+      obtain ⟨_, _, _, _, _, span, _⟩ := resolveModifiedDeclaration_some hd
       exact span
     case ModifiedTypeMember =>
       obtain ⟨_, _, _, _, _, span, _⟩ := resolveModifiedMember_some hd
