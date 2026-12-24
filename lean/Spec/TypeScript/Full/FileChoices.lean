@@ -44,7 +44,7 @@ def selectFirst (xs : List (FirstElement src kind)) : Choice (Option Node) :=
     xs.any FirstElement.possible, xs.map fun e => e.mark.candidate⟩
 
 private theorem or_map {α β : Type} (x y : Option α) (f : α → β) :
-    (x <|> y).map f = (x.map f <|> y.map f) := by cases x <;> rfl
+    (x.or y).map f = (x.map f <|> y.map f) := by cases x <;> rfl
 
 theorem selectFirst_append (xs ys : List (FirstElement src kind)) :
     selectFirst (xs ++ ys) = (selectFirst xs).append (selectFirst ys) := by
@@ -57,12 +57,16 @@ theorem selectFirst_one (e : FirstElement src kind) :
   simp only [selectFirst, mark, List.map_singleton, List.find?_cons, List.flatMap_cons,
     List.flatMap_nil, List.append_nil, List.any_cons, List.any_nil, Bool.or_false,
     FirstElement.possible, FirstElement.mark, inspect, Row.child, «meta»]
-  cases e.diagnostic <;> cases e.item.node.explicitModule <;> rfl
+  by_cases he : e.item.node.explicitModule = true
+  · simp only [he]
+    cases e.diagnostic <;> rfl
+  · simp only [Bool.eq_false_iff.mpr he]
+    cases e.diagnostic <;> rfl
 
 theorem selectFirst_indicator (xs : List (FirstElement src kind)) :
     (selectFirst xs).indicator =
       (fileModuleIndicator src (xs.map fun e => e.item.node)).map some := by
-  unfold selectFirst Choice.indicator fileModuleIndicator moduleIndicator
+  simp only [selectFirst, Choice.indicator, fileModuleIndicator, moduleIndicator]
   cases (xs.map fun e => e.item.node).find? Node.explicitModule <;> rfl
 
 def selectedIndicator (src : Source) (prior : Option (Option Node))
@@ -80,9 +84,10 @@ theorem selectedIndicator_cons (src : Source) (prior : Option (Option Node))
       else selectedIndicator src (prior <|> (inspect src x).tree.meta) xs := by
   simp only [selectedIndicator, List.find?_cons, List.flatMap_cons, List.find?_append,
     or_map, inspect, «meta»]
-  cases x.explicitModule
-  · cases prior <;> rfl
-  · rfl
+  by_cases he : x.explicitModule = true
+  · simp only [he]; rfl
+  · simp only [Bool.eq_false_iff.mpr he]
+    cases prior <;> rfl
 
 theorem selectedIndicator_initial (src : Source) (xs : List Node) :
     selectedIndicator src none xs = (fileModuleIndicator src xs).map some := by
