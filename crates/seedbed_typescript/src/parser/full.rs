@@ -53,6 +53,7 @@ use crate::trace::Trace;
 
 pub mod file;
 mod file_cursor;
+pub mod file_hints;
 pub mod file_module;
 pub mod file_name;
 pub mod file_operation;

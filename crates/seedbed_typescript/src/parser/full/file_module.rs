@@ -1,10 +1,11 @@
 use alloc::vec::Vec;
 
 use super::file::FirstElement;
+use super::file_hints::{self, Hints};
 use super::{Access, Items, Kind as K, Node, NodeId, ObjectBody, Parser};
 use crate::scanner::name::replay_unit;
 use crate::text::Span;
-use crate::token::TokenKind;
+use crate::token::{Mode, TokenKind};
 
 #[derive(Clone, Copy)]
 enum Tag {
@@ -12,6 +13,7 @@ enum Tag {
     Identifier,
     ThisName,
     MetaName,
+    DeferName,
     External,
     Exportable,
     Ambient,
@@ -23,6 +25,8 @@ enum Tag {
 struct Flow {
     meta: Option<NodeId>,
     possible: bool,
+    ts: Hints,
+    tsx: Hints,
 }
 
 #[derive(Clone, Copy)]
@@ -44,6 +48,8 @@ fn empty() -> Flow {
     Flow {
         meta: None,
         possible: false,
+        ts: file_hints::empty(),
+        tsx: file_hints::empty(),
     }
 }
 
@@ -58,7 +64,15 @@ fn join(a: Flow, b: Flow) -> Flow {
     Flow {
         meta: first(a.meta, b.meta),
         possible: a.possible || b.possible,
+        ts: file_hints::merge(a.ts, b.ts),
+        tsx: file_hints::merge(a.tsx, b.tsx),
     }
+}
+
+fn imported(mut tree: Flow) -> Flow {
+    tree.ts.dynamic = true;
+    tree.tsx.dynamic = true;
+    tree
 }
 
 fn ordinary(active: bool, tree: Flow) -> Row {
@@ -136,13 +150,14 @@ fn token(active: bool, k: TokenKind) -> Row {
 #[derive(Clone, Copy)]
 enum Word {
     Await,
+    Defer,
     Meta,
     This,
 }
 
 fn width(word: Word) -> usize {
     match word {
-        Word::Await => 5,
+        Word::Await | Word::Defer => 5,
         Word::Meta | Word::This => 4,
     }
 }
@@ -154,6 +169,10 @@ fn letter(word: Word, i: usize) -> u32 {
         (Word::Await, 2) => 97,
         (Word::Await, 3) => 105,
         (Word::Await, 4) => 116,
+        (Word::Defer, 0) => 100,
+        (Word::Defer, 1 | 3) => 101,
+        (Word::Defer, 2) => 102,
+        (Word::Defer, 4) => 114,
         (Word::Meta, 0) => 109,
         (Word::Meta, 1) => 101,
         (Word::Meta, 2) => 116,
@@ -162,7 +181,7 @@ fn letter(word: Word, i: usize) -> u32 {
         (Word::This, 1) => 104,
         (Word::This, 2) => 105,
         (Word::This, 3) => 115,
-        (Word::Await | Word::Meta | Word::This, _) => 0,
+        (Word::Await | Word::Defer | Word::Meta | Word::This, _) => 0,
     }
 }
 
@@ -190,12 +209,14 @@ fn identifier(src: &[u8], span: Span, active: bool) -> Row {
         Tag::ThisName
     } else if spells(src, span, Word::Meta) {
         Tag::MetaName
+    } else if spells(src, span, Word::Defer) {
+        Tag::DeferName
     } else {
         Tag::Identifier
     };
     let tree = Flow {
-        meta: None,
         possible: spells(src, span, Word::Await),
+        ..empty()
     };
     Row {
         tag,
@@ -205,31 +226,42 @@ fn identifier(src: &[u8], span: Span, active: bool) -> Row {
 
 fn child(row: Row) -> Flow {
     Flow {
-        meta: row.tree.meta,
         possible: row.passes && row.tree.possible,
+        ..row.tree
     }
 }
 
 fn masked(row: Row) -> Flow {
-    let is_name = matches!(row.tag, Tag::Identifier | Tag::ThisName | Tag::MetaName);
+    let is_name = matches!(
+        row.tag,
+        Tag::Identifier | Tag::ThisName | Tag::MetaName | Tag::DeferName
+    );
     Flow {
-        meta: row.tree.meta,
         possible: row.passes && !is_name && row.tree.possible,
+        ..row.tree
     }
 }
 
 fn hidden(row: Row) -> Flow {
     Flow {
-        meta: row.tree.meta,
         possible: false,
+        ..row.tree
     }
 }
 
-struct Table {
+pub(super) struct Table {
     entries: Vec<Row>,
 }
 
 impl Table {
+    pub(super) fn hints(&self, id: NodeId, mode: Mode) -> Hints {
+        let tree = self.get(id).tree;
+        match mode {
+            Mode::Ts => tree.ts,
+            Mode::Tsx => tree.tsx,
+        }
+    }
+
     fn get(&self, id: NodeId) -> Row {
         if id.0 < self.entries.len() {
             self.entries[id.0]
@@ -309,6 +341,8 @@ impl Table {
 
 fn member(mods: Flow, mut inner: Row) -> Row {
     inner.tree.meta = first(mods.meta, inner.tree.meta);
+    inner.tree.ts = file_hints::merge(mods.ts, inner.tree.ts);
+    inner.tree.tsx = file_hints::merge(mods.tsx, inner.tree.tsx);
     inner.tree.possible = (inner.accepts && mods.possible) || inner.tree.possible;
     inner
 }
@@ -354,12 +388,21 @@ fn function_tail(t: &Table, fields: &super::FunctionFields, body: Flow) -> Flow 
     )
 }
 
-fn meta_property(active: bool, id: NodeId, keyword: TokenKind, name: Row) -> Row {
-    let mut tree = child(name);
-    if keyword == TokenKind::KwImport && matches!(name.tag, Tag::MetaName) {
-        tree.meta = Some(id);
+fn meta_property(src: &[u8], n: &Node, id: NodeId, keyword: TokenKind, name: Row) -> Row {
+    let mut root = empty();
+    if keyword == TokenKind::KwImport {
+        if matches!(name.tag, Tag::MetaName) {
+            root.meta = Some(id);
+        }
+        if matches!(name.tag, Tag::DeferName) {
+            root.ts.dynamic = file_hints::defer(src, Mode::Ts, n.span.stop);
+            root.tsx.dynamic = file_hints::defer(src, Mode::Tsx, n.span.stop);
+        } else {
+            root.ts.import_meta = true;
+            root.tsx.import_meta = true;
+        }
     }
-    ordinary(active, tree)
+    ordinary(n.context.await_context, join(root, child(name)))
 }
 
 fn binding(t: &Table, src: &[u8], n: &Node) -> Row {
@@ -784,6 +827,7 @@ fn inspect(src: &[u8], t: &Table, id: NodeId, n: &Node) -> Row {
     let active = n.context.await_context;
     match &n.kind {
         K::Identifier => identifier(src, n.span, active),
+        K::ImportKeyword => ordinary(active, imported(empty())),
         K::PrivateIdentifier | K::ThisKeyword | K::IntrinsicKeyword | K::ThisType
         | K::AssertsKeyword | K::AsyncKeyword | K::KeywordType(_) | K::SuperKeyword
         | K::NullKeyword | K::TrueKeyword | K::FalseKeyword | K::NoSubstitutionTemplateLiteral
@@ -793,7 +837,7 @@ fn inspect(src: &[u8], t: &Table, id: NodeId, n: &Node) -> Row {
         | K::SemicolonClassElement | K::OmittedExpression | K::DotDotDotToken | K::ExclamationToken
         | K::QuestionToken | K::ColonToken | K::ReadonlyKeyword | K::PlusToken | K::MinusToken
         | K::JsDocAllType | K::JsDocUnknownType | K::JsDocNamepathType | K::Operator(_)
-        | K::ImportKeyword | K::JsxOpeningFragment | K::JsxClosingFragment | K::QuestionDotToken
+        | K::JsxOpeningFragment | K::JsxClosingFragment | K::QuestionDotToken
         | K::JsxText(_) => ordinary(active, empty()),
         K::ImportAttribute(a, b) | K::TemplateSpan(a, b) | K::TypeAssertionExpression(a, b)
         | K::WithStatement(a, b) | K::LabeledStatement(a, b) | K::WhileStatement(a, b)
@@ -807,7 +851,8 @@ fn inspect(src: &[u8], t: &Table, id: NodeId, n: &Node) -> Row {
         | K::ArrayBindingPattern(a) | K::ObjectBindingPattern(a)
         | K::VariableDeclarationList(_, a, _) | K::HeritageClause(_, a) | K::JsxAttributes(a)
         | K::ModuleBlock(a) => ordinary(active, t.items(a)),
-        K::ImportType { .. } | K::MappedType { .. } | K::TypePredicate { .. }
+        K::ImportType { .. } => blocked(active, imported(typed_children(t, &n.kind))),
+        K::MappedType { .. } | K::TypePredicate { .. }
         | K::JsDocFunctionType(..) | K::TypeReference(..) | K::TypeQuery(..)
         | K::TemplateLiteralType(..) | K::TemplateLiteralTypeSpan(..) | K::IndexedAccessType(..)
         | K::NamedTupleMember { .. } | K::ConditionalType(..) | K::IndexSignature(..)
@@ -859,7 +904,7 @@ fn inspect(src: &[u8], t: &Table, id: NodeId, n: &Node) -> Row {
         K::TupleType(a) | K::IntersectionType(a) | K::UnionType(a) | K::TypeLiteral(a)
         | K::NamedImports(a) | K::NamedExports(a) => blocked(active, t.items(a)),
         K::LoopDeclarations(a) => t.get(*a),
-        K::MetaProperty { keyword, name } => meta_property(active, id, *keyword, t.get(*name)),
+        K::MetaProperty { keyword, name } => meta_property(src, n, id, *keyword, t.get(*name)),
         K::QualifiedName { left: a, right: b }
         | K::PropertyAccessExpression { expression: a, name: b } => {
             ordinary(active, join(t.child(*a), t.name(*b)))
@@ -874,7 +919,7 @@ fn inspect(src: &[u8], t: &Table, id: NodeId, n: &Node) -> Row {
     }
 }
 
-fn scan(src: &[u8], state: &Parser) -> Table {
+pub(super) fn scan(src: &[u8], state: &Parser) -> Table {
     let mut t = Table {
         entries: Vec::new(),
     };

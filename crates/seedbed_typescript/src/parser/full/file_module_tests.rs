@@ -119,6 +119,64 @@ fn escaped_names_and_saved_failures_match_await_candidates() {
     assert!(!spells(br"\u0", Span { start: 0, stop: 3 }, Word::Await));
 }
 
+fn deferred_hints(src: &[u8], stop: usize, mode: Mode) -> (bool, bool) {
+    let mut state = Parser::empty(mode);
+    let span = Span { start: 0, stop };
+    let name = push(&mut state, K::Identifier, Span { start: 7, stop }, false);
+    let property = meta(&mut state, name.id, span);
+    let hints = super::scan(src, &state).hints(property.id, mode);
+    (hints.dynamic, hints.import_meta)
+}
+
+#[test]
+fn defer_uses_the_goal_and_dialect_of_the_original_file() {
+    let boundary = br"import.de\u0066er".len();
+    let src = br"import.de\u0066er /*gap*/ </X>";
+    assert_eq!(deferred_hints(src, boundary, Mode::Ts), (true, false));
+    assert_eq!(deferred_hints(src, boundary, Mode::Tsx), (false, false));
+    for mode in [Mode::Ts, Mode::Tsx] {
+        assert_eq!(deferred_hints(b"import.defer (", 12, mode), (true, false));
+        assert_eq!(deferred_hints(b"import.defer <<", 12, mode), (false, false));
+        assert_eq!(deferred_hints(b"import.defer /*", 12, mode), (false, false));
+        assert_eq!(deferred_hints(b"import.metadata", 15, mode), (false, true));
+    }
+}
+
+#[test]
+fn direct_hints_exclude_other_roots_and_probe_results() {
+    let src = b"x < import.meta; type T = typeof import('m').N; obj.import;";
+    let Ok(pass) = first_pass(src, FileKind::Ts, 256) else {
+        panic!("first pass failed");
+    };
+    let table = super::scan(src, &pass.state);
+    let [a, b, c] = pass.entries.as_slice() else {
+        panic!("expected three statements");
+    };
+    let relation = table.hints(a.item.id, Mode::Ts);
+    assert!(relation.import_meta && !relation.dynamic);
+    let query = table.hints(b.item.id, Mode::Ts);
+    assert!(query.dynamic && !query.import_meta);
+    let property = table.hints(c.item.id, Mode::Ts);
+    assert!(!property.dynamic && !property.import_meta);
+}
+
+#[test]
+fn direct_hints_cross_function_boundaries_but_skip_abandoned_slots() {
+    let src = b"export function f(){ return import('m'); } new.target;";
+    let Ok(mut pass) = first_pass(src, FileKind::Ts, 256) else {
+        panic!("first pass failed");
+    };
+    let span = Span { start: 0, stop: 6 };
+    let name = push(&mut pass.state, K::Identifier, span, false);
+    let abandoned = meta(&mut pass.state, name.id, span);
+    let table = super::scan(src, &pass.state);
+    assert!(table.hints(abandoned.id, Mode::Ts).import_meta);
+    let declaration = table.hints(pass.entries[0].item.id, Mode::Ts);
+    assert!(declaration.dynamic && !declaration.import_meta);
+    let target = table.hints(pass.entries[1].item.id, Mode::Ts);
+    assert!(!target.dynamic && !target.import_meta);
+}
+
 #[test]
 fn explicit_modules_only_count_at_the_top_level() {
     let statements: &[&[u8]] = &[
