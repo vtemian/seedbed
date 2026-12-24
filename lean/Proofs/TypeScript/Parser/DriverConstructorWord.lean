@@ -27,7 +27,7 @@ private def fits (xs : List Nat) : Option Prefix → Bool
 private theorem advance_spec (p : Prefix) (u : U32) (rest : List Nat) :
     advance p u ⦃ next => fits rest next = (u.val :: rest == remaining p) ⦄ := by
   cases p <;> simp [advance, WP.spec_ok, UScalar.eq_equiv, remaining, fits] <;>
-    split <;> simp_all [fits, remaining]
+    split <;> simp_all
 
 private theorem consume_spec (p : Prefix) (units : Utf16Units) (rest : List Nat) :
     consume p units ⦃ next => fits rest next = (specUnits units ++ rest == remaining p) ⦄ := by
@@ -50,12 +50,12 @@ private theorem matches_loop_spec {src : Slice U8} {q : scanner.string.StringQuo
     matches_word_loop src q start stop p ⦃ b => b = (xs == remaining p) ⦄ := by
   induction h generalizing p with
   | done =>
-    rw [matches_word_loop]
+    rw [matches_word_loop.eq_def]
     split
     · scalar_tac
-    cases p <;> rfl
+    cases p <;> rw [WP.spec_ok] <;> rfl
   | @more pos unit rest read lo hi tail ih =>
-    rw [matches_word_loop]
+    rw [matches_word_loop.eq_def]
     split
     · rw [read, Std.bind_ok]
       apply WP.spec_bind (consume_spec p unit.units rest)
@@ -77,23 +77,32 @@ theorem decoded_spec (src : Slice U8) (start : Usize) :
   cases hs : stringLiteral (specSource src) start.val with
   | error =>
     rw [hs] at eq
-    cases r <;> first | contradiction | rfl
+    cases r <;> first | contradiction | erw [WP.spec_ok]
   | ok x =>
     rw [hs] at eq
     cases x with
-    | none => rcases r with (_ | actual) | err <;> first | contradiction | rfl
+    | none =>
+      rcases r with (_ | ⟨actual⟩) | err
+      · erw [WP.spec_ok]
+      · cases Except.ok.inj eq
+      · contradiction
     | some literal =>
-      rcases r with (_ | actual) | err <;> try contradiction
-      obtain ⟨_, first, last, hf, hl, hr⟩ := replay actual literal rfl hs
-      have max := first.hmax
-      step as ⟨a, ha⟩
-      step as ⟨b, hb⟩
-      have left : a = first := UScalar.eq_of_val_eq (by scalar_tac)
-      have right : b = last := UScalar.eq_of_val_eq (by scalar_tac)
-      rw [left, right, matches_word]
-      apply WP.spec_bind (matches_loop_spec hr .Start)
-      intro same eq'
-      rw [WP.spec_ok, eq']
-      rfl
+      cases r with
+      | Err => contradiction
+      | Ok x =>
+        cases x with
+        | none => cases Except.ok.inj eq
+        | some actual =>
+          obtain ⟨_, first, last, hf, hl, hr⟩ := replay actual literal rfl hs
+          have max := first.hmax
+          step as ⟨a, ha⟩
+          step as ⟨b, hb⟩
+          have left : a = first := UScalar.eq_of_val_eq (by scalar_tac)
+          have right : b = last := UScalar.eq_of_val_eq (by scalar_tac)
+          rw [left, right, matches_word]
+          apply WP.spec_bind (matches_loop_spec hr .Start)
+          intro same eq'
+          rw [WP.spec_ok, eq']
+          rfl
 
 end seedbed_typescript.parser.driver.constructor_word
