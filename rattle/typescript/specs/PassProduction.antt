@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.NestedFields use subrun
 from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Start
 from Rattle.seedbed_typescript.specs.FileAgreement use Pass, pass, same-file
 from Rattle.seedbed_typescript.specs.Replay use Clear, Ordinary
-from Rattle.seedbed_typescript.specs.RunReplay use run, trace
+from Rattle.seedbed_typescript.specs.RunReplay use run, trace, forward
 from Rattle.seedbed_typescript.specs.RuleBudget use Stable, stable
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, Pending
 use Rattle.seedbed_typescript.specs.FileReplay as replay
@@ -19,13 +19,16 @@ use Rattle.seedbed_typescript.specs.StatementInduction as induction
 
 abbrev pub Replayed : {cap : ℕ} {g : Goal} → (d : Run cap g) → Ordinary g → Type 0
 Replayed {cap} {g} d ok =
-    (hi : ℕ) (le : cap ≤ hi) (k : Goal) → Visit hi g (run le d ok) k →
-        Visit cap g d k × Stable cap k × Verified hi k
+    (hi : ℕ) (le : cap ≤ hi) (k : Goal) →
+        (Visit hi g (run le d ok) k → Visit cap g d k × Stable cap k × Verified hi k) ×
+        (Visit cap g d k → Visit hi g (run le d ok) k × Stable cap k × Verified hi k)
 
 pub replayed : {cap : ℕ} {g : Goal} → (d : Run cap g) → (ok : Ordinary g) → Replayed d ok
-replayed d ok hi le k path =
-    let origin = trace le d ok k path in
-    (origin.0, stable (subrun origin.0) origin.1, verified (subrun path))
+replayed d ok hi le k =
+    ((λ path. let origin = trace le d ok k path in
+        (origin.0, stable (subrun origin.0) origin.1, verified (subrun path))),
+     λ path. let dest = forward le d ok k path in
+        (dest.0, stable (subrun path) dest.1, verified (subrun dest.0)))
 
 abbrev Tree : {cap : ℕ} {g : Goal} → Run cap g → Type 0
 Tree {cap} {g} d = (k : Goal) → Visit cap g d k → Verified cap k
