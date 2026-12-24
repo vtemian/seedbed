@@ -6,6 +6,7 @@ import Proofs.TypeScript.Parser.FullCheckWrites
 import Spec.TypeScript.Full.CheckFlowRank
 import Proofs.TypeScript.Check.FullTypeHits
 import Proofs.TypeScript.Check.FullJSDocTypeCheck
+import Proofs.TypeScript.Check.FullModuleHits
 import Proofs.TypeScript.Parser.FullCheckOperator
 import Proofs.TypeScript.Parser.FullCheckTuples
 import Proofs.TypeScript.Parser.FullCheckIndexGroup
@@ -42,10 +43,13 @@ structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Vis
   binding : hits.binding.view = Full.VariableCheck.bindingRuns env v
   methods : MethodHits env v hits.ctor hits.method hits.generator
   classes : HeritageHits env v hits.heritage hits.decorator
+  members : MemberHits env v hits.modifiers hits.member_modifier
   generics : GenericHits env v hits.generic_parameter hits.reserved_name hits.angles
   tuples : hits.tuples.Rel env v
   types : TypeHits env v hits.type_context hits.predicate hits.type_operator
   indices : hits.indices.Exact (Full.IndexCheck.ranks.filterMap (Full.SyntaxCheck.issue env v))
+  modules : ModuleHits env v hits.placement hits.ambient hits.namespaces hits.import_clause
+    hits.import_argument
   jsdoc : AllHits hits.jsdoc (Full.JSDocCheck.entries.filterMap (Full.SyntaxCheck.issue env v))
   dialect : Winner hits.dialect (Full.firstIssue
     ((Full.rankedChecks Full.DialectCheck.active).filterMap (Full.SyntaxCheck.issue env v)))
@@ -90,6 +94,14 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     intro b a previous
     rw [classes]
     exact rel.classes.apply previous
+  have memberGroup : Implements env v Full.FlowCheck.members.entries (members hits) := by
+    intro b a previous
+    rw [members]
+    exact rel.members.apply previous
+  have moduleGroup : Implements env v Full.FlowCheck.modules.entries (modules hits) := by
+    intro b a previous
+    rw [modules]
+    exact rel.modules.apply previous
   have positions : Implements env v Full.TypeCheck.context.entries (type_positions hits) := by
     intro b a previous
     rw [type_positions]
@@ -98,6 +110,7 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
       let best ← type_positions hits best
       let best ← indices hits.indices best
       let best ← earlier best hits.type_operator
+      let best ← modules hits best
       let best ← «variables» hits best
       let best ← earlier best hits.jsdoc
       earlier best hits.dialect) := by
@@ -107,12 +120,13 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     have operator : Implements env v Full.ChoiceTypeOperatorCheck.group.entries
         (fun best => earlier best hits.type_operator) := rel.types.post
     intro b a previous
-    exact (positions.append (idx.append (operator.append (declared.append (js.append tail))))) previous
+    exact (positions.append (idx.append (operator.append
+      (moduleGroup.append (declared.append (js.append tail)))))) previous
   rw [Full.FlowCheck.ranked]
   intro b a previous
   rw [merge_local]
   have afterIssues := @Implements.append env v _ _ _ _ signatureGroup (methodGroup.append
-    (classGroup.append (generic.append (tuple.append remaining))))
+    (classGroup.append (memberGroup.append (generic.append (tuple.append remaining)))))
   have later := @Implements.append env v _ _ _ _ op (current.append
     (pattern.append (resource.append afterIssues)))
   exact (jump.append (start.append (loops.append (write.append (refs.append later))))) previous
@@ -197,6 +211,14 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   have classes : HeritageHits env ⟨n, Full.CheckCursor.path fs⟩ heritage decorator :=
     ⟨Reports.exact_hits Full.ChoiceHeritageCheck.registered hh,
      Reports.exact_hits Full.ChoiceDecoratorCheck.registered hd⟩
+  apply WP.spec_bind (check.modifier_check.check_modifier_check_ready all node path env)
+  intro modifier hModifier
+  apply WP.spec_bind (check.member_modifier.check_member_modifier_ready all node path env bytes
+    kind)
+  intro member hMember
+  have memberHits : MemberHits env ⟨n, Full.CheckCursor.path fs⟩ modifier member :=
+    ⟨Reports.exact_hits Full.ChoiceModifierCheck.registered hModifier,
+     Reports.exact_hits Full.ChoiceMemberModifier.registered hMember⟩
   apply WP.spec_bind (check.generic_parameter.check_generic_parameter_ready all node path env
     bytes kind)
   intro generic hpGeneric
@@ -220,6 +242,27 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   apply WP.spec_bind (check.type_operator_check.check_type_operator_check_ready all node path
     env bytes kind)
   intro operator hop
+  apply WP.spec_bind (check.module_placement.check_module_placement_ready all node path env bytes
+    kind)
+  intro placement hPlacement
+  apply WP.spec_bind (check.ambient_check.check_ambient_check_ready all node path env bytes kind)
+  intro ambient hAmbient
+  apply WP.spec_bind (check.namespace_check.check_namespace_check_ready all node path env kind
+    external)
+  intro namespaces hNamespaces
+  apply WP.spec_bind (check.import_clause_check.check_import_clause_check_ready all node path env
+    bytes kind)
+  intro clause hClause
+  apply WP.spec_bind (check.import_argument.check_import_argument_ready all node path env bytes
+    kind)
+  intro argument hArgument
+  have moduleHits : ModuleHits env ⟨n, Full.CheckCursor.path fs⟩ placement ambient namespaces
+      clause argument :=
+    ⟨Reports.exact_hits Full.ChoiceModulePlacement.registered hPlacement,
+     Reports.exact_hits Full.ChoiceAmbientCheck.registered hAmbient,
+     Reports.exact_hits Full.ChoiceNamespaceCheck.registered hNamespaces,
+     Reports.exact_hits Full.ChoiceImportClauseCheck.registered hClause,
+     Reports.exact_hits Full.ChoiceImportArgument.registered hArgument⟩
   apply WP.spec_bind (check.variable_list.check_variable_list_using all node path env)
   intro lists variableHit
   apply WP.spec_bind (check.variable_binding.check_variable_binding_using src all node path env
@@ -238,7 +281,8 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   exact (WP.spec_ok _).mpr
     ⟨abruptHit, headsHit, assignHit, updateHit, targetsHit, opHit, metaHit, privateHit,
      superHit, signatures, restHit, spreadHit, resourceHit, waitHit, yieldHit, defaultHit,
-     variableHit, bindingHit, methods, classes, generics, tupleHit, types, idxHit, hjsdoc, lastHit⟩
+     variableHit, bindingHit, methods, classes, memberHits, generics, tupleHit, types, idxHit,
+     moduleHits, hjsdoc, lastHit⟩
 
 def grouped (src : Slice U8) (x : SourceFile) : Operations :=
   ⟨check_view.next x, fun h s =>

@@ -25,7 +25,7 @@ use seedbed_typescript::full::checked::{
 };
 use seedbed_typescript::{Mode, Span};
 
-const CHECKS: [(&str, usize); 176] = [
+const CHECKS: [(&str, usize); 231] = [
     ("control_flow.unbound_break", UNBOUND_BREAK),
     ("control_flow.unbound_continue", UNBOUND_CONTINUE),
     ("control_flow.cross_function", CROSS_FUNCTION),
@@ -134,6 +134,26 @@ const CHECKS: [(&str, usize); 176] = [
     ("decorator_check.overload", 133),
     ("decorator_check.export_sides", 134),
     ("decorator_check.expression", 135),
+    ("modifier_check.illegal", 136),
+    ("modifier_check.duplicate", 137),
+    ("modifier_check.visibility", 138),
+    ("modifier_check.order", 139),
+    ("modifier_check.conflict", 140),
+    ("modifier_check.namespace_default", 141),
+    ("modifier_check.abstract_owner", 142),
+    ("modifier_check.private_visibility", 143),
+    ("modifier_check.private_modifier", 144),
+    ("modifier_check.async_owner", 145),
+    ("modifier_check.async_ambient", 146),
+    ("modifier_check.constructor", 147),
+    ("modifier_check.parameter", 148),
+    ("member_modifier.constant", 149),
+    ("member_modifier.readonly", 150),
+    ("member_modifier.accessor", 151),
+    ("member_modifier.abstract", 152),
+    ("member_modifier.type_member", 153),
+    ("member_modifier.class_member", 154),
+    ("member_modifier.module_member", 155),
     ("generic_parameter.required", 171),
     ("generic_parameter.constraint", 172),
     ("generic_parameter.reserved", 173),
@@ -180,6 +200,41 @@ const CHECKS: [(&str, usize); 176] = [
     ("type_operator_check.class_property", 214),
     ("type_operator_check.property", 215),
     ("type_operator_check.placement", 216),
+    ("module_placement.import", 217),
+    ("module_placement.export", 218),
+    ("module_placement.assignment", 219),
+    ("module_placement.default", 220),
+    ("module_placement.namespace", 221),
+    ("module_placement.module", 222),
+    ("module_placement.keyword", 223),
+    ("ambient_check.declare", 224),
+    ("ambient_check.implementation", 225),
+    ("ambient_check.statement", 226),
+    ("ambient_check.initializer", 227),
+    ("ambient_check.constant", 228),
+    ("ambient_check.redundant", 229),
+    ("ambient_check.assignment", 230),
+    ("namespace_check.external_import", 241),
+    ("namespace_check.reexport", 242),
+    ("namespace_check.local_export", 243),
+    ("namespace_check.assignment", 244),
+    ("namespace_check.default", 245),
+    ("namespace_check.nested", 246),
+    ("namespace_check.script", 247),
+    ("namespace_check.declaration", 248),
+    ("import_clause_check.type_default", 249),
+    ("import_clause_check.defer_default", 250),
+    ("import_clause_check.defer_named", 251),
+    ("import_clause_check.type_import", 252),
+    ("import_clause_check.type_export", 253),
+    ("import_clause_check.type_alias", 254),
+    ("import_clause_check.string_export", 255),
+    ("import_clause_check.declare", 256),
+    ("import_argument.module", 257),
+    ("import_argument.type", 258),
+    ("import_argument.call_type", 259),
+    ("import_argument.arity", 260),
+    ("import_argument.spread", 261),
     ("variable_list.empty", VARIABLE_EMPTY),
     ("variable_list.trailing_comma", VARIABLE_TRAILING),
     ("variable_list.resource_in", RESOURCE_IN),
@@ -349,6 +404,8 @@ impl Log {
         self.hits.extend(values.generator);
         self.hits.extend(values.heritage);
         self.hits.extend(values.decorator);
+        self.hits.extend(values.modifiers);
+        self.hits.extend(values.member_modifier);
         self.hits.extend(values.generic_parameter);
         self.hits.extend(values.reserved_name);
         self.hits.extend(values.angles);
@@ -369,6 +426,11 @@ impl Log {
         self.hits.extend(values.indices.first);
         self.hits.extend(values.indices.second);
         self.hits.extend(values.type_operator);
+        self.hits.extend(values.placement);
+        self.hits.extend(values.ambient);
+        self.hits.extend(values.namespaces);
+        self.hits.extend(values.import_clause);
+        self.hits.extend(values.import_argument);
         self.spans(&[
             (VARIABLE_EMPTY, values.variables.empty),
             (VARIABLE_TRAILING, values.variables.trailing_comma),

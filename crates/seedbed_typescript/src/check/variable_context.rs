@@ -29,7 +29,7 @@ fn lexical(info: &Header) -> bool {
     )
 }
 
-fn waits(info: &Header) -> bool {
+pub(super) fn waits(info: &Header) -> bool {
     matches!(info.flags.declaration, Some(DeclarationKind::AwaitUsing))
 }
 

@@ -669,6 +669,171 @@ export const checks = new Map([
   ['private_check.position', {
     id: 'private_check.position', mark: 'class_body.braces', code: 1451,
   }],
+  ['ambient_check.declare', {
+    id: 'ambient_check.declare', mark: 'class_declaration.class', code: 1046,
+  }],
+  ['ambient_check.implementation', {
+    id: 'ambient_check.implementation', mark: 'function_declaration.ordinary', code: 1183,
+  }],
+  ['ambient_check.statement', {
+    id: 'ambient_check.statement', mark: 'module_block.braces', code: 1036,
+  }],
+  ['ambient_check.initializer', {
+    id: 'ambient_check.initializer', mark: 'variable_declaration.binding', code: 1039,
+  }],
+  ['ambient_check.constant', {
+    id: 'ambient_check.constant', mark: 'variable_statement.const', code: 1254,
+  }],
+  ['ambient_check.redundant', {
+    id: 'ambient_check.redundant', mark: 'module_block.braces', code: 1038,
+  }],
+  ['ambient_check.assignment', {
+    id: 'ambient_check.assignment', mark: 'export_assignment.equals', code: 2714,
+  }],
+  ['import_argument.module', {
+    id: 'import_argument.module', mark: 'import_declaration.clause', code: 1141,
+  }],
+  ['import_argument.type', {
+    id: 'import_argument.type', mark: 'import_type.plain', code: 1141,
+  }],
+  ['import_argument.call_type', {
+    id: 'import_argument.call_type', mark: 'expression_statement.value', code: 1326,
+  }],
+  ['import_argument.arity', {
+    id: 'import_argument.arity', mark: 'expression_statement.value', code: 1450,
+  }],
+  ['import_argument.spread', {
+    id: 'import_argument.spread', mark: 'expression_statement.value', code: 1325,
+  }],
+  ['import_clause_check.type_default', {
+    id: 'import_clause_check.type_default', mark: 'import_declaration.clause', code: 1363,
+  }],
+  ['import_clause_check.defer_default', {
+    id: 'import_clause_check.defer_default', mark: 'import_declaration.clause', code: 18058,
+  }],
+  ['import_clause_check.defer_named', {
+    id: 'import_clause_check.defer_named', mark: 'import_clause.defer', code: 18059,
+  }],
+  ['import_clause_check.type_import', {
+    id: 'import_clause_check.type_import', mark: 'import_clause.type', code: 2206,
+  }],
+  ['import_clause_check.type_export', {
+    id: 'import_clause_check.type_export', mark: 'export_specifier.type', code: 2207,
+  }],
+  ['import_clause_check.type_alias', {
+    id: 'import_clause_check.type_alias', mark: 'import_equals_declaration.type', code: 1392,
+  }],
+  ['import_clause_check.string_export', {
+    id: 'import_clause_check.string_export', mark: 'export_specifier.alias', code: 1003,
+  }],
+  ['import_clause_check.declare', {
+    id: 'import_clause_check.declare', mark: 'statement.declaration', code: 1079,
+  }],
+  ['member_modifier.constant', {
+    id: 'member_modifier.constant', mark: 'property_declaration.field', code: 1248,
+  }],
+  ['member_modifier.readonly', {
+    id: 'member_modifier.readonly', mark: 'class_body.braces', code: 1024,
+  }],
+  ['member_modifier.accessor', {
+    id: 'member_modifier.accessor', mark: 'modifier.accessor', code: 1275,
+  }],
+  ['member_modifier.abstract', {
+    id: 'member_modifier.abstract', mark: 'modifier.abstract', code: 1242,
+  }],
+  ['member_modifier.type_member', {
+    id: 'member_modifier.type_member', mark: 'type_member.modifiers', code: 1070,
+  }],
+  ['member_modifier.class_member', {
+    id: 'member_modifier.class_member', mark: 'modifier.export', code: 1031,
+  }],
+  ['member_modifier.module_member', {
+    id: 'member_modifier.module_member', mark: 'modifier_list.keywords', code: 1044,
+  }],
+  ['modifier_check.illegal', {
+    id: 'modifier_check.illegal', mark: 'block.braces', code: 1184,
+  }],
+  ['modifier_check.duplicate', {
+    id: 'modifier_check.duplicate', mark: 'modifier.readonly', code: 1030,
+  }],
+  ['modifier_check.visibility', {
+    id: 'modifier_check.visibility', mark: 'modifier.private', code: 1028,
+  }],
+  ['modifier_check.order', {
+    id: 'modifier_check.order', mark: 'modifier.public', code: 1029,
+  }],
+  ['modifier_check.conflict', {
+    id: 'modifier_check.conflict', mark: 'modifier_list.keywords', code: 1243,
+  }],
+  ['modifier_check.namespace_default', {
+    id: 'modifier_check.namespace_default', mark: 'module_block.braces', code: 1319,
+  }],
+  ['modifier_check.abstract_owner', {
+    id: 'modifier_check.abstract_owner', mark: 'modifier.abstract', code: 1244,
+  }],
+  ['modifier_check.private_visibility', {
+    id: 'modifier_check.private_visibility', mark: 'class_body.braces', code: 18010,
+  }],
+  ['modifier_check.private_modifier', {
+    id: 'modifier_check.private_modifier', mark: 'class_body.braces', code: 18019,
+  }],
+  ['modifier_check.async_owner', {
+    id: 'modifier_check.async_owner', mark: 'class_body.braces', code: 1042,
+  }],
+  ['modifier_check.async_ambient', {
+    id: 'modifier_check.async_ambient', mark: 'class_body.braces', code: 1040,
+  }],
+  ['modifier_check.constructor', {
+    id: 'modifier_check.constructor', mark: 'class_body.braces', code: 1089,
+  }],
+  ['modifier_check.parameter', {
+    id: 'modifier_check.parameter', mark: 'parameter_list.parameters', code: 1090,
+  }],
+  ['namespace_check.external_import', {
+    id: 'namespace_check.external_import', mark: 'import_declaration.side_effect', code: 1147,
+  }],
+  ['namespace_check.reexport', {
+    id: 'namespace_check.reexport', mark: 'export_declaration.star', code: 1194,
+  }],
+  ['namespace_check.local_export', {
+    id: 'namespace_check.local_export', mark: 'export_declaration.named', code: 1194,
+  }],
+  ['namespace_check.assignment', {
+    id: 'namespace_check.assignment', mark: 'export_assignment.equals', code: 1063,
+  }],
+  ['namespace_check.default', {
+    id: 'namespace_check.default', mark: 'export_default.expression', code: 1319,
+  }],
+  ['namespace_check.nested', {
+    id: 'namespace_check.nested', mark: 'module_block.braces', code: 1316,
+  }],
+  ['namespace_check.script', {
+    id: 'namespace_check.script', mark: 'statement.declaration', code: 1314,
+  }],
+  ['namespace_check.declaration', {
+    id: 'namespace_check.declaration', mark: 'statement.declaration', code: 1315,
+  }],
+  ['module_placement.import', {
+    id: 'module_placement.import', mark: 'import_declaration.side_effect', code: 1232,
+  }],
+  ['module_placement.export', {
+    id: 'module_placement.export', mark: 'export_declaration.named', code: 1233,
+  }],
+  ['module_placement.assignment', {
+    id: 'module_placement.assignment', mark: 'export_assignment.equals', code: 1231,
+  }],
+  ['module_placement.default', {
+    id: 'module_placement.default', mark: 'export_default.expression', code: 1258,
+  }],
+  ['module_placement.namespace', {
+    id: 'module_placement.namespace', mark: 'module_declaration.named', code: 1235,
+  }],
+  ['module_placement.module', {
+    id: 'module_placement.module', mark: 'module_declaration.ambient', code: 1234,
+  }],
+  ['module_placement.keyword', {
+    id: 'module_placement.keyword', mark: 'module_declaration.named', code: 1540,
+  }],
 ])
 
 const initialChecks = new Set([...checks.values()].filter(x => x.initial).map(x => x.id))

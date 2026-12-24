@@ -6,7 +6,7 @@ def Node.ambientModule (n : Node) : Bool :=
   n.kind == .moduleDeclaration && (n.flags.globalAugmentation ||
     (n.atRole "name").any (·.kind == .stringLiteral))
 
-private def forbiddenModifier (n parent : Node) (first : Kind) : Bool :=
+def forbiddenModifier (n parent : Node) (first : Kind) : Bool :=
   let nested := parent.kind != .sourceFile && parent.kind != .moduleBlock
   match n.kind with
   | .classStaticBlockDeclaration | .propertyAssignment | .shorthandPropertyAssignment
@@ -19,7 +19,7 @@ private def forbiddenModifier (n parent : Node) (first : Kind) : Bool :=
   | .enumDeclaration => nested && first != .constKeyword
   | _ => false
 
-private def modifierOwner (n parent : Node) (path : List Ancestor) (m : Node) :
+def modifierOwner (n parent : Node) (path : List Ancestor) (m : Node) :
     Option (Alternative .modifier_check × Span) := do
   let k := m.kind
   if k == .defaultKeyword && path.head?.any
@@ -39,7 +39,7 @@ private def modifierOwner (n parent : Node) (path : List Ancestor) (m : Node) :
   guard (k == .declareKeyword || k == .abstractKeyword)
   return (⟨"private_modifier", by decide⟩, m.span)
 
-private def finishModifiers (n : Node) (seen : List Node) :
+def finishModifiers (n : Node) (seen : List Node) :
     Option (Alternative .modifier_check × Span) := do
   let find := fun k => seen.find? (·.kind == k)
   if n.kind == .«constructor» then
@@ -49,14 +49,14 @@ private def finishModifiers (n : Node) (seen : List Node) :
     .arrowFunction].contains n.kind)
   return (⟨"async_owner", by decide⟩, (← find .asyncKeyword).span)
 
-private def scanModifiers (n parent : Node) (path : List Ancestor) :
+def scanModifiers (n parent : Node) (path : List Ancestor) :
     List Node → List Node → Option (Alternative .modifier_check × Span)
   | seen, [] => finishModifiers n seen
   | seen, m :: rest =>
     modifierPair seen m <|> modifierOwner n parent path m <|>
       scanModifiers n parent path (m :: seen) rest
 
-private def modifierCheckIssue (_ : CheckEnv) (v : Visit) :
+def modifierCheckIssue (_ : CheckEnv) (v : Visit) :
     Option (Alternative .modifier_check × Span) := do
   let n := v.node
   guard (n.kind != .typeParameter)

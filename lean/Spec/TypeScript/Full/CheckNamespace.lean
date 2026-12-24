@@ -2,7 +2,7 @@ import Spec.TypeScript.Full.CheckAmbientModule
 
 namespace Spec.TypeScript.Full
 
-private def namespaceIssue (env : CheckEnv) (v : Visit) :
+def namespaceIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .namespace_check × Span) := do
   let n := v.node
   let a :: outer := v.path | none

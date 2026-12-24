@@ -4,6 +4,13 @@ import Spec.TypeScript.Full.CheckPatternRank
 import Spec.TypeScript.Full.CheckResourceRank
 import Spec.TypeScript.Full.CheckVariableRank
 import Spec.TypeScript.Full.CheckChoiceParameterProperty
+import Spec.TypeScript.Full.CheckChoiceModifierCheck
+import Spec.TypeScript.Full.CheckChoiceMemberModifier
+import Spec.TypeScript.Full.CheckChoiceModulePlacement
+import Spec.TypeScript.Full.CheckChoiceAmbientCheck
+import Spec.TypeScript.Full.CheckChoiceNamespaceCheck
+import Spec.TypeScript.Full.CheckChoiceImportClauseCheck
+import Spec.TypeScript.Full.CheckChoiceImportArgument
 import Spec.TypeScript.Full.CheckWriteRank
 import Spec.TypeScript.Full.CheckTypeRank
 import Spec.TypeScript.Full.CheckLoopRank
@@ -17,6 +24,8 @@ def active : CheckMask
   | .rest_pattern, _ | .spread_pattern, _ | .variable_context, _ | .parameter_property, _ => true
   | .variable_list, _ | .variable_binding, _ => true
   | .await_check, _ | .yield_check, _ | .parameter_default, _ => true
+  | .modifier_check, _ | .member_modifier, _ | .module_placement, _ | .ambient_check, _ => true
+  | .namespace_check, _ | .import_clause_check, _ | .import_argument, _ => true
   | r, label => TypeCheck.active r label
 
 def jumps : CheckSegment := ⟨JumpCheck.entries, JumpCheck.positions, JumpCheck.independent⟩
@@ -40,26 +49,44 @@ def signatures : CheckSegment :=
           (.ofGroup ChoiceAccessorCheck.group ChoiceAccessorCheck.registered
             ChoiceAccessorCheck.independent))))
 
+def members : CheckSegment :=
+  (CheckSegment.ofGroup ChoiceModifierCheck.group ChoiceModifierCheck.registered
+    ChoiceModifierCheck.independent).append
+    (CheckSegment.ofGroup ChoiceMemberModifier.group ChoiceMemberModifier.registered
+    ChoiceMemberModifier.independent)
+
+def modules : CheckSegment :=
+  (CheckSegment.ofGroup ChoiceModulePlacement.group ChoiceModulePlacement.registered
+    ChoiceModulePlacement.independent).append
+    ((CheckSegment.ofGroup ChoiceAmbientCheck.group ChoiceAmbientCheck.registered
+    ChoiceAmbientCheck.independent).append
+      ((CheckSegment.ofGroup ChoiceNamespaceCheck.group ChoiceNamespaceCheck.registered
+    ChoiceNamespaceCheck.independent).append
+        ((CheckSegment.ofGroup ChoiceImportClauseCheck.group ChoiceImportClauseCheck.registered
+    ChoiceImportClauseCheck.independent).append
+          (CheckSegment.ofGroup ChoiceImportArgument.group ChoiceImportArgument.registered
+    ChoiceImportArgument.independent))))
+
 def tail : CheckSegment :=
   TypeCheck.context.append ((SignatureCheck.part _ _ IndexCheck.ranked
     IndexCheck.independent).append
       ((CheckSegment.ofGroup ChoiceTypeOperatorCheck.group ChoiceTypeOperatorCheck.registered
         ChoiceTypeOperatorCheck.independent).append
-        (VariableCheck.segment.append
-          (JSDocCheck.segment.append (.ofMask DialectCheck.active DialectCheck.independent)))))
+        (modules.append (VariableCheck.segment.append
+          (JSDocCheck.segment.append (.ofMask DialectCheck.active DialectCheck.independent))))))
 
 theorem tail_entries : tail.entries =
     TypeCheck.context.entries ++ (IndexCheck.ranks ++
-      (ChoiceTypeOperatorCheck.group.entries ++ (VariableCheck.entries ++
-        (JSDocCheck.entries ++ rankedChecks DialectCheck.active)))) := by
+      (ChoiceTypeOperatorCheck.group.entries ++ (modules.entries ++ (VariableCheck.entries ++
+        (JSDocCheck.entries ++ rankedChecks DialectCheck.active))))) := by
   simp only [tail, CheckSegment.append, SignatureCheck.part, CheckSegment.ofGroup,
     VariableCheck.segment, JSDocCheck.segment, CheckSegment.ofMask]
 
 def later : CheckSegment :=
   signatures.append (MethodCheck.methods.append
-    (HeritageCheck.classes.append (GenericCheck.generics.append
+    (HeritageCheck.classes.append (members.append (GenericCheck.generics.append
       ((SignatureCheck.part _ _ TupleCheck.ranked TupleCheck.independent).append
-        tail))))
+        tail)))))
 
 def suffix : CheckSegment :=
   (SignatureCheck.part _ _ OperatorCheck.ranked OperatorCheck.independent).append
@@ -78,8 +105,8 @@ theorem ranked : rankedChecks active =
         (ContextCheck.entries ++ (PatternCheck.entries ++ (ResourceCheck.entries ++
           (signatures.entries ++
           (MethodCheck.methods.entries ++ (HeritageCheck.classes.entries ++
-            (GenericCheck.generics.entries ++
-              (TupleCheck.group ++ tail.entries))))))))))))) := by
+            (members.entries ++ (GenericCheck.generics.entries ++
+              (TupleCheck.group ++ tail.entries)))))))))))))) := by
   rw [ordered]
   simp only [all, CheckSegment.append, jumps, abrupt, heads, WriteCheck.segment, targets,
     later, suffix, ContextCheck.segment, PatternCheck.segment, ResourceCheck.segment,

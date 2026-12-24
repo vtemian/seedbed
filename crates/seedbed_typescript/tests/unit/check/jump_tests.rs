@@ -1,4 +1,5 @@
 use crate::full::FileKind;
+use crate::full::check_stack::Issue;
 use crate::full::checked::{
     BREAK_TARGET, CONTINUE_TARGET, CROSS_FUNCTION, DUPLICATE_LABEL, Error, UNBOUND_BREAK,
     UNBOUND_CONTINUE, read,
@@ -62,5 +63,8 @@ fn label_lookup_replays_unicode_scalar_values() {
     ] {
         assert!(read(src.as_bytes(), FileKind::Tsx, 256, 64).is_ok());
     }
-    assert!(read(b"break; continue;", FileKind::Dts, 256, 64).is_ok());
+    assert!(matches!(
+        read(b"break; continue;", FileKind::Dts, 256, 64),
+        Err(Error::Violation(Issue { priority: 226, .. }))
+    ));
 }

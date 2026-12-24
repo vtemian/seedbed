@@ -2,7 +2,7 @@ import Spec.TypeScript.Full.CheckModifier
 
 namespace Spec.TypeScript.Full
 
-private def misplacedElement (n : Node) : Option (Alternative .module_placement) :=
+def misplacedElement (n : Node) : Option (Alternative .module_placement) :=
   match n with
   | .mk _ .importDeclaration _ _ | .mk _ .importEqualsDeclaration _ _ =>
     some ⟨"import", by decide⟩
@@ -13,7 +13,7 @@ private def misplacedElement (n : Node) : Option (Alternative .module_placement)
     if n.ambientModule then some ⟨"module", by decide⟩ else some ⟨"namespace", by decide⟩
   | _ => none
 
-private def placementIssue (env : CheckEnv) (v : Visit) :
+def placementIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .module_placement × Span) := do
   let n := v.node
   let owner := (← v.path.head?).parent.kind
