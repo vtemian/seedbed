@@ -7,11 +7,11 @@ namespace seedbed_typescript.parser.driver.class_field
 
 open Spec.TypeScript
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .property_declaration ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_property_declaration _ rfl]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
@@ -20,8 +20,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
   apply Delivers.call (Nat.lt_succ_self _)
     (ih s q (.Node .PropertyName) ctx rfl hm hc h)
   intro r t post
-  change dispatch.StagePost (NodeValue (specSource src)) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src)
+  change dispatch.StagePost (NodeValue src.spec) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .property_name ctx q.pos.val) at post
   obtain ⟨ext, reply⟩ := post
   cases r with
@@ -38,14 +38,14 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, span, means⟩, tokens⟩ := reply
-    have rel : full.NodeRel (specSource src) t p v p.span.stop.val := ⟨rfl, span, means⟩
+    have rel : full.NodeRel src.spec t p v p.span.stop.val := ⟨rfl, span, means⟩
     have limits := means.bounds
     rw [span] at limits
     have mode := hm.trans (congrArg specMode ext.1.symm)
-    have answer : Full.objectQuestion (specSource src) ctx p.span.stop.val =
-        object_marks.nextMarker (specSource src) ctx p.span.stop.val .Question true := by
+    have answer : Full.objectQuestion src.spec ctx p.span.stop.val =
+        object_marks.nextMarker src.spec ctx p.span.stop.val .Question true := by
       unfold Full.objectQuestion object_marks.nextMarker
-      cases Initial.scan (specSource src) p.span.stop.val .normal ctx.mode with
+      cases Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes p.span.stop.val .normal with
       | error => rfl
       | ok x => simp [show specTokenKind .Question = .question by rfl]
     rw [hit, Full.import_bind_hit, Full.fieldAfterName, answer, resume, resume_class, after_name]

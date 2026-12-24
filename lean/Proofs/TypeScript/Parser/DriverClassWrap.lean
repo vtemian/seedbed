@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.class_element
 open Spec.TypeScript
 
 structure Plan where
-  src : Slice U8
+  src : reader.Input
   s : full.Parser
   q : full.Request
   front : parameter.Front
@@ -26,8 +26,8 @@ structure Plan where
 
 namespace Plan
 
-abbrev source (p : Plan) := specSource p.src
-abbrev read (p : Plan) := Initial.run (Full.incremental Full.driverRules) p.source p.q.depth.val
+abbrev source (p : Plan) := p.src.spec
+abbrev read (p : Plan) := Full.Read.run (Full.incremental Full.driverRules) p.source p.q.depth.val
 abbrev send (p : Plan) (a : Initial.Reply Full.Node) := Delivers p.src (p.q.depth.val + 1)
   (nodePost p.src p.s (Initial.prependReply p.first (Full.modifiedClassElement p.mods a)))
 
@@ -72,10 +72,9 @@ theorem wrap_spec (p : Plan) (child : full.Request) (ctx : Initial.Context)
     obtain ⟨ms, ok, eq⟩ := Option.map_eq_some_iff.mp resolved
     obtain ⟨first, lo⟩ := front.2.2 ms eq.symm
     have le := lo.trans advance
-    have hi : item.span.stop.val ≤ p.source.length := by
-      have b := rel.2.2.bounds.2
-      rw [rel.2.1] at b
-      exact b
+    have hi := rel.2.2.bounds.2
+    rw [rel.2.1] at hi
+    change item.span.stop.val ≤ p.source.bytes.length at hi
     let n : full.Node := ⟨⟨p.front.first, item.span.stop⟩, child.context, .ModifiedClassMember items item.id⟩
     have span : (Full.applyClassModifiers ms v).span = specSpan n.span :=
       modified_span bare.1 first rel.2.1

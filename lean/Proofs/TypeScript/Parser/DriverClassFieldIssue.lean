@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.class_field
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {id : Full.Node} {bang ty : Option Full.Node} {first : Initial.Derivation}
 
 private theorem none_eq {a : Option full.NodeId} {v : Option Full.Node}

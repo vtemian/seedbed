@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.class_field
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {id : Full.Node} {bang ty : Option Full.Node} {first : Initial.Derivation}
 
 abbrev Head.questionNode (head : Head) (ctx : Initial.Context) :=
@@ -19,10 +19,10 @@ private theorem Ready.emit (h : Ready src s t head ctx id bang ty first)
     {i : Option full.NodeId} {v : Option Full.Node} (hi : Opt src t i v) :
     finish src t head i ⦃ k u =>
       Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
-        (Full.fieldFinish (specSource src) ctx head.q.depth.val id
+        (Full.fieldFinish src.spec ctx head.q.depth.val id
           (head.questionNode ctx) bang ty v head.q.pos.val))) k u ⦄ := by
   rw [finish, Full.fieldFinish]
-  apply WP.spec_bind (scanner.scan_correct src head.q.pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src head.q.pos .Normal t.mode)
   intro x hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
@@ -39,13 +39,13 @@ private theorem Ready.emit (h : Ready src s t head ctx id bang ty first)
       simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨h.ext, rfl⟩
     | none =>
-      apply WP.spec_bind (jump.checked_stop_spec src t head.q ctx h.mode h.context h.ext.2.1 h.hi)
+      apply WP.spec_bind (jump.read_checked_stop_spec src t head.q ctx h.mode h.context h.ext.2.1 h.hi)
       rintro ⟨r, out⟩ ⟨more, post⟩
       have grow := h.ext.trans more
       cases r with
       | Err e =>
         cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok] <;> apply Delivers.done
-        case Miss => exact False.elim (Full.checkedStopReply_committed post.2)
+        case Miss => exact False.elim (Full.Read.checkedStopReply_committed post.2)
         case TooLarge => exact ⟨grow, post⟩
         all_goals exact ⟨grow, by rw [post]; rfl⟩
       | Ok ending =>
@@ -56,7 +56,7 @@ private theorem Ready.emit (h : Ready src s t head ctx id bang ty first)
           change (⟨id.span.start, ending.val⟩ : Span) = _
           rw [h.binding.2.1]
           rfl
-        have decode : full.decodeNode (specSource src) (full.decode (specSource src) out.nodes.val)
+        have decode : full.decodeNode src.spec (full.decode src.spec out.nodes.val)
             node = some value := by
           have ident := (h.binding.grow more).2.2
           unfold full.Means at ident
@@ -77,20 +77,20 @@ private theorem Ready.emit (h : Ready src s t head ctx id bang ty first)
 
 theorem Ready.init_spec (h : Ready src s t head ctx id bang ty first) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
-      (Full.fieldInit (specSource src) ctx head.q.depth.val (read src head) id
+      (Full.fieldInit src.spec ctx head.q.depth.val (read src head) id
         (head.questionNode ctx) bang ty head.q.pos.val)))
       (request head .Initializer) t := by
   apply h.field_spec .Initializer
-    (Full.fieldFinish (specSource src) ctx head.q.depth.val id (head.questionNode ctx) bang ty)
+    (Full.fieldFinish src.spec ctx head.q.depth.val id (head.questionNode ctx) bang ty)
   intro u stop i v trace ready resolved
   rw [advance]
   exact ready.emit resolved
 
 theorem Ready.type_spec (h : Ready src s t head ctx id bang none first) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
-      (Full.fieldType (specSource src) ctx head.q.depth.val (read src head) id (head.questionNode ctx) bang head.q.pos.val)))
+      (Full.fieldType src.spec ctx head.q.depth.val (read src head) id (head.questionNode ctx) bang head.q.pos.val)))
       (request head .Annotation) t := by
-  apply h.field_spec .Annotation (Full.fieldInit (specSource src) ctx head.q.depth.val (read src head) id (head.questionNode ctx) bang)
+  apply h.field_spec .Annotation (Full.fieldInit src.spec ctx head.q.depth.val (read src head) id (head.questionNode ctx) bang)
   intro u stop i v trace ready resolved
   let updated := { moved head stop with ty := i }
   have typed : Ready src s u updated ctx id bang v trace :=
@@ -103,8 +103,8 @@ theorem Ready.bang_spec (h : Ready src s t head ctx id none none first) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
       (Initial.bindReply (Initial.optReply head.q.pos.val
         (read src head .definite_assignment ctx head.q.pos.val))
-        (Full.fieldType (specSource src) ctx head.q.depth.val (read src head) id (head.questionNode ctx))))) (request head .Bang) t := by
-  apply h.field_spec .Bang (Full.fieldType (specSource src) ctx head.q.depth.val (read src head) id (head.questionNode ctx))
+        (Full.fieldType src.spec ctx head.q.depth.val (read src head) id (head.questionNode ctx))))) (request head .Bang) t := by
+  apply h.field_spec .Bang (Full.fieldType src.spec ctx head.q.depth.val (read src head) id (head.questionNode ctx))
   intro u stop i v trace ready resolved
   let updated := { moved head stop with bang := i }
   have marked : Ready src s u updated ctx id v none trace :=

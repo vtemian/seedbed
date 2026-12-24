@@ -17,12 +17,12 @@ private theorem flags_eq {src : Source} {t : full.Parser} {a : full.Items}
     groups_static.any_spec .Accessor rel, groups_static.findKeyword_eq, Std.bind_ok]
   rfl
 
-private theorem grouped (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+private theorem grouped (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let k ← groups.begin ⟨s.log.live, q, .ClassElement⟩
         ok (k, s)) ⦃ next u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.classElementStart (specSource src) ctx q.pos.val q.depth.val
+      (nodePost src s (Full.classElementStart src.spec ctx q.pos.val q.depth.val
         Full.driverRules)) next u ⦄ := by
   apply groups.begin_spec (q := q) (ctx := ctx.enter .classModifiers)
   refine ⟨hm, ?_, h, h32, ih, rfl, ?_, ?_, ?_, ?_⟩
@@ -100,19 +100,19 @@ private theorem miss_eq (t : full.Parser) (q : full.Request) :
     after_empty t q (.Err (.Parse .Miss)) = groups.begin ⟨t.log.live, q, .ClassElement⟩ := by
   simp [after_empty, trace.Trace.checkpoint]
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start q ⦃ k => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .class_element ctx q.pos.val)) k s ⦄ := by
   rw [Full.run_incremental_class_element _ rfl, Full.classElementReply]
   rw [start, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (ih s q (.Node .SemicolonElement) ctx rfl hm hc h)
   intro r t post
-  change dispatch.StagePost (NodeValue (specSource src)) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (NodeValue src.spec) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .semicolon_element ctx q.pos.val) at post
   rw [resume, resume_class]
   by_cases miss : r = .Err (.Parse .Miss)

@@ -7,13 +7,13 @@ namespace seedbed_typescript.parser.driver.class_field
 
 open Spec.TypeScript
 
-abbrev read (src : Slice U8) (head : Head) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
+abbrev read (src : reader.Input) (head : Head) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val
 
-abbrev Opt (src : Slice U8) (t : full.Parser) (id : Option full.NodeId) (v : Option Full.Node) :=
-  full.resolveOptional (full.decode (specSource src) t.nodes.val) id = some v
+abbrev Opt (src : reader.Input) (t : full.Parser) (id : Option full.NodeId) (v : Option Full.Node) :=
+  full.resolveOptional (full.decode src.spec t.nodes.val) id = some v
 
-structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (id : Full.Node) (bang ty : Option Full.Node) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : head.q.context = full.project ctx
@@ -22,14 +22,14 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   children : Children src head.q.depth.val
   saved : head.saved = s.log.live
   ext : full.Extends s t
-  binding : full.NodeRel (specSource src) t head.binding id head.binding.span.stop.val
+  binding : full.NodeRel src.spec t head.binding id head.binding.span.stop.val
   marker : Opt src t head.bang bang
   annotation : Opt src t head.ty ty
   lo : head.binding.span.start.val ≤ head.q.pos.val
-  hi : head.q.pos.val ≤ (specSource src).length
+  hi : head.q.pos.val ≤ src.spec.bytes.length
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {id : Full.Node} {bang ty : Option Full.Node} {first : Initial.Derivation}
 
 def Phase.target : Phase → rule.NodeRule
@@ -55,7 +55,7 @@ theorem field_eq (head : Head) (phase : Phase) : field head phase = ok (request 
 def moved (head : Head) (stop : Usize) : Head := { head with q := { head.q with pos := stop } }
 
 theorem Ready.move (h : Ready src s t head ctx id bang ty first) (more : full.Extends t u)
-    {stop : Usize} (lo : head.q.pos.val ≤ stop.val) (hi : stop.val ≤ (specSource src).length)
+    {stop : Usize} (lo : head.q.pos.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
     {tr : Initial.Derivation} (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     Ready src s u (moved head stop) ctx id bang ty (first.append tr) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
@@ -72,7 +72,7 @@ theorem Ready.field_spec (h : Ready src s t head ctx id bang ty first) (phase : 
           (Initial.prependReply trace (next v stop.val))) k out ⦄) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
       (Initial.bindReply (Initial.optReply head.q.pos.val
-        (nodeRun (specSource src) head.q.depth.val phase.target (phase.scope ctx) head.q.pos.val)) next)))
+        (nodeRun src.spec head.q.depth.val phase.target (phase.scope ctx) head.q.pos.val)) next)))
         (request head phase) t := by
   have mode : (phase.scope ctx).mode = specMode t.mode := by cases phase <;> exact h.mode
   have context : (phase.input head.q).context = full.project (phase.scope ctx) := by
@@ -87,8 +87,8 @@ theorem Ready.field_spec (h : Ready src s t head ctx id bang ty first) (phase : 
   intro r u post
   unfold cursorPost at post
   rw [pos, dep] at post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.q.pos.val) t r u
-    (nodeRun (specSource src) head.q.depth.val phase.target (phase.scope ctx) head.q.pos.val) at post
+  change dispatch.StagePost (dispatch.CursorValue src.spec head.q.pos.val) t r u
+    (nodeRun src.spec head.q.depth.val phase.target (phase.scope ctx) head.q.pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
   cases r with

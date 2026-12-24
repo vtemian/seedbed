@@ -6,14 +6,14 @@ namespace seedbed_typescript.parser.driver.class_special
 
 open Spec.TypeScript object_entry
 
-variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {kw : token.Token}
 
 abbrev inside (ctx : Initial.Context) (q : full.Request) (kw : token.Token) : full.Request :=
   ⟨kw.span.stop, q.depth, full.project (ctx.enter .staticBlock)⟩
 
 private theorem static_call (h : Ready src s s q ctx {})
-    (hs : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken kw))
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken kw))
     (ext : full.Extends s t) (seen : t.log.tokens = s.log.tokens ++ [kw]) :
     Nodes src s q (Initial.prependReply {tokens := [specToken kw]}
       (Full.staticBodyReply ctx (specToken kw) (call src q)))
@@ -22,7 +22,7 @@ private theorem static_call (h : Ready src s s q ctx {})
     (h.children t (inside ctx q kw) (.Node .Block) (ctx.enter .staticBlock) rfl
       (h.mode.trans (congrArg specMode ext.1.symm)) rfl ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (NodeValue src.spec) t r u
     (call src q .block (ctx.enter .staticBlock) kw.span.stop.val) at post
   obtain ⟨more, result⟩ := post
   have grow := ext.trans more
@@ -44,10 +44,10 @@ private theorem static_call (h : Ready src s s q ctx {})
       .ClassStaticBlockDeclaration item.id⟩
     let value := Full.Node.inContext ctx ⟨kw.span.start.val, item.span.stop.val⟩
       .classStaticBlockDeclaration (.optionalMany none (.child v .nil))
-    have low := (primary.scanned_bounds (x := kw) hs).1.trans (Initial.run_hit_le hit)
+    have low := (reader.scanned_bounds (x := kw) hs).1.trans (Full.Read.run_hit_le hit)
     have hi := means.bounds.2
     rw [span] at hi
-    have decode : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+    have decode : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
         node = some value := by
       unfold full.Means at means
       rw [full.decodeNode, ite_eq_left ⟨low, hi⟩]
@@ -64,16 +64,16 @@ private theorem static_call (h : Ready src s s q ctx {})
       rfl
     · simp [same, tokens, seen, Initial.Derivation.append]
 
-theorem block_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem block_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
     block src s q ⦃ next u => Nodes src s q
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec (q.depth.val + 1)
         .static_block ctx q.pos.val) next u ⦄ := by
   have ready : Ready src s s q ctx {} := ⟨hm, hc, h, h32, ih, .refl h, by simp [groups.recorded]⟩
   rw [block, Full.run_incremental_static_block _ rfl, Full.staticBlockReply]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -90,7 +90,7 @@ theorem block_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left key, Bool.false_eq_true, ↓reduceIte,
       Full.staticHead, show (specToken kw).span.stop = kw.span.stop.val by rfl]
-    apply WP.spec_bind (scanner.scan_correct src kw.span.stop .Normal s.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src kw.span.stop .Normal s.mode)
     intro next hn
     simp only [specGoal, ← hm] at hn
     rw [← hn]
