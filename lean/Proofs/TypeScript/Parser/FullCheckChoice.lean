@@ -25,7 +25,7 @@ theorem exact_hits {res : Option Issue} (ok : g.Registered)
     AllHits res (g.entries.filterMap (Full.SyntaxCheck.issue env v)) := by
   generalize eq : g.classifier env v = verdict at report
   cases report with
-  | none => exact ⟨none, .none, (g.no_candidates eq).symm⟩
+  | none => exact ⟨Option.none, .none, (g.no_candidates eq).symm⟩
   | @hit x k s mem span =>
     refine ⟨some ⟨r, k, s, x.priority.val⟩, .some ⟨rfl, span, ?_⟩, ?_⟩
     · exact g.registered_key ok mem

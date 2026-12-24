@@ -49,7 +49,7 @@ theorem correct (all : Complete src file) (incoming : At src file h n)
     rw [List.drop_eq_getElem_cons inside, eq] at ready
     apply step i st k x _ ready atChild (room k rfl)
     intro j next move nextReady
-    apply loop.correct all incoming position unroll inv post done step j next
+    apply correct all incoming position unroll inv post done step j next
     rw [move]
     exact nextReady
 termination_by (n.childrenAt role).length - i.val
