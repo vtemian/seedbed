@@ -192,7 +192,7 @@ parseTemplateSpans	mapped	parse_template	-
 parseTemplateType	mapped	parse_template_type	-
 parseTemplateTypeSpan	mapped	parse_template_type	-
 parseTemplateTypeSpans	mapped	parse_template_type	-
-parseThisTypeNode	mapped	parse_base	-
+parseThisTypeNode	mapped	parse_base,parse_assertion	-
 parseThisTypePredicate	mapped	parse_base	-
 parseThrowStatement	mapped	parse_jump	-
 parseTokenNode	support	-	Parser.emit

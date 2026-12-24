@@ -1343,7 +1343,8 @@ test('typed production evidence requires the exact linked implementation clauses
     'parseUnionTypeOrHigher', 'parseIntersectionTypeOrHigher', 'parseUnionOrIntersectionType',
     'parseTypeOperatorOrHigher', 'parseTypeOperator', 'parsePostfixTypeOrHigher', 'parseInferType',
     'parseTypeParameterOfInferType', 'parseNonArrayType', 'parseLiteralTypeNode', 'parseParenthesizedType',
-    'parseJSDocAllType', 'parseJSDocUnknownOrNullableType', 'parseJSDocNonNullableType'
+    'parseJSDocAllType', 'parseJSDocUnknownOrNullableType', 'parseJSDocNonNullableType',
+    'parseAssertsTypePredicate', 'parseThisTypeNode', 'parseThisTypePredicate'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1385,6 +1386,11 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.throws(change('ty.InvalidBase p.old p.new result', ''), /parse_base failure/)
   assert.throws(change('ty.Lead p.old.token.kind (forms.last p.new).kind', ''), /parse_base form/)
   assert.throws(change('abbrev pub Primitive :', ''), /Missing compiler predicate for parseNonArrayType/)
+  assert.throws(change('parse_base,parse_assertion', 'parse_base'), /Unmapped evidence parseThisTypeNode/)
+  assert.throws(change('parse_base,parse_assertion', 'parse_assertion'), /Unmapped evidence parseThisTypeNode/)
+  assert.throws(change('assertion_result.Result 256 mark p.old', 'assertion_result.Result 256 mark p.new'),
+    /parse_assertion choice/)
+  assert.throws(change('abbrev pub reservedError :', ''), /Missing compiler predicate for parseAssertsTypePredicate/)
   assert.throws(change('pub parseLiteralTypeNode :', ''), /Missing typed evidence parseLiteralTypeNode/)
   assert.throws(change('parseJSDocUnknownOrNullableType\tmapped\tparse_base',
     'parseJSDocUnknownOrNullableType\tmapped\tparse_operand'), /Unmapped evidence parseJSDocUnknownOrNullableType/)

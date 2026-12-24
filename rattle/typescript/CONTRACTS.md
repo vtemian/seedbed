@@ -66,9 +66,9 @@ proves uniqueness, stability for ordinary results and termination at sufficient 
 
 | Evidence | Helpers |
 | --- | ---: |
-| Local theorem and contract | 26 |
+| Local theorem and contract | 29 |
 | Local theorem and every reachable dependency listed | 0 |
-| No local theorem in this inventory | 379 |
+| No local theorem in this inventory | 376 |
 
 | Compiler function | Rattle function | Production | Shortest path to missing evidence |
 | --- | --- | --- | --- |
@@ -98,6 +98,9 @@ proves uniqueness, stability for ordinary results and termination at sufficient 
 | `parseJSDocAllType` | `parse_base` | [AtomBranch](specs/AtomBranch.antt) | `parseJSDocAllType` → `finishNode` |
 | `parseJSDocUnknownOrNullableType` | `parse_base` | [AtomBranch](specs/AtomBranch.antt) | `parseJSDocUnknownOrNullableType` → `finishNode` |
 | `parseJSDocNonNullableType` | `parse_base` | [AtomBranch](specs/AtomBranch.antt) | `parseJSDocNonNullableType` → `finishNode` |
+| `parseAssertsTypePredicate` | `parse_assertion` | [AssertionProduction](specs/AssertionProduction.antt) | `parseAssertsTypePredicate` → `finishNode` |
+| `parseThisTypeNode` | `parse_base`, `parse_assertion` | [ReceiverSite](specs/ReceiverSite.antt) | `parseThisTypeNode` → `finishNode` |
+| `parseThisTypePredicate` | `parse_base` | [ReceiverSite](specs/ReceiverSite.antt) | `parseThisTypePredicate` → `finishNode` |
 
 The dependency check includes cycles, recovery and shared helpers. It counts only the typed
 links above. A gap can include a separate proof with a different signature. Static references

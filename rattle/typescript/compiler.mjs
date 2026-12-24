@@ -1965,6 +1965,13 @@ export function productionEvidence(parser) {
       depth: 'result ≡ Ok tt → p.new.depth ≡ p.old.depth'
     }
   }
+  const assertion = {
+    production: 'parse_assertion', source: 'types', visibility: '', requires: 'p.old.token.kind ≡ 131',
+    clauses: {
+      derivation: 'Links.Assertion mark p.old p.new result',
+      choice: 'AssertionResult.Result 256 mark p.old p.new result'
+    }
+  }
   const atom = (kind, ...predicates) => ({
     grammar: 'AtomBranch', entries: [base], kind, predicateModule: 'CompilerAtoms', predicates
   })
@@ -2130,7 +2137,20 @@ export function productionEvidence(parser) {
     ['parseParenthesizedType', atom('parentheses', 'Explicit')],
     ['parseJSDocAllType', atom('star', 'Star')],
     ['parseJSDocUnknownOrNullableType', atom('question', 'Question', 'Stop')],
-    ['parseJSDocNonNullableType', atom('bang', 'Explicit')]
+    ['parseJSDocNonNullableType', atom('bang', 'Explicit')],
+    ['parseAssertsTypePredicate', {
+      grammar: 'AssertionProduction', entries: [assertion], predicateModule: 'CompilerAtoms',
+      predicates: ['Subject', 'Reserved', 'subjectNode', 'predicateNode', 'privateToken',
+        'privateError', 'reservedError', 'nameError', 'receiver', 'assertsToken', 'isToken', 'identifier']
+    }],
+    ['parseThisTypeNode', {
+      grammar: 'ReceiverSite', entries: [base, assertion], predicateModule: 'CompilerAtoms',
+      predicates: ['subjectNode', 'receiver', 'assertsToken', 'Receiver', 'isToken']
+    }],
+    ['parseThisTypePredicate', {
+      grammar: 'ReceiverSite', entries: [base], predicateModule: 'CompilerAtoms',
+      predicates: ['subjectNode', 'receiver', 'Receiver', 'predicateNode']
+    }]
   ])
 }
 

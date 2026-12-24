@@ -344,6 +344,40 @@ function evidencePredicates(productions) {
   const proofs = []
   for (const [name, { grammar, contract, goal, projection, flag, kind, fixed = [] }] of productions) {
     modules.add(grammar)
+    if (grammar === 'AssertionProduction') {
+      modules.add('AssertionResult')
+      proofs.push('',
+        'pub parseAssertsTypePredicate : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →',
+        '    (AssertionProduction.Execution cap m a b r ↔ AssertionProduction.Meaning cap m a b r) ×',
+        '    (AssertionResult.Result cap m a b r → AssertionProduction.Meaning cap m a b r)',
+        'parseAssertsTypePredicate {cap} = (AssertionProduction.agreement cap, λ d. d.0.0.0)')
+      continue
+    }
+    if (grammar === 'ReceiverSite') {
+      for (const mod of ['BaseProduction', 'BaseResult', 'CompilerAtoms']) modules.add(mod)
+      if (name === 'parseThisTypeNode') {
+        for (const mod of ['LiteralProduction', 'AssertionProduction', 'AssertionResult']) modules.add(mod)
+        proofs.push('',
+          'pub parseThisTypeNode : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →',
+          '    (ReceiverSite.Guard cap a →',
+          '        (BaseProduction.Execution cap a b r ↔ ReceiverSite.Meaning cap a b r) ×',
+          '        (BaseResult.Result cap a b r → ReceiverSite.Meaning cap a b r)) ×',
+          '    (ReceiverSite.Guard cap (LiteralProduction.leaf CompilerAtoms.assertsToken a) →',
+          '        (AssertionProduction.Execution cap m a b r ↔ ReceiverSite.Asserted cap m a b r) ×',
+          '        (AssertionResult.Result cap m a b r → ReceiverSite.Asserted cap m a b r))',
+          'parseThisTypeNode {cap} =',
+          '    (λ h. (ReceiverSite.agreement cap h, ReceiverSite.actual cap h),',
+          '     λ h. (ReceiverSite.assertion cap h, ReceiverSite.asserted cap h))')
+      } else {
+        proofs.push('',
+          'pub parseThisTypePredicate : {cap : ℕ} {a p b : Parser} {r : Step} →',
+          '    ReceiverSite.Guard cap a → ReceiverSite.Node cap a p → CompilerAtoms.Receiver p.token.kind p.line →',
+          '    (BaseProduction.Execution cap a b r ↔ ReceiverSite.Narrow cap a p b r) ×',
+          '    (BaseResult.Result cap a b r → ReceiverSite.Narrow cap a p b r)',
+          'parseThisTypePredicate {cap} = ReceiverSite.guarded cap')
+      }
+      continue
+    }
     if (grammar === 'AtomBranch') {
       modules.add('BaseProduction')
       modules.add('BaseResult')
