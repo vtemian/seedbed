@@ -1194,7 +1194,7 @@ fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Repl
         ModuleFrame::External(lead, pos) => external::resume(src, state, lead, pos, reply),
         ModuleFrame::Block(head) => module_block::after_list(src, state, head, reply),
         ModuleFrame::Segment(head) => named_space::segment(src, state, head, reply),
-        ModuleFrame::Named(head) => named_space::after_block(state, head, reply),
+        ModuleFrame::Named(head) => named_space::after_block(state, &head, reply),
         ModuleFrame::Ambient(lead) => ambient::resume(src, state, lead, reply),
         ModuleFrame::ExportValue(lead, equals, pos) => {
             export_value::resume(src, state, lead, (equals, pos), reply)

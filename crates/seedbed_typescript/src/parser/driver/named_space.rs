@@ -136,9 +136,9 @@ fn finish(state: &mut Parser, head: &Head, mut child: Parsed) -> Step {
     }
 }
 
-pub(super) fn after_block(state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_block(state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(child)) => finish(state, &head, child),
+        Ok(Value::Node(child)) => finish(state, head, child),
         Err(StageError::Parse(ParseError::Miss)) => {
             failed(ParseError::SyntaxError { offset: head.pos })
         }
