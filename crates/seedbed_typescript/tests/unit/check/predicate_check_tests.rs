@@ -1,8 +1,5 @@
-#[path = "type_choice.rs"]
-mod cases;
-
 use super::marks;
-use cases::{accept, reject};
+use crate::check::type_choice::{accept, reject};
 
 #[test]
 fn predicate_requires_a_return_position_or_this_receiver() {

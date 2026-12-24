@@ -26,6 +26,10 @@ pub(crate) mod write;
 #[path = "../tests/unit/check/choice_tests.rs"]
 mod choice_tests;
 
+#[cfg(test)]
+#[path = "../tests/unit/check/type_choice.rs"]
+mod type_choice;
+
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::Handle;
 use crate::parser::full::check_view::{Tag, child, header};

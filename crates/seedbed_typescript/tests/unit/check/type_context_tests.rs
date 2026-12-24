@@ -1,8 +1,5 @@
-#[path = "type_choice.rs"]
-mod cases;
-
 use super::marks;
-use cases::{accept, reject};
+use crate::check::type_choice::{accept, reject};
 
 #[test]
 fn mapped_type_reports_first_additional_member() {

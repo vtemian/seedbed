@@ -1,8 +1,5 @@
-#[path = "type_choice.rs"]
-mod cases;
-
 use super::marks;
-use cases::{accept, reject};
+use crate::check::type_choice::{accept, reject};
 
 #[test]
 fn operator_needs_an_immediate_operand() {
