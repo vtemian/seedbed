@@ -19,8 +19,9 @@ private theorem word_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   cases r with
   | Ok p =>
     obtain ⟨v, _, _, hit, rel, _⟩ := post
-    rw [hit, WP.spec_ok]
-    exact ⟨ext, by rw [rel.2.1]; rfl⟩
+    rw [hit]
+    erw [WP.spec_ok]
+    exact ⟨ext, by simp only [full.FailurePost, rel.2.1, specSpan]⟩
   | Err e =>
     cases e
     case Miss =>
@@ -29,7 +30,7 @@ private theorem word_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1 h32)
       rintro ⟨_, _⟩ result
       exact full.Post.retry ext post.1 result
-    all_goals rw [WP.spec_ok]; refine ⟨ext, ?_⟩
+    all_goals erw [WP.spec_ok]; refine ⟨ext, ?_⟩
     case TooLarge => exact post
     all_goals rw [post]; rfl
 
@@ -52,7 +53,7 @@ theorem right_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     all_goals rw [post]; rfl
   | Ok p =>
     obtain ⟨v, _, tr, hit, relation, tokens⟩ := post
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, hit, relation.1]
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, hit, relation.1]
     step with token.Token.preceding_line_break_spec item as ⟨b, hb⟩
     subst b
     cases (specToken item).precedingLineBreak

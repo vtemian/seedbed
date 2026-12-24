@@ -19,7 +19,8 @@ private theorem fallback_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
   obtain ⟨more, post⟩ := full.Post.retry ext same result
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨more, post⟩
   | Ok pair =>
     obtain ⟨p, cursor⟩ := pair
@@ -27,7 +28,7 @@ private theorem fallback_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
     obtain ⟨lo, gap, bound⟩ := Full.modulePath_bounds hit
     rw [rel.2.2.1] at lo gap
     rw [rel.1] at gap bound
-    have read : cursor.Read.Valid (specSource src) q.pos.val u ⟨p, cursor⟩ v cursor.val :=
+    have read : driver.cursor.Read.Valid (specSource src) q.pos.val u ⟨p, cursor⟩ v cursor.val :=
       ⟨rfl, rel.2, lo, gap, bound⟩
     apply WP.spec_bind read.done_spec
     rintro next ⟨x, rfl, rel'⟩
