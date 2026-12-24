@@ -24,7 +24,7 @@ private theorem named (src : Source) (n : Node) :
   unfold tag
   cases n.kind <;> try rfl
   simp only []
-  split <;> first | rfl | (split <;> rfl)
+  split <;> first | rfl | (split <;> first | rfl | (split <;> rfl))
 
 private theorem policy (body mask : Bool) (n : Node) (src : Source) :
     let gate := fun (child : Kind) => child.passesAwait && !body &&
@@ -50,8 +50,13 @@ theorem fields_cons (src : Source) (k : Kind) (key : String) (n : Node) (xs : Li
     exact policy _ _ n src
   have hm : (select (usage k key) (inspect src n)).meta = «meta» src n := by
     cases usage k key <;> rfl
-  have pair : Flow.mk («meta» src n) (k.takesAwait key n.kind && n.possibleAwait src) =
-      select (usage k key) (inspect src n) := by rw [← hm, ← hp]
+  have ht : (select (usage k key) (inspect src n)).ts = imports src .ts n.preorder := by
+    cases usage k key <;> rfl
+  have hu : (select (usage k key) (inspect src n)).tsx = imports src .tsx n.preorder := by
+    cases usage k key <;> rfl
+  have pair : Flow.mk («meta» src n) (k.takesAwait key n.kind && n.possibleAwait src)
+      (imports src .ts n.preorder) (imports src .tsx n.preorder) =
+      select (usage k key) (inspect src n) := by rw [← hm, ← hp, ← ht, ← hu]
   simpa [fields, «meta»] using! pair
 
 theorem fields_many (src : Source) (k : Kind) (key : String) (xs : List Node)
@@ -74,19 +79,22 @@ private theorem attach_any {α : Type} (xs : List α) (test : α → Bool) :
     _ = (xs.attach.map Subtype.val).any test := by rw [List.any_map]; rfl
     _ = _ := by rw [List.attach_map_subtype_val]
 
-def assemble (root : Option (Option Node)) (word : Bool) (inner : Flow (Option Node))
+def assemble (root : Option (Option Node)) (word : Bool) (ts tsx : ImportHints)
+    (inner : Flow (Option Node))
     (tail : Flow (Option Node)) (label : Tag) (active passes accepts explicit : Bool) :
     Row (Option Node) :=
-  ⟨⟨root <|> inner.meta, word || (accepts && inner.possible)⟩,
+  ⟨⟨root <|> inner.meta, word || (accepts && inner.possible),
+      ts.merge inner.ts, tsx.merge inner.tsx⟩,
     tail, label, active, passes, accepts, explicit⟩
 
 theorem inspect_eq (src : Source) (n : Node) :
     inspect src n =
       assemble (if n.isImportMeta src then some (some n) else none) (n.identifierIs src "await")
+        (n.importHints src .ts) (n.importHints src .tsx)
         (fields src n.kind n.childRoles) (parameterTail src n) (tag src n)
         n.flags.awaitContext n.kind.passesAwait (n.acceptsAwait src) n.explicitModule := by
   unfold inspect «meta» assemble fields
-  rw [Node.preorder_eq, List.find?_cons, Node.possibleAwait, attach_any n.childRoles
+  rw [Node.preorder_eq, List.find?_cons, imports_cons, imports_cons, Node.possibleAwait, attach_any n.childRoles
     (fun p => n.kind.takesAwait p.1 p.2.kind && p.2.possibleAwait src),
     ← Node.childRoles_map n, List.flatMap_map]
   cases n.isImportMeta src <;> rfl
@@ -96,6 +104,7 @@ theorem inspect_mk (src : Source) (span : Span) (k : Kind)
     let n := Node.mk span k fs flags
     inspect src n =
       assemble (if n.isImportMeta src then some (some n) else none) (n.identifierIs src "await")
+        (n.importHints src .ts) (n.importHints src .tsx)
         (fields src k fs.childRoles) (parameterTail src n) (tag src n)
         flags.awaitContext k.passesAwait (n.acceptsAwait src) n.explicitModule :=
   inspect_eq src _

@@ -11,13 +11,14 @@ open Initial
 namespace FileSignal
 
 def withModifiers (mods : Flow (Option Node)) (r : Row (Option Node)) : Row (Option Node) :=
-  { r with tree := ⟨mods.meta <|> r.tree.meta, (r.accepts && mods.possible) || r.tree.possible⟩ }
+  { r with tree := ⟨mods.meta <|> r.tree.meta, (r.accepts && mods.possible) || r.tree.possible,
+      mods.ts.merge r.tree.ts, mods.tsx.merge r.tree.tsx⟩ }
 
 def withDeclaration (r : Row (Option Node)) (decl exported : Bool) : Row (Option Node) :=
   let ambient := decide (r.tag = .ambient)
   { r with
     accepts := if ambient && decl then false else r.accepts
-    tree := if ambient && decl then ⟨r.tree.meta, false⟩ else r.tree
+    tree := if ambient && decl then { r.tree with possible := false } else r.tree
     explicit := if ambient || decide (r.tag = .exportable)
       then r.explicit || exported else r.explicit }
 
