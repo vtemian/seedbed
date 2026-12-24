@@ -14,6 +14,7 @@ mod reference;
 mod resolve;
 mod scope;
 mod statement;
+mod typing;
 mod walk;
 
 use std::collections::HashMap;
@@ -35,6 +36,7 @@ use flow::Flow;
 use id::position;
 use name::Names;
 use scope::ancestors;
+use typing::TypeArguments;
 use walk::Facts;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,7 +65,12 @@ impl Semantic {
     #[must_use]
     pub fn new(ast: &Ast, annotations: Annotations) -> Self {
         let deferred = annotations == Annotations::Deferred || defers_annotations(ast);
-        resolve::resolve(walk::walk(ast, deferred))
+        let model = resolve::resolve(walk::walk(ast, deferred, &TypeArguments::default()));
+        let types = TypeArguments::of(&model, ast);
+        if types.is_empty() {
+            return model;
+        }
+        resolve::resolve(walk::walk(ast, deferred, &types))
     }
 
     #[must_use]

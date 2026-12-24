@@ -1,0 +1,4 @@
+[tool.seedbed]
+source = ["src"]
+tests = ["tests"]
+scripts = ["tools"]

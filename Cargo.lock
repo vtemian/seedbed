@@ -167,6 +167,9 @@ name = "seedbed_project"
 version = "0.0.0"
 dependencies = [
  "ignore",
+ "seedbed_python",
+ "seedbed_python_ast",
+ "seedbed_python_semantic",
  "toml",
 ]
 

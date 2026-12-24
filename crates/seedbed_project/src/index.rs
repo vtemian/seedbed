@@ -1,0 +1,454 @@
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use seedbed_python::NodeId;
+
+use crate::facts::{CallFact, DefinitionFact, FileFacts, ImportFact, Target, VariableFact};
+use crate::graph::{ExternalImport, ImportEdge, ImportGraph, ModuleId};
+use crate::names::{EndKind, Names, Settled};
+use crate::role::Role;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FileId(pub(crate) usize);
+
+impl FileId {
+    #[must_use]
+    pub fn at(self) -> usize {
+        self.0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DefinitionId(usize);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DefinitionKind {
+    Function,
+    Class,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileExports {
+    pub names: Vec<String>,
+    pub complete: bool,
+}
+
+pub struct ProjectFile {
+    pub path: String,
+    pub role: Role,
+    pub module: ModuleId,
+    pub stars: Vec<ModuleId>,
+    pub exports: Option<FileExports>,
+}
+
+pub struct Decorator {
+    pub node: NodeId,
+    pub written: Option<String>,
+    pub names: Vec<String>,
+}
+
+pub struct Base {
+    pub node: NodeId,
+    pub names: Vec<String>,
+}
+
+pub struct Definition {
+    pub name: String,
+    pub kind: DefinitionKind,
+    pub file: FileId,
+    pub node: NodeId,
+    pub statements: usize,
+    pub decorators: Vec<Decorator>,
+    pub bases: Vec<Base>,
+}
+
+pub struct CallSite {
+    pub file: FileId,
+    pub node: NodeId,
+    pub function: Option<DefinitionId>,
+    pub in_case: bool,
+}
+
+pub struct Variable {
+    pub name: String,
+    pub file: FileId,
+    pub node: NodeId,
+}
+
+#[derive(Clone, Copy)]
+pub struct ValueSite {
+    pub file: FileId,
+    pub node: NodeId,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Resolved {
+    Names(Vec<String>),
+    Outside,
+    Missing,
+}
+
+#[derive(Default)]
+pub struct ProjectIndex {
+    files: Vec<ProjectFile>,
+    graph: ImportGraph,
+    definitions: Vec<Definition>,
+    named: HashMap<String, Vec<DefinitionId>>,
+    importers: HashMap<String, Vec<FileId>>,
+    names: Names,
+    variables: HashMap<String, Vec<Variable>>,
+    values: HashMap<String, Vec<ValueSite>>,
+    calls: BTreeMap<String, Vec<CallSite>>,
+    names_read: HashSet<String>,
+}
+
+struct Merge {
+    names: Names,
+    settled: Settled,
+    index: ProjectIndex,
+}
+
+impl ProjectIndex {
+    #[must_use]
+    pub fn new(mut files: Vec<FileFacts>) -> Self {
+        let mut settled = Settled::default();
+        let mut merge = Merge {
+            names: Names::new(&mut files, &mut settled),
+            settled,
+            index: Self::default(),
+        };
+        for file in &files {
+            merge.index.graph.add_module(&file.module);
+        }
+        let mut starts = Vec::with_capacity(files.len());
+        for (at, file) in files.iter_mut().enumerate() {
+            merge.file(file);
+            merge.imports(FileId(at), file);
+            starts.push(merge.index.definitions.len());
+            merge.definitions(FileId(at), file);
+        }
+        for ((at, file), start) in files.into_iter().enumerate().zip(starts) {
+            merge.values(FileId(at), &file);
+            merge.variables(FileId(at), file.variables);
+            merge.calls(FileId(at), file.calls, start);
+            merge.index.names_read.extend(file.names);
+        }
+        ProjectIndex {
+            names: merge.names,
+            ..merge.index
+        }
+    }
+
+    pub fn files(&self) -> impl Iterator<Item = (FileId, &ProjectFile)> + '_ {
+        (0..).map(FileId).zip(&self.files)
+    }
+
+    #[must_use]
+    pub fn file(&self, id: FileId) -> &ProjectFile {
+        &self.files[id.0]
+    }
+
+    #[must_use]
+    pub fn graph(&self) -> &ImportGraph {
+        &self.graph
+    }
+
+    pub fn definitions(&self) -> impl Iterator<Item = (DefinitionId, &Definition)> + '_ {
+        (0..).map(DefinitionId).zip(&self.definitions)
+    }
+
+    #[must_use]
+    pub fn definition(&self, id: DefinitionId) -> &Definition {
+        &self.definitions[id.0]
+    }
+
+    pub fn definitions_of(&self, name: &str) -> impl Iterator<Item = (DefinitionId, &Definition)> {
+        let ids = self.named.get(name).into_iter().flatten();
+        ids.map(|id| (*id, self.definition(*id)))
+    }
+
+    #[must_use]
+    pub fn variables_of(&self, name: &str) -> &[Variable] {
+        self.variables.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    #[must_use]
+    pub fn is_ambiguous(&self, name: &str) -> bool {
+        let definitions = self.definitions_of(name).map(|(_, one)| one.file);
+        let variables = self.variables_of(name).iter().map(|one| one.file);
+        let mut stems = definitions.chain(variables).map(|file| {
+            let path = self.file(file).path.as_str();
+            path.rsplit_once('.').map_or(path, |(stem, _)| stem)
+        });
+        let first = stems.next();
+        stems.any(|stem| Some(stem) != first)
+    }
+
+    #[must_use]
+    pub fn resolve(&self, name: &str) -> Resolved {
+        let mut names = Vec::new();
+        for end in self.names.ends(name) {
+            let is_found = match end.kind {
+                EndKind::Lost => false,
+                EndKind::Module => true,
+                EndKind::Named if self.names.is_in_project(&end.path) => {
+                    self.named.contains_key(&end.path) || self.variables.contains_key(&end.path)
+                }
+                EndKind::Named if end.path == name => return Resolved::Outside,
+                EndKind::Named => true,
+            };
+            if is_found {
+                names.push(end.path);
+            }
+        }
+        if names.is_empty() {
+            return Resolved::Missing;
+        }
+        Resolved::Names(names)
+    }
+
+    #[must_use]
+    pub fn importers_of(&self, name: &str) -> Vec<FileId> {
+        let mut found = self.names.star_importers(name);
+        found.extend(self.importers.get(name).into_iter().flatten());
+        found.sort_unstable();
+        found.dedup();
+        found
+    }
+
+    #[must_use]
+    pub fn is_value(&self, name: &str) -> bool {
+        self.values.contains_key(name)
+    }
+
+    #[must_use]
+    pub fn value_sites(&self, name: &str) -> &[ValueSite] {
+        self.values.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    fn add_value(&mut self, name: &str, site: ValueSite) {
+        let Some(sites) = self.values.get_mut(name) else {
+            self.values.insert(name.to_owned(), vec![site]);
+            return;
+        };
+        let last = sites.last().map(|last| (last.file, last.node.0));
+        if last != Some((site.file, site.node.0)) {
+            sites.push(site);
+        }
+    }
+
+    #[must_use]
+    pub fn calls(&self, name: &str) -> &[CallSite] {
+        self.calls.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    #[must_use]
+    pub fn calls_below(&self, prefix: &str) -> Vec<(&str, &[CallSite])> {
+        let prefix = format!("{prefix}.");
+        let found = self.calls.range(prefix.clone()..);
+        found
+            .take_while(|(name, _)| name.starts_with(&prefix))
+            .map(|(name, calls)| (name.as_str(), calls.as_slice()))
+            .collect()
+    }
+
+    #[must_use]
+    pub fn kinds(&self, class: &str) -> Vec<&str> {
+        self.kinds_from(self.definitions_of(class).map(|(_, one)| one).collect())
+    }
+
+    #[must_use]
+    pub fn kinds_of(&self, class: DefinitionId) -> Vec<&str> {
+        self.kinds_from(vec![self.definition(class)])
+    }
+
+    fn kinds_from<'index>(&'index self, classes: Vec<&'index Definition>) -> Vec<&'index str> {
+        let mut found: Vec<&str> = Vec::new();
+        let mut seen: HashSet<&str> = HashSet::new();
+        let mut classes = classes;
+        let mut read = 0;
+        loop {
+            let bases = classes.iter().flat_map(|one| &one.bases);
+            let names = bases.flat_map(|base| &base.names).map(String::as_str);
+            found.extend(names.filter(|name| seen.insert(name)));
+            let Some(next) = found.get(read) else {
+                return found;
+            };
+            classes = self.definitions_of(next).map(|(_, one)| one).collect();
+            read += 1;
+        }
+    }
+
+    #[must_use]
+    pub fn is_kind_of(&self, class: &str, kind: &str) -> bool {
+        self.kinds(class).contains(&kind)
+    }
+
+    #[must_use]
+    pub fn is_name_read(&self, name: &str) -> bool {
+        self.names_read.contains(name)
+    }
+}
+
+impl Merge {
+    fn file(&mut self, file: &mut FileFacts) {
+        let graph = &mut self.index.graph;
+        let stars = file.stars.iter().filter_map(|star| graph.module(star));
+        let mut stars: Vec<ModuleId> = stars.collect();
+        stars.sort_unstable();
+        stars.dedup();
+        self.index.files.push(ProjectFile {
+            path: file.path.clone(),
+            role: file.role,
+            module: graph.add_module(&file.module),
+            stars,
+            exports: file.exports.take(),
+        });
+    }
+
+    fn imports(&mut self, id: FileId, file: &FileFacts) {
+        let importer = self.index.files[id.0].module;
+        let mut taken: HashSet<String> = HashSet::new();
+        for import in &file.imports {
+            let name = match &import.member {
+                Some(member) => format!("{}.{member}", import.module),
+                None => import.module.clone(),
+            };
+            if let Some(imported) = self.imported(&name, import) {
+                self.index.graph.add_import(ImportEdge {
+                    importer,
+                    imported,
+                    file: id,
+                    node: import.node,
+                    at_module_level: import.at_module_level,
+                });
+            } else if !self.names.is_folder(&name) {
+                self.index.graph.add_external_import(ExternalImport {
+                    importer,
+                    name: name.clone(),
+                    file: id,
+                    node: import.node,
+                    at_module_level: import.at_module_level,
+                });
+            }
+            if import.member.is_some() {
+                taken.extend(self.names.resolve(name, &mut self.settled));
+            }
+        }
+        for name in taken {
+            self.index.importers.entry(name).or_default().push(id);
+        }
+    }
+
+    fn imported(&self, name: &str, import: &ImportFact) -> Option<ModuleId> {
+        let graph = &self.index.graph;
+        graph.module(name).or_else(|| graph.module(&import.module))
+    }
+
+    fn definitions(&mut self, file: FileId, facts: &mut FileFacts) {
+        for fact in facts.definitions.drain(..) {
+            let DefinitionFact {
+                name,
+                kind,
+                node,
+                statements,
+                decorators,
+                bases,
+            } = fact;
+            let decorators = decorators.into_iter().map(|decorator| Decorator {
+                node: decorator.node,
+                written: decorator.written,
+                names: self.denoted(&decorator.targets),
+            });
+            let decorators = decorators.collect();
+            let bases = bases.into_iter().map(|(node, targets)| Base {
+                node,
+                names: {
+                    let mut names = self.denoted(&targets);
+                    names.retain(|name| !name.starts_with('.'));
+                    names
+                },
+            });
+            let bases = bases.collect();
+            let id = DefinitionId(self.index.definitions.len());
+            self.index.named.entry(name.clone()).or_default().push(id);
+            self.index.definitions.push(Definition {
+                name,
+                kind,
+                file,
+                node,
+                statements,
+                decorators,
+                bases,
+            });
+        }
+    }
+
+    fn denoted(&mut self, targets: &[Target]) -> Vec<String> {
+        let mut found: Vec<String> = Vec::new();
+        for target in targets.iter().filter(|target| !target.path.is_empty()) {
+            let mut names = self.names.denoted(target, &mut self.settled);
+            names.retain(|name| !found.contains(name));
+            found.append(&mut names);
+        }
+        found
+    }
+
+    fn reached(&mut self, target: &Target) -> Vec<String> {
+        if target.path.is_empty() {
+            return Vec::new();
+        }
+        let mut found = self.names.denoted(target, &mut self.settled);
+        let is_loose = |name: &String| {
+            !self.index.named.contains_key(name)
+                && !self.names.is_module(name)
+                && self.names.is_in_project(name)
+        };
+        if found.iter().any(is_loose)
+            && let Some(attribute) = target.attribute_name()
+            && !found.contains(&attribute)
+        {
+            found.push(attribute);
+        }
+        found
+    }
+
+    fn values(&mut self, file: FileId, facts: &FileFacts) {
+        let targets = facts.values_read.iter();
+        let names: Vec<Vec<String>> = targets.map(|target| self.reached(target)).collect();
+        for value in &facts.values {
+            let site = ValueSite {
+                file,
+                node: value.node,
+            };
+            for name in &names[value.target] {
+                self.index.add_value(name, site);
+            }
+        }
+    }
+
+    fn variables(&mut self, file: FileId, variables: Vec<VariableFact>) {
+        for VariableFact { name, node } in variables {
+            let known = self.index.variables.entry(name.clone()).or_default();
+            known.push(Variable { name, file, node });
+        }
+    }
+
+    fn calls(&mut self, file: FileId, calls: Vec<CallFact>, start: usize) {
+        for call in calls {
+            let mut names: Vec<String> = Vec::new();
+            for target in &call.callees {
+                names.extend(self.reached(target));
+            }
+            names.sort_unstable();
+            names.dedup();
+            for name in names {
+                self.index.calls.entry(name).or_default().push(CallSite {
+                    file,
+                    node: call.node,
+                    function: call.function.map(|at| DefinitionId(start + at)),
+                    in_case: call.in_case,
+                });
+            }
+        }
+    }
+}
