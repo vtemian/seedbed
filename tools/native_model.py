@@ -5599,6 +5599,52 @@ def string_edges(target):
               "StringEdges", edge.title(), f"string_{edge}_model", (), ("kind",))
 
 
+def enclosing_raw(target):
+    module = "Rattle.seedbed_python.specs.EnclosingRaw"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-string-enclosing_raw = record {
+  loop-index = λ now. now.depth + now.index ≤ now.args.pos;"""
+    new = old[:-1] + """ ×
+      RawTrack now.args.source.now now.args.state.now now.args.pos now.index now.depth;"""
+    file.write_text(f"from {module} use Track as RawTrack\n" + link.replace_once(file.read_text(), old, new))
+    args = ("source.now", "state.now", "pos")
+    header = "fn enclosing_raw(source: &[u8], state: &Parser, pos: usize) -> bool"
+    track = ("loop-index.index", "loop-index.depth", "loop-index.invariant.1")
+    found = """(inr (known.index.result, known.element-value.value, grind default_tactic,
+        grind default_tactic, grind default_tactic, known.if-depth-eq0.is,
+        grind only (known.prefix_has.ensures.model, known.element-value.is, known.element-value-2.is,
+                    known.deref.ensures.value, known.deref-then-depth-eq0.ensures.value)))"""
+    paths(target, "parser/string", "enclosing_raw", header, "EnclosingRaw", "Raw", "enclosing_model",
+          ("-then-depth-eq0",), args, witnesses=track,
+          evidence={"-then-depth-eq0": found, "": "(inl (grind default_tactic, refl))"})
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_raw, keep_raw\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    current = " ".join(f"known.{arg}" for arg in track)
+    step = """(elim known.if-is_string_end.branch [
+      | inl end ↦ inl (grind default_tactic, grind default_tactic)
+      | inr rest ↦ inr (grind default_tactic, elim rest.if-is_string_start.branch [
+          | inl start ↦ inl (grind default_tactic, grind default_tactic, grind default_tactic)
+          | inr other ↦ inr (grind default_tactic, grind default_tactic)
+        ])
+    ])"""
+    for ending, proof in (
+        ("init", f"(grind default_tactic, begin_raw {inputs})"),
+        ("preserved", f"""(grind default_tactic, keep_raw {inputs} {current}
+    known.index.result known.if-is_string_end.depth known.element-value.value (grind default_tactic)
+    (grind only (known.ranges.pos, known.wide_words.address_space, known.loop-index.invariant.0,
+                 known.if-index-gt0.is)) {step})"""),
+    ):
+        goal = f"parser-string-enclosing_raw-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8099,7 +8145,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
-               "PartItems", "StringEdges",
+               "PartItems", "StringEdges", "EnclosingRaw",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8300,6 +8346,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     content_range(target)
     part_items(target)
     string_edges(target)
+    enclosing_raw(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

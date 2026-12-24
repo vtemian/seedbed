@@ -1,0 +1,171 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use enclosing_raw, enclosing_raw-loop as loop, prefix_has,
+    seedbed_python-parser-string-is_string-start as opening, seedbed_python-parser-string-is_string-end as closing,
+    closed-4008483fc0ee as zero, closed-07836c1086ad as one, closed-114680827c17 as lower, closed-72223bdeb2a3 as upper
+from ml.SeedbedPython.FunsPart024 use enclosing_raw-loop-eq_def as unroll
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use inside, outside
+from Rattle.seedbed_python.specs.Items use access, vector_item, difference
+from Rattle.seedbed_python.specs.Lookahead use Run, done
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.PrefixHas use Has
+from Rattle.seedbed_python.specs.ScanName use if_zero, if_zero_eq
+from Rattle.seedbed_python.specs.Setup use len, size_vec
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringEdges use Start, End
+from Rattle.seedbed_python.specs.TokenChoice use decide, resolve
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, Some, length, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+taken : (op a b : Run) → op ≡ done true → decide Bool-coded op a b ≡ a
+taken op a b eq = resolve Bool-coded op a b {P = true ≡ true} (true, eq, grind) true (grind)
+
+skipped : (op a b : Run) → op ≡ done false → decide Bool-coded op a b ≡ b
+skipped op a b eq = resolve Bool-coded op a b {P = false ≡ true} (false, eq, grind) false (grind)
+
+mod _ (src : Bytes) (s : model.Parser) (d : Count) where
+  abbrev up : Count → Run
+  up j = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} d one) (loop src s j)
+
+  abbrev down : Count → Run
+  down j = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} d one) (loop src s j)
+
+  abbrev prefix : Count → model.Token → Run
+  prefix j t = if_zero Bool-coded d (prefix_has src t.range lower upper) (down j)
+
+  abbrev check : Count → model.Token → Run
+  check j t = decide Bool-coded (opening t.kind) (prefix j t) (loop src s j d)
+
+  abbrev test : Count → model.Token → Run
+  test j t = decide Bool-coded (closing t.kind) (up j) (check j t)
+
+  abbrev read : Count → Run
+  read j = bind ⦃cα = model.Token-coded⦄ ⦃cβ = Bool-coded⦄ (access model.Token-coded s.tokens j) (test j)
+
+  abbrev back : Count → Run
+  back i = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} i one) read
+
+  abbrev guard : Count → Run
+  guard i = ite (Nat-Leᵖ (count i) (count (len s.tokens))) ⦃h = Nat-dec_le (count i) (count (len s.tokens))⦄
+      (back i) (done false)
+
+  stop : (i : Count) → ¬ ((0 < count i) × (count i ≤ count (len s.tokens))) → loop src s i d ≡ done false
+  stop i out =
+      let n = count (len s.tokens) in
+      unroll src s i d ∙ elim (dec_lt 0 (count i)) [
+        | yes lt ↦ inside 0 (count i) (guard i) lt ∙
+            ite-eq_right (Nat-Leᵖ (count i) n) (Nat-dec_le (count i) n)
+                (λ q. out (lt, (le (count i) n).2.0 q)) Run (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄)
+                (back i) (done false)
+        | no bad ↦ outside 0 (count i) (guard i) bad
+      ]
+
+abbrev Step : rt.token-TokenKind → ℕ → ℕ → Type 0
+Step k d e = (End k true × (e ≡ d + 1)) ⊎ (End k false ×
+    ((Start k true × (0 < d) × (e ≡ d - 1)) ⊎ (Start k false × (e ≡ d))))
+
+mod _ (xs : List ℕ) (old : Parser) (pos : ℕ) where
+  abbrev pub Track : ℕ → ℕ → Type 0
+  Track i depth = (src : Bytes) (s : model.Parser) (p : Count) → xs ≡ source src → old ≡ project.parser-Parser s →
+      pos ≡ count p → (j : Count) × (d : Count) × (i ≡ count j) × (depth ≡ count d) ×
+      (enclosing_raw src s p ≡ loop src s j d)
+
+  pub begin_raw : Track pos 0
+  begin_raw src s p bytes same at = (p, zero, at, refl, refl)
+
+  abbrev Read : ℕ → ℕ → rt.token-Token → Type 0
+  Read i j t = (0 < i) × (i ≤ length old.tokens) × (j ≡ i - 1) × (get_elem? old.tokens j ≡ Some t)
+
+  token : (i j : ℕ) (t : rt.token-Token) → Read i j t → (src : Bytes) (s : model.Parser) (p d : Count) →
+      old ≡ project.parser-Parser s → i ≡ count p →
+      (q : Count) × (u : model.Token) × (j ≡ count q) × (t ≡ project.token-Token u) ×
+          (loop src s p d ≡ test src s d q u)
+  token i j t h src s p d same at =
+      let n = count (len s.tokens) in
+      let lt : 0 < count p = grind only (at, h.0) in
+      let a = difference p one (grind only lt) in
+      let eq : j ≡ count a.0 = grind only (at, a.2, h.2) in
+      let x = vector_item model.Token-coded project.token-Token s.tokens a.0 (grind only (h, same, eq)) in
+      (a.0, x.0, eq, grind only (x.2, eq, same, h.3),
+        unroll src s p d ∙ inside 0 (count p) (guard src s d p) lt ∙
+          ite-eq_left (Nat-Leᵖ (count p) n) (Nat-dec_le (count p) n)
+              ((le (count p) n).2.1 (grind only (h.1, at, same, size_vec s.tokens)))
+              Run (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) (back src s d p) (done false) ∙
+          advance index_code Bool-coded _ a.0 (read src s d) a.1 ∙
+          advance model.Token-coded Bool-coded _ x.0 (test src s d a.0) x.1)
+
+  pub keep_raw : (i depth : ℕ) → Track i depth → (j e : ℕ) (t : rt.token-Token) → Read i j t →
+      depth + 1 ≤ 18446744073709551615 → Step t.kind depth e → Track j e
+  keep_raw i depth track j e t h room move src s p bytes same at =
+      let a = track src s p bytes same at in
+      let d = a.1 in
+      let x = token i j t h src s a.0 d same a.2 in
+      let q = x.0 in
+      let u = x.1 in
+      let key : t.kind ≡ project.token-TokenKind u.kind = λ z. (x.3 z).kind in
+      let eq = a.4 ∙ x.4 in
+      elim move [
+        | inl end ↦
+            let add = plus d one (grind only (a.3, room)) in
+            (q, add.0, x.2, grind only (end.1, a.3, add.2),
+             eq ∙ taken (closing u.kind) (up src s d q) (check src s d q u) (end.0 u.kind key) ∙
+                advance index_code Bool-coded _ add.0 (loop src s q) add.1)
+        | inr rest ↦
+            let next = eq ∙ skipped (closing u.kind) (up src s d q) (check src s d q u) (rest.0 u.kind key) in
+            elim rest.1 [
+              | inl start ↦
+                  let sub = difference d one (grind only (a.3, start.1)) in
+                  let deeper : prefix src s d q u ≡ down src s d q =
+                      if_zero_eq Bool-coded d (prefix_has src u.range lower upper) (down src s d q) ∙
+                          (grind only (a.3, start.1)) in
+                  (q, sub.0, x.2, grind only (start.2, a.3, sub.2),
+                   next ∙ taken (opening u.kind) (prefix src s d q u) (loop src s q d) (start.0 u.kind key) ∙
+                    deeper ∙ advance index_code Bool-coded _ sub.0 (loop src s q) sub.1)
+              | inr other ↦ (q, d, x.2, other.1 ∙ a.3,
+                  next ∙ skipped (opening u.kind) (prefix src s d q u) (loop src s q d) (other.0 u.kind key))
+            ]
+      ]
+
+  abbrev pub Raw : Bool → Type 0
+  Raw b = (src : Bytes) (s : model.Parser) (p : Count) → xs ≡ source src → old ≡ project.parser-Parser s →
+      pos ≡ count p → enclosing_raw src s p ≡ done b
+
+  abbrev Exit : ℕ → ℕ → Bool → Type 0
+  Exit i depth b = ((¬ ((0 < i) × (i ≤ length old.tokens))) × (b ≡ false)) ⊎
+      ((j : ℕ) × (t : rt.token-Token) × Read i j t × End t.kind false × Start t.kind true × (depth ≡ 0) ×
+          Has xs t.range 114 82 b)
+
+  pub enclosing_model : (b : Bool) (i depth : ℕ) → Track i depth → Exit i depth b → Raw b
+  enclosing_model b i depth track exit src s p bytes same at =
+      let a = track src s p bytes same at in
+      let d = a.1 in
+      a.4 ∙ elim exit [
+        | inl out ↦ stop src s d a.0 (grind only (out.0, same, a.2, size_vec s.tokens)) ∙ ap done (sym out.1)
+        | inr found ↦
+            let x = token i found.0 found.1 found.2 src s a.0 d same a.2 in
+            let u = x.1 in
+            let key : found.1.kind ≡ project.token-TokenKind u.kind = λ z. (x.3 z).kind in
+            let z = found.6 src u.range lower upper bytes (λ v. (x.3 v).range) refl refl in
+            let outer : prefix src s d x.0 u ≡ prefix_has src u.range lower upper =
+                if_zero_eq Bool-coded d (prefix_has src u.range lower upper) (down src s d x.0) ∙
+                    (grind only (a.3, found.5)) in
+            x.4 ∙ skipped (closing u.kind) (up src s d x.0) (check src s d x.0 u) (found.3 u.kind key) ∙
+                taken (opening u.kind) (prefix src s d x.0 u) (loop src s x.0 d) (found.4 u.kind key) ∙
+                outer ∙ z.1 ∙ ap done (sym z.2)
+      ]

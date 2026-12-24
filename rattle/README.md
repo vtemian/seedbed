@@ -2961,6 +2961,11 @@ first allocation error and the parser state at that error.
 for formatted strings and template strings. Each test checks the formatted token first
 and tries the template token only on a mismatch.
 
+`linked/EnclosingRaw.antt` follows the backward token scan from any position. A closing
+delimiter increases the nesting depth. An opener at positive depth consumes one level.
+Only an opener at depth zero supplies the prefix tested for `r` or `R`. Running out of
+tokens or starting past the end returns false.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

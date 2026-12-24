@@ -3991,6 +3991,22 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"is_string_{edge}-returns-clause-model known = string_{edge}_model known.args.kind",
                           self.lib.read_text())
 
+    def test_enclosing_raw_tracks_both_the_reverse_cursor_and_nesting_depth(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.enclosing_raw(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("RawTrack now.args.source.now now.args.state.now now.args.pos now.index now.depth", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.loop-index.index known.loop-index.depth known.loop-index.invariant.1"), 3)
+        self.assertEqual(proof.count("known.prefix_has.ensures.model"), 1)
+        self.assertIn("known.if-is_string_end.branch", proof)
+        self.assertIn("rest.if-is_string_start.branch", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
