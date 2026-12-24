@@ -1373,7 +1373,7 @@ inductive parser.full.check_stack.Handle where
 | Virtual : parser.full.NodeId → Std.Usize → parser.full.check_stack.Handle
 
 /-- [seedbed_typescript::parser::full::check_view::Value]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 339:0-347:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 340:0-348:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.check_view.Value where
@@ -1395,7 +1395,7 @@ inductive parser.full.check_view.Value where
 def parser.full.check_stack.Role := Std.Usize
 
 /-- [seedbed_typescript::parser::full::check_view::Field]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 349:0-352:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 350:0-353:1
     Visibility: public -/
 structure parser.full.check_view.Field where
   role : parser.full.check_stack.Role
@@ -4544,7 +4544,7 @@ structure parser.full.check_stack.Issue where
   span : text.Span
 
 /-- Trait declaration: [seedbed_typescript::parser::full::check_stack::View]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 101:0-104:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 102:0-105:1
     Visibility: public -/
 structure parser.full.check_stack.View (Self : Type _) where
   next : Self → parser.full.check_stack.Handle →
@@ -4555,14 +4555,14 @@ structure parser.full.check_stack.View (Self : Type _) where
     Result (Option parser.full.check_stack.Issue)
 
 /-- [seedbed_typescript::parser::full::check_stack::Limit]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 106:0-108:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 107:0-109:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.check_stack.Limit where
 | Capacity : parser.full.check_stack.Limit
 
 /-- [seedbed_typescript::parser::full::check_stack::Task]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 110:0-113:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 111:0-114:1 -/
 @[discriminant isize]
 inductive parser.full.check_stack.Task where
 | Enter : parser.full.check_stack.Handle → parser.full.check_stack.Task
@@ -4572,7 +4572,7 @@ inductive parser.full.check_stack.Task where
   parser.full.check_stack.Task
 
 /-- [seedbed_typescript::parser::full::check_view::ListMeta]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 464:0-468:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 465:0-469:1
     Visibility: public -/
 structure parser.full.check_view.ListMeta where
   span : text.Span
