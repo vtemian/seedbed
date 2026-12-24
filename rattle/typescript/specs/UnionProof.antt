@@ -64,10 +64,13 @@ item _ _ _ mode (joins.constructor h d k eq e, sub) =
 item _ _ _ mode (joins.operand h d, sub) =
     inr ((λ k. (probe.plan mode (h k).0.0 (λ g n. sub g (inl (k, n))), (h k).1)), (d, λ g n. sub g (inr n)))
 
-intersection : (flag union : Bool) → Agrees (Operand flag) → Agrees (lists.Run 51 194 (Items flag union))
+pub constituent : (flag union inter : Bool) → Agrees (Operand flag) → Agrees (lists.Item (Items flag union) inter)
+constituent flag union inter same a b c r s l u =
+    test flag union inter same a b c r s (item flag union inter true l) (item flag union inter false u)
+
+pub intersection : (flag union : Bool) → Agrees (Operand flag) → Agrees (lists.Run 51 194 (Items flag union))
 intersection flag union same =
-    lists.agree 51 194 (Items flag union) (λ inter a b c r s l u.
-        test flag union inter same a b c r s (item flag union inter true l) (item flag union inter false u))
+    lists.agree 51 194 (Items flag union) (λ inter. constituent flag union inter same)
 
 abbrev pub Parts : (flag : Bool) → Components (Intersection BaseSyntax flag)
 Parts flag union _ _ _ d = SeparatedCalls (Items flag union) d

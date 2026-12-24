@@ -54,7 +54,7 @@ guarded mode union inter a cur guard probe evaluate =
               λ g j. elim j [ | inl l ↦ probe.1 g l.1 | inr r ↦ d.2.1 g r ], d.2.2), d.3)
     ]
 
-constituent : (mode union inter : Bool) (a : Parser) → Ready cap 2 a → Inputs (cost cap 11 a) →
+pub constituent : (mode union inter : Bool) (a : Parser) → Ready cap 2 a → Inputs (cost cap 11 a) →
     Answer cap (Item mode union inter) a
 constituent mode union inter a cur inputs =
     let cases : Guard union inter ⊎ ¬ (Guard union inter) = grind only (cur.1) in
@@ -83,7 +83,7 @@ terms mode union a b r d = SeparatedCalls (parts mode union) d
 abbrev Term : Bool → Bool → Parser → Parser → Step → Type 0
 Term mode = lists.Item (Intersection BaseSyntax mode) (terms mode) IntersectionType
 
-intersection : (mode union : Bool) (a : Parser) → Ready cap 2 a → Inputs (cost cap 12 a) →
+pub intersection : (mode union : Bool) (a : Parser) → Ready cap 2 a → Inputs (cost cap 12 a) →
     Answer cap (Term mode union) a
 intersection mode union a cur inputs =
     lists.total (Constituent BaseSyntax mode union) (parts mode union) Operand 51 194 a cur

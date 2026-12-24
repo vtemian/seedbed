@@ -1,0 +1,108 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.RuleBudget use bound
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.ExpressionBudget use inputs
+from Rattle.seedbed_typescript.specs.StatementInduction use total as children, other
+from Rattle.seedbed_typescript.specs.BaseDriver use bases
+from Rattle.seedbed_typescript.specs.OperandDriver use operands
+from Rattle.seedbed_typescript.specs.TypeProof use basic
+from Rattle.seedbed_typescript.specs.TypeOperandProof use agree as operand
+from Rattle.seedbed_typescript.specs.SeparatedProof use Run as List, Item
+from Rattle.seedbed_typescript.specs.SeparatedReplay use list
+use Rattle.seedbed_typescript.specs.UnionProof as proof
+use Rattle.seedbed_typescript.specs.UnionDriver as driver
+use Rattle.seedbed_typescript.specs.UnionReplay as replay
+use Rattle.seedbed_typescript.specs.SeriesAgreement as series
+use Rattle.seedbed_typescript.specs.ConstituentAgreement as part
+
+pub data Layer : Type 0 where
+    union : Layer
+    intersection : Bool → Layer
+    constituent : Bool → Bool → Layer
+
+abbrev pub Execution : Layer → Bool → ℕ → Parser → Parser → Step → Type 0
+Execution union mode cap = proof.Plan cap mode false
+Execution (intersection outer) mode cap = List cap 51 194 (proof.Items cap mode outer) false
+Execution (constituent outer inner) mode cap = Item cap (proof.Items cap mode outer) inner false
+
+abbrev pub Spec : Layer → Bool → Parser → Rule
+Spec union mode a cap = series.Union cap mode a
+Spec (intersection outer) mode a cap = series.Intersection cap mode outer a
+Spec (constituent outer inner) mode a cap = part.Meaning cap mode outer inner a
+
+pub equivalent : (layer : Layer) {mode : Bool} {cap : ℕ} {a b : Parser} {r : Step} →
+    (Execution layer mode cap a b r ↔ Spec layer mode a cap b r)
+equivalent union {cap = cap} = series.union cap
+equivalent (intersection _) {cap = cap} = series.intersection cap
+equivalent (constituent _ _) {cap = cap} = part.agreement cap
+
+pub unique : (layer : Layer) (mode : Bool) (a : Parser) → Determined (Spec layer mode a)
+unique union mode a cap b r d c s u =
+    let l = series.reverse cap d in
+    proof.agree cap mode (operand cap mode (basic cap)) a b c r s
+        (l.0, λ g k. agreement cap (l.1 g k)) (series.reverse cap u)
+unique (intersection outer) mode a cap b r d c s u =
+    let l = (series.intersection cap).1 d in
+    proof.intersection cap mode outer (operand cap mode (basic cap)) a b c r s
+        (l.0, λ g k. agreement cap (l.1 g k)) ((series.intersection cap).1 u)
+unique (constituent outer inner) mode a cap b r d c s u =
+    let l = part.reverse cap d in
+    proof.constituent cap mode outer inner (operand cap mode (basic cap)) a b c r s
+        (l.0, λ g k. agreement cap (l.1 g k)) (part.reverse cap u)
+
+pub move : (layer : Layer) (mode : Bool) (a : Parser) → Replay (Spec layer mode a)
+move union mode a cap hi b r d clear le =
+    let pre = series.reverse cap d in
+    let moved = replay.union le clear pre.0 in
+    let back = (read moved.1).0 in
+    series.forward hi (moved.0, λ g n. run le (pre.1 g (back g n).0) (back g n).1)
+move (intersection outer) mode a cap hi b r d clear le =
+    let pre = (series.intersection cap).1 d in
+    let moved = list (proof.Items cap mode outer) (proof.Items hi mode outer)
+        (λ _ _ _ _ ok item. replay.part le ok item) clear pre.0 in
+    let back = (read moved.1).0 in
+    (series.intersection hi).0 (moved.0, λ g n. run le (pre.1 g (back g n).0) (back g n).1)
+move (constituent outer inner) mode a cap hi b r d clear le =
+    let pre = part.reverse cap d in
+    let moved = replay.part le clear pre.0 in
+    let back = (read moved.1).0 in
+    part.forward hi (moved.0, λ g n. run le (pre.1 g (back g n).0) (back g n).1)
+
+evaluate : (cap n : ℕ) → driver.Operands cap n
+evaluate cap n = operands cap n (bases cap n (inputs cap n)) (other cap n (children cap n)).1
+
+pub answer : (layer : Layer) (mode : Bool) (a : Parser) (cap : ℕ) → Ready cap 2 a → Answer (Spec layer mode a) cap
+answer union mode a cap cur =
+    let n = cost cap 13 a in
+    let d = driver.total cap mode a cur (inputs cap n).1.0.0 (evaluate cap n) in
+    (d.0, d.1, series.forward cap (d.2.0, d.2.1), d.3.2)
+answer (intersection outer) mode a cap cur =
+    let n = cost cap 12 a in
+    let d = driver.intersection cap mode outer a cur ((inputs cap n).1.0.0, evaluate cap n) in
+    (d.0, d.1, (series.intersection cap).0 (d.2.0, d.2.1), d.3.2)
+answer (constituent outer inner) mode a cap cur =
+    let n = cost cap 11 a in
+    let d = driver.constituent cap mode outer inner a cur ((inputs cap n).1.0.0, evaluate cap n) in
+    (d.0, d.1, part.forward cap (d.2.0, d.2.1), d.3.2)
+
+abbrev pub Result : Layer → ℕ → Bool → Parser → Parser → Step → Type 0
+Result layer cap mode a b r = Verified (Spec layer mode a) cap b r (Ready cap 2 a)
+
+pub result : (layer : Layer) {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Execution layer mode cap a b r → Result layer cap mode a b r
+result layer {cap} {mode} {a} d =
+    actual (Spec layer mode a) (unique layer mode a) (move layer mode a)
+        ((equivalent layer).0 d) (answer layer mode a cap)
+
+pub total : (layer : Layer) (mode : Bool) (a : Parser) → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec layer mode a) (bound a) b r
+total layer mode a cur =
+    let d = answer layer mode a (bound a) (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec layer mode a) (unique layer mode a) (move layer mode a) d.2 d.3)

@@ -269,6 +269,7 @@ pub mod SeparatedProof
 pub mod UnionProof
 pub mod ConstituentAgreement
 pub mod SeriesAgreement
+pub mod SeriesResult
 pub mod InferProof
 pub mod TypeSuffixProof
 pub mod TypeOperandProof

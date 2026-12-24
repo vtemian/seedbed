@@ -13,7 +13,7 @@ from Rattle.seedbed_typescript.specs.UnionRules use Constituent, probe-error, fu
     Head, Derive, scoped, exhausted, binding-error, signature, invalid-union, plain, invalid-bound, question,
     then-type, colon, else-type, conditional, ConstituentCalls, UnionCalls, TypeHeadCalls, TypeCalls
 
-part : {lo hi : ℕ} {mode union inter : Bool} {a b : Parser} {r : Step} →
+pub part : {lo hi : ℕ} {mode union inter : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : Constituent lo (BaseSyntax lo) mode union inter a b r) →
     (u : Constituent hi (BaseSyntax hi) mode union inter a b r) × Carries (ConstituentCalls lo d) (ConstituentCalls hi u)
 part _ clear (probe-error _ d _) = absurd (clear d.0.5)
@@ -25,7 +25,7 @@ part h clear (operand head d) =
     (operand (λ g. ((test h (head g).0).0, (head g).1)) moved.0,
         join (guard (λ g. (test h (head g).0).1)) moved.1)
 
-union : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+pub union : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : Union lo (BaseSyntax lo) mode a b r) →
     (u : Union hi (BaseSyntax hi) mode a b r) × Carries (UnionCalls lo d) (UnionCalls hi u)
 union {lo} {hi} h clear d =
