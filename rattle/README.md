@@ -2936,6 +2936,11 @@ slice of parts to the finished `TemplateStr` node. It connects the
 collected items to the fold and stores the resulting IDs in the
 arena. Each failing call returns its own error and parser state.
 
+`linked/ContinuationWidth.antt` compares the escaped line ending
+width at every byte inside a supplied range. A backslash followed
+by LF or CR consumes two bytes. A CR followed by LF consumes a
+third byte only when it lies inside the same range.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

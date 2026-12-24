@@ -5419,6 +5419,34 @@ def template_join(target):
           evidence=cases)
 
 
+def continuation_width(target):
+    header = "fn continuation_width(source: &[u8], index: usize, end: usize) -> usize"
+    room = "(grind only (known.ranges.source-length, known.wide_words.address_space))"
+    early = """(elim known.after-if-source-ne92-2.branch [
+      | inl way ↦ inl (grind default_tactic)
+      | inr way ↦ inr (grind default_tactic, inl (grind default_tactic))
+    ])"""
+    next_byte = """(inr (grind default_tactic, inr (grind default_tactic,
+        known.element-source-2.value, grind default_tactic, """
+    last = """inr (grind default_tactic, inr (grind default_tactic, elim known.after-if-add-end.branch [
+      | inl found ↦ inr (grind default_tactic, found.element-source-3.value, grind default_tactic, grind default_tactic)
+      | inr rest ↦ elim rest.not-then-add-end-2.branch [
+          | inl short ↦ inl (grind default_tactic)
+          | inr other ↦ inr (grind default_tactic, other.element-source-3.value, grind default_tactic, grind default_tactic)
+        ]
+    ]))"""
+    cases = {
+        "-then-add-end": early,
+        "-then-next-eq10": next_byte + "inl (grind default_tactic))))",
+        "-then-next-ne13": next_byte + "inr (grind default_tactic, inl (grind default_tactic)))))",
+        "": next_byte + last + ")))",
+    }
+    paths(target, "parser/string", "continuation_width", header, "ContinuationWidth", "Width", "continuation_width_model",
+          tuple(branch for branch in cases if branch), ("source.now", "index", "end"),
+          witnesses=("requires", "element-source.value", "element-source.is"),
+          evidence={branch: f"{room} {proof}" for branch, proof in cases.items()})
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7918,7 +7946,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
-               "TemplatePart", "CollectParts", "ItemJoin",
+               "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8114,6 +8142,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     template_part(target)
     template_items(target)
     template_join(target)
+    continuation_width(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

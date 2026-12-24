@@ -3916,6 +3916,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
         self.assertEqual(proof.count("known.end-state"), 3)
 
+    def test_continuation_width_observes_the_range_end_before_reading_after_cr(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.continuation_width(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.requires known.element-source.value known.element-source.is"), 4)
+        self.assertEqual(proof.count("known.element-source-2.value"), 3)
+        self.assertIn("known.after-if-add-end.branch", proof)
+        self.assertIn("rest.not-then-add-end-2.branch", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
