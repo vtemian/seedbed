@@ -1,68 +1,70 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ObjectFieldRun
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-variable {src : Source} {ctx : Context} {pos d : Nat} {extra : Rule → Bool} {call : Call Value}
+variable {src : Read.Input} {ctx : Context} {pos d : Nat} {extra : Rule → Bool} {call : Call Value}
 
 private theorem eval_dataKey (ident : Body .property Node) :
-    eval src (run (incremental extra) src d) ctx pos (dataKey ident) =
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos (dataKey ident) =
       bindReply (objectFirst src ctx pos) fun first p =>
         bindReply (objectMods src ctx p d extra) fun mods q =>
-          bindReply (eval src (run (incremental extra) src d) ctx q ident) fun key m =>
+          bindReply (Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx q ident) fun key m =>
             bindReply (objectMarks src ctx m true) fun marks u => .hit (first, mods, key, marks) u {} := by
-  simp only [dataKey, eval_seq, eval_objectFirst, eval_objectMods, eval_objectQuestion,
-    eval_objectBang, objectMarks, bindReply_assoc, bindReply_pure]
+  simp only [dataKey, Doc.eval_seq, eval_objectFirst (src := src), eval_objectMods (src := src), eval_objectQuestion (src := src),
+    eval_objectBang (src := src), objectMarks, bindReply_assoc, bindReply_pure]
 
 private theorem eval_dataOperand :
-    eval src call ctx pos dataOperand = cutReply pos
+    Doc.eval src.entry src.bytes call ctx pos dataOperand = cutReply pos
       (call .assignment_expression ((ctx.enter .allowIn).enter .freshAssignment) pos) := by
-  rw [dataOperand, eval_cut, eval_within, eval_within, eval_ref]
+  rw [dataOperand, Doc.eval_cut, Doc.eval_within, Doc.eval_within, Doc.eval_ref]
 
-private def defaultEnd (src : Source) (ctx : Context) (p : Nat) (call : Call Value)
+private def defaultEnd (src : Read.Input) (ctx : Context) (p : Nat) (call : Call Value)
     (field : ObjectField) : Reply Node :=
   bindReply (importToken src ctx p .equal) fun e q =>
     dataValue ctx q call field (some (Node.inContext ctx e.span .equalsToken .nil))
 
-private def shortEnd (src : Source) (ctx : Context) (p : Nat) (field : ObjectField) : Reply Node :=
+private def shortEnd (src : Read.Input) (ctx : Context) (p : Nat) (field : ObjectField) : Reply Node :=
   bindReply (negativeReply p (importToken src ctx p .colon)) fun _ q => .hit (field.bare ctx q) q {}
 
 private theorem eval_dataDefault :
-    eval src (run (incremental extra) src d) ctx pos dataDefault =
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos dataDefault =
       markReply .property "default" pos
-        (bindReply (eval src (run (incremental extra) src d) ctx pos
+        (bindReply (Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos
           (dataKey (.ref .identifier_reference))) fun parts q =>
-          defaultEnd src ctx q (run (incremental extra) src d)
+          defaultEnd src ctx q (Read.run (incremental extra) src d)
             ⟨parts.1.span.start, parts.2.1, parts.2.2.1, parts.2.2.2.1, parts.2.2.2.2⟩) := by
-  rw [dataDefault, eval_tag, ite_eq_left (by rfl)]
-  simp only [tokenNode, eval_importMap, eval_seq, eval_map, eval_importToken (k := .equal) (by decide),
-    eval_dataOperand, eval_here, bindReply_assoc, bindReply_pure]
+  rw [dataDefault, Doc.eval_tag, ite_eq_left (by rfl)]
+  simp only [tokenNode, Doc.eval_importMap, Doc.eval_seq, Doc.eval_map, eval_importToken (src := src) (k := .equal) (by decide),
+    eval_dataOperand (src := src), Doc.eval_here, bindReply_assoc, bindReply_pure]
   rfl
 
 private theorem eval_dataShort :
-    eval src (run (incremental extra) src d) ctx pos dataShort =
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos dataShort =
       markReply .property "shorthand" pos
-        (bindReply (eval src (run (incremental extra) src d) ctx pos
+        (bindReply (Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos
           (dataKey (.ref .identifier_reference))) fun parts q =>
           shortEnd src ctx q
             ⟨parts.1.span.start, parts.2.1, parts.2.2.1, parts.2.2.2.1, parts.2.2.2.2⟩) := by
-  rw [dataShort, eval_tag, ite_eq_left (by rfl)]
-  simp only [eval_importMap, eval_seq, eval_map, eval_negative, eval_importToken (k := .colon) (by decide),
-    eval_here, bindReply_assoc, bindReply_pure]
+  rw [dataShort, Doc.eval_tag, ite_eq_left (by rfl)]
+  simp only [Doc.eval_importMap, Doc.eval_seq, Doc.eval_map, Doc.eval_negative, eval_importToken (src := src) (k := .colon) (by decide),
+    Doc.eval_here, bindReply_assoc, bindReply_pure]
   rfl
 
 private theorem eval_dataAssign :
-    eval src (run (incremental extra) src d) ctx pos dataAssign =
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos dataAssign =
       markReply .property "assignment" pos
-        (bindReply (eval src (run (incremental extra) src d) ctx pos
+        (bindReply (Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos
           (dataKey (.ref .property_name))) fun parts q =>
           bindReply (cutReply q (importToken src ctx q .colon)) fun _ v =>
-            dataValue ctx v (run (incremental extra) src d)
+            dataValue ctx v (Read.run (incremental extra) src d)
               ⟨parts.1.span.start, parts.2.1, parts.2.2.1, parts.2.2.2.1, parts.2.2.2.2⟩ none) := by
-  rw [dataAssign, eval_tag, ite_eq_left (by rfl)]
-  simp only [eval_importMap, eval_seq, eval_cut, eval_importToken (k := .colon) (by decide),
-    eval_dataOperand, bindReply_assoc, bindReply_pure]
+  rw [dataAssign, Doc.eval_tag, ite_eq_left (by rfl)]
+  simp only [Doc.eval_importMap, Doc.eval_seq, Doc.eval_cut, eval_importToken (src := src) (k := .colon) (by decide),
+    eval_dataOperand (src := src), bindReply_assoc, bindReply_pure]
   rfl
 
 private theorem dataTail_eq (field : ObjectField) (p : Nat) (first : Derivation) (named : Reply Node) :
@@ -72,7 +74,7 @@ private theorem dataTail_eq (field : ObjectField) (p : Nat) (first : Derivation)
         (prependReply first (shortEnd src ctx p field))) named) =
       dataTail src ctx pos call field p first named := by
   simp only [defaultEnd, shortEnd, dataTail, importToken]
-  cases scan src p .normal ctx.mode with
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes p .normal with
   | error => rfl
   | ok t =>
     by_cases eq : t.kind = .equal
@@ -87,10 +89,10 @@ private theorem dataTail_eq (field : ObjectField) (p : Nat) (first : Derivation)
     simp [choiceReply, markReply, prependReply, bindReply, Derivation.append]
 
 theorem eval_dataPart :
-    eval src (run (incremental extra) src d) ctx pos dataPart = dataReply src ctx pos d extra := by
-  rw [dataPart, eval_choice, eval_choice, eval_dataDefault, eval_dataShort, eval_dataAssign]
-  simp only [eval_dataKey, eval_ref, bindReply_assoc, bindReply_pure, objectFirst, dataReply]
-  cases scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos dataPart = dataReply src ctx pos d extra := by
+  rw [dataPart, Doc.eval_choice, Doc.eval_choice, eval_dataDefault (src := src), eval_dataShort (src := src), eval_dataAssign (src := src)]
+  simp only [eval_dataKey (src := src), Doc.eval_ref, bindReply_assoc, bindReply_pure, objectFirst, dataReply]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     simp only [bindReply_pure]
@@ -98,7 +100,7 @@ theorem eval_dataPart :
     | fail why => cases why <;> rfl
     | hit mods p tr =>
       simp only [import_bind_hit, dataAfterMods]
-      cases run (incremental extra) src d .identifier_reference ctx p with
+      cases Read.run (incremental extra) src d .identifier_reference ctx p with
       | fail why => cases why <;> rfl
       | hit key q trail =>
         simp only [import_bind_hit, prependReply_append]
