@@ -18,7 +18,7 @@ theorem constructor_keyword_spec (src : reader.Input) (s t : full.Parser) (q : f
     (hs : start.val = (modifier.getD (specToken kw)).span.start)
     (lower : q.pos.val ≤ kw.span.stop.val)
     (lo : start.val ≤ kw.span.stop.val) (hi : kw.span.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ modifier.toList) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ Full.HintReport.bare (modifier.toList)) :
     constructor_keyword t ⟨q, s.log.live⟩ id start kw ⦃ next u => Delivers src (q.depth.val + 1)
       (cursorPost src q.pos.val s (Full.constructorKeyword src.spec ctx q.pos.val
         (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)
@@ -29,7 +29,7 @@ theorem constructor_keyword_spec (src : reader.Input) (s t : full.Parser) (q : f
   · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨ext, rfl⟩
   simp only [ite_eq_right escaped]
-  step with trace.Trace.trace_push_spec t.log kw ext.2.1 as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries t.log kw ext.2.1 as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, seen⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done

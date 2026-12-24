@@ -11,14 +11,14 @@ open Spec.TypeScript
 structure TypeCases (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (answer : Initial.Reply Full.Delimited → Initial.Reply Full.Node) : Prop where
   failure : ∀ why : Initial.Failure, why ≠ .miss → answer (.fail why) = .fail why
-  miss : ∀ u, full.Extends t u → u.log.tokens = t.log.tokens →
+  miss : ∀ u, full.Extends t u → u.log.entries = t.log.entries →
     after_types src u head (.Err (.Parse .Miss)) ⦃ next out =>
       Delivers src (head.lead.q.depth.val + 1) (cursorPost src head.lead.q.pos.val s (answer (.fail .miss))) next out ⦄
   hit : ∀ u span items v stop tr, full.Extends t u →
     full.DelimitedRel src.spec u span items v stop →
     Full.Read.run (Full.incremental Full.driverRules) src.spec head.lead.q.depth.val
       .type_parameters ctx head.anchor.val = .hit v stop tr →
-    u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens →
+    trace.view u.log.entries = trace.view t.log.entries ++ tr.observed →
     after_types src u head (.Ok (.Delimited span items)) ⦃ next out =>
       Delivers src (head.lead.q.depth.val + 1) (cursorPost src head.lead.q.pos.val s (answer (.hit v stop tr))) next out ⦄
 
@@ -101,7 +101,7 @@ private theorem generic_progress {src : Full.Read.Input} {d pos stop : Nat} {ctx
 theorem function_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (lookMiss : ∀ u, full.Extends s u → u.log.tokens = s.log.tokens →
+    (lookMiss : ∀ u, full.Extends s u → u.log.entries = s.log.entries →
       look src u ⟨q, s.log.live⟩ ⦃ next out => Delivers src (q.depth.val + 1)
         (cursorPost src q.pos.val s (Full.functionAfterLook src.spec ctx q.pos.val
           (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)
@@ -144,7 +144,7 @@ theorem constructor_types_spec (src : reader.Input) (s t : full.Parser) (q : ful
     (hs : start.val = (modifier.getD (specToken kw)).span.start)
     (lower : q.pos.val ≤ kw.span.stop.val)
     (lo : start.val ≤ kw.span.stop.val) (hi : kw.span.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ modifier.toList ++ [specToken kw]) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ Full.HintReport.bare (modifier.toList) ++ Full.HintReport.bare [specToken kw]) :
     types ⟨⟨q, s.log.live⟩, .Constructor id, start, kw.span.stop, none⟩ ⦃ next =>
       Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.constructorAfterTypes
         src.spec ctx q.pos.val
