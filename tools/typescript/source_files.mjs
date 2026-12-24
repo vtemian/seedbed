@@ -144,10 +144,17 @@ function selectedRow(label, ext, bytes, tree, trace) {
   return { label: 'selected ' + label, input, tree, trace }
 }
 
+function sourceRow(label, ext, bytes, tree, trace) {
+  const mode = ext === 'tsx' ? 'tsx' : 'ts'
+  const input = [mode, 'full/source_file/' + ext, 0, ...bytes].join(' ')
+  return { label: 'source file ' + label, input, tree, trace }
+}
+
 export function compareSourceFiles(cases, layouts, edges) {
   const missing = new Set(['.ts', '.tsx', '.mts', '.cts', '.d.ts', '.d.mts', '.d.cts'])
   const rows = []
   const selected = []
+  const parsed = []
   let recovered = false
   let changed = false
   for (const sample of cases) {
@@ -160,6 +167,8 @@ export function compareSourceFiles(cases, layouts, edges) {
     const { statements, endOfFileToken } = Object.fromEntries(sample.tree.fields)
     const tree = { statements, eof: endOfFileToken.span, indicator: sample.indicator, reparsed: sample.reparsed }
     selected.push(selectedRow(sample.name, suffix.slice(1), Buffer.from(sample.text), tree, sample.trace))
+    const raw = { file: sample.tree, indicator: sample.indicator, reparsed: sample.reparsed }
+    parsed.push(sourceRow(sample.name, suffix.slice(1), Buffer.from(sample.text), raw, sample.trace))
     recovered ||= result.recovered
     changed ||= result.changed
   }
@@ -176,5 +185,18 @@ export function compareSourceFiles(cases, layouts, edges) {
   }
   assert.ok(edges.find(e => e.label === 'saved')?.selectionError, 'Missing deferred selection error')
   compareRows(selected)
+  const errors = new Map()
+  for (const { label, ext, bytes, selectionError, sourceError } of edges) {
+    if (selectionError) assert.deepEqual(sourceError, selectionError, label)
+    if (!sourceError) continue
+    errors.set(label, sourceError.error)
+    parsed.push(sourceRow(label, ext, bytes, sourceError, []))
+  }
+  assert.equal(errors.get('pragma'), 'invalidReference')
+  assert.equal(errors.get('mode'), 'invalidMode')
+  assert.equal(errors.get('duplicate'), 'duplicateModule')
+  assert.equal(errors.get('beforePragma'), 'syntaxError')
+  compareRows(parsed)
+  console.log('Matched ' + parsed.length + ' raw source files or parse errors across Rust and Lean')
   console.log(`Matched ${selected.length} selected statement lists or errors across Rust and Lean`)
 }

@@ -32,6 +32,16 @@ fn flags_for(
     declaration: Option<(full::DeclarationKind, bool)>,
     kind: Option<&full::Kind>,
 ) -> String {
+    flags_with_hints(ctx, optional, declaration, kind, (false, false))
+}
+
+fn flags_with_hints(
+    ctx: full::Context,
+    optional: bool,
+    declaration: Option<(full::DeclarationKind, bool)>,
+    kind: Option<&full::Kind>,
+    (dynamic, meta): (bool, bool),
+) -> String {
     let (ns, nested, global) = if let Some(full::Kind::ModuleDeclaration {
         namespace_keyword,
         nested_namespace,
@@ -60,7 +70,7 @@ fn flags_for(
         "{{\"ambient\":{},\"optionalChain\":{optional},\"disallowIn\":{},\
          \"yieldContext\":{},\"decorator\":{},\"awaitContext\":{},\
          \"disallowConditionalTypes\":{},\"inWithStatement\":{},\
-         \"possiblyContainsDynamicImport\":false,\"possiblyContainsImportMeta\":false,\
+         \"possiblyContainsDynamicImport\":{dynamic},\"possiblyContainsImportMeta\":{meta},\
          \"namespaceKeyword\":{ns},\"nestedNamespace\":{nested},\"globalAugmentation\":{global},\
          \"declarationKind\":{form},\"missingDeclarations\":{missing}}}",
         ctx.ambient,
@@ -3276,6 +3286,55 @@ fn file_operations_row(src: &[u8], kind: FileKind) -> io::Result<String> {
     ))
 }
 
+fn source_pragma(issue: full::pragma::PragmaIssue) -> String {
+    use full::pragma::PragmaIssue::{DuplicateModule, InvalidMode, InvalidReference};
+    let (kind, Span { start, stop }) = match issue {
+        InvalidReference(s) => ("invalidReference", s),
+        InvalidMode(s) => ("invalidMode", s),
+        DuplicateModule(s) => ("duplicateModule", s),
+    };
+    format!(r#"{{"error":"{kind}","span":[{start},{stop}]}}"#)
+}
+
+fn source_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
+    let kind = file_kind(ext)?;
+    let parsed = match full::parse_source_file(src, kind, 256) {
+        Ok(result) => result,
+        Err(full::FileError::Pragma(issue)) => return Ok(source_pragma(issue)),
+        Err(full::FileError::Parse(full::StageError::Parse(reason))) => {
+            return first_diagnostic(reason);
+        }
+        Err(full::FileError::Parse(full::StageError::Pending(_))) => {
+            return Err(io::Error::other("pending source file"));
+        }
+    };
+    let state = parsed.state();
+    if discriminant(&parsed.kind()) != discriminant(&kind)
+        || discriminant(&state.mode) != discriminant(&mode)
+    {
+        return Err(io::Error::other("source file changed suffix or mode"));
+    }
+    let mut ctx = full::Context::root();
+    ctx.ambient = kind.ambient();
+    let hints = (
+        parsed.possibly_contains_dynamic_import(),
+        parsed.possibly_contains_import_meta(),
+    );
+    let flags = flags_with_hints(ctx, false, None, None, hints);
+    let Span { start, stop } = parsed.span();
+    let statements = items_json(src, state, parsed.statements())?;
+    let eof = function_token("EndOfFileToken", parsed.eof(), ctx);
+    let indicator = file_indicator(state, parsed.indicator())?;
+    let reparsed = parsed.reparsed();
+    let mut row = format!(
+        "{{\"file\":{{\"kind\":\"SourceFile\",\"span\":[{start},{stop}],\"flags\":{flags},\
+         \"fields\":[[\"statements\",{statements}],[\"endOfFileToken\",{eof}]]}},\
+         \"indicator\":{indicator},\"reparsed\":{reparsed}}}"
+    );
+    super::append_trace(&mut row, parsed.trace())?;
+    Ok(row)
+}
+
 fn selected_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
     let kind = file_kind(ext)?;
     let selected = match full::file_reparse::read_selected(src, kind, 256) {
@@ -3361,6 +3420,9 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
     }
     if name == "selected" && pos == 0 {
         return selected_row(src, mode, scope);
+    }
+    if name == "source_file" && pos == 0 {
+        return source_row(src, mode, scope);
     }
     if name == "file_operations" && pos == 0 {
         return file_operations_row(src, file_kind(scope)?);

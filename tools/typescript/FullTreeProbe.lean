@@ -2222,6 +2222,15 @@ private def firstJson (src : Source) (kind : FileKind)
     ("eof", rangeJson eof.span), ("selection", selection)]
   return .mkObj [("tree", result), ("trace", toJson (trace.push (eof.goal.name, eof.row)))]
 
+private def rawSourceError : FileError → IO Json
+  | .inl reason => firstDiagnostic reason
+  | .inr p => do
+    let (label, span) := match p with
+      | .invalidReference s => ("invalidReference", s)
+      | .invalidMode s => ("invalidMode", s)
+      | .duplicateModule s => ("duplicateModule", s)
+    return .mkObj [("error", .str label), ("span", toJson [span.start, span.stop])]
+
 private def firstEdges : IO (Array Json) := do
   let saved := "await /x/; await /y/;"
   let bytes := Spec.Lexical.utf8_text
@@ -2239,6 +2248,9 @@ private def firstEdges : IO (Array Json) := do
       ("miss", "cts", bytes "; /*x*/ }"),
       ("scan", "mts", bytes "; /*"),
       ("pragma", "d.ts", bytes "/// <reference />\n"),
+      ("mode", "tsx", bytes "/// <reference types='pkg' resolution-mode='bad' />\nx;"),
+      ("duplicate", "ts", bytes "/// <amd-module name='a'/>\n/// <amd-module name='b'/>\n"),
+      ("beforePragma", "ts", bytes "/// <reference />\n)"),
       ("utf8", "tsx", [125, 32, 255])] do
     let some kind := FileKind.ofName ("edge." ++ ext) | throw (IO.userError ext)
     let answer : Except Initial.Failure (List (FirstElement src kind)) := match validateUtf8 src 0 with
@@ -2251,7 +2263,11 @@ private def firstEdges : IO (Array Json) := do
     let selected ← match readSourceFile src kind with
       | .error e => firstDiagnostic e
       | .ok _ => pure Json.null
+    let problem ← match parseFile src kind with
+      | .error e => rawSourceError e
+      | .ok _ => pure Json.null
     cases := cases.push (Json.mkObj [("label", .str label), ("ext", .str ext),
+      ("sourceError", problem),
       ("bytes", toJson src), ("pass", result), ("selectionError", selected)])
   return cases
 
