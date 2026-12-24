@@ -1,0 +1,2 @@
+[tool.seedbed]
+source = ["app"]

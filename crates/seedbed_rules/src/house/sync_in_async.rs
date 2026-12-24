@@ -2,15 +2,16 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 
 use seedbed_project::Role;
-use seedbed_python::{Expr, NodeId, NodeKind, NodeList, Stmt};
+use seedbed_python::{Expr, NodeId, NodeKind, NodeList, Operator, Stmt};
 use seedbed_python_ast::{Ast, Field};
-use seedbed_python_semantic::{Place, Root};
+use seedbed_python_semantic::{BindingKind, Place, Resolution, Root};
 
 use crate::diagnostic::Diagnostics;
-use crate::house::annotation::last_name;
+use crate::house::annotation::{assigned_value, declared_annotation, last_name};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
+const PATH: &str = "pathlib.Path";
 const TEST_CLIENTS: [&str; 2] = ["fastapi.testclient", "starlette.testclient"];
 const TEST_CLIENT: &str = "TestClient runs the app on a second event loop; use httpx.AsyncClient";
 const THREAD_BRIDGES: [&str; 2] = ["run_in_executor", "run_in_threadpool"];
@@ -77,8 +78,9 @@ pub(crate) const SYNC_IN_ASYNC: Rule = Rule {
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     if file.place.role == Role::Test {
-        return check_test_clients(file, found);
+        check_test_clients(file, found);
     }
+    let mut attributes = None;
     let blocked = async_nodes(file.ast);
     for node in file.ast.nodes() {
         let NodeKind::Expr(Expr::Call { func, args, .. }) = file.ast.kind(node) else {
@@ -87,6 +89,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         let names = qualified(file, *func);
         if blocked.contains(&node.0) {
             check_blocking(file, node, &names, found);
+            check_path_open(file, node, *func, &mut attributes, found);
         }
         check_bridge(file, node, *func, &names, found);
         if is_named(file.ast, *func, &names, "to_thread") {
@@ -143,6 +146,177 @@ fn check_blocking(file: &FileContext<'_>, call: NodeId, names: &[String], found:
         let message = format!("{shown} is synchronous; use {replacement}");
         found.push(file, call, message);
     }
+}
+
+type PathAttributes<'ast> = HashSet<(u32, Cow<'ast, str>)>;
+
+fn check_path_open<'ast>(
+    file: &FileContext<'ast>,
+    call: NodeId,
+    func: NodeId,
+    attributes: &mut Option<PathAttributes<'ast>>,
+    found: &mut Diagnostics,
+) {
+    let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = file.ast.kind(func) else {
+        return;
+    };
+    if file.ast.identifier(*attr) != "open" {
+        return;
+    }
+    let attributes = attributes.get_or_insert_with(|| path_attributes(file));
+    if is_path(file, *value, attributes) {
+        let message = format!("Path.open is synchronous; use {THREAD}");
+        found.push(file, call, message);
+    }
+}
+
+fn is_path(file: &FileContext<'_>, node: NodeId, attributes: &PathAttributes<'_>) -> bool {
+    let ast = file.ast;
+    let mut node = node;
+    while let NodeKind::Expr(Expr::BinOp {
+        left,
+        op: Operator::Div,
+        ..
+    }) = ast.kind(node)
+    {
+        node = *left;
+    }
+    if names_path(file, node) || is_path_call(file, node) {
+        return true;
+    }
+    if let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = ast.kind(node) {
+        return class_of(file, node, *value)
+            .is_some_and(|class| attributes.contains(&(class.0, ast.identifier(*attr))));
+    }
+    is_path_variable(file, node)
+}
+
+fn names_path(file: &FileContext<'_>, node: NodeId) -> bool {
+    qualified(file, node).iter().any(|name| name == PATH)
+}
+
+fn is_path_call(file: &FileContext<'_>, node: NodeId) -> bool {
+    let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(node) else {
+        return false;
+    };
+    names_path(file, *func)
+}
+
+fn bindings_of(file: &FileContext<'_>, name: NodeId) -> Vec<(BindingKind, NodeId)> {
+    let semantic = file.semantic;
+    let Some(reference) = semantic.reference_at(Place::file(name)) else {
+        return Vec::new();
+    };
+    let Resolution::Symbol(symbol) = semantic.reference(reference).resolution else {
+        return Vec::new();
+    };
+    let bindings = semantic.symbol(symbol).bindings.iter();
+    bindings
+        .map(|binding| semantic.binding(*binding))
+        .filter(|binding| binding.place.quoted.is_none())
+        .map(|binding| (binding.kind, binding.place.node))
+        .collect()
+}
+
+fn is_path_variable(file: &FileContext<'_>, name: NodeId) -> bool {
+    bindings_of(file, name).into_iter().any(|(_, bound)| {
+        declared_annotation(file.ast, bound)
+            .is_some_and(|annotation| is_path_annotation(file, annotation))
+            || assigned_value(file.ast, bound).is_some_and(|value| is_path_call(file, value))
+    })
+}
+
+fn is_path_annotation(file: &FileContext<'_>, annotation: NodeId) -> bool {
+    let ast = file.ast;
+    let mut waiting = vec![annotation];
+    while let Some(node) = waiting.pop() {
+        let kind = ast.kind(node);
+        if let NodeKind::Expr(Expr::BinOp {
+            left,
+            op: Operator::BitOr,
+            right,
+        }) = kind
+        {
+            waiting.extend([*left, *right]);
+        } else if let NodeKind::Expr(Expr::Subscript { value, slice, .. }) = kind {
+            let base = last_name(ast, *value);
+            if base.is_some_and(|base| base == "Optional" || base == "Annotated") {
+                waiting.push(first_member(ast, *slice));
+            }
+        } else if names_path(file, node) || is_quoted_path(ast, node) {
+            return true;
+        }
+    }
+    false
+}
+
+fn first_member(ast: &Ast, slice: NodeId) -> NodeId {
+    if let NodeKind::Expr(Expr::Tuple { elts, .. }) = ast.kind(slice) {
+        return ast.list(*elts).first().copied().unwrap_or(slice);
+    }
+    slice
+}
+
+fn is_quoted_path(ast: &Ast, node: NodeId) -> bool {
+    ast.quoted_annotation(node).is_some_and(|inner| {
+        let inner = inner.ast();
+        last_name(inner, inner.root()).is_some_and(|name| name == "Path")
+    })
+}
+
+fn class_of(file: &FileContext<'_>, attribute: NodeId, owner: NodeId) -> Option<NodeId> {
+    let ast = file.ast;
+    let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(owner) else {
+        return None;
+    };
+    let name = ast.identifier(*id);
+    if name == "self" || name == "cls" {
+        return ast.enclosing_class(attribute);
+    }
+    bindings_of(file, owner).into_iter().find_map(|(_, bound)| {
+        let annotation = declared_annotation(ast, bound)?;
+        let classes = bindings_of(file, annotation).into_iter();
+        classes
+            .filter(|(kind, _)| *kind == BindingKind::Class)
+            .map(|(_, class)| class)
+            .next()
+    })
+}
+
+fn path_attributes<'ast>(file: &FileContext<'ast>) -> PathAttributes<'ast> {
+    let ast = file.ast;
+    let mut found = HashSet::new();
+    for node in ast.nodes() {
+        let kind = ast.kind(node);
+        let target = if let NodeKind::Stmt(Stmt::AnnAssign {
+            target, annotation, ..
+        }) = kind
+            && is_path_annotation(file, *annotation)
+        {
+            *target
+        } else if let NodeKind::Stmt(Stmt::Assign { targets, value, .. }) = kind
+            && is_path_call(file, *value)
+            && let [target] = ast.list(*targets)
+        {
+            *target
+        } else {
+            continue;
+        };
+        let Some(class) = ast.enclosing_class(node) else {
+            continue;
+        };
+        if let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(target)
+            && ast.parent(node).is_some_and(|parent| parent.0 == class.0)
+        {
+            found.insert((class.0, ast.identifier(*id)));
+        }
+        if let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = ast.kind(target)
+            && matches!(ast.kind(*value), NodeKind::Expr(Expr::Name { id, .. }) if ast.identifier(*id) == "self")
+        {
+            found.insert((class.0, ast.identifier(*attr)));
+        }
+    }
+    found
 }
 
 fn is_named(ast: &Ast, func: NodeId, names: &[String], wanted: &str) -> bool {

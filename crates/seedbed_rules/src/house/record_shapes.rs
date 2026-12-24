@@ -3,10 +3,10 @@ use std::borrow::Cow;
 use seedbed_project::Role;
 use seedbed_python::{Expr, NodeId, NodeKind, Operator, Stmt};
 use seedbed_python_ast::{Annotation, Ast, Constant, Field};
-use seedbed_python_semantic::Place;
+use seedbed_python_semantic::{Place, Resolution};
 
 use crate::diagnostic::Diagnostics;
-use crate::house::annotation::{child_in, last_name};
+use crate::house::annotation::{assigned_value, child_in, last_name};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -51,7 +51,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     }
     for node in file.ast.nodes() {
         check_declared(file, node, found);
-        if let Some(value) = read_value(file.ast, node) {
+        if let Some(value) = read_value(file, node) {
             check_read(file, node, value, found);
         }
     }
@@ -81,9 +81,10 @@ fn check_declared(file: &FileContext<'_>, node: NodeId, found: &mut Diagnostics)
     }
 }
 
-fn read_value(ast: &Ast, node: NodeId) -> Option<NodeId> {
-    if let NodeKind::Expr(Expr::Subscript { value, .. }) = ast.kind(node) {
-        return Some(*value);
+fn read_value(file: &FileContext<'_>, node: NodeId) -> Option<NodeId> {
+    let ast = file.ast;
+    if let NodeKind::Expr(Expr::Subscript { value, slice, .. }) = ast.kind(node) {
+        return is_string_key(file, *slice).then_some(*value);
     }
     if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(node)
         && let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = ast.kind(*func)
@@ -92,6 +93,33 @@ fn read_value(ast: &Ast, node: NodeId) -> Option<NodeId> {
         return Some(*value);
     }
     None
+}
+
+fn is_string_key(file: &FileContext<'_>, key: NodeId) -> bool {
+    is_string(file.ast, key) || is_string_constant(file, key)
+}
+
+fn is_string(ast: &Ast, node: NodeId) -> bool {
+    matches!(ast.constant(node), Some(Constant::Text(_)))
+        || matches!(ast.kind(node), NodeKind::Expr(Expr::JoinedStr { .. }))
+}
+
+fn is_string_constant(file: &FileContext<'_>, name: NodeId) -> bool {
+    let semantic = file.semantic;
+    let Some(reference) = semantic.reference_at(Place::file(name)) else {
+        return false;
+    };
+    let Resolution::Symbol(symbol) = semantic.reference(reference).resolution else {
+        return false;
+    };
+    let bindings = &semantic.symbol(symbol).bindings;
+    !bindings.is_empty()
+        && bindings.iter().all(|binding| {
+            let bound = semantic.binding(*binding).place;
+            bound.quoted.is_none()
+                && assigned_value(file.ast, bound.node)
+                    .is_some_and(|value| is_string(file.ast, value))
+        })
 }
 
 fn plain_name(ast: &Ast, node: NodeId) -> Option<Cow<'_, str>> {

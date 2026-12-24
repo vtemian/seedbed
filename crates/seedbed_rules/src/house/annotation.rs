@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-use seedbed_python::{Expr, NodeId, NodeKind};
+use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Annotation, Ast, Constant, Field};
 
 pub(crate) fn last_name(ast: &Ast, node: NodeId) -> Option<Cow<'_, str>> {
@@ -85,4 +85,33 @@ fn is_subscript_of(ast: &Ast, node: NodeId, name: &str) -> bool {
         return false;
     };
     last_name(ast, *value).is_some_and(|found| found == name)
+}
+
+pub(crate) fn declared_annotation(ast: &Ast, bound: NodeId) -> Option<NodeId> {
+    if matches!(ast.kind(bound), NodeKind::Arg(_)) {
+        return child_in(ast, bound, Field::Annotation);
+    }
+    let statement = binding_statement(ast, bound)?;
+    let NodeKind::Stmt(Stmt::AnnAssign { annotation, .. }) = ast.kind(statement) else {
+        return None;
+    };
+    Some(*annotation)
+}
+
+pub(crate) fn assigned_value(ast: &Ast, bound: NodeId) -> Option<NodeId> {
+    let statement = binding_statement(ast, bound)?;
+    let kind = ast.kind(statement);
+    if let NodeKind::Stmt(Stmt::Assign { targets, value, .. }) = kind {
+        let is_target = ast.list(*targets).iter().any(|target| target.0 == bound.0);
+        return is_target.then_some(*value);
+    }
+    child_in(ast, statement, Field::Value)
+        .filter(|_| matches!(kind, NodeKind::Stmt(Stmt::AnnAssign { .. })))
+}
+
+fn binding_statement(ast: &Ast, bound: NodeId) -> Option<NodeId> {
+    if matches!(ast.kind(bound), NodeKind::Stmt(_)) {
+        return Some(bound);
+    }
+    ast.parent(bound)
 }

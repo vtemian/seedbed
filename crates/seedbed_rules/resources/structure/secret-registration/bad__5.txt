@@ -1,0 +1,5 @@
+app/config.py:5:5: credential api_token reads API_TOKEN, which app.shell.STRIPPED_ENV does not name
+app/config.py:6:5: credential other_token reads OTHER_TOKEN, which app.shell.STRIPPED_ENV does not name
+app/config.py:7:5: credential typed_token reads TYPED_TOKEN, which app.shell.STRIPPED_ENV does not name
+app/config.py:8:5: credential either_token reads SECOND_TOKEN, which app.shell.STRIPPED_ENV does not name
+app/config.py:9:5: credential method_token reads METHOD_TOKEN, which app.shell.STRIPPED_ENV does not name

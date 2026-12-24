@@ -23,4 +23,22 @@ def three(job: list[dict]) -> None:
     pass
 
 
+INDEX = 0
+
+
+def by_position(job: Job, record: Job, n: int) -> None:
+    job[0]
+    job[-1]
+    job[1:3]
+    job[::2]
+    job[n]
+    job[INDEX]
+    job[b"raw"]
+    job[job.ident]
+    job["a", "b"]
+    record[n + 1]
+    for key in ("a",):
+        record[key]
+
+
 self_job: dict = {}
