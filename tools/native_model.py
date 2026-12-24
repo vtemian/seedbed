@@ -5298,6 +5298,31 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def room_for(target):
+    header = """fn room_for(
+    state: &mut Parser,
+    filler: NodeId,
+    length: usize,
+    extra: usize,
+) -> Result<(), ParseError>"""
+    args = ("state.old", "state.new", "filler", "length", "extra")
+    large = """(elim known.not-then-extra-capacity.branch [
+      | inl way ↦ grind default_tactic
+      | inr way ↦ grind default_tactic
+    ])"""
+    first = f"(inr ({large}, known.borrow-fill_lists.new, "
+    both = first + """(Ok known.in_ok-fill_lists.field-0),
+        grind only (known.fill_lists.ensures.model, known.in_ok-fill_lists.is),
+        (known.fill_lists-2.result, known.fill_lists-2.ensures.model, grind default_tactic)))"""
+    paths(target, "parser/string", "room_for", header, "RoomFor", "Room", "room_for_model",
+          ("-then-length-sub", "-in_err-fill_lists", "-in_err-fill_lists-2"), args, evidence={
+              "-then-length-sub": "(inl (grind default_tactic))",
+              "-in_err-fill_lists": first + "known.fill_lists.result, known.fill_lists.ensures.model, grind default_tactic))",
+              "-in_err-fill_lists-2": both,
+              "": both,
+          })
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7796,7 +7821,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
-               "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists",
+               "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7988,6 +8013,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     fold_run(target)
     fold_items(target)
     fill_lists(target)
+    room_for(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

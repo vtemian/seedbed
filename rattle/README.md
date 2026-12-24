@@ -2917,6 +2917,11 @@ arena, including the write at index `u32::MAX`. It compares the
 entire updated parser when the requested count is reached or the
 next index fails conversion to a 32-bit word.
 
+`linked/RoomFor.antt` compares the short-circuit capacity test in
+`room_for` with the sum of the two lengths. If it overflows, the
+proof threads the state through both filler calls up to the first
+failure or the explicit `TooLarge` return.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

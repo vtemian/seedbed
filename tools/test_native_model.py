@@ -3860,6 +3860,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("filllists.keep_fill", proof)
         self.assertIn("known.wide_words.address_space", proof)
 
+    def test_room_for_follows_both_writes_only_when_the_combined_length_overflows(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.room_for(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.fill_lists.ensures.model"), 3)
+        self.assertEqual(proof.count("known.fill_lists-2.ensures.model"), 2)
+        self.assertEqual(proof.count("known.not-then-extra-capacity.branch"), 3)
+        self.assertIn("known.borrow-fill_lists.new", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
