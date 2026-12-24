@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.TypeArgumentsEval
 
 namespace Spec.TypeScript.Full
@@ -58,50 +60,50 @@ theorem optionalType_result {next : Token} (parsed : call .type ctx pos = .hit v
   have active : enabled .optional_type ⟨"question", by decide⟩ ctx = true := rfl
   cases h : value.tupleOptional <;> simp [eval, markReply, h, follow, active, Derivation.append]
 
-theorem tupleOperand_strict {r : Rule} {actual : Body r Node} (strict : ctx.flags.typeProbe = false) :
-    eval src call ctx pos (tupleOperand actual) = eval src call ctx pos actual := by
-  simp [tupleOperand, missingTypeAt, eval, strict]
+theorem tupleOperand_strict {src : Read.Input} {r : Rule} {actual : Body r Node} (strict : ctx.flags.typeProbe = false) :
+    Doc.eval src.entry src.bytes call ctx pos (tupleOperand actual) = Doc.eval src.entry src.bytes call ctx pos actual := by
+  simp [tupleOperand, missingTypeAt, Doc.eval, strict]
 
-theorem tupleItem_single {nodes : List Node} (strict : ctx.flags.typeProbe = false)
-    (hit : eval src call ctx pos tupleItem = .hit nodes stop tr) :
+theorem tupleItem_single {src : Read.Input} {nodes : List Node} (strict : ctx.flags.typeProbe = false)
+    (hit : Doc.eval src.entry src.bytes call ctx pos tupleItem = .hit nodes stop tr) :
     ∃ node, nodes = [node] ∧ call .tuple_element ctx pos = .hit node stop tr := by
   dsimp only [tupleItem] at hit
-  obtain ⟨⟨node, rest⟩, h, rfl⟩ := eval_map_hit.mp hit
-  obtain ⟨q, first, last, hitem, hmore, rfl⟩ := eval_seq_hit.mp h
-  simp [gather, eval, strict] at hmore
+  obtain ⟨⟨node, rest⟩, h, rfl⟩ := Doc.eval_map_hit.mp hit
+  obtain ⟨q, first, last, hitem, hmore, rfl⟩ := Doc.eval_seq_hit.mp h
+  simp [gather, Doc.eval, strict] at hmore
   obtain ⟨rfl, rfl, rfl⟩ := hmore
-  rw [eval_choice] at hitem
-  have miss : eval src call ctx pos (missingTypeArgument (r := .tuple_type)) = .fail .miss := by
-    simp [missingTypeArgument, missingTypeAt, eval, strict]
+  rw [Doc.eval_choice] at hitem
+  have miss : Doc.eval src.entry src.bytes call ctx pos (missingTypeArgument (r := .tuple_type)) = .fail .miss := by
+    simp [missingTypeArgument, missingTypeAt, Doc.eval, strict]
   rw [miss, choiceReply] at hitem
-  obtain ⟨⟨_, n⟩, hentry, rfl⟩ := eval_map_hit.mp hitem
-  obtain ⟨p, lead, body, ha, hc, rfl⟩ := eval_seq_hit.mp hentry
+  obtain ⟨⟨_, n⟩, hentry, rfl⟩ := Doc.eval_map_hit.mp hitem
+  obtain ⟨p, lead, body, ha, hc, rfl⟩ := Doc.eval_seq_hit.mp hentry
   refine ⟨_, rfl, ?_⟩
   suffices p = pos ∧ lead = {} by
     obtain ⟨rfl, rfl⟩ := this
-    simpa [eval_ref, Derivation.append] using hc
-  rw [typeStart, eval_choice] at ha
-  cases hg : eval src call ctx pos (groupedTypeStart (r := .tuple_type)) with
+    simpa [Doc.eval_ref, Derivation.append] using hc
+  rw [typeStart, Doc.eval_choice] at ha
+  cases hg : Doc.eval src.entry src.bytes call ctx pos (groupedTypeStart (r := .tuple_type)) with
   | hit => simp [hg, choiceReply] at ha; grind [groupedTypeStart_hit]
   | fail reason =>
     cases reason <;> simp [hg, choiceReply] at ha
-    cases hs : scan src pos .normal ctx.mode with
-    | error => simp [eval, hs] at ha
+    cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
+    | error => simp [Doc.eval, hs] at ha
     | ok t =>
-      simp [eval, hs, signedTypeStart, tok] at ha
+      simp [Doc.eval, hs, signedTypeStart, tok] at ha
       split at ha <;> grind
 
-theorem restType_hit (strict : ctx.flags.typeProbe = false)
-    (hit : eval src call ctx pos restType = .hit value stop tr) :
-    ∃ t inner body, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .ellipsis ∧
+theorem restType_hit {src : Read.Input} (strict : ctx.flags.typeProbe = false)
+    (hit : Doc.eval src.entry src.bytes call ctx pos restType = .hit value stop tr) :
+    ∃ t inner body, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧ t.kind = .ellipsis ∧
       call .type ctx t.span.stop = .hit inner stop body ∧
       value = Node.inContext ctx ⟨t.span.start, inner.span.stop⟩ .restType (.child inner .nil) ∧
       tr = ⟨t :: body.tokens, ⟨.rest_type, "dots", pos, stop⟩ :: body.marks⟩ := by
-  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨t, inner⟩, hp, rfl⟩ := eval_mapWithContext_hit.mp hm
-  obtain ⟨_, _, body, ht, hc, rfl⟩ := eval_seq_hit.mp hp
-  obtain ⟨hs, hk, rfl, rfl⟩ := normalToken_hit ht
-  rw [eval_cut_hit, tupleOperand_strict strict] at hc
+  obtain ⟨_, _, hm, rfl⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨t, inner⟩, hp, rfl⟩ := Doc.eval_mapWithContext_hit.mp hm
+  obtain ⟨_, _, body, ht, hc, rfl⟩ := Doc.eval_seq_hit.mp hp
+  obtain ⟨hs, hk, rfl, rfl⟩ := Read.normalToken_hit ht
+  rw [Doc.eval_cut_hit, tupleOperand_strict strict] at hc
   exact ⟨t, inner, body, hs, hk, hc, rfl, rfl⟩
 
 end Spec.TypeScript.Full
