@@ -56,18 +56,14 @@ pub(super) fn begin(head: Head) -> Step {
     )
 }
 
-fn complete(src: &[u8], state: &mut Parser, head: Head, mods: Option<Items>) -> Step {
-    match head.target {
-        Target::Probe(list) => parameter_probe::after_groups(src, state, list, mods),
-        Target::Parameter => parameter::after_groups(src, state, &head, mods),
-        Target::Object(entry) => {
-            super::object_entry::after_groups(src, state, head.inner, &entry, mods)
-        }
-        Target::ClassElement => {
-            super::class_element::after_groups(state, head.inner, head.saved, mods)
-        }
+fn complete(src: &[u8], s: &mut Parser, h: Head, mods: Option<Items>) -> Step {
+    match h.target {
+        Target::Probe(list) => parameter_probe::after_groups(src, s, list, mods),
+        Target::Parameter => parameter::after_groups(src, s, &h, mods),
+        Target::Object(entry) => super::object_entry::after_groups(src, s, h.inner, &entry, mods),
+        Target::ClassElement => super::class_element::after_groups(s, h.inner, h.saved, mods),
         Target::ClassExpression => {
-            super::class_definition::after_groups(src, state, head.inner, head.saved, mods)
+            super::class_definition::after_groups(src, s, h.inner, h.saved, mods)
         }
     }
 }
