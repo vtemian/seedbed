@@ -2876,6 +2876,11 @@ marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.
 A constant supplies both fields from the first node.
 
+`linked/JoinConstants.antt` compares `concatenate_constants`. A single
+part keeps its node ID and the original parser state. Every other
+length uses the first constant's metadata and the combined source
+range. The result includes any allocation failure.
+
 `linked/StringRuns.antt` compares `repeat_string_part` and
 `repeat_tstring` under the opening conditions at each advancing
 cursor. The former can append any number of ordinary literals.

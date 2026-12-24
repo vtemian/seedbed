@@ -4947,6 +4947,23 @@ def first_constant(target):
           tuple(k for k in facts if k), ("state.now", "parts.now"), evidence=facts)
 
 
+def concatenate_constants(target):
+    header = """fn concatenate_constants(
+    state: &mut Parser,
+    parts: &[NodeId],
+    pos: usize,
+    end: usize,
+) -> Step<NodeId>"""
+    one = """(inl (grind default_tactic, known.element-parts.value, known.element-parts.is,
+        known.matched.ensures.value, known.end-state))"""
+    many = """(inr (grind default_tactic, known.first_constant-kind.result, known.first_constant-kind.ensures.model,
+        known.node_range-range.result, known.node_range-range.ensures.model,
+        known.add_literal-node.result, known.add_literal-node.ensures.model, grind default_tactic))"""
+    facts = {"-then-len-eq1": one, "-in_err-node": many, "": many}
+    paths(target, "parser/string", "concatenate_constants", header, "JoinConstants", "Join", "join_constants_model",
+          tuple(k for k in facts if k), ("state.old", "state.new", "parts.now", "pos", "end"), evidence=facts)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7440,7 +7457,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
-               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "StringStart", "StringRuns", "StringFallback", "StringEntry",
+               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
+               "StringStart", "StringRuns", "StringFallback", "StringEntry",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7622,6 +7640,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     unicode_marker(target)
     string_node(target)
     first_constant(target)
+    concatenate_constants(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

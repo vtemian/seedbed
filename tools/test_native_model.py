@@ -3675,6 +3675,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("elim way.in-Joined.is", proof)
         self.assertIn("first_constant-returns-then-is_empty-clause-model", proof)
 
+    def test_constant_concatenation_keeps_a_single_id_or_allocates_from_the_first_kind(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.concatenate_constants(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.element-parts.is"), 1)
+        self.assertEqual(proof.count("known.first_constant-kind.ensures.model"), 2)
+        self.assertEqual(proof.count("known.node_range-range.ensures.model"), 2)
+        self.assertEqual(proof.count("known.add_literal-node.ensures.model"), 2)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
