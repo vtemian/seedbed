@@ -189,6 +189,7 @@ theorem modifierRest_none (bytes : Source) (ctx : Context) (p depth start : Nat)
       Full.modifierRest bytes ctx p depth start values fuel := by
   simp only [modifierRest, Full.modifierRest, nonStaticModifierReply, Full.nonStaticModifierReply,
     Doc.scan_plain, run_none]
+  rfl
 
 theorem run_modifier_list (d : Nat) :
     Read.run grammar src (d + 1) .modifier_list ctx pos = modifierListReply src ctx pos d := by
@@ -209,4 +210,4 @@ theorem run_modifier_list (d : Nat) :
       | fail reason => cases reason <;> simp [Doc.eval_here, choiceReply, prependReply, Derivation.append]
       | hit => simp [Doc.eval_here, choiceReply, prependReply, Derivation.append]
 
-end Spec.TypeScript.Full
+end Spec.TypeScript.Full.Read
