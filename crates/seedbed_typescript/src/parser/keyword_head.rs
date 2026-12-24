@@ -114,14 +114,6 @@ pub(super) fn property_or_eof(kind: TokenKind) -> bool {
         || kind == TokenKind::Eof
 }
 
-pub(super) fn required_property(
-    src: &[u8],
-    state: &mut Parser,
-    request: Request,
-) -> Result<Parsed, ParseError> {
-    read_required_property(Input { src, entry: None }, state, request)
-}
-
 pub(super) fn read_required_property(
     src: Input<'_>,
     state: &mut Parser,

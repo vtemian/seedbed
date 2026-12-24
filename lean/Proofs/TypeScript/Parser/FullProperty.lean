@@ -58,16 +58,4 @@ theorem read_required_property_spec (src : reader.Input) (s : full.Parser) (q : 
     · simp only [ite_eq_right hp, WP.spec_ok]
       exact ⟨.refl h, rfl⟩
 
-theorem required_property_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
-    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
-    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    required_property src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.requiredPropertyReply (specSource src) ctx q.pos.val
-        (Initial.run Full.grammar (specSource src) q.depth.val .identifier_or_keyword ctx q.pos.val)) ⦄ := by
-  rw [required_property]
-  have active := read_required_property_spec ⟨src, none⟩ s q ctx hm hc h h32
-  rw [reader.Input.run_plain] at active
-  simpa only [Full.Read.requiredPropertyReply, reader.Input.spec, Option.map_none,
-    Initial.Doc.scan_plain, Full.requiredPropertyReply] using! active
-
 end seedbed_typescript.parser.keyword_head
