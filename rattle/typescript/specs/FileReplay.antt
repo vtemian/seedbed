@@ -43,24 +43,50 @@ ordinary-retry : {r : Step} → Retry r → Clear r
 ordinary-retry {r = Ok _} _ = tt
 ordinary-retry {r = Err _} eligible = eligible.0
 
+abbrev pub Every : {cap : ℕ} {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} →
+    (Parser → Parser → Step → Type 0) → Route cap s tsx entries flag → Type 0
+Every pred (p, t, first, inl _) = pred first.0 p t
+Every pred (p, t, first, inr (_, q, u, trial, _)) = pred first.0 p t × pred trial.0 q u
+
+pub each : {cap : ℕ} {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} →
+    (pred : Parser → Parser → Step → Type 0) →
+    ((a b : Parser) (r : Step) → File cap a b r → pred a b r) →
+    (d : Route cap s tsx entries flag) → Every pred d
+each _ f (p, t, first, inl _) = f first.0 p t first.2
+each _ f (p, t, first, inr (_, q, u, trial, _)) = (f first.0 p t first.2, f trial.0 q u trial.2)
+
+abbrev pub Ordinary : Parser → Parser → Step → Type 0
+Ordinary _ _ r = Clear r
+
+pub unblocked : {lo : ℕ} {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} {b : Parser} {r : Step} →
+    Clear r → Attempt lo s tsx entries flag b r → (d : Route lo s tsx entries flag) → Every Ordinary d
+unblocked {lo} {s} {tsx} {entries} {flag} {b} {r} clear final (p, t, first, inl keep) =
+    prior {lo = lo} {s = s} {tsx = tsx} {entries = entries} {flag = flag} {probe = false}
+        {b = b} {q = p} {r = r} {t = t} clear final first (λ _ eq _. (rw eq at keep.1, keep.2))
+unblocked {lo} {s} {tsx} {entries} {flag} {b} {r} clear final (_, t, _, inr (eligible, q, u, trial, answer)) =
+    (ordinary-retry {r = t} eligible,
+     prior {lo = lo} {s = s} {tsx = tsx} {entries = entries} {flag = flag} {probe = true}
+        {b = b} {q = q} {r = r} {t = u} clear final trial (blocked {s = s} {q = q} {u = u} answer))
+
+raise : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} →
+    lo ≤ hi → (d : Route lo s tsx entries flag) → Every Ordinary d → Route hi s tsx entries flag
+raise h (p, t, first, inl keep) ok = (p, t, attempt h ok first, inl keep)
+raise h (p, t, first, inr (eligible, q, u, trial, answer)) ok =
+    (p, t, attempt h ok.0 first, inr (eligible, q, u, attempt h ok.1 trial, answer))
+
 pub route : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} {b : Parser} {r : Step} →
     lo ≤ hi → Clear r → Attempt lo s tsx entries flag b r → Route lo s tsx entries flag → Route hi s tsx entries flag
-route {lo} {s = s} {tsx} {entries} {flag} {b} {r} h clear final (p, t, first, inl keep) =
-    let ok = prior {lo = lo} {s = s} {tsx = tsx} {entries = entries} {flag = flag} {probe = false}
-        {b = b} {q = p} {r = r} {t = t} clear final first
-        (λ _ eq _. (rw eq at keep.1, keep.2)) in
-    (p, t, attempt h ok first, inl keep)
-route {lo} {s = s} {tsx} {entries} {flag} {b} {r} h clear final (p, t, first, inr (eligible, q, u, trial, answer)) =
-    let ok = prior {lo = lo} {s = s} {tsx = tsx} {entries = entries} {flag = flag} {probe = true}
-        {b = b} {q = q} {r = r} {t = u} clear final trial (blocked {s = s} {q = q} {u = u} answer) in
-    (p, t, attempt h (ordinary-retry {r = t} eligible) first,
-        inr (eligible, q, u, attempt h ok trial, answer))
+route {b = b} {r} h clear final d = raise h d (unblocked {b = b} {r = r} clear final d)
+
+pub attempt-of : {lo : ℕ} {s : List ℕ} {tsx : Bool} {a b : Parser} {r : Step} →
+    Selected lo s tsx a → File lo a b r → Attempt lo s a.tsx a.schedule.now a.reparsing b r
+attempt-of {a = a} x d =
+    (a, (x.0, refl, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (refl, x.12.1, refl)), d)
 
 pub selected : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → File lo a b r → Selected lo s tsx a → Selected hi s tsx a
 selected {lo} {s = s} {a = a} {b} {r} h clear d x =
-    let final : Attempt lo s a.tsx a.schedule.now a.reparsing b r =
-        (a, (x.0, refl, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (refl, x.12.1, refl)), d) in
+    let final = attempt-of x d in
     let raised = route {s = s} {tsx = a.tsx} {entries = a.schedule.now} {flag = a.reparsing}
         {b = b} {r = r} h clear final x.12.0 in
     (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (raised, x.12.1))

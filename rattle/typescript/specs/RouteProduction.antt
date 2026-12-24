@@ -1,0 +1,39 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Ok, Err
+from Rattle.seedbed_typescript.specs.FileRules use Parse, Checked
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.FileAgreement use pass
+from Rattle.seedbed_typescript.specs.PassProduction use Result, actual
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+from Rattle.seedbed_typescript.specs.FileReplay use Every, each, Ordinary, unblocked, attempt-of, ordinary
+
+abbrev pub Stages : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} → Parse cap s tsx out → Type 0
+Stages {cap} {out = out} (a, b, r, origin, _, _) =
+    Result cap a b r × Every (Result cap) origin.12.0 ×
+    (Clear out → Clear r × Every Ordinary origin.12.0)
+
+pub stages : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} → (d : Parse cap s tsx out) → Stages d
+stages {cap} (a, b, r, origin, d, report) =
+    let final = attempt-of origin d in
+    (actual (pass cap d), each (Result cap) (λ _ _ _ item. actual (pass cap item)) origin.12.0,
+     λ ok. let clear = ordinary {b = b} {r = r} report ok in
+        (clear, unblocked {b = b} {r = r} clear final origin.12.0))
+
+abbrev pub AfterCheck : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} → Checked cap s tsx out → Type 0
+AfterCheck {out = out} (raw, d, _) = Stages d × (Clear out → Clear raw)
+
+pub after-check : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    (d : Checked cap s tsx out) → AfterCheck d
+after-check (Err e, d, answer) = (stages d, λ ok. refusal {e = e} ok answer)
+after-check (Ok _, d, _) = (stages d, λ _. tt)
+
+abbrev pub Raw : List ℕ → Bool → Output → Type 0
+Raw s tsx out = Parse 256 s tsx out × ((d : Parse 256 s tsx out) → Stages d)
+
+abbrev pub Validated : List ℕ → Bool → Output → Type 0
+Validated s tsx out = Checked 256 s tsx out × ((d : Checked 256 s tsx out) → AfterCheck d)
+
+pub raw : {s : List ℕ} {tsx : Bool} {out : Output} → Parse 256 s tsx out → Raw s tsx out
+raw d = (d, stages)
+
+pub validated : {s : List ℕ} {tsx : Bool} {out : Output} → Checked 256 s tsx out → Validated s tsx out
+validated d = (d, after-check)
