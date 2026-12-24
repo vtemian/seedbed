@@ -1,0 +1,82 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌≤◌, ◌<◌, ◌⊎◌
+mod BaseProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, depth-limit, mark, close
+from Rattle.seedbed_typescript.specs.TypeOperandProof cap use Basic
+from Rattle.seedbed_typescript.specs.AtomicRules cap use Bang, BangCalls, Atomic, bang-depth, bang-child
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, atom
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.AtomicProduction cap as forms
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Execution : Parser → Parser → Step → Type 0
+Execution = Basic false
+
+abbrev pub Finish : Mark → Parser → Parser → Step → Parser
+Finish m p x (Ok _) = close m ts.type_bangNode (record x { depth = p.depth })
+Finish _ _ x (Err _) = x
+
+pub data Meaning : Parser → Parser → Step → Type 0 where
+    simple : {a b : Parser} {r : Step} → ¬ (a.token.kind ≡ ts.type_bang) →
+        forms.Meaning a b r → Meaning a b r
+    exhausted : {a b : Parser} {e : Diagnostic} → a.token.kind ≡ ts.type_bang → forms.Meaning a b (Err e) →
+        cap ≤ (next a).depth → b ≡ next a → e ≡ depth-limit (next a) → Meaning a b (Err e)
+    prefix : {a x b : Parser} {r : Step} → a.token.kind ≡ ts.type_bang → forms.Meaning a b r →
+        (next a).depth < cap → Meaning (enter (next a)) x r →
+        b ≡ Finish (mark a) (next a) x r → Meaning a b r
+
+shift : {a p x b : Parser} {m : Mark} {r : Step} → m ≡ mark a → p ≡ next a →
+    b ≡ elim r [ | Ok _ ↦ close m 316 (record x { depth = p.depth }) | Err _ ↦ x ] →
+    b ≡ Finish (mark a) (next a) x r
+shift {r = Ok _} root s eq = grind only (root, s, eq)
+shift {r = Err _} _ _ eq = eq
+
+bang : {m : Mark} {a b : Parser} {r : Step} → (d : Bang Atomic m a b r) →
+    m ≡ mark a → Children (BangCalls d) → a.token.kind ≡ 54 → forms.Meaning a b r → Meaning a b r
+bang (bang-depth {a = a} s le eq e) _ _ k d =
+    let step = (advance {a = a}).0 s in
+    exhausted k d (grind only (step, le)) (grind only (step, eq)) (rw step at e)
+bang (bang-child {a = a} {p} {x} {b} {r} s lt child more eq) root sub k d =
+    let step = (advance {a = a}).0 s in
+    let body = forms.forward (child, λ g n. sub g (inl n)) in
+    let cases : (p.token.kind ≡ 54) ⊎ ¬ (p.token.kind ≡ 54) = grind in
+    let v : Meaning (enter p) x r = elim cases [
+      | inl again ↦ bang (more again) refl (λ g n. sub g (inr (again, n))) again body
+      | inr absent ↦ simple absent body
+    ] in
+    prefix {x = x} k d (grind only (step, lt)) (rw step at v)
+        (shift {a = a} {p = p} {x = x} {b = b} {r = r} root step eq)
+
+pub forward : {a b : Parser} {r : Step} → Execution a b r → Meaning a b r
+forward {a} (d, sub) =
+    let core = forms.forward (d.0, λ g n. sub g (inl n)) in
+    let cases : (a.token.kind ≡ 54) ⊎ ¬ (a.token.kind ≡ 54) = grind in
+    elim cases [
+      | inl k ↦ bang (d.1 k) refl (λ g n. sub g (inr (k, n))) k core
+      | inr n ↦ simple n core
+    ]
+
+finish : {m : Mark} {p x b : Parser} {r : Step} → b ≡ Finish m p x r →
+    b ≡ elim r [ | Ok _ ↦ close m 316 (record x { depth = p.depth }) | Err _ ↦ x ]
+finish {r = Ok _} eq = eq
+finish {r = Err _} eq = eq
+
+pub reverse : {a b : Parser} {r : Step} → Meaning a b r → Execution a b r
+reverse (simple n d) =
+    let core = forms.reverse d in
+    ((core.0, λ h. absurd (n h)), λ g j. elim j [ | inl h ↦ core.1 g h | inr h ↦ absurd (n h.0) ])
+reverse (exhausted {a} k d le eq e) =
+    let core = forms.reverse d in
+    ((core.0, λ _. bang-depth {p = next a} ((advance {a = a}).1 refl) le eq e),
+        λ g j. elim j [ | inl h ↦ core.1 g h | inr h ↦ absurd h.1 ])
+reverse (prefix {a} {x} {b} {r} k d lt sub eq) =
+    let core = forms.reverse d in
+    let child = reverse sub in
+    let v : BaseSyntax atom a b r =
+        (core.0, λ _. bang-child {p = next a} ((advance {a = a}).1 refl) lt child.0.0 child.0.1
+            (finish {m = mark a} {p = next a} {x = x} {b = b} {r = r} eq)) in
+    (v, λ g j. elim j [ | inl h ↦ core.1 g h | inr h ↦ child.1 g h.1 ])
+
+pub agreement : {a b : Parser} {r : Step} → (Execution a b r ↔ Meaning a b r)
+agreement = (forward, reverse)

@@ -9,6 +9,7 @@ from Rattle.seedbed_typescript.specs.UnionProof cap use Operand
 from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance, expect
 from Rattle.seedbed_typescript.specs.PostfixProduction cap use Plain, operator, ordinary, chain
 use Rattle.seedbed_typescript.specs.PostfixProduction cap as post
+use Rattle.seedbed_typescript.specs.BaseProduction cap as base
 use Rattle.seedbed_typescript.specs.SuffixDecision as suffix
 use Rattle.seedbed_typescript.specs.IndexProduction as bracket
 use Rattle.seedbed_typescript.specs.InferProduction cap as infer
@@ -43,7 +44,7 @@ convert (operator-type {a} {p} k s room d depth end) sub =
 convert (inferred {a} d) sub =
     let v = infer.forward (d, sub) in
     parameter ((expect {k = 140} {a = a} {b = v.0} {r = Ok tt}).1 v.2).0 v
-convert (base-error {a} k d) sub = postfix ((ordinary {a = a}).0 k) (post.invalid (d, sub))
+convert (base-error {a} k d) sub = postfix ((ordinary {a = a}).0 k) (post.invalid (base.forward (d, sub)))
 convert (suffix-error pre left d) sub =
     let l = chain.0 (pre, λ g n. sub g (inl n)) in
     postfix l.0 (post.rejected l.1 (suffix.forward left) (bracket.forward (d, λ g n. sub g (inr n))))
