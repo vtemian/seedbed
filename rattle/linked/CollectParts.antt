@@ -8,9 +8,11 @@ from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
 from ml.Aeneas.Std.SliceDef use Slice
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt, ite
-from ml.SeedbedPython.FunsPart001 use template-items-loop, template-part-items, closed-4008483fc0ee as first,
+from ml.SeedbedPython.FunsPart001 use template-items-loop, template-part-items, part-items, flatten_parts_loop,
+    closed-4008483fc0ee as first,
     closed-07836c1086ad as one
 from ml.SeedbedPython.FunsPart023 use template-items-loop-eq_def
+from ml.SeedbedPython.FunsPart024 use flatten_parts_loop-eq_def
 from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code,
     closed-0f56d503366a as empty
 use ml.SeedbedPython.Types as model
@@ -19,15 +21,17 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
 from Rattle.seedbed_python.specs.Actions use state_code
 from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.Early use code as result_code
 from Rattle.seedbed_python.specs.Items use item, increment, slice, slice_size
 from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt, nil
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, with_value, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.StringItems use Entries, view, vec
 from Rattle.seedbed_python.specs.TemplatePart use Out, give
-from RattleGenerated.Prelude use Ok, Err, length, [], Some
+from RattleGenerated.Prelude use List, Ok, Err, length, [], Some
 from native.List use get_elem?
 from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
 
@@ -129,3 +133,13 @@ mod _ (k : Program) where
 
 abbrev pub Templates : Parser → Nodes → Parser → Out → Type 0
 Templates = Collected template
+
+abbrev pub flat : Bytes → Program
+flat src = (part-items src, flatten_parts_loop src, λ u s v w p. flatten_parts_loop-eq_def src s v w p u)
+
+mod _ (bytes : List ℕ) (old : Parser) (xs : Nodes) where
+  abbrev pub TrackFlat : Parser → Entries → ℕ → Type 0
+  TrackFlat mid ys i = (src : Bytes) → bytes ≡ source src → Track (flat src) old xs mid ys i
+
+  abbrev pub Flat : Parser → Out → Type 0
+  Flat new r = (src : Bytes) → bytes ≡ source src → Collected (flat src) old xs new r

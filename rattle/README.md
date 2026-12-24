@@ -2926,8 +2926,8 @@ failure or the explicit `TooLarge` return.
 singleton node. It compares both vector lengths at the capacity
 check and passes the resulting state to `nodes_items` on success.
 
-`linked/CollectParts.antt` compares the collection loop for an
-arbitrary slice of template parts, starting with an empty vector.
+`linked/CollectParts.antt` compares both `flatten_parts` and
+`template_items` on arbitrary slices, starting with an empty vector.
 It records the index and accumulated items after each successful
 part. An error stops the loop before the index advances.
 
@@ -2968,9 +2968,11 @@ length uses the first constant's metadata and the combined source
 range. The result includes any allocation failure.
 
 `linked/JoinedParts.antt` compares `any_joined` through the first
-joined node or the end of the slice. When none of the parts has a
-joined shape, `concatenate_strings` agrees with the constant path,
-including the returned parser state.
+joined node or the end of the slice. It compares `concatenate_strings`
+on both paths. A joined node selects flattening, folding, list storage
+and the final `JoinedStr` allocation. Otherwise the parser combines
+constants. Both paths preserve the result and final parser state
+of the translated implementation, including on error.
 
 `linked/StringRuns.antt` compares `repeat_string_part` and
 `repeat_tstring` under the opening conditions at each advancing

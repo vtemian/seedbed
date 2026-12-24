@@ -5018,8 +5018,9 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     pos: usize,
     end: usize,
 ) -> Step<NodeId>"""
-    facts = dict.fromkeys(("-in_err-items", "-in_err-values", "-in_err-list", ""), "(λ no. absurd (grind default_tactic))")
-    facts["-then-not-any_joined"] = "(λ _. known.concatenate_constants.ensures.model)"
+    facts = {branch: f"(inr (grind default_tactic, {call}))"
+             for branch, call in join_calls("flatten_parts", bundled=True).items()}
+    facts["-then-not-any_joined"] = "(inl (grind default_tactic, known.concatenate_constants.ensures.model))"
     paths(target, "parser/string", "concatenate_strings", header, "JoinedParts", "Concat", "concat_model",
           tuple(k for k in facts if k), ("source.now", "state.old", "state.new", "parts.now", "pos", "end"),
           witnesses=("any_joined.result", "any_joined.ensures.model"), evidence=facts)
@@ -5346,52 +5347,73 @@ def template_part(target):
           })
 
 
-def template_items(target):
+def collect_parts(target):
     module = "Rattle.seedbed_python.specs.CollectParts"
     inv = target / "proofs/Invariants.antt"
-    old = """parser-string-template_items = record {
-  loop-index = λ now. Preserves now.args.state.old now.state.old;"""
-    new = old[:-1] + """ ×
-      collectparts.Track collectparts.template now.args.state.old now.args.parts.now now.state.old now.items now.index;"""
-    inv.write_text(f"use {module} as collectparts\n" + link.replace_once(inv.read_text(), old, new))
-    header = "fn template_items(state: &mut Parser, parts: &[NodeId]) -> Result<Vec<Item>, ParseError>"
-    args = ("state.old", "parts.now", "state.new")
-    ensure_model(target, "parser/string", header, "CollectParts", "Templates", args)
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    text = link.replace_once(lib.read_text(), needs, f"use {module} as collectparts\n{needs}")
-    start = "collectparts.template known.args.state.old known.args.parts.now"
-    current = """known.loop-index.state known.loop-index.items known.loop-index.index
-    known.loop-index.invariant.1"""
-    part = f"""{current} known.element-parts.value
-    known.borrow-template_part_items.new known.template_part_items-items.result
-    (grind default_tactic) known.element-parts.is known.template_part_items-items.ensures.model"""
-    for ending, proof in (
-        ("loop-index-init", f"""(grind default_tactic,
-    grind only (known.new-items.ensures.value, collectparts.begin_parts {start}))"""),
-        ("loop-index-preserved", f"""(grind only (known.loop-index.invariant.0, known.template_part_items-items.ensures.frame),
-    collectparts.keep_part {start} {part}
-    known.in_ok-items.field-0 known.index.result known.in_ok-items.is (grind default_tactic))"""),
-        ("returns-in_err-items-clause-model", f"""collectparts.fail_part {start} known.args.state.new _
-    {part} known.in_err-items.field-0 known.in_err-items.is refl known.end-state"""),
-        ("returns-clause-model", f"""collectparts.end_parts {start} known.args.state.new _
-    {current} (grind default_tactic) refl known.end-state"""),
+    use = f"use {module} as collectparts\n"
+    text = link.replace_once(lib.read_text(), needs, use + needs)
+    invariants = use + inv.read_text()
+    template = "fn template_items(state: &mut Parser, parts: &[NodeId]) -> Result<Vec<Item>, ParseError>"
+    flatten = """fn flatten_parts(
+    source: &[u8],
+    state: &mut Parser,
+    parts: &[NodeId],
+) -> Result<Vec<Item>, ParseError>"""
+    for name, header, child, model in (
+        ("template_items", template, "template_part_items", "Templates"),
+        ("flatten_parts", flatten, "part_items", "Flat"),
     ):
-        goal = f"parser-string-template_items-{ending}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
+        flat = name == "flatten_parts"
+        track = "TrackFlat now.args.source.now" if flat else "Track collectparts.template"
+        old = f"""parser-string-{name} = record {{
+  loop-index = λ now. Preserves now.args.state.old now.state.old;"""
+        new = old[:-1] + f""" ×
+      collectparts.{track} now.args.state.old now.args.parts.now now.state.old now.items now.index;"""
+        invariants = link.replace_once(invariants, old, new)
+        args = ("state.old", "parts.now", "state.new")
+        if flat:
+            args = ("source.now", *args)
+        ensure_model(target, "parser/string", header, "CollectParts", model, args)
+        program = "(collectparts.flat src)" if flat else "collectparts.template"
+        binder = "λ src input. " if flat else ""
+        start = f"{program} known.args.state.old known.args.parts.now"
+        invariant = "(known.loop-index.invariant.1 src input)" if flat else "known.loop-index.invariant.1"
+        current = f"known.loop-index.state known.loop-index.items known.loop-index.index {invariant}"
+        entry = f"known.{child}-items.ensures.model"
+        if flat:
+            entry = f"(λ s v x. {entry} src s v x input)"
+        part = f"""{current} known.element-parts.value
+    known.borrow-{child}.new known.{child}-items.result
+    (grind default_tactic) known.element-parts.is {entry}"""
+        for ending, proof in (
+            ("loop-index-init", f"""(grind default_tactic,
+    {binder}grind only (known.new-items.ensures.value, collectparts.begin_parts {start}))"""),
+            ("loop-index-preserved", f"""(grind only (known.loop-index.invariant.0, known.{child}-items.ensures.frame),
+    {binder}collectparts.keep_part {start} {part}
+    known.in_ok-items.field-0 known.index.result known.in_ok-items.is (grind default_tactic))"""),
+            ("returns-in_err-items-clause-model", f"""{binder}collectparts.fail_part {start} known.args.state.new _
+    {part} known.in_err-items.field-0 known.in_err-items.is refl known.end-state"""),
+            ("returns-clause-model", f"""{binder}collectparts.end_parts {start} known.args.state.new _
+    {current} (grind default_tactic) refl known.end-state"""),
+        ):
+            goal = f"parser-string-{name}-{ending}"
+            text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+            text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 {goal} known = {proof}
 """
+    inv.write_text(invariants)
     lib.write_text(text)
 
 
-def join_calls(collect):
+def join_calls(collect, *, bundled=False):
     cases = {}
     prefix = ""
     for index, (fn, name) in enumerate(((collect, "items"), ("fold_items", "values"), ("add_list", "list"))):
         child = f"known.{fn}-{name}"
-        sep = ", " if index else " "
+        sep = ", " if index or bundled else " "
         deref = ("", "known.deref.ensures.value, ", "known.deref-2.ensures.value, ")[index]
         for status, tag in (("err", "Err"), ("ok", "Ok")):
             field = f"known.in_{status}-{name}"
@@ -8264,7 +8286,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     fill_lists(target)
     room_for(target)
     template_part(target)
-    template_items(target)
+    collect_parts(target)
     template_join(target)
     continuation_width(target)
     text_is_empty(target)

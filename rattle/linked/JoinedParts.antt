@@ -6,27 +6,31 @@ from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
 from ml.Aeneas.Std.SliceDef use Slice
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.SeedbedPython.FunsPart001 use any-joined, any-joined-loop, shape_of, concatenate_strings,
-    concatenate_constants, closed-4008483fc0ee as first, closed-07836c1086ad as one
+    concatenate_constants, flatten_parts, closed-4008483fc0ee as first, closed-07836c1086ad as one
 from ml.SeedbedPython.FunsPart024 use any-joined-loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
-from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep, Finish
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CollectParts use Flat
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.FloatMark use inside, outside
 from Rattle.seedbed_python.specs.Items use item, increment, slice, slice_size
+use Rattle.seedbed_python.specs.ItemJoin as join
 from Rattle.seedbed_python.specs.JoinConstants use Join
+from Rattle.seedbed_python.specs.Lists use Add
 from Rattle.seedbed_python.specs.Lookahead use done
 from Rattle.seedbed_python.specs.NodeShape use Classify
 from Rattle.seedbed_python.specs.Results use Word
-from Rattle.seedbed_python.specs.Steps use Agrees
+from Rattle.seedbed_python.specs.Steps use Agrees, Passed
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.StringStart use Constant
+from Rattle.seedbed_python.specs.TemplatePart use Out
 from Rattle.seedbed_python.specs.TokenChoice use resolve
 from Rattle.seedbed_python.specs.Trace use Run
 from RattleGenerated.Prelude use List, Some, length, cond, ◌⊎◌, inl, inr
@@ -136,15 +140,23 @@ joined_scan_model old xs b i h (inr a) =
      λ _. a.1)
 
 abbrev pub Concat : List ℕ → Parser → Parser → Nodes → ℕ → ℕ → NativeStep → Type 0
-Concat bytes old new xs i j r = NoJoined old xs → (src : Bytes) (s : model.Parser) (v : Slice Word) (p e : Count) →
+Concat bytes old new xs i j r = (src : Bytes) (s : model.Parser) (v : Slice Word) (p e : Count) →
     bytes ≡ source src → old ≡ project.parser-Parser s → xs ≡ slice word_code project.tree-NodeId v →
     i ≡ count p → j ≡ count e → Agrees match_code hit (concatenate_strings src s v p e) r new
 
 pub concat_model : (bytes : List ℕ) (old new : Parser) (xs : Nodes) (i j : ℕ) (r : NativeStep) →
-    (b : Bool) → Scan old xs b → (b ≡ false → Join old new xs i j r) → Concat bytes old new xs i j r
-concat_model bytes old new xs i j r b scan plain clear src s v p e raw same parts pos end =
-    let no = scan.1 clear in
-    let eq = scan.0 s v same parts ∙ ap done no in
-    let z = plain no s v p e same parts pos end in
+    (b : Bool) → Scan old xs b → ((b ≡ false) × Join old new xs i j r) ⊎
+    ((b ≡ true) × (mid : Parser) × (out : Out) × Flat bytes old xs mid out ×
+        Passed (join.After join.joined i j mid new r) r new mid out) → Concat bytes old new xs i j r
+unfolding Add Finish
+concat_model bytes old new xs i j r b scan (inl plain) src s v p e raw same parts pos end =
+    let eq = scan.0 s v same parts ∙ ap done plain.0 in
+    let z = plain.1 s v p e same parts pos end in
     (z.0, resolve (state_code step_code) (any-joined s v) _ (concatenate_constants s v p e)
         {P = false ≡ true} (false, eq, grind) false (grind) ∙ z.1, z.2)
+concat_model bytes old new xs i j r b scan (inr mixed) src s v p e raw same parts pos end =
+    let eq = scan.0 s v same parts ∙ ap done mixed.0 in
+    let z = join.compare join.joined i j p e pos end mixed.1 new r (flatten_parts src s v) mixed.2
+        (mixed.3 src raw s v same parts) mixed.4 in
+    (z.0, resolve (state_code step_code) (any-joined s v) _ (concatenate_constants s v p e)
+        {P = true ≡ true} (true, eq, grind) true (grind) ∙ z.1, z.2)

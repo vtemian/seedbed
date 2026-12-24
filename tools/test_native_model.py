@@ -3699,7 +3699,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.node_range-range.ensures.model"), 2)
         self.assertEqual(proof.count("known.add_literal-node.ensures.model"), 2)
 
-    def test_joined_part_scan_carries_the_index_and_selects_constant_concatenation(self):
+    def test_joined_part_scan_selects_both_constant_and_mixed_concatenation(self):
         path = "src/parser/string.rt"
         original = (native_model.link.RATTLE / path).read_text()
         (self.root / path).write_text(original)
@@ -3715,6 +3715,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.shape_of.ensures.model"), 2)
         self.assertEqual(proof.count("known.any_joined.ensures.model"), 5)
         self.assertEqual(proof.count("known.concatenate_constants.ensures.model"), 1)
+        for count, call in enumerate(("finish", "add_list-list", "fold_items-values", "flatten_parts-items"), 1):
+            self.assertEqual(proof.count(f"known.{call}.ensures.model"), count)
 
     def test_string_middle_and_format_spec_use_opposite_field_priorities(self):
         path = "src/parser/string.rt"
@@ -3886,21 +3888,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.room_for.ensures.model"), 2)
         self.assertEqual(proof.count("known.nodes_items.ensures.model"), 1)
 
-    def test_template_items_threads_the_selected_part_and_stops_at_the_first_error(self):
+    def test_both_collection_loops_thread_the_selected_part_and_stop_at_the_first_error(self):
         path = "src/parser/string.rt"
         original = (native_model.link.RATTLE / path).read_text()
         (self.root / path).write_text(original)
         inv = self.root / "proofs/Invariants.antt"
         inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
-        native_model.template_items(self.root)
+        native_model.collect_parts(self.root)
         linked = (self.root / path).read_text()
         self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
         self.assertIn("collectparts.Track collectparts.template now.args.state.old now.args.parts.now", inv.read_text())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known.element-parts.is known.template_part_items-items.ensures.model"), 2)
         self.assertIn("known.template_part_items-items.ensures.frame", proof)
+        self.assertIn("collectparts.TrackFlat now.args.source.now now.args.state.old now.args.parts.now", inv.read_text())
+        self.assertEqual(proof.count("known.part_items-items.ensures.model src s v x input"), 2)
+        self.assertIn("known.part_items-items.ensures.frame", proof)
         for step in ("begin_parts", "keep_part", "fail_part", "end_parts"):
             self.assertIn(f"collectparts.{step} collectparts.template", proof)
+            self.assertIn(f"collectparts.{step} (collectparts.flat src)", proof)
 
     def test_template_join_links_each_fallible_call_and_finishes_only_after_storage(self):
         path = "src/parser/string.rt"

@@ -129,8 +129,7 @@ strings_fallback xs old new i d r items empty_items mid out loop tokens after re
           let right = template-strings src s p b in
           elim found [
             | inl more ↦
-                let clear = a.1 refl (project.parser-Sequence q) ok in
-                let z = more.1 clear src s v p q.end bytes same (deref q.items) pos refl in
+                let z = more.1 src s v p q.end bytes same (deref q.items) pos refl in
                 let yes = to_lt (count p) (count q.end) (grind only (more.0, pos)) in
                 (z.0, ite-eq_left test dec yes (Run match_code) code left right ∙ z.1, z.2)
             | inr stop ↦
