@@ -1,3 +1,7 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStage
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ImportTokenRun
 import Spec.TypeScript.Full.AttributeEntryEval
 
@@ -5,40 +9,40 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def attributeText (src : Source) (ctx : Context) (pos : Nat) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+def attributeText (src : Read.Input) (ctx : Context) (pos : Nat) : Reply Node :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .stringLiteral then
       .hit (Node.inContext ctx t.span .stringLiteral (stringFields t)) t.span.stop {tokens := [t]}
     else .fail .miss
 
-def attributeValue (src : Source) (ctx : Context) (key : Node) (pos : Nat)
+def attributeValue (src : Read.Input) (ctx : Context) (key : Node) (pos : Nat)
     (child : Reply Node) : Reply Node :=
   bindReply (recoverExpression src (ctx.enter .freshAssignment) pos child) fun expr q =>
     .hit (Node.inContext ctx ⟨key.span.start, expr.span.stop⟩ .importAttribute
       (.child key (.child expr .nil))) q {}
 
-def attributeAfterName (src : Source) (ctx : Context) (read : Nat → Reply Node)
+def attributeAfterName (src : Read.Input) (ctx : Context) (read : Nat → Reply Node)
     (key : Node) (pos : Nat) : Reply Node :=
   bindReply (typeCloseRequired src ctx pos .colon) fun _ p =>
     attributeValue src ctx key p (read p)
 
-def attributePairReply (src : Source) (ctx : Context) (pos : Nat) (read : Nat → Reply Node)
+def attributePairReply (src : Read.Input) (ctx : Context) (pos : Nat) (read : Nat → Reply Node)
     (label : String) (key : Reply Node) : Reply Node :=
   markReply .attribute_entry label pos (bindReply key (attributeAfterName src ctx read))
 
-def attributeEntryReply (src : Source) (ctx : Context) (pos : Nat)
+def attributeEntryReply (src : Read.Input) (ctx : Context) (pos : Nat)
     (read : Nat → Reply Node) (key : Reply Node) : Reply Node :=
   choiceReply (attributePairReply src ctx pos read "name" key)
     (attributePairReply src ctx pos read "string" (attributeText src ctx pos))
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
 
 private theorem eval_attributeText :
-    eval src call ctx pos attributeString = attributeText src ctx pos := by
-  rw [attributeString, eval_mapWithContext, eval_importToken (by decide), importToken, attributeText]
-  cases scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos attributeString = attributeText src ctx pos := by
+  rw [attributeString, Doc.eval_mapWithContext, eval_importToken (src := src) (by decide), importToken, attributeText]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t => by_cases h : t.kind = .stringLiteral <;> simp only [h, ↓reduceIte]
 
@@ -79,19 +83,19 @@ theorem attributeEntry_named (read : Nat → Reply Node) (v : Node) (q : Nat) (t
   | hit => rfl
 
 private theorem eval_recover :
-    eval (owner := .attribute_entry) src call ctx pos
+    Doc.eval (owner := .attribute_entry) src.entry src.bytes call ctx pos
       (.choice (.ref .assignment_expression) missingExpression) =
       recoverExpression src ctx pos (call .assignment_expression ctx pos) := by
-  rw [eval_choice, eval_ref, missingExpression_result]
+  rw [Doc.eval_choice, Doc.eval_ref, missingExpression_result]
   rfl
 
 private theorem eval_attributePair (label : Alternative .attribute_entry)
     (key : Body .attribute_entry Node) (on : enabled _ label ctx = true) :
-    eval src call ctx pos (attributePair label key) =
+    Doc.eval src.entry src.bytes call ctx pos (attributePair label key) =
       attributePairReply src ctx pos (call .assignment_expression (ctx.enter .freshAssignment))
-        label.val (eval src call ctx pos key) := by
-  simp only [attributePair, eval_tag, ite_eq_left on, eval_importMap, eval_seq, eval_cut,
-    eval_importRequired (k := .colon) (by decide), eval_within,
+        label.val (Doc.eval src.entry src.bytes call ctx pos key) := by
+  simp only [attributePair, Doc.eval_tag, ite_eq_left on, Doc.eval_importMap, Doc.eval_seq, Doc.eval_cut,
+    eval_importRequired (src := src) (k := .colon) (by decide), Doc.eval_within,
     attributePairReply, bindReply_assoc, bindReply_pure,
     import_cut_bind, import_cut_required, import_cut_hit]
   congr 1
@@ -100,19 +104,19 @@ private theorem eval_attributePair (label : Alternative .attribute_entry)
   rw [attributeAfterName]
   apply congrArg (bindReply _)
   funext _ p
-  erw [eval_recover, cut_value]
+  erw [eval_recover (src := src), cut_value]
   rfl
 
 theorem run_incremental_attribute_entry (d : Nat) (on : extra .attribute_entry = true) :
-    run (incremental extra) src (d + 1) .attribute_entry ctx pos =
+    Read.run (incremental extra) src (d + 1) .attribute_entry ctx pos =
       attributeEntryReply src ctx pos
-        (run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment))
-        (run grammar src d .identifier_or_keyword ctx pos) := by
-  rw [run, incremental_step (body := attributeEntry) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos attributeEntry = _
-  rw [attributeEntry, eval_choice, eval_attributePair _ _ rfl, eval_attributePair _ _ rfl,
-    eval_ref, eval_attributeText]
-  simp only [run, incremental_available (r := .identifier_or_keyword) rfl]
+        (Read.run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment))
+        (Read.run grammar src d .identifier_or_keyword ctx pos) := by
+  rw [Read.incremental_step (body := attributeEntry) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos attributeEntry = _
+  rw [attributeEntry, Doc.eval_choice, eval_attributePair (src := src) _ _ rfl, eval_attributePair (src := src) _ _ rfl,
+    Doc.eval_ref, eval_attributeText (src := src)]
+  simp only [Read.incremental_available (r := .identifier_or_keyword) rfl]
   rfl
 
 end Spec.TypeScript.Full
