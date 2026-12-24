@@ -4,7 +4,6 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as
 from Rattle.seedbed_typescript.specs.Tokens use Previous, Significant
 from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Next, Reset, Skip, Emit, advance, emitted, close, mark
 from Rattle.seedbed_typescript.specs.Prediction use Steps, here, next, Nth
-use Rattle.seedbed_typescript.specs.LookProof as look
 
 previous : {s : List ℕ} {end i j : ℕ} → Previous s end i → Previous s end j → i ≡ j
 previous (inl a) (inl b) = grind only (a, b)
@@ -26,7 +25,7 @@ following {s} {u = u} (octal {t = z} x _ _ a first) (octal y _ _ b second) =
     grind only (same, previous a position, first, second)
 
 pub reset : {a b c : Parser} {i : ℕ} → Reset a i b → Reset a i c → b ≡ c
-reset x y = grind only (look.unique x.0 y.0, x.1, y.1)
+reset x y = grind only (doc.agree x.0 y.0, x.1, y.1)
 
 pub skip : {a b c : Parser} → Skip a b → Skip a c → b ≡ c
 skip x y = grind only (following x.0.1 y.0.1, x.1, y.1)
@@ -96,9 +95,9 @@ unfolding Selected
 recover {a} (_, scan, change) = adjusted {p = a.token} (doc.inspected.1 scan.0) change
 
 pub restart : {a b : Parser} {i : ℕ} → Reset a i b ↔
-    (look.Inspected a.source.now i false b.token b.line ×
+    (doc.Inspected a.source.now i false b.token b.line ×
         b ≡ record a { token = b.token; line = b.line; end = i })
-restart = (λ d. (look.inspected.0 d.0, d.1), λ d. (look.inspected.1 d.0, d.1))
+restart = (λ d. (doc.inspected.0 d.0, d.1), λ d. (doc.inspected.1 d.0, d.1))
 
 pub skip-exact : {a b : Parser} → Skip a b ↔ (Selected a b × b ≡ advance a b.token b.line)
 skip-exact = (λ d. (selected d, d.1), λ d. (recover d.0, d.1))

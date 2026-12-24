@@ -4,7 +4,6 @@ from Rattle.seedbed_typescript.specs.Grammar use Next, Reset, Skip, Emit, advanc
 use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.FileRules use Start
 from Rattle.seedbed_typescript.specs.Tokens use Significant
-from Rattle.seedbed_typescript.specs.LookProof use significant
 from Rattle.seedbed_typescript.specs.BinaryRules use Scan
 from Rattle.seedbed_typescript.specs.Greater use inside, longest
 
@@ -112,8 +111,8 @@ pub reset : (a b : Parser) (i : ℕ) → Reset a i b →
     (Valid (point a) → a.end ≤ i × i ≤ length a.source.now) → Moves (point a) (point b)
 reset a b i d room cur =
     let range = room cur in
-    rw d.1 (bounded {s = a.source.now} {t = b.token} (significant d.0) range.1
-        (b.token, b.line, doc.raw-read.1 d.0, refl, refl, refl), refl, range.0, refl)
+    rw d.1 (bounded {s = a.source.now} {t = b.token} (doc.bounds d.0.1).0 range.1
+        (b.token, b.line, d.0, refl, refl, refl), refl, range.0, refl)
 
 pub revised : (a b : Parser) (t : Token) → Next (record a { token = t }) b →
     (Valid (point a) → a.end ≤ t.end × t.end ≤ length a.source.now) →

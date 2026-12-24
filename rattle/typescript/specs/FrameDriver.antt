@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.Replay use Clear
 from Rattle.seedbed_typescript.specs.JumpRules use child
 from Rattle.seedbed_typescript.specs.DepthRoom use State, Fresh, Ready, later
 use Rattle.seedbed_typescript.specs.DepthRoom as room
-use Rattle.seedbed_typescript.specs.RawDriver as raw
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.Cursor use Moves, point
 use Rattle.seedbed_typescript.specs.Cursor as cursor
 
@@ -105,5 +105,5 @@ revised cap k a b t fresh d range =
 pub reset : (cap : ℕ) (a b : Parser) (i : ℕ) → Fresh a → Reset a i b →
     a.end ≤ i × i ≤ length a.source.now → Done cap a b (Ok tt)
 reset cap a b i fresh d range =
-    (rw d.1 (same cap a), ((raw.safe d.0).1, rw d.1 fresh.1), tt,
+    (rw d.1 (same cap a), ((doc.bounds d.0.1).4, rw d.1 fresh.1), tt,
         λ _. (grind only (d.1), cursor.reset a b i d (λ _. range)))

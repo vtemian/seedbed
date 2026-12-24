@@ -329,8 +329,8 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn reset(&mut self, i: usize)
-        ensures trace { lexeme.Look self.old.source.now i self.new.token self.new.line }
-        ensures restart { look.Restart self.old.source.now i self.new.token self.new.line }
+        ensures trace { doc_scan.Read self.old.source.now i false self.new.token self.new.line }
+        ensures restart { doc_scan.Restart self.old.source.now i false self.new.token self.new.line }
         ensures frame { grammar.Frame self.old self.new }
         ensures transition { self.new ≡ record self.old { token = self.new.token; line = self.new.line; end = i } }
         ensures depth { self.new.depth ≡ self.old.depth }
@@ -341,9 +341,9 @@ impl<'a> Parser<'a> {
         }
     {
         self.end = i;
-        let (token, newline, _) = significant_in(self.source, i, false);
-        self.token = token;
-        self.line = newline;
+        let seen = significant_in(self.source, i, false);
+        self.token = seen.0;
+        self.line = seen.1;
     }
 
     #[total]

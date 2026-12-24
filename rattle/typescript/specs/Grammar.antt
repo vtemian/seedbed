@@ -7,7 +7,6 @@ from RattleGenerated.Prelude use
     List, ℕ, Bool, true, false, inl, inr, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
 use Rattle.seedbed_typescript.specs.Budget as Budget
 pub from Rattle.seedbed_typescript.specs.Budget 256 use Frame
-from Rattle.seedbed_typescript.specs.Lexeme use Look
 use Rattle.seedbed_typescript.specs.KeywordEscape as keyword
 from Rattle.seedbed_typescript.specs.Quoted use Scan
 use Rattle.seedbed_typescript.specs.QuoteProof as quotes
@@ -89,7 +88,7 @@ Next a b =
     Significant (length a.source.now) a.token.end b.token × Following a.source.now a.token false b.token b.line
 
 abbrev pub Reset : Parser → ℕ → Parser → Type 0
-Reset a i b = Look a.source.now i b.token b.line × b ≡ record a { token = b.token; line = b.line; end = i }
+Reset a i b = doc.Read a.source.now i false b.token b.line × b ≡ record a { token = b.token; line = b.line; end = i }
 
 abbrev pub Skip : Parser → Parser → Type 0
 Skip a b = Next a b × b ≡ advance a b.token b.line

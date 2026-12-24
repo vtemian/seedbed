@@ -5,7 +5,6 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as
 from Rattle.seedbed_typescript.specs.Tokens use Continuation, Back, Previous, Significant
 from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Reset, Skip, Emit, advance, emitted, close, mark
 from Rattle.seedbed_typescript.specs.Prediction use Steps, here, next, Nth
-from Rattle.seedbed_typescript.specs.RawDriver use look
 use Rattle.seedbed_typescript.specs.Movement as movement
 
 back : (s : List ℕ) (end i : ℕ) → Back s end i → (j : ℕ) × Previous s end j
@@ -51,9 +50,9 @@ emit k p =
 
 pub reset : (p : Parser) (i : ℕ) → (q : Parser) × Reset p i q × ((b : Parser) → Reset p i b → q ≡ b)
 reset p i =
-    let d = look p.source.now i in
+    let d = doc.total p.source.now i false in
     let q = record p { token = d.0; line = d.1; end = i } in
-    let r : Reset p i q = (d.2, refl) in
+    let r : Reset p i q = ((d.2, d.3.0), refl) in
     (q, r, λ _ other. movement.reset {a = p} r other)
 
 steps : (s : List ℕ) (p : Token) (mode : ℕ → Bool) (n : ℕ) → (t : Token) × Steps s p mode n t
