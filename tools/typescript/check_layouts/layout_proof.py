@@ -86,6 +86,10 @@ def by_slot(row, number):
                 proof = f"exact optional_one_eq {c.code}#usize {c.field.var}"
             elif c.field and c.field.ty == "Option<Items>":
                 proof = f"exact optional_many_eq {c.code}#usize {c.field.var}"
+            elif c.form in {"child", "optional"}:
+                proof = "simp only [one, Std.bind_ok]; rfl"
+            elif c.form in {"many", "optionalMany"}:
+                proof = "simp only [many, Std.bind_ok]; rfl"
             elif c.selector in {"phase", "typed", "prefix", "attribute", "heritage"}:
                 proof = f"cases {c.field.var} <;> rfl"
             lines.append(f"    | {ix} => {proof}")
@@ -125,10 +129,6 @@ def invert(row):
     if helper:
         out.append("  obtain ⟨_, value, rfl⟩ := Option.map_eq_some_iff.mp result")
         current = "value"
-        if row.raw == "ClassDeclaration":
-            out += ["  obtain ⟨_, absent, v0⟩ := Option.bind_eq_some_iff.mp value",
-                    "  cases absent"]
-            current = "v0"
     do_form = helper is not None and row.raw != "MappedType"
     final_map = not do_form and row.raw not in GUARDED
     for i, f in enumerate(row.reads):
@@ -164,8 +164,7 @@ def selector(row):
     if row.raw == "Operator":
         return ["  obtain ⟨op, selected, rfl⟩ := Option.map_eq_some_iff.mp result",
                 "  have hk := ((Full.findToken_some Full.BinaryOp.distinct.1).mp selected).2",
-                "  rw [lowered hk] at form",
-                "  cases op"]
+                "  rw [lowered hk] at form"]
     primitive = row.raw == "KeywordType"
     select = "primitiveSelect" if primitive else "modifierSelect"
     names = "Full.primitiveKeywords, Full.dottedKeywords" if primitive else "Full.modifierKeywords"
@@ -181,6 +180,19 @@ def selector(row):
             f"    rcases hm with {cases} <;> cases result"]
 
 
+def operator_result(number):
+    return f"""
+  obtain ⟨tag, found, fits⟩ :
+      ∃ tag, layouts.select_operator (token.TokenKind.ofNat op.token.ctorIdx) = ok (some tag) ∧
+        tag.view = op.kind := by
+    cases op <;> exact ⟨_, rfl, rfl⟩
+  refine direct_intro rows ?_ ?_
+  · simp only [ordinary, layouts.ordinary, layouts.ordinary_{number}, form, found, context,
+      Std.bind_ok, WP.spec_ok]
+    exact ⟨_, rfl, fits, rfl, rfl⟩
+  · cases op <;> exact .nil"""
+
+
 def theorem(row, number):
     args = " ".join("{" + f.var + " : " + f.type_name + "}" for f in row.fields)
     head = f"theorem ordinary_{snake(row.raw)}"
@@ -189,21 +201,33 @@ def theorem(row, number):
     lines = [head, "    (d : Decoded src x i raw v)",
              f"    (form : raw.kind = {row.lean_pattern}) : DirectResult src x i raw v := by",
              "  have result := d.result",
-             "  simp only [decodeNode, d.bounds, form, ↓reduceIte] at result"]
+             "  simp only [decodeNode, d.bounds, form, and_self, ↓reduceIte] at result"]
     if row.reads:
-        lines.append("  have ct := prior x src i")
+        lines.append("  have ct : CoversIds src x (decode src (x.parser.nodes.val.take i.val)) := prior x src i")
     lines += by_slot(row, number)
     if row.dynamic:
         lines += selector(row)
     else:
         lines += invert(row)
-    if row.raw in {"ImportClause", "HeritageClause", "ImportAttributes", "TypeOperator"}:
+    if row.raw == "Operator":
+        return "\n".join(lines) + operator_result(number)
+    split = row.raw in {"ImportClause", "HeritageClause", "ImportAttributes", "TypeOperator"}
+    if split:
         lines.append("  cases p0")
-    lines += ["  all_goals",
-              "    refine direct_intro rows ?_ ?_",
-              f"    · simp only [ordinary, layouts.ordinary, layouts.ordinary_{number}, form]",
-              "      exact (WP.spec_ok _).mpr ⟨_, rfl, rfl, rfl, rfl⟩",
-              f"    · exact {plan(row)}"]
+    pad = "  "
+    if row.dynamic or split or row.raw == "MetaProperty":
+        lines.append("  all_goals")
+        pad = "    "
+    lines.append(pad + "refine direct_intro rows ?_ ?_")
+    header = f"ordinary, layouts.ordinary, layouts.ordinary_{number}, form"
+    if row.dynamic:
+        lines += [pad + f"· simp only [{header}, layouts.select_{snake(row.raw)}]",
+                  pad + "  erw [Std.bind_ok]",
+                  pad + "  simp only [context, Std.bind_ok, WP.spec_ok]"]
+    else:
+        lines.append(pad + f"· simp only [{header}, context, Std.bind_ok, WP.spec_ok]")
+    lines += [pad + "  exact ⟨_, rfl, rfl, rfl, rfl⟩",
+              pad + f"· exact {plan(row)}"]
     return "\n".join(lines)
 
 
