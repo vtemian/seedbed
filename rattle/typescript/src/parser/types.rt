@@ -628,7 +628,7 @@ fn infer_bound(p: &mut Parser, conditional: bool) -> Step
 fn parse_infer(p: &mut Parser, conditional: bool) -> Step
     requires { p.old.token.kind ≡ 140 }
     ensures derivation { links.Infer conditional p.old p.new result }
-    ensures compiler { result ≡ Ok tt → type_fields.Wrapped 256 196 p.old p.new }
+    ensures compiler { result ≡ Ok tt → type_fields.Inference 256 p.old p.new }
     ensures form {
         result ≡ Ok tt → grammar.Root (grammar.mark p.old) 196 p.new × length p.old.nodes < length p.new.nodes
     }

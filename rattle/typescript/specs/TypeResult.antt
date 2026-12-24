@@ -44,7 +44,7 @@ nullable {kids = kids} (simple (unions.bare (unions.bare (atoms.atom {kids = v} 
 nullable {kids = kids} (simple (unions.bare (unions.bare (atoms.doc {kids = v} d _ _)))) eq =
     let same : kids ≡ v = grind only (eq) in
     rw same (atoms.type d)
-nullable (simple (unions.bare (unions.bare (atoms.parameter _)))) eq = absurd (grind only (eq))
+nullable (simple (unions.bare (unions.bare (atoms.parameter _ _)))) eq = absurd (grind only (eq))
 nullable (simple (unions.bare (unions.bare (atoms.operator _ _)))) eq = absurd (grind only (eq))
 nullable (simple (unions.bare (unions.bare (atoms.array _ _)))) eq = absurd (grind only (eq))
 nullable (simple (unions.bare (unions.bare (atoms.indexed _ _ _)))) eq = absurd (grind only (eq))

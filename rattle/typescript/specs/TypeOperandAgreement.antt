@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.NamedProof cap use Word
 use Rattle.seedbed_typescript.specs.ReferenceAgreement cap as refs
 from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, Postfix, PostfixTypeCalls, atom-type,
     suffix-type, OperandParse, OperandTypeCalls, operator-type, inferred, suffix-end
-from Rattle.seedbed_typescript.specs.TypeAgreement cap use bracket, infer, child
+from Rattle.seedbed_typescript.specs.TypeAgreement cap use bracket, infer, child, Inferred
 from Rattle.seedbed_typescript.specs.AtomicRules cap use Question, Bang, Atomic, bang-child, BangCalls
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
@@ -31,7 +31,7 @@ pub data Shape : View → Type 0 where
     atom : {i j k : ℕ} {kids : View} → Base k → (Reference k → Layout k kids) →
         (k ≡ 315 → One ts.TypeNode kids) → (313 ≤ k × k ≤ 316 → Layout k kids) →
         Shape (add nil k i j kids)
-    parameter : {i j : ℕ} {kids : View} → Layout 196 kids → Shape (add nil 196 i j kids)
+    parameter : {i j : ℕ} {kids : View} → Layout 196 kids → Inferred j kids → Shape (add nil 196 i j kids)
     operator : {i j : ℕ} {kids : View} → Shape kids → Layout 199 kids → Shape (add nil 199 i j kids)
     array : {i j : ℕ} {kids : View} → Shape kids → Layout 189 kids → Shape (add nil 189 i j kids)
     indexed : {i j : ℕ} {obj key : View} → Shape obj → One ts.TypeNode key → Layout 200 (join obj key) →
@@ -41,7 +41,7 @@ pub data Shape : View → Type 0 where
 
 pub type : {v : View} → Shape v → One ts.TypeNode v
 type (atom {k = k} h _ _ _) = row ((kinds.type-node cap k).1 (inl (inl (inl (inl h)))))
-type (parameter _) = row (grind)
+type (parameter _ _) = row (grind)
 type (operator _ _) = row (grind)
 type (array _ _) = row (grind)
 type (indexed _ _ _) = row (grind)
@@ -160,5 +160,5 @@ derive (operator-type {a} {p} {x} {b} _ token _ d _ end) sub =
         finish a q b 199 (after a p q token v.2) end)
 derive {a = a} {b} (inferred d) sub =
     let v = infer d sub in
-    (add nil 196 a.token.start b.end v.0, parameter v.1, v.2)
+    (add nil 196 a.token.start b.end v.0, parameter v.1 v.2, v.3)
 derive (suffix-end pre _) sub = postfix pre sub

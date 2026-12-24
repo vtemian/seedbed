@@ -2,21 +2,19 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, eqb, Ok, inl, inr
 mod TypeAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark, last, close
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, typed
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, typed, constraint-body
 from Rattle.seedbed_typescript.specs.Derivations cap use Run
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
 from Rattle.seedbed_typescript.specs.TypeForms cap use Parenthesized, ParenCalls, grouped, ThisType, ThisCalls,
     receiver, narrowed, TypeIndex, IndexCalls, indexed, array-type
-from Rattle.seedbed_typescript.specs.OperandRules cap use Infer, InferCalls, infer-finish
-from Rattle.seedbed_typescript.specs.UnionGrowth true use bound
-from Rattle.seedbed_typescript.specs.BindingListGrowth true use head
-from Rattle.seedbed_typescript.specs.GrowthAt true use compose
-from Rattle.seedbed_typescript.specs.TreeEncoding use interval, prefix
-from native.List use take-length
+from Rattle.seedbed_typescript.specs.OperandRules cap use Infer, InferCalls, infer-finish, InferBound, ConstraintCalls,
+    unbounded, constraint, ambiguous
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.EntityFields use head
 from Rattle.seedbed_typescript.specs.TypeArgumentFields cap use target
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
-from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeAction use Builds, action
 from Rattle.seedbed_typescript.specs.Fields use Output, join, left, merge, before, after, finish
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
@@ -88,17 +86,42 @@ bracket {p = p} {b} (indexed {p = q} {q = y} {x} _ l _ entry r end) sub a start 
     let out = merge a p x {x = v} {y = u.0} rows (after p q x l (before q y x u.2 r.1)) in
     inr (u.0, u.1, schema.indexed-access-type u.1 one, finish a x b 200 out (grind only (start, end)))
 
+bound : {mode : Bool} {a b : Parser} → (d : InferBound mode a b (Ok tt)) →
+    ((g : Goal) → Need (ConstraintCalls d) g → Run g) →
+    (v : View) × schema.Optional ts.TypeNode v × Output a b v
+bound {a = a} (unbounded _ same) _ = (nil, inl refl, grind only (same, vacant a.nodes))
+bound {a = a} (ambiguous _ _ _ _ _ same) _ = (nil, inl refl, grind only (same, vacant a.nodes))
+bound {a = a} {b} (constraint {p} _ token child _) sub =
+    let parsed = (child.2 refl).0 in
+    let grew = run (sub (constraint-body p b (Ok tt)) refl) in
+    let tree = action p b grew.0 parsed.3 parsed.2 in
+    let kind = (kinds.type-node cap (last b).kind).1 (inl (inl parsed.4)) in
+    (add nil (last b).kind p.token.start b.end tree.0, inr (row kind), after a p b token tree.1)
+
+abbrev pub Inferred : ℕ → View → Type 0
+Inferred stop v =
+    (i j : ℕ) × (ty : View) × schema.Optional ts.TypeNode ty ×
+    Layout 169 (join (add nil 80 i j nil) ty) × v ≡ add nil 169 i stop (join (add nil 80 i j nil) ty)
+
+abbrev pub Inference : Parser → Parser → Type 0
+Inference a b = (v : View) × Layout 196 v × Inferred b.end v × Builds a b 196 v
+
 pub infer : {mode : Bool} {a b : Parser} → (d : Infer mode a b (Ok tt)) →
-    ((g : Goal) → Need (InferCalls d) g → Run g) → Wrapped 196 a b
+    ((g : Goal) → Need (InferCalls d) g → Run g) → Inference a b
+unfolding join
 infer {a = a} {b} (infer-finish {p} {q} {x} _ keyword name d end) sub =
-    let rows = compose (head true 1003 p q name) (bound d (λ g n. run (sub g n))) in
-    let kids = rows.0.1.0 in
-    let out : Output p x kids =
-        grind only (interval rows.0.1.1 (grind), prefix rows.0.0, take-length x.nodes) in
+    let id = add nil 80 p.token.start p.token.end nil in
+    let ty = bound d sub in
+    let kids = join id ty.0 in
+    let layout : Layout 169 kids = rw (← left kids)
+        (schema.type-parameter {slot-constraint = ty.0} {slot-default = nil} {slot-expression = nil}
+            {slot-modifiers = nil} {slot-name = id} ty.1 (inl refl) (inl refl) schema.empty (row refl)) in
+    let out = merge p q x (leaf 80 p q (head true 1003 p q name)) ty.2 in
     let y = close (mark p) 169 x in
     let v = add nil 169 p.token.start y.end kids in
     let param : Output a y v = after a p y keyword (finish p x y 169 out refl) in
-    (v, schema.infer-type (row refl), finish a y b 196 param end)
+    (v, schema.infer-type (row refl), (p.token.start, p.token.end, ty.0, ty.1, layout, grind only (end)),
+        finish a y b 196 param end)
 
 abbrev pub Returned : Parser → Parser → Type 0
 Returned a b = (v : View) × One ts.TypeNode v × Output a b v ×

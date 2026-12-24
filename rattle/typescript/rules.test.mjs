@@ -83,7 +83,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',choice=SignatureAgreement.ObjectType', '')), /Unlisted grammar clause parse_base choice/)
   assert.throws(() => inventory(table.replace(',origin=TypeAgreement.Grouping', '')), /Unlisted grammar clause parse_base origin/)
   assert.throws(() => inventory(table.replace(',compiler=TypeAgreement.Index', '')), /Unlisted grammar clause parse_index_type compiler/)
-  assert.throws(() => inventory(table.replace(',compiler=TypeAgreement.Wrapped', '')), /Unlisted grammar clause parse_infer compiler/)
+  assert.throws(() => inventory(table.replace(',compiler=TypeAgreement.Inference', '')), /Unlisted grammar clause parse_infer compiler/)
   assert.throws(() => inventory(table.replace(',compiler=TypeOperandAgreement.Meaning', '')), /Unlisted grammar clause parse_operand compiler/)
   assert.throws(() => inventory(table.replace(',compiler=UnionAgreement.Disjunction', '')), /Unlisted grammar clause parse_union compiler/)
   assert.throws(() => inventory(table.replace(',compiler=UnionAgreement.Conjunction', '')), /Unlisted grammar clause parse_intersection compiler/)
