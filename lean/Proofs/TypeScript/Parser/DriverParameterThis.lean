@@ -31,7 +31,7 @@ private theorem publish_modified (src : reader.Input) (s t : full.Parser) (ctx :
     (means : full.Means src.spec t p.id (Full.Node.thisParameter ctx kw ty p.span.stop.val))
     (head : xs.values.head?.map (·.span.start) = some start.val)
     (bounds : start.val ≤ p.span.stop.val ∧ p.span.stop.val ≤ src.spec.bytes.length)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     publish t ⟨⟨start, p.span.stop⟩, full.project ctx, .ModifiedParameter items p.id⟩
       ⦃ next u => Delivers src d (nodePost src s
         (.hit (Full.applyParameterModifiers xs (Full.Node.thisParameter ctx kw ty p.span.stop.val))
@@ -58,7 +58,7 @@ private theorem after_this_hit (src : reader.Input) (s t : full.Parser) (q : ful
     (front : Front) (ctx : Initial.Context) (mods : Option (Initial.Items Full.Node))
     (first tr : Initial.Derivation) (p : full.Parsed) (v : Full.Node)
     (hc : q.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens ++ tr.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed ++ tr.observed)
     (hf : front.Valid src.spec s t mods q.pos.val)
     (hit : Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .this_parameter ctx q.pos.val = .hit v p.span.stop.val tr)
@@ -69,8 +69,8 @@ private theorem after_this_hit (src : reader.Input) (s t : full.Parser) (q : ful
         ctx q.pos.val mods (.hit v p.span.stop.val tr)))) next u ⦄ := by
   let marked := first.append { tr with
     marks := ⟨.parameter, "this", q.pos.val, p.span.stop.val⟩ :: tr.marks }
-  have tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ marked.tokens := by
-    simp [marked, ht, Initial.Derivation.append]
+  have tokens : trace.view t.log.entries = trace.view s.log.entries ++ marked.observed := by
+    simp [marked, ht]
   have resolved := hf.2.1
   cases eq : front.mods with
   | none =>
@@ -102,7 +102,7 @@ theorem request_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hf : Front.Valid src.spec s t front mods q.pos.val) :
     request q front ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.prependReply first (Full.parameterStart src.spec

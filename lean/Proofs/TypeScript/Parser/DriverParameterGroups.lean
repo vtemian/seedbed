@@ -8,7 +8,7 @@ open Spec.TypeScript
 theorem after_groups_none (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens)
+    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries)
     (hit : Full.modifierGroupsReply src.spec q.depth.val Full.driverRules
       (ctx.enter .parameterModifiers) q.pos.val = .fail .miss) :
     after_groups src t ⟨s.log.live, q, .Parameter⟩ none ⦃ next => Delivers src (q.depth.val + 1)
@@ -30,7 +30,7 @@ theorem after_groups_some (src : reader.Input) (s t : full.Parser) (q : full.Req
     (tr : Initial.Derivation) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed)
     (rel : full.ItemsRel src.spec t items v items.span.stop.val)
     (hit : Full.modifierGroupsReply src.spec q.depth.val Full.driverRules
       (ctx.enter .parameterModifiers) q.pos.val = .hit v items.span.stop.val tr) :

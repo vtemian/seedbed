@@ -10,7 +10,7 @@ variable {src : reader.Input} {s t u : full.Parser} {q : full.Request} {ctx : In
 
 private inductive Leading (src : reader.Input) (s t : full.Parser) (q : full.Request) :
     Option full.Items → Option (List Full.Node) → Usize → Prop where
-  | absent (tokens : t.log.tokens = s.log.tokens) : Leading src s t q none none q.pos
+  | absent (tokens : t.log.entries = s.log.entries) : Leading src s t q none none q.pos
   | present {items : full.Items} {vs : List Full.Node}
       (chunk : Chunk src.spec t items q.pos.val vs) :
       Leading src s t q (some items) (some vs) items.span.stop

@@ -17,13 +17,13 @@ private theorem stalled_eq (k : token.TokenKind) :
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {items : Initial.Items Full.Node} {post : Post} {first : Token}
 
-theorem recorded_recovery {log : trace.Trace} {x : token.Token} (ht : t.log.tokens = s.log.tokens)
-    (added : log.tokens = t.log.tokens ++ [x]) :
+theorem recorded_recovery {log : trace.Trace} {x : token.Token} (ht : t.log.entries = s.log.entries)
+    (added : log.entries = t.log.entries ++ [trace.blank x]) :
     groups.recorded s { t with log } { tokens := [specToken x] } := by
   simp [groups.recorded, added, ht]
 
 private theorem Loop.after_groups_none (l : Loop src s head ctx items post)
-    (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens)
+    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries)
     (scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.items.span.stop.val .normal = .ok first)
     (eq : read src head ctx = Full.probeParameterAfterGroups src.spec (runAt src head)
       ctx first (.fail .miss)) :
@@ -41,7 +41,7 @@ private theorem Loop.after_groups_none (l : Loop src s head ctx items post)
       show (specToken x).kind = specTokenKind x.kind by rfl] at eq ⊢
     by_cases word : Full.probeParameterReserved (specTokenKind x.kind) = true
     · simp only [ite_eq_left word] at eq ⊢
-      step with trace.Trace.trace_push_spec t.log x ext.2.1 as ⟨r, log, hp⟩
+      step with trace.Trace.push_entries t.log x ext.2.1 as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, added⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         exact l.large ext hmax
@@ -53,7 +53,7 @@ private theorem Loop.after_groups_none (l : Loop src s head ctx items post)
       simp only [ite_eq_right stall] at eq ⊢
       exact l.onMiss ext ht eq
     simp only [ite_eq_left stall] at eq ⊢
-    step with trace.Trace.trace_push_spec t.log x ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log x ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, added⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact l.large ext hmax
@@ -64,7 +64,7 @@ abbrev groupRequest (head : Head) : full.Request :=
   ⟨head.items.span.stop, head.depth, head.context⟩
 
 theorem Loop.groups_spec (l : Loop src s head ctx items post) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens)
+    (ht : t.log.entries = s.log.entries)
     (scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.items.span.stop.val .normal = .ok first)
     (eq : read src head ctx = Full.probeParameterAfterGroups src.spec (runAt src head)
       ctx first (groups.read src (groupRequest head) (ctx.enter .parameterModifiers))) :

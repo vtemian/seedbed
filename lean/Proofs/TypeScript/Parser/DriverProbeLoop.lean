@@ -27,7 +27,7 @@ structure Loop (src : reader.Input) (s : full.Parser) (head : Head) (ctx : Initi
   wide : U32.max < Usize.max
   children : Children src head.depth.val
   data : head.Valid src.spec s items
-  onMiss : ∀ {t : full.Parser}, full.Extends s t → t.log.tokens = s.log.tokens →
+  onMiss : ∀ {t : full.Parser}, full.Extends s t → t.log.entries = s.log.entries →
     read src head ctx = .fail .miss →
     close src t head ⦃ k u => Goal src head post k u ⦄
   onError : ∀ {t : full.Parser} {e : error.ParseError}, full.Extends s t → e ≠ .Miss →

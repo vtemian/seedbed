@@ -19,7 +19,7 @@ abbrev child (q : full.Request) (ctx : Initial.Context) (pos : Usize) : full.Req
   ⟨pos, q.depth, full.project ctx⟩
 
 abbrev recorded (s t : full.Parser) (tr : Initial.Derivation) :=
-  t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens
+  trace.view t.log.entries = trace.view s.log.entries ++ tr.observed
 
 structure Setup (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (head : Head) (post : Post) : Prop where
@@ -29,7 +29,7 @@ structure Setup (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx :
   wide : U32.max < Usize.max
   children : Children src q.depth.val
   inner : head.inner = q
-  onEmpty : ∀ {t : full.Parser}, full.Extends s t → t.log.tokens = s.log.tokens →
+  onEmpty : ∀ {t : full.Parser}, full.Extends s t → t.log.entries = s.log.entries →
     read src q ctx = .fail .miss →
     complete src t head none ⦃ next u => Delivers src (q.depth.val + 1) post next u ⦄
   onHit : ∀ {t : full.Parser} {a : full.Items} {v : Initial.Items Full.Node} {tr : Initial.Derivation},
@@ -56,7 +56,7 @@ theorem Setup.mode (ready : Setup src s q ctx head post) (ext : full.Extends s t
 
 theorem recorded_append {rest : Initial.Derivation} (first : recorded s t tr)
     (next : recorded t u rest) : recorded s u (tr.append rest) := by
-  simp [recorded, Initial.Derivation.append] at *
+  simp [recorded] at *
   rw [next, first, List.append_assoc]
 
 theorem finish_chunk (ready : Setup src s q ctx head post) (ext : full.Extends s t)

@@ -35,12 +35,12 @@ theorem Loop.question_spec (l : Loop src s head ctx items post)
       exact l.annotation_spec ext ht pos eq
     simp only [ite_eq_left mark, Bool.false_eq_true, ↓reduceIte]
     simp only [ite_eq_left mark, Full.prependReply_append] at eq
-    step with trace.Trace.trace_push_spec t.log x ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log x ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, tokens⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact l.large ext hmax
     have grow := ext.trans (full.Extends.append_log (s := t) hv tokens)
     exact l.annotation_spec grow (tr := tr.append {tokens := [specToken x]})
-      (by simp [groups.recorded, Initial.Derivation.append, tokens, ht]) x.span.stop eq
+      (by simp [groups.recorded, tokens, ht]) x.span.stop eq
 
 end seedbed_typescript.parser.driver.parameter_probe
