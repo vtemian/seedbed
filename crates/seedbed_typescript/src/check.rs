@@ -1,3 +1,6 @@
+use crate::parser::full::SourceFile;
+use crate::parser::full::check_stack::Handle;
+use crate::parser::full::check_view::{Tag, child, header};
 use crate::text::Span;
 use crate::tree::walk::{Event, Walk};
 use crate::tree::{Arena, Items, NodeId, NodeKind, Tree};
@@ -73,6 +76,26 @@ fn duplicate_at(
     } else {
         Ok(None)
     }
+}
+
+fn is_enum_member(tag: Tag) -> bool {
+    matches!(tag, Tag::EnumMember)
+}
+
+fn is_private_identifier(tag: Tag) -> bool {
+    matches!(tag, Tag::PrivateIdentifier)
+}
+
+pub(crate) fn check_enum_member_check(file: &SourceFile, node: Handle) -> Option<Span> {
+    if let Some(info) = header(file, node)
+        && is_enum_member(info.tag)
+        && let Some(key) = child(file, node, 0, 0)
+        && let Some(name) = header(file, key)
+        && is_private_identifier(name.tag)
+    {
+        return Some(name.span);
+    }
+    None
 }
 
 fn check_duplicate_jsx_attribute(
