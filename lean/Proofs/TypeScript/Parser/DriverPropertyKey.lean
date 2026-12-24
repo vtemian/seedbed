@@ -71,7 +71,7 @@ theorem call_key (src : Slice U8) (s t : full.Parser) (q : full.Request)
       (if dots.isSome then Initial.cutReply q.pos.val child else child)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .binding_name ctx)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
-      (.Call (.Node .PropertyName) q (.PropertyKey ⟨q, s.log.live, savedDots⟩)) t := by
+      (.Call (.Node .PropertyName) q (.Bindings (.PropertyKey ⟨q, s.log.live, savedDots⟩))) t := by
   intro child
   apply Delivers.call (Nat.lt_succ_self _) (ih t q (.Node .PropertyName) ctx rfl hm hc ext.2.1)
   intro r u post
@@ -82,7 +82,7 @@ theorem call_key (src : Slice U8) (s t : full.Parser) (q : full.Request)
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [resume, key]
+      simp only [resume, resume_binding, key]
       apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
@@ -96,18 +96,18 @@ theorem call_key (src : Slice U8) (s t : full.Parser) (q : full.Request)
         obtain ⟨tokens, miss⟩ := reply
         rw [miss]
         cases savedDots <;> cases dots
-        · simp only [resume, key, failed, core.option.Option.is_some, Option.isSome,
+        · simp only [resume, resume_binding, key, failed, core.option.Option.is_some, Option.isSome,
             Bool.false_eq_true, ↓reduceIte, Std.bind_ok, WP.spec_ok]
           apply Delivers.done
           exact ⟨grow, tokens.trans (plain rfl), rfl⟩
         · exact False.elim hd
         · exact False.elim hd
-        · simp only [resume, key, failed, core.option.Option.is_some, Option.isSome,
+        · simp only [resume, resume_binding, key, failed, core.option.Option.is_some, Option.isSome,
             ↓reduceIte, Std.bind_ok, WP.spec_ok]
           apply Delivers.done
           exact ⟨grow, rfl⟩
       all_goals
-        simp only [resume, key, WP.spec_ok]
+        simp only [resume, resume_binding, key, WP.spec_ok]
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact reply
@@ -126,7 +126,7 @@ theorem call_key (src : Slice U8) (s t : full.Parser) (q : full.Request)
     have keyHit : (if dots.isSome then Initial.cutReply q.pos.val child else child) =
         .hit v stop tr := by rw [hit]; cases dots <;> rfl
     rw [keyHit, rel.1]
-    unfold resume
+    simp only [resume, resume_binding]
     exact colon_spec src s u q ctx savedDots dots p v first tr pos
       (hm.trans (congrArg specMode more.1.symm)) hc h h32 ih grow
       (by simp [tokens, ht, Initial.Derivation.append]) (hd.grow more) ⟨rfl, rel.2⟩ (rel.1 ▸ start)

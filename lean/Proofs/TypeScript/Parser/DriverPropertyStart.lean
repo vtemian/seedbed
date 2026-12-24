@@ -27,7 +27,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     have bounds := rel.2.2.bounds
     have endEq : v.span.stop = p.span.stop.val := congrArg Span.stop rel.2.1
     rw [endEq] at bounds
-    simp only [resume, after_rest, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok, hit, rel.1]
+    simp only [resume, resume_binding, after_rest, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok, hit, rel.1]
     refine call_shorthand src s t { q with pos := p.span.stop } ctx (some p) (some v) tr
       q.pos.val mode hc h h32 ih ext tokens (OptionalNode.some rel) ?_
       ((Initial.run_hit_le hit).trans rel.1.le) (by simp)
@@ -37,11 +37,11 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [resume, after_rest, Std.bind_ok, WP.spec_ok]
+      simp only [resume, resume_binding, after_rest, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
       exact ⟨ext, post.1, by rw [post.2]; rfl⟩
     | Parse e =>
-      cases e <;> simp only [resume, after_rest, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
+      cases e <;> simp only [resume, resume_binding, after_rest, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
       case Miss =>
         obtain ⟨tokens, miss⟩ := post
         rw [miss]

@@ -21,7 +21,7 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
     Delivers src (q.depth.val + 1) (result src pos s (Full.bindingNameFinish ctx pos dots first
       (if dots.isSome then Initial.cutReply q.pos.val child else child)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
-      (.Call (.Node .BindingName) q (.BindingName q s.log.live savedDots)) t := by
+      (.Call (.Node .BindingName) q (.Bindings (.BindingName q s.log.live savedDots))) t := by
   intro child
   apply Delivers.call (Nat.lt_succ_self _) (ih t q (.Node .BindingName) ctx rfl hm hc ext.2.1)
   intro r u post
@@ -32,7 +32,7 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [resume, after_name]
+      simp only [resume, resume_binding, after_name]
       apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
@@ -46,16 +46,16 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
         obtain ⟨tokens, miss⟩ := reply
         rw [miss]
         cases savedDots <;> cases dots
-        · simp only [resume, after_name, failed, Std.bind_ok, WP.spec_ok]
+        · simp only [resume, resume_binding, after_name, failed, Std.bind_ok, WP.spec_ok]
           apply Delivers.done
           exact ⟨grow, tokens.trans (plain rfl), rfl⟩
         · exact False.elim hd
         · exact False.elim hd
-        · simp only [resume, after_name, failed, Std.bind_ok, WP.spec_ok]
+        · simp only [resume, resume_binding, after_name, failed, Std.bind_ok, WP.spec_ok]
           apply Delivers.done
           exact ⟨grow, rfl⟩
       all_goals
-        simp only [resume, after_name, WP.spec_ok]
+        simp only [resume, resume_binding, after_name, WP.spec_ok]
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact reply
@@ -73,12 +73,12 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
     have nameHit : (if dots.isSome then Initial.cutReply q.pos.val child else child) =
         .hit v stop tr := by rw [hit]; cases dots <;> rfl
     rw [nameHit, Full.bindingNameFinish, rel.1]
-    simp only [resume, after_name, WP.spec_ok]
+    simp only [resume, resume_binding, after_name, WP.spec_ok]
     let next := { q with pos := p.span.stop }
     have mode := hm.trans (congrArg specMode more.1.symm)
     apply Delivers.call (Nat.lt_succ_self _) (ih.cursorNode (q := next) .Initializer rfl mode hc more.2.1)
     intro value out answer
-    unfold resume
+    simp only [resume, resume_binding]
     refine finish_spec (ctx := ctx) (pos := pos) (dots := dots) (binding := v)
       (next := p.span.stop.val) (first := first.append tr)
       ⟨s.log.live, q.context, savedDots, none, p⟩ h h32 grow rfl hc ?_ (hd.grow more) OptionalNode.none

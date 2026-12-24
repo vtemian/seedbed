@@ -8,7 +8,7 @@ open binding_element (OptionalNode)
 
 theorem init_eq (head : Head) (key : Option full.Parsed) (binding : full.Parsed) :
     init head key binding = ok (.Call (.Node .Initializer) { head.child with pos := binding.span.stop }
-      (.BindingInit ⟨head.saved, head.child.context, head.dots, key, binding⟩)) := rfl
+      (.Bindings (.BindingInit ⟨head.saved, head.child.context, head.dots, key, binding⟩))) := rfl
 
 theorem call_init (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
@@ -27,11 +27,11 @@ theorem call_init (src : Slice U8) (s t : full.Parser) (q : full.Request)
       binding.span.stop.val first (Initial.run (Full.incremental Full.driverRules) (specSource src)
         q.depth.val .initializer ctx binding.span.stop.val)))
       (.Call (.Node .Initializer) { q with pos := binding.span.stop }
-        (.BindingInit ⟨s.log.live, q.context, savedDots, savedKey, binding⟩)) t := by
+        (.Bindings (.BindingInit ⟨s.log.live, q.context, savedDots, savedKey, binding⟩))) t := by
   let child := { q with pos := binding.span.stop }
   apply Delivers.call (Nat.lt_succ_self _) (ih.cursorNode (q := child) .Initializer rfl hm hc ext.2.1)
   intro r u post
-  unfold resume
+  simp only [resume, resume_binding]
   refine binding_element.property_finish_spec (ctx := ctx) (pos := pos) (dots := dots)
     (key := key) (binding := v) (next := binding.span.stop.val) (first := first)
     ⟨s.log.live, q.context, savedDots, savedKey, binding⟩ h h32 ext rfl hc ht hd hk hn lo prior ?_ post
@@ -55,7 +55,7 @@ theorem call_target (src : Slice U8) (s t : full.Parser) (q : full.Request)
       offset.val child
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
       (.Call (.Node .BindingName) { q with pos := offset }
-        (.PropertyTarget ⟨q, s.log.live, savedDots⟩ key offset)) t := by
+        (.Bindings (.PropertyTarget ⟨q, s.log.live, savedDots⟩ key offset))) t := by
   intro child
   let request := { q with pos := offset }
   apply Delivers.call (Nat.lt_succ_self _) (ih t request (.Node .BindingName) ctx rfl hm hc ext.2.1)
@@ -67,7 +67,7 @@ theorem call_target (src : Slice U8) (s t : full.Parser) (q : full.Request)
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [resume, target]
+      simp only [resume, resume_binding, target]
       apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
@@ -76,11 +76,11 @@ theorem call_target (src : Slice U8) (s t : full.Parser) (q : full.Request)
     | Parse e =>
       cases e
       case Miss =>
-        simp only [resume, target, failed, Std.bind_ok, WP.spec_ok]
+        simp only [resume, resume_binding, target, failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
         exact ⟨grow, by rw [reply.2]; rfl⟩
       all_goals
-        simp only [resume, target, WP.spec_ok]
+        simp only [resume, resume_binding, target, WP.spec_ok]
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact reply
@@ -90,7 +90,7 @@ theorem call_target (src : Slice U8) (s t : full.Parser) (q : full.Request)
     have progress := Full.incremental_progress (r := .binding_name) rfl upper hit
     have mode := hm.trans (congrArg specMode more.1.symm)
     rw [hit, rel.1]
-    simp only [resume, target, init_eq, Std.bind_ok, WP.spec_ok]
+    simp only [resume, resume_binding, target, init_eq, Std.bind_ok, WP.spec_ok]
     exact call_init src s u q ctx savedDots dots (some key) (some v) p node (first.append tr)
       pos mode hc h h32 ih grow (by simp [tokens, ht, Initial.Derivation.append])
       (hd.grow more) (OptionalNode.some (hk.grow more)) ⟨rfl, rel.2⟩

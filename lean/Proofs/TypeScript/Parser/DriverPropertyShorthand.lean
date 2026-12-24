@@ -24,7 +24,7 @@ theorem call_shorthand (src : Slice U8) (s t : full.Parser) (q : full.Request)
       first ident (if dots.isSome then Initial.cutReply q.pos.val child else child)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .binding_name ctx)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
-      (.Call (.Node .BindingIdentifier) q (.Shorthand ⟨q, s.log.live, savedDots⟩ t.log.live)) t := by
+      (.Call (.Node .BindingIdentifier) q (.Bindings (.Shorthand ⟨q, s.log.live, savedDots⟩ t.log.live))) t := by
   intro child ident
   apply Delivers.call (Nat.lt_succ_self _) (ih t q (.Node .BindingIdentifier) ctx rfl hm hc ext.2.1)
   intro r u post
@@ -36,14 +36,14 @@ theorem call_shorthand (src : Slice U8) (s t : full.Parser) (q : full.Request)
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [resume, shorthand]
+      simp only [resume, resume_binding, shorthand]
       apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
       exact ⟨⟨grow.1, valid, grow.2.2.1, by simp [tokens]⟩, tokens, by rw [reply.2]; rfl⟩
     | Parse e =>
-      cases e <;> simp only [resume, shorthand, renamed, Std.bind_ok, WP.spec_ok]
+      cases e <;> simp only [resume, resume_binding, shorthand, renamed, Std.bind_ok, WP.spec_ok]
       case Miss =>
         obtain ⟨tokens, miss⟩ := reply
         rw [miss, Full.propertyChoice]
@@ -70,7 +70,7 @@ theorem call_shorthand (src : Slice U8) (s t : full.Parser) (q : full.Request)
       mode hc h h32 ih grow (by simp [tokens, ht, Initial.Derivation.append]) (hd.grow more)
       OptionalNode.none ⟨rfl, rel.2⟩ start ((prior.trans (Initial.run_hit_le hit)).trans rel.1.le) bounds.2
     rw [hit, rel.1, Full.propertyChoice, Full.hasPropertyColon]
-    simp only [resume, shorthand]
+    simp only [resume, resume_binding, shorthand]
     apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal u.mode)
     intro item hi
     simp only [specGoal, ← mode] at hi
