@@ -30,7 +30,7 @@ private theorem reference_spec (src : reader.Input) (s : full.Parser) (q : full.
         ⟨[specToken kw], [⟨.jsdoc_function_type, "reference", q.pos.val, kw.span.stop.val⟩]⟩))
       next u ⦄ := by
   unfold reference
-  step with trace.Trace.trace_push_spec s.log kw h as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries s.log kw h as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
@@ -54,7 +54,7 @@ private theorem call_parameters (src : reader.Input) (s t : full.Parser) (q : fu
     (ctx : Initial.Context) (kw : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [kw])
+    (ht : t.log.entries = s.log.entries ++ [trace.blank kw])
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken kw)) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.jsdocSignatureReply src.spec ctx q.pos.val (specToken kw)
@@ -134,7 +134,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       simp only [↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl⟩
     simp only [Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint, Std.bind_ok]
-    step with trace.Trace.trace_push_spec s.log kw h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log kw h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩

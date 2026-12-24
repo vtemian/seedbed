@@ -47,7 +47,7 @@ theorem Ready.modeAt (a : Ready src s head ctx) (ext : full.Extends s t) :
 
 private theorem publish_equal (a : Ready src s head ctx) (ext : full.Extends s t)
     (valid : item.Valid src.spec.bytes head.q.pos.val t value item.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed)
     (eq : token.Token)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, (inside src head).entry⟩
       (inside src head).bytes item.stop.val .normal = .ok (specToken eq)) :
@@ -59,7 +59,7 @@ private theorem publish_equal (a : Ready src s head ctx) (ext : full.Extends s t
       (Initial.prependReply tr (.hit (Full.Node.jsdocOptional ctx value (some (specToken eq)))
         eq.span.stop.val ⟨[specToken eq], [⟨.jsdoc_parameter_type, "optional", item.stop.val,
           eq.span.stop.val⟩]⟩)) next u ⦄ := by
-  step with trace.Trace.trace_push_spec t.log eq ext.2.1 as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries t.log eq ext.2.1 as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, size⟩ | ⟨rfl, hv, _, tokens⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     exact ⟨_, rfl, ext, Or.inr (size ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
@@ -84,11 +84,11 @@ private theorem publish_equal (a : Ready src s head ctx) (ext : full.Extends s t
   rintro ⟨next, u⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, rel⟩)⟩
   · exact ⟨_, rfl, (ext.trans more).trans grow, Or.inl size⟩
   refine ⟨_, rfl, (ext.trans more).trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, rel⟩, ?_⟩
-  simp [same, tokens, ht, Initial.Derivation.append]
+  simp [same, tokens, ht]
 
 theorem Ready.optional_spec (a : Ready src s head ctx) (ext : full.Extends s t)
     (valid : item.Valid src.spec.bytes head.q.pos.val t value item.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     optional src t head item ⦃ next u => Complete src s head
       (Initial.prependReply tr (Full.jsdocEqual (inside src head) ctx value item.stop.val)) next u ⦄ := by
   simp only [optional, reader.Input.with_entry_eq, Std.bind_ok, Full.jsdocEqual, inside]
@@ -113,7 +113,7 @@ theorem Ready.optional_spec (a : Ready src s head ctx) (ext : full.Extends s t)
     rintro k ⟨v, rfl, result⟩
     rw [WP.spec_ok]
     refine ⟨_, rfl, ext, _, _, _, rfl, result, ?_⟩
-    simp [ht, Initial.Derivation.append]
+    simp [ht]
 
 end driver.jsdoc_type
 end seedbed_typescript.parser

@@ -23,8 +23,8 @@ structure Returning (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx 
   inner : full.ItemsRel src.spec t items ps.items items.span.stop.val
   lo : kw.span.start.val ≤ pos.val
   hi : pos.val ≤ src.spec.bytes.length
-  tokens : t.log.tokens.map specToken =
-    s.log.tokens.map specToken ++ (specToken kw :: body.tokens)
+  tokens : trace.view t.log.entries =
+    trace.view s.log.entries ++ (Full.HintReport.atom (specToken kw) ++ body.observed)
 
 variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {kw : token.Token} {items : full.Items} {ps : Full.Delimited}
@@ -35,7 +35,7 @@ private theorem finish_spec (h : Returning src s t lead ctx kw items ps body pos
     (rest : Initial.Derivation) (more : full.Extends t u)
     (rel : full.resolveOptional (full.decode src.spec u.nodes.val) id = some value)
     (lo : pos.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
-    (ht : u.log.tokens.map specToken = t.log.tokens.map specToken ++ rest.tokens) :
+    (ht : trace.view u.log.entries = trace.view t.log.entries ++ rest.observed) :
     finish u lead items stop id ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (.hit (Full.Node.jsdocSignature ctx ⟨kw.span.start.val, stop.val⟩ ps.items value)
         stop.val ⟨specToken kw :: (body.tokens ++ rest.tokens),
@@ -64,7 +64,7 @@ private theorem finish_spec (h : Returning src s t lead ctx kw items ps body pos
   simp [same, ht, h.tokens]
 
 private theorem missing_spec (h : Returning src s t lead ctx kw items ps body pos)
-    (u : full.Parser) (more : full.Extends t u) (same : u.log.tokens = t.log.tokens) :
+    (u : full.Parser) (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
     finish u lead items pos none ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Full.jsdocReturn ctx lead.q.pos.val (specToken kw)
         ps pos.val body (.fail .miss))) next out ⦄ := by
