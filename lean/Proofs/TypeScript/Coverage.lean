@@ -55,6 +55,8 @@ import Proofs.TypeScript.Parser.Dispatch
 import Proofs.TypeScript.Parser.Driver
 import Proofs.TypeScript.Parser.DriverReady
 import Proofs.TypeScript.Parser.FullFileFirst
+import Proofs.TypeScript.Parser.FullFileModule
+import Proofs.TypeScript.Parser.FullFileReadSelected
 import Proofs.TypeScript.Parser.StageNegative
 import Proofs.TypeScript.Parser.StageChoice
 import Proofs.TypeScript.Parser.Expressions
@@ -668,6 +670,30 @@ theorem coverage.first_pass : ∀ (src : Slice U8) (kind : parser.full.file.File
     parser.full.file.first_pass src kind depth ⦃ r =>
       parser.full.file.FirstResult (specSource src) kind depth.val r ⦄ :=
   @parser.full.file.first_pass_spec
+
+open Spec.TypeScript in
+theorem coverage.select : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (entries : Slice parser.full.file.FirstElement) {kind : Spec.TypeScript.FileKind}
+    {first : List (Full.FirstElement (specSource src) kind)}
+    (_ : parser.full.file.Entries (specSource src) s entries.val first),
+    parser.full.file_module.select src s entries ⦃ x =>
+      parser.full.file_module.Selection.Valid s x first ⦄ :=
+  @parser.full.file_module.select_spec
+
+open Spec.TypeScript in
+theorem coverage.indicator : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (statements : parser.full.Items) {ns : List Full.Node}
+    (_ : parser.full.Resolved (specSource src) s statements.values.val ns),
+    parser.full.file_module.indicator src s statements ⦃ answer =>
+      parser.full.resolveOptional (parser.full.decode (specSource src) s.nodes.val) answer =
+        some (Full.fileModuleIndicator (specSource src) ns) ⦄ :=
+  @parser.full.file_module.indicator_spec
+
+theorem coverage.read_selected : ∀ (src : Slice U8) (kind : parser.full.file.FileKind)
+    (depth : Usize) (_ : U32.max < Usize.max),
+    parser.full.file_reparse.read_selected src kind depth ⦃ r =>
+      parser.full.file_reparse.ReadPost (specSource src) kind depth.val r ⦄ :=
+  @parser.full.file_reparse.read_selected_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_negative : ∀ (src : Slice U8) (s : parser.full.Parser)
