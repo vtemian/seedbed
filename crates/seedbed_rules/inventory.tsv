@@ -38,7 +38,7 @@ guarded-awaits	house	house	22
 sync-in-async	house	house	23
 record-shapes	house	house	23
 secret-registration	house	house	23
-route-modules	house	house	24
+route-modules	house	structure	24
 doc-paths	house	house	25
 scripts-index	house	house	25
 decision-records	house	house	25

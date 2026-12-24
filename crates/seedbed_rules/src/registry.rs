@@ -17,6 +17,7 @@ use crate::house::private_names::PRIVATE_NAMES;
 use crate::house::syntax_error::SYNTAX_ERROR;
 use crate::house::untyped_collections::UNTYPED_COLLECTIONS;
 use crate::rule::Rule;
+use crate::structure::route_modules::ROUTE_MODULES;
 
 #[must_use]
 pub fn all() -> &'static [&'static Rule] {
@@ -37,6 +38,7 @@ pub fn all() -> &'static [&'static Rule] {
         &NO_DOCSTRINGS,
         &NO_SUPPRESSIONS,
         &PRIVATE_NAMES,
+        &ROUTE_MODULES,
         &SYNTAX_ERROR,
         &UNTYPED_COLLECTIONS,
     ]
