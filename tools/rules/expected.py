@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import builtins
 import re
 import unicodedata
 from collections.abc import Callable
@@ -225,6 +226,271 @@ def name_as_written(difference: Difference) -> bool:
     return any(word != name and unicodedata.normalize("NFKC", word) == name for word in words)
 
 
+ONE_STATEMENT = re.compile(r"'(\S+)' is one statement")
+TOO_SHORT = re.compile(r"(private|nested) '(\S+)' has \d+ statement.*")
+COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+SCOPES = (*FUNCTIONS, ast.ClassDef, ast.Lambda, *COMPREHENSIONS)
+
+
+@dataclass(frozen=True)
+class Load:
+    name: str
+    scope: ast.AST
+    node: ast.expr
+    called: bool
+
+
+@dataclass(frozen=True)
+class Scoped:
+    tree: ast.Module
+    parents: dict[ast.AST, ast.AST]
+    bound: dict[ast.AST, set[str]]
+    loads: list[Load]
+    imported: set[str]
+
+    def scope(self, node: ast.AST) -> ast.AST:
+        above = self.parents[node]
+        while not isinstance(above, (*SCOPES, ast.Module)):
+            above = self.parents[above]
+        return above
+
+
+def bound_by(node: ast.AST) -> list[str]:
+    if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+        return [node.id]
+    if isinstance(node, ast.arg):
+        return [node.arg]
+    if isinstance(node, DEFINITIONS):
+        return [node.name]
+    if isinstance(node, ast.alias):
+        return [node.asname or node.name.partition(".")[0]]
+    if isinstance(node, ast.ExceptHandler) and node.name:
+        return [node.name]
+    return []
+
+
+@cache
+def scoped(source: Path) -> Scoped:
+    tree = ast.parse(source.read_bytes())
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    found = Scoped(tree, parents, {}, [], set())
+    for node in parents:
+        for name in bound_by(node):
+            found.bound.setdefault(found.scope(node), set()).add(name)
+        if isinstance(node, ast.alias):
+            found.imported.add(node.asname or node.name.partition(".")[0])
+    callees = {node.func for node in parents if isinstance(node, ast.Call)}
+    for node in parents:
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            found.loads.append(Load(node.id, resolved(found, node.id, found.scope(node)), node, node in callees))
+    return found
+
+
+def resolved(file: Scoped, name: str, scope: ast.AST) -> ast.AST:
+    inner = scope
+    while not isinstance(scope, ast.Module):
+        if name in file.bound.get(scope, ()) and (scope is inner or not isinstance(scope, ast.ClassDef)):
+            return scope
+        scope = file.scope(scope)
+    return scope
+
+
+def definition(difference: Difference, name: str) -> tuple[Scoped, ast.AST]:
+    file = scoped(difference.source)
+    found = next(
+        node
+        for node in file.parents
+        if isinstance(node, FUNCTIONS) and node.name == name and node.lineno == difference.line
+    )
+    return file, found
+
+
+def tree_of(difference: Difference) -> Path:
+    return Path(str(difference.source).removesuffix(difference.path))
+
+
+@cache
+def outside_attributes(tree: Path) -> set[str]:
+    names: set[str] = set()
+    for source in tree.rglob("*.py"):
+        try:
+            file = scoped(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        callees = {node.func for node in file.parents if isinstance(node, ast.Call)}
+        classes = {node.name for node in file.parents if isinstance(node, ast.ClassDef)}
+        for node in file.parents:
+            if not isinstance(node, ast.Attribute) or node in callees or not isinstance(node.ctx, ast.Load):
+                continue
+            root = node.value
+            while isinstance(root, ast.Attribute):
+                root = root.value
+            if not isinstance(root, ast.Name) or root.id in file.imported | classes or hasattr(builtins, root.id):
+                names.add(node.attr)
+    return names
+
+
+@cache
+def shadowed_imports(tree: Path) -> set[str]:
+    names: set[str] = set()
+    for source in tree.rglob("*.py"):
+        try:
+            file = scoped(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        names |= {
+            load.name
+            for load in file.loads
+            if load.name in file.imported and not load.called and not isinstance(load.scope, ast.Module)
+        }
+    return names
+
+
+def loads_of(file: Scoped, found: ast.AST, name: str) -> tuple[list[Load], list[Load]]:
+    home = file.scope(found)
+    same = [load for load in file.loads if load.name == name]
+    return [load for load in same if load.scope is home], [load for load in same if load.scope is not home]
+
+
+def of_the_definition(file: Scoped, found: ast.AST, name: str, load: Load) -> bool:
+    home = file.scope(found)
+    if load.node.lineno < found.lineno:
+        return not any(isinstance(node, ast.arg) and node.arg == name and file.scope(node) is home for node in file.parents)
+    return not any(
+        isinstance(node, ast.Name)
+        and isinstance(node.ctx, ast.Store)
+        and node.id == name
+        and found.lineno < node.lineno < load.node.lineno
+        and file.scope(node) is home
+        for node in file.parents
+    )
+
+
+def read_of_another_binding(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message)
+    if difference.only_in != "seedbed" or message is None:
+        return False
+    name = message[1]
+    file, found = definition(difference, name)
+    own, others = loads_of(file, found, name)
+    reads = [load for load in own if not load.called]
+    if any(of_the_definition(file, found, name, load) for load in reads):
+        return False
+    if reads or any(not load.called for load in others):
+        return True
+    tree = tree_of(difference)
+    return name in outside_attributes(tree) or name in shadowed_imports(tree)
+
+
+def use_of_another_binding(difference: Difference) -> bool:
+    message = TOO_SHORT.fullmatch(difference.message)
+    if difference.only_in != "seedbed" or message is None:
+        return False
+    name = message[2]
+    file, found = definition(difference, name)
+    own, others = loads_of(file, found, name)
+    current = [load for load in own if of_the_definition(file, found, name, load)]
+    if len(current) != 1 or not current[0].called:
+        return False
+    if len(own) > 1 or others or name in file.imported:
+        return True
+    attributes = any(isinstance(node, ast.Attribute) and node.attr == name for node in file.parents)
+    return attributes or name in outside_attributes(tree_of(difference))
+
+
+def defines_in_its_body(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message) or TOO_SHORT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    body = definition(difference, message[message.lastindex or 1])[1].body
+    return any(isinstance(statement, (*DEFINITIONS, ast.TryStar)) for statement in body)
+
+
+def bare_not_implemented(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    statement = definition(difference, message[1])[1].body[0]
+    return (
+        isinstance(statement, ast.Raise)
+        and isinstance(statement.exc, ast.Name)
+        and statement.exc.id == "NotImplementedError"
+    )
+
+
+@cache
+def froms(tree: Path) -> set[tuple[str, str]]:
+    found: set[tuple[str, str]] = set()
+    for source in tree.rglob("*.py"):
+        try:
+            file = scoped(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        found |= {
+            ((node.module or "").rpartition(".")[2], alias.name)
+            for node in file.parents
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+        }
+    return found
+
+
+def module_stem(difference: Difference) -> str:
+    source = difference.source
+    return source.parent.name if source.stem == "__init__" else source.stem
+
+
+def star_imported(difference: Difference) -> bool:
+    message = TOO_SHORT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None or message[2].startswith("_"):
+        return False
+    file, found = definition(difference, message[2])
+    stars = (module_stem(difference), "*") in froms(tree_of(difference))
+    return isinstance(file.scope(found), ast.Module) and stars
+
+
+def read_through_a_re_export(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    file, found = definition(difference, message[1])
+    tree = tree_of(difference)
+    exported = (module_stem(difference), message[1]) in froms(tree)
+    return isinstance(file.scope(found), ast.Module) and exported and message[1] in outside_attributes(tree)
+
+
+def class_of(file: Scoped, found: ast.AST) -> ast.ClassDef | None:
+    scope = file.scope(found)
+    return scope if isinstance(scope, ast.ClassDef) else None
+
+
+def passed_in_the_class_body(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    file, found = definition(difference, message[1])
+    owner = class_of(file, found)
+    return owner is not None and any(
+        load.name == message[1] and load.scope is owner and not load.called for load in file.loads
+    )
+
+
+def method_under_a_block(difference: Difference) -> bool:
+    message = ONE_STATEMENT.fullmatch(difference.message)
+    if difference.only_in != "reference" or message is None:
+        return False
+    file, found = definition(difference, message[1])
+    return class_of(file, found) is not None and not isinstance(file.parents[found], ast.ClassDef)
+
+
+def nested_under_a_block(difference: Difference) -> bool:
+    message = TOO_SHORT.fullmatch(difference.message)
+    if message is None or message[1] != ("nested" if difference.only_in == "seedbed" else "private"):
+        return False
+    file, found = definition(difference, message[2])
+    return isinstance(file.scope(found), FUNCTIONS) and not isinstance(file.parents[found], FUNCTIONS)
+
+
 EXPECTED: dict[str, dict[str, Predicate]] = {
     "blank-after-def": {
         "comment-in-the-gap": comment_in_the_gap,
@@ -239,5 +505,19 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
     "function-size": {"names-of-a-nested-definition": direct_definition_names},
     "names": {"name-as-written": name_as_written, "parameter-line": parameter_line},
     "no-comments": {"suppression-comment": suppression_comment},
+    "one-liners": {
+        "bare-not-implemented": bare_not_implemented,
+        "definition-as-the-statement": defines_in_its_body,
+        "method-under-a-block": method_under_a_block,
+        "passed-in-the-class-body": passed_in_the_class_body,
+        "read-of-another-binding": read_of_another_binding,
+        "read-through-a-re-export": read_through_a_re_export,
+    },
+    "short-functions": {
+        "compound-statement-in-the-body": defines_in_its_body,
+        "imported-by-a-star": star_imported,
+        "nested-under-a-block": nested_under_a_block,
+        "use-of-another-binding": use_of_another_binding,
+    },
     "untyped-collections": {"any-in-signature": any_mention},
 }

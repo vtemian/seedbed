@@ -6,8 +6,10 @@ import csv
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -79,11 +81,36 @@ def load(name: str, root: Path, wanted: list[str]) -> Tree:
             roles[subject] = detail
         else:
             exempt[subject] = frozenset(detail.split(",")) - {""}
-    found: dict[str, list[Row]] = {rule: [] for rule in exempt}
+    found = survey(root, exempt)
+    refused = found.pop(SYNTAX_ERROR)
+    if refused:
+        found = survey_without(root, set(roles) - {path for path, _, _ in refused}, exempt)
+        found.pop(SYNTAX_ERROR)
+    return Tree(name, root, roles, exempt, found, refused, wanted)
+
+
+def survey(root: Path, rules: dict[str, frozenset[str]]) -> dict[str, list[Row]]:
+    found: dict[str, list[Row]] = {rule: [] for rule in rules}
     for line in output([str(SEEDBED), "survey", "--format", "json"], root).splitlines():
         row = json.loads(line)
         found[row["rule"]].append((row["path"], row["line"], row["message"]))
-    return Tree(name, root, roles, exempt, found, found.pop(SYNTAX_ERROR), wanted)
+    return found
+
+
+def survey_without(root: Path, kept: set[str], rules: dict[str, frozenset[str]]) -> dict[str, list[Row]]:
+    with tempfile.TemporaryDirectory(dir=ROOT / "target") as folder:
+        config = {"pyproject.toml"} if (root / "pyproject.toml").is_file() else set()
+        for path in kept | config:
+            (Path(folder) / path).parent.mkdir(parents=True, exist_ok=True)
+            link(root / path, Path(folder) / path)
+        return survey(Path(folder), rules)
+
+
+def link(source: Path, target: Path) -> None:
+    try:
+        os.link(source, target)
+    except OSError:
+        shutil.copyfile(source, target)
 
 
 def trees(library: Library) -> list[Tree]:

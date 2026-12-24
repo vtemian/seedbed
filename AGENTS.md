@@ -1020,6 +1020,10 @@ folder is that of the `python3.14` on `PATH`, which may hold no `test/` folder (
 pinned 3.14.10); the run prints the folder and version it read. The full comparison needs
 `SEEDBED_STDLIB` naming a full library (1871 files for 3.14.7).
 
+Project rules are skipped when a file is refused, so `diff_house.py` surveys such a tree again
+without the refused files. `one-liners` and `short-functions` name modules from the import root of
+the tree, not from the reference's own checkout (`ROOTED` in `tools/rules/reference.py`).
+
 A difference is a bug to fix, or it is meant. A meant one has a predicate in
 `tools/rules/expected.py` and an entry of the same name in `crates/seedbed_rules/differences.md`,
 which describes the format. A predicate that explains nothing in any tree fails the run, also with

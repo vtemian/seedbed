@@ -25,8 +25,8 @@ process-starts	house	house	15
 import-time-config	house	house	15
 log-arguments	house	house	15
 classes	house	house	17
-one-liners	house	house	18
-short-functions	house	house	18
+one-liners	house	structure	18
+short-functions	house	structure	18
 unused	house	house	19
 indirection	house	house	20
 shared-fan-in	house	house	21

@@ -93,6 +93,74 @@ to `no-suppressions`, so that one comment is one finding.
 
 `import os  # noqa: F401`
 
+## one-liners
+
+A rule reads a name by its binding. A load of `x.name` whose object is unknown (a parameter, `self`,
+a call result) passes every method called `name` by name, as the reference does, and passes no
+function outside a class, as the reference does not.
+
+### bare-not-implemented
+
+The reference takes `raise NotImplementedError` for a stub only when the exception is called. The
+definition names the statement, called or not.
+`def read(self): raise NotImplementedError`.
+
+### definition-as-the-statement
+
+The reference does not count `def` and `class` among the compound statements. Python does, and a body
+that is one definition is not an expression to write at the call.
+`def make(): class Box: pass`.
+
+### method-under-a-block
+
+The reference takes a `def` under an `if` or a `try` in a class body for a module function and looks
+for `module.name`. It is a method, so `object.name` passes it by name.
+`class C:` then `if windows:` and `def kill(self): self.send(9)`.
+
+### passed-in-the-class-body
+
+The reference looks for `.name` for a method, so it misses the plain name that the class body reads.
+The method is passed by name there.
+`value = property(getx)` or `dispatch[0] = load_none`.
+
+### read-of-another-binding
+
+The reference matches names as written: a local, a parameter or another object that is spelled like
+the function counts as passing it. The rule follows the binding.
+`def detach(box): run(box)` beside `detach = ["x"]` and `use(*detach)` in another function.
+
+### read-through-a-re-export
+
+The reference does not follow a re-export, so it misses a load through the module that imports the
+function again. The rule resolves it to the definition.
+`from .signals import register` in `pkg/runner.py` and `old = pkg.runner.register` elsewhere.
+
+## short-functions
+
+### compound-statement-in-the-body
+
+The reference does not count `def`, `class` or `try`/`except*` among the compound statements, and the
+definition exempts a function with any compound statement directly in its body.
+A decorator factory, `def factory(x): def wrap(f): return f` and `return wrap`.
+
+### imported-by-a-star
+
+The reference does not count a star import as an import of the name. The definition exempts a
+module function another module imports, and a star import is one.
+`from .helpers import *` beside `def require(name)` in `helpers.py`.
+
+### nested-under-a-block
+
+The reference calls a function nested only when it is a direct child of a function body. One under an
+`if` or a `try` there is nested all the same, and no other module can import it.
+`def f():` then `if x:` and `def pick(): return 1`.
+
+### use-of-another-binding
+
+The reference counts calls and reads by spelling, so a second function, a local or an import with the
+same name adds calls or reads to this one. The rule counts only those bound to this definition.
+Two methods that each define `def build(): return 1` and call it once.
+
 ## untyped-collections
 
 ### any-in-signature

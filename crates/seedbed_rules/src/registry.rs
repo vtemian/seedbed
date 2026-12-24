@@ -17,6 +17,8 @@ use crate::house::private_names::PRIVATE_NAMES;
 use crate::house::syntax_error::SYNTAX_ERROR;
 use crate::house::untyped_collections::UNTYPED_COLLECTIONS;
 use crate::rule::Rule;
+use crate::structure::one_liners::ONE_LINERS;
+use crate::structure::short_functions::SHORT_FUNCTIONS;
 
 #[must_use]
 pub fn all() -> &'static [&'static Rule] {
@@ -36,7 +38,9 @@ pub fn all() -> &'static [&'static Rule] {
         &NO_DEPS_BAGS,
         &NO_DOCSTRINGS,
         &NO_SUPPRESSIONS,
+        &ONE_LINERS,
         &PRIVATE_NAMES,
+        &SHORT_FUNCTIONS,
         &SYNTAX_ERROR,
         &UNTYPED_COLLECTIONS,
     ]

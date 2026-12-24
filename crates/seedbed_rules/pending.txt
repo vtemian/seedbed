@@ -10,7 +10,6 @@ log-arguments
 named-intermediates
 nested-sequences
 no-coercion
-one-liners
 owned-literals
 process-starts
 record-shapes
@@ -18,7 +17,6 @@ route-modules
 scripts-index
 secret-registration
 shared-fan-in
-short-functions
 sql-text
 sync-in-async
 template-markup
