@@ -4709,6 +4709,45 @@ private def commaInputs (call generator : Bool) : List (String × Nat) :=
   ("+x" :: (plain ++ (if generator then nested else []))).map (·, 0) ++
     [("/*", 1010)] ++ errors ++ (if generator then late else [])
 
+private def driverClassElementCases : IO (Array Json) := do
+  let values := [";", "static {}", "static /*π\n*/ {}", "static() {}", "static x = 1;",
+    "get [k](){return 1}", "set [k](v:number){}", "constructor(public x:T){}",
+    "'constr\\u0075ctor'(){}", "'constructor'<T>(){}", "['constructor'](){}",
+    "async *f<T>(x:T){yield x}", "[k:T]:U;", "[k]!:T;", "accessor #x:T;",
+    "@d accessor #v = 1;", "declare x:T;", "declare m():T;", "#y? : T;",
+    "x = 0", "π?:number;", "x!\n: number;", "readonly value;", "public static *g(){}"]
+  let misses := ["", "/* π */"]
+  let errors := [("x:T\n()", 1441), ("x y", 1434), ("x @d y", 1436)]
+  let inputs := values.map (·, "tree", 0) ++ misses.map (·, "miss", 0) ++
+    errors.map (fun (t, c) => (t, "error", c))
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := (Initial.Context.forFile kind false).enter (.classBody false)
+    let pre := "class C {"
+    let pos := pre.toUTF8.size
+    for (input, outcome, code) in inputs do
+      let text := pre ++ " /*🍐*/ " ++ input ++ " }"
+      let src := Spec.Lexical.utf8_text text
+      let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+        driverNodeReply src (Initial.run g src d .class_element ctx pos)
+      let mut children := #[]
+      if outcome == "tree" then
+        for rule in [Rule.static_block, .constructor_declaration, .property_declaration, .auto_accessor] do
+          let one := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let call := Initial.run g src d
+            driverNodeReply src (if rule == .static_block then call .static_block ctx pos
+              else if rule == .constructor_declaration then call .constructor_declaration ctx pos
+              else if rule == .property_declaration then call .property_declaration ctx pos
+              else call .auto_accessor ctx pos)
+          children := children.push (Json.mkObj [("rule", .str rule.name), ("pos", toJson pos),
+            ("full", ← one grammar (ranks.fuel src)), ("driver", ← one (incremental driverRules) 64)])
+      cases := cases.push (Json.mkObj [("name", .str s!"driverClassElement{cases.size}.{ext}"),
+        ("text", .str text), ("pos", toJson pos), ("children", .arr children),
+        ("outcome", .str outcome), ("code", toJson code), ("full", ← read grammar (ranks.fuel src)),
+        ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverCommaCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
@@ -5199,6 +5238,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverArrays", driverArrayCases)],
   [("driverEntries", driverEntryCases)],
   [("driverLiterals", driverLiteralCases)],
+  [("driverClassElements", driverClassElementCases)],
   [("driverCommas", driverCommaCases)],
   [("driverDecorators", driverDecoratorCases)],
   [("driverAccess", driverAccessCases)],

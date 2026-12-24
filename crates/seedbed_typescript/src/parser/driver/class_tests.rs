@@ -25,6 +25,38 @@ fn element(src: &str, state: &mut Parser) -> NodeId {
 }
 
 #[test]
+fn constructors_require_decoded_equality_and_parentheses_after_quotes() {
+    for mode in [Mode::Ts, Mode::Tsx] {
+        for src in [
+            "constructor(){}",
+            "'constructor'(){}",
+            r"'constr\u0075ctor'(){}",
+            r#""constr\u{75}ctor"(){}"#,
+            "'constr\\\nuctor'(){}",
+        ] {
+            let mut s = Parser::empty(mode);
+            let id = element(src, &mut s);
+            assert!(matches!(s.node(id).unwrap().kind, Kind::Constructor(_)));
+        }
+        for src in [
+            "'constructor'<T>(){}",
+            "'Constructor'(){}",
+            "'constructorx'(){}",
+            "'🍐'(){}",
+            "['constructor'](){}",
+            "*constructor(){}",
+        ] {
+            let mut s = Parser::empty(mode);
+            let id = element(src, &mut s);
+            assert!(matches!(
+                s.node(id).unwrap().kind,
+                Kind::MethodDeclaration(..)
+            ));
+        }
+    }
+}
+
+#[test]
 fn failed_quoted_candidates_leave_the_source_and_log_untouched() {
     for src in ["'x'", "'constructor' : T;", "'constructor'<T>(){}", "x(){}"] {
         let mut s = Parser::empty(Mode::Ts);
@@ -67,6 +99,38 @@ fn static_block_uses_its_own_scope_and_leaves_static_methods_available() {
     assert!(matches!(
         s.node(id).unwrap().kind,
         Kind::MethodDeclaration(..)
+    ));
+}
+
+#[test]
+fn class_modifiers_are_only_committed_once() {
+    let mut s = Parser::empty(Mode::Ts);
+    let id = element("  public async *m(){}", &mut s);
+    let n = s.node(id).unwrap();
+    let Kind::ModifiedClassMember(mods, child) = &n.kind else {
+        panic!("expected a modified method")
+    };
+    assert_eq!(n.span.start, 2);
+    assert_eq!(mods.values.len(), 2);
+    assert_eq!(s.log.checkpoint(), 8);
+    let Kind::MethodDeclaration(None, Some(_), _, body) = &s.node(*child).unwrap().kind else {
+        panic!("expected a bare generator method")
+    };
+    let ctx = s.node(body.body.unwrap()).unwrap().context;
+    assert!(ctx.yield_context && ctx.await_context);
+    let mut s = Parser::empty(Mode::Tsx);
+    let id = element("declare value:T;", &mut s);
+    assert!(s.node(id).unwrap().context.ambient);
+    let mut s = Parser::empty(Mode::Tsx);
+    let id = element("accessor #x = 0;", &mut s);
+    let Kind::ModifiedClassMember(_, child) = s.node(id).unwrap().kind else {
+        panic!("expected an auto-accessor")
+    };
+    let n = s.node(child).unwrap();
+    assert!(n.context.class_member.unwrap().accessor);
+    assert!(matches!(
+        n.kind,
+        Kind::PropertyDeclaration { init: Some(_), .. }
     ));
 }
 

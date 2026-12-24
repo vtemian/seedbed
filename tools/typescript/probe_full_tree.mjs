@@ -85,6 +85,7 @@ const {
   driverArrays,
   driverEntries,
   driverLiterals,
+  driverClassElements,
   driverCommas,
   driverDecorators,
   driverAccess,
@@ -2287,6 +2288,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false, typeP
     visit(node)
   }
   if (returnType === 'assignment') expression(node, true)
+  else if (returnType === 'classElement') classElement(node)
   else if (returnType === 'function') callable(node)
   else if (returnType === 'statement') statement(node)
   else if (returnType === 'variable') {
@@ -5165,6 +5167,56 @@ function commaFailure(file, list, call) {
   for (const n of list) {
     const failure = call ? arrayEntry(file, view, n, 'argument').failure : propertyFailure(file, n)
     if (failure) return failure
+  }
+}
+
+const classElementCoverage = new Map()
+for (const row of driverClassElements) {
+  const { name, text, pos, full, shallow, children, outcome, code } = row
+  const file = parse(name, text)
+  const ext = name.slice(name.indexOf('.') + 1)
+  const context = ext === 'd.ts' ? 'ambient' : 'ordinary'
+  if (!classElementCoverage.has(ext)) classElementCoverage.set(ext, new Set())
+  const seen = classElementCoverage.get(ext)
+  compareDriverResult(file, row, 'class_element', context)
+  assert.deepEqual(shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, 'class_element_shallow', pos, shallow.tree, shallow.trace, context)
+  if (outcome === 'error') {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  if (outcome === 'miss') {
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    seen.add('miss')
+    continue
+  }
+  const [node] = file.statements[0].members
+  const view = sourceView(file)
+  assert.equal(pos, view.offset(node.pos), text)
+  assert.deepEqual(full.tree, projectFull(file, layouts, node), text)
+  const marks = typeMarks(file, view, node, undefined, 'classElement')
+  assert.deepEqual(full.marks, marks, text)
+  compareTrace(file, full.trace, node)
+  assert.deepEqual(full.trace.map(([goal]) => goal), typeGoals(file, node), text)
+  for (const [label] of marks) seen.add(label)
+  for (const part of children) {
+    compareDriverResult(file, part, part.rule, context)
+    if (node.modifiers || marks[1]?.[0].split('.')[0] !== part.rule) continue
+    assert.deepEqual(part.full, { ...full, marks: marks.slice(1) }, text)
+  }
+}
+for (const ext of ['ts', 'tsx', 'd.ts']) {
+  const seen = classElementCoverage.get(ext)
+  for (const label of ['empty', 'modifiers', 'constructor', 'getter', 'setter', 'static_block',
+    'index', 'method', 'accessor', 'property']) {
+    assert.ok(seen.has('class_element.' + label), ext + ' ' + label)
+  }
+  for (const label of ['miss', 1434, 1436, 1441, 'constructor_declaration.quoted',
+    'constructor_declaration.keyword', 'auto_accessor.accessor', 'definite_assignment.bang']) {
+    assert.ok(seen.has(label), ext + ' ' + label)
   }
 }
 
