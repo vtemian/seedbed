@@ -3958,6 +3958,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.after-if-room-ge6.triple"), 2)
         self.assertIn("known.after-if-end-len-2.branch", proof)
 
+    def test_part_items_keeps_plain_emptiness_separate_from_node_conversion(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.part_items(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertIn("known.content_range.ensures.model known.text_is_empty.ensures.model", proof)
+        self.assertEqual(proof.count("known.shape_of.ensures.model"), 4)
+        self.assertIn("way.plain_is_empty-empty.ensures.model", proof)
+        self.assertIn("way.nodes_items.ensures.model", proof)
+        self.assertIn("way.node_item.ensures.model", proof)
+        self.assertEqual(proof.count(".in_err-room_for"), 6)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

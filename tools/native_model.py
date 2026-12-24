@@ -5507,6 +5507,69 @@ def content_range(target):
           evidence={branch: f"{room} {proof}" for branch, proof in cases.items()})
 
 
+def part_items(target):
+    header = "fn plain_is_empty(source: &[u8], range: TextRange) -> bool"
+    paths(target, "parser/string", "plain_is_empty", header, "PartItems", "Plain", "plain_empty_model",
+          (), ("source.now", "range"),
+          witnesses=("prefix_has-raw.result", "prefix_has-raw.ensures.model",
+                     "content_range.result", "content_range.ensures.model"),
+          evidence="known.text_is_empty.ensures.model")
+    header = """fn part_items(
+    source: &[u8],
+    state: &mut Parser,
+    items: Vec<Item>,
+    part: NodeId,
+) -> Result<Vec<Item>, ParseError>"""
+    args = ("source.now", "state.old", "state.new", "items", "part")
+    size = "(grind only (known.ranges.items-facts.0, known.wide_words.address_space))"
+
+    def branch(kind, suffix, success):
+        name = "way" if success else "known"
+        tag = f"-in-{kind}" if suffix else ""
+        shape = f"batch_types.parser-action-Shape.{kind}"
+        prefix = ""
+        if kind == "Constant":
+            shape = f"({shape} {name}.in-Constant.field-0 {name}.in-Constant.field-1)"
+            effect = """(way.plain_is_empty-empty.result, way.plain_is_empty-empty.ensures.model,
+            grind only (way.push.ensures.value, way.value-is))"""
+        elif kind == "Joined":
+            shape = f"({shape} {name}.in-Joined.field-0)"
+            prefix = f"{name}.list_items-nodes.result, {name}.list_items-nodes.ensures.model, "
+            effect = """(way.nodes_items.result,
+            grind only (way.nodes_items.ensures.model, way.deref.ensures.value, way.end-state), way.value-is)"""
+        else:
+            effect = """(way.node_item.result, grind only (way.node_item.ensures.model, way.end-state),
+            grind only (way.push-in-Other.ensures.value, way.value-is))"""
+        if success:
+            out = f"Ok way.in_ok-room_for{suffix}.field-0"
+        else:
+            out = f"Err known.in_err-room_for{suffix}.field-0"
+            effect = "(refl, refl)"
+        facts = f"{name}.room_for{tag}.ensures.model, {name}.len{tag}.ensures.value"
+        if tag:
+            facts += f", {name}.end-state"
+        if kind == "Joined":
+            facts += f", {name}.len{tag}-2.ensures.value"
+        status = "ok" if success else "err"
+        facts += f", {name}.in_{status}-room_for{suffix}.is"
+        space = f"({out}, grind only ({facts}), {effect})"
+        result = f"({prefix}{space})" if prefix else space
+        return f"({shape}, {name}.in-{kind}.is, {result})"
+
+    branches = {f"-in_err-room_for{suffix}": f"{size} {branch(kind, suffix, False)}"
+                for kind, suffix in (("Constant", ""), ("Joined", "-2"), ("Other", "-3"))}
+    branches[""] = f"""{size} (elim known.match-shape_of.branch [
+      | inl way ↦ {branch("Constant", "", True)}
+      | inr rest ↦ elim rest [
+          | inl way ↦ {branch("Joined", "-2", True)}
+          | inr way ↦ {branch("Other", "-3", True)}
+        ]
+    ])"""
+    paths(target, "parser/string", "part_items", header, "PartItems", "Part", "part_items_model",
+          tuple(branch for branch in branches if branch), args,
+          witnesses=("shape_of.result", "shape_of.ensures.model"), evidence=branches)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8007,6 +8070,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
+               "PartItems",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8205,6 +8269,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     continuation_width(target)
     text_is_empty(target)
     content_range(target)
+    part_items(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

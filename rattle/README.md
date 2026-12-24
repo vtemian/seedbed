@@ -2952,6 +2952,11 @@ both delimiters and checks the next two bytes against the first.
 Out-of-source and too-short spans yield an empty range at the
 original end offset.
 
+`linked/PartItems.antt` compares the conversion of a single part into items. It tests the
+content of a plain literal for emptiness in its own raw mode. A joined part expands its
+node list. Other parts use the node after the space check. Each case propagates the
+first allocation error and the parser state at that error.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.
