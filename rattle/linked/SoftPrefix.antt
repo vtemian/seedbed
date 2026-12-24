@@ -1,0 +1,54 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-lift as lift
+from ml.Aeneas.Std.SliceDef use Slice-coded
+from ml.Base.Data use Bool, true
+from ml.SeedbedPython.FunsPart001 use at_soft-keyword
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Guarded use Node, Claim, Domain
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use SoftKeyword
+from Rattle.seedbed_python.specs.SoftWords use Soft
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+mod _ (letters : List ℕ) (word : Bytes) (spelling : letters ≡ source word) (g : Node) where
+  abbrev read : Rule
+  read src s p d =
+      let c = state_code step_code in
+      bind ⦃cα = Slice-coded ⦃cα = byte_code⦄⦄ ⦃cβ = c⦄ (lift ⦃cα = Slice-coded ⦃cα = byte_code⦄⦄ word)
+          (λ w. decide c (at_soft-keyword src s p w) (g.0 src s p d) (miss s))
+
+  abbrev Need : Domain
+  Need xs old i d = SoftKeyword xs old.tokens i letters → g.1 xs old i d
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = (b : Bool) × Soft xs old i letters b ×
+      (b ≡ true → SoftKeyword xs old.tokens i letters) × (b ≡ true → g.2 xs old new i d r) ×
+      (¬ (b ≡ true) → Miss old new r)
+
+  pub check : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId read Need xs old new i d r
+  check xs old new i d r h ready src s p b text same pos budget =
+      let c = state_code step_code in
+      let op = g.0 src s p b in
+      let a = h.1 src s p word text same pos spelling in
+      let v = tested c (at_soft-keyword src s p word) op (miss s) (update step) (r, new) (h.0 ≡ true)
+          (a.0, a.1, ((λ e. a.2 ∙ e), λ e. sym a.2 ∙ e))
+          (λ ok. g.3 xs old new i d r (h.3 ok) (ready (h.2 ok)) src s p b text same pos budget)
+          (λ bad. let z = h.4 bad in absent s new r (z.0, z.1 ∙ same)) in
+      (v.0, follow (Slice-coded ⦃cα = byte_code⦄) c _ word
+          (λ w. decide c (at_soft-keyword src s p w) op (miss s)) _ refl v.1, v.2)
+
+  abbrev pub soft : Node
+  soft = (read, Need, Calls, check)

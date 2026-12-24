@@ -2969,6 +2969,13 @@ also retain the index across the first child and all advancing hits.
 The open sequence requires a comma after the first child. A miss in
 the tail produces a singleton, while an error propagates unchanged.
 
+The case rule uses one pattern index for the open sequence and
+the single-pattern retry. It reads a guard at the pattern's end.
+A missing guard leaves the colon at that token in the state returned
+by the guard parser. Only a successful block can allocate its body
+list and finish the case. Each child still requires its own input
+condition.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

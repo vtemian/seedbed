@@ -16,10 +16,9 @@ from Rattle.seedbed_python.specs.Lists use Add
 from Rattle.seedbed_python.specs.ChildNode use Rule
 from Rattle.seedbed_python.specs.CompoundActions use vector as save
 from Rattle.seedbed_python.specs.PatternAs use Input as Single
-from Rattle.seedbed_python.specs.PatternOr use Closed
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.Results use Word
-from Rattle.seedbed_python.specs.SequenceFront use pattern
+from Rattle.seedbed_python.specs.SequenceFront use pattern_at
 from Rattle.seedbed_python.specs.Series use capture, followed
 from Rattle.seedbed_python.specs.Storage use Count, count
 from RattleGenerated.Prelude use List
@@ -49,30 +48,31 @@ mod _ (p : Count) (v : Vec Word) where
           (build e).1 s old new r same
               (subst (λ P. P) (λ t. Store (h.3 t) (close (h.2 t) (pos t)) old new r) h.4))
 
-abbrev sequence : Node
-sequence = capture word_code project.tree-NodeId (λ p.
-    followed word_code project.tree-NodeId vector values
-        (leaf vector values parse-open_sequence_pattern pattern.1) (make p))
+mod _ (C : Domain) where
+  abbrev sequence : Node
+  sequence = capture word_code project.tree-NodeId (λ p.
+      followed word_code project.tree-NodeId vector values
+          (leaf vector values parse-open_sequence_pattern (pattern_at C).1) (make p))
 
-abbrev pub Sequence : Evidence
-Sequence = Claim word_code project.tree-NodeId patterns_sequence sequence.1
+  abbrev pub Sequence : Evidence
+  Sequence = Claim word_code project.tree-NodeId patterns_sequence sequence.1
 
-pub patterns_sequence_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    sequence.2 xs old new i d r → Sequence xs old new i d r
-unfolding Add Finish
-patterns_sequence_model = prove word_code project.tree-NodeId patterns_sequence sequence patterns_sequence_eq
+  pub patterns_sequence_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      sequence.2 xs old new i d r → Sequence xs old new i d r
+  unfolding Add Finish
+  patterns_sequence_model = prove word_code project.tree-NodeId patterns_sequence sequence patterns_sequence_eq
 
-abbrev plan : Rule → Node
-plan f = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId f sequence.1
-    (leaf word_code project.tree-NodeId parse-pattern (Single Closed)))
+  abbrev plan : Rule → Node
+  plan f = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId f sequence.1
+      (leaf word_code project.tree-NodeId parse-pattern (Single C)))
 
-abbrev pub Input : Domain
-Input = (plan patterns_sequence).1
+  abbrev pub Input : Domain
+  Input = (plan patterns_sequence).1
 
-abbrev pub Patterns : Evidence
-Patterns = Claim word_code project.tree-NodeId parse-patterns Input
+  abbrev pub Patterns : Evidence
+  Patterns = Claim word_code project.tree-NodeId parse-patterns Input
 
-pub patterns_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (plan patterns_sequence).2 xs old new i d r → Patterns xs old new i d r
-patterns_model = prove word_code project.tree-NodeId parse-patterns (plan patterns_sequence)
-    (parse-patterns-eq ∙ (λ j. (plan (sym patterns_sequence_eq j)).0))
+  pub patterns_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (plan patterns_sequence).2 xs old new i d r → Patterns xs old new i d r
+  patterns_model = prove word_code project.tree-NodeId parse-patterns (plan patterns_sequence)
+      (parse-patterns-eq ∙ (λ j. (plan (sym patterns_sequence_eq j)).0))

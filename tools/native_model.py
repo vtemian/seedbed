@@ -5268,6 +5268,44 @@ def pattern_pairs(target):
           domain=native_edges.PATTERN_LEVEL)
 
 
+def soft_prefix(calls):
+    test = """(λ p pos. (known.at_soft_keyword.result, known.at_soft_keyword.ensures.model,
+        grind default_tactic, """
+    cases = {"-then-not-at_soft_keyword": test + "grind default_tactic, grind default_tactic))"}
+    for suffix, term in calls.items():
+        cases[suffix] = test + f"(λ yes. (known.at_soft_keyword.ensures.bound yes, {term})), grind default_tactic))"
+    return native_choices.descending(cases)
+
+
+def case_block(target):
+    stores = native_actions.allocations((("body_list", "body.value"),), initial="known.borrow-parse_block.new",
+                                        sources={"body": "known.in-Some-found-2.field-0"})
+    save = {k: f"""(λ v items. (known.args.pos, known.in-Some.field-0.value, known.match-found-2.value-field-0,
+        known.in-Some-found-2.field-0.value, pos, pat, guard, items, {v}))""" for k, v in stores.items()}
+    colon = {"-then-not-at": "inr (grind default_tactic)"}
+    for path, outcome in hit_outcomes(save, repeat=True, hit="in-Some-found-2").items():
+        suffix = "-else-found-2" if path == "-else-found" else path.replace("in_err-found-2", "in_err-found-3")
+        outcome = outcome.replace("in_err-found-2", "in_err-found-3")
+        colon[suffix] = f"""inl (grind default_tactic, (known.borrow-parse_block.new,
+            known.parse_block-found.result, known.parse_block-found.ensures.action level, {outcome}))"""
+    first = """(λ x pat. (known.borrow-parse_guard.new, known.parse_guard-found.result,
+        known.parse_guard-found.ensures.edge, """
+    tails = {"-in_err-found-2": first + """inl (known.in_err-found-2.field-0, known.in_err-found-2.is,
+        refl, known.end-state)))"""}
+    for path, term in colon.items():
+        tails[path] = first + f"""inr (known.in_ok-found-2.field-0, known.in_ok-found-2.is,
+        (known.match-found-2.value-field-0, known.match-found-2.value-field-1,
+         elim known.match-found-2.branch [
+           | inl way ↦ grind default_tactic
+           | inr way ↦ grind default_tactic
+         ], λ y guard. {term}))))"""
+    proof = "(λ ready. known.parse_patterns-found.ensures.model ready.0 ready.1)"
+    facts = soft_prefix(child_call("parse_patterns", tails, proof))
+    paths(target, "parser/pattern", "parse_case_block", pattern_signature("parse_case_block"),
+          "CaseBlock", "Case", "case_block_model", tuple(k for k in facts if k), MEMO_ARGS[:-1],
+          recursive=True, label="action", domain="lines", evidence=facts)
+
+
 def pattern_sequence(target):
     finish = {}
     for branch in ("-in_err-patterns", ""):
@@ -5279,16 +5317,18 @@ def pattern_sequence(target):
              grind only (known.deref.ensures.value, known.in_{tag}-patterns.is,
                  known.add_list-patterns.ensures.model), {end})))"""
     child = "parse_open_sequence_pattern"
-    calls = child_call(child, finish, f"known.{child}-found.ensures.gather 0")
+    calls = child_call(child, finish, f"known.{child}-found.ensures.gather level")
     sequence = {k: f"(λ p pos. {term})" for k, term in calls.items()}
-    choices = native_choices.descending(choice_evidence("patterns_sequence", "known.parse_pattern.ensures.model 0"))
+    choices = native_choices.descending(choice_evidence(
+        "patterns_sequence", "known.parse_pattern.ensures.model level", "known.patterns_sequence-found.ensures.model level"))
     for name, signature, result, proof, facts in (
         ("patterns_sequence", native_atoms.signature("patterns_sequence"), "Sequence",
          "patterns_sequence_model", sequence),
         ("parse_patterns", pattern_signature("parse_patterns"), "Patterns", "patterns_model", choices),
     ):
         paths(target, "parser/pattern", name, signature, "PatternSequence", result, proof,
-              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts)
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts,
+              domain=native_edges.PATTERN_LEVEL)
 
 
 def pattern_as(target):
@@ -7034,7 +7074,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
-               "ClassPatterns", "PatternEntry",
+               "ClassPatterns", "PatternEntry", "SoftPrefix", "CaseBlock",
                "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
@@ -7223,6 +7263,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_or(target)
     pattern_as(target)
     pattern_sequence(target)
+    case_block(target)
     pattern_pairs(target)
     pattern_loop(target)
     pattern_gather(target)

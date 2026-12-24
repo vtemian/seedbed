@@ -18,7 +18,6 @@ from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
 from Rattle.seedbed_python.specs.CommaLists use plan
 from Rattle.seedbed_python.specs.CommaLoop use Spec, named, maybe_at
-from Rattle.seedbed_python.specs.PatternOr use Closed
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.Extend use Front, code as vector
 from Rattle.seedbed_python.specs.FileTail use values, hit, deref
@@ -145,9 +144,6 @@ tuple = front named parse-star-named-expressions
 
 abbrev pub pattern_at : Domain → Plan vector values
 pattern_at C = depth vector values (front (maybe_at C) parse_maybe_sequence_pattern)
-
-abbrev pub pattern : Plan vector values
-pattern = pattern_at Closed
 
 abbrev pub Items : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
 Items = Claim vector values tuple-items tuple.1

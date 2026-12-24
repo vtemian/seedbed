@@ -3996,6 +3996,27 @@ class ImplementationLinks(unittest.TestCase):
             term = clause("parse_keyword_pattern", suffix)
             self.assertEqual("known.add_name-name.ensures.model" in term, suffix in ("-in_err-name", ""))
 
+    def test_case_block_consumes_the_guard_before_reading_the_body(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.case_block(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+        stages = ("known.at_soft_keyword.ensures.model", "known.parse_patterns-found.ensures.model ready.0 ready.1",
+                  "known.parse_guard-found.ensures.edge", "known.match-found-2.branch",
+                  "known.parse_block-found.ensures.action level", "known.add_list-body_list.ensures.model",
+                  "known.finish_solid.ensures.model")
+        for suffix, count in (("-in_err-budget", 0), ("-then-not-at_soft_keyword", 1),
+                              ("-in_err-found", 2), ("-else-found", 2), ("-in_err-found-2", 3),
+                              ("-then-not-at", 4), ("-in_err-found-3", 5), ("-else-found-2", 5),
+                              ("-in_err-body_list", 6), ("", 7)):
+            key = f"parse_case_block-returns{suffix}-clause-action known ="
+            term = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual(tuple(stage for stage in stages if stage in term), stages[:count])
+
     def test_patterns_try_the_open_sequence_before_a_single_pattern(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()
@@ -4012,11 +4033,13 @@ class ImplementationLinks(unittest.TestCase):
 
         for suffix in ("-in_err-found", "-else-found", "-in_err-patterns", ""):
             term = clause("patterns_sequence", suffix)
-            self.assertIn("known.parse_open_sequence_pattern-found.ensures.gather", term)
+            self.assertIn("known.parse_open_sequence_pattern-found.ensures.gather level", term)
             self.assertEqual("known.add_list-patterns.ensures.model" in term, suffix in ("-in_err-patterns", ""))
             self.assertEqual("known.finish.ensures.model" in term, not suffix)
         for suffix in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
-            self.assertEqual("known.parse_pattern.ensures.model" in clause("parse_patterns", suffix), not suffix)
+            term = clause("parse_patterns", suffix)
+            self.assertEqual("known.patterns_sequence-found.ensures.model level" in term, suffix != "-in_err-budget")
+            self.assertEqual("known.parse_pattern.ensures.model level" in term, not suffix)
 
     def test_as_pattern_wraps_the_actual_hit_and_retries_only_on_miss(self):
         path = "src/parser/pattern.rt"
