@@ -132,6 +132,7 @@ pub mod CallableRules
 pub mod HeaderRules
 pub mod Signatures
 pub mod VariableRules
+pub mod VariableDecision
 pub mod EnumRules
 pub mod Declarations
 pub mod MethodRules

@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, inl, inr, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
+mod VariableDecision (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Skip
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.VariableRules cap use Omitted, Prefix, begin, append, Start, End
+from Rattle.seedbed_typescript.specs.ListAgreement cap use variables-end
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.CompilerLists as lists
+
+abbrev pub Missing : Parser → Type 0
+Missing a =
+    let t = doc.ahead a a.token.end in
+    let u = doc.ahead a t.0.end in
+    ts.OmitVariables a.token.kind a.generator a.in_async t.0.kind u.0.kind
+
+pub omitted : {a : Parser} {answer : Bool} → (Omitted a answer ↔ ((answer ≡ true) ↔ Missing a))
+omitted {a} =
+    let t = doc.ahead a a.token.end in
+    let u = doc.ahead a t.0.end in
+    let names : ContextName a t.0.kind ↔ ts.Name a.generator a.in_async t.0.kind =
+        grind only ((doc.bounds t.2.1).3) in
+    (λ d.
+        let cases : (a.token.kind ≡ 165) ⊎ ¬ (a.token.kind ≡ 165) = grind in
+        elim cases [
+          | inr absent ↦ grind only (absent, d.0 absent)
+          | inl of ↦
+              let x = d.1 of in
+              let eq = (t.3 x.0 x.1 x.2).0 in
+              let choices : ContextName a x.0.kind ⊎ ¬ (ContextName a x.0.kind) = grind in
+              elim choices [
+                | inr absent ↦ grind only (names, eq, absent, x.3 absent)
+                | inl valid ↦
+                    let y = x.4 valid in
+                    let same = (u.3 y.0 y.1 (rw eq y.2)).0 in
+                    grind only (of, eq, names, valid, same, y.3)
+              ]
+        ],
+     λ h. (λ absent. grind only (absent, h), λ of.
+        (t.0, t.1, t.2, λ absent. grind only (names, absent, h), λ valid.
+            (u.0, u.1, u.2, grind only (of, valid, h, names)))))
+
+following : {s : List ℕ} {a b : Token} {mode line : Bool} → Following s a mode b line → b.kind ≤ 166
+following (scanned d _) = (doc.bounds d.1).3
+following (octal d _ _ _ eq) = grind only ((doc.bounds d.1).3, eq)
+
+pub after : {a b : Parser} → Skip a b → b.token.kind ≤ 166
+after d = following d.0.1
+
+pub bound : {loop : Bool} {a p : Parser} → Prefix loop a p → p.token.kind ≤ 166
+bound (begin intro _ eq) = grind only (after {a = intro.0} intro.4, eq)
+bound (append {x = x} _ _ sep _) = after {a = x} sep.1
+
+pub choose : {loop : Bool} {a p : Parser} → Prefix loop a p →
+    (Start p ↔ ts.VariableItem p.token.kind) ×
+    (¬ (Start p) → (End p ↔ lists.StopVariableDeclarations p.token.kind p.line))
+choose {p = p} d = (grind only (bound d), variables-end p)
