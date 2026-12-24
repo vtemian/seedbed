@@ -3728,6 +3728,29 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_mapping_choice_retries_after_misses_and_commits_empty_braces(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.mapping_choice(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(suffix):
+            key = f"parse_mapping_pattern-returns{suffix}-clause-model known ="
+            return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+        for suffix in ("-in_err-budget", "-then-not-at", "-then-at"):
+            self.assertNotIn("mapping_rest_only", clause(suffix))
+            self.assertEqual("known.mapping_node.ensures.model" in clause(suffix), suffix == "-then-at")
+        for suffix in ("-in_err-found", "-in-Some", "-in_err-found-2", "-in-Some-2", ""):
+            term = clause(suffix)
+            self.assertIn("known.mapping_rest_only-found.ensures.model", term)
+            self.assertEqual("known.mapping_items_rest-found.ensures.model" in term, suffix.endswith("-2") or not suffix)
+            self.assertEqual("known.mapping_items_only.ensures.model" in term, not suffix)
+
     def test_mapping_rest_records_the_capture_before_the_trailing_comma(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()

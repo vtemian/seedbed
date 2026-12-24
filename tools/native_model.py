@@ -4841,6 +4841,25 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def mapping_choice(target):
+    children = ("mapping_rest_only", "mapping_items_rest", "mapping_items_only")
+    order = native_choices.ordered(children, choice_evidence, "known.mapping_items_only.ensures.model")
+    left = "grind only (known.at.ensures.value, known.if-not-at.is)"
+    right = "grind only (known.at-2.ensures.value, known.if-at.is)"
+    branches = {
+        "-then-not-at": "inr (grind default_tactic)",
+        "-then-at": f"""inl ({left}, ((λ _. (known.empty_pairs.result, known.empty_pairs.ensures.model,
+            known.mapping_node.ensures.model)), λ away. absurd (away ({right}))))""",
+    }
+    for path, term in order.items():
+        branches[path] = f"""inl ({left}, ((λ close. absurd
+            (grind only (close, known.at-2.ensures.value, known.if-at.is))), λ _. {term}))"""
+    cases = native_choices.descending(branches)
+    name = "parse_mapping_pattern"
+    paths(target, "parser/pattern", name, pattern_signature(name), "MappingChoice", "Mapping",
+          "mapping_pattern_model", tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+
+
 def pattern_rest(target):
     for mixed in (False, True):
         stored = "grind only (pos, items, known.mapping_node.ensures.model)" if mixed else (
@@ -6796,7 +6815,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
-               "PatternMapping", "PatternEnd", "PatternRest", "RadixDigits", "NumberGroups", "NumberWords",
+               "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6990,6 +7009,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_mapping(target)
     pattern_end(target)
     pattern_rest(target)
+    mapping_choice(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

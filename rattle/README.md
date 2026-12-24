@@ -2914,6 +2914,12 @@ a `**rest` capture. The parser takes the name from the last token
 of the capture, before any trailing comma. The mapping ends after
 the closing brace. Only the rest-only form creates empty lists.
 
+`linked/MappingChoice.antt` compares `parse_mapping_pattern`.
+Adjacent braces create an empty mapping immediately. Otherwise the
+parser tries a rest capture, items followed by a rest capture, and
+finally items alone. Only a miss opens the next alternative, in the
+state returned by the preceding attempt.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public
