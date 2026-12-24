@@ -1,13 +1,18 @@
 pub(crate) mod accessor_check;
 pub(crate) mod attribute;
+pub(crate) mod constructor_check;
 pub(crate) mod dialect;
 pub(crate) mod index;
+pub(crate) mod observe;
 pub(crate) mod operand;
 pub(crate) mod operator;
 pub(crate) mod parameter_check;
 pub(crate) mod receiver_check;
 pub(crate) mod signatures;
 pub(crate) mod tuple;
+
+#[cfg(test)]
+mod choice_tests;
 
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::Handle;
