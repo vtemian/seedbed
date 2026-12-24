@@ -1,0 +1,96 @@
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref, Vec-len
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
+    PUnit, PUnit-coded
+from ml.SeedbedPython.FunsPart001 use template-part-items, template-list, list-items, singleton_seq, room_for, nodes-items
+from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.FillLists as fill
+use Rattle.seedbed_python.specs.Trace as trace
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Arena use word_code, vector_size
+from Rattle.seedbed_python.specs.Early use code as result_code
+from Rattle.seedbed_python.specs.Extend use code as ids
+from Rattle.seedbed_python.specs.FileTail use values, deref
+from Rattle.seedbed_python.specs.ListItems use Items as Read
+from Rattle.seedbed_python.specs.NodeShape use Template
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.RoomFor use Room
+from Rattle.seedbed_python.specs.Singletons use Nodes as Single
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, with_value, attempt, chain
+from Rattle.seedbed_python.specs.StringItems use Entries, Items, view, vec
+from RattleGenerated.Prelude use Result, Ok, Option, Some, None, length
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Out : Type 0
+Out = Result Entries rt.error-ParseError
+
+abbrev pub give : model.Parser → Vec Item → Run vec
+give s v = returned ⦃cα = state_code (result_code vec)⦄ (success v, s)
+
+abbrev take : Vec Item → Vec Word → PUnit {0} → model.Parser → Run vec
+take v w _ s = bind ⦃cα = vec⦄ ⦃cβ = state_code (result_code vec)⦄
+    (nodes-items s v (Vec-deref ⦃cT = word_code⦄ w)) (give s)
+
+abbrev pub reserve : model.Parser → Vec Item → Word → Vec Word → Run vec
+reserve s v x w = attempt (PUnit-coded {0}) vec (take v w)
+    (room_for s x (Vec-len ⦃cα = code⦄ v) (Vec-len ⦃cα = word_code⦄ w))
+
+abbrev pub Append : Parser → Parser → Entries → rt.tree-NodeId → Nodes → Out → Type 0
+Append old new xs id ys r = (out : fill.Out) × Room old new id (length xs) (length ys) out ×
+    Passed (λ _. (zs : Entries) × Items new xs ys zs × (r ≡ Ok zs)) r new new out
+
+pub reserve_model : (old new : Parser) (xs : Entries) (id : rt.tree-NodeId) (ys : Nodes) (r : Out) →
+    Append old new xs id ys r → (s : model.Parser) (v : Vec Item) (x : Word) (w : Vec Word) →
+    old ≡ project.parser-Parser s → xs ≡ view v → id ≡ project.tree-NodeId x → ys ≡ values w →
+    Agrees vec view (reserve s v x w) r new
+reserve_model old new xs id ys r h s v x w same seed key nodes =
+    let m = Vec-len ⦃cα = code⦄ v in
+    let n = Vec-len ⦃cα = word_code⦄ w in
+    let a = h.1 s x m n same key (ap length seed ∙ vector_size code project.parser-string-Item v)
+        (ap length nodes ∙ vector_size word_code project.tree-NodeId w) in
+    chain (PUnit-coded {0}) vec (take v w) fill.view view new new r
+        (λ _. (zs : Entries) × Items new xs ys zs × (r ≡ Ok zs)) (room_for s x m n) h.0 a h.2
+        (λ _ b mid z.
+          let parts = Vec-deref ⦃cT = word_code⦄ w in
+          with_value vec view vec view (nodes-items b v parts) (give b) z.0 r new (z.1 b v parts mid seed (nodes ∙ deref w))
+              (λ q eq. ((success q, b), refl, λ i. ((z.2 ∙ ap Ok eq) i, mid i))))
+
+abbrev lists : Coded (Maybe model.NodeList)
+lists = Option-coded ⦃cα = model.NodeList-coded⦄
+
+abbrev select : model.Parser → Word → Maybe model.NodeList → trace.Run ids
+select s x none = singleton_seq x
+select s x (some l) = list-items s l
+
+abbrev read : model.Parser → Vec Item → Word → Maybe model.NodeList → Run vec
+read s v x k = bind ⦃cα = ids⦄ ⦃cβ = state_code (result_code vec)⦄ (select s x k) (reserve s v x)
+
+abbrev Selected : Parser → rt.tree-NodeId → Nodes → Option rt.tree-NodeList → Type 0
+Selected old id ys None = Single id ys
+Selected old id ys (Some l) = Read old l ys
+
+select_model : (old : Parser) (id : rt.tree-NodeId) (ys : Nodes) (s : model.Parser) (x : Word) →
+    old ≡ project.parser-Parser s → id ≡ project.tree-NodeId x → (k : Maybe model.NodeList) →
+    Selected old id ys (project.optional project.tree-NodeList k) → Returns ids values (select s x k) ys
+select_model old id ys s x same key none h = h.1 x key
+select_model old id ys s x same key (some l) h = h s l same refl
+
+abbrev pub Part : Parser → Parser → Entries → rt.tree-NodeId → Out → Type 0
+Part old new xs id r = (s : model.Parser) (v : Vec Item) (x : Word) → old ≡ project.parser-Parser s →
+    xs ≡ view v → id ≡ project.tree-NodeId x → Agrees vec view (template-part-items s v x) r new
+
+pub template_part_model : (old new : Parser) (xs : Entries) (id : rt.tree-NodeId) (r : Out) →
+    (k : Option rt.tree-NodeList) → Template old id k → (ys : Nodes) → Selected old id ys k →
+    Append old new xs id ys r → Part old new xs id r
+template_part_model old new xs id r k lookup ys chosen append s v x same seed key =
+    with_value lists (project.optional project.tree-NodeList) vec view (template-list s x) (read s v x)
+        k r new (lookup s x same key) (λ l eq.
+          with_value ids values vec view (select s x l) (reserve s v x) ys r new
+              (select_model old id ys s x same key l (subst (Selected old id ys) eq chosen))
+              (λ w nodes. reserve_model old new xs id ys r append s v x w same seed key nodes))

@@ -2922,6 +2922,10 @@ next index fails conversion to a 32-bit word.
 proof threads the state through both filler calls up to the first
 failure or the explicit `TooLarge` return.
 
+`linked/TemplatePart.antt` selects a stored template list or a
+singleton node. It compares both vector lengths at the capacity
+check and passes the resulting state to `nodes_items` on success.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

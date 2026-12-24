@@ -3873,6 +3873,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.not-then-extra-capacity.branch"), 3)
         self.assertIn("known.borrow-fill_lists.new", proof)
 
+    def test_template_part_reserves_for_the_selected_sequence_before_converting_nodes(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.template_part(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("way.singleton_seq-nodes.ensures.model"), 2)
+        self.assertEqual(proof.count("way.list_items-nodes.ensures.model"), 2)
+        self.assertEqual(proof.count("known.room_for.ensures.model"), 2)
+        self.assertEqual(proof.count("known.nodes_items.ensures.model"), 1)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

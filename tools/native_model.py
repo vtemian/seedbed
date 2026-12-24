@@ -5323,6 +5323,29 @@ def room_for(target):
           })
 
 
+def template_part(target):
+    header = """fn template_part_items(
+    state: &mut Parser,
+    items: Vec<Item>,
+    part: NodeId,
+) -> Result<Vec<Item>, ParseError>"""
+    args = ("state.old", "state.new", "items", "part")
+    common = """(elim known.match-template_list.branch [
+      | inl way ↦ grind only (way.in-Some.is, way.list_items-nodes.ensures.model, way.nodes-is)
+      | inr way ↦ grind only (way.in-None.is, way.singleton_seq-nodes.ensures.model, way.nodes-is)
+    ]) (known.room_for.result,
+        grind only (known.room_for.ensures.model, known.end-state, known.len.ensures.value, known.len-2.ensures.value),
+        """
+    paths(target, "parser/string", "template_part_items", header, "TemplatePart", "Part", "template_part_model",
+          ("-in_err-room_for",), args,
+          witnesses=("template_list.result", "template_list.ensures.model", "match-template_list.nodes"),
+          evidence={
+              "-in_err-room_for": common + "grind default_tactic)",
+              "": common + """grind only (known.in_ok-room_for.is, known.nodes_items.ensures.model,
+            known.deref.ensures.value, known.end-state))""",
+          })
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7822,6 +7845,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
+               "TemplatePart",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8014,6 +8038,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     fold_items(target)
     fill_lists(target)
     room_for(target)
+    template_part(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)
