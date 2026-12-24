@@ -95,6 +95,10 @@ heritage/heritage_check__33.ts	ts	interface_declaration.interface	heritage_check
 heritage/heritage_check__34.ts	ts	interface_declaration.interface	heritage_check.extends_name	pass
 heritage/heritage_check__35.tsx	tsx	interface_declaration.interface	heritage_check.extends_name	20:25
 heritage/heritage_check__36.tsx	tsx	interface_declaration.interface	heritage_check.extends_name	pass
+heritage/heritage_check__37.ts	ts	class_declaration.class	heritage_check.invalid_import	16:25
+heritage/heritage_check__38.ts	ts	class_declaration.class	heritage_check.invalid_import	pass
+heritage/heritage_check__39.tsx	tsx	class_declaration.class	heritage_check.invalid_import	16:25
+heritage/heritage_check__40.tsx	tsx	class_declaration.class	heritage_check.invalid_import	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
