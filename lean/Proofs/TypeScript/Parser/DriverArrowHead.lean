@@ -7,13 +7,13 @@ namespace seedbed_typescript.parser.driver.arrow
 open Spec.TypeScript
 
 structure HeadRel (src : Source) (s t : full.Parser) (ctx : Initial.Context)
-    (head : Head) (a : Full.ArrowHead) (endPos : Nat) (trace : List Token) : Prop where
+    (head : Head) (a : Full.ArrowHead) (endPos : Nat) (report : Full.HintReport) : Prop where
   saved : head.saved = s.log.live
   context : head.context = full.project ctx
   start : head.start.val = a.start
   stop : head.body_start.val = endPos
   bounds : a.start ≤ endPos ∧ endPos ≤ src.length
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ trace
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ report
   decode : ∀ {u : full.Parser} {body : full.Parsed} {value : Full.Node},
     t.nodes.val <+: u.nodes.val → full.NodeRel src u body value body.span.stop.val →
     a.start ≤ body.span.stop.val →
@@ -56,11 +56,11 @@ theorem head_rel {src : Full.Read.Input} {parameter : full.NodeId} {marker : ful
     (valid : lead.Scanned src ctx pos) (mods : ModifierRel src t ctx lead modifier)
     (param : full.Means src t parameter (lead.parameterNode ctx))
     (arrow : full.NodeRel src t marker (markerNode ctx lead) lead.marker.span.stop.val)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ lead.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ Full.HintReport.bare lead.tokens) :
     HeadRel src s t ctx
       ⟨s.log.live, full.project ctx, lead.start, pos, modifier, lead.parameterStart pos,
         parameter, marker.id, marker.span.stop⟩
-      (lead.head ctx pos) lead.marker.span.stop.val lead.tokens := by
+      (lead.head ctx pos) lead.marker.span.stop.val (Full.HintReport.bare lead.tokens) := by
   refine ⟨rfl, rfl, rfl, arrow.1.symm, scanned_bounds valid, tokens, ?_⟩
   intro u body value more rel lo
   obtain ⟨_, span, means⟩ := rel
