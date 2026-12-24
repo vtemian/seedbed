@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ArrayElementRun
 
 namespace Spec.TypeScript.Full
@@ -30,26 +33,26 @@ def CollectionForm.build (f : CollectionForm) (ctx : Context) (span : Span) (ite
   | .array => Node.inContext ctx span .arrayLiteralExpression (.many items (.flag lineBreak .nil))
   | .object => Node.inContext ctx span .objectLiteralExpression (.many items (.flag lineBreak .nil))
 
-def collectionClose (f : CollectionForm) (src : Source) (ctx : Context) (start : Nat)
+def collectionClose (f : CollectionForm) (src : Read.Input) (ctx : Context) (start : Nat)
     (lineBreak : Bool) (items : Items Node) (pos : Nat) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok right =>
     if right.kind = f.closing then
       .hit (f.build ctx ⟨start, right.span.stop⟩ items lineBreak) right.span.stop {tokens := [right]}
     else .fail (.syntaxError pos)
 
-def collectionFinish (f : CollectionForm) (src : Source) (ctx : Context) (start : Nat)
+def collectionFinish (f : CollectionForm) (src : Read.Input) (ctx : Context) (start : Nat)
     (lineBreak : Bool) (answer : Reply (Items Node)) : Reply Node :=
   bindReply answer (collectionClose f src ctx start lineBreak)
 
-def collectionReply (f : CollectionForm) (src : Source) (ctx : Context) (pos : Nat)
+def collectionReply (f : CollectionForm) (src : Read.Input) (ctx : Context) (pos : Nat)
     (elements : Nat → Reply (Items Node)) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok left =>
     if left.kind = f.opening then
-      match scan src left.span.stop .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes left.span.stop .normal with
       | .error e => .fail (.lexical e)
       | .ok peek =>
         markReply f.rule f.label.val pos (prependReply {tokens := [left]}
@@ -57,7 +60,7 @@ def collectionReply (f : CollectionForm) (src : Source) (ctx : Context) (pos : N
             (cutReply left.span.stop (elements left.span.stop))))
     else .fail .miss
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos start : Nat} {f : CollectionForm}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos start : Nat} {f : CollectionForm}
   {extra : Rule → Bool} {lineBreak : Bool} {items : Items Node} {answer : Reply (Items Node)}
 
 theorem collectionClose_committed :
@@ -93,29 +96,29 @@ theorem collectionFinish_hit {q : Nat} {first : Derivation} :
   cases collectionClose f src ctx start lineBreak items q <;> rfl
 
 theorem eval_collection (form : CollectionForm) (inner : Body form.rule (Items Node)) :
-    eval src call ctx pos (.tag form.label (.mapWithContext (fun c e =>
+    Doc.eval src.entry src.bytes call ctx pos (.tag form.label (.mapWithContext (fun c e =>
       form.build c e.span e.value.2 e.value.1.precedingLineBreak)
       (.delimited (tok form.opening) (.seq (.peek .normal) inner) (tok form.closing)))) =
-    collectionReply form src ctx pos (fun p => eval src call ctx p inner) := by
+    collectionReply form src ctx pos (fun p => Doc.eval src.entry src.bytes call ctx p inner) := by
   have on : enabled form.rule form.label ctx = true := by cases form <;> rfl
-  rw [eval_tag, ite_eq_left on, eval_mapWithContext, Form.delimited, eval, eval, tok, eval,
+  rw [Doc.eval_tag, ite_eq_left on, Doc.eval_mapWithContext, Form.delimited, Doc.eval, Doc.eval, tok, Doc.eval,
     collectionReply]
-  cases scan src pos .normal ctx.mode with
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok left =>
     by_cases hk : left.kind = form.opening
     · have he : left.kind ≠ .eof := by rw [hk]; cases form <;> decide
       simp only [ite_eq_left (And.intro hk he), ite_eq_left hk]
-      rw [eval, eval_cut, eval, eval]
-      cases scan src left.span.stop .normal ctx.mode with
+      rw [Doc.eval, Doc.eval_cut, Doc.eval, Doc.eval]
+      cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes left.span.stop .normal with
       | error => rfl
       | ok peek =>
         dsimp only
-        cases eval src call ctx left.span.stop inner with
+        cases Doc.eval src.entry src.bytes call ctx left.span.stop inner with
         | fail why => cases why <;> rfl
         | hit v q first =>
-          simp only [cutReply, collectionFinish, bindReply, collectionClose, tok, eval]
-          cases scan src q .normal ctx.mode with
+          simp only [cutReply, collectionFinish, bindReply, collectionClose, tok, Doc.eval]
+          cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal with
           | error => rfl
           | ok right =>
             have ne : form.closing ≠ .eof := by cases form <;> decide
@@ -124,34 +127,34 @@ theorem eval_collection (form : CollectionForm) (inner : Body form.rule (Items N
     · simp [hk, markReply]
 
 theorem eval_arrayLiteral :
-    eval src call ctx pos arrayLiteral = collectionReply .array src ctx pos (call .array_elements ctx) :=
-  eval_collection (call := call) (ctx := ctx) .array (.ref .array_elements)
+    Doc.eval src.entry src.bytes call ctx pos arrayLiteral = collectionReply .array src ctx pos (call .array_elements ctx) :=
+  eval_collection (src := src) (call := call) (ctx := ctx) .array (.ref .array_elements)
 
 theorem eval_objectLiteral :
-    eval src call ctx pos objectLiteral = collectionReply .object src ctx pos (call .property_list ctx) :=
-  eval_collection (call := call) (ctx := ctx) .object (.ref .property_list)
+    Doc.eval src.entry src.bytes call ctx pos objectLiteral = collectionReply .object src ctx pos (call .property_list ctx) :=
+  eval_collection (src := src) (call := call) (ctx := ctx) .object (.ref .property_list)
 
 theorem run_incremental_array_literal (d : Nat) (on : extra .array_literal = true) :
-    run (incremental extra) src (d + 1) .array_literal ctx pos =
-      collectionReply .array src ctx pos (run (incremental extra) src d .array_elements ctx) := by
-  rw [run, incremental_step (body := arrayLiteral) on rfl]
-  exact eval_arrayLiteral (call := run (incremental extra) src d)
+    Read.run (incremental extra) src (d + 1) .array_literal ctx pos =
+      collectionReply .array src ctx pos (Read.run (incremental extra) src d .array_elements ctx) := by
+  rw [Read.incremental_step (body := arrayLiteral) on rfl (by decide), Read.eval]
+  exact eval_arrayLiteral (src := src) (call := Read.run (incremental extra) src d)
 
 theorem run_incremental_object_literal (d : Nat) (on : extra .object_literal = true) :
-    run (incremental extra) src (d + 1) .object_literal ctx pos =
-      collectionReply .object src ctx pos (run (incremental extra) src d .property_list ctx) := by
-  rw [run, incremental_step (body := objectLiteral) on rfl]
-  exact eval_objectLiteral (call := run (incremental extra) src d)
+    Read.run (incremental extra) src (d + 1) .object_literal ctx pos =
+      collectionReply .object src ctx pos (Read.run (incremental extra) src d .property_list ctx) := by
+  rw [Read.incremental_step (body := objectLiteral) on rfl (by decide), Read.eval]
+  exact eval_objectLiteral (src := src) (call := Read.run (incremental extra) src d)
 
 theorem incremental_property_list_span {d stop : Nat} {tr : Derivation}
-    (hit : run (incremental extra) src d .property_list ctx pos = .hit items stop tr) :
+    (hit : Read.run (incremental extra) src d .property_list ctx pos = .hit items stop tr) :
     items.span = ⟨pos, stop⟩ := by
   have result := incremental_hit_full hit
   cases d with
   | zero => cases result
   | succ d =>
-    change eval src (run grammar src d) ctx pos propertyList = _ at result
-    obtain ⟨_, _, inner, _⟩ := eval_tag_hit.mp result
-    exact (commaItems_span inner).1
+    change Doc.eval src.entry src.bytes (Read.run grammar src d) ctx pos propertyList = _ at result
+    obtain ⟨_, _, inner, _⟩ := Doc.eval_tag_hit.mp result
+    exact (Doc.commaItems_span inner).1
 
 end Spec.TypeScript.Full
