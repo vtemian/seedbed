@@ -1,5 +1,6 @@
 use crate::scanner::string::{StringQuote, Utf16Units, replay_string_unit, scan_string_literal};
 
+#[derive(Clone, Copy)]
 enum Prefix {
     Start,
     C,
@@ -33,12 +34,12 @@ fn advance(prefix: Prefix, value: u32) -> Option<Prefix> {
     if value == expected { Some(next) } else { None }
 }
 
-fn consume(prefix: Prefix, units: Utf16Units) -> Option<Prefix> {
+fn consume(prefix: Prefix, units: &Utf16Units) -> Option<Prefix> {
     match units {
         Utf16Units::Empty => Some(prefix),
-        Utf16Units::Single(value) => advance(prefix, value),
-        Utf16Units::Pair(high, low) => match advance(prefix, high) {
-            Some(next) => advance(next, low),
+        Utf16Units::Single(value) => advance(prefix, *value),
+        Utf16Units::Pair(high, low) => match advance(prefix, *high) {
+            Some(next) => advance(next, *low),
             None => None,
         },
     }
@@ -50,7 +51,7 @@ fn matches_word(src: &[u8], quote: StringQuote, mut pos: usize, stop: usize) -> 
         let Some(unit) = replay_string_unit(src, pos, stop, quote) else {
             return false;
         };
-        let Some(next) = consume(prefix, unit.units) else {
+        let Some(next) = consume(prefix, &unit.units) else {
             return false;
         };
         prefix = next;

@@ -103,7 +103,7 @@ fn advance(
             head.ty = item;
             field(head, Phase::Initializer)
         }
-        Phase::Initializer => finish(src, state, head, item),
+        Phase::Initializer => finish(src, state, &head, item),
     }
 }
 
@@ -148,12 +148,12 @@ fn issue(state: &Parser, head: &Head, init: Option<NodeId>, next: &Token) -> Opt
     None
 }
 
-fn finish(src: &[u8], state: &mut Parser, head: Head, init: Option<NodeId>) -> Step {
+fn finish(src: &[u8], state: &mut Parser, head: &Head, init: Option<NodeId>) -> Step {
     let next = match scan(src, head.q.pos, Goal::Normal, state.mode) {
         Ok(next) => next,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
-    if let Some(offset) = issue(state, &head, init, &next) {
+    if let Some(offset) = issue(state, head, init, &next) {
         return failed(ParseError::SyntaxError { offset });
     }
     let stop = match jump::checked_stop(src, state, head.q) {

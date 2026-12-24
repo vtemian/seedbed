@@ -49,7 +49,7 @@ pub(super) fn block(src: &[u8], state: &mut Parser, q: Request) -> Step {
     )
 }
 
-pub(super) fn after_block(state: &mut Parser, head: Static, reply: Reply) -> Step {
+pub(super) fn after_block(state: &mut Parser, head: &Static, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(n)) => publish(
             state,

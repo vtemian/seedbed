@@ -78,7 +78,7 @@ fn braces_keep_outer_and_inner_ranges_separate() {
     else {
         panic!("expected class members");
     };
-    assert_eq!(&text[span.start..span.start + 1], "{");
+    assert_eq!(&text[span.start..=span.start], "{");
     assert_eq!(&text[span.stop..], " tail");
     assert_eq!(members.span.start, span.start + 1);
     assert_eq!(&text[members.span.stop..span.stop], " /*π*/ }");

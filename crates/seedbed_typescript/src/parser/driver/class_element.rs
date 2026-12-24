@@ -97,7 +97,7 @@ pub(super) fn after_groups(
         }
         None => q.pos,
     };
-    request(q, Front { saved, first, mods }, Phase::Static)
+    request(q, Front { saved, mods, first }, Phase::Static)
 }
 
 fn wrap(state: &mut Parser, q: Request, front: Front, item: Parsed) -> Step {

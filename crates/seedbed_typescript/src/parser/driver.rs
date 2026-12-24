@@ -959,7 +959,7 @@ fn resume_class(src: &[u8], state: &mut Parser, frame: ClassFrame, reply: Reply)
         ClassFrame::Member(q, front, phase) => {
             class_element::after_body(state, q, front, phase, reply)
         }
-        ClassFrame::Static(head) => class_special::after_block(state, head, reply),
+        ClassFrame::Static(head) => class_special::after_block(state, &head, reply),
         ClassFrame::Body(head) => class_body::after_member(src, state, head, reply),
         ClassFrame::Definition(phase) => class_definition::resume(src, state, phase, reply),
         ClassFrame::FieldName(saved, q) => class_field::after_name(src, state, saved, q, reply),
