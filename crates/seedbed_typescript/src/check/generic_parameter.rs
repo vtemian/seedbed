@@ -131,23 +131,23 @@ fn updated(src: &[u8], file: &SourceFile, node: Handle, key: Option<Key>, known:
     }
 }
 
-fn before(src: &[u8], file: &SourceFile, find: &Search) -> Totals {
+fn before(src: &[u8], file: &SourceFile, parameter_search: &Search) -> Totals {
     let mut known = Totals {
         defaulted: false,
         duplicate: false,
     };
-    let Some(slot) = locate(file, find.parent, 19) else {
+    let Some(slot) = locate(file, parameter_search.parent, 19) else {
         return known;
     };
     let mut i = 0;
-    while let Some(h) = child(file, find.parent, slot, i) {
+    while let Some(h) = child(file, parameter_search.parent, slot, i) {
         let Some(info) = header(file, h) else {
             break;
         };
-        if info.span.start >= find.start {
+        if info.span.start >= parameter_search.start {
             break;
         }
-        known = updated(src, file, h, find.key, known);
+        known = updated(src, file, h, parameter_search.key, known);
         i += 1;
     }
     known
