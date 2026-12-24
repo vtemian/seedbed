@@ -962,7 +962,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertNotIn("known.parse_strings", miss)
         self.assertEqual(proof.count("known.parse_strings.ensures.lookup cached"), 3)
         self.assertEqual(proof.count("known.parse_strings.ensures.strings"), 3)
-        self.assertEqual(proof.count("inr run ↦ (λ _. run.0, λ _. run.1)"), 3)
+        self.assertEqual(proof.count("inr run ↦ inl (λ _. run.0, λ _. run.1)"), 3)
 
     def test_atom_helpers_check_all_three_string_starts_and_each_delimiter(self):
         path = "src/parser/expression.rt"
@@ -974,7 +974,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known.parse_strings.ensures.lookup cached"), 3)
         self.assertEqual(proof.count("known.parse_strings.ensures.strings"), 3)
-        self.assertEqual(proof.count("inr run ↦ (λ _. run.0, λ _. run.1)"), 3)
+        self.assertEqual(proof.count("inr run ↦ inl (λ _. run.0, λ _. run.1)"), 3)
         self.assertIn("way.at-then-not-at-2.ensures.value", proof)
         self.assertEqual(proof.count(" = parens_model "), 6)
         self.assertEqual(proof.count(" = brackets_model "), 4)
@@ -3620,12 +3620,15 @@ class ImplementationLinks(unittest.TestCase):
             for path in ("-in_err-sequence", "-then-end-pos", ""):
                 body = proof.split(f"{rule}-returns{path}-clause-model known =", 1)[1].split("\n\n", 1)[0]
                 self.assertIn(f"known.{child}-sequence.ensures.model", body)
+                self.assertIn(f"known.{child}-sequence.ensures.emission", body)
                 self.assertEqual("known.template_strings.ensures.model" in body, not path and rule == "strings_full")
                 self.assertEqual("known.in_err-sequence.is" in body, path == "-in_err-sequence")
-                self.assertEqual("absurd" in body, not path and rule == "template_strings")
                 joins = path == "-then-end-pos" and rule == "strings_full"
+                templates = not path and rule == "template_strings"
+                self.assertEqual("known.no_match.ensures.value" in body, path == "-then-end-pos" and rule == "template_strings")
                 self.assertEqual("known.concatenate_strings.ensures.model" in body, joins)
-                self.assertEqual("known.deref.ensures.value" in body, joins)
+                self.assertEqual("known.concatenate_tstrings.ensures.model" in body, templates)
+                self.assertEqual("known.deref.ensures.value" in body, joins or templates)
 
     def test_string_runs_keep_the_child_comparison_on_push_and_both_exits(self):
         path = "src/parser/string.rt"

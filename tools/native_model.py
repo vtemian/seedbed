@@ -4884,20 +4884,21 @@ def string_entry(target):
 
 def string_fallback(target):
     failed = "inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl, known.end-state)"
-    matched = "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, λ eq. {})"
-    contradiction = matched.format("absurd (grind only (known.if-end-pos.is, eq))")
+    unchanged = "inl (known.if-end-pos.is, (known.no_match.ensures.value, known.end-state))"
+    templates = """inr (known.if-end-pos.is,
+        grind only (known.deref.ensures.value, known.concatenate_tstrings.ensures.model))"""
     sequence = "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, {})"
     join = """inl (known.if-end-pos.is,
         grind only (known.deref.ensures.value, known.concatenate_strings.ensures.model))"""
     for name, child, result, proof, present, missing in (
         ("template_strings", "repeat_tstring", "Template", "template_fallback",
-         matched.format("grind default_tactic"), contradiction),
+         sequence.format(unchanged), sequence.format(templates)),
         ("strings_full", "repeat_string_part", "Full", "strings_fallback",
          sequence.format(join), sequence.format("inr (known.if-end-pos.is, known.template_strings.ensures.model)")),
     ):
         loop = f"known.{child}-sequence"
         call = f"""known.new.result known.new.ensures.value known.borrow-{child}.new
-    {loop}.result {loop}.ensures.model"""
+    {loop}.result {loop}.ensures.model {loop}.ensures.emission"""
         if child == "repeat_string_part":
             call += f" {loop}.ensures.frame.0"
         cases = {"-in_err-sequence": failed, "-then-end-pos": present, "": missing}

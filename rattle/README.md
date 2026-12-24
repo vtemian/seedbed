@@ -3071,16 +3071,19 @@ proof directly. Both keep the child comparison on errors and on
 the final read that does not advance.
 
 `linked/StringFallback.antt` follows `strings_full` through the end
-of an ordinary string run. An advancing run passes the collected IDs
-and both token positions to `concatenate_strings`. Otherwise the
-template loop starts at the original cursor in the returned state.
-This case requires the template opener to be absent when there is
-depth to read it. Both loops propagate errors.
+of the plain and formatted string run. An advancing run passes the
+collected IDs and both positions to `concatenate_strings`. Otherwise
+the template loop starts at the original cursor in the returned
+state. Its input condition uses that state, including memo writes.
+An unchanged template cursor gives a miss. A changed cursor passes
+the IDs and positions to `concatenate_tstrings`. Both loops propagate
+errors.
 
 `linked/StringEntry.antt` compares `parse_strings` through descent,
 lookup, dispatch and the memo write. A saved result needs no token
 condition. An unknown entry accepts an isolated plain string or
-the ordinary runs and fallback above. The fast path checks the next token for both
+the runs above with their respective input proofs. The fast path
+checks the next token for both
 `String` and `FstringStart`. A following `TstringStart` does not
 disable the fast path.
 
